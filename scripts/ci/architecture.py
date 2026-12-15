@@ -64,3 +64,4 @@ if __name__ == "__main__":
         path=Path(item.split('\t')[-1])
         if path.suffix in ('.py','.sql','.sh','.yml','.yaml') and (pattern.search(path.read_text(errors='ignore')) or 'pg_orm' in path.read_text(errors='ignore') or 'register.py'==path.name):
             print('SCHEMA_PATH',item.split()[0],path)
+
