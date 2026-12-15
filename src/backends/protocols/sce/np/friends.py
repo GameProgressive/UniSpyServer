@@ -4,8 +4,9 @@ import struct
 
 from sqlalchemy.orm import Session
 
-from core.contracts.gateway import Delivery, Response
-from core.contracts.sce.np import MAX_PAYLOAD, Result, notification, string
+from core.contracts.sce.np import MAX_PAYLOAD, Result, string
+from core.contracts.sce.np_commands import Event
+from core.contracts.sce.np_commands import Reply as Response
 
 from . import data as storage
 
@@ -22,10 +23,12 @@ def presence(db: Session, uid: int, name: str, online: bool, out: Response) -> b
         elif row.outgoing is not None and row.incoming is not None:
             groups[0].append(contact + bytes([bool(row.connection_id)]))
             if row.connection_id:
-                out.deliveries.append(
-                    Delivery(
+                out.events.append(
+                    Event(
+                        command=10,
+                        name=name,
+                        online=online,
                         connection_id=row.connection_id,
-                        body=notification(10, name, online),
                     )
                 )
         elif row.outgoing is not None:
@@ -89,12 +92,16 @@ def change(
         storage.insert_np_relationships(db, pair)
         event = 8 if target.user_id in state else 7
     if event != 7:
-        out.body = notification(event, target.npid, bool(target.connection_id))
+        out.events.append(
+            Event(command=event, name=target.npid, online=bool(target.connection_id))
+        )
     if target.connection_id:
-        out.deliveries.append(
-            Delivery(
+        out.events.append(
+            Event(
+                command=event,
+                name=owner,
+                online=True,
                 connection_id=target.connection_id,
-                body=notification(event, owner, True),
             )
         )
     return b"\0"

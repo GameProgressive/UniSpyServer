@@ -27,7 +27,16 @@ class Command(Message):
     payload: bytes = Field(default=b"", repr=False, max_length=MAX_PAYLOAD)
 
 
+class Event(Message):
+    command: int
+    name: str
+    online: bool
+    connection_id: str = ""
+
+
 class Reply(Response):
+    events: list[Event] = Field(default_factory=list, max_length=4096)
+
     payload: bytes = Field(default=b"", repr=False, max_length=MAX_PAYLOAD)
 
 

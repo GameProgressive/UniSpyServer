@@ -6,8 +6,8 @@ from struct import pack, unpack_from
 from sqlalchemy.orm import Session
 
 from backends.protocols.sce.medius import Channel, load_by_id
-from core.contracts.gateway import Delivery
-from core.contracts.sce.medius import fixed, frame
+from core.contracts.sce.commands import Push as Delivery
+from core.contracts.sce.medius import fixed
 from core.contracts.sce.mls import header, net_info, reply
 
 from . import data as storage
@@ -119,5 +119,5 @@ def chat(db: Session, channel: Channel, payload: bytes) -> list[Delivery]:
             data = header(payload, 0x3C01) + pack(
                 "<i32si64s", channel.account_id, fixed(row.username, 32), mode, message
             )
-            out.append(Delivery(connection_id=row.connection_id, body=frame(10, data)))
+            out.append(Delivery(connection_id=row.connection_id, tag=10, body=data))
     return out

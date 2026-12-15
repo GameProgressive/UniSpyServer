@@ -1,3 +1,5 @@
+"""Medius Authentication Server. Authentication tickets survive the MAS socket."""
+
 import hashlib
 import hmac
 import os
@@ -12,15 +14,14 @@ from sqlalchemy.orm import Session
 from backends.library.abstractions.contracts import DataResponse
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.sce.medius import Channel, load, revoke, token_hash
-from core.contracts.gateway import Response
 from core.contracts.sce import mas_commands as api
-from core.contracts.sce.medius import cstr, fixed, frame
+from core.contracts.sce.commands import Reply as Response
+from core.contracts.sce.commands import record
+from core.contracts.sce.medius import cstr, fixed
 
 from . import data as storage
 from . import requests as req
 from . import responses as res
-
-"""Medius Authentication Server. Authentication tickets survive the MAS socket."""
 
 
 def _token() -> str:
@@ -246,7 +247,7 @@ class EchoHandler(ServiceHandler):
     def execute(
         self, db: Session, request: req.Packet, ch: Channel, payload: bytes
     ) -> Response:
-        return Response(body=frame(5, payload))
+        return Response(records=[record(5, payload)])
 
 
 class BeginSessionHandler(ServiceHandler):
@@ -262,7 +263,7 @@ class BeginSessionHandler(ServiceHandler):
         data = payload
         ch.session_key = _token()
         return Response(
-            body=frame(10, _status(data) + fixed(ch.session_key, 17) + bytes(3))
+            records=[record(10, _status(data) + fixed(ch.session_key, 17) + bytes(3))]
         )
 
 
@@ -277,7 +278,7 @@ class ConfirmSessionHandler(ServiceHandler):
         if len(payload) < 50:
             return Response()
         data = payload
-        return Response(body=frame(10, _status(data)))
+        return Response(records=[record(10, _status(data))])
 
 
 class ServerVersionHandler(ServiceHandler):
@@ -296,7 +297,9 @@ class ServerVersionHandler(ServiceHandler):
             "UNISPY_MAS_SERVER_VERSION",
             "Medius Authentication Server Version 2.10.0009",
         )
-        return Response(body=frame(10, pack("<H", 0x8701) + mid + fixed(version, 56)))
+        return Response(
+            records=[record(10, pack("<H", 34561) + mid + fixed(version, 56))]
+        )
 
 
 class GetMyAddressHandler(ServiceHandler):
@@ -312,9 +315,11 @@ class GetMyAddressHandler(ServiceHandler):
         data = payload
         mid = data[2:23]
         return Response(
-            body=frame(
-                10, pack("<H", 0x1C01) + mid + fixed(request.client_ip, 20) + bytes(7)
-            )
+            records=[
+                record(
+                    10, pack("<H", 7169) + mid + fixed(request.client_ip, 20) + bytes(7)
+                )
+            ]
         )
 
 
@@ -331,17 +336,19 @@ class CreateAccountHandler(ServiceHandler):
         data = payload
         key = cstr(data[23:40])
         if key != ch.session_key:
-            return Response(body=frame(10, _status(data, -993) + bytes(4)))
+            return Response(records=[record(10, _status(data, -993) + bytes(4))])
         name, password = cstr(data[46:78]), cstr(data[78:110])
         if not name or not password:
-            return Response(body=frame(10, _status(data, -994) + bytes(4)))
+            return Response(records=[record(10, _status(data, -994) + bytes(4))])
         if _configured_password(name):
-            return Response(body=frame(10, _status(data, -999) + bytes(4)))
+            return Response(records=[record(10, _status(data, -999) + bytes(4))])
         account = _register(db, name, password, unpack_from("<i", data, 42)[0])
         return Response(
-            body=frame(
-                10, _status(data, 0 if account else -999) + pack("<i", account or 0)
-            )
+            records=[
+                record(
+                    10, _status(data, 0 if account else -999) + pack("<i", account or 0)
+                )
+            ]
         )
 
 
@@ -356,7 +363,7 @@ class LoginHandler(ServiceHandler):
         if len(payload) < 104:
             return Response()
         data = payload
-        return Response(body=frame(10, _login(db, ch, data)))
+        return Response(records=[record(10, _login(db, ch, data))])
 
 
 class LogoutHandler(ServiceHandler):
@@ -374,13 +381,13 @@ class LogoutHandler(ServiceHandler):
         if key != ch.session_key and (
             ch.session_key or ch.account_id is not None or ch.access_key
         ):
-            return Response(body=frame(10, _status(data, -993)))
+            return Response(records=[record(10, _status(data, -993))])
         if ch.access_key:
             revoke(db, ch.access_key)
         ch.account_id = None
         ch.access_key = ""
 
-        return Response(body=frame(10, _status(data)))
+        return Response(records=[record(10, _status(data))])
 
 
 class EndSessionHandler(ServiceHandler):
@@ -398,10 +405,10 @@ class EndSessionHandler(ServiceHandler):
         if key != ch.session_key and (
             ch.session_key or ch.account_id is not None or ch.access_key
         ):
-            return Response(body=frame(10, _status(data, -993)))
+            return Response(records=[record(10, _status(data, -993))])
         if ch.access_key:
             revoke(db, ch.access_key)
         ch.account_id = None
         ch.access_key = ""
         ch.session_key = ""
-        return Response(body=frame(10, _status(data)))
+        return Response(records=[record(10, _status(data))])

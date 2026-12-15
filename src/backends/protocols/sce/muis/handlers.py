@@ -1,3 +1,5 @@
+"""Medius Universe Information Server."""
+
 import hmac
 import json
 import os
@@ -10,16 +12,14 @@ from backends.library.abstractions.contracts import DataResponse
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.sce.medius import Channel, load
 from backends.protocols.sce.muis.catalog import announcements, handle_app, world_status
-from core.contracts.gateway import Request, Response
+from core.contracts.gateway import Request
 from core.contracts.sce import muis_commands as api
-from core.contracts.sce.medius import frame
+from core.contracts.sce.commands import Reply as Response
+from core.contracts.sce.commands import record
 
 from . import data as storage
 from . import requests as req
 from . import responses as res
-
-"""Medius Universe Information Server."""
-
 
 _COLUMNS = {10684: "uya_stats", 10724: "killzone_stats", 10444: "killzone_stats"}
 
@@ -219,7 +219,7 @@ class EchoHandler(ServiceHandler):
     def execute(
         self, db: Session, request: req.Packet, ch: Channel, payload: bytes
     ) -> Response:
-        return Response(body=frame(5, payload))
+        return Response(records=[record(5, payload)])
 
 
 class GetUniverseInformationHandler(ServiceHandler):
@@ -231,9 +231,7 @@ class GetUniverseInformationHandler(ServiceHandler):
         self, db: Session, request: req.Packet, ch: Channel, payload: bytes
     ) -> Response:
         return Response(
-            body=b"".join(
-                frame(10, item) for item in handle_app(db, ch, request, payload)
-            )
+            records=[record(10, item) for item in handle_app(db, ch, request, payload)]
         )
 
 

@@ -1,3 +1,5 @@
+"""EA Theater discovery, game state and host notification."""
+
 import os
 import secrets
 import time
@@ -15,9 +17,6 @@ from core.contracts.gateway import Request
 from . import requests as req
 from . import responses as res
 from .data import Game, Store
-
-"""EA Theater discovery, game state and host notification."""
-
 
 _KEYS = {
     name.lower(): name

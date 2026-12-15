@@ -2,7 +2,8 @@
 
 from pydantic import Field
 
-from core.contracts.gateway import Message, Response
+from core.contracts.base import ResultBase
+from core.contracts.gateway import Delivery, Message
 
 
 class Command(Message):
@@ -21,7 +22,22 @@ class Command(Message):
         )
 
 
-class Reply(Response):
+class Record(Message):
+    tag: int = Field(ge=0, le=127)
+    payload: bytes = Field(max_length=8192, repr=False)
+
+
+class Push(Delivery):
+    tag: int | None = Field(default=None, ge=0, le=127)
+
+
+class Reply(Message, ResultBase):
+    status: int = 200
+    body: bytes = Field(default=b"", repr=False)
+    close: bool = False
+    deliveries: list[Push] = Field(default_factory=list, max_length=4096)
+    records: list[Record] = Field(default_factory=list, repr=False)
+
     client_index: int = 0
     count: int = 1
 
@@ -36,3 +52,7 @@ def identify_tcp(
     if data.tag == 11:
         return actions.get(data.code)
     return tags.get(data.tag)
+
+
+def record(tag: int, payload: bytes) -> Record:
+    return Record(tag=tag, payload=payload)

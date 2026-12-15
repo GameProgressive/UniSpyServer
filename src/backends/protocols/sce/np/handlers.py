@@ -1,3 +1,5 @@
+"""RPCN-style account, presence, discovery and peer address service."""
+
 import hashlib
 import hmac
 import os
@@ -11,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from backends.library.abstractions.contracts import DataResponse
 from backends.library.abstractions.handler_base import HandlerBase
-from core.contracts.gateway import Request, Response
+from core.contracts.gateway import Request
 from core.contracts.sce import np_commands as api
 from core.contracts.sce.np import (
     MAX_PAYLOAD,
@@ -20,13 +22,12 @@ from core.contracts.sce.np import (
     string,
     ticket,
 )
+from core.contracts.sce.np_commands import Reply as Response
 
 from . import data as storage
 from . import requests as req
 from . import responses as res
 from .friends import change, logout, presence
-
-"""RPCN-style account, presence, discovery and peer address service."""
 
 
 def _digest(password: str, salt: bytes) -> bytes:

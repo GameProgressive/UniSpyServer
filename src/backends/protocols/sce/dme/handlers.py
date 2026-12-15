@@ -1,3 +1,5 @@
+"""DME connection admission, SCE-RT relay, MGCL and NAT address probes."""
+
 import os
 from ipaddress import IPv4Address
 from struct import pack, unpack_from
@@ -14,16 +16,17 @@ from backends.protocols.sce.medius import (
     load_by_id,
     token_hash,
 )
-from core.contracts.gateway import Delivery, Request, Response
+from core.contracts.gateway import Request
 from core.contracts.sce import dme_commands as api
-from core.contracts.sce.medius import cstr, fixed, frame
+from core.contracts.sce.commands import Push as Delivery
+from core.contracts.sce.commands import Record, record
+from core.contracts.sce.commands import Reply as Response
+from core.contracts.sce.medius import cstr, fixed
 from core.contracts.sce.mls import address, net_info
 
 from . import data as storage
 from . import requests as req
 from . import responses as res
-
-"""DME connection admission, SCE-RT relay, MGCL and NAT address probes."""
 
 
 def _count(db: Session, world: int | None) -> int:
@@ -80,12 +83,12 @@ def _admit(
     channel.save(db)
     count = _count(db, world)
     accept = pack("<BBBHH", 1, 8, 16, slot, count) + fixed(request.client_ip, 16)
-    body = frame(7, accept)
+    records = [record(7, accept)]
     if world is not None:
-        body += frame(0x18, address("DME_UDP", 10079))
+        records.append(record(0x18, address("DME_UDP", 10079)))
     else:
-        body += frame(0x1A, pack("<H", count))
-    return Response(body=body, deliveries=deliveries)
+        records.append(record(0x1A, pack("<H", count)))
+    return Response(records=records, deliveries=deliveries)
 
 
 def _deliver(
@@ -112,7 +115,8 @@ def _deliver(
                         host=peer["udp_ip"],
                         port=peer["udp_port"],
                         source_port=udp_port,
-                        body=frame(kind, payload),
+                        tag=kind,
+                        body=payload,
                     )
                 )
             continue
@@ -121,7 +125,8 @@ def _deliver(
             deliveries.append(
                 Delivery(
                     connection_id=target.connection_id,
-                    body=frame(kind, payload),
+                    tag=kind,
+                    body=payload,
                 )
             )
     return deliveries
@@ -169,9 +174,9 @@ def _relay(
     )
 
 
-def _bind(db: Session, request: Request, data: bytes, ip: bytes) -> bytes:
+def _bind(db: Session, request: Request, data: bytes, ip: bytes) -> list[Record]:
     if len(data) < 17:
-        return b""
+        return []
     world, app, slot = unpack_from("<3xHI6xH", data)
     params = {
         "ip": request.client_ip,
@@ -187,11 +192,15 @@ def _bind(db: Session, request: Request, data: bytes, ip: bytes) -> bytes:
     )
     bound = storage.update_dme_clients(db, params).scalar()
     if not bound:
-        return b""
-    return frame(
-        0x19,
-        pack("<BBBHH4sH", 1, 8, 16, slot, _count(db, world), ip, request.client_port),
-    )
+        return []
+    return [
+        record(
+            0x19,
+            pack(
+                "<BBBHH4sH", 1, 8, 16, slot, _count(db, world), ip, request.client_port
+            ),
+        )
+    ]
 
 
 class ServiceHandler(HandlerBase[req.Packet]):
@@ -236,28 +245,11 @@ class ServiceHandler(HandlerBase[req.Packet]):
         raise NotImplementedError
 
 
-def _mgcl(db: Session, channel: Channel, payload: bytes) -> bytes:
-    if len(payload) < 2:
-        return b""
-    code = unpack_from("<H", payload)[0]
-    params = {"cid": channel.connection_id}
-    if code == 0x0503 and len(payload) >= 23:
-        storage.update_dme_clients_mgcl(db, params)
-    if (code == 0x0303 and len(payload) >= 58) or (
-        code == 0x0103 and len(payload) >= 78
-    ):
-        if code == 0x0303:
-            app = unpack_from("<i", payload, 30)[0]
-            if app > 0 and app != channel.app_id:
-                return frame(
-                    10, pack("<H", 0x0403) + payload[2:23] + pack("<i158x", -13)
-                )
-            storage.update_dme_clients_2(db, params)
-        else:
-            storage.update_dme_clients_3(db, params)
-        info = net_info("DME", 0, channel.session_key, channel.access_key)
-        return frame(10, pack("<H", code + 0x100) + payload[2:23] + bytes(6) + info)
-    return b""
+def _game_session(ch: Channel, code: int, payload: bytes) -> Response:
+    info = net_info("DME", 0, ch.session_key, ch.access_key)
+    return Response(
+        records=[record(10, pack("<H", code) + payload[2:23] + bytes(6) + info)]
+    )
 
 
 def _close(db: Session, channel: Channel) -> Response:
@@ -287,17 +279,19 @@ def _ready(
         result.deliveries = _notify(db, client, True)
     if kind in (0x17, 0x23) and client["world_id"] is not None:
         version = os.getenv("UNISPY_DME_SERVER_VERSION", "2.10.0009")
-        result.body = frame(0x1A, pack("<H", _count(db, client["world_id"]))) + frame(
-            10, bytes(2) + fixed(version, 16)
-        )
+        result.records = [
+            record(0x1A, pack("<H", _count(db, client["world_id"]))),
+            record(10, bytes(2) + fixed(version, 16)),
+        ]
     elif kind in (0x0D, 0x21):
         offset = int(kind == 0x21)
         flag = data[offset] if len(data) > offset else 0
         storage.update_dme_clients_4(db, {**params, "flag": flag})
         if kind == 0x21:
-            result.body = frame(0x26, pack("<BI", 4, 0)) + frame(
-                0x18, address("DME_UDP", 10079)
-            )
+            result.records = [
+                record(0x26, pack("<BI", 4, 0)),
+                record(0x18, address("DME_UDP", 10079)),
+            ]
     return result
 
 
@@ -345,7 +339,7 @@ class EchoHandler(ServiceHandler):
         client: RowMapping,
         payload: bytes,
     ) -> Response:
-        return Response(body=frame(5, payload))
+        return Response(records=[record(5, payload)])
 
 
 class AdmitServerHandler(ServiceHandler):
@@ -497,7 +491,9 @@ class EndGameHandler(ServiceHandler):
         client: RowMapping,
         payload: bytes,
     ) -> Response:
-        return Response(body=_mgcl(db, ch, payload))
+        if len(payload) >= 23:
+            storage.update_dme_clients_mgcl(db, {"cid": ch.connection_id})
+        return Response()
 
 
 class StartGameHandler(ServiceHandler):
@@ -513,7 +509,17 @@ class StartGameHandler(ServiceHandler):
         client: RowMapping,
         payload: bytes,
     ) -> Response:
-        return Response(body=_mgcl(db, ch, payload))
+        if len(payload) < 58:
+            return Response()
+        app = unpack_from("<i", payload, 30)[0]
+        if app > 0 and app != ch.app_id:
+            return Response(
+                records=[
+                    record(10, pack("<H", 0x0403) + payload[2:23] + pack("<i158x", -13))
+                ]
+            )
+        storage.update_dme_clients_2(db, {"cid": ch.connection_id})
+        return _game_session(ch, 0x0403, payload)
 
 
 class BeginGameSessionHandler(ServiceHandler):
@@ -529,7 +535,10 @@ class BeginGameSessionHandler(ServiceHandler):
         client: RowMapping,
         payload: bytes,
     ) -> Response:
-        return Response(body=_mgcl(db, ch, payload))
+        if len(payload) < 78:
+            return Response()
+        storage.update_dme_clients_3(db, {"cid": ch.connection_id})
+        return _game_session(ch, 0x0203, payload)
 
 
 class AddressProbeHandler(ServiceHandler):
@@ -554,7 +563,7 @@ class BindAddressHandler(ServiceHandler):
         if ":" in request.client_ip:
             return Response()
         return Response(
-            body=_bind(
+            records=_bind(
                 db, request, request.data.payload, IPv4Address(request.client_ip).packed
             )
         )
@@ -566,7 +575,7 @@ class EchoDatagramHandler(ServiceHandler):
     response: res.EchoDatagramResponse
 
     def run(self, db: Session, request: req.Packet) -> Response:
-        return Response(body=frame(5, request.data.payload))
+        return Response(records=[record(5, request.data.payload)])
 
 
 class BroadcastDatagramHandler(ServiceHandler):

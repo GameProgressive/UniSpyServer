@@ -10,7 +10,7 @@ from struct import pack, unpack_from
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from core.contracts.gateway import Request, Response
+from core.contracts.gateway import Delivery, Request, Response
 from core.contracts.listeners import ENDPOINTS
 from core.contracts.sce.commands import Command, Reply
 from core.contracts.sce.medius import (
@@ -230,16 +230,24 @@ def _frames(raw: bytes):
         pos = end
 
 
-def _encode(ch: Channel, body: bytes, peer: bool = False) -> bytes:
-    return b"".join(ch.encode(tag, data, peer=peer) for tag, data in _frames(body))
+def _encode(ch: Channel, reply: Reply, peer: bool = False) -> bytes:
+    return b"".join(
+        ch.encode(item.tag, item.payload, peer=peer) for item in reply.records
+    )
+
+
+def _plain(reply: Reply) -> bytes:
+    return b"".join(frame(item.tag, item.payload) for item in reply.records)
 
 
 def _udp(name, packet, send):
     if packet.path == "/nat":
         if len(packet.body) != 4 or packet.body[-1] == 0xD4:
             return Response()
-        return Reply.model_validate(
-            invoke(name, packet, Command(operation="", payload=packet.body), send)
+        return Response(
+            body=Reply.model_validate(
+                invoke(name, packet, Command(operation="", payload=packet.body), send)
+            ).body
         )
     # Validate the entire datagram before the first binding or relay mutation.
     commands = []
@@ -255,8 +263,13 @@ def _udp(name, packet, send):
         if command.tag not in (2, 3, 4, 5, 22):
             continue
         reply = Reply.model_validate(invoke(name, packet, command, send))
-        result.body += reply.body
-        result.deliveries.extend(reply.deliveries)
+        result.body += _plain(reply)
+        for push in reply.deliveries:
+            if push.tag is not None:
+                push.body = frame(push.tag, push.body)
+            result.deliveries.append(
+                Delivery.model_validate(push.model_dump(exclude={"tag"}))
+            )
     return result
 
 
@@ -282,15 +295,20 @@ def exchange(name: str, packet: Request, send, channels=None) -> Response:
     def finish(reply: Reply) -> Response:
         deliveries = []
         for delivery in reply.deliveries:
-            if delivery.connection_id and delivery.body:
+            if delivery.connection_id and delivery.tag is not None:
                 target = channels.get((service, delivery.connection_id))
                 if target is None:
                     continue
-                delivery.body = _encode(target, delivery.body)
-            deliveries.append(delivery)
-        reply.deliveries = deliveries
-        return Response.model_validate(
-            reply.model_dump(exclude={"client_index", "count"})
+                delivery.body = target.encode(delivery.tag, delivery.body)
+            deliveries.append(
+                Delivery.model_validate(delivery.model_dump(exclude={"tag"}))
+            )
+        return Response(
+            body=reply.body,
+            deliveries=deliveries,
+            close=reply.close,
+            status=reply.status,
+            headers=reply.headers,
         )
 
     if packet.method == "UDP":
@@ -372,9 +390,13 @@ def exchange(name: str, packet: Request, send, channels=None) -> Response:
             if ch.encrypted
             else frame(20, bytes(64)) + frame(19, bytes(64))
         )
-        reply.body = keys + _encode(ch, reply.body, peer=True)
-    elif reply.body and not (tag == 5 and service in ("mas", "muis")):
-        reply.body = _encode(ch, reply.body)
+        reply.body = keys + _encode(ch, reply, peer=True)
+    elif reply.records:
+        reply.body = (
+            _plain(reply)
+            if tag == 5 and service in ("mas", "muis")
+            else _encode(ch, reply)
+        )
     if reply.close:
         channels.pop(key, None)
     return finish(reply)

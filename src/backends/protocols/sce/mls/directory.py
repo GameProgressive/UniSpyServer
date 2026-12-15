@@ -66,56 +66,50 @@ _EMPTY = {
 }
 
 
-def query(db: Session, channel: Channel, code: int, payload: bytes) -> list[bytes]:
-    if code in (0x5401, 0x7C01, 0xDA01):
-        return [clan(db, channel, code, payload)]
-    if code == 0x3101:
-        account = unpack_from("<i", payload, 40)[0]
-        name = storage.select_mas_accounts_query(db, {"account": account})
-        return [
-            reply(
-                payload,
-                0x3201,
-                0,
-                pack("<32sIii256x", fixed(name or "", 32), channel.app_id, 2, 1),
-            )
-        ]
-    if code == 0x8601:
-        version = os.getenv(
-            "UNISPY_MLS_SERVER_VERSION", "Medius Lobby Server Version 2.10.0009"
+def player(db: Session, channel: Channel, payload: bytes) -> list[bytes]:
+    account = unpack_from("<i", payload, 40)[0]
+    name = storage.select_mas_accounts_query(db, {"account": account})
+    return [
+        reply(
+            payload,
+            12801,
+            0,
+            pack("<32sIii256x", fixed(name or "", 32), channel.app_id, 2, 1),
         )
-        return [pack("<H", 0x8701) + payload[2:23] + fixed(version, 56)]
-    if code == 0x8C01:
-        location = os.getenv("UNISPY_MLS_LOCATION_NAME", "UniSpy")
-        return [header(payload, 0x8D01) + pack("<i64sii", 1, fixed(location, 64), 0, 1)]
-    if code == 0x4701 and len(payload) >= 46:
-        path = os.getenv("UNISPY_MLS_POLICY_FILE")
-        policy = b""
-        if path:
-            with open(path, "rb") as file:
-                policy = file.read(65536)
-        return [
-            reply(
-                payload,
-                0x4801,
-                0,
-                pack("<256si", policy[i : i + 255], i + 255 >= len(policy)),
-            )
-            for i in range(0, max(1, len(policy)), 255)
-        ]
-    if code in (0x8E01, 0x9601, 0x1101, 0x0B04, 0x5001, 0x4E01):
-        return [reply(payload, code + 0x100)]
-    if code in _EMPTY:
-        target, width = _EMPTY[code]
-        return [reply(payload, target, 1, bytes(width) + pack("<i", 1))]
-    if code == 0xD201:
-        return [header(payload, 0xD301) + pack("<40xii", 1, 1)]
-    if code == 0x0D04 and len(payload) >= 30:
-        return [reply(payload, 0x0E04, 0, payload[26:30] + bytes(400))]
-    if code == 0xF101 and len(payload) >= 30:
-        return [reply(payload, 0xF201, 1, bytes(8))]
-    if code == 0x1204 and len(payload) >= 50:
-        return [reply(payload, 0x1304, 0, payload[26:50])]
-    if code == 0x9801 and len(payload) >= 110:
-        return [header(payload, 0x9901) + fixed(cstr(payload[46:110]), 64) + bytes(7)]
-    return []
+    ]
+
+
+def version(db: Session, channel: Channel, payload: bytes) -> list[bytes]:
+    version = os.getenv(
+        "UNISPY_MLS_SERVER_VERSION", "Medius Lobby Server Version 2.10.0009"
+    )
+    return [pack("<H", 34561) + payload[2:23] + fixed(version, 56)]
+
+
+def locations(db: Session, channel: Channel, payload: bytes) -> list[bytes]:
+    location = os.getenv("UNISPY_MLS_LOCATION_NAME", "UniSpy")
+    return [header(payload, 36097) + pack("<i64sii", 1, fixed(location, 64), 0, 1)]
+
+
+def policy(db: Session, channel: Channel, payload: bytes) -> list[bytes]:
+    if len(payload) < 46:
+        return []
+    path = os.getenv("UNISPY_MLS_POLICY_FILE")
+    policy = b""
+    if path:
+        with open(path, "rb") as file:
+            policy = file.read(65536)
+    return [
+        reply(
+            payload,
+            18433,
+            0,
+            pack("<256si", policy[i : i + 255], i + 255 >= len(policy)),
+        )
+        for i in range(0, max(1, len(policy)), 255)
+    ]
+
+
+def empty_list(code: int, payload: bytes) -> list[bytes]:
+    target, width = _EMPTY[code]
+    return [reply(payload, target, 1, bytes(width) + pack("<i", 1))]

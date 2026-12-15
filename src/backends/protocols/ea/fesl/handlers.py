@@ -1,3 +1,5 @@
+"""FESL transactions over a persistent client or dedicated-server connection."""
+
 import os
 from datetime import UTC, datetime
 
@@ -12,8 +14,6 @@ from . import account
 from . import data as storage
 from . import requests as req
 from . import responses as res
-
-"""FESL transactions over a persistent client or dedicated-server connection."""
 
 
 def _hello(server: bool, domain: str, timeout: int) -> dict[str, object]:

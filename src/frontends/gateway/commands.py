@@ -94,7 +94,7 @@ def dispatch(name: str, packet: Request, send, *, channels=None) -> Response:
 
 
 def _np(name: str, request: Request, send) -> Response:
-    from core.contracts.sce.np import GREETING, HEADER, packet
+    from core.contracts.sce.np import GREETING, HEADER, notification, packet
 
     seq = 0
     data = np_commands.Command(operation="")
@@ -113,4 +113,12 @@ def _np(name: str, request: Request, send) -> Response:
         result.body = GREETING
     if data.code is not None:
         result.body = packet(1, data.code, seq, result.payload) + result.body
-    return Response.model_validate(result.model_dump(exclude={"payload"}))
+    for event in result.events:
+        body = notification(event.command, event.name, event.online)
+        if event.connection_id:
+            result.deliveries.append(
+                Delivery(connection_id=event.connection_id, body=body)
+            )
+        else:
+            result.body += body
+    return Response.model_validate(result.model_dump(exclude={"payload", "events"}))
