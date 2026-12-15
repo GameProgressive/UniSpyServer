@@ -116,7 +116,17 @@ fi
 bash "$sdk/Samples/headless/run-live.sh" "$bin" >"$CI_WORK/sdk.log" 2>&1
 grep '^PASS ' "$CI_WORK/sdk.log" | tee "$report/sdk.txt"
 [[ $(wc -l <"$report/sdk.txt") -eq 11 ]]
-[[ $(psql -XAtc "select count(distinct (cookie,client_index)) from unispy.nat_result_caches where cookie in (666,667) and is_success") == 4 ]]
+# UDP reports can reach the database after the SDK process exits.
+for _ in {1..40}; do
+    count=$(psql -XAt -v ON_ERROR_STOP=1 -c "select count(distinct (cookie,client_index)) from unispy.nat_result_caches where cookie in (666,667) and is_success")
+    [[ $count == 4 ]] && break
+    sleep .25
+done
+echo "Successful NATNEG reports $count/4"
+if [[ $count != 4 ]]; then
+    psql -Xc 'select cookie, client_index, is_success from unispy.nat_result_caches limit 10'
+    exit 1
+fi
 if [[ $MODE == auto ]]; then
     for i in 2 3; do grep -q 'Encrypted peer path active' "$CI_WORK/player$i.log"; done
 elif [[ $MODE != direct ]]; then
