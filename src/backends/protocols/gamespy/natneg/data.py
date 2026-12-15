@@ -17,7 +17,7 @@ def add_init_packet(info: InitPacketCaches, session: Session) -> None:
     assert isinstance(info, InitPacketCaches)
 
     session.add(info)
-    session.commit()
+    session.flush()
 
 
 def clean_expired_init_cache(session: Session) -> None:
@@ -25,7 +25,7 @@ def clean_expired_init_cache(session: Session) -> None:
         InitPacketCaches.update_time < datetime.now(
             timezone.utc) - timedelta(minutes=5)
     ).delete()
-    session.commit()
+    session.flush()
 
 
 def count_init_info(cookie: int, version: int, session: Session) -> int:
@@ -79,20 +79,20 @@ def get_init_caches(
 def update_init_info(info: InitPacketCaches, session: Session) -> None:
     assert isinstance(info, InitPacketCaches)
 
-    session.commit()
+    session.flush()
 
 
 def remove_init_info(info: InitPacketCaches, session: Session) -> None:
     assert isinstance(info, InitPacketCaches)
 
     session.delete(info)
-    session.commit()
+    session.flush()
 
 
 def store_nat_result_info(info: NatResultCaches, session: Session) -> None:
     assert isinstance(info, NatResultCaches)
     session.add(info)
-    session.commit()
+    session.flush()
 
 
 def update_nat_result_info(info: NatResultCaches, session: Session) -> None:
@@ -114,7 +114,7 @@ def remove_nat_result_info(info: NatResultCaches, session: Session) -> None:
     assert isinstance(info, NatResultCaches)
 
     session.delete(info)
-    session.commit()
+    session.flush()
 
 
 def get_nat_result_info(info: NatResultCaches, session: Session) -> list[NatResultCaches]:

@@ -45,7 +45,7 @@ def update_online_time(ip: str, port: int, session: Session):
     if result is None:
         return False
     result.lastonline = datetime.now()
-    session.commit()
+    session.flush()
 
 
 def del_buddy(target_profile_id: int, subprofile_id: int, session: Session):
@@ -63,7 +63,7 @@ def del_buddy(target_profile_id: int, subprofile_id: int, session: Session):
         )
     else:
         session.delete(friend)
-        session.commit()
+        session.flush()
 
 
 def get_blocked_profile_id_list(
@@ -274,7 +274,7 @@ def update_online_status(subprofile_id: int, status: LoginStatus, session: Sessi
         return
     user, profile, subprofile = result.tuple()
     user.lastonline = datetime.now()
-    session.commit()
+    session.flush()
 
 
 def get_user_infos_by_authtoken(auth_token: str, session: Session) -> LoginData | None:
@@ -355,7 +355,7 @@ def add_block(subprofile_id: int, target_id: int, session: Session) -> None:
             profileid=subprofile.profileid,
         )
         session.add(b)
-        session.commit()
+        session.flush()
 
 
 def remove_block(subprofile_id: int, target_profile_id: int, session: Session):
@@ -373,7 +373,7 @@ def remove_block(subprofile_id: int, target_profile_id: int, session: Session):
     if result is None:
         return
     session.delete(result)
-    session.commit()
+    session.flush()
 
 
 def add_buddy(
@@ -418,7 +418,7 @@ def add_buddy(
         update_time=datetime.now(),
     )
     session.add(request)
-    session.commit()
+    session.flush()
 
 
 def get_friend_add_info(
@@ -500,7 +500,7 @@ def set_friendship_bidirectional(
         session.add(to_from_relation)
 
     session.delete(result)
-    session.commit()
+    session.flush()
 
 
 def update_friend_info(
@@ -519,7 +519,7 @@ def update_friend_info(
 
     if result == 0:
         session.add(f)
-        session.commit()
+        session.flush()
 
 
 def add_nick_name(profile_id: int, old_nick: str, new_nick: str, session: Session):
@@ -537,7 +537,7 @@ def add_nick_name(profile_id: int, old_nick: str, new_nick: str, session: Sessio
         raise GPDatabaseException("No user infomation found in database.")
 
     result.nick = new_nick
-    session.commit()
+    session.flush()
 
 
 # def update_profile_info(profile: Profiles):
@@ -550,12 +550,12 @@ def update_unique_nick(subprofile_id: int, unique_nick: str, session: Session):
     if result is None:
         raise GPDatabaseException("user not existed")
     result.uniquenick = unique_nick
-    session.commit()
+    session.flush()
 
 
 def update_subprofile_info(subprofile: SubProfiles, session: Session):
     session.add(subprofile)
-    session.commit()
+    session.flush()
 
 
 def get_status(subprofile_id: int, session: Session) -> dict:
@@ -603,7 +603,7 @@ def update_status(
     assert isinstance(result.extra_info, dict)
     result.extra_info["locstring"] = location_string
 
-    session.commit()
+    session.flush()
 
 
 def update_new_nick(subprofile_id: int, old_nick: str, new_nick: str, session: Session):
@@ -618,7 +618,7 @@ def update_new_nick(subprofile_id: int, old_nick: str, new_nick: str, session: S
 
     if result.nick == old_nick and result.nick != new_nick:
         result.nick = new_nick
-    session.commit()
+    session.flush()
 
 
 def update_cdkey(subprofile_id: int, cdkey: str, session: Session):
@@ -628,13 +628,13 @@ def update_cdkey(subprofile_id: int, cdkey: str, session: Session):
 
     subprofile.cdkeyenc = cdkey
 
-    session.commit()
+    session.flush()
 
 
 def update_uniquenick(subprofile_id: int, uniquenick: str, session: Session):
     subprofile = get_subprofile_by_id(subprofile_id, session)
     subprofile.uniquenick = uniquenick
-    session.commit()
+    session.flush()
 
 
 def update_profiles(subprofile_id: int, extra_info: ExtraInfo, session: Session):
@@ -651,7 +651,7 @@ def update_profiles(subprofile_id: int, extra_info: ExtraInfo, session: Session)
     for key, value in extra_info.model_dump(mode="json").items():
         profile.extra_info[key] = value
 
-    session.commit()
+    session.flush()
 
 
 def update_user(session_key):

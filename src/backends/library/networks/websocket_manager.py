@@ -30,7 +30,7 @@ class WebsocketManager:
 
     def disconnect(self, ws: WebSocket, key: str):
         assert ws.client is not None
-        if key in self.client_pool:
+        if self.client_pool.get(key) is ws:
             del self.client_pool[key]
 
     def get_websocket(self, id: str) -> WebSocket | None:

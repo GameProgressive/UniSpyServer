@@ -128,7 +128,7 @@ class NewUserHandler(HandlerBase):
             createddate=datetime.now(),
         )
         self._session.add(self.user)
-        self._session.commit()
+        self._session.flush()
 
     def _create_profile(self) -> None:
         profile_dict = {}
@@ -144,7 +144,7 @@ class NewUserHandler(HandlerBase):
             nick=self._request.data.nick,
         )
         self._session.add(self.profile)
-        self._session.commit()
+        self._session.flush()
 
     def _create_subprofile(self) -> None:
         assert self.profile
@@ -158,7 +158,7 @@ class NewUserHandler(HandlerBase):
             cdkeyenc=self._request.data.cd_key,
         )
         self._session.add(self.subprofile)
-        self._session.commit()
+        self._session.flush()
 
 
 class NicksHandler(HandlerBase):

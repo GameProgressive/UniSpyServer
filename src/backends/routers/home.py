@@ -21,7 +21,12 @@ from backends.routers.gamespy import (
     server_browser,
     web_services,
 )
-from backends.services.register import register_services
+from backends.services.register import (
+    init_registry, leases, list_services, register_services, unregister,
+)
+from backends.library.database.pg_orm import get_engine
+from redis.exceptions import RedisError
+from sqlalchemy.exc import SQLAlchemyError
 from frontends.gamespy.library.configs import CONFIG, ServerConfig
 from frontends.gamespy.library.exceptions.general import UniSpyException
 from frontends.gamespy.library.log.log_manager import LogManager
@@ -33,7 +38,12 @@ from contextlib import asynccontextmanager
 async def lifespan(app: FastAPI):
     # Runs before FastAPI starts accepting requests
     init_database()
-    yield
+    init_registry()
+    try:
+        yield
+    finally:
+        leases.close()
+        get_engine().dispose()
 
 app = FastAPI(lifespan=lifespan)
 
@@ -85,18 +95,41 @@ def general_exception_handler(_, exc: Exception):
     )
 
 
+@app.get("/health/live")
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+@app.get("/health/ready")
+def readiness():
+    try:
+        init_database()
+        leases.ping()
+    except (SQLAlchemyError, RedisError):
+        return JSONResponse({"status": "unavailable"}, status_code=503)
+    return {"status": "ready"}
+
+
+@app.get("/services")
+def services():
+    return list_services()
+
+
 @app.post("/")
-def home(request: Request, config: ServerConfig) -> dict:
-    # todo add the server config to our database
+@app.post("/services/register")
+@app.post("/services/heartbeat")
+def home(request: Request, config: ServerConfig, instance: UUID | None = None) -> dict:
     assert request.client is not None
     check_public_ip(request.client.host, config.listening_address)
-    # response = register_services(config, request.client.host)
-    return {"status": "online"}
+    return register_services(config, request.client.host, instance or config.server_id)
+
+
+@app.post("/services/unregister")
+def remove_service(request: Request, config: ServerConfig, instance: UUID):
+    assert request.client is not None
+    check_public_ip(request.client.host, config.listening_address)
+    return {"removed": unregister(config.server_id, config.server_name, instance)}
 
 
 class RegisterRequest(BaseModel):

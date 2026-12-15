@@ -290,7 +290,7 @@ def create_records(
 
     sake = SakeStorage(tableid=table_id, record=records)
     session.add(sake)
-    session.commit()
+    session.flush()
     assert isinstance(sake.id, int)
     return sake.id
 
@@ -308,7 +308,7 @@ def update_record(
         raise SakeException("Records do not existed", command_name)
 
     result.record = records  # type: ignore
-    session.commit()
+    session.flush()
     record_id: int = cast(int, result.id)
     return record_id
 
@@ -320,7 +320,7 @@ def delete_record(table_id: str, command_name: CommandName, session: Session) ->
         raise SakeException("Records not existed", command_name)
 
     session.delete(result)
-    session.commit()
+    session.flush()
 
 
 if __name__ == "__main__":

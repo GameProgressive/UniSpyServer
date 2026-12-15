@@ -1,3 +1,4 @@
+from uuid import uuid4
 import signal
 import threading
 from types import MappingProxyType
@@ -58,6 +59,8 @@ class ServiceBase:
         assert isinstance(config_name, str)
         assert config_name in CONFIG.servers
         self.config = CONFIG.servers[config_name]
+        self._instance = uuid4()
+        self._registered = False
         self._network_server_cls = network_server_cls
         self._client_cls = client_cls
         self._create_logger()
@@ -91,11 +94,21 @@ class ServiceBase:
                 self._broker.unsubscribe()
         finally:
             self._network_server.stop()
+            if self._registered:
+                try:
+                    backend.post(self._service_url("unregister"),
+                                 json=self.config.model_dump(mode="json"), timeout=(0.3, 0.5))
+                except UniSpyException:
+                    self._logger.warn("Backend unavailable, lease will expire")
+                self._registered = False
+
+    def _service_url(self, action):
+        return f"{CONFIG.backend.http_url}/services/{action}?instance={self._instance}"
 
     @staticmethod
     def get_data_from_backends(url: str, json_str: str):
         status, data = backend.post_json(
-            url, data=json_str, headers={"Content-Type": "application/json"}
+            url, data=json_str, timeout=(1, 2), headers={"Content-Type": "application/json"}
         )
         if status != 200:
             raise UniSpyException(f"Backend registration failed (HTTP {status})")
@@ -117,7 +130,9 @@ class ServiceBase:
         if CONFIG.unittest.is_collect_request:
             return
         self._heartbeat_to_backend(
-            CONFIG.backend.http_url, self.config.model_dump_json())
+            self._service_url("heartbeat" if self._registered else "register"),
+            self.config.model_dump_json())
+        self._registered = True
 
     def _start_websocket(self):
         from urllib.parse import urlencode
@@ -139,17 +154,21 @@ class ServiceBase:
             - set the schedular to send heartbeat info to backend to keep the infomation update
         """
         # launch schedular
-        self._heartbeat_job = schedule.every(30).seconds.do(self._post_task)
+        self._heartbeat_job = schedule.every(30).seconds.do(self._run_heartbeat)
+
+    def _run_heartbeat(self):
+        # Cover protocol-specific heartbeat calls too (e.g. GameTrafficRelay).
+        try:
+            self._post_task()
+        except UniSpyException as exc:
+            self._logger.warn(exc.message)
 
     def _post_task(self):
         """
         the post task after network server launched
         call this function in server factory
         """
-        try:
-            self._connect_to_backend()
-        except UniSpyException as exc:
-            self._logger.warn(exc.message)
+        self._connect_to_backend()
 
 
 class ServicesFactory:

@@ -4,7 +4,6 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from backends.library.database.pg_orm import (
-    _engine,
     ChatChannelCaches,
     ChatChannelUserCaches,
     ChatUserCaches,
@@ -92,7 +91,7 @@ class ChannelHelper:
         )
         session.add(chan_user)
 
-        session.commit()
+        session.flush()
         return chan_user
 
     @staticmethod
@@ -108,7 +107,7 @@ class ChannelHelper:
             print("user is not in channel, so can not quit")
             return
         session.delete(quiter)
-        session.commit()
+        session.flush()
 
     @staticmethod
     def kick(
@@ -138,7 +137,7 @@ class ChannelHelper:
                 "kick failed, kicker is not channel operator", channel.channel_name
             )
         session.delete(kickee)
-        session.commit()
+        session.flush()
 
     @staticmethod
     def invite(
@@ -154,9 +153,7 @@ class ChannelHelper:
             )
 
         assert isinstance(invitee.nick_name, str)
-        channel.invited_nicks.append(invitee.nick_name)
-        with Session(_engine) as session:
-            session.commit()
+        channel.invited_nicks = [*channel.invited_nicks, invitee.nick_name]
 
     @staticmethod
     def create(
@@ -194,7 +191,7 @@ class ChannelHelper:
             modes=modes,
         )
         session.add(cache)
-        session.commit()
+        session.flush()
 
         return cache
 
@@ -212,7 +209,7 @@ class ChannelHelper:
             else:
                 ChannelHelper.mode_unset(
                     name, channel, changer, request, session)
-        session.commit()
+        session.flush()
 
     @staticmethod
     def mode_set(
@@ -350,4 +347,4 @@ class ChannelHelper:
         kv: dict, channel: ChatChannelCaches, session: Session
     ):
         channel.key_values = kv
-        session.commit()
+        session.flush()

@@ -23,7 +23,7 @@ class BackendClient:
         session = self._local.session
         session.cookies.clear()
         try:
-            return session.post(url, timeout=self.timeout, allow_redirects=False, **kwargs)
+            return session.post(url, timeout=kwargs.pop("timeout", self.timeout), allow_redirects=False, **kwargs)
         except requests.RequestException as exc:
             self.close()
             raise UniSpyException(f"Backend request failed ({type(exc).__name__})") from exc

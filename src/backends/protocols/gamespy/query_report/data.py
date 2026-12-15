@@ -59,7 +59,7 @@ def status_update(session: Session, instant_key: str):
     if cache is None:
         raise QRException("No server found, please make sure there is a server.")
     cache.avaliable = True  # type: ignore
-    session.commit()
+    session.flush()
 
 
 def get_peer_group_channel(game_name: str, session: Session) -> list[PeerRoomInfo]:
@@ -218,7 +218,7 @@ def check_game_server_cache_conflict(
     cache = get_server_info_with_ip_and_port(ip, port, session)
     if cache is not None and cache.instant_key != instant_key:
         session.delete(cache)
-        session.commit()
+        session.flush()
 
 
 def get_server_info_with_ip_and_port(
@@ -243,7 +243,7 @@ def get_server_info_with_ip_and_port(
 
 def remove_server_info(info: GameServerCaches, session: Session) -> None:
     session.delete(info)
-    session.commit()
+    session.flush()
 
 
 # todo finish the GameServerCaches creation
@@ -251,7 +251,7 @@ def remove_server_info(info: GameServerCaches, session: Session) -> None:
 
 def create_game_server_cache(info: GameServerCaches, session: Session) -> None:
     session.add(info)
-    session.commit()
+    session.flush()
 
 
 def update_game_server_cache(
@@ -273,7 +273,7 @@ def update_game_server_cache(
     cache.update_time = datetime.now()  # type: ignore
     cache.status = server_status  # type: ignore
     cache.data = data  # type: ignore
-    session.commit()
+    session.flush()
 
 
 def refresh_game_server_cache(client_ip: str, client_port: int, session: Session):
@@ -281,14 +281,14 @@ def refresh_game_server_cache(client_ip: str, client_port: int, session: Session
     if cache is None:
         raise QRException("no game server cache found, please check the database")
     cache.update_time = datetime.now()  # type: ignore
-    session.commit()
+    session.flush()
 
 
 def clean_expired_game_server_cache(session: Session):
     session.query(GameServerCaches).where(
         GameServerCaches.update_time < __expire_time()
     ).delete()
-    session.commit()
+    session.flush()
 
 
 # region Json query
