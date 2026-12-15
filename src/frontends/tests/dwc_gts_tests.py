@@ -13,11 +13,13 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
-from backends.protocols.dwc import gts, pokemon
+from backends.protocols.dwc import gts
+from backends.protocols.dwc import pokemon as tokens
 from backends.protocols.dwc.gts import battle
 from backends.protocols.dwc.gts.handlers import PokemonGTSHandler
 from backends.protocols.dwc.gts.requests import PokemonGTSRequest
 from core.contracts.dwc.http import Request, Response
+from frontends.dwc import pokemon
 from frontends.tests.protocol_helpers import in_session
 
 run_gts = in_session(PokemonGTSHandler, PokemonGTSRequest)
@@ -266,7 +268,7 @@ class GtsTests(unittest.TestCase):
 
     def test_capacity_replacement_and_expired_reclamation(self):
         info = _PREFIX[5] + "worldexchange/info.asp"
-        with patch.object(pokemon, "_MAX_TOKENS", 1):
+        with patch.object(tokens, "_MAX_TOKENS", 1):
             self.signed(5, 7, info, b"")
             q = self.signed(5, 7, info, b"")
             self.assertEqual(self.request(info, "pid=8").status, 503)

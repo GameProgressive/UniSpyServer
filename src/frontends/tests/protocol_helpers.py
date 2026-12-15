@@ -8,8 +8,26 @@ def in_session(handler_type, request_type):
     from typing import Any
 
     def run(db, request) -> Any:
+        from core.contracts.dwc.services import ServiceName
+        from frontends.dwc.transport import dispatch
         from frontends.gateway.rpc import ADAPTERS, adapted
 
+        service = {
+            "terminal": ServiceName.GEN4
+            if request.path == "/gen4"
+            else ServiceName.GEN5,
+            "gts": ServiceName.GTS,
+            "plaza": ServiceName.PLAZA,
+            "vldt": ServiceName.VLDT,
+        }.get(request_type.__module__.split(".")[-2])
+        if service:
+
+            def post(path, envelope):
+                handler = handler_type(request_type.model_validate(envelope))
+                handler.handle_in_session(db)
+                return handler.response.result
+
+            return dispatch(service, request, post)
         listener = request_type.model_fields.get("listener")
         if listener and listener.default in ADAPTERS:
             from types import SimpleNamespace

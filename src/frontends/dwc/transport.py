@@ -18,12 +18,52 @@ from frontends.library.network.http_wire import RateLimit, request_headers, send
 __all__ = ["Client", "RateLimit", "TerminalHandler", "exchange", "request_headers"]
 
 
+def dispatch(service: ServiceName, request: Request, post) -> Response:
+    from core.contracts.dwc.services import check_packet
+    from frontends.dwc import pokemon, terminal
+
+    status = check_packet(service, request)
+    if status:
+        return Response(status=status)
+    path = route_for(service, request)
+    envelope = request.model_dump(mode="json")
+    if service in GENERATIONS:
+        del envelope["body"]
+        return terminal.exchange(
+            request,
+            lambda data: post(path, dict(envelope, data=data.model_dump(mode="json"))),
+        )
+    if service in (ServiceName.GTS, ServiceName.PLAZA):
+        query = pokemon.parse(request)
+        if isinstance(query, Response):
+            return query
+        del envelope["query"]
+        envelope["data"] = query.model_dump(mode="json")
+    if service == ServiceName.VLDT:
+        records = (
+            pokemon.records(request)
+            if request.path == "/pokemon/validate" and request.method == "POST"
+            else []
+        )
+        if isinstance(records, Response):
+            return records
+        del envelope["body"]
+        envelope["records"] = [r.model_dump() if r else None for r in records]
+    return post(path, envelope)
+
+
 def exchange(service: ServiceName, request: Request) -> Response:
+    return dispatch(target(service, request.path), request, _post)
+
+
+def _post(path: str, envelope: dict) -> Response:
+    import json
+
     """The caller token authenticates the frontend, independently of console auth."""
     try:
         with backend.post(
-            f"{CONFIG.backend.http_url}{route_for(target(service, request.path), request)}",
-            data=request.model_dump_json().encode(),
+            f"{CONFIG.backend.http_url}{path}",
+            data=json.dumps(envelope).encode(),
             headers={
                 "Content-Type": "application/json",
                 "Authorization": "Bearer " + os.environ["UNISPY_DWC_RPC_TOKEN"],

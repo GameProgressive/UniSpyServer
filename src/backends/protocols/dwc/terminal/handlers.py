@@ -1,3 +1,5 @@
+from core.contracts.dwc.pokemon import Terminal
+
 """Pokémon Global Terminal. The generation is selected by the TCP listener."""
 
 import struct
@@ -12,39 +14,8 @@ from . import data as storage
 from .requests import PokemonGlobalTerminalRequest
 from .responses import PokemonGlobalTerminalResponse
 
-_GEN4_SIZES = {
-    0x08: 0x360,
-    0x09: 0x14C,
-    0x20: 0x220,
-    0x21: 0x14C,
-    0xD8: 0x1E8C,
-    0xD9: 0x15C,
-    0xDA: 0x14C,
-    0xDB: 0x148,
-    0xF0: 0x140,
-    0xF1: 0x164,
-}
-_GEN5_SIZES = {
-    0x08: 0x370,
-    0x09: 0x14C,
-    0xF0: 0x1AE8,
-    0xF1: 0x15C,
-    0xF2: 0x14C,
-    0xF3: 0x148,
-}
 _ERROR = b"\x02\0"
 _OK = bytes(2)
-# The fixed permutation used by the Gen IV packet format after the first five bytes.
-_PAD = bytes.fromhex(
-    "1F98A546765C3D0E931833280B07038202438A86DB383419D6F959B2AD6A7DBC"
-    "EEE03A3FCA4C2568F4A95BF722605A6FFA1B79E917B1009CAA5E9DFFEAA00D4B"
-    "75F661855DBBDCFB642E7AABF1E8440CB88FA80A8EBDE13BFC3C9F1A56C5E2F5"
-    "47D9D78CCD97F07B8BC34F450490811E6BC9D373C6E724BA32F3C0EC57CCC4B6"
-    "C1AEAF88F284CE4A0F9441B4742AD1701CD4B0C20908169BB58D2BD289B799A1"
-    "306554409671FEBF3106E514E6DA4826AC879AD8A6EB92CFFD771D219E363553"
-    "3ED0D562585F637C7E5229122C78059155E3A2B9F8509513807F1127CB374E51"
-    "15EFA7724D8349A469DE20A367DF1042396C2DC723E4DDEDBE66B32F016E6DC8"
-)
 _VIDEO_TEMPLATES = (
     "693612752240",
     "807262491441",
@@ -57,13 +28,6 @@ _VIDEO_TEMPLATES = (
     "267232458978",
     "219179916569",
 )
-
-
-def crypt_gen4(packet: bytes) -> bytes:
-    offset = packet[0] + packet[4]
-    return packet[:5] + bytes(
-        value ^ _PAD[(i + offset) & 255] for i, value in enumerate(packet[5:], 5)
-    )
 
 
 def _video_serial(key: int) -> int:
@@ -80,19 +44,15 @@ def _video_serial(key: int) -> int:
     return int("".join(map(str, template)))
 
 
-def _gallery(db: Session, gen: int, op: int, pid: int, data: bytes) -> bytes:
+def _gallery(db: Session, gen: int, op: int, pid: int, data: Terminal) -> bytes:
     kind = "musical" if gen == 5 else "dressup" if op >= 0x20 else "box"
     if op in (0x08, 0x20):
-        if kind == "box":
-            category = struct.unpack_from("<I", data)[0]
-            data = data[4:]
-        else:
-            category = struct.unpack_from("<H", data, 0x84 if gen == 5 else 0x8C)[0]
+        category = data.category
         serial = storage.insert_pkmn_terminal_gallery(
-            db, {"kind": kind, "pid": pid, "category": category, "data": data}
+            db, {"kind": kind, "pid": pid, "category": category, "data": data.content}
         )
         return struct.pack("<2xQ", serial)
-    category = struct.unpack_from("<I" if kind == "box" else "<H", data, 4)[0]
+    category = data.category
     rows = storage.select_pkmn_terminal_gallery(
         db,
         {
@@ -138,16 +98,8 @@ def _formats(gen: int, ranking: int, category: int) -> tuple[list[int], bool]:
     return [category], False
 
 
-def _upload_video(db: Session, gen: int, pid: int, data: bytes) -> bytes | None:
-    header_len = 228 if gen == 4 else 196
-    signature = b""
-    if gen == 5:
-        size = struct.unpack_from("<I", data, 6308)[0]
-        if size > 256:
-            return None
-        signature = data[6312 : 6312 + size]
-        data = data[:6308]
-    header = data[:header_len]
+def _upload_video(db: Session, gen: int, pid: int, data: Terminal) -> bytes | None:
+
     key = storage.select_upload_video(db).scalar_one()
     serial = _video_serial(key)
     storage.insert_pkmn_terminal_videos(
@@ -157,23 +109,26 @@ def _upload_video(db: Session, gen: int, pid: int, data: bytes) -> bytes | None:
             "serial": serial,
             "gen": gen,
             "pid": pid,
-            "header": header,
-            "data": data[header_len:],
-            "signature": signature,
-            "metagame": header[0xA6],
-            "country": header[0x17],
-            "region": header[0x18],
-            "party": list(struct.unpack_from("<12H", header, 0x80)),
+            "header": data.header,
+            "data": data.content,
+            "signature": data.signature,
+            "metagame": data.metagame,
+            "country": data.country,
+            "region": data.region,
+            "party": data.party,
         },
     )
     return struct.pack("<2xQ", serial)
 
 
-def _search_videos(db: Session, gen: int, data: bytes) -> bytes:
-    ranking, species, category = struct.unpack_from("<IHB", data)
-    if gen == 5 and not data[8]:
-        category = 0xFF
-    country, region = data[7:9] if gen == 4 else data[10:12]
+def _search_videos(db: Session, gen: int, data: Terminal) -> bytes:
+    ranking, species, category, country, region = (
+        data.ranking,
+        data.species,
+        data.category,
+        data.country,
+        data.region,
+    )
     formats, popular = _formats(gen, ranking, category)
     # Decay while reading instead of refreshing the whole table as epochs roll over.
     rows = storage.select_pkmn_terminal_videos(
@@ -221,17 +176,21 @@ def _encode_teams(
     return result
 
 
-def _rankings(db: Session, pid: int, data: bytes) -> bytes:
-    if data:
+def _rankings(db: Session, pid: int, data: Terminal) -> bytes:
+    if data.entries:
         storage.select_rankings(db)
     periods = storage.select_pkmn_trainer_periods(db).all()
     if len(periods) != 2 or not periods[0].active:
         return _ERROR
     current, previous = periods
-    if not data:
+    if not data.entries:
         return _OK + bytes(current.record_types) + b"\x1c"
-    month, trainer, species = struct.unpack_from("<2xBBH", data)
-    entries = list(struct.iter_unpack("<II", data[12:]))
+    month, trainer, species, entries = (
+        data.month,
+        data.trainer,
+        data.species,
+        data.entries,
+    )
     if [kind for kind, _ in entries] != current.record_types:
         return _ERROR
     storage.delete_pkmn_trainer_scores(db, {"previous": previous.id})
@@ -300,17 +259,8 @@ class PokemonGlobalTerminalHandler(HandlerBase[PokemonGlobalTerminalRequest]):
         if request.method != "TCP" or request.path not in ("/gen4", "/gen5"):
             return Response(status=404)
         gen = 4 if request.path == "/gen4" else 5
-        packet = request.body
-        if len(packet) < 320 or struct.unpack_from("<I", packet)[0] != len(packet):
-            return Response(status=400)
-        op = packet[4]
-        sizes = _GEN4_SIZES if gen == 4 else _GEN5_SIZES
-        if sizes.get(op) != len(packet):
-            return Response(status=400)
-        if gen == 4:
-            packet = crypt_gen4(packet)
-        pid = struct.unpack_from("<I", packet, 8)[0]
-        data = packet[0x140:]
+        data = request.data
+        op, pid = data.op, data.pid
         if op < 0xD8:
             body = _gallery(db, gen, op, pid, data)
         elif gen == 4 and op >= 0xF0:
@@ -322,7 +272,6 @@ class PokemonGlobalTerminalHandler(HandlerBase[PokemonGlobalTerminalRequest]):
         elif op in (0xD9, 0xF1):
             body = _search_videos(db, gen, data)
         else:
-            serial = struct.unpack_from("<Q", data)[0]
+            serial = data.serial
             body = _video_event(db, gen, serial, op in (0xDB, 0xF3))
-        result = struct.pack("<IBB", len(body) + 6, op, packet[5]) + body
-        return Response(body=crypt_gen4(result) if gen == 4 else result)
+        return Response(body=body)

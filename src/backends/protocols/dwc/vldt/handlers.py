@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from backends.library.abstractions.handler_base import HandlerBase
 from core.contracts.dwc.http import Response
 
-from .data import _RECORD_SIZE, _tail, valid_record
+from .data import _tail, valid_record
 from .requests import PokemonValidationRequest
 from .responses import PokemonValidationResponse
 
@@ -34,20 +34,13 @@ class PokemonValidationHandler(HandlerBase[PokemonValidationRequest]):
             return Response(status=404)
         if request.method != "POST":
             return Response(status=405)
-        token, _, payload = request.body.partition(b"\0")
-        try:
-            token.decode("utf-8")
-        except UnicodeDecodeError:
-            return Response(status=400)
-        if payload[:2] not in (b"\0\0", b"\0\1") or (len(payload) - 2) % _RECORD_SIZE:
-            return Response(status=400)
         try:
             tail = _tail()
         except ValueError:
             return Response(status=503)
         results = bytearray([0])
-        for pos in range(2, len(payload), _RECORD_SIZE):
-            valid = valid_record(payload[pos : pos + _RECORD_SIZE])
+        for record in request.records:
+            valid = valid_record(record)
             if not valid:
                 results[0] = 1
             results.extend(bytes(4) if valid else b"\0\0\0\x3c")

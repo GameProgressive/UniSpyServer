@@ -11,7 +11,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
-from backends.protocols.dwc import gamesync, pokemon, terminal, vldt
+from backends.protocols.dwc import gamesync, terminal, vldt
 from backends.protocols.dwc.gamesync.handlers import PokemonGameSyncHandler
 from backends.protocols.dwc.gamesync.requests import PokemonGameSyncRequest
 from backends.protocols.dwc.plaza.handlers import PokemonPlazaHandler
@@ -21,6 +21,8 @@ from backends.protocols.dwc.terminal.requests import PokemonGlobalTerminalReques
 from backends.protocols.dwc.vldt.handlers import PokemonValidationHandler
 from backends.protocols.dwc.vldt.requests import PokemonValidationRequest
 from core.contracts.dwc.http import Request, Response
+from frontends.dwc import pokemon
+from frontends.dwc.terminal import crypt_gen4
 from frontends.tests.protocol_helpers import in_session
 
 run_plaza = in_session(PokemonPlazaHandler, PokemonPlazaRequest)
@@ -45,12 +47,12 @@ def _record(move: int = 1) -> bytes:
 
 class WireTests(unittest.TestCase):
     def test_validate_party_checksum_and_moves(self):
-        self.assertTrue(vldt.valid_record(_record()))
-        self.assertFalse(vldt.valid_record(_record(165)))
-        self.assertFalse(vldt.valid_record(_record(560)))
+        self.assertTrue(vldt.valid_record(pokemon.parse_record(_record())))
+        self.assertFalse(vldt.valid_record(pokemon.parse_record(_record(165))))
+        self.assertFalse(vldt.valid_record(pokemon.parse_record(_record(560))))
         damaged = bytearray(_record())
         damaged[55] ^= 1
-        self.assertFalse(vldt.valid_record(bytes(damaged)))
+        self.assertFalse(vldt.valid_record(pokemon.parse_record(bytes(damaged))))
         tail = b"\xee" * 128
         with (
             patch.dict(os.environ, UNISPY_PKMN_VLDT_RESPONSE_TAIL_HEX=tail.hex()),
@@ -129,7 +131,7 @@ class WireTests(unittest.TestCase):
             )
 
     def test_terminal_known_packets(self):
-        self.assertEqual(terminal.crypt_gen4(bytes(8)), bytes(5) + b"\x5c\x3d\x0e")
+        self.assertEqual(crypt_gen4(bytes(8)), bytes(5) + b"\x5c\x3d\x0e")
         self.assertEqual(terminal._video_serial(1), 807262491441)
         self.assertEqual(terminal._video_serial(10), 604723863350)
 
@@ -339,12 +341,12 @@ class PokemonTests(unittest.TestCase):
             + data
         )
         if gen == 4:
-            frame = terminal.crypt_gen4(frame)
+            frame = crypt_gen4(frame)
         response = run_terminal(
             self.db, Request(method="TCP", path=f"/gen{gen}", body=frame)
         )
         self.assertEqual(response.status, 200)
-        result = terminal.crypt_gen4(response.body) if gen == 4 else response.body
+        result = crypt_gen4(response.body) if gen == 4 else response.body
         self.assertEqual(result[:6], struct.pack("<IBB", len(result), op, 0x54))
         return result[6:]
 

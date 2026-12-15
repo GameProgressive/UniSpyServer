@@ -1,9 +1,9 @@
 from core.contracts.dwc.http import Request
-from core.contracts.dwc.services import ServiceName, check_packet
+from core.contracts.dwc.pokemon import Terminal
 
 
 class PokemonGlobalTerminalRequest(Request):
+    data: Terminal
+
     def check(self) -> int:
-        return check_packet(
-            ServiceName.GEN5 if self.path == "/gen5" else ServiceName.GEN4, self
-        )
+        return 0 if self.method == "TCP" and self.path in ("/gen4", "/gen5") else 400
