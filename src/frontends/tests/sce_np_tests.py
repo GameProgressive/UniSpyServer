@@ -9,12 +9,11 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
-from backends.protocols.sce.np.handlers import NPHandler
-from backends.protocols.sce.np.requests import NPRequest
+from backends.routers.sce.np import COMMANDS as NP_COMMANDS
 from core.contracts.gateway import Request, Response
-from frontends.tests.protocol_helpers import in_session
+from frontends.tests.protocol_helpers import commands_in_session
 
-handle = in_session(NPHandler, NPRequest)
+handle = commands_in_session("NP", NP_COMMANDS)
 
 
 def _call(db: Session, connection: str, command: int, data: bytes = b"") -> Response:

@@ -5,9 +5,11 @@ from core.contracts.ea.commands import Command
 from core.contracts.ea.frames import Frame, decode, encode
 from core.contracts.gateway import Delivery, Request, Response
 from core.contracts.listeners import ENDPOINTS
-from core.contracts.routes import EA_FESL, EA_THEATER
+from core.contracts.routes import EA_FESL, EA_THEATER, SCE_NP
+from core.contracts.sce import np_commands
 
 SERVICES = {
+    "np": (SCE_NP, np_commands),
     "fesl": (EA_FESL, fesl_commands),
     "theater": (EA_THEATER, theater_commands),
 }
@@ -41,6 +43,8 @@ def ea_command(packet: Request) -> Command:
 
 
 def dispatch(name: str, packet: Request, send) -> Response:
+    if name in {"NP", "NPUDP"}:
+        return _np(name, packet, send)
     from core.contracts.ea.commands import Reply
 
     try:
@@ -65,3 +69,26 @@ def dispatch(name: str, packet: Request, send) -> Response:
             for cid, frame in result.notifications.items()
         ],
     )
+
+
+def _np(name: str, request: Request, send) -> Response:
+    from core.contracts.sce.np import GREETING, HEADER, packet
+
+    seq = 0
+    data = np_commands.Command(operation="")
+    if request.method == "TCP":
+        if len(request.body) < HEADER.size:
+            return Response(close=True)
+        kind, code, length, seq = HEADER.unpack_from(request.body)
+        if kind != 0 or length != len(request.body):
+            return Response(close=True)
+        data.code = code
+        data.payload = request.body[HEADER.size :]
+    elif request.method == "UDP":
+        data.payload = request.body
+    result = np_commands.Reply.model_validate(invoke(name, request, data, send))
+    if request.method == "OPEN":
+        result.body = GREETING
+    if data.code is not None:
+        result.body = packet(1, data.code, seq, result.payload) + result.body
+    return Response.model_validate(result.model_dump(exclude={"payload"}))

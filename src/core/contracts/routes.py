@@ -101,7 +101,6 @@ ROUTES.update(dict.fromkeys(["DNAS"], SCE_DNAS + "/HttpHandler"))
 
 SCE_NP = "/SCE/NP"
 
-ROUTES.update(dict.fromkeys(["NP", "NPUDP"], SCE_NP + "/FrameHandler"))
 
 SCE_SVO = "/SCE/SVO"
 

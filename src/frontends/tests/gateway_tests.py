@@ -36,7 +36,9 @@ class GatewayTests(unittest.TestCase):
         )
         msg = Request(method="GET", path="/healthz").model_dump_json()
         self.assertEqual(
-            client.post(ROUTES["NP"], headers=auth, content=msg).status_code,
+            client.post(
+                "/SCE/NP/ConnectHandler", headers=auth, content=msg
+            ).status_code,
             400,
         )
         self.assertEqual(

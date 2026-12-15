@@ -1,5 +1,3 @@
-"""RPCN-style account, presence, discovery and peer address service."""
-
 import hashlib
 import hmac
 import os
@@ -11,23 +9,24 @@ from ipaddress import IPv4Address
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from backends.library.abstractions.contracts import DataResponse
 from backends.library.abstractions.handler_base import HandlerBase
 from core.contracts.gateway import Request, Response
+from core.contracts.sce import np_commands as api
 from core.contracts.sce.np import (
-    GREETING,
-    HEADER,
     MAX_PAYLOAD,
     Result,
     names,
-    packet,
     string,
     ticket,
 )
 
 from . import data as storage
+from . import requests as req
+from . import responses as res
 from .friends import change, logout, presence
-from .requests import NPRequest
-from .responses import NPResponse
+
+"""RPCN-style account, presence, discovery and peer address service."""
 
 
 def _digest(password: str, salt: bytes) -> bytes:
@@ -148,27 +147,196 @@ def _udp(db: Session, request: Request) -> Response:
     )
 
 
-def _command(
-    db: Session, request: Request, cmd: int, payload: bytes, out: Response
-) -> bytes:
-    out.close = True
-    if cmd == 1:
-        return b""
-    user = storage.update_np_sessions_command(
-        db, {"cid": request.connection_id}
-    ).first()
-    if user is None:
-        if cmd == 2:
-            return bytes([_create(db, payload)])
-        if cmd == 0:
-            return _login(db, request, payload, out)
-        return bytes([Result.INVALID])
-    out.close = False
-    if cmd in (4, 5, 6, 7):
-        return change(db, user.user_id, user.npid, cmd, names(payload, 1)[0], out)
-    if cmd in (8, 9):
-        return _discover(db, cmd, payload)
-    if cmd == 21:
+class ServiceHandler(HandlerBase[req.Packet]):
+    _request: req.Packet
+    _result: api.Reply
+    response: DataResponse
+
+    def _request_check(self) -> None:
+        self._request.check()
+
+    def _data_operate(self) -> None:
+        result = self.run(self._session, self._request)
+        self._result = (
+            type(self)
+            .__annotations__["_result"]
+            .model_validate(result, from_attributes=True)
+        )
+
+    def run(self, db: Session, request: req.Packet) -> Response:
+        out = api.Reply(close=True)
+        try:
+            with db.begin_nested():
+                user = storage.update_np_sessions_command(
+                    db, {"cid": request.connection_id}
+                ).first()
+                if (user is None) != self.anonymous:
+                    out.payload = bytes([Result.INVALID])
+                    out.close = user is None
+                    return out
+                out.close = user is None
+                out.payload = self.execute(db, request, user, request.data.payload, out)
+            return out
+        except (ValueError, SQLAlchemyError) as exc:
+            result = (
+                Result.MALFORMED
+                if isinstance(exc, ValueError)
+                else Result.STORAGE_ERROR
+            )
+            return api.Reply(payload=bytes([result]), close=True)
+
+    anonymous = False
+
+    def execute(
+        self, db: Session, request: req.Packet, user, payload: bytes, out: Response
+    ) -> bytes:
+        raise NotImplementedError
+
+
+class ConnectHandler(ServiceHandler):
+    _request: req.ConnectRequest
+    _result: api.ConnectResult
+    response: res.ConnectResponse
+
+    def run(self, db: Session, request: req.Packet) -> Response:
+        return Response()
+
+
+class DisconnectHandler(ServiceHandler):
+    _request: req.DisconnectRequest
+    _result: api.DisconnectResult
+    response: res.DisconnectResponse
+
+    def run(self, db: Session, request: req.Packet) -> Response:
+        return logout(db, request.connection_id)
+
+
+class KeepAliveHandler(ServiceHandler):
+    _request: req.KeepAliveRequest
+    _result: api.KeepAliveResult
+    response: res.KeepAliveResponse
+
+    def run(self, db: Session, request: req.Packet) -> Response:
+        storage.update_np_sessions_handle(db, {"cid": request.connection_id})
+        return Response()
+
+
+class BindAddressHandler(ServiceHandler):
+    _request: req.BindAddressRequest
+    _result: api.BindAddressResult
+    response: res.BindAddressResponse
+
+    def run(self, db: Session, request: req.Packet) -> Response:
+        return _udp(db, request.model_copy(update={"body": request.data.payload}))
+
+
+class LogoutHandler(ServiceHandler):
+    _request: req.LogoutRequest
+    _result: api.LogoutResult
+    response: res.LogoutResponse
+
+    def run(self, db: Session, request: req.Packet) -> Response:
+        return api.Reply(close=True)
+
+
+class LoginHandler(ServiceHandler):
+    anonymous = True
+    _request: req.LoginRequest
+    _result: api.LoginResult
+    response: res.LoginResponse
+
+    def execute(
+        self, db: Session, request: req.Packet, user, payload: bytes, out: Response
+    ) -> bytes:
+        return _login(db, request, payload, out)
+
+
+class CreateAccountHandler(ServiceHandler):
+    anonymous = True
+    _request: req.CreateAccountRequest
+    _result: api.CreateAccountResult
+    response: res.CreateAccountResponse
+
+    def execute(
+        self, db: Session, request: req.Packet, user, payload: bytes, out: Response
+    ) -> bytes:
+        return bytes([_create(db, payload)])
+
+
+class AddFriendHandler(ServiceHandler):
+    _request: req.AddFriendRequest
+    _result: api.AddFriendResult
+    response: res.AddFriendResponse
+
+    def execute(
+        self, db: Session, request: req.Packet, user, payload: bytes, out: Response
+    ) -> bytes:
+        return change(db, user.user_id, user.npid, 4, names(payload, 1)[0], out)
+
+
+class RemoveFriendHandler(ServiceHandler):
+    _request: req.RemoveFriendRequest
+    _result: api.RemoveFriendResult
+    response: res.RemoveFriendResponse
+
+    def execute(
+        self, db: Session, request: req.Packet, user, payload: bytes, out: Response
+    ) -> bytes:
+        return change(db, user.user_id, user.npid, 5, names(payload, 1)[0], out)
+
+
+class BlockUserHandler(ServiceHandler):
+    _request: req.BlockUserRequest
+    _result: api.BlockUserResult
+    response: res.BlockUserResponse
+
+    def execute(
+        self, db: Session, request: req.Packet, user, payload: bytes, out: Response
+    ) -> bytes:
+        return change(db, user.user_id, user.npid, 6, names(payload, 1)[0], out)
+
+
+class UnblockUserHandler(ServiceHandler):
+    _request: req.UnblockUserRequest
+    _result: api.UnblockUserResult
+    response: res.UnblockUserResponse
+
+    def execute(
+        self, db: Session, request: req.Packet, user, payload: bytes, out: Response
+    ) -> bytes:
+        return change(db, user.user_id, user.npid, 7, names(payload, 1)[0], out)
+
+
+class ListServersHandler(ServiceHandler):
+    _request: req.ListServersRequest
+    _result: api.ListServersResult
+    response: res.ListServersResponse
+
+    def execute(
+        self, db: Session, request: req.Packet, user, payload: bytes, out: Response
+    ) -> bytes:
+        return _discover(db, 8, payload)
+
+
+class ListWorldsHandler(ServiceHandler):
+    _request: req.ListWorldsRequest
+    _result: api.ListWorldsResult
+    response: res.ListWorldsResponse
+
+    def execute(
+        self, db: Session, request: req.Packet, user, payload: bytes, out: Response
+    ) -> bytes:
+        return _discover(db, 9, payload)
+
+
+class GetPeerAddressHandler(ServiceHandler):
+    _request: req.GetPeerAddressRequest
+    _result: api.GetPeerAddressResult
+    response: res.GetPeerAddressResponse
+
+    def execute(
+        self, db: Session, request: req.Packet, user, payload: bytes, out: Response
+    ) -> bytes:
         name = names(payload, 1)[0]
         if len(name.encode()) > 16:
             raise ValueError("Name too long")
@@ -179,7 +347,16 @@ def _command(
             return bytes([Result.NOT_FOUND])
         address = IPv4Address(target.addr).packed if target.udp_port else bytes(4)
         return struct.pack("<x4sH", address, target.udp_port)
-    if cmd == 22:
+
+
+class GetTicketHandler(ServiceHandler):
+    _request: req.GetTicketRequest
+    _result: api.GetTicketResult
+    response: res.GetTicketResponse
+
+    def execute(
+        self, db: Session, request: req.Packet, user, payload: bytes, out: Response
+    ) -> bytes:
         service, _, raw = payload.partition(b"\0")
         if (
             not service
@@ -196,50 +373,26 @@ def _command(
             out.close = True
             return bytes([Result.INVALID_INPUT])
         return struct.pack("<xI", len(blob)) + blob
-    if 10 <= cmd <= 20 or cmd == 23:
+
+
+class UnsupportedHandler(ServiceHandler):
+    _request: req.UnsupportedRequest
+    _result: api.UnsupportedResult
+    response: res.UnsupportedResponse
+
+    def execute(
+        self, db: Session, request: req.Packet, user, payload: bytes, out: Response
+    ) -> bytes:
         return bytes([Result.UNSUPPORTED])
-    out.close = True
-    return bytes([Result.INVALID])
 
 
-class NPHandler(HandlerBase[NPRequest]):
-    _request: NPRequest
-    _result: Response
-    response: NPResponse
+class InvalidHandler(ServiceHandler):
+    _request: req.InvalidRequest
+    _result: api.InvalidResult
+    response: res.InvalidResponse
 
-    def _request_check(self) -> None:
-        self._request.check()
-
-    def _data_operate(self) -> None:
-        self._result = self._process(self._session, self._request)
-
-    def _process(self, db: Session, request: NPRequest) -> Response:
-        if request.method == "UDP":
-            return _udp(db, request)
-        if not request.connection_id:
-            return Response(close=True)
-        if request.method == "OPEN":
-            return Response(body=GREETING)
-        if request.method == "CLOSE":
-            return logout(db, request.connection_id)
-        if request.method == "TICK":
-            storage.update_np_sessions_handle(db, {"cid": request.connection_id})
-            return Response()
-        if request.method != "TCP" or len(request.body) < HEADER.size:
-            return Response(close=True)
-        kind, cmd, length, seq = HEADER.unpack_from(request.body)
-        if kind != 0 or len(request.body) != length:
-            return Response(close=True)
-        out = Response()
-        try:
-            with db.begin_nested():
-                payload = _command(db, request, cmd, request.body[HEADER.size :], out)
-                out.body = packet(1, cmd, seq, payload) + out.body
-            return out
-        except (ValueError, SQLAlchemyError) as exc:
-            result = (
-                Result.MALFORMED
-                if isinstance(exc, ValueError)
-                else Result.STORAGE_ERROR
-            )
-            return Response(body=packet(1, cmd, seq, bytes([result])), close=True)
+    def execute(
+        self, db: Session, request: req.Packet, user, payload: bytes, out: Response
+    ) -> bytes:
+        out.close = True
+        return bytes([Result.INVALID])
