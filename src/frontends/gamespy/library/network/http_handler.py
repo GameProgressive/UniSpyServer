@@ -3,6 +3,7 @@ from frontends.gamespy.library.abstractions.client import ClientBase
 from frontends.gamespy.library.abstractions.connections import (
     ConnectionBase,
     NetworkServiceBase,
+    WorkerMixin,
     ServerParams,
 )
 from frontends.gamespy.library.configs import ServerConfig
@@ -45,7 +46,7 @@ class HttpHandler(BaseHTTPRequestHandler):
         pass
 
 
-class _ThreadingHTTPServer(ThreadingHTTPServer):
+class _ThreadingHTTPServer(WorkerMixin, ThreadingHTTPServer):
     unispy_param: ServerParams
 
     def __init__(self, unispy_param: ServerParams,

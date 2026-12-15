@@ -1,3 +1,4 @@
+from core.framing import FrameBuffer
 import socket
 import socketserver
 
@@ -5,6 +6,7 @@ from frontends.gamespy.library.abstractions.client import ClientBase
 from frontends.gamespy.library.abstractions.connections import (
     ConnectionBase,
     NetworkServiceBase,
+    WorkerMixin,
     ServerParams,
 )
 from frontends.gamespy.library.configs import CONFIG
@@ -12,12 +14,36 @@ from frontends.gamespy.library.network import DATA_SIZE
 
 
 class TcpConnection(ConnectionBase):
+    def on_received(self, data: bytes) -> None:
+        if self.unispy_param.config.server_name != "Chat":
+            for frame in self.frames.feed(data):
+                self._client.on_received(frame)
+            return
+
+        # CRYPT can enable stream encryption midway through a TCP read.
+        while data:
+            if self._client.crypto is not None:
+                plain = self._client.crypto.decrypt(data)
+                data = b""
+            else:
+                line, end, data = data.partition(b"\n")
+                plain = line + end
+            for frame in self.frames.feed(plain):
+                self._client.dispatch_frame(frame)
+
     def send(self, data: bytes) -> None:
         assert isinstance(data, bytes)
         sock: socket.socket = self.handler.request
         sock.sendall(data)
 
     def on_connected(self) -> None:
+        name = self.unispy_param.config.server_name
+        if name == "ServerBrowserV2":
+            self.frames = FrameBuffer()
+        elif name == "Chat":
+            self.frames = FrameBuffer(b"\n", limit=65536)
+        else:
+            self.frames = FrameBuffer(b"\\final\\")
         self._client.on_connected()
 
     def on_disconnected(self) -> None:
@@ -35,15 +61,15 @@ class TcpHandler(socketserver.BaseRequestHandler):
     def handle(self) -> None:
         self.conn = TcpConnection(
             self, self.server.unispy_param)  # type: ignore
-        self.conn.on_connected()
         try:
+            self.conn.on_connected()
             while True:
                 data = self.request.recv(DATA_SIZE)
                 # ignore disconnect data
                 if not data:
                     break
                 self.conn.on_received(data)
-        except ConnectionResetError:
+        except (ConnectionResetError, TimeoutError):
             pass
         except Exception as e:
             if str(e):
@@ -55,7 +81,7 @@ class TcpHandler(socketserver.BaseRequestHandler):
             self.conn.on_disconnected()
 
 
-class _ThreadingTcpServer(socketserver.ThreadingTCPServer):
+class _ThreadingTcpServer(WorkerMixin, socketserver.ThreadingTCPServer):
     unispy_param: ServerParams
     connection_pool: dict[str, TcpHandler]
     def __init__(self, unispy_param: ServerParams,

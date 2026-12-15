@@ -5,6 +5,7 @@ from frontends.gamespy.library.abstractions.client import ClientBase
 from frontends.gamespy.library.abstractions.connections import (
     ConnectionBase,
     NetworkServiceBase,
+    WorkerMixin,
     ServerParams,
 )
 from frontends.gamespy.library.configs import CONFIG
@@ -31,7 +32,7 @@ class UdpHandler(socketserver.BaseRequestHandler):
         conn.sendto(data, self.client_address)
 
 
-class _ThreadingUDPServer(socketserver.ThreadingUDPServer):
+class _ThreadingUDPServer(WorkerMixin, socketserver.ThreadingUDPServer):
     unispy_param: ServerParams
 
     def __init__(self, unispy_param: ServerParams,

@@ -1,3 +1,4 @@
+from frontends.gamespy.library.network.backend_client import backend
 from typing import cast
 
 from frontends.gamespy.library.abstractions.client import ClientBase
@@ -113,8 +114,7 @@ class ChannelHandlerBase(PostLoginHandlerBase):
                 message=self._response.sending_buffer
             )
         )
-        import requests
-        resp = requests.post(f"{CONFIG.backend.http_url}/GameSpy/{self._client.server_config.server_name}/MessageBroadcast",
+        resp = backend.post(f"{CONFIG.backend.http_url}/GameSpy/{self._client.server_config.server_name}/MessageBroadcast",
                              json=message.model_dump(mode="json"))
         self._client.log_network_upload(message.model_dump_json())
         if resp.status_code != 200:

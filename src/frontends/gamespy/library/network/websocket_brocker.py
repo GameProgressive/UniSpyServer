@@ -22,9 +22,9 @@ class WebSocketListener(BrockerBase):
     _publisher: ClientConnection
 
     def subscribe(self):
-        self._publisher = self._subscriber = connect(self.url)
-        th = threading.Thread(target=self._listen)
-        th.start()
+        self._publisher = self._subscriber = connect(self.url, open_timeout=3, close_timeout=2)
+        self._thread = threading.Thread(target=self._listen)
+        self._thread.start()
 
     @property
     def ip_port(self) -> str:
@@ -43,7 +43,10 @@ class WebSocketListener(BrockerBase):
                 break
 
     def unsubscribe(self):
-        self._subscriber.close()
+        if hasattr(self, "_subscriber"):
+            self._subscriber.close()
+            if self._thread is not threading.current_thread():
+                self._thread.join(timeout=3)
 
     def publish_message(self, message: str):
         super().publish_message(message)

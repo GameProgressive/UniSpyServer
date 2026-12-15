@@ -80,6 +80,9 @@ class ClientBase:
 
         if self.crypto is not None:
             buffer = self.crypto.decrypt(buffer)
+        self.dispatch_frame(buffer)
+
+    def dispatch_frame(self, buffer: bytes) -> None:
         self.log_network_receving(buffer)
         switcher = self._create_switcher(buffer)
         switcher.handle()
