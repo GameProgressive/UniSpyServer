@@ -10,7 +10,6 @@ from .buddies import buddies
 from .registry import registry
 from .requests import NWMasterRequest
 from .responses import NWMasterResponse
-from .wire import MAX_PACKET, Reader
 
 
 class NWMasterHandler(HandlerBase[NWMasterRequest]):
@@ -25,24 +24,16 @@ class NWMasterHandler(HandlerBase[NWMasterRequest]):
         self._result = self._process(self._session, self._request)
 
     def _process(self, db: Session, request: NWMasterRequest) -> Response:
-        if (
-            request.method != "UDP"
-            or not 4 <= len(request.body) <= MAX_PACKET
-            or not request.client_port
-        ):
+        if request.body or request.method != "UDP" or not request.client_port:
             return Response()
-        tag = request.body[:4]
-        reader = Reader(request.body[4:])
+        cmd = request.data
         try:
-            if tag in {b"BMMA", b"BMCA", b"BMCC", b"BMPA"}:
-                packets = account(db, tag, reader)
-            elif tag in {b"BMAU", b"BMST", b"BMSU", b"BMMO", b"BMHB", b"BMDC"}:
-                return Response(body=registry(db, request, tag, reader))
-            elif tag in {b"BMBA", b"BMBC", b"BMBE", b"BMBI", b"BMFG"}:
-                return Response(body=buddies(db, tag, reader))
+            if cmd.tag in {"BMMA", "BMCA", "BMCC", "BMPA"}:
+                packets = account(db, cmd)
+            elif cmd.tag in {"BMAU", "BMST", "BMSU", "BMMO", "BMHB", "BMDC"}:
+                return Response(body=registry(db, request, cmd))
             else:
-                # BMRA is an acknowledgment. Other server-to-client tags are ignored.
-                return Response()
+                return Response(body=buddies(db, cmd))
         except ValueError:
             return Response()
 

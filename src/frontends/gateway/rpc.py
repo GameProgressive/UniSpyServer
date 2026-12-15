@@ -25,10 +25,26 @@ def _send(path: str, envelope: dict) -> dict:
         return reply.json()["result"]
 
 
+def adapted(name: str, request: Request, send) -> Response:
+    from . import nwmaster
+
+    def call(packet, data):
+        envelope = packet.model_dump(mode="json")
+        envelope.update(listener=name, data=data.model_dump(mode="json"))
+        return Response.model_validate(send(route_for(name, packet), envelope))
+
+    return nwmaster.exchange(request, call)
+
+
+ADAPTERS = {"NWMaster"}
+
+
 def exchange(name: str, request: Request) -> Response:
     try:
         if ENDPOINTS[name].module in SERVICES:
             return dispatch(name, request, _send)
+        if name in ADAPTERS:
+            return adapted(name, request, _send)
         path = route_for(name, request)
         envelope = request.model_dump(mode="json")
         envelope["listener"] = name

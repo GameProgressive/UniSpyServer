@@ -6,6 +6,22 @@ from core.contracts.listeners import ENDPOINTS
 
 def in_session(handler_type, request_type):
     def run(db, request):
+        from frontends.gateway.rpc import ADAPTERS, adapted
+
+        listener = request_type.model_fields.get("listener")
+        if listener and listener.default in ADAPTERS:
+            from types import SimpleNamespace
+
+            packet = SimpleNamespace(**request.model_dump(), listener=listener.default)
+            _metadata(packet, request)
+            name = vars(packet).pop("listener")
+
+            def send(path, envelope):
+                handler = handler_type(request_type.model_validate(envelope))
+                handler.handle_in_session(db)
+                return handler.response.result.model_dump(mode="json")
+
+            return adapted(name, Request.model_validate(vars(packet)), send)
         packet = request_type.model_validate(request, from_attributes=True)
         if isinstance(request, Request):
             _metadata(packet, request)

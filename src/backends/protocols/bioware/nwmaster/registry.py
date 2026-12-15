@@ -1,13 +1,12 @@
 """Game-server registration, public key status, and expiring presence."""
 
-import struct
-
 from sqlalchemy.orm import Session
 
 from core.contracts.gateway import Request
+from core.contracts.nwmaster import Command
 
 from . import data as storage
-from .wire import Reader, field, setting, word
+from .wire import field, setting, word
 
 
 def reap(db: Session):
@@ -27,16 +26,8 @@ def _register(db: Session, peer: dict, port: int) -> bytes:
     return b"BMSR" + word(0)
 
 
-def _validate(db: Session, peer: dict, reader: Reader) -> bytes:
-    claimed = reader.u16()
-    reader.take(8)  # flags and embedded player address, never a destination
-    reader.blob()  # client salt
-    keys = []
-    for _ in reader.count(4, maximum=64):
-        keys.append(reader.text())
-        reader.blob()  # supplied proof cannot be checked without original key data
-    account = reader.text()
-    reader.finish()
+def _validate(db: Session, peer: dict, cmd: Command) -> bytes:
+    claimed, keys, account = cmd.port, cmd.keys, cmd.name
     ttl = setting("UNREGISTERED_PRESENCE_TTL_SECS", 300)
     maximum = setting("MAX_PRESENCE", 65536)
     reap(db)
@@ -70,45 +61,20 @@ def _validate(db: Session, peer: dict, reader: Reader) -> bytes:
     return bytes(entries)
 
 
-def registry(db: Session, request: Request, tag: bytes, reader: Reader) -> bytes:
+def registry(db: Session, request: Request, cmd: Command) -> bytes:
     peer = {
         "ip": request.client_ip,
         "port": request.client_port,
         "ttl": setting("SERVER_TTL_SECS", 300),
     }
-    if tag == b"BMAU":
-        return _validate(db, peer, reader)
-    if tag == b"BMST":
-        port = reader.u16()
-        reader.finish()
-        reap(db)
-        return _register(db, peer, port)
-
-    changes: dict[str, object] = {}
-    keys = []
-    shutdown = False
-    if tag == b"BMSU":
-        values = struct.unpack("<BBH2xBxB", reader.take(9))
-        changes = dict(
-            zip(
-                ("platform", "gametype", "build", "gamespy", "expansion"),
-                values,
-                strict=True,
-            )
-        )
-    elif tag == b"BMMO":
-        changes = {
-            "expansion": reader.take(1)[0],
-            "modulename": reader.text(1024, empty=True),
-        }
-    elif tag == b"BMDC":
-        reader.u16()
-        players = reader.count(2)
-        shutdown = not players
-        for _ in players:
-            keys.extend(reader.text() for _ in reader.count(2, maximum=64))
-    reader.finish()
+    if cmd.tag == "BMAU":
+        return _validate(db, peer, cmd)
     reap(db)
+    if cmd.tag == "BMST":
+        return _register(db, peer, cmd.port)
+    changes = cmd.changes if cmd.tag in ("BMSU", "BMMO") else {}
+    shutdown = cmd.tag == "BMDC" and cmd.shutdown
+    keys = cmd.keys if cmd.tag == "BMDC" else []
     if shutdown:
         storage.delete_biomaster_presence_registry(db, peer)
         storage.delete_biomaster_servers(db, peer)

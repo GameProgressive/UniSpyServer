@@ -4,9 +4,11 @@ from ipaddress import IPv4Address, ip_address
 
 from sqlalchemy.orm import Session
 
+from core.contracts.nwmaster import Command
+
 from . import data as storage
 from .registry import reap
-from .wire import MAX_PACKET, Reader, field, setting, word
+from .wire import MAX_PACKET, field, setting, word
 
 
 def _list(db: Session, account: str) -> bytes:
@@ -54,19 +56,13 @@ def _set_availability(db: Session, account: str, value: int) -> bytes:
     return b"BMBH" + word(int(changed is None))
 
 
-def buddies(db: Session, tag: bytes, reader: Reader) -> bytes:
-    reader.u16()
-    account = reader.text()
-    if tag in {b"BMBA", b"BMBC"}:
-        buddy = reader.text()
-        reader.finish()
-        return _update(db, account, buddy, tag == b"BMBA")
-    if tag == b"BMFG":
-        value = reader.u16()
-        reader.finish()
-        return _set_availability(db, account, value)
-    reader.finish()
-    if tag == b"BMBE":
+def buddies(db: Session, cmd: Command) -> bytes:
+    account = cmd.name
+    if cmd.tag in {"BMBA", "BMBC"}:
+        return _update(db, account, cmd.buddy, cmd.tag == "BMBA")
+    if cmd.tag == "BMFG":
+        return _set_availability(db, account, cmd.value)
+    if cmd.tag == "BMBE":
         return _list(db, account)
     flag = storage.select_biomaster_availability(db, {"account": account}).scalar()
     return b"BMBJ" + word(0) + word(flag or 0)

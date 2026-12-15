@@ -97,7 +97,6 @@ services:
       - UNISPY_ARCADE_RA3_RATINGS
       - UNISPY_PUBLIC_API_SERVICE_TOKEN
       - UNISPY_NWMASTER_ACCOUNTS
-      - UNISPY_NWMASTER_CREATION_KEY_FILE
       - UNISPY_NWMASTER_GAME_VERSION
       - UNISPY_NWMASTER_MOTD
       - UNISPY_NWMASTER_MAX_AVAILABILITIES
@@ -201,10 +200,12 @@ services:
       <<: *listener-env
       UNISPY_PUBLISHERS_SERVICES: ${UNISPY_PUBLISHERS_SERVICES:-all}
       UNISPY_PUBLIC_API_BIND: "0.0.0.0:8114"
+      UNISPY_NWMASTER_CREATION_KEY_FILE:
       UNISPY_NWMASTER_BIND_EXTRA:
     volumes:
       - ./src:/unispy-server/src:ro
       - ./common/config.json:/unispy-server/common/config.json:ro
+      - ${UNISPY_PROTOCOLS_PUBLISHERS_DIR:-/etc/unispy/protocols/publishers}:/run/unispy/publishers:ro
     ports:
       - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:8085:8085"
       - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:8110:8110"
