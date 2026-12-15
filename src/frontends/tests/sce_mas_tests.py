@@ -10,7 +10,11 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
-from backends.protocols.sce import mas, medius, mls
+from backends.protocols.sce import medius
+from backends.protocols.sce.mas.handlers import MASHandler
+from backends.protocols.sce.mas.requests import MASRequest
+from backends.protocols.sce.mls.handlers import MLSHandler
+from backends.protocols.sce.mls.requests import MLSRequest
 from core.contracts.gateway import Request
 from core.contracts.sce.medius import (
     cstr,
@@ -21,6 +25,10 @@ from core.contracts.sce.medius import (
     seal,
     unseal,
 )
+from frontends.tests.protocol_helpers import in_session
+
+run_mas = in_session(MASHandler, MASRequest)
+run_mls = in_session(MLSHandler, MLSRequest)
 
 
 @unittest.skipUnless(
@@ -60,7 +68,7 @@ class LoginTests(unittest.TestCase):
         self.assertEqual(unseal(self.peer, *parse(flight[101:])[1:]), b"\x01\0")
 
     def send(self, packet: bytes):
-        return mas.handle(
+        return run_mas(
             self.db, Request(method="TCP", connection_id=self.cid, body=packet)
         ).body
 
@@ -120,7 +128,7 @@ class LoginTests(unittest.TestCase):
         self.send(frame(1, b""))
 
         def lobby(packet: bytes):
-            return mls.handle(
+            return run_mls(
                 self.db, Request(method="TCP", connection_id="lobby", body=packet)
             )
 

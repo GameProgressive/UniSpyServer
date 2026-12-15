@@ -6,11 +6,11 @@ import os
 import re
 
 from cryptography.exceptions import UnsupportedAlgorithm
-from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from core.contracts.gateway import Request, Response
 
+from . import data as storage
 from . import keys
 
 PATH = "/dnas/titles"
@@ -52,15 +52,9 @@ def _register(db: Session, raw: bytes) -> Response:
         raise ValueError
     sealed = keys.seal(title, pem.encode()) if isinstance(pem, str) else None
     inserted = (
-        db.execute(
-            text(f"""
-        INSERT INTO sce.dnas_titles(title_id,name,key_ref,token_prefix,sealed_key)
-        VALUES (:id,:name,:ref,:prefix,:sealed)
-        ON CONFLICT (title_id) DO UPDATE SET
-            name=excluded.name,key_ref=excluded.key_ref,token_prefix=excluded.token_prefix,
-            sealed_key=excluded.sealed_key,enabled=true,created_at=now()
-        RETURNING {_FIELDS}
-    """),
+        storage.insert_dnas_titles(
+            db,
+            _FIELDS,
             {
                 "id": title,
                 "name": name,
@@ -72,7 +66,7 @@ def _register(db: Session, raw: bytes) -> Response:
         .mappings()
         .one()
     )
-    db.execute(text("DELETE FROM sce.dnas_sessions WHERE title_id=:id"), {"id": title})
+    storage.delete_dnas_sessions_register(db, {"id": title})
     return _json(200, dict(inserted))
 
 
@@ -88,9 +82,7 @@ def handle(db: Session, request: Request) -> Response:
             body=b"admin authorization required",
         )
     if request.method == "GET" and request.path == PATH:
-        rows = db.execute(
-            text(f"SELECT {_FIELDS} FROM sce.dnas_titles ORDER BY title_id")
-        ).mappings()
+        rows = storage.select_dnas_titles_handle(db, _FIELDS).mappings()
         return _json(200, [dict(row) for row in rows])
     if request.method == "POST" and request.path == PATH:
         try:
@@ -101,11 +93,6 @@ def handle(db: Session, request: Request) -> Response:
         title = request.path.removeprefix(PATH + "/")
         if not re.fullmatch("[0-9a-f]{16}", title):
             return _json(400, {"error": "invalid title id"})
-        deleted = db.scalar(
-            text(
-                "DELETE FROM sce.dnas_titles WHERE title_id=:title RETURNING title_id"
-            ),
-            {"title": title},
-        )
+        deleted = storage.delete_dnas_titles(db, {"title": title})
         return _json(204) if deleted else _json(404, {"error": "unknown title"})
     return _json(404, {"error": "not found"})

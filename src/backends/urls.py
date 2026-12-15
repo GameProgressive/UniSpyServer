@@ -15,6 +15,13 @@ from core.contracts.routes import EA_CRYSIS2 as EA_CRYSIS2
 from core.contracts.routes import EA_FESL as EA_FESL
 from core.contracts.routes import EA_MANGLER as EA_MANGLER
 from core.contracts.routes import EA_THEATER as EA_THEATER
+from core.contracts.routes import SCE_DME as SCE_DME
+from core.contracts.routes import SCE_DNAS as SCE_DNAS
+from core.contracts.routes import SCE_MAS as SCE_MAS
+from core.contracts.routes import SCE_MLS as SCE_MLS
+from core.contracts.routes import SCE_MUIS as SCE_MUIS
+from core.contracts.routes import SCE_NP as SCE_NP
+from core.contracts.routes import SCE_SVO as SCE_SVO
 
 PRESENCE_CONNECTION_MANAGER = "/GameSpy/PresenceConnectionManager"
 PRESENCE_SEARCH_PLAYER = "/GameSpy/PresenceSearchPlayer"

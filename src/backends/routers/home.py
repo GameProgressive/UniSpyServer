@@ -29,6 +29,7 @@ from backends.routers.gamespy import (
     server_browser,
     web_services,
 )
+from backends.routers.sce.registry import router as sce_router
 from backends.services.register import init_registry, leases
 from core.exceptions.general import UniSpyException
 from core.log_manager import LogManager
@@ -50,6 +51,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(lifespan=lifespan)
+app.include_router(sce_router)
 app.include_router(ea_router)
 app.include_router(dwc_router)
 

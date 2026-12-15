@@ -4,8 +4,9 @@ import argparse
 import re
 from pathlib import Path
 
-from sqlalchemy import text
 from sqlalchemy.orm import Session
+
+from . import data as storage
 
 
 def _read(path: Path, minimum: int = 1) -> bytes:
@@ -46,21 +47,9 @@ def load(db: Session, root: Path) -> int:
                         "body": body,
                     }
                 )
-    db.execute(
-        text("""
-        INSERT INTO sce.dnas_error_response VALUES(true,:value)
-        ON CONFLICT(singleton) DO UPDATE SET body=excluded.body
-    """),
-        {"value": error},
-    )
+    storage.insert_dnas_error_response(db, {"value": error})
     if entries:
-        db.execute(
-            text("""
-            INSERT INTO sce.dnas_responses VALUES(:region,:endpoint,:title,:kind,:body)
-            ON CONFLICT(region,endpoint,title_auth_id,request_kind) DO UPDATE SET body=excluded.body
-        """),
-            entries,
-        )
+        storage.insert_dnas_responses(db, entries)
     return len(entries)
 
 

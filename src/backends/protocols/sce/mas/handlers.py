@@ -11,9 +11,14 @@ from struct import pack, unpack_from
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.sce.medius import Channel, process, revoke, token_hash
 from core.contracts.gateway import Request, Response
 from core.contracts.sce.medius import cstr, fixed
+
+from . import data as storage
+from .requests import MASRequest
+from .responses import MASResponse
 
 
 def _token() -> str:
@@ -55,9 +60,8 @@ def _configured_password(username: str) -> str | None:
 def _register(
     db: Session, username: str, password: str, account_type: int
 ) -> int | None:
-    return db.scalar(
-        text("""INSERT INTO sce.mas_accounts(username,password,account_type,created_at)
-         VALUES(:name,:hash,:kind,:created) ON CONFLICT (username) DO NOTHING RETURNING accountid"""),
+    return storage.insert_mas_accounts(
+        db,
         {
             "name": username,
             "hash": _password(password, secrets.token_bytes(16)),
@@ -93,17 +97,19 @@ def _login(db: Session, ch: Channel, data: bytes) -> bytes:
     lookup = text(
         "SELECT accountid, password, account_type FROM sce.mas_accounts WHERE username=:name"
     )
-    account = db.execute(lookup, {"name": username}).one_or_none()
+    account = storage.query_login(db, lookup, {"name": username}).one_or_none()
     created = None
     if account is None and (configured := _configured_password(username)):
         _register(db, username, configured, 1)
-        account = db.execute(lookup, {"name": username}).one_or_none()
+        account = storage.query_login_login(
+            db, lookup, {"name": username}
+        ).one_or_none()
     if account is None and os.getenv(
         "UNISPY_MAS_AUTO_CREATE_ACCOUNTS", "true"
     ).lower() in {"1", "true", "yes", "on"}:
         created = _register(db, username, password, 1)
         # Another MAS worker may have won the race for this name.
-        account = db.execute(lookup, {"name": username}).one_or_none()
+        account = storage.query_login_2(db, lookup, {"name": username}).one_or_none()
     if account is None:
         return fail(-998)
     if account.accountid != created and not _verify(password, account.password):
@@ -111,16 +117,10 @@ def _login(db: Session, ch: Channel, data: bytes) -> bytes:
     addresses = _address("MLS", 1, 10078) + _address("NAT", 3, 10070)
     ch.account_id = account.accountid
     ch.access_key = _token()
-    db.execute(
-        text("UPDATE sce.mas_accounts SET last_login_at=:now WHERE accountid=:id"),
-        {"now": now, "id": ch.account_id},
-    )
-    db.execute(
-        text("DELETE FROM sce.mas_sessions WHERE expires_at<=:now"), {"now": now}
-    )
-    db.execute(
-        text("""INSERT INTO sce.mas_sessions(token_hash,accountid,app_id,session_key,expires_at)
-                      VALUES(:token,:id,:app,:key,:expiry)"""),
+    storage.update_mas_accounts(db, {"now": now, "id": ch.account_id})
+    storage.delete_mas_sessions(db, {"now": now})
+    storage.insert_mas_sessions(
+        db,
         {
             "token": token_hash(ch.access_key),
             "id": ch.account_id,
@@ -201,5 +201,16 @@ def handle_app(db: Session, ch: Channel, request: Request, data: bytes) -> list[
     return []
 
 
-def handle(db: Session, request: Request) -> Response:
-    return process(db, request, "mas", handle_app)
+class MASHandler(HandlerBase[MASRequest]):
+    _request: MASRequest
+    _result: Response
+    response: MASResponse
+
+    def _request_check(self) -> None:
+        self._request.check()
+
+    def _data_operate(self) -> None:
+        self._result = self._process(self._session, self._request)
+
+    def _process(self, db: Session, request: MASRequest) -> Response:
+        return process(db, request, "mas", handle_app)

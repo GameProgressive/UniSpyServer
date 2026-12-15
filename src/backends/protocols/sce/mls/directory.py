@@ -3,12 +3,13 @@
 import os
 from struct import pack, unpack_from
 
-from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backends.protocols.sce.medius import Channel
 from core.contracts.sce.medius import cstr, fixed
 from core.contracts.sce.mls import header, reply
+
+from . import data as storage
 
 
 def clan(db: Session, channel: Channel, code: int, payload: bytes) -> bytes:
@@ -17,29 +18,13 @@ def clan(db: Session, channel: Channel, code: int, payload: bytes) -> bytes:
         app, name = unpack_from("<i32s", payload, 42)
         if app not in (0, channel.app_id) or not cstr(name):
             return reply(payload, 0x5501, -966, bytes(4))
-        if db.scalar(
-            text("SELECT 1 FROM sce.mls_clans WHERE leader_accountid=:account"), args
-        ):
+        if storage.select_mls_clans(db, args):
             return reply(payload, 0x5501, -992, bytes(4))
-        clan_id = db.scalar(
-            text("""
-            INSERT INTO sce.mls_clans (app_id,name,leader_accountid)
-            VALUES (:app,:name,:account) ON CONFLICT DO NOTHING RETURNING clan_id
-        """),
-            {**args, "name": cstr(name)},
-        )
+        clan_id = storage.insert_mls_clans(db, {**args, "name": cstr(name)})
         return reply(payload, 0x5501, 0 if clan_id else -966, pack("<i", clan_id or 0))
 
     wanted = unpack_from("<i", payload, 26)[0] if code == 0xDA01 else None
-    row = db.execute(
-        text("""
-        SELECT c.*,a.username,p.channel_id FROM sce.mls_clans c
-        JOIN sce.mas_accounts a ON a.accountid=c.leader_accountid
-        LEFT JOIN sce.mls_channel_players p ON p.accountid=c.leader_accountid
-        WHERE c.app_id=:app AND c.leader_accountid=:account
-    """),
-        args,
-    ).first()
+    row = storage.select_mls_clans_clan(db, args).first()
     if code == 0x7C01:
         data = (
             pack(
@@ -86,10 +71,7 @@ def query(db: Session, channel: Channel, code: int, payload: bytes) -> list[byte
         return [clan(db, channel, code, payload)]
     if code == 0x3101:
         account = unpack_from("<i", payload, 40)[0]
-        name = db.scalar(
-            text("SELECT username FROM sce.mas_accounts WHERE accountid=:account"),
-            {"account": account},
-        )
+        name = storage.select_mas_accounts_query(db, {"account": account})
         return [
             reply(
                 payload,

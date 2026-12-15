@@ -16,8 +16,14 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
-from backends.protocols.sce.dnas import catalog, handle, keys
+from backends.protocols.sce.dnas import catalog, keys
+from backends.protocols.sce.dnas.handlers import DNASHandler
+from backends.protocols.sce.dnas.requests import DNASRequest
 from core.contracts.gateway import Request
+from frontends.tests.protocol_helpers import in_session
+
+handle = in_session(DNASHandler, DNASRequest)
+
 
 TITLE = b"TEST0001"
 ADMIN = "/dnas/titles"
@@ -36,10 +42,14 @@ def _connect_body() -> bytes:
 
 class DnasTransportTests(unittest.TestCase):
     def test_unknown_or_unauthorized(self):
+        from fastapi import HTTPException
+
+        with Session() as db, self.assertRaises(HTTPException) as caught:
+            handle(db, Request(method="POST", path=CONNECT, body=bytes(65537)))
+        self.assertEqual(caught.exception.status_code, 413)
         with Session() as db:
             for request, status in (
                 (Request(method="GET", path=ADMIN), 403),
-                (Request(method="POST", path=CONNECT, body=bytes(65537)), 413),
                 (Request(method="POST", path="/bad"), 404),
                 (Request(method="GET", path=OTHERS), 405),
             ):

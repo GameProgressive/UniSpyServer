@@ -13,8 +13,13 @@ from sqlalchemy.orm import Session
 from backends.library.database.engine import get_engine
 from backends.protocols.sce import muis
 from backends.protocols.sce.medius import Channel
+from backends.protocols.sce.muis.handlers import MUISHandler
+from backends.protocols.sce.muis.requests import MUISRequest
 from core.contracts.gateway import Request
 from core.contracts.sce.medius import fixed
+from frontends.tests.protocol_helpers import in_session
+
+run_muis = in_session(MUISHandler, MUISRequest)
 
 
 @unittest.skipUnless(
@@ -42,15 +47,15 @@ class UniverseTests(unittest.TestCase):
             headers={"authorization": "Bearer " + self.token},
             body=json.dumps(body).encode() if body else b"",
         )
-        result = muis.handle(self.db, req)
+        result = run_muis(self.db, req)
         self.assertEqual(result.status, expected)
         return json.loads(result.body) if result.body else {}
 
     def test_api_requires_token(self):
         req = Request(method="GET", path="/accounts/1")
-        self.assertEqual(muis.handle(self.db, req).status, 401)
+        self.assertEqual(run_muis(self.db, req).status, 401)
         with patch.dict(os.environ, UNISPY_MUIS_HTTP_TOKEN=""):
-            self.assertEqual(muis.handle(self.db, req).status, 503)
+            self.assertEqual(run_muis(self.db, req).status, 503)
 
     def test_stats_and_leaderboard(self):
         ids = []

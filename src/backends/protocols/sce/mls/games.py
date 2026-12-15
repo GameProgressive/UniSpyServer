@@ -5,12 +5,13 @@ import hmac
 import secrets
 from struct import pack, unpack_from
 
-from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backends.protocols.sce.medius import Channel
 from core.contracts.sce.medius import cstr, fixed
 from core.contracts.sce.mls import net_info, reply
+
+from . import data as storage
 
 DENIED = -985
 FULL = -948
@@ -48,46 +49,17 @@ def create(db: Session, channel: Channel, payload: bytes) -> bytes:
         "password": _password(raw, secrets.token_bytes(16)) if raw else "",
     }
     # Check all three quotas under one transaction-scoped lock.
-    db.execute(text("SELECT pg_advisory_xact_lock(10078, 1)"))
-    world = db.scalar(
-        text("""
-        INSERT INTO sce.mls_game_worlds
-        (app_id,name,host_accountid,min_players,max_players,game_level,
-         player_skill_level,rules_set,gen_field1,gen_field2,gen_field3,
-         game_host_type,attributes,game_password)
-        SELECT :app,:name,:owner,:minimum,:maximum,:level,:skill,:rules,:g1,:g2,:g3,
-               :host,:attrs,:password
-        WHERE (SELECT count(*) FROM sce.mls_game_worlds)<4096
-          AND (SELECT count(*) FROM sce.mls_game_worlds WHERE app_id=:app)<128
-          AND (SELECT count(*) FROM sce.mls_game_worlds WHERE host_accountid=:owner)<16
-        RETURNING world_id
-    """),
-        args,
-    )
+    storage.select_create(db)
+    world = storage.insert_mls_game_worlds(db, args)
     return reply(payload, 0x1E01, 0 if world else -988, pack("<i", world or 0))
 
 
 def leave(db: Session, account: int) -> None:
     # Lock the parent before removing membership, as in join() and report().
-    db.execute(
-        text("""SELECT w.world_id FROM sce.mls_game_worlds w
-        JOIN sce.mls_game_world_players p ON p.world_id=w.world_id
-        WHERE p.accountid=:account FOR UPDATE OF w"""),
-        {"account": account},
-    )
-    old = db.scalar(
-        text(
-            "DELETE FROM sce.mls_game_world_players WHERE accountid=:account RETURNING world_id"
-        ),
-        {"account": account},
-    )
+    storage.select_mls_game_worlds(db, {"account": account})
+    old = storage.delete_mls_game_world_players(db, {"account": account})
     if old:
-        db.execute(
-            text(
-                "UPDATE sce.mls_game_worlds SET player_count=(SELECT count(*) FROM sce.mls_game_world_players WHERE world_id=:old) WHERE world_id=:old"
-            ),
-            {"old": old},
-        )
+        storage.update_mls_game_worlds(db, {"old": old})
 
 
 def join(db: Session, channel: Channel, payload: bytes) -> bytes:
@@ -97,24 +69,11 @@ def join(db: Session, channel: Channel, payload: bytes) -> bytes:
         return reply(payload, 0x2401, DENIED, bytes(160))
     args = {"app": channel.app_id, "world": world, "account": account}
     # Lock both worlds in stable order when users swap between full games.
-    rows = db.execute(
-        text("""
-        SELECT world_id,status,game_password,max_players FROM sce.mls_game_worlds
-        WHERE app_id=:app AND (world_id=:world OR world_id=(
-          SELECT world_id FROM sce.mls_game_world_players WHERE accountid=:account))
-        ORDER BY world_id FOR UPDATE
-    """),
-        args,
-    )
+    rows = storage.select_mls_game_worlds_join(db, args)
     game = next((row for row in rows if row.world_id == world), None)
     if not game:
         return reply(payload, 0x2401, DENIED, bytes(160))
-    players = db.execute(
-        text(
-            "SELECT count(*),bool_or(accountid=:account) FROM sce.mls_game_world_players WHERE world_id=:world"
-        ),
-        args,
-    ).one()
+    players = storage.select_mls_game_world_players(db, args).one()
     if not players[1]:
         if game.status != 1:
             return reply(payload, 0x2401, DENIED, bytes(160))
@@ -127,18 +86,8 @@ def join(db: Session, channel: Channel, payload: bytes) -> bytes:
         if players[0] >= game.max_players:
             return reply(payload, 0x2401, FULL, bytes(160))
         leave(db, account)
-        db.execute(
-            text(
-                "INSERT INTO sce.mls_game_world_players(world_id,accountid) VALUES(:world,:account)"
-            ),
-            args,
-        )
-        db.execute(
-            text(
-                "UPDATE sce.mls_game_worlds SET player_count=:count WHERE world_id=:world"
-            ),
-            {**args, "count": players[0] + 1},
-        )
+        storage.insert_mls_game_world_players(db, args)
+        storage.update_mls_game_worlds_join(db, {**args, "count": players[0] + 1})
     info = net_info("MLS", world, channel.session_key, channel.access_key, game=True)
     return reply(payload, 0x2401, 0, pack("<i", 4) + info)
 
@@ -157,19 +106,10 @@ def report(db: Session, channel: Channel, payload: bytes) -> None:
         "count": count,
         "status": status,
     }
-    changed = db.scalar(
-        text("""
-        UPDATE sce.mls_game_worlds SET status=:status,player_count=:count
-        WHERE world_id=:world AND app_id=:app AND host_accountid=:account AND status<>3
-        RETURNING world_id
-    """),
-        args,
-    )
+    changed = storage.update_mls_game_worlds_report(db, args)
     if changed and status == 3:
-        db.execute(text("DELETE FROM sce.dme_clients WHERE world_id=:world"), args)
-        db.execute(
-            text("DELETE FROM sce.mls_game_world_players WHERE world_id=:world"), args
-        )
+        storage.delete_dme_clients(db, args)
+        storage.delete_mls_game_world_players_report(db, args)
 
 
 def listing(
@@ -183,12 +123,8 @@ def listing(
         page, size = unpack_from("<HH", payload, 46)
         if page < 1 or not 1 <= size <= 128:
             return [reply(payload, code, DENIED, bytes(width - 4) + pack("<i", 1))]
-    games = db.execute(
-        text("""
-        SELECT * FROM sce.mls_game_worlds WHERE app_id=:app
-        AND (NOT :extended OR status IN (1,2))
-        ORDER BY world_id LIMIT :size OFFSET :offset
-    """),
+    games = storage.select_mls_game_worlds_listing(
+        db,
         {
             "app": channel.app_id,
             "extended": extended,

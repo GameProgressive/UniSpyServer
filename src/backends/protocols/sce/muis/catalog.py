@@ -3,12 +3,13 @@
 import os
 from struct import pack, unpack_from
 
-from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backends.protocols.sce.medius import Channel
 from core.contracts.gateway import Request
 from core.contracts.sce.medius import fixed
+
+from . import data as storage
 
 TITLES = {
     0: "UniSpy Default Universe",
@@ -19,17 +20,8 @@ TITLES = {
 
 
 def world_status(db: Session, app_id: int) -> dict[str, int]:
-    lobby = db.execute(
-        text("""SELECT count(*) FILTER(WHERE status=2),
-           coalesce(sum(player_count) FILTER(WHERE status<>3),0)
-           FROM sce.mls_game_worlds WHERE app_id=:app"""),
-        {"app": app_id},
-    ).one()
-    dme = db.execute(
-        text("""SELECT count(DISTINCT world_id),count(*) FROM sce.dme_clients
-                      WHERE app_id=:app AND ready AND world_id IS NOT NULL"""),
-        {"app": app_id},
-    ).one()
+    lobby = storage.select_mls_game_worlds(db, {"app": app_id}).one()
+    dme = storage.select_dme_clients(db, {"app": app_id}).one()
     return {
         "app_id": app_id,
         "active_lobby_worlds": lobby[0],
@@ -41,21 +33,13 @@ def world_status(db: Session, app_id: int) -> dict[str, int]:
 
 
 def announcements(db: Session, app_id: int):
-    return db.execute(
-        text("""SELECT announcement_id,app_id,body,created_at
-           FROM sce.muis_announcements WHERE enabled AND app_id=:id ORDER BY announcement_id DESC"""),
-        {"id": app_id},
-    ).all()
+    return storage.select_muis_announcements(db, {"id": app_id}).all()
 
 
 def _universes(db: Session, app_id: int):
     if app_id in TITLES:
-        db.execute(
-            text("""INSERT INTO sce.muis_universes
-             (app_id,name,description,endpoint,port,svo_url,max_users)
-             SELECT :app,:name,:description,:host,:port,:url,:max_users
-             WHERE NOT EXISTS (SELECT 1 FROM sce.muis_universes WHERE app_id=:app)
-             ON CONFLICT DO NOTHING"""),
+        storage.insert_muis_universes(
+            db,
             {
                 "app": app_id,
                 "name": TITLES[app_id],
@@ -66,11 +50,7 @@ def _universes(db: Session, app_id: int):
                 "max_users": int(os.getenv("UNISPY_MUIS_MAX_USERS", "10000")),
             },
         )
-    return db.execute(
-        text("""SELECT * FROM sce.muis_universes
-          WHERE app_id=:app AND enabled ORDER BY universe_rowid"""),
-        {"app": app_id},
-    ).all()
+    return storage.select_muis_universes(db, {"app": app_id}).all()
 
 
 def handle_app(db: Session, ch: Channel, request: Request, data: bytes) -> list[bytes]:

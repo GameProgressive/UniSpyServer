@@ -10,8 +10,11 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
-from backends.protocols.sce import dme, mls
+from backends.protocols.sce.dme.handlers import DMEHandler
+from backends.protocols.sce.dme.requests import DMERequest
 from backends.protocols.sce.medius import key_pair, token_hash
+from backends.protocols.sce.mls.handlers import MLSHandler
+from backends.protocols.sce.mls.requests import MLSRequest
 from core.contracts.gateway import Request
 from core.contracts.sce.medius import (
     fixed,
@@ -22,6 +25,10 @@ from core.contracts.sce.medius import (
     seal,
     unseal,
 )
+from frontends.tests.protocol_helpers import in_session
+
+run_mls = in_session(MLSHandler, MLSRequest)
+run_dme = in_session(DMEHandler, DMERequest)
 
 
 def packets(raw: bytes):
@@ -80,7 +87,7 @@ class WorldTests(unittest.TestCase):
 
     def login(self, user: str, suffix: str = ""):
         def send(data):
-            return mls.handle(
+            return run_mls(
                 self.db,
                 Request(method="TCP", connection_id="mls" + user + suffix, body=data),
             )
@@ -104,7 +111,7 @@ class WorldTests(unittest.TestCase):
         peer, key, suffix = self.keys[user]
         content = pack("<H21s", code, b"msg")
         content += (fixed(session or "s-" + user, 17) + bytes(2)) if keyed else bytes(3)
-        result = mls.handle(
+        result = run_mls(
             self.db,
             Request(
                 method="TCP",
@@ -146,7 +153,7 @@ class WorldTests(unittest.TestCase):
         replacement = self.login("glen", "2")
         self.assertTrue(replacement.deliveries[0].close)
         self.app("glen", 0x2501, join)
-        mls.handle(self.db, Request(method="CLOSE", connection_id="mlsglen"))
+        run_mls(self.db, Request(method="CLOSE", connection_id="mlsglen"))
         self.assertEqual(len(self.app("rita", 0x2D01, pack("<i", channel))[0]), 2)
         _, closed = self.app("glen", 0x1501)
         self.assertTrue(closed.close)
@@ -181,7 +188,7 @@ class WorldTests(unittest.TestCase):
         return world
 
     def tcp(self, user, kind, data=b""):
-        return dme.handle(
+        return run_dme(
             self.db,
             Request(method="TCP", connection_id="dme" + user, body=frame(kind, data)),
         )
@@ -215,7 +222,7 @@ class WorldTests(unittest.TestCase):
         for user in ("glen", "rita"):
             peer = self.keys[user][0]
             payload = pack("<H17s3xii352xi", 1, f"s-{user}".encode(), world, 0, 3)
-            mls.handle(
+            run_mls(
                 self.db,
                 Request(
                     method="TCP",
@@ -228,7 +235,7 @@ class WorldTests(unittest.TestCase):
 
     def test_udp_binding_relay_and_nat(self):
         def udp(port, data, path="/dme", ip="127.0.0.1"):
-            return dme.handle(
+            return run_dme(
                 self.db,
                 Request(
                     method="UDP",
@@ -284,7 +291,7 @@ class WorldTests(unittest.TestCase):
         n, d = key_pair()
 
         def send(packet):
-            return dme.handle(
+            return run_dme(
                 self.db, Request(method="TCP", connection_id="dmerita", body=packet)
             )
 

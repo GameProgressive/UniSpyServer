@@ -9,8 +9,13 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
-from backends.protocols.sce.svo import handle
+from backends.protocols.sce.svo.handlers import SVOHandler
+from backends.protocols.sce.svo.requests import SVORequest
 from core.contracts.gateway import Request
+from frontends.tests.protocol_helpers import in_session
+
+handle = in_session(SVOHandler, SVORequest)
+
 
 MAC = {"x-svomac": "0123456789abcdef0123456789abcdef"}
 PREFIX = "/WARHAWK_SVML/"

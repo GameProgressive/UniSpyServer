@@ -79,3 +79,31 @@ EA_BLAZE = "/EA/BlazeRedirector"
 ROUTES.update(
     dict.fromkeys(["BlazeRedirector"], EA_BLAZE + "/GetServerInstanceHandler")
 )
+
+SCE_MUIS = "/SCE/MUIS"
+
+ROUTES.update(dict.fromkeys(["MUIS", "MUISApi"], SCE_MUIS + "/FrameHandler"))
+
+SCE_MAS = "/SCE/MAS"
+
+ROUTES.update(dict.fromkeys(["MAS"], SCE_MAS + "/FrameHandler"))
+
+SCE_MLS = "/SCE/MLS"
+
+ROUTES.update(dict.fromkeys(["MLS"], SCE_MLS + "/FrameHandler"))
+
+SCE_DME = "/SCE/DME"
+
+ROUTES.update(dict.fromkeys(["DME", "DMEUDP", "DMENat"], SCE_DME + "/FrameHandler"))
+
+SCE_DNAS = "/SCE/DNAS"
+
+ROUTES.update(dict.fromkeys(["DNAS"], SCE_DNAS + "/HttpHandler"))
+
+SCE_NP = "/SCE/NP"
+
+ROUTES.update(dict.fromkeys(["NP", "NPUDP"], SCE_NP + "/FrameHandler"))
+
+SCE_SVO = "/SCE/SVO"
+
+ROUTES.update(dict.fromkeys(["SVO", "SVOExtra"], SCE_SVO + "/HttpHandler"))

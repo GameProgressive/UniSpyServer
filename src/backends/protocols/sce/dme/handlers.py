@@ -4,9 +4,10 @@ import os
 from ipaddress import IPv4Address
 from struct import pack, unpack_from
 
-from sqlalchemy import RowMapping, text
+from sqlalchemy import RowMapping
 from sqlalchemy.orm import Session
 
+from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.sce.medius import (
     Channel,
     authenticate,
@@ -18,14 +19,15 @@ from core.contracts.gateway import Delivery, Request, Response
 from core.contracts.sce.medius import cstr, fixed, frame
 from core.contracts.sce.mls import address, net_info
 
+from . import data as storage
+from .requests import DMERequest
+from .responses import DMEResponse
+
 
 def _count(db: Session, world: int | None) -> int:
     if world is None:
         return 1
-    return db.execute(
-        text("SELECT count(*) FROM sce.dme_clients WHERE world_id=:world"),
-        {"world": world},
-    ).scalar_one()
+    return storage.select_dme_clients(db, {"world": world}).scalar_one()
 
 
 def _admit(
@@ -52,25 +54,10 @@ def _admit(
     deliveries = []
     if world is not None:
         # Serialize slot allocation with MLS world closure and other admissions.
-        allowed = db.execute(
-            text("""
-            SELECT 1 FROM sce.mls_game_worlds w
-            WHERE world_id=:world AND app_id=:app AND status<>3
-            AND (host_accountid=:account OR EXISTS (
-                SELECT 1 FROM sce.mls_game_world_players
-                WHERE world_id=w.world_id AND accountid=:account))
-            FOR UPDATE
-        """),
-            params,
-        ).scalar()
+        allowed = storage.select_mls_game_worlds(db, params).scalar()
         if not allowed:
             return Response(close=True)
-        clients = db.execute(
-            text(
-                "SELECT player_id,accountid,connection_id FROM sce.dme_clients WHERE world_id=:world"
-            ),
-            params,
-        ).all()
+        clients = storage.select_dme_clients_admit(db, params).all()
         used = {c.player_id for c in clients}
         old = next((c for c in clients if c.accountid == account), None)
         slot = next(
@@ -79,16 +66,10 @@ def _admit(
         if slot < 0:
             return Response(close=True)
         if old:
-            db.execute(
-                text("DELETE FROM sce.dme_clients WHERE connection_id=:old"),
-                {"old": old.connection_id},
-            )
+            storage.delete_dme_clients(db, {"old": old.connection_id})
             deliveries.append(Delivery(connection_id=old.connection_id, close=True))
-    db.execute(
-        text("""
-        INSERT INTO sce.dme_clients(connection_id,accountid,world_id,app_id,player_id,peer_ip,ready,token_hash)
-        VALUES(:connection,:account,:world,:app,:slot,:ip,:ready,:token)
-    """),
+    storage.insert_dme_clients(
+        db,
         {**params, "slot": slot, "ready": world is None, "token": token_hash(access)},
     )
     channel.account_id, channel.app_id = account, app
@@ -119,12 +100,8 @@ def _deliver(
     mask: int = -1,
     udp_port: int | None = None,
 ) -> list[Delivery]:
-    peers = db.execute(
-        text("""
-        SELECT connection_id,player_id,udp_ip,udp_port FROM sce.dme_clients
-        WHERE world_id=:world AND ready AND token_hash IN (SELECT token_hash FROM sce.mas_sessions WHERE expires_at>extract(epoch FROM now())) AND player_id<>:source AND (recv_flag & :flag)<>0
-    """),
-        {"world": client["world_id"], "source": client["player_id"], "flag": flag},
+    peers = storage.select_dme_clients_deliver(
+        db, {"world": client["world_id"], "source": client["player_id"], "flag": flag}
     ).mappings()
     deliveries = []
     for peer in peers:
@@ -207,21 +184,10 @@ def _bind(db: Session, request: Request, data: bytes, ip: bytes) -> bytes:
     }
     # An endpoint must be unambiguous across worlds. Accept retransmissions
     # from the same endpoint, but don't let another UDP sender steal a binding.
-    db.execute(
-        text("SELECT pg_advisory_xact_lock(hashtextextended(:endpoint, 0))"),
-        {"endpoint": f"dme:{request.client_ip}:{request.client_port}"},
+    storage.select_bind(
+        db, {"endpoint": f"dme:{request.client_ip}:{request.client_port}"}
     )
-    bound = db.execute(
-        text("""
-        UPDATE sce.dme_clients c SET udp_ip=:ip,udp_port=:port
-        WHERE world_id=:world AND app_id=:app AND player_id=:slot AND peer_ip=:ip
-          AND (udp_ip IS NULL OR (udp_ip=:ip AND udp_port=:port))
-          AND NOT EXISTS (SELECT FROM sce.dme_clients d WHERE d.udp_ip=:ip AND d.udp_port=:port
-                          AND d.connection_id<>c.connection_id)
-        RETURNING 1
-    """),
-        params,
-    ).scalar()
+    bound = storage.update_dme_clients(db, params).scalar()
     if not bound:
         return b""
     return frame(
@@ -260,11 +226,8 @@ def _udp(db: Session, request: Request) -> Response:
             result.body += _bind(db, request, payload, ip)
         elif kind in (2, 3, 4):
             source = (
-                db.execute(
-                    text(
-                        "SELECT * FROM sce.dme_clients c WHERE udp_ip=:ip AND udp_port=:port AND EXISTS (SELECT FROM sce.mas_sessions s WHERE s.token_hash=c.token_hash AND s.expires_at>extract(epoch FROM now()))"
-                    ),
-                    {"ip": request.client_ip, "port": request.client_port},
+                storage.select_dme_clients_udp(
+                    db, {"ip": request.client_ip, "port": request.client_port}
                 )
                 .mappings()
                 .first()
@@ -282,11 +245,7 @@ def _mgcl(db: Session, channel: Channel, payload: bytes) -> bytes:
     code = unpack_from("<H", payload)[0]
     params = {"cid": channel.connection_id}
     if code == 0x0503 and len(payload) >= 23:
-        db.execute(
-            text("""UPDATE sce.dme_clients SET server_session=false,server_authenticated=false
-            WHERE connection_id=:cid"""),
-            params,
-        )
+        storage.update_dme_clients_mgcl(db, params)
     if (code == 0x0303 and len(payload) >= 58) or (
         code == 0x0103 and len(payload) >= 78
     ):
@@ -296,19 +255,9 @@ def _mgcl(db: Session, channel: Channel, payload: bytes) -> bytes:
                 return channel.encode(
                     10, pack("<H", 0x0403) + payload[2:23] + pack("<i158x", -13)
                 )
-            db.execute(
-                text(
-                    "UPDATE sce.dme_clients SET server_session=true WHERE connection_id=:cid"
-                ),
-                params,
-            )
+            storage.update_dme_clients_2(db, params)
         else:
-            db.execute(
-                text(
-                    "UPDATE sce.dme_clients SET server_authenticated=true WHERE connection_id=:cid"
-                ),
-                params,
-            )
+            storage.update_dme_clients_3(db, params)
         info = net_info("DME", 0, channel.session_key, channel.access_key)
         return channel.encode(
             10, pack("<H", code + 0x100) + payload[2:23] + bytes(6) + info
@@ -318,10 +267,7 @@ def _mgcl(db: Session, channel: Channel, payload: bytes) -> bytes:
 
 def _close(db: Session, channel: Channel) -> Response:
     client = (
-        db.execute(
-            text("DELETE FROM sce.dme_clients WHERE connection_id=:id RETURNING *"),
-            {"id": channel.connection_id},
-        )
+        storage.delete_dme_clients_close(db, {"id": channel.connection_id})
         .mappings()
         .first()
     )
@@ -332,73 +278,71 @@ def _close(db: Session, channel: Channel) -> Response:
     return result
 
 
-def handle(db: Session, request: Request) -> Response:
-    if request.method == "UDP":
-        return _udp(db, request)
-    channel = load(db, request, "dme")
-    if request.method == "CLOSE":
-        return _close(db, channel)
-    if request.method == "OPEN":
-        channel.save(db)
-        return Response()
-    try:
-        answer = channel.handshake(request)
-        if answer is not None:
+class DMEHandler(HandlerBase[DMERequest]):
+    _request: DMERequest
+    _result: Response
+    response: DMEResponse
+
+    def _request_check(self) -> None:
+        self._request.check()
+
+    def _data_operate(self) -> None:
+        self._result = self._process(self._session, self._request)
+
+    def _process(self, db: Session, request: DMERequest) -> Response:
+        if request.method == "UDP":
+            return _udp(db, request)
+        channel = load(db, request, "dme")
+        if request.method == "CLOSE":
+            return _close(db, channel)
+        if request.method == "OPEN":
             channel.save(db)
-            return Response(body=answer)
-        kind, data = channel.decode(request.body)
-    except ValueError:
-        return _close(db, channel)
-    if not channel.established:
-        return _admit(db, request, channel, kind, data)
-    if kind in (1, 0x20):
-        return _close(db, channel)
-    params = {"id": channel.connection_id}
-    client = (
-        db.execute(
-            text("SELECT * FROM sce.dme_clients WHERE connection_id=:id FOR UPDATE"),
-            params,
-        )
-        .mappings()
-        .first()
-    )
-    if (
-        not client
-        or authenticate(db, channel.app_id, channel.session_key, channel.access_key)
-        != client["accountid"]
-    ):
-        return _close(db, channel)
-    result = Response()
-    if (
-        kind in (0x17, 0x21, 0x23)
-        and client["world_id"] is not None
-        and not client["ready"]
-    ):
-        db.execute(
-            text("UPDATE sce.dme_clients SET ready=true WHERE connection_id=:id"),
-            params,
-        )
-        result.deliveries = _notify(db, client, True)
-    if kind in (0x17, 0x23) and client["world_id"] is not None:
-        version = os.getenv("UNISPY_DME_SERVER_VERSION", "2.10.0009")
-        result.body = channel.encode(
-            0x1A, pack("<H", _count(db, client["world_id"]))
-        ) + channel.encode(10, bytes(2) + fixed(version, 16))
-    elif kind in (0x0D, 0x21):
-        offset = int(kind == 0x21)
-        flag = data[offset] if len(data) > offset else 0
-        db.execute(
-            text("UPDATE sce.dme_clients SET recv_flag=:flag WHERE connection_id=:id"),
-            {**params, "flag": flag},
-        )
-        if kind == 0x21:
-            result.body = channel.encode(0x26, pack("<BI", 4, 0)) + channel.encode(
-                0x18, address("DME_UDP", 10079)
-            )
-    elif kind == 5:
-        result.body = channel.encode(5, data)
-    elif kind == 0x0B:
-        result.body = _mgcl(db, channel, data)
-    elif kind in (2, 3, 4):
-        result.deliveries = _relay(db, client, kind, data)
-    return result
+            return Response()
+        try:
+            answer = channel.handshake(request)
+            if answer is not None:
+                channel.save(db)
+                return Response(body=answer)
+            kind, data = channel.decode(request.body)
+        except ValueError:
+            return _close(db, channel)
+        if not channel.established:
+            return _admit(db, request, channel, kind, data)
+        if kind in (1, 0x20):
+            return _close(db, channel)
+        params = {"id": channel.connection_id}
+        client = storage.select_dme_clients_handle(db, params).mappings().first()
+        if (
+            not client
+            or authenticate(db, channel.app_id, channel.session_key, channel.access_key)
+            != client["accountid"]
+        ):
+            return _close(db, channel)
+        result = Response()
+        if (
+            kind in (0x17, 0x21, 0x23)
+            and client["world_id"] is not None
+            and not client["ready"]
+        ):
+            storage.update_dme_clients_handle(db, params)
+            result.deliveries = _notify(db, client, True)
+        if kind in (0x17, 0x23) and client["world_id"] is not None:
+            version = os.getenv("UNISPY_DME_SERVER_VERSION", "2.10.0009")
+            result.body = channel.encode(
+                0x1A, pack("<H", _count(db, client["world_id"]))
+            ) + channel.encode(10, bytes(2) + fixed(version, 16))
+        elif kind in (0x0D, 0x21):
+            offset = int(kind == 0x21)
+            flag = data[offset] if len(data) > offset else 0
+            storage.update_dme_clients_4(db, {**params, "flag": flag})
+            if kind == 0x21:
+                result.body = channel.encode(0x26, pack("<BI", 4, 0)) + channel.encode(
+                    0x18, address("DME_UDP", 10079)
+                )
+        elif kind == 5:
+            result.body = channel.encode(5, data)
+        elif kind == 0x0B:
+            result.body = _mgcl(db, channel, data)
+        elif kind in (2, 3, 4):
+            result.deliveries = _relay(db, client, kind, data)
+        return result
