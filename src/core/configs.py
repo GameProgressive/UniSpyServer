@@ -105,13 +105,14 @@ if unispy_config is None:
     #     "Unispy server config not found, you should set the UNISPY_CONFIG in the system enviroment."
     # )
 if not os.path.exists(unispy_config):
-    raise Exception("Unispy server config file not exist, check UNISPY_CONFIG path.")
+    raise FileNotFoundError(
+        "UniSpy server config file not found, check UNISPY_CONFIG path."
+    )
 with open(unispy_config, "r") as f:
     import json
 
     config = json.load(f)
 CONFIG = UniSpyServerConfig.model_validate(config)
-pass
 
 if __name__ == "__main__":
     pass

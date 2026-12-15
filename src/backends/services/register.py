@@ -1,6 +1,6 @@
 """PostgreSQL stores last-seen metadata. Redis leases determine liveness."""
 
-from datetime import timezone
+from datetime import UTC
 from uuid import UUID
 
 from redis import Redis
@@ -30,12 +30,12 @@ def lease_key(server_id: UUID, name: str, protocol: str = "gamespy") -> str:
 
 def register_services(config: ServerConfig, external_ip: str, instance: UUID) -> dict:
     key = lease_key(config.server_id, config.server_name, config.protocol)
-    metadata = dict(
-        external_ip=external_ip,
-        listening_ip=config.listening_address,
-        listening_port=config.listening_port,
-        update_time=func.timezone("UTC", func.now()),
-    )
+    metadata = {
+        "external_ip": external_ip,
+        "listening_ip": config.listening_address,
+        "listening_port": config.listening_port,
+        "update_time": func.timezone("UTC", func.now()),
+    }
     stmt = insert(FrontendInfo).values(
         protocol=config.protocol,
         server_id=config.server_id,
@@ -72,12 +72,12 @@ def list_services():
             [lease_key(r.server_id, r.server_name, r.protocol) for r in records]
         )
         return [
-            dict(
-                protocol=r.protocol,
-                server_id=r.server_id,
-                server_name=r.server_name,
-                updated_at=r.update_time.replace(tzinfo=timezone.utc),
-                online=owner is not None,
-            )
+            {
+                "protocol": r.protocol,
+                "server_id": r.server_id,
+                "server_name": r.server_name,
+                "updated_at": r.update_time.replace(tzinfo=UTC),
+                "online": owner is not None,
+            }
             for r, owner in zip(records, owners)
         ]

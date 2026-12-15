@@ -81,7 +81,9 @@ class SchemaTests(unittest.TestCase):
 
     def test_protocol_leases(self):
         from uuid import uuid4
+
         from sqlalchemy import delete
+
         from backends.library.database.common import FrontendInfo
         from backends.services import register
         from core.configs import ServerConfig

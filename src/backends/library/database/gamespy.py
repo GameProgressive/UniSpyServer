@@ -34,7 +34,7 @@ from core.contracts.presence_connection_manager.enums import (
 from core.contracts.query_report.enums import GameServerStatus
 
 
-class IntEnum(TypeDecorator):
+class IntEnum(TypeDecorator[enum.Enum]):
     impl = SmallInteger
     cache_ok = True
 
@@ -42,16 +42,16 @@ class IntEnum(TypeDecorator):
         super().__init__(*args, **kwargs)
         self._enumtype = enumtype
 
-    def process_bind_param(self, value: enum.Enum, dialect):
-        return value.value
+    def process_bind_param(self, value: enum.Enum | None, dialect):
+        return None if value is None else value.value
 
     def process_result_value(self, value, dialect):
-        return self._enumtype(value)
+        return None if value is None else self._enumtype(value)
 
 
 class GameSpyBase(Base):
     __abstract__ = True
-    __table_args__ = {"schema": "gamespy"}
+    __table_args__ = ({"schema": "gamespy"},)
 
 
 class Users(GameSpyBase):

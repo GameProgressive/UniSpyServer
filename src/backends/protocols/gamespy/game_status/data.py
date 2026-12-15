@@ -1,15 +1,16 @@
 from datetime import datetime
-from backends.library.database.pg_orm import GameStatusSnapShot
-from core.contracts.game_status.requests import NewGameRequest, UpdateGameRequest
+
+from sqlalchemy.orm import Session
+
 from backends.library.database.pg_orm import (
-    PStorage,
+    GameStatusSnapShot,
     Profiles,
+    PStorage,
     SubProfiles,
-    Users,
 )
 from core.contracts.game_status.enums import PersistStorageType
 from core.contracts.game_status.exceptions import GSException
-from sqlalchemy.orm import Session
+from core.contracts.game_status.requests import NewGameRequest, UpdateGameRequest
 
 
 def get_player_data(

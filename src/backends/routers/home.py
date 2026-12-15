@@ -1,15 +1,19 @@
+from contextlib import asynccontextmanager
 from ipaddress import IPv4Address
 from uuid import UUID
 
 import uvicorn
+from backends.library.utils.misc import check_public_ip
+from backends.relay.lifecycle import managed_relay
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+from redis.exceptions import RedisError
+from sqlalchemy.exc import SQLAlchemyError
 
 from backends.library.abstractions.contracts import ErrorResponse
-from backends.library.database.pg_orm import init_database
-from backends.library.utils.misc import check_public_ip
+from backends.library.database.pg_orm import get_engine, init_database
 from backends.routers.gamespy import (
     chat,
     game_stats,
@@ -28,15 +32,9 @@ from backends.services.register import (
     register_services,
     unregister,
 )
-from backends.library.database.pg_orm import get_engine
-from redis.exceptions import RedisError
-from sqlalchemy.exc import SQLAlchemyError
-from core.configs import CONFIG, ServerConfig
+from core.configs import ServerConfig
 from core.exceptions.general import UniSpyException
 from core.log_manager import LogManager
-
-from contextlib import asynccontextmanager
-from backends.relay.lifecycle import managed_relay
 
 
 @asynccontextmanager

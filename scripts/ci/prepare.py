@@ -14,8 +14,8 @@ if mode == "restart":
 if os.environ["PGDATABASE"] != "unispy_ci" or os.environ["PGHOST"] != "127.0.0.1":
     raise SystemExit("Local unispy_ci database required")
 sql = Path("common/UniSpy_pg.sql").read_text(encoding="utf-8")
-sql = re.sub(r"^COPY [^\n]*\n.*?^\\\.$", "", sql, flags=re.M | re.S)
-if re.search(r"^(COPY|INSERT|TRUNCATE|DROP)\b", sql, re.M | re.I):
+sql = re.sub(r"^COPY [^\n]*\n.*?^\\\.$", "", sql, flags=re.MULTILINE | re.DOTALL)
+if re.search(r"^(COPY|INSERT|TRUNCATE|DROP)\b", sql, re.MULTILINE | re.IGNORECASE):
     raise SystemExit("Unexpected data or destructive SQL in schema")
 sql += "\n" + Path("common/migrations/protocol_schemas.sql").read_text(encoding="utf-8")
 sql += """
@@ -84,22 +84,22 @@ else:
         client_mode = ("auto" if index == 2 else "relay") if mode == "mixed" else mode
         (work / f"c{index}.json").write_text(
             json.dumps(
-                dict(
-                    mode=client_mode,
-                    bind=f"127.0.0.{index}",
-                    server="127.0.0.1",
-                    ca=str(work / "cert"),
-                    client_key=str(file),
-                )
+                {
+                    "mode": client_mode,
+                    "bind": f"127.0.0.{index}",
+                    "server": "127.0.0.1",
+                    "ca": str(work / "cert"),
+                    "client_key": str(file),
+                }
             )
         )
     (work / "server.json").write_text(
         json.dumps(
-            dict(
-                mode="auto" if mode == "mixed" else mode,
-                cert=str(work / "cert"),
-                key=str(work / "key"),
-                clients=keys,
-            )
+            {
+                "mode": "auto" if mode == "mixed" else mode,
+                "cert": str(work / "cert"),
+                "key": str(work / "key"),
+                "clients": keys,
+            }
         )
     )
