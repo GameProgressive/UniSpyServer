@@ -86,6 +86,8 @@ class ServerMainListHandler(HandlerBase):
         self._caches = data.get_server_info_list_with_game_name(
             self._request.data.game_name, self._session
         )
+        if self._request.data.max_servers is not None:
+            self._caches = self._caches[:self._request.data.max_servers]
         # we just need server data
         for cache in self._caches:
             filtered_data = {}

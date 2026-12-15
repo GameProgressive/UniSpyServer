@@ -224,6 +224,10 @@ class GameStatusSnapShot(Base):
 
 class SakeStorage(Base):
     __tablename__ = "sakestorage"
+    game_id: Mapped[int | None]
+    owner_id: Mapped[int | None]
+    lock_digest: Mapped[str | None]
+    lock_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     tableid: Mapped[str] = mapped_column(nullable=False)

@@ -16,6 +16,7 @@ from frontends.gamespy.protocols.web_services.modules.sake.contracts.requests im
 )
 from frontends.gamespy.protocols.web_services.modules.sake.contracts.responses import (
     CreateRecordResponse,
+    DeleteRecordResponse,
     GetMyRecordsResponse,
     GetRecordCountResponse,
     SearchForRecordsResponse,
@@ -23,6 +24,7 @@ from frontends.gamespy.protocols.web_services.modules.sake.contracts.responses i
 )
 from frontends.gamespy.protocols.web_services.modules.sake.contracts.results import (
     CreateRecordResult,
+    DeleteRecordResult,
     GetMyRecordsResult,
     GetRecordCountResult,
     SearchForRecordsResult,
@@ -68,6 +70,8 @@ class GetSpecificRecordsHansler(CmdHandlerBase):
 
 class DeleteRecordHandler(CmdHandlerBase):
     _request: DeleteRecordRequest
+    _result: DeleteRecordResult
+    _response: DeleteRecordResponse
 
 
 class RateRecordHandler(CmdHandlerBase):

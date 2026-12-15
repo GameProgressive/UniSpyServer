@@ -42,7 +42,8 @@ class GetMyRecordsRequest(RequestBase):
     def gs_parse(raw_request: HttpData) -> "GetMyRecordsRequest":
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
-        data_dict["fields"] = data.dict_mapping["fields"]["string"]
+        fields = data.dict_mapping["fields"]["string"]
+        data_dict["fields"] = fields if isinstance(fields, list) else [fields]
         data = GetMyRecordsRequest(**data_dict)
         return data
 
@@ -56,7 +57,8 @@ class GetRandomRecordsRequest(RequestBase):
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
         data_dict["max_value"] = data.int_mapping["max"]
-        data_dict["fields"] = data.dict_mapping["fields"]["string"]
+        fields = data.dict_mapping["fields"]["string"]
+        data_dict["fields"] = fields if isinstance(fields, list) else [fields]
         data = GetRandomRecordsRequest(**data_dict)
         return data
 
@@ -138,7 +140,8 @@ class SearchForRecordsRequest(RequestBase):
         data_dict["offset"] = data.str_mapping["offset"]
         data_dict["max_value"] = data.int_mapping["max"]
         fields = data.dict_mapping["fields"]
-        data_dict["fields"] = [item for group in fields.values() for item in group]
+        names = fields["string"]
+        data_dict["fields"] = names if isinstance(names, list) else [names]
         data_dict["surrounding"] = data.str_mapping.get("surrounding")
         data_dict["sort"] = data.str_mapping.get("sort")
 
@@ -180,4 +183,6 @@ class UpdateRecordRequest(RequestBase):
 
 
 class GetRecordCountRequest(RequestBase):
-    pass
+    @staticmethod
+    def gs_parse(raw_request: HttpData) -> "GetRecordCountRequest":
+        return GetRecordCountRequest(**RequestBase.gs_parse(raw_request).model_dump())

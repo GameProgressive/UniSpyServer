@@ -80,7 +80,7 @@ class LoginProfileHandler(HandlerBase):
         self._result = LoginProfileResult(
             headers=self._request.data.raw_request.headers,
             command_name=self._request.data.command_name,
-            session_token=secrets.token_hex(16),
+            session_token=data.issue_session(self._session, self._request.data.game_id, self.data[1]),
             user_id=self.data[0],
             profile_id=self.data[1],
             profile_nick=self.data[2],
@@ -156,7 +156,7 @@ class LoginUniqueNickHandler(HandlerBase):
         self._result = LoginUniqueNickResult(
             headers=self._request.data.raw_request.headers,
             command_name=self._request.data.command_name,
-            session_token=secrets.token_hex(16),
+            session_token=data.issue_session(self._session, self._request.data.game_id, self.data[1]),
             user_id=self.data[0],
             profile_id=self.data[1],
             profile_nick=self.data[2],
@@ -177,6 +177,7 @@ class CreateUserAccountHandler(HandlerBase):
         headers = req.raw_request.headers or {}
         value = next((str(v) for k, v in headers.items() if k.lower() == "gameid"), "")
         game_id = int(value) if value.isascii() and value.isdigit() and len(value) <= 9 else 0
+        self.sub_game_id = game_id
         game = self._session.get(Games, game_id)
         if not game or game.disabled:
             raise InvalidGameId("Invalid game", req.command_name)
@@ -205,7 +206,7 @@ class CreateUserAccountHandler(HandlerBase):
         self._result = CreateUserAccountResult(
             headers=self._request.data.raw_request.headers,
             command_name=self._request.data.command_name,
-            session_token=secrets.token_hex(16),
+            session_token=data.issue_session(self._session, self.sub_game_id, self.profile.id),
             user_id=self.user.id,
             profile_id=self.profile.id,
             profile_nick=self._request.data.nick,
@@ -269,12 +270,7 @@ class CreateRecordHandler(HandlerBase):
 
     def _data_operate(self) -> None:
 
-        self._record_id: int = data.create_records(
-            table_id=self._request.data.table_id,
-            records=self._request.data.records,
-            command_name=self._request.data.command_name,
-            session=self._session,
-        )
+        self._record_id: int = data.create_records(self._session, self._request.data)
 
     def _result_construct(self) -> None:
         assert self._request.data.raw_request.headers is not None
@@ -292,12 +288,7 @@ class UpdateRecordHandler(HandlerBase):
     response: UpdateRecordResponse
 
     def _data_operate(self) -> None:
-        self._record_id = data.update_record(
-            self._request.data.table_id,
-            self._request.data.records,
-            self._request.data.command_name,
-            self._session,
-        )
+        self._record_id = data.update_record(self._session, self._request.data)
 
     def _result_construct(self) -> None:
         assert self._request.data.raw_request.headers is not None
@@ -315,9 +306,7 @@ class DeleteRecordHandler(HandlerBase):
     response: DeleteRecordResponse
 
     def _data_operate(self) -> None:
-        data.delete_record(
-            self._request.data.table_id, self._request.data.command_name, self._session
-        )
+        data.delete_record(self._session, self._request.data)
 
     def _result_construct(self) -> None:
         assert self._request.data.raw_request.headers is not None
@@ -338,12 +327,7 @@ class GetMyRecordsHandler(HandlerBase):
     response: GetMyRecordsResponse
 
     def _data_operate(self):
-        self._data = data.get_my_records(
-            self._request.data.table_id,
-            self._request.data.fields,
-            self._request.data.command_name,
-            self._session,
-        )
+        self._data = data.get_my_records(self._session, self._request.data)
 
     def _result_construct(self) -> None:
         assert self._request.data.raw_request.headers is not None
@@ -361,14 +345,7 @@ class SearchForRecordsHandler(HandlerBase):
     response: SearchForRecordsResponse
 
     def _data_operate(self) -> None:
-        self._data = data.search_for_record(
-            self._request.data.table_id,
-            self._request.data.max_value,
-            self._request.data.filter,
-            self._request.data.fields,
-            self._request.data.command_name,
-            self._session,
-        )
+        self._data = data.search_for_record(self._session, self._request.data)
 
     def _result_construct(self) -> None:
         assert self._request.data.raw_request.headers is not None
@@ -386,9 +363,7 @@ class GetRecordCountHandler(HandlerBase):
     response: GetRecordCountResponse
 
     def _data_operate(self) -> None:
-        self._count = data.count_for_record(
-            self._request.data.table_id, self._request.data.command_name, self._session
-        )
+        self._count = data.count_for_record(self._session, self._request.data)
 
     def _result_construct(self) -> None:
         assert self._request.data.raw_request.headers is not None

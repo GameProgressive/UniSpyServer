@@ -1,12 +1,10 @@
-# region altas
-
-# region auth
-
 import hashlib
 import hmac
-from typing import cast
+import re
+import secrets
+from datetime import datetime, timezone
 
-from sqlalchemy import ColumnExpressionArgument, Integer, and_
+from sqlalchemy import Integer, text
 from sqlalchemy.orm import Session
 
 from backends.library.database.pg_orm import (
@@ -17,9 +15,6 @@ from backends.library.database.pg_orm import (
 )
 from frontends.gamespy.protocols.web_services.modules.auth.aggregates.exceptions import (
     AuthException,
-)
-from frontends.gamespy.protocols.web_services.modules.sake.aggregates.enums import (
-    CommandName,
 )
 from frontends.gamespy.protocols.web_services.modules.sake.aggregates.exceptions import (
     SakeException,
@@ -156,176 +151,109 @@ def get_info_by_uniquenick(
     )
 
 
-# region d2g
-
-# region ingamead
-
-# region patching and tracking
-
-# region racing
-
-
-# region sake
-def _get_specific_condition(con: str):
-    if ">=" in con:
-        name, value = con.split(" >= ")
-        return SakeStorage.record[name]["value"].cast(Integer) >= int(value)
-    if "<=" in con:
-        name, value = con.split(" <= ")
-        return SakeStorage.record[name]["value"].cast(Integer) <= int(value)
-    if ">" in con:
-        name, value = con.split(" > ")
-        return SakeStorage.record[name]["value"].cast(Integer) > int(value)
-    if "<" in con:
-        name, value = con.split(" < ")
-        return SakeStorage.record[name]["value"].cast(Integer) < int(value)
-    if "=" in con:
-        name, value = con.split(" = ")
-        return SakeStorage.record[name]["value"] == value
+# Web sessions and SAKE
+def issue_session(session: Session, game_id: int | None, profile_id: int) -> str:
+    token = secrets.token_hex(16)
+    session.execute(text("DELETE FROM unispy.web_sessions WHERE expires_at <= now()"))
+    session.execute(text("""
+        INSERT INTO unispy.web_sessions(digest, game_id, profile_id)
+        VALUES (:digest, :game, :profile)
+    """), dict(digest=token_digest(token), game=game_id or 0, profile=profile_id))
+    return token
 
 
-def _filter_to_sql_con(filter: str) -> ColumnExpressionArgument[bool]:
-    # todo build or queries
-    # currently we only support AND condition
-    sql_cons = []
-    and_conditions = filter.split(" AND ")
-    for and_c in and_conditions:
-        qq = _get_specific_condition(and_c)
-        sql_cons.append(qq)
-
-    # or_queries = []
-    # or_condition = filter.split(" OR ")
-    # for or_c in or_condition:
-    #     and_conditions = filter.split(" AND ")
-    #     and_queries = []
-    #     for and_c in and_conditions:
-    #         qq = _get_specific_condition(and_c)
-    #         and_queries.append(qq)
-
-    #     or_queries.append(qq)
-
-    if len(sql_cons) == 1:
-        return sql_cons[0]
-    return and_(*sql_cons)
+def token_digest(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
 
 
-def count_for_record(table_id: str, command_name: CommandName, session: Session) -> int:
-    result = session.query(SakeStorage).where(SakeStorage.tableid == table_id).count()
-    return result
+def profile_for(session: Session, game_id: int, token: str) -> int | None:
+    return session.scalar(text("""
+        SELECT profile_id FROM unispy.web_sessions
+        WHERE digest=:digest AND game_id=:game AND expires_at > now()
+    """), dict(digest=token_digest(token), game=game_id))
 
 
-def _get_filtered_record(
-    sake: SakeStorage, fields: list, command_name: CommandName
-) -> dict:
-    """
-    get filterd record, return with gamespy format
-    """
-    assert isinstance(sake.record, dict)
-
-    filtered_record = dict(sake.record)  # type: ignore
-    filtered_key_value = {}
-    for f in fields:
-        if f not in filtered_record:
-            raise SakeException(f"{f} not in record", command_name)
-        filtered_key_value[f] = filtered_record[f]
-    return filtered_key_value
+def _owner(session, req):
+    # Older GP requests carry loginTicket in the body. Isolate legacy rows
+    # from web sessions, including when both ticket formats are supplied.
+    if req.str_mapping.get("loginTicket") and not (req.raw_request.headers or {}).get("SessionToken"):
+        return None, None
+    owner = profile_for(session, req.game_id, req.login_ticket)
+    if owner is None:
+        raise SakeException("Invalid session", req.command_name)
+    return req.game_id, owner
 
 
-def search_for_record(
-    table_id: str,
-    max_num: int,
-    filter: str | None,
-    fields: list[str],
-    command_name: CommandName,
-    session: Session,
-) -> list[dict]:
-    """
-    max_num default to 100
-    search and get the value that key in fields
-    """
-    if filter is None:
-        result = (
-            session.query(SakeStorage)
-            .where(SakeStorage.tableid == table_id)
-            .limit(max_num)
-            .all()
-        )
-    else:
-        queries = _filter_to_sql_con(filter)
-        result = (
-            session.query(SakeStorage)
-            .where(SakeStorage.tableid == table_id, queries)
-            .limit(max_num)
-            .all()
-        )
-    records = []
-    for item in result:
-        record = _get_filtered_record(item, fields, command_name)
-        records.append(record)
-    return records
+def _rows(session, req):
+    game, owner = _owner(session, req)
+    return session.query(SakeStorage).filter_by(tableid=req.table_id, game_id=game, owner_id=owner)
 
 
-def get_my_records(
-    table_id: str, fields: list[str], command_name: CommandName, session: Session
-) -> dict:
-    """
-    search and filtered the record by fields
-    """
-    result = session.query(SakeStorage).where(SakeStorage.tableid == table_id).first()
-    if result is None:
-        return {}
+def _filtered(session, req):
+    query = _rows(session, req)
+    condition = req.str_mapping.get("filter")
+    if not condition:
+        return query
+    for clause in re.split(r"(?i)\s+AND\s+", condition.strip()):
+        match = re.fullmatch(r"([A-Za-z_][A-Za-z_0-9]*)\s*(>=|<=|!=|=|>|<)\s*(-?\d+|'[^']*')", clause)
+        if not match:
+            raise SakeException("Invalid filter", req.command_name)
+        name, op, literal = match.groups()
+        field = SakeStorage.record[name]["value"]
+        if literal.startswith("'"):
+            field, value = field.astext, literal[1:-1]
+        else:
+            field, value = field.cast(Integer), int(literal)
+        query = query.where(field.op(op)(value))
+    return query
 
-    record = _get_filtered_record(result, fields, command_name)
-    return record
+
+def count_for_record(session, req):
+    return _filtered(session, req).count()
 
 
-def create_records(
-    table_id: str, records: dict, command_name: CommandName, session: Session
-) -> int:
-    assert isinstance(table_id, str)
-    assert isinstance(records, dict)
+def _project(row, req):
+    fields = dict(row.record)
+    fields["recordid"] = {"type": "intValue", "value": row.id}
+    fields["ownerid"] = {"type": "intValue", "value": row.owner_id or 0}
+    try:
+        return {key: fields[key] for key in req.fields}
+    except KeyError as ex:
+        raise SakeException("Unknown record field", req.command_name) from ex
 
-    result = session.query(SakeStorage).where(SakeStorage.tableid == table_id).count()
 
-    if result != 0:
-        raise SakeException("Records already existed", command_name)
+def search_for_record(session, req):
+    rows = _filtered(session, req).order_by(SakeStorage.id)
+    rows = rows.offset(max(0, int(req.offset))).limit(max(0, req.max_value))
+    return [_project(row, req) for row in rows]
 
-    sake = SakeStorage(tableid=table_id, record=records)
-    session.add(sake)
+
+def get_my_records(session, req):
+    return [_project(row, req) for row in _rows(session, req).order_by(SakeStorage.id)]
+
+
+def create_records(session, req):
+    game, owner = _owner(session, req)
+    row = SakeStorage(tableid=req.table_id, record=req.records, game_id=game, owner_id=owner)
+    session.add(row)
     session.flush()
-    assert isinstance(sake.id, int)
-    return sake.id
+    return row.id
 
 
-def update_record(
-    table_id: str, records: dict, command_name: CommandName, session: Session
-) -> int:
-    """
-    update record with new data and returns record id
-    """
-    assert isinstance(records, dict)
-    result = session.query(SakeStorage).where(SakeStorage.tableid == table_id).first()
-
-    if result is None:
-        raise SakeException("Records do not existed", command_name)
-
-    result.record = records  # type: ignore
-    session.flush()
-    record_id: int = cast(int, result.id)
-    return record_id
+def _editable(session, req):
+    row = _rows(session, req).filter_by(id=int(req.record_id)).with_for_update().first()
+    if row is None:
+        raise SakeException("Record not found", req.command_name)
+    if row.lock_until and row.lock_until > datetime.now(timezone.utc):
+        raise SakeException("Record locked", req.command_name)
+    return row
 
 
-def delete_record(table_id: str, command_name: CommandName, session: Session) -> None:
-    result = session.query(SakeStorage).where(SakeStorage.tableid == table_id).first()
-
-    if result is None:
-        raise SakeException("Records not existed", command_name)
-
-    session.delete(result)
-    session.flush()
+def update_record(session, req):
+    row = _editable(session, req)
+    row.record = {**row.record, **req.records}
+    return row.id
 
 
-if __name__ == "__main__":
-    filter = "collectionID=5 AND version=11 AND attackerID=0 AND attackRating &gt; 30 AND attackRating &lt; 120"
-    con = _filter_to_sql_con(filter)
-    pass
+def delete_record(session, req):
+    session.delete(_editable(session, req))

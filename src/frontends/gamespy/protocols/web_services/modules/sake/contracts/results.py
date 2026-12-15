@@ -1,3 +1,4 @@
+from pydantic import field_validator
 from frontends.gamespy.protocols.web_services.modules.sake.abstractions.contracts import (
     ResultBase,
 )
@@ -15,7 +16,14 @@ class UpdateRecordResult(ResultBase):
 
 
 class GetMyRecordsResult(ResultBase):
-    records: dict
+    records: list[dict]
+    @field_validator("records", mode="before")
+    @classmethod
+    def accept_legacy_record(cls, value):
+        if isinstance(value, dict):
+            return [value] if value else []
+        return value
+
     fields: list[str]
 
 

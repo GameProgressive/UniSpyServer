@@ -78,6 +78,7 @@ class Client(ClientBase):
             return auth.Switcher(self, buffer)
         elif (
             "/CompetitionService/CompetitionService.asmx" in buffer.path
+            or buffer.path == "/ATLAS/SubmissionService/2.0/SubmissionService.asmx"
             or "/AtlasDataServices/GameConfig.asmx" in buffer.path
         ):
             return altas.Switcher(self, buffer)
