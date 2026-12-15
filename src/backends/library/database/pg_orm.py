@@ -1,5 +1,6 @@
 """Compatibility imports for existing backend handlers."""
 
+from backends.library.database.atlas import AtlasStatistic, AtlasStatQuery
 from backends.library.database.base import Base
 from backends.library.database.common import FrontendInfo
 from backends.library.database.engine import (
@@ -39,10 +40,16 @@ from backends.library.database.gamespy import (
     Users,
     WebSession,
 )
+from backends.library.database.gcdkey import GCDKey, GCDKeySession
+from backends.library.database.sake import SakeRating, SakeTablePolicy
+from backends.library.database.sake_files import SakeFile
+from backends.library.database.statsmaster import StatsProcessor, StatsScore
 
 __all__ = [
     "AtlasConnection",
     "AtlasSession",
+    "AtlasStatQuery",
+    "AtlasStatistic",
     "Base",
     "Blacklist",
     "ChatChannelCaches",
@@ -51,6 +58,8 @@ __all__ = [
     "FriendRequest",
     "Friendlist",
     "FrontendInfo",
+    "GCDKey",
+    "GCDKeySession",
     "GPStatusCode",
     "GameServerCaches",
     "GameServerStatus",
@@ -70,7 +79,12 @@ __all__ = [
     "Partner",
     "Profiles",
     "RelayServerCaches",
+    "SakeFile",
+    "SakeRating",
     "SakeStorage",
+    "SakeTablePolicy",
+    "StatsProcessor",
+    "StatsScore",
     "SubProfiles",
     "Users",
     "WebSession",

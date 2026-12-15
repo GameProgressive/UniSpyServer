@@ -17,12 +17,12 @@ from frontends.gamespy.protocols.chat.aggregates.enums import (
     ModeName,
     ModeOperation,
     ModeRequestType,
-    SearchOption,
     TopicRequestType,
     WhoRequestType,
 )
 from frontends.gamespy.protocols.chat.aggregates.exceptions import (
     ChatException,
+    MoreParametersException,
 )
 
 
@@ -67,30 +67,34 @@ class InviteRequest(shared.InviteRequest, RequestBase):
         return InviteRequest(**base.model_dump(), channel_name=channel, nick_name=nick)
 
 
-class ListLimitRequest(shared.ListLimitRequest, RequestBase):
-    @staticmethod
-    def gs_parse(raw_request: str) -> "ListLimitRequest":
-        data = RequestBase.gs_parse(raw_request)
-        data_dict = data.model_dump()
-        data_dict["max_number_of_channels"] = data.irc.params[0]
-        data_dict["filter"] = data.irc.params[1]
-
-        data = ListLimitRequest(**data_dict)
-        return data
-
-
 class ListRequest(shared.ListRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "ListRequest":
         data = RequestBase.gs_parse(raw_request)
-        data_dict = data.model_dump()
-        data_dict["filter"] = data.irc.params[0]
-        if "#" in data_dict["filter"]:
-            data_dict["option"] = SearchOption.Channel
-        else:
-            data_dict["option"] = SearchOption.User
-        data = ListRequest(**data_dict)
-        return data
+        options = data.irc.params.copy()
+        if data.irc.trailing:
+            options.append(data.irc.trailing)
+        limit = None
+        if data.irc.command == "LISTLIMIT":
+            if not options or not options[0].isdecimal() or len(options[0]) > 20:
+                raise MoreParametersException(
+                    "Expected a non-negative limit", "LISTLIMIT"
+                )
+            limit = int(options.pop(0))
+        return ListRequest(
+            **data.model_dump(),
+            filter=next((part for part in options if part.lower() != "k"), "*"),
+            include_channel_keys=any(part.lower() == "k" for part in options),
+            max_number_of_channels=limit,
+        )
+
+
+class ListLimitRequest(shared.ListLimitRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: str) -> "ListLimitRequest":
+        return ListLimitRequest.model_validate(
+            ListRequest.gs_parse(raw_request).model_dump()
+        )
 
 
 class LoginPreAuthRequest(shared.LoginPreAuthRequest, RequestBase):
@@ -321,18 +325,18 @@ class JoinRequest(shared.JoinRequest, ChannelRequestBase):
 class KickRequest(shared.KickRequest, ChannelRequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "KickRequest":
-        data = ChannelRequestBase.gs_parse(raw_request)
-        if len(data.irc.params) != 2:
-            raise ChatException("The number of IRC parameters are incorrect.")
-        data_dict = data.model_dump()
-        data_dict["kickee_nick_name"] = data.irc.params[1]
-
-        if data.irc.trailing is None:
-            raise ChatException("The IRC long parameters is missing.")
-
-        data_dict["reason"] = data.irc.trailing
-        data = KickRequest(**data_dict)
-        return data
+        data = RequestBase.gs_parse(raw_request)
+        if len(data.irc.params) not in (2, 3):
+            raise MoreParametersException("Not enough parameters", "KICK")
+        reason = data.irc.trailing or (
+            data.irc.params[2] if len(data.irc.params) == 3 else "Kicked"
+        )
+        return KickRequest(
+            **data.model_dump(),
+            channel_name=data.irc.params[0],
+            kickee_nick_name=data.irc.params[1],
+            reason=reason,
+        )
 
 
 class ModeRequest(shared.ModeRequest, ChannelRequestBase):
@@ -357,6 +361,9 @@ class ModeRequest(shared.ModeRequest, ChannelRequestBase):
             ]
 
             for operation, flag_name in mode_flags_raw:
+                # The SDK formats "%co" and "%cv" with the sign as %c.
+                # Older frontend contracts use "co" and "cv" for those modes.
+                flag_name = {"o": "co", "v": "cv"}.get(flag_name, flag_name)
                 mode_flags.append((ModeOperation(operation), ModeName(flag_name)))
 
             for operation, flag_name in mode_flags:
@@ -366,7 +373,11 @@ class ModeRequest(shared.ModeRequest, ChannelRequestBase):
                     case ModeName.BAN_ON_USER if len(params) == 3:
                         data_dict["nick_name"] = params[2]
                     case ModeName.CHANNEL_OPERATOR | ModeName.USER_VOICE_PERMISSION:
-                        data_dict["user_name"] = params[2]
+                        if len(params) < 3:
+                            raise MoreParametersException(
+                                "Not enough parameters", "MODE"
+                            )
+                        data_dict["nick_name"] = params[2]
             data_dict["mode_flags"] = mode_flags
             data = ModeRequest(**data_dict)
         else:

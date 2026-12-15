@@ -79,13 +79,22 @@ class ListResponse(ResponseBase):
         self._result = result
 
     def build(self) -> None:
-        involer_irc_prefix = ResponseBase.build_irc_user_prefix(
-            self._result.invoker_nick_name, self._result.invoker_user_name
-        )
-        self.sending_buffer = ""
+        target = self._result.invoker_nick_name
+        lines = [
+            f":{SERVER_DOMAIN} {ResponseCode.LISTSTART.value} {target} Channel :Users Name"
+        ]
         for info in self._result.channel_info_list:
-            self.sending_buffer += f":{involer_irc_prefix} {ResponseCode.LISTSTART.value} * {info.channel_name} {info.total_channel_user} {info.channel_topic}\r\n"
-        self.sending_buffer += f":{involer_irc_prefix} {ResponseCode.LISTEND.value}\r\n"  # noqa
+            topic = info.channel_topic
+            if info.channel_keys is not None:
+                topic = ChannelResponseBase.build_key_value_str(info.channel_keys)
+            lines.append(
+                f":{SERVER_DOMAIN} {ResponseCode.LIST.value} {target} "
+                f"{info.channel_name} {info.total_channel_user} :{topic}"
+            )
+        lines.append(
+            f":{SERVER_DOMAIN} {ResponseCode.LISTEND.value} {target} :End of /LIST"
+        )
+        self.sending_buffer = "\r\n".join(lines) + "\r\n"
 
 
 class LoginResponse(ResponseBase):
@@ -231,7 +240,7 @@ class KickResponse(ResponseBase):
         kicker_irc_prefix = ResponseBase.build_irc_user_prefix(
             self._result.kicker_nick_name, self._result.kicker_user_name
         )
-        self.sending_buffer = f"{kicker_irc_prefix} {ResponseCode.KICK.value} {self._result.channel_name} {self._result.kickee_nick_name} :{self._result.reason}\r\n"
+        self.sending_buffer = f":{kicker_irc_prefix} {ResponseCode.KICK.value} {self._result.channel_name} {self._result.kickee_nick_name} :{self._result.reason}\r\n"
 
 
 class ModeResponse(ResponseBase):

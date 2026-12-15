@@ -1,9 +1,14 @@
 import base64
+import hmac
+import secrets
 from datetime import datetime, timezone
+
+from sqlalchemy import select
 
 from backends.library.abstractions.contracts import OKResponse
 from backends.library.abstractions.handler_base import HandlerBase
-from backends.protocols.gamespy.game_status import data
+from backends.library.database.gamespy import Games
+from backends.protocols.gamespy.game_status import data, statsmaster
 from backends.protocols.gamespy.game_status.requests import (
     AuthGameRequest,
     AuthPlayerRequest,
@@ -20,7 +25,7 @@ from backends.protocols.gamespy.game_status.response import (
     GetProfileIdResponse,
     SetPlayerDataResponse,
 )
-from core.contracts.game_status.enums import AuthMethod
+from core.contracts.game_status.enums import AuthMethod, PersistStorageType
 from core.contracts.game_status.exceptions import GSException
 from core.contracts.game_status.results import (
     AuthGameResult,
@@ -36,9 +41,28 @@ class AuthGameHandler(HandlerBase):
     response: AuthGameResponse
 
     def _data_operate(self) -> None:
-        # generate session key
-        # todo: check whether need to store on database
-        self.session_key = "11111"
+        req = self._request.data
+        game = req.game_name.lower()
+        secret = self._session.scalar(
+            select(Games.secret_key).where(
+                Games.game_name == game, Games.disabled.is_(False)
+            )
+        )
+        challenge = req.service_challenge
+        if not (
+            secret
+            and req.response
+            and req.response.isascii()
+            and len(challenge) == 20
+            and challenge.isascii()
+            and challenge.isdecimal()
+            and hmac.compare_digest(
+                statsmaster.game_proof(challenge, secret), req.response.lower()
+            )
+        ):
+            raise GSException("Invalid game authentication")
+        req.game_name = game
+        self.session_key = str(secrets.randbelow(2**31 - 1) + 1)
 
     def _result_construct(self) -> None:
         self._result = AuthGameResult(
@@ -90,6 +114,14 @@ class GetPlayerDataHandler(HandlerBase):
     response: GetPlayerDataResponse
 
     def _data_operate(self):
+        req = self._request.data
+        self.computed = None
+        if req.game_name and req.storage_type == PersistStorageType.PUBLIC_READ_ONLY:
+            self.computed = statsmaster.persistent(
+                self._session, req.game_name, req.profile_id, req.data_index
+            )
+            if self.computed is not None:
+                return
         self.pd = data.get_player_data(
             self._request.data.profile_id,
             self._request.data.storage_type,
@@ -99,6 +131,20 @@ class GetPlayerDataHandler(HandlerBase):
 
     def _result_construct(self):
 
+        if self.computed is not None:
+            req = self._request.data
+            kv = "".join(
+                f"\\{key}\\{value}"
+                for key, value in self.computed.items()
+                if req.is_get_all_data or key in req.keys
+            )
+            self._result = GetPlayerDataResult(
+                local_id=req.local_id,
+                profile_id=req.profile_id,
+                data=kv,
+                modified=datetime.now(timezone.utc),
+            )
+            return
         if self.pd is None:
             # we return empty data
             # todo create one in database

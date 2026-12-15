@@ -1,4 +1,3 @@
-from frontends.gamespy.protocols.web_services.abstractions.contracts import RequestBase
 from frontends.gamespy.protocols.web_services.applications.client import Client
 from frontends.gamespy.protocols.web_services.modules.sake.abstractions.handler import (
     CmdHandlerBase,
@@ -7,6 +6,7 @@ from frontends.gamespy.protocols.web_services.modules.sake.contracts.requests im
     CreateRecordRequest,
     DeleteRecordRequest,
     GetMyRecordsRequest,
+    GetRandomRecordsRequest,
     GetRecordCountRequest,
     GetRecordLimitRequest,
     GetSpecificRecordsRequest,
@@ -18,7 +18,11 @@ from frontends.gamespy.protocols.web_services.modules.sake.contracts.responses i
     CreateRecordResponse,
     DeleteRecordResponse,
     GetMyRecordsResponse,
+    GetRandomRecordsResponse,
     GetRecordCountResponse,
+    GetRecordLimitResponse,
+    GetSpecificRecordsResponse,
+    RateRecordResponse,
     SearchForRecordsResponse,
     UpdateRecordResponse,
 )
@@ -26,7 +30,11 @@ from frontends.gamespy.protocols.web_services.modules.sake.contracts.results imp
     CreateRecordResult,
     DeleteRecordResult,
     GetMyRecordsResult,
+    GetRandomRecordsResult,
     GetRecordCountResult,
+    GetRecordLimitResult,
+    GetSpecificRecordsResult,
+    RateRecordResult,
     SearchForRecordsResult,
     UpdateRecordResult,
 )
@@ -64,22 +72,10 @@ class SearchForRecordsHandler(CmdHandlerBase):
         super().__init__(client, request)
 
 
-class GetSpecificRecordsHansler(CmdHandlerBase):
-    _request: GetSpecificRecordsRequest
-
-
 class DeleteRecordHandler(CmdHandlerBase):
     _request: DeleteRecordRequest
     _result: DeleteRecordResult
     _response: DeleteRecordResponse
-
-
-class RateRecordHandler(CmdHandlerBase):
-    _request: RateRecordRequest
-
-
-class GetRecordLimitHandler(CmdHandlerBase):
-    _request: GetRecordLimitRequest
 
 
 class UpdateRecordHandler(CmdHandlerBase):
@@ -94,25 +90,25 @@ class GetRecordCountHandler(CmdHandlerBase):
     _response: GetRecordCountResponse
 
 
-# region CloudFile
+class GetSpecificRecordsHandler(CmdHandlerBase):
+    _request: GetSpecificRecordsRequest
+    _result: GetSpecificRecordsResult
+    _response: GetSpecificRecordsResponse
 
 
-class FileUploadHandler(CmdHandlerBase):
-    """
-    headers{"Sake-File-Result":"0","Sake-File-Id":"int"}
-    """
-
-    def __init__(self, client: Client, request: RequestBase) -> None:
-        super().__init__(client, request)
-        raise NotImplementedError()
+class GetRandomRecordsHandler(CmdHandlerBase):
+    _request: GetRandomRecordsRequest
+    _result: GetRandomRecordsResult
+    _response: GetRandomRecordsResponse
 
 
-class FileDownloadHandler(CmdHandlerBase):
-    """
-    {"Sake-File-Result":"0"}
-    body: file bytes
-    """
+class GetRecordLimitHandler(CmdHandlerBase):
+    _request: GetRecordLimitRequest
+    _result: GetRecordLimitResult
+    _response: GetRecordLimitResponse
 
-    def __init__(self, client: Client, request: RequestBase) -> None:
-        super().__init__(client, request)
-        raise NotImplementedError()
+
+class RateRecordHandler(CmdHandlerBase):
+    _request: RateRecordRequest
+    _result: RateRecordResult
+    _response: RateRecordResponse

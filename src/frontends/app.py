@@ -11,12 +11,14 @@ if __name__ == "__main__":
     if settings.mode != "direct":
         import asyncio
         import logging
+
         from frontends.relay.client import main
 
         logging.basicConfig(level=logging.INFO)
         asyncio.run(main(settings))
         raise SystemExit(0)
 
+    from core.configs import CONFIG
     from frontends.gamespy.library.abstractions.server_launcher import ServicesFactory
     from frontends.gamespy.protocols.chat.applications.server_launcher import (
         Service as chat,
@@ -26,6 +28,9 @@ if __name__ == "__main__":
     )
     from frontends.gamespy.protocols.game_traffic_relay.applications.server_launcher import (
         Service as gtr,
+    )
+    from frontends.gamespy.protocols.gcdkey.applications.server_launcher import (
+        Service as gcdkey,
     )
     from frontends.gamespy.protocols.natneg.applications.server_launcher import (
         Service as nn,
@@ -41,6 +46,8 @@ if __name__ == "__main__":
     )
     from frontends.gamespy.protocols.server_browser.applications.server_launcher import (
         ServiceV1 as sb1,
+    )
+    from frontends.gamespy.protocols.server_browser.applications.server_launcher import (
         ServiceV2 as sb2,
     )
     from frontends.gamespy.protocols.web_services.applications.server_launcher import (
@@ -48,6 +55,7 @@ if __name__ == "__main__":
     )
 
     launchers = [chat(), gs(), gtr(), nn(), pcm(), psp(), qr(), sb1(), sb2(), web()]
+    if "GCDKey" in CONFIG.servers:
+        launchers.append(gcdkey())
 
     ServicesFactory(launchers).start()
-

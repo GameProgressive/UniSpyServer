@@ -14,7 +14,11 @@ from frontends.gamespy.protocols.web_services.modules.sake.contracts.results imp
     CreateRecordResult,
     DeleteRecordResult,
     GetMyRecordsResult,
+    GetRandomRecordsResult,
     GetRecordCountResult,
+    GetRecordLimitResult,
+    GetSpecificRecordsResult,
+    RateRecordResult,
     SearchForRecordsResult,
     UpdateRecordResult,
 )
@@ -49,58 +53,69 @@ class DeleteRecordResponse(ResponseBase):
         super().build()
 
 
+def _records(command: str, rows: list[dict], fields: list[str]) -> SoapEnvelop:
+    content = SoapEnvelop(f"{command}Response")
+    content.add(f"{command}Result", SakeCode.SUCCESS.value)
+    content.add("values")
+    content.add(
+        "ArrayOfRecordValue",
+        [
+            {"RecordValue": [RecordConverter.wire_value(row[name]) for name in fields]}
+            for row in rows
+        ],
+    )
+    return content
+
+
 class GetMyRecordsResponse(ResponseBase):
     _result: GetMyRecordsResult
 
     def build(self) -> None:
-        """
-        only need the value elements
-        """
-        self._content = SoapEnvelop("GetMyRecordsResponse")
-        self._content.add("GetMyRecordsResult", SakeCode.SUCCESS.value)
-        self._content.add("values")
-        self._content.add("ArrayOfRecordValue", [
-            {"RecordValue": [item["value"] for item in RecordConverter.to_gamespy_format(row)]}
-            for row in self._result.records
-        ])
+        self._content = _records(
+            self._result.command_name.value, self._result.records, self._result.fields
+        )
         super().build()
+
+
+class GetSpecificRecordsResponse(GetMyRecordsResponse):
+    _result: GetSpecificRecordsResult
+
+
+class GetRandomRecordsResponse(GetMyRecordsResponse):
+    _result: GetRandomRecordsResult
 
 
 class SearchForRecordsResponse(ResponseBase):
     _result: SearchForRecordsResult
 
     def build(self) -> None:
-        """
-        only need the value elements
-        """
-        """
-        <?xml version="1.0" encoding="utf-8"?>
-            <SearchForRecordsResponse>
-                <SearchForRecordsResult>Success</SearchForRecordsResult>
-                <values>
-                    <ArrayOfRecordValue>
-                        <RecordValue>
-                            <byteValue>
-                                <value>123</value>
-                            </byteValue>
-                        </RecordValue>
-                        <RecordValue>
-                            <intValue>
-                                <value>123456789</value>
-                            </intValue>
-                        </RecordValue>
-                    </ArrayOfRecordValue>
-                </values>
-            </SearchForRecordsResponse>
-        """
-        self._content = SoapEnvelop("SearchForRecordsResponse")
-        self._content.add("SearchForRecordsResult", "Success")
+        self._content = _records(
+            self._result.command_name.value,
+            self._result.records_list,
+            self._result.fields,
+        )
+        super().build()
 
-        self._content.add("values")
-        self._content.add("ArrayOfRecordValue", [
-            {"RecordValue": [item["value"] for item in RecordConverter.to_gamespy_format(row)]}
-            for row in self._result.records_list
-        ])
+
+class GetRecordLimitResponse(ResponseBase):
+    _result: GetRecordLimitResult
+
+    def build(self) -> None:
+        self._content = SoapEnvelop("GetRecordLimitResponse")
+        self._content.add("GetRecordLimitResult", SakeCode.SUCCESS.value)
+        self._content.add("limitPerOwner", self._result.limit_per_owner)
+        self._content.add("numOwned", self._result.num_owned)
+        super().build()
+
+
+class RateRecordResponse(ResponseBase):
+    _result: RateRecordResult
+
+    def build(self) -> None:
+        self._content = SoapEnvelop("RateRecordResponse")
+        self._content.add("RateRecordResult", SakeCode.SUCCESS.value)
+        self._content.add("numRatings", self._result.num_ratings)
+        self._content.add("averageRating", self._result.average_rating)
         super().build()
 
 

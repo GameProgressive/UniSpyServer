@@ -1,8 +1,14 @@
+import hashlib
 import unittest
+from unittest.mock import patch
 
-import responses
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
 from frontends.gamespy.library.network.http_data import HttpData
+from frontends.gamespy.protocols.web_services.modules.auth.abstractions import (
+    contracts as auth,
+)
 from frontends.gamespy.protocols.web_services.modules.auth.contracts.requests import (
     CreateUserAccountRequest,
     LoginProfileRequest,
@@ -10,6 +16,10 @@ from frontends.gamespy.protocols.web_services.modules.auth.contracts.requests im
     LoginRemoteAuthRequest,
     LoginUniqueNickRequest,
 )
+
+PASSWORD = b"synthetic-auth-fixture"
+# Account creation and unique-nick login hash the decrypted hex representation.
+ACCOUNT_DIGEST = hashlib.sha256(PASSWORD.hex().encode("ascii")).hexdigest()
 
 LOGIN_PROFILE = """<?xml version="1.0" encoding="UTF-8"?><SOAP-ENV:Envelope xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/"
     xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -22,9 +32,7 @@ LOGIN_PROFILE = """<?xml version="1.0" encoding="UTF-8"?><SOAP-ENV:Envelope xmln
             <ns1:email>spyguy@gamespy.com</ns1:email>
             <ns1:profilenick>spyguy</ns1:profilenick>
             <ns1:password>
-                <ns1:Value>
-                    00026cfb61b75553fb113e8a158a1ce8c88dcb5415a405efeeb4ba605c315bb9204c09a53e23fb63081d208f44f813f5967c4da7d85f55ef66d4d39a4c89a9800771ee4f742bb808f35bced93fe7fa289eb4bdc94a44fa6f9121ef0eba4d3827d0cacaaeafdc85b64e4d9dc34814f6d4178363303f543a2fd8d8af0030303030
-                </ns1:Value>
+                <ns1:Value>{cipher}</ns1:Value>
             </ns1:password>
         </ns1:LoginProfileWithGameId>
     </SOAP-ENV:Body></SOAP-ENV:Envelope>"""
@@ -77,7 +85,7 @@ LOGIN_UNIQUENICK = """<?xml version="1.0" encoding="UTF-8"?>
                         <ns1:namespaceid>1</ns1:namespaceid>
                         <ns1:uniquenick>spyguy</ns1:uniquenick>
                         <ns1:password>
-                            <ns1:Value>XXXXXXXXXXX</ns1:Value>
+                            <ns1:Value>{cipher}</ns1:Value>
                         </ns1:password>
                     </ns1:LoginUniqueNick>
                 </SOAP-ENV:Body>
@@ -97,7 +105,7 @@ CRYSIS = """<?xml version="1.0" encoding="UTF-8"?>
                                     <ns1:namespaceid>95</ns1:namespaceid>
                                     <ns1:uniquenick>spyguy</ns1:uniquenick>
                                     <ns1:password>
-                                        <ns1:Value>0000</ns1:Value>
+                                        <ns1:Value>{cipher}</ns1:Value>
                                     </ns1:password>
                                 </ns1:LoginUniqueNick>
                             </SOAP-ENV:Body>
@@ -114,46 +122,53 @@ CREATE_USER_ACCOUNT = """<?xml version="1.0" encoding="UTF-8"?><SOAP-ENV:Envelop
             <ns1:profilenick>4C84AA7017F21B0A5B83</ns1:profilenick>
             <ns1:uniquenick>4C84AA7017F21B0A5B83B56D6D06C86D22E93662</ns1:uniquenick>
             <ns1:password>
-                <ns1:Value>411CDA6489C3223A4FB6CA7BD6521F961679CFA5E04C6C95A988995658975B4B99D2C1E91629354F8422E470BDA5EC06614E42576E2E812A1792E75589EC9BDA0CF3B9D1D60BF1847A424717950AA1C81DD93CEF029F931A33359208D6EC2F0A8AEF3C49F1048E9D585D55AFA0A9E2D545EAF2DB0460B3DE2965EB55E5FF88A2</ns1:Value>
+                <ns1:Value>{cipher}</ns1:Value>
             </ns1:password>
         </ns1:CreateUserAccount>
     </SOAP-ENV:Body></SOAP-ENV:Envelope>"""
 
 
 class AuthTests(unittest.TestCase):
-    @responses.activate
+    def encrypted_request(self, template: str) -> HttpData:
+        key = rsa.generate_private_key(public_exponent=65537, key_size=1024)
+        pem = key.private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
+        )
+        cipher = key.public_key().encrypt(PASSWORD, padding.PKCS1v15()).hex()
+        self.enterContext(patch.object(auth, "_key_bytes", return_value=pem))
+        return HttpData(path=None, headers=None, body=template.format(cipher=cipher))
+
     def test_create_user_account(self):
         request = CreateUserAccountRequest.gs_parse(
-            HttpData(path=None, headers=None, body=CREATE_USER_ACCOUNT)
+            self.encrypted_request(CREATE_USER_ACCOUNT)
         )
-        pass
+        self.assertEqual(request.version, 1)
+        self.assertEqual(request.partner_code, 99)
+        self.assertEqual(request.namespace_id, 102)
+        self.assertEqual(request.nick, "4C84AA7017F21B0A5B83")
+        self.assertEqual(request.uniquenick, "4C84AA7017F21B0A5B83B56D6D06C86D22E93662")
+        self.assertEqual(request.email, request.uniquenick + "@example.com")
+        self.assertEqual(request.password, ACCOUNT_DIGEST)
 
-    @unittest.skip("old request password encryption problem")
-    @responses.activate
     def test_crysis_auth(self):
-        request = LoginUniqueNickRequest.gs_parse(
-            HttpData(path=None, headers=None, body=CRYSIS)
-        )
+        request = LoginUniqueNickRequest.gs_parse(self.encrypted_request(CRYSIS))
+        self.assertEqual(request.version, 1)
+        self.assertEqual(request.partner_code, 95)
+        self.assertEqual(request.namespace_id, 95)
+        self.assertEqual(request.uniquenick, "spyguy")
+        self.assertEqual(request.password, ACCOUNT_DIGEST)
 
-    @unittest.skip("old request password encryption problem")
-    @responses.activate
     def test_login_profile(self):
-        request = LoginProfileRequest.gs_parse(
-            HttpData(path=None, headers=None, body=LOGIN_PROFILE)
-        )
+        request = LoginProfileRequest.gs_parse(self.encrypted_request(LOGIN_PROFILE))
         self.assertEqual(1, request.version)
         self.assertEqual(0, request.game_id)
         self.assertEqual(0, request.partner_code)
         self.assertEqual(1, request.namespace_id)
         self.assertEqual("spyguy@gamespy.com", request.email)
         self.assertEqual("spyguy", request.nick)
-        self.assertEqual(
-            "00026cfb61b75553fb113e8a158a1ce8c88dcb5415a405efeeb4ba605c315bb9204c09a53e23fb63081d208f44f813f5967c4da7d85f55ef66d4d39a4c89a9800771ee4f742bb808f35bced93fe7fa289eb4bdc94a44fa6f9121ef0eba4d3827d0cacaaeafdc85b64e4d9dc34814f6d4178363303f543a2fd8d8af0030303030",
-            request.password,
-        )
-
-        # handler = LoginProfileWithGameIdHandler(request)
-        # handler.handle()
+        self.assertEqual(request.password, hashlib.md5(PASSWORD).hexdigest())
 
     def test_login_ps3_cert(self):
         request = LoginPs3CertRequest.gs_parse(
@@ -177,16 +192,15 @@ class AuthTests(unittest.TestCase):
         self.assertEqual("XXXXXXXXXXX", request.auth_token)
         self.assertEqual("XXXXXXXXXXX", request.challenge)
 
-    @unittest.skip("old request password encryption problem")
     def test_login_uniquenick(self):
         request = LoginUniqueNickRequest.gs_parse(
-            HttpData(path=None, headers=None, body=LOGIN_UNIQUENICK)
+            self.encrypted_request(LOGIN_UNIQUENICK)
         )
         self.assertEqual(1, request.version)
         self.assertEqual(0, request.partner_code)
         self.assertEqual(1, request.namespace_id)
         self.assertEqual("spyguy", request.uniquenick)
-        self.assertEqual("XXXXXXXXXXX", request.password)
+        self.assertEqual(request.password, ACCOUNT_DIGEST)
 
 
 if __name__ == "__main__":

@@ -1,5 +1,7 @@
 from typing import Any
 
+from pydantic import BaseModel, Field
+
 from core.contracts.game_status.base import RequestBase
 from core.contracts.game_status.enums import (
     AuthMethod,
@@ -8,7 +10,14 @@ from core.contracts.game_status.enums import (
 from core.contracts.game_status.exceptions import GSException
 
 
+class StatisticsRequest(BaseModel):
+    game: str = Field(pattern=r"^[a-z0-9_-]{1,64}$")
+    page: str = Field(pattern=r"^[a-z0-9_]{1,64}\.(asp|txt)$")
+    pid: str = Field(default="", max_length=128)
+
+
 class AuthGameRequest(RequestBase):
+    service_challenge: str = ""
     game_name: str
     response: str | None
     port: int | None
@@ -26,6 +35,7 @@ class AuthPlayerRequest(RequestBase):
 
 
 class GetPlayerDataRequest(RequestBase):
+    game_name: str = ""
     profile_id: int
     storage_type: PersistStorageType
     data_index: int

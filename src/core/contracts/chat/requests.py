@@ -1,4 +1,4 @@
-from pydantic import field_validator
+from pydantic import Field, field_validator
 
 from core.contracts.chat.base import RequestBase
 from core.contracts.chat.channel import (
@@ -31,14 +31,15 @@ class InviteRequest(RequestBase):
     nick_name: str
 
 
-class ListLimitRequest(RequestBase):
-    max_number_of_channels: int
-    filter: str
-
-
 class ListRequest(RequestBase):
-    option: SearchOption
-    filter: str
+    option: SearchOption = SearchOption.Channel
+    filter: str = "*"
+    include_channel_keys: bool = False
+    max_number_of_channels: int | None = Field(default=None, ge=0)
+
+
+class ListLimitRequest(ListRequest):
+    max_number_of_channels: int = Field(ge=0)
 
 
 class LoginPreAuthRequest(RequestBase):
@@ -149,7 +150,7 @@ class JoinRequest(ChannelRequestBase):
 
 class KickRequest(ChannelRequestBase):
     kickee_nick_name: str
-    reason: str
+    reason: str = Field(default="Kicked", pattern=r"^[^\r\n\x00]*$")
 
 
 class ModeRequest(ChannelRequestBase):

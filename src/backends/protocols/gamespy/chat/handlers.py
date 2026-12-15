@@ -1,6 +1,8 @@
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import TYPE_CHECKING, cast
+from uuid import UUID
 
+from redis.exceptions import RedisError
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -53,9 +55,12 @@ from backends.protocols.gamespy.chat.response import (
     GetKeyResponse,
     JoinResponse,
     KickResponse,
+    ListResponse,
+    LoginResponse,
     ModeResponse,
     NamesResponse,
     NicksResponse,
+    NoticeResponse,
     PartResponse,
     PingResponse,
     PrivateResponse,
@@ -65,29 +70,26 @@ from backends.protocols.gamespy.chat.response import (
     UtmResponse,
     WhoIsResponse,
     WhoResponse,
-    LoginResponse,
-    NoticeResponse,
 )
-from core.log_manager import GLOBAL_LOGGER
 from core.contracts.chat.enums import (
-    CommandName,
     GetKeyRequestType,
     LoginRequestType,
     ModeRequestType,
-    SearchOption,
     TopicRequestType,
     WhoRequestType,
 )
 from core.contracts.chat.exceptions import (
-    BadChannelKeyException,
+    ChannelOperatorRequiredException,
     ChatException,
     LoginFailedException,
     NickNameInUseException,
     NoSuchChannelException,
     NoSuchNickException,
+    NotRegisteredException,
     NoUniqueNickException,
+    UserNotInChannelException,
 )
-from core.contracts.chat.messages import WebsocketMessage
+from core.contracts.chat.messages import KickNotification, WebsocketMessage, chat_event
 from core.contracts.chat.results import (
     AtmResult,
     CryptResult,
@@ -113,6 +115,7 @@ from core.contracts.chat.results import (
     WhoIsResult,
     WhoResult,
 )
+from core.log_manager import GLOBAL_LOGGER
 
 # abstraction
 
@@ -130,6 +133,18 @@ class HandlerBase(hb.HandlerBase):
         self._get_user()
         self._check_user()
         self._session.flush()
+
+    def _require_registered_user(self) -> ChatUserCaches:
+        self._get_user()
+        if (
+            not self._user
+            or not self._user.nick_name
+            or self._user.nick_name == self._request.info.ip_addr
+            or not self._user.user_name
+        ):
+            raise NotRegisteredException("You have not registered")
+        self._check_user()
+        return self._user
 
     def _get_user(self):
         self._user = data.get_user_cache_by_ip(
@@ -286,7 +301,9 @@ class GetUdpRelayHandler(HandlerBase):
 
     def _data_operate(self) -> None:
         from secrets import randbelow
+
         from backends.library.database.pg_orm import RelayServerCaches
+
         from ..presence_connection_manager.tickets import store
 
         info = self._request.info
@@ -358,33 +375,19 @@ class InviteHandler(HandlerBase):
 
 class ListHandler(HandlerBase):
     _request: ListRequest
+    response: ListResponse
+
+    def _request_check(self) -> None:
+        self._require_registered_user()
 
     def _data_operate(self) -> None:
-        if self._request.data.option == SearchOption.Channel:
-            # get the channel names with the substring
-            self._data = data.find_channel_by_substring(
-                self._request.data.filter, self._session
-            )
-            return
-        if self._request.data.option == SearchOption.User:
-            # get the user names with the substring
-            self._data = data.find_user_by_substring(
-                self._request.data.filter, self._session
-            )
-
-    def _result_construct(self) -> None:
-        assert self._user
-        assert isinstance(self._user.nick_name, str)
-        assert isinstance(self._user.user_name, str)
-
-        data = []
-        for d in self._data:
-            dd = ListResult.ListInfo(**d)
-            data.append(dd)
+        assert self._user and self._user.nick_name and self._user.user_name
         self._result = ListResult(
             invoker_nick_name=self._user.nick_name,
             invoker_user_name=self._user.user_name,
-            channel_info_list=data,
+            channel_info_list=data.list_channels(
+                self._request.data, self._user, self._session
+            ),
         )
 
 
@@ -398,8 +401,9 @@ class LoginPreAuthHandler(HandlerBase):
             raise LoginFailedException("Already registered")
 
     def _data_operate(self) -> None:
+        from backends.library.database.pg_orm import Profiles, Users
+
         from ..presence_connection_manager.tickets import resolve
-        from backends.library.database.pg_orm import Users, Profiles
 
         req = self._request.data
         profile_id = resolve(req.auth_token)
@@ -753,51 +757,76 @@ class GetCKeyHandler(ChannelHandlerBase):
 
 
 class KickHandler(ChannelHandlerBase):
-    _kickee: ChatChannelUserCaches | None
     _request: KickRequest
     response: KickResponse
 
-    def __init__(self, request: RequestBase) -> None:
-        super().__init__(request)
-        self._kickee = None
-
     def _request_check(self) -> None:
-        super()._request_check()
-        assert isinstance(self._channel, ChatChannelCaches)
-        assert isinstance(self._channel.channel_name, str)
-        self._kickee = data.get_channel_user_cache_by_nick_name(
-            self._channel.channel_name,
-            self._request.data.kickee_nick_name,
-            self._session,
+        user = self._require_registered_user()
+        name = self._request.data.channel_name
+        # Serialize concurrent kicks before reading the old membership.
+        self._channel = (
+            self._session.query(ChatChannelCaches)
+            .filter_by(channel_name=name)
+            .with_for_update()
+            .one_or_none()
         )
+        self._check_channel()
+        members = data.get_channel_user_caches_by_name(name, self._session)
+        self._channel_user = next(
+            (
+                m
+                for m in members
+                if m.nick_name == user.nick_name
+                and m.server_id == user.server_id
+                and m.remote_ip == user.remote_ip
+                and m.remote_port == user.remote_port
+            ),
+            None,
+        )
+        if not self._channel_user or not self._channel_user.is_channel_operator:
+            raise ChannelOperatorRequiredException("You're not channel operator", name)
+        nick = self._request.data.kickee_nick_name
+        self._kickee = next((m for m in members if m.nick_name == nick), None)
         if self._kickee is None:
-            raise BadChannelKeyException(
-                f"kickee is not a user of channel:{self._channel.channel_name}",
-                self._channel.channel_name,
-            )
+            matches = [m for m in members if m.nick_name.lower() == nick.lower()]
+            if len(matches) != 1:
+                raise UserNotInChannelException("They aren't on that channel", name)
+            self._kickee = matches[0]
+        # The kicked player may be the last user on another frontend.
+        self._recipients = {UUID(str(m.server_id)) for m in members} - {
+            self._request.info.server_id
+        }
 
     def _data_operate(self) -> None:
-        assert self._channel
-        assert self._channel_user
-        assert self._kickee
+        assert self._channel and self._channel_user and self._kickee
         ChannelHelper.kick(
-            self._session,
-            self._channel,
-            self._channel_user,
-            self._kickee,
+            self._session, self._channel, self._channel_user, self._kickee
         )
 
     def _result_construct(self) -> None:
-        assert self._channel_user
-        assert isinstance(self._channel_user.nick_name, str)
-        assert isinstance(self._channel_user.user_name, str)
+        assert self._channel_user and self._kickee
         self._result = KickResult(
             channel_name=self._request.data.channel_name,
             kicker_user_name=self._channel_user.user_name,
             kicker_nick_name=self._channel_user.nick_name,
-            kickee_nick_name=self._request.data.kickee_nick_name,
+            kickee_nick_name=self._kickee.nick_name,
             reason=self._request.data.reason,
         )
+
+    def handle(self) -> None:
+        super().handle()
+        # Commit before notifying. The originating frontend delivers the HTTP
+        # result locally, including when it has no broker connection.
+        if self._recipients:
+            event = KickNotification(
+                sender_server_id=self._request.info.server_id,
+                recipient_servers=list(self._recipients),
+                message=self.response.result,
+            )
+            try:
+                get_brocker().publish_message(event.model_dump_json())
+            except RedisError:
+                self.logger.exception("KICK committed but remote delivery failed")
 
 
 class ModeHandler(ChannelHandlerBase):
@@ -1041,12 +1070,8 @@ class MessageBroadcastHandler:
     def broadcast_local(request: WebsocketMessage) -> None:
         users = data.get_channel_user_list_by_channel_name(request.message.target_name)
         ws_mannager = get_manager()
-        ids = [
-            str(user.server_id)
-            for user in users
-            if str(user.server_id) in ws_mannager.client_pool
-        ]
-        get_manager().broadcast(request, ids)
+        ids = {str(user.server_id) for user in users}
+        ws_mannager.broadcast(request, list(ids))
 
     @staticmethod
     def broadcast_global(request: WebsocketMessage) -> None:
@@ -1055,7 +1080,12 @@ class MessageBroadcastHandler:
     @staticmethod
     def handler_global_message(message: str):
         try:
-            request = WebsocketMessage.model_validate_json(message)
-            MessageBroadcastHandler.broadcast_local(request)
+            request = chat_event.validate_json(message)
+            if isinstance(request, KickNotification):
+                get_manager().broadcast(
+                    request, [str(s) for s in request.recipient_servers]
+                )
+            else:
+                MessageBroadcastHandler.broadcast_local(request)
         except Exception as e:
             GLOBAL_LOGGER.error(str(e))

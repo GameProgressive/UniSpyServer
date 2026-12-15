@@ -37,7 +37,9 @@ python scripts/ci/prepare.py
 if [[ $MODE == unit ]]; then
     export UNISPY_TEST_POSTGRES=1
     suites=()
-    for file in src/frontends/tests/*_tests.py src/frontends/tests/gamespy/server_browser/contract_tests.py; do
+    for file in src/frontends/tests/*_tests.py \
+        src/frontends/tests/gamespy/server_browser/contract_tests.py \
+        src/frontends/tests/gamespy/{chat,game_status,presence_search_player,web_services}/*_tests.py; do
         module=${file#src/}
         module=${module%.py}
         suites+=("${module//\//.}")
@@ -58,10 +60,17 @@ root=$PWD
 export TMPDIR=$CI_WORK
 # The pinned SDK leaves ReportPacket.porttype unset in SendReportPacket.
 # Make GP (zero) deterministic for the pair probe on all runner stacks.
+python scripts/ci/sdk_web.py "$sdk/Samples/headless/web.c" >"$CI_WORK/web.c"
 gcc() {
+    local -a args=("$@")
+    for i in "${!args[@]}"; do
+        if [[ ${args[i]} == Samples/headless/web.c ]]; then
+            args[i]="$CI_WORK/web.c"
+        fi
+    done
     case " $* " in
         *" Samples/headless/pair.c "*) command gcc -ftrivial-auto-var-init=zero "$@" ;;
-        *) command gcc "$@" ;;
+        *) command gcc "${args[@]}" ;;
     esac
 }
 export -f gcc
@@ -95,10 +104,10 @@ children+=("$!")
 wait_log "$CI_WORK/frontend.log" 'Server successfully launched'
 for _ in {1..50}; do
     online=$(curl -fs http://127.0.0.1:8080/services | python -c 'import json,sys;print(sum(r["online"] for r in json.load(sys.stdin)))')
-    [[ $online == 10 ]] && break
+    [[ $online == 11 ]] && break
     sleep .2
 done
-[[ $online == 10 ]]
+[[ $online == 11 ]]
 players() {
     for i in 2 3; do
         UNISPY_RELAY_CONFIG="$CI_WORK/c$i.json" PYTHONPATH="$CI_WORK/frontends" python -u src/frontends/app.py >"$CI_WORK/player$i.log" 2>&1 &

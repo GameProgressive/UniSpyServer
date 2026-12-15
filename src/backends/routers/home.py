@@ -15,9 +15,12 @@ from sqlalchemy.exc import SQLAlchemyError
 from backends.library.abstractions.contracts import ErrorResponse
 from backends.library.database.pg_orm import get_engine, init_database
 from backends.routers.gamespy import (
+    atlas,
     chat,
     game_stats,
     game_traffic_relay,
+    gcdkey,
+    sake_files,
     natneg,
     presence_connection_manager,
     presence_search_player,
@@ -53,6 +56,9 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(lifespan=lifespan)
 
+app.include_router(gcdkey.router)
+app.include_router(sake_files.router)
+app.include_router(atlas.router)
 app.include_router(chat.router)
 app.include_router(game_stats.router)
 app.include_router(game_traffic_relay.router)

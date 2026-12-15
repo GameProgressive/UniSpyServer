@@ -19,6 +19,7 @@ from frontends.gamespy.protocols.chat.aggregates.exceptions import (
     EXCEPTIONS,
     ChatException,
     IRCException,
+    IrcChannelException,
 )
 from frontends.gamespy.protocols.chat.applications.client import Client
 
@@ -34,6 +35,8 @@ class CmdHandlerBase(lib.CmdHandlerBase):
         assert issubclass(type(request), RequestBase)
 
     def _handle_exception(self, ex: Exception) -> None:
+        if isinstance(ex, IrcChannelException):
+            ex.recipient = self._client.info.nick_name or "*"
         t_ex = type(ex)
         if t_ex is IRCException:
             ex = cast(IRCException, ex)

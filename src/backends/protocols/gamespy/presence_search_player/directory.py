@@ -1,9 +1,13 @@
-from core.contracts.presence_connection_manager.enums import GPStatusCode
+from sqlalchemy import and_, func, or_
+
 from backends.library.abstractions.contracts import DataResponse, RequestBase
 from backends.library.abstractions.handler_base import HandlerBase
-from backends.library.database.pg_orm import Profiles, SubProfiles, Friendlist, Users
+from backends.library.database.pg_orm import Friendlist, Profiles, SubProfiles, Users
+from core.contracts.presence_connection_manager.enums import GPStatusCode
 from core.contracts.presence_search_player.base import RequestBase as Query
 from core.contracts.presence_search_player.directory import DirectoryResult, Match
+from core.contracts.presence_search_player.exceptions import GPParseException
+
 from ..presence_connection_manager.tickets import resolve
 
 
@@ -19,15 +23,28 @@ class PMatchHandler(HandlerBase):
     _request: DirectoryRequest
     response: DirectoryResponse
 
+    @staticmethod
+    def _parse_id(value: str) -> int:
+        value = value.strip()
+        if not value.isascii() or not value.isdigit() or len(value) > 10:
+            raise GPParseException()
+        number = int(value)
+        if number > 0xFFFFFFFF:
+            raise GPParseException()
+        return number
+
     def _data_operate(self) -> None:
         req = self._request.data
         fields = req.request_dict
-        actor = int(fields["profileid"])
+        actor = self._parse_id(fields.get("profileid", ""))
+        product = self._parse_id(fields["productid"]) if "productid" in fields else None
         db = self._session
         if db.get(Profiles, actor) is None:
-            raise ValueError("Unknown profile")
+            raise GPParseException()
         query = (
-            db.query(Profiles)
+            db.query(
+                Profiles.id, Profiles.nick, Profiles.status_string, Profiles.status
+            )
             .join(SubProfiles, SubProfiles.profile_id == Profiles.id)
             .join(Users, Users.id == Profiles.user_id)
             .filter(
@@ -38,11 +55,21 @@ class PMatchHandler(HandlerBase):
                 Users.deleted.is_(False),
             )
         )
-        if fields.get("productid"):
-            query = query.filter(SubProfiles.product_id == int(fields["productid"]))
-        elif (game := fields.get("gamename")) and game.lower() != "none":
-            query = query.filter(SubProfiles.game_name == game)
-        rows = query.order_by(Profiles.id).limit(512).all()
+        # The SDK appends the caller's game even when requesting another product.
+        if product is not None:
+            # An explicit INVITETO list overrides the current product, even if empty.
+            query = query.filter(
+                or_(
+                    Profiles.extra_info.contains({"invitable_products": [product]}),
+                    and_(
+                        Profiles.extra_info["invitable_products"].is_(None),
+                        SubProfiles.product_id == product,
+                    ),
+                )
+            )
+        elif (game := fields.get("gamename", "").strip().lower()) and game != "none":
+            query = query.filter(func.lower(SubProfiles.game_name) == game)
+        rows = query.distinct().order_by(Profiles.id).limit(512).all()
         self._result = DirectoryResult(
             matches=[
                 Match(

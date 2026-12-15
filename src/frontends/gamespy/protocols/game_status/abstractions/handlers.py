@@ -1,3 +1,4 @@
+from core.contracts.game_status.exceptions import EXCEPTIONS
 import frontends.gamespy.library.abstractions.handler as lib
 from frontends.gamespy.library.abstractions.contracts import ResponseBase
 from frontends.gamespy.protocols.game_status.abstractions.contracts import (
@@ -8,6 +9,7 @@ from frontends.gamespy.protocols.game_status.applications.client import Client
 
 
 class CmdHandlerBase(lib.CmdHandlerBase):
+    _exceptions_mapping = EXCEPTIONS
     _client: Client
     _request: RequestBase
     _result: ResultBase

@@ -33,16 +33,17 @@ class SearchForRecordsResult(ResultBase):
     fields: list[str]
 
 
-class GetSpecificRecordsResult(ResultBase):
-    records: dict
+class GetSpecificRecordsResult(GetMyRecordsResult):
+    pass
 
 
-class GetRandomRecordsResult(ResultBase):
-    records: dict
+class GetRandomRecordsResult(GetMyRecordsResult):
+    pass
 
 
 class GetRecordLimitResult(ResultBase):
-    pass
+    limit_per_owner: int
+    num_owned: int
 
 
 class GetRecordCountResult(ResultBase):
@@ -50,7 +51,8 @@ class GetRecordCountResult(ResultBase):
 
 
 class RateRecordResult(ResultBase):
-    pass
+    num_ratings: int
+    average_rating: float
 
 
 class DeleteRecordResult(ResultBase):

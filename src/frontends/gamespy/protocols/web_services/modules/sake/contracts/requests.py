@@ -1,9 +1,12 @@
 import core.contracts.web_services.sake.requests as shared
 from frontends.gamespy.library.abstractions.contracts import HttpData
-from frontends.gamespy.protocols.web_services.abstractions.contracts import RequestBase
 from frontends.gamespy.protocols.web_services.modules.sake.abstractions.contracts import (
     RequestBase,
 )
+
+
+def _items(value):
+    return value if isinstance(value, list) else [value]
 
 
 class CreateRecordRequest(shared.CreateRecordRequest, RequestBase):
@@ -42,7 +45,7 @@ class GetRandomRecordsRequest(shared.GetRandomRecordsRequest, RequestBase):
     def gs_parse(raw_request: HttpData) -> "GetRandomRecordsRequest":
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
-        data_dict["max_value"] = data.int_mapping["max"]
+        data_dict["max_value"] = data.int_mapping.get("max", 1)
         fields = data.dict_mapping["fields"]["string"]
         data_dict["fields"] = fields if isinstance(fields, list) else [fields]
         data = GetRandomRecordsRequest(**data_dict)
@@ -50,7 +53,9 @@ class GetRandomRecordsRequest(shared.GetRandomRecordsRequest, RequestBase):
 
 
 class GetRecordLimitRequest(shared.GetRecordLimitRequest, RequestBase):
-    pass
+    @staticmethod
+    def gs_parse(raw_request: HttpData) -> "GetRecordLimitRequest":
+        return GetRecordLimitRequest(**RequestBase.gs_parse(raw_request).model_dump())
 
 
 class GetSpecificRecordsRequest(shared.GetSpecificRecordsRequest, RequestBase):
@@ -58,8 +63,8 @@ class GetSpecificRecordsRequest(shared.GetSpecificRecordsRequest, RequestBase):
     def gs_parse(raw_request: HttpData) -> "GetSpecificRecordsRequest":
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
-        data_dict["record_ids"] = data.dict_mapping["recordids"]
-        data_dict["fields"] = data.dict_mapping["fields"]
+        data_dict["record_ids"] = {"int": _items(data.dict_mapping["recordids"]["int"])}
+        data_dict["fields"] = {"string": _items(data.dict_mapping["fields"]["string"])}
         data = GetSpecificRecordsRequest(**data_dict)
         return data
 
@@ -89,11 +94,10 @@ class SearchForRecordsRequest(shared.SearchForRecordsRequest, RequestBase):
         data_dict["surrounding"] = data.str_mapping.get("surrounding")
         data_dict["sort"] = data.str_mapping.get("sort")
 
-        data_dict["owner_ids"] = (
-            list(data.dict_mapping["ownerids"].values())
-            if data.dict_mapping.get("ownerids") is not None
-            else None
-        )
+        owners = data.request_dict.get("ownerids")
+        if isinstance(owners, dict):
+            owners = owners.get("int")
+        data_dict["owner_ids"] = _items(owners) if owners else None
 
         data_dict["cache_flag"] = data.str_mapping.get("cacheFlag")
 

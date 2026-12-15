@@ -14,6 +14,7 @@ from core.contracts.chat.enums import ModeName, ModeOperation
 from core.contracts.chat.exceptions import (
     BadChannelKeyException,
     BannedFromChanException,
+    ChannelOperatorRequiredException,
     InviteOnlyChanException,
     NoSuchChannelException,
 )
@@ -202,6 +203,10 @@ class ChannelHelper:
         request: ModeRequest,
         session: Session,
     ):
+        if not changer.is_channel_operator:
+            raise ChannelOperatorRequiredException(
+                "You're not channel operator", channel.channel_name
+            )
         for operation, name in request.data.mode_flags:
             if operation == ModeOperation.SET:
                 ChannelHelper.mode_set(
@@ -222,6 +227,9 @@ class ChannelHelper:
         channel_modes = cast(list, channel.modes)
 
         match flag:
+            case ModeName.PRIVATE_CHANNEL_FLAG | ModeName.SECRET_CHANNEL_FLAG:
+                if flag.value not in channel_modes:
+                    channel.modes = [*channel_modes, flag.value]
             case ModeName.USER_QUIET_FLAG:
                 if changer.is_channel_operator and flag.value not in channel_modes:
                     channel_modes.append(flag.value)
@@ -275,6 +283,8 @@ class ChannelHelper:
         channel_modes = cast(list, channel.modes)
 
         match flag:
+            case ModeName.PRIVATE_CHANNEL_FLAG | ModeName.SECRET_CHANNEL_FLAG:
+                channel.modes = [mode for mode in channel_modes if mode != flag.value]
             case ModeName.USER_QUIET_FLAG:
                 if changer.is_channel_operator and flag.value in channel_modes:
                     channel_modes.remove(flag.value)

@@ -25,6 +25,7 @@ class ListResult(ResultBase):
         channel_name: str
         total_channel_user: int
         channel_topic: str
+        channel_keys: dict[str, str] | None = None
 
     invoker_nick_name: str
     invoker_user_name: str

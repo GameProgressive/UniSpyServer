@@ -1,14 +1,17 @@
 import threading
+from uuid import UUID
+
+from core.contracts.chat.messages import KickNotification, chat_event
+from core.contracts.chat.results import KickResult
 from frontends.gamespy.library.abstractions.client import ClientBase
 from frontends.gamespy.library.abstractions.switcher import SwitcherBase
-from frontends.gamespy.library.configs import CONFIG, ServerConfig
+from frontends.gamespy.library.configs import ServerConfig
 from frontends.gamespy.library.log.log_manager import LogWriter
 from frontends.gamespy.library.network.tcp_handler import TcpConnection
 from frontends.gamespy.library.network.websocket_brocker import WebSocketListener
 from frontends.gamespy.protocols.chat.abstractions.contract import (
     SERVER_DOMAIN,
 )
-from frontends.gamespy.protocols.chat.applications.messages import WebsocketMessage
 
 
 class ClientInfo:
@@ -38,6 +41,7 @@ class Client(ClientBase):
     brocker: WebSocketListener
     pool: dict[str, "Client"] = {}
     channel_pool: dict[str, dict[str, "Client"]] = {}
+    _channels_lock = threading.RLock()
 
     def __init__(
         self, connection: TcpConnection, server_config: ServerConfig, logger: LogWriter
@@ -67,47 +71,66 @@ class Client(ClientBase):
     def on_disconnected(self) -> None:
         with self._lock:
             Client.pool.pop(self.connection.ip_endpoint, None)
+        for name in tuple(self.info.joined_channels):
+            self.leave_channel(name)
         if self.quit_received:
             return
-        from frontends.gamespy.protocols.chat.contracts.requests import QuitRequest
         from frontends.gamespy.protocols.chat.applications.handlers import QuitHandler
+        from frontends.gamespy.protocols.chat.contracts.requests import QuitRequest
 
         req = QuitRequest.gs_parse("QUIT :disconnected\r\n")
         h = QuitHandler(self, req)
         h.handle()
 
     @staticmethod
-    def websocket_message_callback(message) -> None:
-        try:
-            assert isinstance(message, str)
-            r = WebsocketMessage.model_validate_json(message)
-            clients = Client.channel_pool.get(r.message.target_name)
-            if clients is None:
-                return
-            # todo process channel message
-            for client in clients.values():
-                client.log_network_broadcast(r.message.message)
-                client.connection.send(r.message.message.encode())
-        except Exception as e:
-            # todo change to log and handle exception here
-            print(e)
+    def websocket_message_callback(message: str) -> None:
+        event = chat_event.validate_json(message)
+        if isinstance(event, KickNotification):
+            Client.notify_kick(event.message, set(event.recipient_servers))
+            return
+        with Client._channels_lock:
+            peers = list(
+                Client.channel_pool.get(event.message.target_name, {}).values()
+            )
+        for peer in peers:
+            peer.log_network_broadcast(event.message.message)
+            peer.connection.send(event.message.message.encode())
+
+    @classmethod
+    def notify_kick(cls, result: KickResult, server_ids: set[UUID]) -> None:
+        from frontends.gamespy.protocols.chat.contracts.responses import KickResponse
+
+        # Snapshot recipients before detaching the target. Never hold the
+        # membership lock while sending to sockets.
+        with cls._channels_lock:
+            peers = [
+                peer
+                for peer in cls.channel_pool.get(result.channel_name, {}).values()
+                if peer.server_config.server_id in server_ids
+            ]
+            for peer in peers:
+                if peer.info.nick_name == result.kickee_nick_name:
+                    peer.leave_channel(result.channel_name)
+
+        for peer in peers:
+            try:
+                peer.send(KickResponse(result))
+            except OSError:
+                peer.log_warn("Peer disconnected during KICK")
 
     def join_channel(self, channel_name: str) -> None:
-        clients = self.channel_pool.setdefault(channel_name, {})
-        clients[self.connection.ip_endpoint] = self
+        with self._channels_lock:
+            clients = self.channel_pool.setdefault(channel_name, {})
+            clients[self.connection.ip_endpoint] = self
+            if channel_name not in self.info.joined_channels:
+                self.info.joined_channels.append(channel_name)
 
-        if channel_name not in self.info.joined_channels:
-            self.info.joined_channels.append(channel_name)
-
-    def leave_channel(self, channel_name: str):
-        if channel_name in self.info.joined_channels:
-            self.info.joined_channels.remove(channel_name)
-
-        clients = self.channel_pool.get(channel_name)
-        if clients is None:
-            return
-
-        clients.pop(self.connection.ip_endpoint, None)
-
-        if not clients:
-            self.channel_pool.pop(channel_name, None)
+    def leave_channel(self, channel_name: str) -> None:
+        with self._channels_lock:
+            if channel_name in self.info.joined_channels:
+                self.info.joined_channels.remove(channel_name)
+            clients = self.channel_pool.get(channel_name)
+            if clients and clients.get(self.connection.ip_endpoint) is self:
+                del clients[self.connection.ip_endpoint]
+                if not clients:
+                    del self.channel_pool[channel_name]

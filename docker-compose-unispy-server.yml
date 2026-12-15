@@ -40,6 +40,24 @@ services:
     networks:
       - unispy
 
+  gcdkey:
+    image: unispy-python
+    container_name: unispy-gcdkey
+    restart: always
+    environment:
+      - PYTHONPATH=/unispy-server/src:${PYTHONPATH:-}
+      - UNISPY_CONFIG=/unispy-server/common/config.json
+    volumes:
+      - ./:/unispy-server/
+    ports:
+      - "29910:29910/udp"
+    command: python -u -m frontends.gamespy.protocols.gcdkey.applications.server_launcher
+    depends_on:
+      backends:
+        condition: service_healthy
+    networks:
+      - unispy
+
   gs:
     image: unispy-python
     container_name: unispy-gs

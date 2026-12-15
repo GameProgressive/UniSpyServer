@@ -1,8 +1,8 @@
-import secrets
+from datetime import datetime
+
 from backends.library.abstractions.contracts import RequestBase
 from backends.library.abstractions.handler_base import HandlerBase
-from datetime import datetime
-from backends.library.database.pg_orm import Games, Users, Profiles, SubProfiles
+from backends.library.database.pg_orm import Games, Profiles, SubProfiles, Users
 from backends.protocols.gamespy.web_services import data
 from backends.protocols.gamespy.web_services.requests import (
     CreateRecordRequest,
@@ -10,12 +10,16 @@ from backends.protocols.gamespy.web_services.requests import (
     DeleteRecordRequest,
     GetMyRecordsRequest,
     GetPurchaseHistoryRequest,
+    GetRandomRecordsRequest,
     GetRecordCountRequest,
+    GetRecordLimitRequest,
+    GetSpecificRecordsRequest,
     GetStoreAvailabilityRequest,
     LoginProfileRequest,
     LoginPs3CertRequest,
     LoginRemoteAuthRequest,
     LoginUniqueNickRequest,
+    RateRecordRequest,
     SearchForRecordsRequest,
     UpdateRecordRequest,
 )
@@ -24,17 +28,21 @@ from backends.protocols.gamespy.web_services.responses import (
     CreateUserAccountResponse,
     DeleteRecordResponse,
     GetMyRecordsResponse,
+    GetRandomRecordsResponse,
     GetRecordCountResponse,
+    GetRecordLimitResponse,
+    GetSpecificRecordsResponse,
     LoginProfileResponse,
     LoginRemoteAuthRepsonse,
     LoginUniqueNickResponse,
+    RateRecordResponse,
     SearchForRecordsResponse,
     UpdateRecordResponse,
 )
 from core.contracts.web_services.auth.exceptions import (
-    UserNotFoundException,
-    InvalidPasswordException,
     InvalidGameId,
+    InvalidPasswordException,
+    UserNotFoundException,
 )
 from core.contracts.web_services.auth.results import (
     CreateUserAccountResult,
@@ -50,7 +58,11 @@ from core.contracts.web_services.sake.results import (
     CreateRecordResult,
     DeleteRecordResult,
     GetMyRecordsResult,
+    GetRandomRecordsResult,
     GetRecordCountResult,
+    GetRecordLimitResult,
+    GetSpecificRecordsResult,
+    RateRecordResult,
     SearchForRecordsResult,
     UpdateRecordResult,
 )
@@ -301,9 +313,8 @@ class CreateRecordHandler(HandlerBase):
         self._record_id: int = data.create_records(self._session, self._request.data)
 
     def _result_construct(self) -> None:
-        assert self._request.data.raw_request.headers is not None
         self._result = CreateRecordResult(
-            headers=self._request.data.raw_request.headers,
+            headers={},
             command_name=self._request.data.command_name,
             login_ticket=self._request.data.login_ticket,
             table_id=self._request.data.table_id,
@@ -319,9 +330,8 @@ class UpdateRecordHandler(HandlerBase):
         self._record_id = data.update_record(self._session, self._request.data)
 
     def _result_construct(self) -> None:
-        assert self._request.data.raw_request.headers is not None
         self._result = UpdateRecordResult(
-            headers=self._request.data.raw_request.headers,
+            headers={},
             command_name=self._request.data.command_name,
             login_ticket=self._request.data.login_ticket,
             table_id=self._request.data.table_id,
@@ -337,20 +347,14 @@ class DeleteRecordHandler(HandlerBase):
         data.delete_record(self._session, self._request.data)
 
     def _result_construct(self) -> None:
-        assert self._request.data.raw_request.headers is not None
         self._result = DeleteRecordResult(
-            headers=self._request.data.raw_request.headers,
+            headers={},
             login_ticket=self._request.data.login_ticket,
             command_name=self._request.data.command_name,
         )
 
 
 class GetMyRecordsHandler(HandlerBase):
-    """
-    todo find sub profile id by login ticket
-    ! the records number should match the fileds number
-    """
-
     _request: GetMyRecordsRequest
     response: GetMyRecordsResponse
 
@@ -358,9 +362,8 @@ class GetMyRecordsHandler(HandlerBase):
         self._data = data.get_my_records(self._session, self._request.data)
 
     def _result_construct(self) -> None:
-        assert self._request.data.raw_request.headers is not None
         self._result = GetMyRecordsResult(
-            headers=self._request.data.raw_request.headers,
+            headers={},
             command_name=self._request.data.command_name,
             login_ticket=self._request.data.login_ticket,
             records=self._data,
@@ -376,9 +379,8 @@ class SearchForRecordsHandler(HandlerBase):
         self._data = data.search_for_record(self._session, self._request.data)
 
     def _result_construct(self) -> None:
-        assert self._request.data.raw_request.headers is not None
         self._result = SearchForRecordsResult(
-            headers=self._request.data.raw_request.headers,
+            headers={},
             login_ticket=self._request.data.login_ticket,
             command_name=self._request.data.command_name,
             records_list=self._data,
@@ -394,10 +396,73 @@ class GetRecordCountHandler(HandlerBase):
         self._count = data.count_for_record(self._session, self._request.data)
 
     def _result_construct(self) -> None:
-        assert self._request.data.raw_request.headers is not None
         self._result = GetRecordCountResult(
-            headers=self._request.data.raw_request.headers,
+            headers={},
             login_ticket=self._request.data.login_ticket,
             command_name=self._request.data.command_name,
             count=self._count,
+        )
+
+
+class GetSpecificRecordsHandler(HandlerBase):
+    _request: GetSpecificRecordsRequest
+    response: GetSpecificRecordsResponse
+
+    def _data_operate(self) -> None:
+        req = self._request.data
+        records = data.get_specific_records(self._session, req)
+        self._result = GetSpecificRecordsResult(
+            headers={},
+            command_name=req.command_name,
+            login_ticket=req.login_ticket,
+            records=records,
+            fields=req.fields["string"],
+        )
+
+
+class GetRandomRecordsHandler(HandlerBase):
+    _request: GetRandomRecordsRequest
+    response: GetRandomRecordsResponse
+
+    def _data_operate(self) -> None:
+        req = self._request.data
+        records = data.get_random_records(self._session, req)
+        self._result = GetRandomRecordsResult(
+            headers={},
+            command_name=req.command_name,
+            login_ticket=req.login_ticket,
+            records=records,
+            fields=req.fields,
+        )
+
+
+class GetRecordLimitHandler(HandlerBase):
+    _request: GetRecordLimitRequest
+    response: GetRecordLimitResponse
+
+    def _data_operate(self) -> None:
+        req = self._request.data
+        limit, count = data.get_record_limit(self._session, req)
+        self._result = GetRecordLimitResult(
+            headers={},
+            command_name=req.command_name,
+            login_ticket=req.login_ticket,
+            limit_per_owner=limit,
+            num_owned=count,
+        )
+
+
+class RateRecordHandler(HandlerBase):
+    _request: RateRecordRequest
+    response: RateRecordResponse
+
+    def _data_operate(self) -> None:
+        req = self._request.data
+        count, average = data.rate_record(self._session, req)
+        self._result = RateRecordResult(
+            headers={},
+            command_name=req.command_name,
+            login_ticket=req.login_ticket,
+            num_ratings=count,
+            average_rating=average,
         )

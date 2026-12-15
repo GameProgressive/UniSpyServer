@@ -119,9 +119,10 @@ class GeneralResponseTests(unittest.TestCase):
         response.build()
         self.assertEqual(
             response.sending_buffer,
-            ":spyguy!user@unispy.net 321 * #room 2 Welcome\r\n"
-            ":spyguy!user@unispy.net 321 * #empty 0 \r\n"
-            ":spyguy!user@unispy.net 323\r\n",
+            ":unispy.net 321 spyguy Channel :Users Name\r\n"
+            ":unispy.net 322 spyguy #room 2 :Welcome\r\n"
+            ":unispy.net 322 spyguy #empty 0 :\r\n"
+            ":unispy.net 323 spyguy :End of /LIST\r\n",
         )
 
     def test_list_with_no_channels(self):
@@ -134,7 +135,8 @@ class GeneralResponseTests(unittest.TestCase):
         response.build()
         self.assertEqual(
             response.sending_buffer,
-            ":spyguy!user@unispy.net 323\r\n",
+            ":unispy.net 321 spyguy Channel :Users Name\r\n"
+            ":unispy.net 323 spyguy :End of /LIST\r\n",
         )
 
     def test_login(self):
@@ -317,7 +319,7 @@ class ChannelResponseTests(unittest.TestCase):
         response.build()
         self.assertEqual(
             response.sending_buffer,
-            "admin!admin_user@unispy.net KICK #room spyguy :Spam\r\n",
+            ":admin!admin_user@unispy.net KICK #room spyguy :Spam\r\n",
         )
 
     def test_mode(self):

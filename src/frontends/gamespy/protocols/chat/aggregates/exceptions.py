@@ -22,8 +22,36 @@ class IRCException(shared.IRCException, ChatException, ResponseBase):
 
 
 class IrcChannelException(shared.IrcChannelException, IRCException):
+    recipient = "*"
+
     def build(self):
-        self.sending_buffer = f":{SERVER_DOMAIN} {self.error_code} * {self.channel_name} :{self.message}\r\n"  # noqa: E501
+        self.sending_buffer = (
+            f":{SERVER_DOMAIN} {self.error_code.value} {self.recipient} "
+            f"{self.channel_name} :{self.message}\r\n"
+        )
+
+
+class NotRegisteredException(shared.NotRegisteredException, IRCException):
+    def build(self):
+        self.sending_buffer = (
+            f":{SERVER_DOMAIN} {self.error_code.value} * :{self.message}\r\n"
+        )
+
+
+class ChannelOperatorRequiredException(
+    shared.ChannelOperatorRequiredException, IrcChannelException
+):
+    pass
+
+
+class UserNotInChannelException(shared.UserNotInChannelException, IrcChannelException):
+    target_nick = "*"
+
+    def build(self):
+        self.sending_buffer = (
+            f":{SERVER_DOMAIN} {self.error_code.value} {self.recipient} "
+            f"{self.target_nick} {self.channel_name} :{self.message}\r\n"
+        )
 
 
 class ErrOneUSNickNameException(shared.ErrOneUSNickNameException, IRCException):
@@ -35,7 +63,12 @@ class LoginFailedException(shared.LoginFailedException, IRCException):
 
 
 class MoreParametersException(shared.MoreParametersException, IRCException):
-    pass
+    def __init__(self, message: str, command: str = "*"):
+        super().__init__(message)
+        self.command = command
+
+    def build(self):
+        self.sending_buffer = f":{SERVER_DOMAIN} {self.error_code.value} * {self.command} :{self.message}\r\n"
 
 
 class NickNameInUseException(shared.NickNameInUseException, IRCException):

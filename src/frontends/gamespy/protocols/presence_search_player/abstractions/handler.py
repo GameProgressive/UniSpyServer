@@ -4,7 +4,6 @@ from frontends.gamespy.protocols.presence_search_player.abstractions.contracts i
 )
 from frontends.gamespy.protocols.presence_search_player.aggregates.exceptions import (
     EXCEPTIONS,
-    GPException,
 )
 from frontends.gamespy.protocols.presence_search_player.applications.client import (
     Client,
@@ -17,8 +16,3 @@ class CmdHandlerBase(CHB):
         assert isinstance(client, Client)
         self._exceptions_mapping = EXCEPTIONS
         super().__init__(client, request)
-
-    def _handle_exception(self, ex) -> None:
-        if isinstance(ex, GPException):
-            self._client.send(ex)
-        super()._handle_exception(ex)

@@ -96,6 +96,16 @@ class UniSpyServerConfig(BaseModel):
     logging: LoggingConfig
     unittest: UnittestConfig
 
+    @field_validator("servers")
+    @classmethod
+    def legacy_cdkey(cls, servers: dict[str, ServerConfig]):
+        # Older configs reserved CDKey on the same port but never launched it.
+        if "CDKey" in servers and "GCDKey" not in servers:
+            servers["GCDKey"] = servers.pop("CDKey").model_copy(
+                update={"server_name": "GCDKey"}
+            )
+        return servers
+
 
 unispy_config = os.environ.get("UNISPY_CONFIG")
 default_config = "../common/config.json"

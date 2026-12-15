@@ -32,6 +32,7 @@ class AuthGameHandler(CmdHandlerBase):
 
     def __init__(self, client: Client, request: AuthGameRequest) -> None:
         assert isinstance(request, AuthGameRequest)
+        request.service_challenge = client.info.challenge
         super().__init__(client, request)
 
     def _data_operate(self) -> None:
@@ -57,6 +58,7 @@ class GetPlayerDataHandler(CmdHandlerBase):
 
     def __init__(self, client: Client, request: GetPlayerDataRequest) -> None:
         assert isinstance(request, GetPlayerDataRequest)
+        request.game_name = client.info.game_name or ""
         super().__init__(client, request)
 
 
@@ -75,6 +77,21 @@ class SnapshotHandler(CmdHandlerBase):
         if not info.is_game_authenticated or not info.game_name:
             raise ValueError("Game authentication required")
         super()._prepare_data()
+        req = self._request
+        if isinstance(req, (NewGameRequest, UpdateGameRequest)):
+            if (
+                req.connection_id not in (None, 0)
+                and str(req.connection_id) != info.session_key
+            ):
+                if not isinstance(req, UpdateGameRequest) or not req.is_local_storage:
+                    raise ValueError("Game connection mismatch")
+            if isinstance(req, NewGameRequest) and req.challenge is not None:
+                if (
+                    not req.session_key
+                    or req.connection_id != 0
+                    or int(req.challenge) != int(req.session_key) ^ 0x38F371E6
+                ):
+                    raise ValueError("Invalid offline challenge")
         self._temp_data["data"].update(
             stream_id=info.stream_id, game_name=info.game_name
         )

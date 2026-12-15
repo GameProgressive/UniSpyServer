@@ -101,7 +101,7 @@ class Switcher(SwitcherBase):
                 return CdKeyHandler(self._client, CdkeyRequest.gs_parse(raw_request))
             case CommandName.GETKEY:
                 return GetKeyHandler(self._client, GetKeyRequest.gs_parse(raw_request))
-            case CommandName.LIST:
+            case CommandName.LIST | CommandName.LISTLIMIT:
                 return ListHandler(self._client, ListRequest.gs_parse(raw_request))
             case CommandName.LOGINPREAUTH:
                 return LoginPreAuthHandler(

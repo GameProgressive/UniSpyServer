@@ -25,7 +25,6 @@ from frontends.tests.gamespy.game_status.mock_objects import create_client
 
 class HandlerTests(unittest.TestCase):
     @responses.activate
-    # @unittest.skip("not implemented")
     def test_set_player_data_20230329(self):
         client = create_client()
         raw = "\\setpd\\\\pid\\1\\ptype\\1\\dindex\\0\\kv\\1\\lid\\2\\length\\111\\data\\|title||victories|0|timestamp|37155|league|Team17|winner||crc|-1|player_0|spyguy|ip_0||pid_0|0|auth_0|[00]\\final\\"
@@ -43,11 +42,14 @@ class HandlerTests(unittest.TestCase):
         handler.handle()
 
     @responses.activate
-    # @unittest.skip("not implemented")
     def test_gamespysdk_update_game_20230329(self):
         raw1 = "\\updgame\\\\sesskey\\20298203\\connid\\0\\done\\0\\gamedata\\\u0001hostname\u0001My l33t Server\u0001mapname\u0001Level 33\u0001gametype\u0001hunter\u0001gamever\u00011.230000\u0001player_0\u0001Bob!\u0001points_0\u00014\u0001deaths_0\u00012\u0001pid_0\u000132432423\u0001auth_0\u00017cca8e60a13781eebc820a50754f57cd\u0001player_1\u0001Joey\u0001points_1\u00012\u0001deaths_1\u00014\u0001pid_1\u0001643423\u0001auth_1\u000119ea14d9d92a7fcc635cf5716944d9bc\\final\\"
         raw2 = "\\updgame\\\\sesskey\\20298203\\connid\\0\\done\\1\\gamedata\\\u0001hostname\u0001My l33t Server\u0001mapname\u0001Level 33\u0001gametype\u0001hunter\u0001gamever\u00011.230000\u0001player_0\u0001Bob!\u0001points_0\u00016\u0001deaths_0\u00013\u0001pid_0\u000132432423\u0001auth_0\u00017cca8e60a13781eebc820a50754f57cd\u0001player_1\u0001Joey\u0001points_1\u00013\u0001deaths_1\u00016\u0001pid_1\u0001643423\u0001auth_1\u000119ea14d9d92a7fcc635cf5716944d9bc\\final\\"
         client = create_client()
+        client.on_received(
+            b"\\auth\\\\gamename\\gmtest\\response\\mock\\id\\1\\final\\"
+        )
+        self.assertTrue(client.info.is_game_authenticated)
         request = UpdateGameRequest.gs_parse(raw1)
         handler = UpdateGameHandler(client, request)
         handler.handle()
@@ -63,16 +65,22 @@ class HandlerTests(unittest.TestCase):
         handler.handle()
 
     @responses.activate
-    @unittest.skip("Encrypted request is not correct")
     def test_worm3d_auth_player(self):
-        raw = b"2\\x0F\\x16\\x10]%+=veKaB3a(UC`b$\\x1CO\\x11VZX\\x09w\\x1Cu\\x08L@\\x13=X!\\x1E{\\x0EL\\x1DLf[qN \\x04G\\x130[#N'\\x09(IC`b$\\final\\"
+        # Encode the Worms 3D authp capture from game_tests with the SDK wire key.
+        raw = (
+            bytes.fromhex(
+                "1b0018113b00256f342e0531540f021c40341b560f53654541567d7e0759516b43410b222504090130494a057173045b013744255f2d233d5f"
+            )
+            + b"\\final\\"
+        )
         plaintext = GSCrypt().decrypt(raw).decode()
         request = AuthPlayerRequest.gs_parse(plaintext)
+        self.assertEqual(1, request.profile_id)
+        self.assertEqual(2, request.local_id)
+        self.assertEqual("7b6658e99f448388fbeddc93654e6dd4", request.response)
         client = create_client()
         handler = AuthPlayerHandler(client, request)
         handler.handle()
-
-        # self.assertEqual()
 
     @responses.activate
     def test_auth(self):

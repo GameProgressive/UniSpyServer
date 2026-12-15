@@ -1,17 +1,25 @@
+import frontends.gamespy.protocols.web_services.applications.switcher as web
+from frontends.gamespy.library.abstractions.handler import CmdHandlerBase
+from frontends.gamespy.library.network.http_data import HttpData
 from frontends.gamespy.protocols.web_services.applications.submission import (
     SubmissionHandler,
 )
-from frontends.gamespy.library.network.http_data import HttpData
-import frontends.gamespy.protocols.web_services.applications.switcher as web
-from frontends.gamespy.library.abstractions.handler import CmdHandlerBase
 from frontends.gamespy.protocols.web_services.modules.sake.aggregates.enums import (
     CommandName,
+    SakeCode,
+)
+from frontends.gamespy.protocols.web_services.modules.sake.aggregates.exceptions import (
+    SakeException,
 )
 from frontends.gamespy.protocols.web_services.modules.sake.applications.handlers import (
     CreateRecordHandler,
     DeleteRecordHandler,
     GetMyRecordsHandler,
+    GetRandomRecordsHandler,
     GetRecordCountHandler,
+    GetRecordLimitHandler,
+    GetSpecificRecordsHandler,
+    RateRecordHandler,
     SearchForRecordsHandler,
     UpdateRecordHandler,
 )
@@ -19,7 +27,11 @@ from frontends.gamespy.protocols.web_services.modules.sake.contracts.requests im
     CreateRecordRequest,
     DeleteRecordRequest,
     GetMyRecordsRequest,
+    GetRandomRecordsRequest,
     GetRecordCountRequest,
+    GetRecordLimitRequest,
+    GetSpecificRecordsRequest,
+    RateRecordRequest,
     SearchForRecordsRequest,
     UpdateRecordRequest,
 )
@@ -35,10 +47,20 @@ class Switcher(web.Switcher):
             return SubmissionHandler(
                 self._client, web.RequestBase.gs_parse(raw_request)
             )
-        cmd = CommandName(name)
+        cmd = CommandName("GetRandomRecords" if name == "GetRandomRecord" else name)
+        try:
+            return self._dispatch(cmd, raw_request)
+        except (KeyError, IndexError, TypeError, ValueError, OverflowError) as exc:
+            raise SakeException(SakeCode.FIELD_TYPE_INVALID.value, cmd) from exc
+
+    def _dispatch(
+        self, cmd: CommandName, raw_request: HttpData
+    ) -> CmdHandlerBase | None:
         match cmd:
             case CommandName.GET_SPECIFIC_RECORD:
-                raise NotImplementedError()
+                return GetSpecificRecordsHandler(
+                    self._client, GetSpecificRecordsRequest.gs_parse(raw_request)
+                )
             case CommandName.CREATE_RECORD:
                 return CreateRecordHandler(
                     self._client, CreateRecordRequest.gs_parse(raw_request)
@@ -55,12 +77,18 @@ class Switcher(web.Switcher):
                 return GetMyRecordsHandler(
                     self._client, GetMyRecordsRequest.gs_parse(raw_request)
                 )
-            case CommandName.GET_RAMDOM_RECORD:
-                raise NotImplementedError()
+            case CommandName.GET_RANDOM_RECORD:
+                return GetRandomRecordsHandler(
+                    self._client, GetRandomRecordsRequest.gs_parse(raw_request)
+                )
             case CommandName.GET_RECORD_LIMIT:
-                raise NotImplementedError()
+                return GetRecordLimitHandler(
+                    self._client, GetRecordLimitRequest.gs_parse(raw_request)
+                )
             case CommandName.RATE_RECORD:
-                raise NotImplementedError()
+                return RateRecordHandler(
+                    self._client, RateRecordRequest.gs_parse(raw_request)
+                )
             case CommandName.SEARCH_FOR_RECORD:
                 return SearchForRecordsHandler(
                     self._client, SearchForRecordsRequest.gs_parse(raw_request)
@@ -70,5 +98,5 @@ class Switcher(web.Switcher):
                     self._client, UpdateRecordRequest.gs_parse(raw_request)
                 )
             case _:
-                self._client.log_error(f"Unknown {name} request received")
+                self._client.log_error(f"Unknown {cmd.value} request received")
                 return None

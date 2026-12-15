@@ -24,7 +24,7 @@ class SchemaTests(unittest.TestCase):
             set(Base.metadata.tables),
         )
         self.assertEqual(db.get_table_names(schema="common"), ["frontend_info"])
-        self.assertEqual(len(db.get_table_names(schema="gamespy")), 23)
+        self.assertEqual(len(db.get_table_names(schema="gamespy")), 32)
         for table in Base.metadata.sorted_tables:
             with self.subTest(table=table.fullname):
                 columns = {
@@ -40,7 +40,11 @@ class SchemaTests(unittest.TestCase):
                         str(column.type.compile(dialect=engine.dialect)),
                         str(column),
                     )
-                    if column.server_default is not None:
+                    if column.computed is not None:
+                        self.assertTrue(
+                            actual.get("computed", {}).get("persisted"), str(column)
+                        )
+                    elif column.server_default is not None:
                         self.assertIsNotNone(actual["default"], str(column))
                 self.assertEqual(
                     db.get_pk_constraint(table.name, schema=table.schema)[

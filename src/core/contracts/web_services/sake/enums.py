@@ -14,6 +14,7 @@ class SakeCode(Enum):
     FIELD_TYPE_INVALID = "FieldTypeInvalid"
     NO_PERMISSION = "NoPermission"
     RECORD_LIMIT_REACHED = "RecordLimitReached"
+    RECORD_LOCKED = "RecordLocked"
     ALREADY_RATED = "AlreadyRated"
     NOT_RATABLE = "NotRateable"
     NOT_OWNED = "NotOwned"
@@ -36,7 +37,8 @@ class CommandName(Enum):
     GET_MY_RECORD = "GetMyRecords"
     SEARCH_FOR_RECORD = "SearchForRecords"
     GET_SPECIFIC_RECORD = "GetSpecificRecords"
-    GET_RAMDOM_RECORD = "GetRandomRecords"
+    GET_RANDOM_RECORD = "GetRandomRecords"
+    GET_RAMDOM_RECORD = GET_RANDOM_RECORD  # Legacy spelling
     GET_RECORD_LIMIT = "GetRecordLimit"
     RATE_RECORD = "RateRecord"
     DELETE_RECORD = "DeleteRecord"

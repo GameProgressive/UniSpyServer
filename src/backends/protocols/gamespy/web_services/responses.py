@@ -13,7 +13,11 @@ from core.contracts.web_services.sake.results import (
     CreateRecordResult,
     DeleteRecordResult,
     GetMyRecordsResult,
+    GetRandomRecordsResult,
     GetRecordCountResult,
+    GetRecordLimitResult,
+    GetSpecificRecordsResult,
+    RateRecordResult,
     SearchForRecordsResult,
     UpdateRecordResult,
 )
@@ -73,3 +77,19 @@ class DeleteRecordResponse(DataResponse):
 
 class GetRecordCountResponse(DataResponse):
     result: GetRecordCountResult
+
+
+class GetSpecificRecordsResponse(DataResponse):
+    result: GetSpecificRecordsResult
+
+
+class GetRandomRecordsResponse(DataResponse):
+    result: GetRandomRecordsResult
+
+
+class GetRecordLimitResponse(DataResponse):
+    result: GetRecordLimitResult
+
+
+class RateRecordResponse(DataResponse):
+    result: RateRecordResult

@@ -2,7 +2,6 @@ from fastapi import APIRouter, FastAPI, Query, WebSocket
 
 from backends.library.abstractions.contracts import RESPONSES_DEF, OKResponse, Response
 from backends.protocols.gamespy.chat.brocker import (
-    get_brocker,
     get_manager,
     launch_brocker,
 )
@@ -15,17 +14,19 @@ from backends.protocols.gamespy.chat.handlers import (
     GetUdpRelayHandler,
     InviteHandler,
     JoinHandler,
+    KickHandler,
+    ListHandler,
     LoginHandler,
     LoginPreAuthHandler,
-    RelayResponse,
+    MessageBroadcastHandler,
     ModeHandler,
     NamesHandler,
     NickHandler,
-    PingHandler,
     PartHandler,
+    PingHandler,
     PrivateHandler,
-    MessageBroadcastHandler,
     QuitHandler,
+    RelayResponse,
     SetCKeyHandler,
     SetKeyHandler,
     TopicHandler,
@@ -45,14 +46,14 @@ from backends.protocols.gamespy.chat.requests import (
     JoinRequest,
     KickRequest,
     ListRequest,
-    LoginRequest,
     LoginPreAuthRequest,
+    LoginRequest,
     ModeRequest,
     NamesRequest,
     NickRequest,
-    PingRequest,
     NoticeRequest,
     PartRequest,
+    PingRequest,
     PrivateRequest,
     QuitRequest,
     SetChannelKeyRequest,
@@ -73,14 +74,15 @@ from backends.protocols.gamespy.chat.response import (
     GetCkeyResponse,
     GetKeyResponse,
     JoinResponse,
+    KickResponse,
     ListResponse,
     LoginResponse,
     ModeResponse,
     NamesResponse,
     NicksResponse,
-    PingResponse,
     NoticeResponse,
     PartResponse,
+    PingResponse,
     PrivateResponse,
     SetChannelKeyResponse,
     SetCKeyResponse,
@@ -155,8 +157,9 @@ def invite(request: InviteRequest) -> Response:
 
 @router.post(f"{CHAT}/ListHandler", responses=RESPONSES_DEF)
 def list_data(request: ListRequest) -> ListResponse:
-    # handler = ListHandler
-    raise NotImplementedError()
+    handler = ListHandler(request)
+    handler.handle()
+    return handler.response
 
 
 @router.post(f"{CHAT}/LoginPreAuthHandler", responses=RESPONSES_DEF)
@@ -250,8 +253,10 @@ def join(request: JoinRequest) -> JoinResponse:
 
 
 @router.post(f"{CHAT}/KickHandler", responses=RESPONSES_DEF)
-def kick(request: KickRequest) -> Response:
-    raise NotImplementedError()
+def kick(request: KickRequest) -> KickResponse:
+    handler = KickHandler(request)
+    handler.handle()
+    return handler.response
 
 
 @router.post(f"{CHAT}/ModeHandler", responses=RESPONSES_DEF)

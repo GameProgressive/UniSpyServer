@@ -1,8 +1,8 @@
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, cast
 from uuid import UUID
 
-from sqlalchemy import Column, func
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from backends.library.database.pg_orm import (
@@ -18,10 +18,11 @@ from backends.library.database.pg_orm import (
 from core.contracts.chat.exceptions import (
     ChatException,
     LoginFailedException,
-    NoUniqueNickException,
     NoSuchNickException,
+    NoUniqueNickException,
 )
-from core.contracts.chat.results import WhoIsResult
+from core.contracts.chat.requests import ListRequest
+from core.contracts.chat.results import ListResult, WhoIsResult
 
 
 def resolve_chat_login(
@@ -442,55 +443,73 @@ def add_invited(channel_name: str, client_ip: str, client_port: int, session: Se
     pass
 
 
-def find_channel_by_substring(channel_name: str, session: Session) -> list[dict]:
-    assert isinstance(channel_name, str)
-
-    names, topics = (
-        session.query(ChatChannelCaches.channel_name, ChatChannelCaches.topic)
-        .where(ChatChannelCaches.channel_name.like(f"%{channel_name}%"))
-        .all()
+def list_channels(
+    request: ListRequest, user: ChatUserCaches, session: Session
+) -> list[ListResult.ListInfo]:
+    """Count all members and test visibility in a single grouped query."""
+    if request.max_number_of_channels == 0:
+        return []
+    channel = ChatChannelCaches
+    member = ChatChannelUserCaches
+    is_member = func.count(member.id).filter(
+        member.nick_name == user.nick_name,
+        member.server_id == user.server_id,
+        member.remote_ip == user.remote_ip,
+        member.remote_port == user.remote_port,
     )
-    users = (
-        session.query(ChatChannelUserCaches)
-        .where(ChatChannelUserCaches.channel_name.like(f"%{channel_name}%"))
-        .all()
+    rows = (
+        session.query(channel, func.count(member.id), is_member)
+        .join(member, member.channel_name == channel.channel_name)
+        .group_by(channel.channel_name)
+        .order_by(channel.channel_name)
     )
-    data: list[dict] = []
-    assert isinstance(names, list)
-    assert isinstance(topics, list)
-    assert isinstance(users, list)
-    for name, topic, count in zip(names, topics, users):
-        d = {"channel_name": name, "total_channel_user": count, "channel_topic": topic}
-        data.append(d)
-    return data
-
-
-def find_user_by_substring(user_name: str, session: Session) -> list[dict]:
-    assert isinstance(user_name, str)
-
-    names, topics, users = (
-        session.query(
-            ChatChannelCaches.channel_name,
-            ChatChannelCaches.topic,
-            func.count(ChatChannelUserCaches.channel_name),
+    pattern = request.filter.strip()
+    if pattern and pattern != "*":
+        # Only IRC '*' and '?' act as wildcards, never SQL '%' or '_'.
+        mask = (
+            pattern.replace("!", "!!")
+            .replace("%", "!%")
+            .replace("_", "!_")
+            .replace("*", "%")
+            .replace("?", "_")
         )
-        .join(
-            ChatUserCaches,
-            ChatUserCaches.nick_name == ChatChannelUserCaches.nick_name,
+        rows = rows.filter(
+            or_(
+                channel.channel_name.ilike(mask, escape="!"),
+                channel.room_name.ilike(mask, escape="!"),
+            )
         )
-        .join(
-            ChatChannelCaches,
-            ChatChannelCaches.channel_name == ChatChannelUserCaches.channel_name,
+    result = []
+    for room, count, joined in rows.yield_per(128):
+        if not joined and ("s" in room.modes or "p" in room.modes):
+            continue
+        keys = None
+        if request.include_channel_keys:
+            keys = {}
+            if room.topic:
+                keys["topic"] = room.topic
+            if room.max_num_user:
+                keys["limit"] = str(room.max_num_user)
+            if room.password:
+                keys["key"] = "1"
+            for name, value in sorted(room.key_values.items()):
+                if (
+                    name
+                    and value not in (None, "")
+                    and name not in ("topic", "limit", "key")
+                ):
+                    keys[name] = str(value)
+        result.append(
+            ListResult.ListInfo(
+                channel_name=room.channel_name,
+                total_channel_user=count,
+                channel_topic=room.topic or "",
+                channel_keys=keys,
+            )
         )
-        .where(ChatUserCaches.user_name.like(f"%{user_name}%"))
-        .all()
-    )
-    data: list[dict] = []
-
-    for name, topic, count in zip(names, topics, users):
-        d = {"channel_name": name, "total_channel_user": count, "channel_topic": topic}
-        data.append(d)
-    return data
+        if len(result) == request.max_number_of_channels:
+            break
+    return result
 
 
 def create_channel_user_caches(chan_user: ChatChannelUserCaches, session: Session):

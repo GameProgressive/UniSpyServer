@@ -1,23 +1,32 @@
 """Session-bound GameSpy web operations used by the managed SDK."""
 
-import hashlib
-import struct
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 import xmltodict
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from backends.library.database.pg_orm import (
-    AtlasSession,
     AtlasConnection,
+    AtlasSession,
     SakeStorage,
     get_engine,
 )
-from backends.protocols.gamespy.web_services.data import profile_for, token_digest
+from backends.protocols.gamespy.web_services.atlas_report import (
+    MAX_REPORT,
+    validate_snapshot,
+)
+from backends.protocols.gamespy.web_services.atlas_scoring import save_report
+from backends.protocols.gamespy.web_services.data import (
+    allow_owner_update,
+    profile_for,
+    token_digest,
+)
 from backends.protocols.gamespy.web_services.requests import WebRequestBase
+
+__all__ = ["submit", "validate_snapshot"]
 
 
 def adapter(db, params, game, profile, digest):
@@ -30,6 +39,8 @@ def adapter(db, params, game, profile, digest):
             result["Records"] = {"Record": {"Columns": {"anyType": columns}}}
         return result
 
+    if not allow_owner_update(db, game, params["configid"]):
+        return reply("NoPermission")
     fields = params["parameters"]["FieldValue"]
     if isinstance(fields, dict):
         fields = [fields]
@@ -39,7 +50,7 @@ def adapter(db, params, game, profile, digest):
         .filter_by(table_id=params["configid"], game_id=game, owner_id=profile)
         .with_for_update()
     )
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     if params["adapterName"] == "ReadAndLock":
         if int(values["OwnerID"]) != profile:
             return reply("NoPermission")
@@ -78,22 +89,6 @@ def adapter(db, params, game, profile, digest):
     return reply("Success")
 
 
-def validate_snapshot(payload: bytes, connection: UUID):
-    # SDK v2 uses a big-endian header and MD5 with the digest bytes zeroed.
-    if not 68 <= len(payload) <= 1048576 or payload[:4] != b"\0\0\0\2":
-        raise ValueError("Invalid snapshot")
-    if hashlib.md5(payload[:8] + bytes(16) + payload[24:]).digest() != payload[8:24]:
-        raise ValueError("Invalid checksum")
-    players = int.from_bytes(payload[32:34], "big")
-    sections = struct.unpack_from(">6I", payload, 44)
-    if sections[0] != players * 20 or 68 + sum(sections) != len(payload):
-        raise ValueError("Invalid section lengths")
-    if not any(
-        payload[i : i + 16] == connection.bytes for i in range(68, 68 + sections[0], 20)
-    ):
-        raise ValueError("Missing player")
-
-
 def atlas(db, command, params, game, profile):
     if command == "CreateSession":
         sid, cid = uuid4(), uuid4()
@@ -102,11 +97,13 @@ def atlas(db, command, params, game, profile):
         return {"result": 0, "csid": str(sid), "ccid": str(cid)}
     sid = UUID(params["csid"])
     match = db.scalar(
-        select(AtlasSession).where(
+        select(AtlasSession)
+        .where(
             AtlasSession.id == sid,
             AtlasSession.game_id == game,
             AtlasSession.created_at > func.now() - timedelta(days=1),
         )
+        .with_for_update()
     )
     if not match:
         return {"result": 1, "message": "Unknown session"}
@@ -125,20 +122,20 @@ def atlas(db, command, params, game, profile):
     if command != "SubmitReportData":
         raise ValueError("Invalid action")
     cid = UUID(params["ccid"])
-    payload = bytes.fromhex(params["snapshotData"])
-    validate_snapshot(payload, cid)
-    saved = db.scalar(
-        update(AtlasConnection)
-        .where(
-            AtlasConnection.id == cid,
-            AtlasConnection.session_id == sid,
-            AtlasConnection.profile_id == profile,
-            AtlasConnection.snapshot.is_(None),
-        )
-        .values(snapshot=payload, submitted_at=func.now())
-        .returning(AtlasConnection.id)
-    )
-    return {"result": 0 if saved else 1}
+    encoded = params["snapshotData"]
+    if not isinstance(encoded, str) or len(encoded) > 2 * MAX_REPORT:
+        raise ValueError("Invalid snapshot")
+    declared = params.get("authoritative")
+    if declared is not None and str(declared).lower() not in (
+        "1",
+        "0",
+        "false",
+        "true",
+    ):
+        raise ValueError("Invalid authority flag")
+    authoritative = None if declared is None else str(declared).lower() in ("true", "1")
+    save_report(db, match, cid, profile, bytes.fromhex(encoded), authoritative)
+    return {"result": 0}
 
 
 def submit(request: WebRequestBase):
@@ -153,7 +150,13 @@ def submit(request: WebRequestBase):
         raise ValueError("Unsupported action")
     try:
         game = int(req.str_mapping["gameid"])
-        token = str((req.raw_request.headers or {})["SessionToken"])
+        if not 0 <= game <= 2147483647:
+            raise ValueError("Invalid game")
+        token = {k.lower(): v for k, v in (req.raw_request.headers or {}).items()}.get(
+            "sessiontoken"
+        )
+        if not isinstance(token, str) or not token:
+            raise ValueError("Missing session token")
         with Session(get_engine()) as db, db.begin():
             profile = profile_for(db, game, token)
             if not profile:

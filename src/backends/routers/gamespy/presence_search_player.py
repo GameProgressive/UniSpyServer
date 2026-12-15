@@ -1,7 +1,7 @@
-from backends.protocols.gamespy.presence_search_player import directory
 from fastapi import APIRouter
 
 from backends.library.abstractions.contracts import RESPONSES_DEF
+from backends.protocols.gamespy.presence_search_player import directory
 from backends.protocols.gamespy.presence_search_player.handlers import (
     CheckHandler,
     NewUserHandler,
@@ -73,11 +73,6 @@ def others_list(request: OthersListRequest) -> OthersListResponse:
     handler = OthersListHandler(request)
     handler.handle()
     return handler.response
-
-
-@router.post(f"{PRESENCE_SEARCH_PLAYER}/PMatchHandler", responses=RESPONSES_DEF)
-def player_match(request: dict):
-    raise NotImplementedError()
 
 
 @router.post(f"{PRESENCE_SEARCH_PLAYER}/SearchHandler", responses=RESPONSES_DEF)

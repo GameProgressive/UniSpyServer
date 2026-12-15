@@ -19,10 +19,16 @@ Use a fresh Linux environment per mode, with PostgreSQL 16 (empty unispy_ci data
     git -C sdk checkout f1b5b2673720e7b994277996632c2338579be0db
     bash scripts/ci/test.sh relay sdk
 
-Reset both services between commands. The unit job collects the top-level frontend test modules and server browser contract suite. The direct, relay, auto and mixed jobs start the backend and frontend, run the headless SDK and check three Chat nickname cases. Auto requires an encrypted peer path on both players. Mixed checks relay fallback.
+Reset both services between commands. The unit job collects the top-level frontend test modules, server browser contracts and the Chat, GameStats, GPSP and WebServices regression suites. The direct, relay, auto and mixed jobs start the backend and frontend, run the headless SDK and check three Chat nickname cases. Auto requires an encrypted peer path on both players. Mixed checks relay fallback.
 
 Download reports from the Actions run within 14 days. Unit artifacts include JUnit XML and HTML/XML coverage. Live artifacts include test markers. Raw traffic and temporary keys are excluded.
 
 The isolated restart job simulates an abrupt backend failure after both SDK peers exchange small and large datagrams. It starts a new backend with the same keys and requires both peers to repeat the exchange on their existing sockets. This checks recovery after process loss, not graceful shutdown.
 
 The pinned SDK leaves ReportPacket.porttype uninitialized in SendReportPacket. The CI build uses GCC automatic zero initialization for the pair probe so that the field consistently selects GP. The SDK source is unchanged. Remove this workaround once the pinned SDK initializes the packet explicitly.
+
+
+The pinned SAKE probe supplies a placeholder ticket. The Python test harness
+prepares a temporary copy of the SDK test client that logs into GP and uses
+the live ticket for its SAKE requests. The SDK checkout stays unchanged.
+The live jobs wait for all eleven services, including GCDKey.

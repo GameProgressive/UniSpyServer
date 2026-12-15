@@ -1,17 +1,19 @@
-from backends.protocols.gamespy.web_services.submission import submit
-from backends.protocols.gamespy.web_services.requests import WebRequestBase
 from fastapi import APIRouter
 
-from backends.library.abstractions.contracts import RESPONSES_DEF, OKResponse
+from backends.library.abstractions.contracts import RESPONSES_DEF
 from backends.protocols.gamespy.web_services.handlers import (
     CreateRecordHandler,
     CreateUserAccountHandler,
     DeleteRecordHandler,
     GetMyRecordsHandler,
+    GetRandomRecordsHandler,
     GetRecordCountHandler,
+    GetRecordLimitHandler,
+    GetSpecificRecordsHandler,
     LoginProfileHandler,
     LoginRemoteAuthHandler,
     LoginUniqueNickHandler,
+    RateRecordHandler,
     SearchForRecordsHandler,
     UpdateRecordHandler,
 )
@@ -20,49 +22,37 @@ from backends.protocols.gamespy.web_services.requests import (
     CreateUserAccountRequest,
     DeleteRecordRequest,
     GetMyRecordsRequest,
+    GetRandomRecordsRequest,
     GetRecordCountRequest,
+    GetRecordLimitRequest,
+    GetSpecificRecordsRequest,
     LoginProfileRequest,
     LoginRemoteAuthRequest,
     LoginUniqueNickRequest,
+    RateRecordRequest,
     SearchForRecordsRequest,
     UpdateRecordRequest,
+    WebRequestBase,
 )
 from backends.protocols.gamespy.web_services.responses import (
     CreateRecordResponse,
     DeleteRecordResponse,
     GetMyRecordsResponse,
+    GetRandomRecordsResponse,
     GetRecordCountResponse,
+    GetRecordLimitResponse,
+    GetSpecificRecordsResponse,
     LoginProfileResponse,
     LoginRemoteAuthRepsonse,
     LoginUniqueNickResponse,
+    RateRecordResponse,
     SearchForRecordsResponse,
     UpdateRecordResponse,
 )
+from backends.protocols.gamespy.web_services.submission import submit
 from backends.urls import WEB_SERVICES
 
 router = APIRouter(tags=["Soap services"])
-
-# region Altas
-
-
-# @router.post(f"{WEB_SERVICES}/CreateRecordHandler", responses=RESPONSES_DEF)
-# def create_matchless_session(request):
-#     raise NotImplementedError()
-
-
-@router.post(f"{WEB_SERVICES}/CreateSessionHandler", responses=RESPONSES_DEF)
-def create_session(request):
-    raise NotImplementedError()
-
-
-@router.post(f"{WEB_SERVICES}/SetReportIntentionHandler", responses=RESPONSES_DEF)
-def set_report_intention(request):
-    raise NotImplementedError()
-
-
-@router.post(f"{WEB_SERVICES}/SubmitReportHandler", responses=RESPONSES_DEF)
-def submit_report(request):
-    raise NotImplementedError()
 
 
 # region Auth
@@ -148,19 +138,34 @@ def get_my_records(request: GetMyRecordsRequest) -> GetMyRecordsResponse:
     return handler.response
 
 
+@router.post(f"{WEB_SERVICES}/GetSpecificRecordsHandler", responses=RESPONSES_DEF)
+def get_specific_records(
+    request: GetSpecificRecordsRequest,
+) -> GetSpecificRecordsResponse:
+    handler = GetSpecificRecordsHandler(request)
+    handler.handle()
+    return handler.response
+
+
 @router.post(f"{WEB_SERVICES}/GetRandomRecordsHandler", responses=RESPONSES_DEF)
-def get_random_records(request):
-    raise NotImplementedError()
+def get_random_records(request: GetRandomRecordsRequest) -> GetRandomRecordsResponse:
+    handler = GetRandomRecordsHandler(request)
+    handler.handle()
+    return handler.response
 
 
 @router.post(f"{WEB_SERVICES}/GetRecordLimitHandler", responses=RESPONSES_DEF)
-def get_record_limit(request):
-    raise NotImplementedError()
+def get_record_limit(request: GetRecordLimitRequest) -> GetRecordLimitResponse:
+    handler = GetRecordLimitHandler(request)
+    handler.handle()
+    return handler.response
 
 
 @router.post(f"{WEB_SERVICES}/RateRecordHandler", responses=RESPONSES_DEF)
-def rate_record(request):
-    raise NotImplementedError()
+def rate_record(request: RateRecordRequest) -> RateRecordResponse:
+    handler = RateRecordHandler(request)
+    handler.handle()
+    return handler.response
 
 
 @router.post(f"{WEB_SERVICES}/SearchForRecordsHandler", responses=RESPONSES_DEF)
@@ -177,6 +182,11 @@ def get_record_count(request: GetRecordCountRequest) -> GetRecordCountResponse:
     return handler.response
 
 
+@router.post(f"{WEB_SERVICES}/SubmissionHandler")
+def submit_game_data(request: WebRequestBase):
+    return submit(request)
+
+
 if __name__ == "__main__":
     import uvicorn
     from fastapi import FastAPI
@@ -184,8 +194,3 @@ if __name__ == "__main__":
     app = FastAPI()
     app.include_router(router)
     uvicorn.run(app, host="0.0.0.0", port=8080)
-
-
-@router.post(f"{WEB_SERVICES}/SubmissionHandler")
-def submit_game_data(request: WebRequestBase):
-    return submit(request)

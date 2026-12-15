@@ -19,5 +19,6 @@ class CmdHandlerBase(h.CmdHandlerBase):
     def __init__(self, client: h.Client, request: h.RequestBase) -> None:
         super().__init__(client, request)
         self._http_handler = cast(
-            BaseHTTPRequestHandler, self._client.connection.handler)
+            BaseHTTPRequestHandler, self._client.connection.handler
+        )
         self._exceptions_mapping = EXCEPTIONS

@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import UTC, datetime
 
 from sqlalchemy.orm import Session
 
@@ -8,6 +8,7 @@ from backends.library.database.pg_orm import (
     PStorage,
     SubProfiles,
 )
+from backends.protocols.gamespy.game_status import statsmaster
 from core.contracts.game_status.enums import PersistStorageType
 from core.contracts.game_status.exceptions import GSException
 from core.contracts.game_status.requests import NewGameRequest, UpdateGameRequest
@@ -50,17 +51,24 @@ def save_snapshot(session: Session, req: NewGameRequest | UpdateGameRequest) -> 
             connection_id=req.connection_id,
             session_key=req.session_key,
             game_name=req.game_name,
-            game_data={"stream": req.stream_id, "done": False},
+            game_data={
+                "stream": req.stream_id,
+                "done": False,
+                "challenge": req.challenge if isinstance(req, NewGameRequest) else None,
+            },
         )
         session.add(row)
     if isinstance(req, UpdateGameRequest) and not (row.game_data or {}).get("done"):
         row.game_data = {
             "stream": req.stream_id,
             "done": req.is_done,
+            "challenge": row.game_data.get("challenge"),
             "snapshot": req.game_data,
             "disk_log": req.is_local_storage,
         }
-        row.update_time = datetime.now()
+        row.update_time = datetime.now(UTC).replace(tzinfo=None)
+        if req.is_done:
+            statsmaster.process(session, row)
 
 
 def create_player_data(
@@ -84,7 +92,7 @@ def get_profile_id_by_token(token: str, session: Session) -> int:
     result = (
         session.query(SubProfiles.profile_id)
         .where(SubProfiles.auth_token == token)
-        .first()
+        .scalar()
     )
     if result is None:
         raise GSException("No records found in database")
@@ -94,15 +102,9 @@ def get_profile_id_by_token(token: str, session: Session) -> int:
 
 def get_profile_id_by_profile_id(profile_id: int, session: Session) -> int:
     assert isinstance(profile_id, int)
-    result = (
-        session.query(SubProfiles.profile_id)
-        .where(SubProfiles.profile_id == profile_id)
-        .count()
-    )
-    if result != 1:
-        raise GSException(f"There is no profile_id {profile_id} existed")
-    assert isinstance(result, int)
-    return result
+    if session.get(Profiles, profile_id) is None:
+        raise GSException("Unknown profile")
+    return profile_id
 
 
 def get_profile_id_by_cdkey(cdkey: str, nick_name: str, session: Session) -> int:
@@ -113,6 +115,6 @@ def get_profile_id_by_cdkey(cdkey: str, nick_name: str, session: Session) -> int
         .first()
     )
     if result is None:
-        raise GSException("No record found in database")
+        return 0
     pid: int = result[0]
     return pid

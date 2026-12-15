@@ -131,4 +131,19 @@ class NoSuchChannelException(IrcChannelException):
         super().__init__(message, channel_name, IRCErrorCode.NO_SUCH_CHANNEL)
 
 
+class NotRegisteredException(IRCException):
+    def __init__(self, message: str) -> None:
+        super().__init__(message, IRCErrorCode.NOT_REGISTERED)
+
+
+class ChannelOperatorRequiredException(IrcChannelException):
+    def __init__(self, message: str, channel_name: str) -> None:
+        super().__init__(message, channel_name, IRCErrorCode.CHANNEL_OPERATOR_REQUIRED)
+
+
+class UserNotInChannelException(IrcChannelException):
+    def __init__(self, message: str, channel_name: str) -> None:
+        super().__init__(message, channel_name, IRCErrorCode.USER_NOT_IN_CHANNEL)
+
+
 EXCEPTIONS = get_exceptions_dict(__name__)

@@ -5,6 +5,7 @@ from core.contracts.web_services.sake.base import ResultBase as ResultBase
 from frontends.gamespy.library.network.http_data import HttpData
 from frontends.gamespy.protocols.web_services.modules.sake.aggregates.enums import (
     CommandName,
+    SakeCode,
     SakePlatform,
 )
 from frontends.gamespy.protocols.web_services.modules.sake.aggregates.exceptions import (
@@ -20,29 +21,36 @@ class RequestBase(shared.RequestBase, lib.RequestBase):
     def gs_parse(raw_request: HttpData) -> "RequestBase":
         data = lib.RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
-        data_dict["command_name"] = CommandName(data.command_name)
+        data_dict["command_name"] = CommandName(
+            "GetRandomRecords"
+            if data.command_name == "GetRandomRecord"
+            else data.command_name
+        )
         data_dict["platform"] = SakePlatform.Windows
         data_dict["game_id"] = data.int_mapping["gameid"]
         data_dict["secret_key"] = data.str_mapping.get("secretKey")
         data_dict["table_id"] = data.str_mapping["tableid"]
-        data_dict["login_ticket"] = data.str_mapping.get("loginTicket")
-
-        if data_dict["login_ticket"] is None:
-            if data.raw_request.headers is None:
-                raise SakeException(
-                    "headers is missing in c# version gamespy",
-                    data_dict["command_name"],
-                )
-            data_dict["login_ticket"] = data.raw_request.headers["SessionToken"]
-        data = RequestBase(**data_dict)
-        return data
+        ticket = data.str_mapping.get("loginTicket")
+        tokens = [
+            value
+            for header, value in (raw_request.headers or {}).items()
+            if header.lower() == "sessiontoken"
+        ]
+        if ticket and tokens or len(tokens) > 1 or not (ticket or tokens):
+            raise SakeException(
+                SakeCode.LOGIN_TICKET_INVALID.value, data_dict["command_name"]
+            )
+        if not ticket:
+            data_dict["platform"] = SakePlatform.Unity
+        data_dict["login_ticket"] = ticket or tokens[0]
+        return RequestBase(**data_dict)
 
     @staticmethod
     def _get_record_field(request: lib.RequestBase) -> dict:
         command_name = CommandName(request.command_name)
         rf = request.dict_mapping["values"]
         if "RecordField" not in rf:
-            raise SakeException("No record field tag found", command_name)
+            raise SakeException(SakeCode.FIELD_NOT_FOUND.value, command_name)
         values = rf["RecordField"]
         if (
             isinstance(values, dict)
@@ -52,7 +60,7 @@ class RequestBase(shared.RequestBase, lib.RequestBase):
         ):
             values = [values]
         if not isinstance(values, list):
-            raise SakeException("record field value is not dict", command_name)
+            raise SakeException(SakeCode.FIELD_TYPE_INVALID.value, command_name)
         s_value = RecordConverter.to_searchable_format(values)
         return s_value
 
@@ -69,6 +77,7 @@ class ResponseBase(lib.ResponseBase):
         """
         body = str(self._content)
         headers = {
+            "Content-Type": "text/xml; charset=utf-8",
             "SessionToken": self._result.login_ticket,
             "Content-Length": len(body.encode()),
         }

@@ -10,7 +10,10 @@ from frontends.gamespy.protocols.chat.aggregates.enums import (
     CommandName,
     ModeRequestType,
 )
-from frontends.gamespy.protocols.chat.aggregates.exceptions import NoUniqueNickException
+from frontends.gamespy.protocols.chat.aggregates.exceptions import (
+    NoUniqueNickException,
+    UserNotInChannelException,
+)
 from frontends.gamespy.protocols.chat.applications.client import Client
 from frontends.gamespy.protocols.chat.contracts.requests import (
     AtmRequest,
@@ -350,7 +353,6 @@ class JoinHandler(ChannelHandlerBase):
         self._is_broadcast = True
 
     def _response_send(self) -> None:
-        self._client.info.joined_channels.append(self._result.channel_name)
         super()._response_send()
         # join request need send back to joiner
         self._client.send(self._response)
@@ -374,6 +376,14 @@ class KickHandler(ChannelHandlerBase):
     def __init__(self, client: Client, request: KickRequest):
         assert isinstance(request, KickRequest)
         super().__init__(client, request)
+
+    def _response_send(self) -> None:
+        Client.notify_kick(self._result, {self._client.server_config.server_id})
+
+    def _handle_exception(self, ex: Exception) -> None:
+        if isinstance(ex, UserNotInChannelException):
+            ex.target_nick = self._request.kickee_nick_name
+        super()._handle_exception(ex)
 
 
 class ModeHandler(ChannelHandlerBase):
@@ -419,6 +429,10 @@ class PartHandler(ChannelHandlerBase):
         assert isinstance(request, PartRequest)
         super().__init__(client, request)
         self._is_broadcast = True
+
+    def _response_send(self) -> None:
+        self._client.leave_channel(self._result.channel_name)
+        super()._response_send()
 
 
 class SetChannelKeyHandler(ChannelHandlerBase):
