@@ -1,11 +1,12 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
-import core.contracts.base as contracts
+import core.contracts.base as core
 
 
 class RequestBase(BaseModel):
-    info: contracts.ClientInfo
-    data: contracts.RequestBase
+    model_config = ConfigDict(extra="forbid")
+    info: core.ClientInfo
+    data: core.RequestBase
 
 
 class Response(BaseModel):

@@ -1,10 +1,10 @@
 from typing import final
 
+import core.contracts.base as core
 from core.configs import CONFIG
 from core.log_manager import GLOBAL_LOGGER
 from frontends.library.abstractions.client import ClientBase
 from frontends.library.abstractions.contracts import (
-    ClientInfo,
     RequestBase,
     ResponseBase,
     ResultBase,
@@ -14,6 +14,7 @@ from frontends.library.exceptions.general import (
     handle_exception,
 )
 from frontends.library.network.backend_client import backend
+from frontends.library.network.envelope import request_body
 
 
 class CmdHandlerBase:
@@ -89,7 +90,7 @@ class CmdHandlerBase:
                 self._fetch_data()
 
     def _prepare_data(self):
-        info = ClientInfo(
+        info = core.ClientInfo(
             client_ip=self._client.connection.remote_ip,
             server_id=self._client.server_config.server_id,
             client_port=self._client.connection.remote_port,
@@ -103,10 +104,7 @@ class CmdHandlerBase:
                 data["raw_request"]["body"] = ""
             elif not isinstance(self._request.raw_request, Enum):
                 data["raw_request"] = ""
-        self._temp_data = {
-            "info": info.model_dump(mode="json"),
-            "data": data,
-        }
+        self._temp_data = request_body(info, data)
 
     def _get_url(self) -> str:
         config = self._client.server_config

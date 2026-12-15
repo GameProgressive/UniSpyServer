@@ -1,14 +1,23 @@
 from typing import Generic, TypeVar
+from uuid import UUID
 
-from pydantic import UUID4, BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from core.contracts.http_data import HttpData
 
 
 class ClientInfo(BaseModel):
-    server_id: UUID4
+    model_config = ConfigDict(extra="forbid")
+    server_id: UUID
     client_ip: str
     client_port: int = Field(ge=1, le=65535)
+
+    @field_validator("client_ip")
+    @classmethod
+    def validate_address(cls, value: str) -> str:
+        from ipaddress import ip_address
+
+        return str(ip_address(value))
 
     @property
     def ip_addr(self) -> str:
