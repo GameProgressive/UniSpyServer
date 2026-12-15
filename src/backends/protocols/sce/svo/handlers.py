@@ -9,7 +9,7 @@ from xml.sax.saxutils import escape
 from sqlalchemy.orm import Session
 
 from backends.library.abstractions.handler_base import HandlerBase
-from core.contracts.gateway import Request, Response
+from core.contracts.gateway import Response
 
 from . import data as storage
 from . import templates
@@ -21,37 +21,18 @@ SVML = "text/svml;charset=UTF-8"
 XML = "text/xml"
 
 
-def _param(query: str, key: str, default: str) -> str:
-    # The client expects the original percent escapes and '+' characters.
-    return next(
-        (
-            item[len(key) + 1 :]
-            for item in query.split("&")
-            if item.startswith(key + "=")
-        ),
-        default,
-    )
-
-
 def _auth_hash(key: str) -> bytes:
     return hashlib.sha256(key.encode()).digest()
 
 
-def _login(db: Session, request: Request, lang: str, sp: bool, out: Response) -> None:
-    name = re.sub(rb"[^a-zA-Z0-9]", b"", request.body[82:114]).decode()
-    sig = _param(request.query, "sig", "")
-    if (
-        len(request.body) < 114
-        or not name
-        or not re.fullmatch(r"[A-Za-z0-9+/%=._-]{0,4096}", sig)
-    ):
+def _login(
+    db: Session, request: SVORequest, lang: str, sp: bool, out: Response
+) -> None:
+    name, sig = request.data.name, request.data.signature
+    if not name or not re.fullmatch(r"[A-Za-z0-9+/%=._-]{0,4096}", sig):
         out.status = 403
         return
-    raw = _param(request.query, "applicationID", "0")
-    app_id = int(raw) if re.fullmatch("[+-]?[0-9]{1,10}", raw) else 0
-    if not -(2**31) <= app_id < 2**31:
-        app_id = 0
-
+    app_id = request.data.application_id
     account_id = storage.insert_svo_accounts(
         db, {"app_id": app_id, "name": name}
     ).scalar_one()
@@ -110,9 +91,7 @@ class SVOHandler(HandlerBase[SVORequest]):
         if not re.fullmatch("[A-Za-z0-9.-]{1,253}", domain):
             return Response(status=503)
         base = f"http://{domain}:10060{PREFIX}/"
-        lang = _param(
-            request.query, "languageID", "1" if request.method == "GET" else "0"
-        )
+        lang = request.data.language
         if not re.fullmatch(r"[0-9]{1,10}", lang):
             out.status = 403
             return out
@@ -134,13 +113,10 @@ class SVOHandler(HandlerBase[SVORequest]):
                 _login(db, request, lang, path.startswith("/account/SP_"), out)
                 return out
             case "GET", "/account/Account_Logout.jsp":
-                for cookie in request.headers.get("cookie", "").split(";"):
-                    key, _, value = cookie.strip().partition("=")
-                    if key == "AuthKey":
-                        storage.delete_svo_sessions_handle(
-                            db, {"hash": _auth_hash(value)}
-                        )
-                        break
+                if request.data.auth_key is not None:
+                    storage.delete_svo_sessions_handle(
+                        db, {"hash": _auth_hash(request.data.auth_key)}
+                    )
                 out.body = (
                     b'<SVML> <_s name="firstpage" >\r\nfunction OnEnterPage()\r\n\r\n'
                     b'gModule:ExitAll("file:///kin/menu/startscreen.jsp")\r\nend\r\n</_s>\r\n </SVML>'

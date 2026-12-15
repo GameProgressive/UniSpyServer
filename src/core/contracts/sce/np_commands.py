@@ -24,7 +24,13 @@ ACTIONS = {
 class Command(Message):
     operation: str
     code: int | None = Field(default=None, ge=0, le=65535)
-    payload: bytes = Field(default=b"", repr=False, max_length=MAX_PAYLOAD)
+    values: list[str] = Field(default_factory=list, repr=False, max_length=5)
+    malformed: bool = False
+    communication_id: str = ""
+    target: int | None = None
+    uid: int | None = None
+    service: bytes = b""
+    cookie: bytes = Field(default=b"", repr=False, max_length=MAX_PAYLOAD)
 
 
 class Event(Message):
@@ -50,7 +56,7 @@ def identify(method: str, path: str, data: Command) -> str | None:
         return None
     if method == "UDP":
         return "BindAddress"
-    if data.payload:
+    if data.values or data.service or data.cookie or data.uid is not None:
         return None
     return {"OPEN": "Connect", "CLOSE": "Disconnect", "TICK": "KeepAlive"}.get(method)
 

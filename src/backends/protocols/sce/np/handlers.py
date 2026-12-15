@@ -18,7 +18,6 @@ from core.contracts.sce import np_commands as api
 from core.contracts.sce.np import (
     MAX_PAYLOAD,
     Result,
-    names,
     string,
     ticket,
 )
@@ -34,8 +33,8 @@ def _digest(password: str, salt: bytes) -> bytes:
     return hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 600_000)
 
 
-def _create(db: Session, payload: bytes) -> Result:
-    name, password, online, avatar, email = names(payload, 5)
+def _create(db: Session, payload: api.Command) -> Result:
+    name, password, online, avatar, email = payload.values
     email = email.strip()
     if (
         not re.fullmatch(r"[a-zA-Z0-9_-]{3,16}", name)
@@ -68,8 +67,10 @@ def _create(db: Session, payload: bytes) -> Result:
     return Result.EMAIL_TAKEN
 
 
-def _login(db: Session, request: Request, payload: bytes, response: Response) -> bytes:
-    name, password, _ = names(payload, 3, allow_last_empty=True)
+def _login(
+    db: Session, request: Request, payload: api.Command, response: Response
+) -> bytes:
+    name, password, _ = payload.values
     row = storage.select_np_accounts_login(db, {"name": name}).first()
     if row is None:
         return bytes([Result.UNKNOWN_NAME])
@@ -97,13 +98,11 @@ def _login(db: Session, request: Request, payload: bytes, response: Response) ->
     return b"\0" + account + contacts
 
 
-def _discover(db: Session, command: int, payload: bytes) -> bytes:
-    if len(payload) < (9 if command == 8 else 11):
-        raise ValueError("Missing communication ID")
-    com_id = payload[:9].partition(b"\0")[0].decode("ascii")
+def _discover(db: Session, command: int, payload: api.Command) -> bytes:
+    com_id = payload.communication_id
     if not com_id:
         return bytes([Result.INVALID_INPUT])
-    target = struct.unpack_from("<H", payload, 9)[0] if command == 9 else None
+    target = payload.target
     if target == 0:
         return bytes([Result.INVALID_INPUT])
     for entry in os.getenv("UNISPY_NP_SEED_SERVERS", "").split(","):
@@ -129,14 +128,14 @@ def _discover(db: Session, command: int, payload: bytes) -> bytes:
     return struct.pack(f"<x{prefix}{len(ids)}{integer}", len(ids), *ids)
 
 
-def _udp(db: Session, request: Request) -> Response:
-    if len(request.body) != 9 or request.body[0] != 1 or not request.client_port:
+def _udp(db: Session, request: req.Packet) -> Response:
+    if request.data.uid is None or not request.client_port:
         return Response()
     try:
         ip = IPv4Address(request.client_ip)
     except ValueError:
         return Response()
-    uid = struct.unpack_from("<q", request.body, 1)[0]
+    uid = request.data.uid
     # The legacy 9-byte probe has no authenticator. Require the TCP peer IP.
     valid = storage.update_np_sessions(
         db, {"uid": uid, "port": request.client_port, "ip": str(ip)}
@@ -176,7 +175,9 @@ class ServiceHandler(HandlerBase[req.Packet]):
                     out.close = user is None
                     return out
                 out.close = user is None
-                out.payload = self.execute(db, request, user, request.data.payload, out)
+                if request.data.malformed:
+                    raise ValueError("Malformed NP request")
+                out.payload = self.execute(db, request, user, request.data, out)
             return out
         except (ValueError, SQLAlchemyError) as exc:
             result = (
@@ -189,7 +190,12 @@ class ServiceHandler(HandlerBase[req.Packet]):
     anonymous = False
 
     def execute(
-        self, db: Session, request: req.Packet, user, payload: bytes, out: Response
+        self,
+        db: Session,
+        request: req.Packet,
+        user,
+        payload: api.Command,
+        out: Response,
     ) -> bytes:
         raise NotImplementedError
 
@@ -228,7 +234,7 @@ class BindAddressHandler(ServiceHandler):
     response: res.BindAddressResponse
 
     def run(self, db: Session, request: req.Packet) -> Response:
-        return _udp(db, request.model_copy(update={"body": request.data.payload}))
+        return _udp(db, request)
 
 
 class LogoutHandler(ServiceHandler):
@@ -247,7 +253,12 @@ class LoginHandler(ServiceHandler):
     response: res.LoginResponse
 
     def execute(
-        self, db: Session, request: req.Packet, user, payload: bytes, out: Response
+        self,
+        db: Session,
+        request: req.Packet,
+        user,
+        payload: api.Command,
+        out: Response,
     ) -> bytes:
         return _login(db, request, payload, out)
 
@@ -259,7 +270,12 @@ class CreateAccountHandler(ServiceHandler):
     response: res.CreateAccountResponse
 
     def execute(
-        self, db: Session, request: req.Packet, user, payload: bytes, out: Response
+        self,
+        db: Session,
+        request: req.Packet,
+        user,
+        payload: api.Command,
+        out: Response,
     ) -> bytes:
         return bytes([_create(db, payload)])
 
@@ -270,9 +286,14 @@ class AddFriendHandler(ServiceHandler):
     response: res.AddFriendResponse
 
     def execute(
-        self, db: Session, request: req.Packet, user, payload: bytes, out: Response
+        self,
+        db: Session,
+        request: req.Packet,
+        user,
+        payload: api.Command,
+        out: Response,
     ) -> bytes:
-        return change(db, user.user_id, user.npid, 4, names(payload, 1)[0], out)
+        return change(db, user.user_id, user.npid, 4, payload.values[0], out)
 
 
 class RemoveFriendHandler(ServiceHandler):
@@ -281,9 +302,14 @@ class RemoveFriendHandler(ServiceHandler):
     response: res.RemoveFriendResponse
 
     def execute(
-        self, db: Session, request: req.Packet, user, payload: bytes, out: Response
+        self,
+        db: Session,
+        request: req.Packet,
+        user,
+        payload: api.Command,
+        out: Response,
     ) -> bytes:
-        return change(db, user.user_id, user.npid, 5, names(payload, 1)[0], out)
+        return change(db, user.user_id, user.npid, 5, payload.values[0], out)
 
 
 class BlockUserHandler(ServiceHandler):
@@ -292,9 +318,14 @@ class BlockUserHandler(ServiceHandler):
     response: res.BlockUserResponse
 
     def execute(
-        self, db: Session, request: req.Packet, user, payload: bytes, out: Response
+        self,
+        db: Session,
+        request: req.Packet,
+        user,
+        payload: api.Command,
+        out: Response,
     ) -> bytes:
-        return change(db, user.user_id, user.npid, 6, names(payload, 1)[0], out)
+        return change(db, user.user_id, user.npid, 6, payload.values[0], out)
 
 
 class UnblockUserHandler(ServiceHandler):
@@ -303,9 +334,14 @@ class UnblockUserHandler(ServiceHandler):
     response: res.UnblockUserResponse
 
     def execute(
-        self, db: Session, request: req.Packet, user, payload: bytes, out: Response
+        self,
+        db: Session,
+        request: req.Packet,
+        user,
+        payload: api.Command,
+        out: Response,
     ) -> bytes:
-        return change(db, user.user_id, user.npid, 7, names(payload, 1)[0], out)
+        return change(db, user.user_id, user.npid, 7, payload.values[0], out)
 
 
 class ListServersHandler(ServiceHandler):
@@ -314,7 +350,12 @@ class ListServersHandler(ServiceHandler):
     response: res.ListServersResponse
 
     def execute(
-        self, db: Session, request: req.Packet, user, payload: bytes, out: Response
+        self,
+        db: Session,
+        request: req.Packet,
+        user,
+        payload: api.Command,
+        out: Response,
     ) -> bytes:
         return _discover(db, 8, payload)
 
@@ -325,7 +366,12 @@ class ListWorldsHandler(ServiceHandler):
     response: res.ListWorldsResponse
 
     def execute(
-        self, db: Session, request: req.Packet, user, payload: bytes, out: Response
+        self,
+        db: Session,
+        request: req.Packet,
+        user,
+        payload: api.Command,
+        out: Response,
     ) -> bytes:
         return _discover(db, 9, payload)
 
@@ -336,9 +382,14 @@ class GetPeerAddressHandler(ServiceHandler):
     response: res.GetPeerAddressResponse
 
     def execute(
-        self, db: Session, request: req.Packet, user, payload: bytes, out: Response
+        self,
+        db: Session,
+        request: req.Packet,
+        user,
+        payload: api.Command,
+        out: Response,
     ) -> bytes:
-        name = names(payload, 1)[0]
+        name = payload.values[0]
         if len(name.encode()) > 16:
             raise ValueError("Name too long")
         target = storage.select_np_sessions(
@@ -356,18 +407,18 @@ class GetTicketHandler(ServiceHandler):
     response: res.GetTicketResponse
 
     def execute(
-        self, db: Session, request: req.Packet, user, payload: bytes, out: Response
+        self,
+        db: Session,
+        request: req.Packet,
+        user,
+        payload: api.Command,
+        out: Response,
     ) -> bytes:
-        service, _, raw = payload.partition(b"\0")
-        if (
-            not service
-            or len(raw) < 4
-            or struct.unpack_from("<I", raw)[0] != len(raw) - 4
-        ):
-            raise ValueError("Bad service or cookie")
         serial = storage.select_command(db)
         try:
-            blob = ticket(user.user_id, user.npid, service, raw[4:], serial)
+            blob = ticket(
+                user.user_id, user.npid, payload.service, payload.cookie, serial
+            )
             if len(blob) > MAX_PAYLOAD - 5:
                 raise ValueError("Ticket too large")
         except (ValueError, struct.error):
@@ -382,7 +433,12 @@ class UnsupportedHandler(ServiceHandler):
     response: res.UnsupportedResponse
 
     def execute(
-        self, db: Session, request: req.Packet, user, payload: bytes, out: Response
+        self,
+        db: Session,
+        request: req.Packet,
+        user,
+        payload: api.Command,
+        out: Response,
     ) -> bytes:
         return bytes([Result.UNSUPPORTED])
 
@@ -393,7 +449,12 @@ class InvalidHandler(ServiceHandler):
     response: res.InvalidResponse
 
     def execute(
-        self, db: Session, request: req.Packet, user, payload: bytes, out: Response
+        self,
+        db: Session,
+        request: req.Packet,
+        user,
+        payload: api.Command,
+        out: Response,
     ) -> bytes:
         out.close = True
         return bytes([Result.INVALID])

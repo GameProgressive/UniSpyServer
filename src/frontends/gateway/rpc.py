@@ -39,6 +39,10 @@ def adapted(name: str, request: Request, send) -> Response:
         model = Result if name == "DNAS" else Response
         return model.model_validate(send(route_for(name, packet), envelope))
 
+    if name in {"SVO", "SVOExtra"}:
+        from . import svo
+
+        return svo.exchange(request, call)
     if name in EA_PACKETS:
         from . import ea_packets
 
@@ -51,7 +55,7 @@ def adapted(name: str, request: Request, send) -> Response:
 
 
 EA_PACKETS = {"CNCLadder", "CNCOnline", "CNCMangler", "BlazeRedirector"}
-ADAPTERS = EA_PACKETS | {"NWMaster", "DNAS", "TonyHawk"}
+ADAPTERS = EA_PACKETS | {"SVO", "SVOExtra", "NWMaster", "DNAS", "TonyHawk"}
 
 
 def exchange(name: str, request: Request) -> Response:
