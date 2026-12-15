@@ -128,7 +128,7 @@ class ServerFullInfoListHandler(HandlerBase):
         )
         if TYPE_CHECKING:
             self._caches = cast(list[GameServerInfo], self._caches)
-        all_keys = list(self._caches[0].data.keys())
+        all_keys = list(self._caches[0].data) if self._caches else []
         self._result = ServerFullInfoListResult(
             client_remote_ip=self._request.info.client_ip,
             game_secret_key=self._secret_key,

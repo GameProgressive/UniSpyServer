@@ -24,13 +24,14 @@ if __name__ == "__main__":
         Service as qr,
     )
     from frontends.gamespy.protocols.server_browser.applications.server_launcher import (
-        ServiceV2 as sb,
+        ServiceV1 as sb1,
+        ServiceV2 as sb2,
     )
     from frontends.gamespy.protocols.web_services.applications.server_launcher import (
         Service as web,
     )
 
-    launchers = [chat(), gs(), gtr(), nn(), pcm(), psp(), qr(), sb(), web()]
+    launchers = [chat(), gs(), gtr(), nn(), pcm(), psp(), qr(), sb1(), sb2(), web()]
 
     factory = ServicesFactory(launchers)
     helper = DebugHelper("./frontends", factory)

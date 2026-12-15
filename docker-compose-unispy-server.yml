@@ -14,7 +14,7 @@ services:
       - "8080:8080"
     command: uvicorn --host 0.0.0.0 --port 8080 backends.routers.home:app
     healthcheck:
-      test: curl --silent --show-error http://localhost:8080 >/dev/null 2>&1 || exit 1
+      test: curl --fail --silent --show-error http://127.0.0.1:8080/health >/dev/null 2>&1 || exit 1
       interval: 30s
       timeout: 3s
       retries: 3
@@ -109,7 +109,7 @@ services:
     volumes:
       - ./:/unispy-server/
     ports:
-      - "27900:27900"
+      - "27900:27900/udp"
     command: python -u src/frontends/gamespy/protocols/query_report/applications/server_launcher.py
     depends_on:
       backends:
@@ -130,7 +130,7 @@ services:
     ports:
       - "28910:28910"
       - "28900:28900"
-    command: python -u src/frontends/gamespy/protocols/query_report/applications/server_launcher.py
+    command: python -u src/frontends/gamespy/protocols/server_browser/applications/server_launcher.py
     depends_on:
       backends:
         condition: service_healthy
@@ -149,7 +149,7 @@ services:
     volumes:
       - ./:/unispy-server/
     ports:
-      - "27901:27901"
+      - "27901:27901/udp"
     command: python -u src/frontends/gamespy/protocols/natneg/applications/server_launcher.py
     depends_on:
       backends:

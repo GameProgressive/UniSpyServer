@@ -85,6 +85,11 @@ def general_exception_handler(_, exc: Exception):
     )
 
 
+@app.get("/health")
+def health() -> dict[str, str]:
+    return {"status": "ok"}
+
+
 @app.post("/")
 def home(request: Request, config: ServerConfig) -> dict:
     # todo add the server config to our database

@@ -29,6 +29,5 @@ if __name__ == "__main__":
     from frontends.gamespy.library.extentions.debug_helper import DebugHelper
     sb2 = ServiceV2()
     sb1 = ServiceV1()
-    # todo: add v1 server here
     helper = DebugHelper("./frontends/", ServicesFactory([sb1, sb2]))
     helper.start()
