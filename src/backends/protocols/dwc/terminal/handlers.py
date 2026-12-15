@@ -1,5 +1,3 @@
-from core.contracts.dwc.pokemon import Terminal
-
 """Pokémon Global Terminal. The generation is selected by the TCP listener."""
 
 import struct
@@ -9,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from backends.library.abstractions.handler_base import HandlerBase
 from core.contracts.dwc.http import Response
+from core.contracts.dwc.pokemon import Terminal
 
 from . import data as storage
 from .requests import PokemonGlobalTerminalRequest

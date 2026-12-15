@@ -1,5 +1,3 @@
-from .requests import ArcadeRequest
-
 """Read Arcade standings from Atlas player statistics or published team snapshots."""
 
 import os
@@ -14,6 +12,7 @@ from core.contracts.gateway import Response
 
 from . import data as storage
 from .common import content, number, redirect
+from .requests import ArcadeRequest
 
 
 def search_form(request: ArcadeRequest, host: str) -> Response:

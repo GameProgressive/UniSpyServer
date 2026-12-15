@@ -1,8 +1,3 @@
-from core.contracts.dwc.pokemon import sign_token
-
-from .gts.requests import PokemonGTSRequest
-from .plaza.requests import PokemonPlazaRequest
-
 """The one-time GameStats query wrapper shared by Pokémon GTS and Plaza."""
 
 import hmac
@@ -13,6 +8,10 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from core.contracts.dwc.http import Response
+from core.contracts.dwc.pokemon import sign_token
+
+from .gts.requests import PokemonGTSRequest
+from .plaza.requests import PokemonPlazaRequest
 
 _MAX_TOKENS = 16384
 

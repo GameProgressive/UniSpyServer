@@ -1,11 +1,11 @@
-from .requests import BrigadesRequest
-
 """GameSpy Brigades SOAP request fields and SDK result envelopes."""
 
 from datetime import UTC, datetime
 from xml.etree import ElementTree as ET
 
 from core.contracts.gateway import Response
+
+from .requests import BrigadesRequest
 
 NAMESPACE = "http://gamespy.net/brigades/2008/08"
 LISTS = {

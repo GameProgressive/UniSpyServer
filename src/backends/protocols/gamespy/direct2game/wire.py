@@ -1,5 +1,3 @@
-from .requests import Direct2GameRequest
-
 """Direct2Game SOAP request fields, bounded parsing and XML serialization."""
 
 import math
@@ -9,6 +7,8 @@ from typing import Any
 from xml.etree import ElementTree as ET
 
 from core.contracts.gateway import Response
+
+from .requests import Direct2GameRequest
 
 NAMESPACE = "http://gamespy.net/commerce/2009/02"
 SOAP = "http://schemas.xmlsoap.org/soap/envelope/"

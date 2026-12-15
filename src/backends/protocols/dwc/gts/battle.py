@@ -1,5 +1,3 @@
-from core.contracts.dwc.pokemon import Query
-
 """Battle Tower / Subway uploads, room positions and leader snapshots."""
 
 from sqlalchemy import text
@@ -7,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from backends.protocols.dwc.pokemon import plain
 from core.contracts.dwc.http import Response
+from core.contracts.dwc.pokemon import Query
 
 _ROOM_LIMIT = 4096
 

@@ -1,7 +1,3 @@
-from core.contracts.dwc.mail import Letter
-
-from .requests import WiiConnect24Request
-
 """WiiConnect24 mail protocol. Only local, registered Wii recipients are queued."""
 
 import hashlib
@@ -16,6 +12,9 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from core.contracts.dwc.http import Response
+from core.contracts.dwc.mail import Letter
+
+from .requests import WiiConnect24Request
 
 MAX_MAIL = 203776
 MLID = re.compile(r"w[0-9]{16}")

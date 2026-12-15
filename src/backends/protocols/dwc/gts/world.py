@@ -1,13 +1,11 @@
-from core.contracts.dwc.pokemon import Query
-
 """World Exchange state machine. Each call runs inside the DWC request transaction."""
-
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backends.protocols.dwc.pokemon import plain
 from core.contracts.dwc.http import Response
+from core.contracts.dwc.pokemon import Query
 
 from . import records
 from .records import Criteria

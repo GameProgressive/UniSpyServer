@@ -1,5 +1,3 @@
-from .requests import ArcadeRequest
-
 """Authenticated binary uploads and limited crash storage."""
 
 import io
@@ -13,6 +11,7 @@ from core.contracts.gateway import Response
 
 from . import data as storage
 from .common import Params, authenticated, content, number, plain
+from .requests import ArcadeRequest
 
 _IMAGE_LIMIT = 2 * 1024 * 1024
 _INVALID = "GSIERR: invalid request"

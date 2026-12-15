@@ -1,5 +1,3 @@
-from .requests import Crysis2Request
-
 """Crysis 2 telemetry uploads, retaining both the logical file and individual writes."""
 
 import hashlib
@@ -15,6 +13,7 @@ from sqlalchemy.orm import Session
 from core.contracts.gateway import Response
 
 from . import data as storage
+from .requests import Crysis2Request
 
 UPLOAD_PATHS = {
     "/mycrysislite_dev/telemetry/filestore.php",

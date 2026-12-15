@@ -1,12 +1,11 @@
 """C&C NAT address observation using a single fixed-width request."""
 
-from ipaddress import IPv4Address
-
 from sqlalchemy.orm import Session
 
 from backends.library.abstractions.handler_base import HandlerBase
 from core.contracts.gateway import Delivery, Response
 
+from .data import observed_peer
 from .requests import CNCManglerRequest
 from .responses import CNCManglerResponse
 
@@ -29,11 +28,8 @@ class CNCManglerHandler(HandlerBase[CNCManglerRequest]):
             or not 1 <= request.client_port <= 65535
         ):
             return Response()
-        try:
-            peer = IPv4Address(request.client_ip)
-        except ValueError:
-            return Response()
-        if peer.is_unspecified or peer.is_multicast or int(peer) == 0xFFFFFFFF:
+        peer = observed_peer(request.client_ip)
+        if peer is None:
             return Response()
         # Respond only to the observed source. The packet's embedded address is opaque.
         return Response(

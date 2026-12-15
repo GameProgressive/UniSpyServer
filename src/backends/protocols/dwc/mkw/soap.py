@@ -1,5 +1,3 @@
-from .requests import MKWRaceRequest
-
 """NintendoRacingService SOAP methods and event-scoped PostgreSQL rankings."""
 
 import base64
@@ -14,6 +12,7 @@ from sqlalchemy.orm import Session
 from core.contracts.dwc.http import Response
 
 from .formats import validate_mii
+from .requests import MKWRaceRequest
 
 RANKINGS = {"GetTopTenRankings", "GetTenAboveRankings", "GetFriendRankings"}
 ACTIONS = RANKINGS | {
