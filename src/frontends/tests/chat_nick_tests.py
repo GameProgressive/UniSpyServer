@@ -15,10 +15,15 @@ from core.contracts.chat.exceptions import (
     NickNameInUseException,
     NoUniqueNickException,
 )
+from core.contracts.chat.results import NickResult
 from frontends.gamespy.library.abstractions.contracts import ClientInfo
 from frontends.gamespy.protocols.chat.aggregates.enums import CommandName
 from frontends.gamespy.protocols.chat.applications.client import Client
 from frontends.gamespy.protocols.chat.applications.client import ClientInfo as ChatInfo
+from frontends.gamespy.protocols.chat.applications.handlers import (
+    NickHandler,
+    UserHandler,
+)
 from frontends.gamespy.protocols.chat.applications.switcher import Switcher
 from frontends.gamespy.protocols.chat.contracts import requests as chat
 from frontends.gamespy.protocols.chat.contracts import responses as irc
@@ -84,6 +89,7 @@ class ChatNickTests(TestCase):
         user = switcher._create_cmd_handlers(
             CommandName.USER, "USER  127.0.0.1 127.0.0.1 :Test"
         )
+        assert isinstance(user, UserHandler)
         self.assertEqual(user._request.user_name, "profile3")
         request = requests.NickRequest(
             info=self.info, data=chat.NickRequest.gs_parse(f"NICK {nick}")
@@ -92,6 +98,7 @@ class ChatNickTests(TestCase):
         h._user, h._session = login._user, self.session
         h._data_operate()
         h._result_construct()
+        assert isinstance(h._result, NickResult)
         response = irc.NickResponse(h._result)
         response.build()
         self.assertEqual(
@@ -99,6 +106,7 @@ class ChatNickTests(TestCase):
             f":unispy.net 001 {expected} :Welcome to UniSpy!\r\n",
         )
         frontend = switcher._create_cmd_handlers(CommandName.NICK, f"NICK {nick}")
+        assert isinstance(frontend, NickHandler)
         frontend._result = h._result
         with patch(
             "frontends.gamespy.library.abstractions.handler.CmdHandlerBase._data_operate"
@@ -119,6 +127,7 @@ class ChatNickTests(TestCase):
             CommandName.NICK, "NICK *"
         )
         with self.assertRaises(NoUniqueNickException):
+            assert isinstance(handler, NickHandler)
             handler._request_check()
 
     def test_duplicate_login(self):
