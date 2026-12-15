@@ -154,14 +154,20 @@ class BlockListRetriveRequest(shared.BlockListRetriveRequest, BuddyRequestBase):
 class BuddyMessageFriendAddRequest(
     shared.BuddyMessageFriendAddRequest, BuddyRequestBase
 ):
+    __doc__ = shared.BuddyMessageFriendAddRequest.__doc__
+
     pass
 
 
 class BuddyMessageRequest(shared.BuddyMessageRequest, BuddyRequestBase):
+    __doc__ = shared.BuddyMessageRequest.__doc__
+
     pass
 
 
 class AuthAddBuddyRequest(shared.AuthAddBuddyRequest, RequestBase):
+    __doc__ = shared.AuthAddBuddyRequest.__doc__
+
     @staticmethod
     def gs_parse(raw_request: str) -> "AuthAddBuddyRequest":
         data = RequestBase.gs_parse(raw_request)

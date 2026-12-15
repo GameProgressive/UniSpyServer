@@ -96,6 +96,8 @@ class NewGameRequest(shared.NewGameRequest, RequestBase):
 
 
 class SetPlayerDataRequest(shared.SetPlayerDataRequest, RequestBase):
+    __doc__ = shared.SetPlayerDataRequest.__doc__
+
     @staticmethod
     def gs_parse(raw_request: str) -> "SetPlayerDataRequest":
         data = RequestBase.gs_parse(raw_request)

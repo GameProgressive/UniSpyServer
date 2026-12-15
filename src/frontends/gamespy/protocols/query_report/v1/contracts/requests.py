@@ -9,6 +9,8 @@ from frontends.gamespy.protocols.query_report.v1.aggregates.enums import (
 
 
 class HeartbeatPreRequest(shared.HeartbeatPreRequest, RequestBase):
+    __doc__ = shared.HeartbeatPreRequest.__doc__
+
     @staticmethod
     def gs_parse(raw_request: str) -> RequestBase:
         data = RequestBase.gs_parse(raw_request)
@@ -21,6 +23,8 @@ class HeartbeatPreRequest(shared.HeartbeatPreRequest, RequestBase):
 
 
 class LegacyHeartbeatRequest(shared.LegacyHeartbeatRequest, RequestBase):
+    __doc__ = shared.LegacyHeartbeatRequest.__doc__
+
     @staticmethod
     def gs_parse(raw_request: str) -> RequestBase:
         data = RequestBase.gs_parse(raw_request)

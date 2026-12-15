@@ -43,6 +43,8 @@ class ConnectAckRequest(shared.ConnectAckRequest, RequestBase):
 
 
 class ConnectRequest(shared.ConnectRequest, CommonRequestBase):
+    __doc__ = shared.ConnectRequest.__doc__
+
     @staticmethod
     def gs_parse(raw_request: bytes) -> "ConnectRequest":
         data = CommonRequestBase.gs_parse(raw_request)

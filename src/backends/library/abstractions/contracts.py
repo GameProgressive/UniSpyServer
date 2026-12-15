@@ -1,24 +1,11 @@
 from pydantic import BaseModel
-import core.contracts.base as fnt
+
+import core.contracts.base as contracts
 
 
 class RequestBase(BaseModel):
-    info: fnt.ClientInfo
-    data: fnt.RequestBase
-
-
-# class RequestBase(BaseModel):
-#     """
-#     The ultimate request base class of all gamespy requests
-#     """
-
-#     server_id: UUID4
-#     raw_request: str
-#     """
-#     if the raw_request is bytes, we decode it to decode("ascii","backslashreplace") str
-#     """
-#     client_ip: str
-#     client_port: int
+    info: contracts.ClientInfo
+    data: contracts.RequestBase
 
 
 class Response(BaseModel):
@@ -47,4 +34,3 @@ RESPONSES_DEF: dict = {
     450: {"model": ErrorResponse},
 }
 """Dict type is using to compatible with language checking"""
-

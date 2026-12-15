@@ -14,9 +14,6 @@ from cryptography.hazmat.primitives.asymmetric.rsa import (
 import core.contracts.web_services.auth.base as shared
 import frontends.gamespy.protocols.web_services.abstractions.contracts as lib
 from core.contracts.web_services.auth.base import NAMESPACE as NAMESPACE
-from core.contracts.web_services.auth.base import PEER_KEY_EXPONENT as PEER_KEY_EXPONENT
-from core.contracts.web_services.auth.base import SERVER_DATA as SERVER_DATA
-from core.contracts.web_services.auth.base import SIGNATURE_PREFIX as SIGNATURE_PREFIX
 from core.contracts.web_services.auth.base import LoginResultBase as LoginResultBase
 from core.contracts.web_services.auth.base import ResultBase as ResultBase
 from frontends.gamespy.library.network.http_data import HttpData
@@ -27,13 +24,9 @@ from frontends.gamespy.protocols.web_services.modules.auth.aggregates.enums impo
     AuthCode,
 )
 
-"""
-server data can be arbitrary hex string
-"""
-
-"""
-using to append the length of signature
-"""
+PEER_KEY_EXPONENT = "010001"
+SERVER_DATA = "95980bf5011ce73f2866b995a272420c36f1e8b4ac946f0b5bfe87c9fef0811036da00cfa85e77e00af11c924d425ec06b1dd052feab1250376155272904cbf9da831b0ce3d52964424c0a426b869e2c0ad11ffa3e70496e27ea250adb707a96b3496bff190eafc0b6b9c99db75b02c2a822bb1b5b3d954e7b2c0f9b1487e3e1"
+SIGNATURE_PREFIX = "0001FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF003020300C06082A864886F70D020505000410"
 
 
 def _key_bytes() -> bytes:

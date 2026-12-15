@@ -264,6 +264,8 @@ class GetKeyRequest(shared.GetKeyRequest, RequestBase):
 
 
 class GetChannelKeyRequest(shared.GetChannelKeyRequest, ChannelRequestBase):
+    __doc__ = shared.GetChannelKeyRequest.__doc__
+
     @staticmethod
     def gs_parse(raw_request: str) -> "GetChannelKeyRequest":
         data = ChannelRequestBase.gs_parse(raw_request)
@@ -275,6 +277,8 @@ class GetChannelKeyRequest(shared.GetChannelKeyRequest, ChannelRequestBase):
 
 
 class GetCKeyRequest(shared.GetCKeyRequest, ChannelRequestBase):
+    __doc__ = shared.GetCKeyRequest.__doc__
+
     @staticmethod
     def gs_parse(raw_request: str) -> "GetCKeyRequest":
         data = ChannelRequestBase.gs_parse(raw_request)
@@ -384,6 +388,8 @@ class PartRequest(shared.PartRequest, ChannelRequestBase):
 
 
 class SetChannelKeyRequest(shared.SetChannelKeyRequest, ChannelRequestBase):
+    __doc__ = shared.SetChannelKeyRequest.__doc__
+
     @staticmethod
     def gs_parse(raw_request: str) -> "SetChannelKeyRequest":
         data = ChannelRequestBase.gs_parse(raw_request)
@@ -404,6 +410,8 @@ class SetChannelKeyRequest(shared.SetChannelKeyRequest, ChannelRequestBase):
 
 
 class SetCKeyRequest(shared.SetCKeyRequest, ChannelRequestBase):
+    __doc__ = shared.SetCKeyRequest.__doc__
+
     @staticmethod
     def gs_parse(raw_request: str) -> "SetCKeyRequest":
         data = ChannelRequestBase.gs_parse(raw_request)
