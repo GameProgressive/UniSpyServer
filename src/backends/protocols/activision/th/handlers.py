@@ -8,10 +8,10 @@ from dataclasses import asdict
 from sqlalchemy.orm import Session
 
 from backends.library.abstractions.handler_base import HandlerBase
+from core.contracts import tonyhawk as wire
 from core.contracts.gateway import Request, Response
 
 from . import data as storage
-from . import wire
 from .requests import TonyHawkRequest
 from .responses import TonyHawkResponse
 
@@ -29,7 +29,7 @@ def _response(body: bytes, *, plain: bool) -> Response:
     )
 
 
-def _upload(db: Session, request: Request) -> Response:
+def _upload(db: Session, request: TonyHawkRequest) -> Response:
     if len(request.body) > wire.MAX_REQUEST:
         return Response(status=413)
     # A row lock serializes quota checks across backend workers and against
@@ -42,12 +42,9 @@ def _upload(db: Session, request: Request) -> Response:
         db, {"ip": request.client_ip, "limit": limits.uploads_per_minute}
     ):
         return Response(status=429)
-    try:
-        fields, filename, body = wire.multipart(
-            request.headers.get("content-type", ""), request.body
-        )
-        item = wire.Upload.parse(fields, filename, body)
-    except ValueError:
+    body = request.body
+    item = request.data.upload
+    if item is None:
         return Response(status=400)
     vaults = dict(storage.select_th_vaults(db).all())
     if not vaults:
@@ -150,5 +147,8 @@ class TonyHawkHandler(HandlerBase[TonyHawkRequest]):
             return Response(status=400)
         asset = storage.select_th_assets(db, {"host": host, "path": path})
         if asset is not None:
-            return _response(bytes(asset), plain=path.endswith(".txt"))
+            reply = _response(bytes(asset.body), plain=path.endswith(".txt"))
+            if asset.thug2_plain:
+                reply.headers["X-UniSpy-Thug2"] = "1"
+            return reply
         return _vault(db, request, path) if host == wire.HOST else Response(status=404)

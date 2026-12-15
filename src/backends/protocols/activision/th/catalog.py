@@ -7,8 +7,9 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
+from core.contracts import tonyhawk as wire
+
 from . import data as storage
-from . import wire
 
 
 class Entry(BaseModel):
@@ -89,7 +90,7 @@ def _assets(base: Path, catalog: Catalog) -> dict[tuple[str, str], bytes]:
         add(
             motd.host,
             motd.path,
-            wire.motd(motd.format, motd.message, motd.server_ip, tail),
+            wire.motd_content(motd.format, motd.message, motd.server_ip, tail),
         )
     for asset in catalog.assets:
         add(asset.host, asset.path, _read(base, asset.file, wire.MAX_LIST))
@@ -122,6 +123,11 @@ def publish_catalog(db: Session, path: Path) -> None:
     base = path.resolve().parent
     catalog = Catalog.model_validate_json(_read(base, path.name, 256 * 1024))
     assets = _assets(base, catalog)
+    binary = {
+        (wire.normalize_host(m.host), wire.normalize_path(m.path))
+        for m in catalog.motds
+        if m.format == "thug2"
+    }
     with db.begin_nested():
         storage.update_th_publication_settings(
             db, catalog.model_dump(exclude={"motds", "assets", "vaults"})
@@ -134,7 +140,12 @@ def publish_catalog(db: Session, path: Path) -> None:
             storage.insert_th_assets(
                 db,
                 [
-                    {"host": host, "path": path, "body": data}
+                    {
+                        "host": host,
+                        "path": path,
+                        "body": data,
+                        "plain": (host, path) in binary,
+                    }
                     for (host, path), data in assets.items()
                 ],
             )

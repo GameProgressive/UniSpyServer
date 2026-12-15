@@ -11,6 +11,7 @@ CREATE TABLE activision.th_vaults (
 );
 
 CREATE TABLE activision.th_assets (
+    thug2_plain BOOLEAN NOT NULL DEFAULT FALSE,
     host TEXT NOT NULL CHECK (host IN ('www.thugonline.com', 'www.thug2online.com')),
     path TEXT NOT NULL CHECK (path LIKE '/%' AND octet_length(path) <= 256
         AND path <> '/cgi-bin/upload2.pl'),

@@ -28,7 +28,7 @@ def _send(path: str, envelope: dict) -> dict:
 def adapted(name: str, request: Request, send) -> Response:
     from core.contracts.sce.dnas import Result
 
-    from . import dnas, nwmaster
+    from . import dnas, nwmaster, tonyhawk
 
     def call(packet, data):
         envelope = packet.model_dump(mode="json")
@@ -36,12 +36,14 @@ def adapted(name: str, request: Request, send) -> Response:
         model = Result if name == "DNAS" else Response
         return model.model_validate(send(route_for(name, packet), envelope))
 
+    if name == "TonyHawk":
+        return tonyhawk.exchange(request, call)
     if name == "DNAS":
         return dnas.exchange(request, call)
     return nwmaster.exchange(request, call)
 
 
-ADAPTERS = {"NWMaster", "DNAS"}
+ADAPTERS = {"NWMaster", "DNAS", "TonyHawk"}
 
 
 def exchange(name: str, request: Request) -> Response:

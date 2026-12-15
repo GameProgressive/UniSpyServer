@@ -12,10 +12,11 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
-from backends.protocols.activision.th import catalog, wire
+from backends.protocols.activision.th import catalog
 from backends.protocols.activision.th.handlers import TonyHawkHandler
 from backends.protocols.activision.th.requests import TonyHawkRequest
 from core.contracts.gateway import Request
+from frontends.gateway import tonyhawk as wire
 from frontends.tests.protocol_helpers import in_session
 
 handle = in_session(TonyHawkHandler, TonyHawkRequest)

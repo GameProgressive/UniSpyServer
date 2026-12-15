@@ -88,12 +88,12 @@ def select_th_reviewers(db: Session, params):
 
 
 def select_th_assets(db: Session, params):
-    return db.scalar(
+    return db.execute(
         text("""
-        SELECT body FROM activision.th_assets WHERE host=:host AND path=:path
+        SELECT body,thug2_plain FROM activision.th_assets WHERE host=:host AND path=:path
     """),
         params,
-    )
+    ).one_or_none()
 
 
 def update_th_publication_settings(db: Session, params):
@@ -128,7 +128,7 @@ def insert_th_vaults(db: Session, params):
 def insert_th_assets(db: Session, params):
     return db.execute(
         text("""
-                INSERT INTO activision.th_assets(host,path,body) VALUES (:host,:path,:body)
+                INSERT INTO activision.th_assets(host,path,body,thug2_plain) VALUES (:host,:path,:body,:plain)
             """),
         params,
     )
