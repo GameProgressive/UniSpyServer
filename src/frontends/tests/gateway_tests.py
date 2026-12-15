@@ -161,3 +161,52 @@ class GatewayTests(unittest.TestCase):
             )
             self.assertEqual(b.recv(10), b"ok")
             self.assertEqual(b.recv(10), b"")
+
+
+class OperationRoutes(unittest.TestCase):
+    def test_operation_routing(self):
+        from core.contracts.dwc.form import encode_dwc_form
+        from core.contracts.dwc.http import Request as ConsoleRequest
+        from core.contracts.ea.frames import encode
+        from core.contracts.routes import route_for
+
+        paths = app.openapi()["paths"]
+        for listener, packet, path in (
+            (
+                "NAS",
+                ConsoleRequest(
+                    method="POST", path="/ac", body=encode_dwc_form({"action": "login"})
+                ),
+                "/DWC/NAS/LoginHandler",
+            ),
+            (
+                "FESL",
+                Request(method="TCP", body=encode("acct", 1, {"TXN": "Login"})),
+                "/EA/FESL/LoginHandler",
+            ),
+            (
+                "Theater",
+                Request(method="TCP", body=encode("CGAM", 1, {})),
+                "/EA/Theater/CreateGameHandler",
+            ),
+        ):
+            self.assertEqual(route_for(listener, packet), path)
+            self.assertIn("post", paths[path])
+        self.assertFalse(
+            any(p.startswith(("/internal/protocols/", "/internal/dwc/")) for p in paths)
+        )
+
+    def test_wrong_operation_rejected(self):
+        from core.contracts.ea.frames import encode
+
+        packet = Request(method="TCP", body=encode("acct", 1, {"TXN": "Login"}))
+        with patch.dict(os.environ, UNISPY_GATEWAY_RPC_TOKEN=TOKEN):
+            client = TestClient(app)
+            self.addCleanup(client.close)
+            for path in ["/EA/FESL/HelloHandler", ROUTES["FESL"]]:
+                reply = client.post(
+                    path,
+                    json=packet.model_dump(mode="json"),
+                    headers={"Authorization": "Bearer " + TOKEN},
+                )
+                self.assertEqual(reply.status_code, 400)

@@ -1,4 +1,5 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
+from fastapi import Request as HTTPRequest
 
 from backends.library.abstractions.contracts import RESPONSES_DEF
 from backends.library.abstractions.rpc import protected_route
@@ -7,6 +8,7 @@ from backends.protocols.dwc.nas.requests import NASRequest
 from backends.protocols.dwc.nas.responses import NASResponse
 from backends.urls import DWC_NAS
 from core.contracts.dwc.services import ServiceName, body_limit, rpc_token
+from core.contracts.routes import NAS_ACTIONS, route_for
 
 router = APIRouter(
     tags=["DWC NAS"],
@@ -15,7 +17,19 @@ router = APIRouter(
 
 
 @router.post(f"{DWC_NAS}/PacketHandler", responses=RESPONSES_DEF)
-def process(request: NASRequest) -> NASResponse:
+def process(http: HTTPRequest, request: NASRequest) -> NASResponse:
+    if http.scope["route"].path != route_for("NAS", request):
+        raise HTTPException(400, "Packet does not match operation")
     handler = NASHandler(request)
     handler.handle()
     return handler.response
+
+
+for action in sorted(set(NAS_ACTIONS.values()) | {"FilterWords"}):
+    router.add_api_route(
+        f"{DWC_NAS}/{action}Handler",
+        process,
+        methods=["POST"],
+        name=action + "Handler",
+        responses=RESPONSES_DEF,
+    )

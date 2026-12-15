@@ -9,7 +9,7 @@ from time import monotonic
 from core.configs import CONFIG
 from core.contracts.dwc.http import MAX_REPLY, Request, Response
 from core.contracts.dwc.services import GENERATIONS, ServiceName, body_limit, target
-from core.contracts.routes import ROUTES
+from core.contracts.routes import route_for
 from core.exceptions.general import UniSpyException
 from frontends.library.network.backend_client import backend
 from frontends.library.network.http_handler import HttpClient, HttpHandler
@@ -22,7 +22,7 @@ def exchange(service: ServiceName, request: Request) -> Response:
     """The caller token authenticates the frontend, independently of console auth."""
     try:
         with backend.post(
-            f"{CONFIG.backend.http_url}{ROUTES[target(service, request.path)]}",
+            f"{CONFIG.backend.http_url}{route_for(target(service, request.path), request)}",
             data=request.model_dump_json().encode(),
             headers={
                 "Content-Type": "application/json",

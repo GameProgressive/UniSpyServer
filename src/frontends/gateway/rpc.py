@@ -3,14 +3,14 @@
 from core.configs import CONFIG
 from core.contracts.gateway import MAX_BYTES, Request, Response
 from core.contracts.listeners import rpc_token
-from core.contracts.routes import ROUTES
+from core.contracts.routes import route_for
 from core.exceptions.general import UniSpyException
 from frontends.library.network.backend_client import backend
 
 
 def exchange(name: str, request: Request) -> Response:
     try:
-        path = ROUTES[name]
+        path = route_for(name, request)
         envelope = request.model_dump(mode="json")
         envelope["listener"] = name
         with backend.post(

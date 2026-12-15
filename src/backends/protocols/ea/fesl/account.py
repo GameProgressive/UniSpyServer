@@ -5,13 +5,14 @@ import secrets
 import string
 import time
 
-from sqlalchemy import RowMapping, text
+from sqlalchemy import RowMapping
 from sqlalchemy.orm import Session
 
 from backends.services.partner_auth import service, wire
 from core.contracts.ea.frames import Frame
 
 from . import credentials
+from . import data as storage
 
 Fields = dict[str, object]
 _FAILED: Fields = {
@@ -38,19 +39,7 @@ def _login(db: Session, connection_id: str, frame: Frame) -> Fields:
     if not pair:
         return _FAILED
     login, password = pair
-    accounts = (
-        db.execute(
-            text("""
-        SELECT a.*, (SELECT profile_id FROM ea.fesl_personas WHERE user_id=a.user_id
-                     ORDER BY profile_id LIMIT 1) AS profile_id
-        FROM ea.fesl_accounts a WHERE enabled AND
-        (lower(login)=lower(:login) OR lower(email)=lower(:login)) LIMIT 2
-    """),
-            {"login": login},
-        )
-        .mappings()
-        .all()
-    )
+    accounts = storage.select_fesl_personas(db, {"login": login}).mappings().all()
     if len(accounts) != 1 or not credentials.verify(
         password, accounts[0]["password_verifier"]
     ):
@@ -60,10 +49,8 @@ def _login(db: Session, connection_id: str, frame: Frame) -> Fields:
     lkey = "".join(
         secrets.choice(string.ascii_letters + string.digits) for _ in range(24)
     )
-    db.execute(
-        text("""
-        UPDATE ea.fesl_sessions SET user_id=:uid,profile_id=:pid,lkey=:lkey WHERE connection_id=:cid
-    """),
+    storage.update_fesl_sessions_login(
+        db,
         {"uid": uid, "pid": account["profile_id"], "lkey": lkey, "cid": connection_id},
     )
     fields: Fields = {
@@ -77,16 +64,7 @@ def _login(db: Session, connection_id: str, frame: Frame) -> Fields:
         encrypted = credentials.encrypt(login, password)
         if encrypted:
             fields["encryptedLoginInfo"] = encrypted
-    features = (
-        db.execute(
-            text("""
-        SELECT * FROM ea.fesl_game_features WHERE user_id=:uid ORDER BY game_feature_id
-    """),
-            {"uid": uid},
-        )
-        .mappings()
-        .all()
-    )
+    features = storage.select_fesl_game_features(db, {"uid": uid}).mappings().all()
     fields["entitledGameFeatureWrappers.[]"] = len(features)
     for i, feature in enumerate(features):
         prefix = f"entitledGameFeatureWrappers.{i}."
@@ -122,22 +100,10 @@ def _preauth(db: Session, account: RowMapping) -> Fields:
     )
     now = int(time.time())
     # Serialize capacity checks across workers and only reap our own expired grants.
-    db.execute(text("SELECT pg_advisory_xact_lock(646513982104)"))
-    db.execute(
-        text("""
-        DELETE FROM common.partner_tokens WHERE token_hash IN
-        (SELECT token_hash FROM ea.fesl_grants WHERE expires_at<=:now ORDER BY expires_at LIMIT 128)
-        AND expires_at<=:now
-    """),
-        {"now": now},
-    )
-    total, by_profile = db.execute(
-        text("""
-        SELECT count(*),count(*) FILTER (WHERE g.user_id=:uid AND g.profile_id=:pid)
-        FROM ea.fesl_grants g JOIN common.partner_tokens t USING (token_hash)
-        WHERE t.expires_at>:now AND NOT t.revoked
-    """),
-        {"now": now, "uid": uid, "pid": pid},
+    storage.select_preauth(db)
+    storage.delete_partner_tokens(db, {"now": now})
+    total, by_profile = storage.select_fesl_grants(
+        db, {"now": now, "uid": uid, "pid": pid}
     ).one()
     if total >= 16384 or by_profile >= 16:
         return _FAILED
@@ -155,12 +121,8 @@ def _preauth(db: Session, account: RowMapping) -> Fields:
         )
     except ValueError:
         return _FAILED
-    db.execute(
-        text("""
-        INSERT INTO ea.fesl_grants (token_hash,user_id,profile_id,expires_at)
-        SELECT token_hash,:uid,:pid,expires_at FROM common.partner_tokens WHERE token_hash=:digest
-    """),
-        {"digest": wire.opaque_token_hash(ticket), "uid": uid, "pid": pid},
+    storage.insert_fesl_grants(
+        db, {"digest": wire.opaque_token_hash(ticket), "uid": uid, "pid": pid}
     )
     return {"challenge": challenge, "ticket": ticket}
 
@@ -178,12 +140,7 @@ def _entitlements(db: Session, uid: int, frame: Frame) -> Fields:
         for key, col in filters.items()
         if frame.get(key).strip()
     }
-    rows = db.execute(
-        text("""
-        SELECT * FROM ea.fesl_entitlements WHERE user_id=:uid ORDER BY entitlement_id
-    """),
-        {"uid": uid},
-    ).mappings()
+    rows = storage.select_fesl_entitlements(db, {"uid": uid}).mappings()
     matches = [
         row
         for row in rows
@@ -218,15 +175,7 @@ def reply(db: Session, connection_id: str, frame: Frame) -> Fields | None:
     if txn not in _AUTHENTICATED:
         return None
     account = (
-        db.execute(
-            text("""
-        SELECT a.*,s.profile_id,s.lkey,p.name AS persona FROM ea.fesl_sessions s
-        JOIN ea.fesl_accounts a USING (user_id)
-        LEFT JOIN ea.fesl_personas p USING (user_id,profile_id)
-        WHERE connection_id=:cid AND a.enabled
-    """),
-            {"cid": connection_id},
-        )
+        storage.select_fesl_sessions_reply(db, {"cid": connection_id})
         .mappings()
         .first()
     )
@@ -237,31 +186,18 @@ def reply(db: Session, connection_id: str, frame: Frame) -> Fields | None:
         return _preauth(db, account)
     if txn in {"NuGetPersonas", "GetSubAccounts"}:
         key = "personas" if txn == "NuGetPersonas" else "subAccounts"
-        names = db.scalars(
-            text(
-                "SELECT name FROM ea.fesl_personas WHERE user_id=:uid ORDER BY profile_id"
-            ),
-            {"uid": uid},
-        ).all()
+        names = storage.select_fesl_personas_2(db, {"uid": uid}).all()
         return {
             key + ".[]": len(names),
             **{f"{key}.{i}": f'"{name}"' for i, name in enumerate(names)},
         }
     if txn in {"NuLoginPersona", "LoginSubAccount"}:
-        pid = db.scalar(
-            text("""
-            SELECT profile_id FROM ea.fesl_personas WHERE user_id=:uid AND lower(name)=lower(:name)
-        """),
-            {"uid": uid, "name": frame.get("name", frame.get("subAccount"))},
+        pid = storage.select_fesl_personas_reply(
+            db, {"uid": uid, "name": frame.get("name", frame.get("subAccount"))}
         )
         if pid is None:
             return _FAILED
-        db.execute(
-            text(
-                "UPDATE ea.fesl_sessions SET profile_id=:pid WHERE connection_id=:cid"
-            ),
-            {"cid": connection_id, "pid": pid},
-        )
+        storage.update_fesl_sessions_reply(db, {"cid": connection_id, "pid": pid})
         return {"lkey": account["lkey"], "profileId": pid, "userId": uid}
     if txn == "GetAccount":
         return {

@@ -1,3 +1,10 @@
+"""Static private RPC paths shared by protocol adapters and FastAPI."""
+
+from .dwc.form import decode_dwc_form
+from .dwc.http import Request as ConsoleRequest
+from .ea.frames import decode
+from .gateway import Request
+
 ROUTES: dict[str, str] = {}
 
 DWC_NAS = "/DWC/NAS"
@@ -140,10 +147,73 @@ ACTIVISION_TH = "/Activision/TonyHawk"
 
 ROUTES.update(dict.fromkeys(["TonyHawk"], ACTIVISION_TH + "/HttpHandler"))
 
-TEAM17_CONTENT = "/Team17/Team17"
+TEAM17_CONTENT = "/Team17/Content"
 
 ROUTES.update(dict.fromkeys(["Team17"], TEAM17_CONTENT + "/HttpHandler"))
 
 PUBLIC_API_SERVICE = "/PublicAPI/Catalog"
 
 ROUTES.update(dict.fromkeys(["PublicAPI"], PUBLIC_API_SERVICE + "/HttpHandler"))
+
+NAS_ACTIONS = {
+    "acctcreate": "CreateAccount",
+    "login": "Login",
+    "svcloc": "LocateService",
+}
+FESL_ACTIONS = {
+    ("fsys", "Hello"): "Hello",
+    ("fsys", "Goodbye"): "Goodbye",
+    ("fsys", "GetPingSites"): "GetPingSites",
+    ("acct", "GetTelemetryToken"): "GetTelemetryToken",
+    ("acct", "Login"): "Login",
+    ("acct", "NuLogin"): "Login",
+    ("acct", "GameSpyPreAuth"): "GameSpyPreAuth",
+    ("acct", "GetSubAccounts"): "GetPersonas",
+    ("acct", "NuGetPersonas"): "GetPersonas",
+    ("acct", "LoginSubAccount"): "LoginPersona",
+    ("acct", "NuLoginPersona"): "LoginPersona",
+    ("acct", "GetAccount"): "GetAccount",
+    ("acct", "NuEntitleGame"): "EntitleGame",
+    ("acct", "NuEntitleUser"): "EntitleUser",
+}
+THEATER_ACTIONS = {
+    "CGAM": "CreateGame",
+    "GDAT": "GetGameData",
+    "UGAM": "UpdateGame",
+    "EGAM": "EnterGame",
+    "UPLA": "UpdatePlayer",
+    "PENT": "PlayerEnter",
+    "PLVT": "PlayerLeave",
+    "ECHO": "Echo",
+    "PING": "Ping",
+    "CONN": "Connect",
+    "USER": "User",
+}
+
+
+def route_for(listener: str, packet: Request | ConsoleRequest) -> str:
+    """Select only allowlisted paths. Preserve protocol errors for unknown packets."""
+    default = ROUTES[listener]
+    action = None
+    try:
+        if listener == "NAS" and packet.method == "POST" and len(packet.body) <= 16384:
+            if packet.path == "/pr":
+                action = "FilterWords"
+            elif packet.path == "/ac":
+                fields = decode_dwc_form(packet.body)
+                action = NAS_ACTIONS.get(fields.get("action", "").strip().lower())
+        elif listener in ("FESL", "FESLServer") and packet.method == "TCP":
+            frame = decode(packet.body)
+            action = FESL_ACTIONS.get((frame.kind, frame.get("TXN")))
+        elif listener in (
+            "Theater",
+            "TheaterServer",
+            "TheaterUDP",
+            "TheaterServerUDP",
+        ) and packet.method in {"UDP", "TCP"}:
+            action = THEATER_ACTIONS.get(decode(packet.body).kind)
+    except ValueError:
+        return default
+    if action is None:
+        return default
+    return default.rsplit("/", 1)[0] + "/" + action + "Handler"
