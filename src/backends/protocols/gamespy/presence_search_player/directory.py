@@ -1,3 +1,4 @@
+from core.contracts.presence_connection_manager.enums import GPStatusCode
 from backends.library.abstractions.contracts import DataResponse, RequestBase
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.library.database.pg_orm import Profiles, SubProfiles, Friendlist, Users
@@ -32,7 +33,7 @@ class PMatchHandler(HandlerBase):
             .filter(
                 SubProfiles.namespaceid == req.namespace_id,
                 Profiles.id != actor,
-                Profiles.status != 0,
+                Profiles.status != GPStatusCode.OFFLINE,
                 Users.banned.is_(False),
                 Users.deleted.is_(False),
             )

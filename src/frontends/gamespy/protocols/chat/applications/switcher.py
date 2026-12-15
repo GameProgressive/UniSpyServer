@@ -89,8 +89,10 @@ class Switcher(SwitcherBase):
             self._requests.append((CommandName(name), raw_request))
 
     def _create_cmd_handlers(
-        self, name: CommandName, raw_request: str
+        self, name: object, raw_request: object
     ) -> CmdHandlerBase | None:
+        if not isinstance(name, CommandName) or not isinstance(raw_request, str):
+            return None
         match name:
             # region General
             case CommandName.CRYPT:

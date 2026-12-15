@@ -339,8 +339,8 @@ class InviteHandler(HandlerBase):
         nick = self._request.data.nick_name
         if data.get_user_cache_by_nick_name(nick, self._session) is None:
             raise NoSuchNickException("Invite target is offline")
-        if nick not in chann.invited_nicks:
-            chann.invited_nicks = [*chann.invited_nicks, nick]
+        if nick not in (chann.invited_nicks or []):
+            chann.invited_nicks = [*(chann.invited_nicks or []), nick]
 
 
 class ListHandler(HandlerBase):

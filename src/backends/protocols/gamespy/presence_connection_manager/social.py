@@ -86,7 +86,6 @@ class SocialHandler(HandlerBase):
                     not nick
                     or db.query(Profiles)
                     .filter(
-                        Profiles.userid == p.userid,
                         Profiles.nick == nick,
                         Profiles.id != p.id,
                     )
