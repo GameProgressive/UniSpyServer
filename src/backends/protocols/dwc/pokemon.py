@@ -7,11 +7,10 @@ import time
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+import core.contracts.dwc.gts_requests as gts
+import core.contracts.dwc.plaza_requests as plaza
 from core.contracts.dwc.http import Response
 from core.contracts.dwc.pokemon import sign_token
-
-from .gts.requests import PokemonGTSRequest
-from .plaza.requests import PokemonPlazaRequest
 
 _MAX_TOKENS = 16384
 
@@ -66,18 +65,18 @@ def _challenge(db: Session, path: str, pid: int, ttl: int) -> Response:
 
 def resolve(
     db: Session,
-    request: PokemonGTSRequest | PokemonPlazaRequest,
+    request: gts.PokemonGTSRequest | plaza.PokemonPlazaRequest,
     key: str,
     ttl: int = 300,
 ) -> Response | tuple[int, bytes]:
     """Call only after matching a known route. Never trust a raw body as a PID proof."""
-    pid = request.data.pid
-    if request.data.error == "pid" and request.data.proof is None:
+    pid = request.command.pid
+    if request.command.error == "pid" and request.command.proof is None:
         return _error("pid")
     if not key:
         return plain("unconfigured title", 503)
-    if request.data.proof is None:
-        if request.data.error:
+    if request.command.proof is None:
+        if request.command.error:
             return _error("data length")
         return _challenge(db, request.path, pid, ttl)
     result = db.execute(
@@ -91,11 +90,11 @@ def resolve(
         return _error("token not found")
     if result.expires_at <= int(time.time()):
         return _error("token expired")
-    supplied = request.data.proof
+    supplied = request.command.proof
     if not supplied.isascii() or not hmac.compare_digest(
         supplied.lower(), sign_token(key, result.token)
     ):
         return _error("incorrect hash")
-    if request.data.payload is None:
-        return _error(request.data.error or "data length")
-    return pid, request.data.payload
+    if request.command.payload is None:
+        return _error(request.command.error or "data length")
+    return pid, request.command.payload

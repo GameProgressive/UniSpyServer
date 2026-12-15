@@ -1,13 +1,14 @@
-from typing import Literal
-
+import backends.library.abstractions.contracts as lib
+import core.contracts.gamespy.brigades_requests as fnt
 from backends.library.abstractions.rpc import validate_packet
-from core.contracts.gateway import Request
-from core.contracts.web_command import WebCommand
 
 
-class BrigadesRequest(Request):
-    data: WebCommand
-    listener: Literal["Brigades"] = "Brigades"
+class RequestBase(lib.RequestBase):
+    data: fnt.BrigadesRequest
+
+
+class BrigadesRequest(RequestBase):
+    data: fnt.BrigadesRequest
 
     def check(self) -> None:
-        validate_packet(self.listener, self)
+        validate_packet(self.data.listener, self.data)

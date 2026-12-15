@@ -1,13 +1,14 @@
-from typing import Literal
-
+import backends.library.abstractions.contracts as lib
+import core.contracts.ea.mangler_requests as fnt
 from backends.library.abstractions.rpc import validate_packet
-from core.contracts.ea.packets import Observation
-from core.contracts.gateway import Request
 
 
-class CNCManglerRequest(Request):
-    data: Observation
-    listener: Literal["CNCMangler"] = "CNCMangler"
+class RequestBase(lib.RequestBase):
+    data: fnt.CNCManglerRequest
+
+
+class CNCManglerRequest(RequestBase):
+    data: fnt.CNCManglerRequest
 
     def check(self) -> None:
-        validate_packet(self.listener, self)
+        validate_packet(self.data.listener, self.data)

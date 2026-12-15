@@ -5,6 +5,7 @@ from ipaddress import ip_address
 
 from sqlalchemy.orm import Session
 
+import core.contracts.ea.blaze_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 from core.contracts.gateway import Response
 
@@ -71,9 +72,9 @@ class BlazeRedirectorHandler(HandlerBase[BlazeRedirectorRequest]):
         self._request.check()
 
     def _data_operate(self) -> None:
-        self._result = self._process(self._session, self._request)
+        self._result = self._process(self._session, self._request.data)
 
-    def _process(self, db: Session, request: BlazeRedirectorRequest) -> Response:
+    def _process(self, db: Session, request: fnt.BlazeRedirectorRequest) -> Response:
         if request.method in ("OPEN", "CLOSE"):
             return Response()
         if request.method != "TCP":

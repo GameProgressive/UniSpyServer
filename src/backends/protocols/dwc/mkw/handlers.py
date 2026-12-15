@@ -9,6 +9,7 @@ from email.utils import formatdate, parsedate_to_datetime
 
 from sqlalchemy.orm import Session
 
+import core.contracts.dwc.mkw_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.dwc.admin import authorized
 from core.contracts.dwc.http import Request, Response
@@ -321,9 +322,9 @@ class MKWRaceHandler(HandlerBase[MKWRaceRequest]):
         if self._error:
             self._result = Response(status=self._error)
             return
-        self._result = self._process(self._session, self._request)
+        self._result = self._process(self._session, self._request.data)
 
-    def _process(self, db: Session, request: MKWRaceRequest) -> Response:
+    def _process(self, db: Session, request: fnt.MKWRaceRequest) -> Response:
         if request.path.startswith(ADMIN):
             if not authorized(request, TOKEN):
                 return Response(status=401 if os.getenv(TOKEN) else 404)

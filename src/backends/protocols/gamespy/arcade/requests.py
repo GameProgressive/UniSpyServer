@@ -1,13 +1,14 @@
-from typing import Literal
-
+import backends.library.abstractions.contracts as lib
+import core.contracts.gamespy.arcade_requests as fnt
 from backends.library.abstractions.rpc import validate_packet
-from core.contracts.arcade import ArcadeFields
-from core.contracts.gateway import Request
 
 
-class ArcadeRequest(Request):
-    data: ArcadeFields
-    listener: Literal["Arcade"] = "Arcade"
+class RequestBase(lib.RequestBase):
+    data: fnt.ArcadeRequest
+
+
+class ArcadeRequest(RequestBase):
+    data: fnt.ArcadeRequest
 
     def check(self) -> None:
-        validate_packet(self.listener, self)
+        validate_packet(self.data.listener, self.data)

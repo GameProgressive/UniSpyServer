@@ -36,8 +36,11 @@ def in_session(handler_type, request_type):
                 handler.handle_in_session(db)
                 return handler.response.result
 
-            return dispatch(service, request, post)
-        listener = request_type.model_fields.get("listener")
+            return dispatch(
+                service, request, bind_sender(post, uuid4(), request.client_ip, 1024)
+            )
+        payload_type = request_type.model_fields["data"].annotation
+        listener = payload_type.model_fields.get("listener")
         if listener and listener.default in ADAPTERS:
             from types import SimpleNamespace
 
@@ -50,10 +53,22 @@ def in_session(handler_type, request_type):
                 handler.handle_in_session(db)
                 return handler.response.result.model_dump(mode="json")
 
-            return adapted(name, Request.model_validate(vars(packet)), send)
-        packet = request_type.model_validate(request, from_attributes=True)
+            return adapted(
+                name,
+                Request.model_validate(vars(packet)),
+                bind_sender(
+                    send, uuid4(), packet.client_ip, packet.client_port or 1024
+                ),
+            )
+        packet = payload_type.model_validate(request, from_attributes=True)
         if isinstance(request, Request):
             _metadata(packet, request)
+        packet = bind_sender(
+            lambda path, fields: request_type.model_validate(fields),
+            uuid4(),
+            packet.client_ip,
+            getattr(packet, "client_port", 0) or 1024,
+        )("", packet.model_dump(mode="json"))
         handler = handler_type(packet)
         handler.handle_in_session(db)
         return handler.response.result

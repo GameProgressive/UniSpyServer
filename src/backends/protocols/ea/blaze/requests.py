@@ -1,13 +1,14 @@
-from typing import Literal
-
+import backends.library.abstractions.contracts as lib
+import core.contracts.ea.blaze_requests as fnt
 from backends.library.abstractions.rpc import validate_packet
-from core.contracts.ea.packets import Redirect
-from core.contracts.gateway import Request
 
 
-class BlazeRedirectorRequest(Request):
-    data: Redirect
-    listener: Literal["BlazeRedirector"] = "BlazeRedirector"
+class RequestBase(lib.RequestBase):
+    data: fnt.BlazeRedirectorRequest
+
+
+class BlazeRedirectorRequest(RequestBase):
+    data: fnt.BlazeRedirectorRequest
 
     def check(self) -> None:
-        validate_packet(self.listener, self)
+        validate_packet(self.data.listener, self.data)

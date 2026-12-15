@@ -5,6 +5,7 @@ from collections import defaultdict
 
 from sqlalchemy.orm import Session
 
+import core.contracts.dwc.terminal_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 from core.contracts.dwc.http import Response
 from core.contracts.dwc.pokemon import Terminal
@@ -252,13 +253,15 @@ class PokemonGlobalTerminalHandler(HandlerBase[PokemonGlobalTerminalRequest]):
         if self._error:
             self._result = Response(status=self._error)
             return
-        self._result = self._process(self._session, self._request)
+        self._result = self._process(self._session, self._request.data)
 
-    def _process(self, db: Session, request: PokemonGlobalTerminalRequest) -> Response:
+    def _process(
+        self, db: Session, request: fnt.PokemonGlobalTerminalRequest
+    ) -> Response:
         if request.method != "TCP" or request.path not in ("/gen4", "/gen5"):
             return Response(status=404)
         gen = 4 if request.path == "/gen4" else 5
-        data = request.data
+        data = request.command
         op, pid = data.op, data.pid
         if op < 0xD8:
             body = _gallery(db, gen, op, pid, data)

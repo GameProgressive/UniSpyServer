@@ -9,6 +9,7 @@ import struct
 
 from sqlalchemy.orm import Session
 
+import core.contracts.dwc.gamesync_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 from core.contracts.dwc.http import Response
 
@@ -104,14 +105,17 @@ class PokemonGameSyncHandler(HandlerBase[PokemonGameSyncRequest]):
         if self._error:
             self._result = Response(status=self._error)
             return
-        if self._request.path == "/" and self._request.method in ("GET", "HEAD"):
+        if self._request.data.path == "/" and self._request.data.method in (
+            "GET",
+            "HEAD",
+        ):
             self._result = Response(
                 body=b"ok", headers={"Content-Type": "text/plain; charset=utf-8"}
             )
             return
-        self._result = self._process(self._session, self._request)
+        self._result = self._process(self._session, self._request.data)
 
-    def _process(self, db: Session, request: PokemonGameSyncRequest) -> Response:
+    def _process(self, db: Session, request: fnt.PokemonGameSyncRequest) -> Response:
         if request.path != "/dsio/gw":
             return Response(status=404)
         if request.method not in ("GET", "POST"):
@@ -128,7 +132,7 @@ class PokemonGameSyncHandler(HandlerBase[PokemonGameSyncRequest]):
         ):
             return Response(status=401)
         try:
-            params = request.data.parameters()
+            params = request.command.parameters()
             query = dict(params)
             if len(query) != len(params):
                 return Response(status=400)
@@ -153,7 +157,7 @@ class PokemonGameSyncHandler(HandlerBase[PokemonGameSyncRequest]):
             )
             return Response(status=502 if mode in ("maintenance", "502") else 503)
         if op == "account.createdata":
-            pid = request.data.pid
+            pid = request.command.pid
             if pid is None or not 0 <= pid <= 0xFFFFFFFF:
                 return _reply(3)
             gsid = game_sync_id(int(pid))

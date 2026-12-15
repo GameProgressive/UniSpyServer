@@ -8,6 +8,7 @@ from cryptography.exceptions import InvalidTag, UnsupportedAlgorithm
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+import core.contracts.sce.dnas_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 from core.contracts.gateway import Response
 from core.contracts.sce import dnas
@@ -27,9 +28,9 @@ def _text(status: int, message: str) -> Response:
 
 
 def _select(
-    db: Session, request: DNASRequest, region: str, endpoint: str
+    db: Session, request: fnt.DNASRequest, region: str, endpoint: str
 ) -> dnas.Result | None:
-    data = request.data
+    data = request.command
     if len(data.kind) != 4 or len(data.title) != 8:
         return None
     if endpoint == "connect" and data.kind in dnas.CONNECT:
@@ -91,7 +92,7 @@ def _select(
     )
 
 
-def _route(db: Session, request: DNASRequest) -> Response:
+def _route(db: Session, request: fnt.DNASRequest) -> Response:
     if len(request.body) > 65536:
         return _text(413, "payload too large")
     if request.path == admin.PATH or request.path.startswith(admin.PATH + "/"):
@@ -124,10 +125,10 @@ class DNASHandler(HandlerBase[DNASRequest]):
 
     def _data_operate(self) -> None:
         self._result = dnas.Result.model_validate(
-            self._process(self._session, self._request), from_attributes=True
+            self._process(self._session, self._request.data), from_attributes=True
         )
 
-    def _process(self, db: Session, request: DNASRequest) -> Response:
+    def _process(self, db: Session, request: fnt.DNASRequest) -> Response:
         try:
             with db.begin_nested():
                 return _route(db, request)

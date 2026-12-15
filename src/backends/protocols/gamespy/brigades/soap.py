@@ -3,9 +3,8 @@
 from datetime import UTC, datetime
 from xml.etree import ElementTree as ET
 
+import core.contracts.gamespy.brigades_requests as fnt
 from core.contracts.gateway import Response
-
-from .requests import BrigadesRequest
 
 NAMESPACE = "http://gamespy.net/brigades/2008/08"
 LISTS = {
@@ -76,8 +75,8 @@ class Rejected(Exception):
         self.code = code
 
 
-def parse(request: BrigadesRequest, soap_action: str) -> ET.Element:
-    root = request.data.operation()
+def parse(request: fnt.BrigadesRequest, soap_action: str) -> ET.Element:
+    root = request.command.operation()
     expected = soap_action.strip().strip('"').split("/")[-1]
     if root.tag not in ACTIONS or (expected and expected != root.tag):
         raise ValueError

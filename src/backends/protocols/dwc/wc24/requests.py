@@ -1,10 +1,14 @@
-from core.contracts.dwc.http import Request
-from core.contracts.dwc.mail import MailRequest
-from core.contracts.dwc.services import ServiceName, check_packet
+import backends.library.abstractions.contracts as lib
+import core.contracts.dwc.services as services
+import core.contracts.dwc.wc24_requests as fnt
 
 
-class WiiConnect24Request(Request):
-    data: MailRequest
+class RequestBase(lib.RequestBase):
+    data: fnt.WiiConnect24Request
+
+
+class WiiConnect24Request(RequestBase):
+    data: fnt.WiiConnect24Request
 
     def check(self) -> int:
-        return check_packet(ServiceName.WC24, self)
+        return services.check_packet(services.ServiceName.WC24, self.data)

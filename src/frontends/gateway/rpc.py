@@ -72,17 +72,14 @@ ADAPTERS = {"Arcade"} | (
 
 def exchange(name: str, request: Request, server_id: UUID) -> Response:
     try:
+        send = bind_sender(_send, server_id, request.client_ip, request.client_port)
         if ENDPOINTS[name].module in SERVICES:
-            return dispatch(
-                name,
-                request,
-                bind_sender(_send, server_id, request.client_ip, request.client_port),
-            )
+            return dispatch(name, request, send)
         if name in ADAPTERS:
-            return adapted(name, request, _send)
+            return adapted(name, request, send)
         path = route_for(name, request)
         envelope = request.model_dump(mode="json")
         envelope["listener"] = name
-        return Response.model_validate(_send(path, envelope))
+        return Response.model_validate(send(path, envelope))
     except (UniSpyException, ValueError, KeyError, TypeError, AttributeError):
         return Response(status=502, close=True)

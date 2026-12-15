@@ -6,21 +6,21 @@ from urllib.parse import urlencode
 from redis.exceptions import RedisError
 from sqlalchemy.orm import Session
 
+import core.contracts.gamespy.arcade_requests as fnt
 from backends.protocols.gamespy.partner import allows_title
 from backends.protocols.gamespy.presence_connection_manager.tickets import resolve
 from core.contracts.gateway import Response
 
 from . import data as storage
 from .common import content, number, redirect
-from .requests import ArcadeRequest
 
 
-def search_form(request: ArcadeRequest, host: str) -> Response:
+def search_form(request: fnt.ArcadeRequest, host: str) -> Response:
     if host != "arena.gamespy.com":
         return Response(status=404 if host else 400)
-    if request.data.size > 65536:
+    if request.command.size > 65536:
         return Response(status=413)
-    fields = request.data.search
+    fields = request.command.search
     term = fields["googlesearchtext"].strip()
     if not term:
         return Response(status=400)
@@ -34,8 +34,8 @@ def search_form(request: ArcadeRequest, host: str) -> Response:
     return redirect("/search/search_result.aspx?" + encoded)
 
 
-def sdk(db: Session, request: ArcadeRequest, host: str) -> Response:
-    fields = request.data.pairs
+def sdk(db: Session, request: fnt.ArcadeRequest, host: str) -> Response:
+    fields = request.command.pairs
     if len(fields) > 2:
         return Response(status=400)
     p = dict(fields)
@@ -71,7 +71,9 @@ def sdk(db: Session, request: ArcadeRequest, host: str) -> Response:
     )
 
 
-def ratings(db: Session, request: ArcadeRequest, host: str, ticket: str) -> Response:
+def ratings(
+    db: Session, request: fnt.ArcadeRequest, host: str, ticket: str
+) -> Response:
     """The private RA3 endpoint must never fall through to captured pages."""
     enabled = os.getenv("UNISPY_ARCADE_RA3_RATINGS", "").strip().lower() in {
         "true",

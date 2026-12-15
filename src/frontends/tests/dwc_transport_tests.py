@@ -102,7 +102,16 @@ class BoundaryTests(unittest.TestCase):
                 NASHandler, "_process", return_value=Response(body=b"\0\xff")
             ) as spy:
                 msg = Request(method="GET", path="/")
-                reply = client.post(route, content=msg.model_dump_json())
+                from uuid import uuid4
+
+                from frontends.library.network.envelope import bind_sender
+
+                reply = bind_sender(
+                    lambda url, data: client.post(url, json=data),
+                    uuid4(),
+                    msg.client_ip,
+                    1234,
+                )(route, msg.model_dump(mode="json"))
                 self.assertEqual(
                     Response.model_validate(reply.json()["result"]).body, b"\0\xff"
                 )
@@ -187,6 +196,9 @@ class SocketTests(unittest.TestCase):
                 for part in (frame[:1], frame[1:5], frame[5:]):
                     conn.sendall(part)
                 self.assertEqual(conn.makefile("rb").read(), b"\x01\xfe")
-            call.assert_called_once_with(
-                ServiceName.GEN4, Request(method="TCP", path="/gen4", body=frame)
+            call.assert_called_once()
+            self.assertEqual(
+                call.call_args.args[:2],
+                (ServiceName.GEN4, Request(method="TCP", path="/gen4", body=frame)),
             )
+            self.assertGreater(call.call_args.args[3], 0)

@@ -1,9 +1,14 @@
-from core.contracts.dwc.http import Request
-from core.contracts.dwc.services import ServiceName, check_packet
+import backends.library.abstractions.contracts as lib
+import core.contracts.dwc.nas_requests as fnt
+import core.contracts.dwc.services as services
 
 
-class NASRequest(Request):
-    fields: dict[str, str] | None = None
+class RequestBase(lib.RequestBase):
+    data: fnt.NASRequest
+
+
+class NASRequest(RequestBase):
+    data: fnt.NASRequest
 
     def check(self) -> int:
-        return check_packet(ServiceName.NAS, self)
+        return services.check_packet(services.ServiceName.NAS, self.data)

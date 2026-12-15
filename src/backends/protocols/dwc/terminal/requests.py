@@ -1,9 +1,17 @@
-from core.contracts.dwc.http import Request
-from core.contracts.dwc.pokemon import Terminal
+import backends.library.abstractions.contracts as lib
+import core.contracts.dwc.terminal_requests as fnt
 
 
-class PokemonGlobalTerminalRequest(Request):
-    data: Terminal
+class RequestBase(lib.RequestBase):
+    data: fnt.PokemonGlobalTerminalRequest
+
+
+class PokemonGlobalTerminalRequest(RequestBase):
+    data: fnt.PokemonGlobalTerminalRequest
 
     def check(self) -> int:
-        return 0 if self.method == "TCP" and self.path in ("/gen4", "/gen5") else 400
+        return (
+            0
+            if self.data.method == "TCP" and self.data.path in ("/gen4", "/gen5")
+            else 400
+        )

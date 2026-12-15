@@ -4,6 +4,7 @@ import re
 
 from sqlalchemy.orm import Session
 
+import core.contracts.gamespy.arcade_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.gamespy.pt import file_download
 from core.contracts.gateway import Response
@@ -32,12 +33,12 @@ def _features(db: Session, p: Params) -> Response:
     )
 
 
-def _dispatch(db: Session, request: ArcadeRequest) -> Response:
+def _dispatch(db: Session, request: fnt.ArcadeRequest) -> Response:
     path = request.path
     headers = {k.lower(): v for k, v in request.headers.items()}
     host = re.sub(r":\d+$", "", headers.get("host", "").strip().lower()).rstrip(".")
     mime = headers.get("content-type", "")
-    params = request.data.params
+    params = request.command.params
     if path == "/GetPlayerLadderRatings.aspx":
         return arena.ratings(db, request, host, params.get("gp", ""))
     if path.startswith("/software/imglib/"):
@@ -88,9 +89,9 @@ class ArcadeHandler(HandlerBase[ArcadeRequest]):
         self._request.check()
 
     def _data_operate(self) -> None:
-        self._result = self._process(self._session, self._request)
+        self._result = self._process(self._session, self._request.data)
 
-    def _process(self, db: Session, request: ArcadeRequest) -> Response:
+    def _process(self, db: Session, request: fnt.ArcadeRequest) -> Response:
         try:
             with db.begin_nested():
                 result = _dispatch(db, request)

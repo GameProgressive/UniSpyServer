@@ -6,6 +6,7 @@ from email.utils import parsedate_to_datetime
 
 from sqlalchemy.orm import Session
 
+import core.contracts.ea.cnc_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 from core.contracts.gateway import Response
 
@@ -21,14 +22,14 @@ _ASSET = re.compile(
 )
 
 
-def _report(db: Session, request: CNCOnlineRequest) -> Response:
+def _report(db: Session, request: fnt.CNCOnlineRequest) -> Response:
     game = os.getenv("UNISPY_CNC_ONLINE_LADDER_GAME", "")
     if game not in _GAMES:
         return Response(status=503, close=True)
-    if request.data.report is None:
+    if request.command.report is None:
         return Response(status=400, close=True)
     storage.insert_cnc_ladder_reports(
-        db, {"game": game, "ip": request.client_ip, "body": request.data.report}
+        db, {"game": game, "ip": request.client_ip, "body": request.command.report}
     )
     return Response(close=True)
 
@@ -60,9 +61,9 @@ class CNCOnlineHandler(HandlerBase[CNCOnlineRequest]):
         self._request.check()
 
     def _data_operate(self) -> None:
-        self._result = self._process(self._session, self._request)
+        self._result = self._process(self._session, self._request.data)
 
-    def _process(self, db: Session, request: CNCOnlineRequest) -> Response:
+    def _process(self, db: Session, request: fnt.CNCOnlineRequest) -> Response:
         if request.method in ("OPEN", "CLOSE"):
             return Response()
         if request.method == "TCP":
@@ -71,7 +72,7 @@ class CNCOnlineHandler(HandlerBase[CNCOnlineRequest]):
             return Response(status=405)
         path = request.path
         if path == "/software/launch/arcadecount2.dll":
-            names = request.data.names
+            names = request.command.names
             if len(names) != 1:
                 return Response(status=400)
             if names[0] not in _GAMES:

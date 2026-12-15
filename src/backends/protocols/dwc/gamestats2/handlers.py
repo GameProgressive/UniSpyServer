@@ -13,6 +13,7 @@ from ipaddress import ip_address
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+import core.contracts.dwc.gamestats2_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 from core.contracts.dwc.http import Response
 from core.contracts.dwc.rankings import MAX_CATEGORY, UINT32_MAX, TitleKey, Upload
@@ -113,7 +114,11 @@ def _csv(db: Session, title: str, query: dict[str, str]) -> Response:
 
 
 def _client(
-    db: Session, title: str, key: TitleKey, endpoint: str, request: GameStats2Request
+    db: Session,
+    title: str,
+    key: TitleKey,
+    endpoint: str,
+    request: fnt.GameStats2Request,
 ) -> Response:
     query = request.fields
     try:
@@ -164,9 +169,9 @@ class GameStats2Handler(HandlerBase[GameStats2Request]):
         if self._error:
             self._result = Response(status=self._error)
             return
-        self._result = self._process(self._session, self._request)
+        self._result = self._process(self._session, self._request.data)
 
-    def _process(self, db: Session, request: GameStats2Request) -> Response:
+    def _process(self, db: Session, request: fnt.GameStats2Request) -> Response:
         route = _ROUTE.fullmatch(request.path)
         if not route:
             return _reply(b"unknown Gamestats2 route", 404)

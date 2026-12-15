@@ -4,6 +4,7 @@ import os
 
 from sqlalchemy.orm import Session
 
+import core.contracts.gamespy.account_web_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.gamespy.partner import is_managed
 from core.contracts.gateway import Response
@@ -91,9 +92,9 @@ class AccountWebHandler(HandlerBase[AccountWebRequest]):
         self._request.check()
 
     def _data_operate(self) -> None:
-        self._result = self._process(self._session, self._request)
+        self._result = self._process(self._session, self._request.data)
 
-    def _process(self, db: Session, request: AccountWebRequest) -> Response:
+    def _process(self, db: Session, request: fnt.AccountWebRequest) -> Response:
         path = request.path
         if path not in _PAGES:
             return Response(status=404)
@@ -112,7 +113,7 @@ class AccountWebHandler(HandlerBase[AccountWebRequest]):
         ):
             return Response(status=415)
         try:
-            fields = dict(request.data.parameters())
+            fields = dict(request.command.parameters())
             email = fields.get("email" if path == _OLD else _FIELD, "").strip()
         except ValueError:
             return Response(status=400)

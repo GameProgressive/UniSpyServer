@@ -8,6 +8,7 @@ from typing import Annotated
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+import core.contracts.dwc.plaza_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.dwc.admin import authorized
 from backends.protocols.dwc.pokemon import plain, resolve
@@ -207,14 +208,17 @@ class PokemonPlazaHandler(HandlerBase[PokemonPlazaRequest]):
         if self._error:
             self._result = Response(status=self._error)
             return
-        if self._request.path == "/" and self._request.method in ("GET", "HEAD"):
+        if self._request.data.path == "/" and self._request.data.method in (
+            "GET",
+            "HEAD",
+        ):
             self._result = Response(
                 body=b"ok", headers={"Content-Type": "text/plain; charset=utf-8"}
             )
             return
-        self._result = self._process(self._session, self._request)
+        self._result = self._process(self._session, self._request.data)
 
-    def _process(self, db: Session, request: PokemonPlazaRequest) -> Response:
+    def _process(self, db: Session, request: fnt.PokemonPlazaRequest) -> Response:
         if request.path == _STATE_PATH:
             return _update(db, request)
         route = request.path.removeprefix(_BASE)
@@ -234,14 +238,14 @@ class PokemonPlazaHandler(HandlerBase[PokemonPlazaRequest]):
             return result
         pid, body = result
         if route == "checkProfile.asp":
-            if request.data.size != 168:
+            if request.command.size != 168:
                 return plain("invalid plaza profile request", 400)
             storage.insert_pkmn_plaza_profiles(db, {"pid": pid, "data": body})
-            return _binary(request.data.echo)
+            return _binary(request.command.echo)
         if route == "submitQuestionnaire.asp":
-            if request.data.questionnaire is None:
+            if request.command.questionnaire is None:
                 return plain("invalid plaza questionnaire submission", 400)
-            values = request.data.questionnaire
+            values = request.command.questionnaire
             if values[0] != pid:
                 return plain(
                     "questionnaire profile ID does not match authenticated PID", 400

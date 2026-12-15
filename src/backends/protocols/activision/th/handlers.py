@@ -7,6 +7,7 @@ from dataclasses import asdict
 
 from sqlalchemy.orm import Session
 
+import core.contracts.activision.th_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 from core.contracts import tonyhawk as wire
 from core.contracts.gateway import Request, Response
@@ -29,7 +30,7 @@ def _response(body: bytes, *, plain: bool) -> Response:
     )
 
 
-def _upload(db: Session, request: TonyHawkRequest) -> Response:
+def _upload(db: Session, request: fnt.TonyHawkRequest) -> Response:
     if len(request.body) > wire.MAX_REQUEST:
         return Response(status=413)
     # A row lock serializes quota checks across backend workers and against
@@ -43,7 +44,7 @@ def _upload(db: Session, request: TonyHawkRequest) -> Response:
     ):
         return Response(status=429)
     body = request.body
-    item = request.data.upload
+    item = request.command.upload
     if item is None:
         return Response(status=400)
     vaults = dict(storage.select_th_vaults(db).all())
@@ -128,9 +129,9 @@ class TonyHawkHandler(HandlerBase[TonyHawkRequest]):
         self._request.check()
 
     def _data_operate(self) -> None:
-        self._result = self._process(self._session, self._request)
+        self._result = self._process(self._session, self._request.data)
 
-    def _process(self, db: Session, request: TonyHawkRequest) -> Response:
+    def _process(self, db: Session, request: fnt.TonyHawkRequest) -> Response:
         try:
             host = wire.normalize_host(request.headers.get("host", ""))
         except ValueError:

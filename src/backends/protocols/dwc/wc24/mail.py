@@ -11,10 +11,9 @@ import string
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+import core.contracts.dwc.wc24_requests as fnt
 from core.contracts.dwc.http import Response
 from core.contracts.dwc.mail import Letter
-
-from .requests import WiiConnect24Request
 
 MAX_MAIL = 203776
 MLID = re.compile(r"w[0-9]{16}")
@@ -163,12 +162,12 @@ def _receive(db: Session, mlid: str, limit: int) -> Response:
     )
 
 
-def dispatch(db: Session, request: WiiConnect24Request, action: str) -> Response:
+def dispatch(db: Session, request: fnt.WiiConnect24Request, action: str) -> Response:
     key = os.getenv("UNISPY_WIICONNECT24_HASH_KEY", "").strip()
     if not key:
         return Response(status=503)
-    fields = request.data.fields
-    messages = request.data.messages
+    fields = request.command.fields
+    messages = request.command.messages
     if fields is None:
         return _response(CGI[action], "Unable to parse parameters.", 400)
     mlid = fields.get("mlid", "")

@@ -11,6 +11,7 @@ from urllib.parse import parse_qsl, unquote
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
+import core.contracts.dwc.wc24_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.dwc.admin import authorized
 from core.contracts.dwc.http import Request, Response
@@ -104,7 +105,7 @@ def _list(db: Session, resource: str, request: Request) -> Response:
     )
 
 
-def _operator(db: Session, request: WiiConnect24Request) -> Response:
+def _operator(db: Session, request: fnt.WiiConnect24Request) -> Response:
     resource = request.path.removeprefix(_OPERATOR)
     if request.method == "GET":
         return _list(db, resource, request)
@@ -172,9 +173,9 @@ def _operator(db: Session, request: WiiConnect24Request) -> Response:
             raise ValueError
         if not storage.select_wc24_accounts_2(db, {"id": recipient}):
             return Response(status=404)
-        if len(request.data.messages) != 1:
+        if len(request.command.messages) != 1:
             return Response(status=400)
-        item = request.data.messages[0]
+        item = request.command.messages[0]
         if item.body != body or item.recipients != [recipient]:
             return Response(status=400)
         mail.store(db, sender, item)
@@ -195,9 +196,9 @@ class WiiConnect24Handler(HandlerBase[WiiConnect24Request]):
         if self._error:
             self._result = Response(status=self._error)
             return
-        self._result = self._process(self._session, self._request)
+        self._result = self._process(self._session, self._request.data)
 
-    def _process(self, db: Session, request: WiiConnect24Request) -> Response:
+    def _process(self, db: Session, request: fnt.WiiConnect24Request) -> Response:
         if request.path.startswith(_OPERATOR):
             if not authorized(request, _TOKEN):
                 return Response(status=401 if os.environ.get(_TOKEN) else 404)

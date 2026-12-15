@@ -6,9 +6,8 @@ from datetime import UTC, datetime
 from typing import Any
 from xml.etree import ElementTree as ET
 
+import core.contracts.gamespy.direct2game_requests as fnt
 from core.contracts.gateway import Response
-
-from .requests import Direct2GameRequest
 
 NAMESPACE = "http://gamespy.net/commerce/2009/02"
 SOAP = "http://schemas.xmlsoap.org/soap/envelope/"
@@ -33,8 +32,8 @@ ENDPOINTS = {
 type Order = dict[str, Any]
 
 
-def parse(request: Direct2GameRequest) -> ET.Element:
-    root = request.data.operation()
+def parse(request: fnt.Direct2GameRequest) -> ET.Element:
+    root = request.command.operation()
     header = request.headers.get("soapaction", "").strip().strip('"').rsplit("/", 1)[-1]
     if root.tag not in ENDPOINTS[request.path] or (header and header != root.tag):
         raise ValueError("Invalid SOAPAction")

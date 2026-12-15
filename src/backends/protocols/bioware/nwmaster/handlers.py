@@ -2,6 +2,7 @@
 
 from sqlalchemy.orm import Session
 
+import core.contracts.bioware.nwmaster_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 from core.contracts.gateway import Delivery, Response
 
@@ -21,12 +22,12 @@ class NWMasterHandler(HandlerBase[NWMasterRequest]):
         self._request.check()
 
     def _data_operate(self) -> None:
-        self._result = self._process(self._session, self._request)
+        self._result = self._process(self._session, self._request.data)
 
-    def _process(self, db: Session, request: NWMasterRequest) -> Response:
+    def _process(self, db: Session, request: fnt.NWMasterRequest) -> Response:
         if request.body or request.method != "UDP" or not request.client_port:
             return Response()
-        cmd = request.data
+        cmd = request.command
         try:
             if cmd.tag in {"BMMA", "BMCA", "BMCC", "BMPA"}:
                 packets = account(db, cmd)

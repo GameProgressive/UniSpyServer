@@ -3,6 +3,7 @@
 from redis.exceptions import RedisError
 from sqlalchemy.orm import Session
 
+import core.contracts.gamespy.bfmc_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 from core.contracts.gateway import Response
 
@@ -40,13 +41,13 @@ class BFMCHandler(HandlerBase[BFMCRequest]):
         self._request.check()
 
     def _data_operate(self) -> None:
-        self._result = self._process(self._session, self._request)
+        self._result = self._process(self._session, self._request.data)
 
-    def _process(self, db: Session, request: BFMCRequest) -> Response:
+    def _process(self, db: Session, request: fnt.BFMCRequest) -> Response:
         if request.method not in ("GET", "POST", "HEAD"):
             return Response(status=405)
         try:
-            params = dict(request.data.parameters())
+            params = dict(request.command.parameters())
             if request.path in _READ:
                 body = _READ[request.path](db, params)
             elif request.path in _WRITE:

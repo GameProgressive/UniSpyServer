@@ -8,6 +8,7 @@ from xml.sax.saxutils import escape
 
 from sqlalchemy.orm import Session
 
+import core.contracts.sce.svo_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 from core.contracts.gateway import Response
 
@@ -26,13 +27,13 @@ def _auth_hash(key: str) -> bytes:
 
 
 def _login(
-    db: Session, request: SVORequest, lang: str, sp: bool, out: Response
+    db: Session, request: fnt.SVORequest, lang: str, sp: bool, out: Response
 ) -> None:
-    name, sig = request.data.name, request.data.signature
+    name, sig = request.command.name, request.command.signature
     if not name or not re.fullmatch(r"[A-Za-z0-9+/%=._-]{0,4096}", sig):
         out.status = 403
         return
-    app_id = request.data.application_id
+    app_id = request.command.application_id
     account_id = storage.insert_svo_accounts(
         db, {"app_id": app_id, "name": name}
     ).scalar_one()
@@ -72,9 +73,9 @@ class SVOHandler(HandlerBase[SVORequest]):
         self._request.check()
 
     def _data_operate(self) -> None:
-        self._result = self._process(self._session, self._request)
+        self._result = self._process(self._session, self._request.data)
 
-    def _process(self, db: Session, request: SVORequest) -> Response:
+    def _process(self, db: Session, request: fnt.SVORequest) -> Response:
         if len(request.body) > 1024**2:
             return Response(status=413)
         if request.path.split("/", 2)[1] != PREFIX[1:]:
@@ -91,7 +92,7 @@ class SVOHandler(HandlerBase[SVORequest]):
         if not re.fullmatch("[A-Za-z0-9.-]{1,253}", domain):
             return Response(status=503)
         base = f"http://{domain}:10060{PREFIX}/"
-        lang = request.data.language
+        lang = request.command.language
         if not re.fullmatch(r"[0-9]{1,10}", lang):
             out.status = 403
             return out
@@ -113,9 +114,9 @@ class SVOHandler(HandlerBase[SVORequest]):
                 _login(db, request, lang, path.startswith("/account/SP_"), out)
                 return out
             case "GET", "/account/Account_Logout.jsp":
-                if request.data.auth_key is not None:
+                if request.command.auth_key is not None:
                     storage.delete_svo_sessions_handle(
-                        db, {"hash": _auth_hash(request.data.auth_key)}
+                        db, {"hash": _auth_hash(request.command.auth_key)}
                     )
                 out.body = (
                     b'<SVML> <_s name="firstpage" >\r\nfunction OnEnterPage()\r\n\r\n'

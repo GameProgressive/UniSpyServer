@@ -1,13 +1,14 @@
-from typing import Literal
-
+import backends.library.abstractions.contracts as lib
+import core.contracts.sce.svo_requests as fnt
 from backends.library.abstractions.rpc import validate_packet
-from core.contracts.gateway import Request
-from core.contracts.sce.svo import Command
 
 
-class SVORequest(Request):
-    data: Command
-    listener: Literal["SVO", "SVOExtra"] = "SVO"
+class RequestBase(lib.RequestBase):
+    data: fnt.SVORequest
+
+
+class SVORequest(RequestBase):
+    data: fnt.SVORequest
 
     def check(self) -> None:
-        validate_packet(self.listener, self)
+        validate_packet(self.data.listener, self.data)

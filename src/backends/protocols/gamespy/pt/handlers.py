@@ -5,6 +5,7 @@ import time
 
 from sqlalchemy.orm import Session
 
+import core.contracts.gamespy.pt_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 from core.contracts.gateway import Response
 
@@ -160,9 +161,9 @@ class PTHandler(HandlerBase[PTRequest]):
         self._request.check()
 
     def _data_operate(self) -> None:
-        self._result = self._process(self._session, self._request)
+        self._result = self._process(self._session, self._request.data)
 
-    def _process(self, db: Session, request: PTRequest) -> Response:
+    def _process(self, db: Session, request: fnt.PTRequest) -> Response:
         path = request.path
         if path not in {_VERSION, _BEACON, "/dlfileraw.asp", "/motd/validate.asp"}:
             return Response(status=404)
@@ -172,7 +173,7 @@ class PTHandler(HandlerBase[PTRequest]):
             return Response(headers=_TEXT)
         try:
             params: dict[str, str] = {}
-            for name, value in request.data.parameters():
+            for name, value in request.command.parameters():
                 if name in params or "\0" in value or len(value.encode()) > 1024:
                     raise ValueError("Invalid PT query")
                 params[name] = value

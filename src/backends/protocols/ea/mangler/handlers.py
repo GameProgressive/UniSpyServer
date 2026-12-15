@@ -2,6 +2,7 @@
 
 from sqlalchemy.orm import Session
 
+import core.contracts.ea.mangler_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 from core.contracts.gateway import Delivery, Response
 
@@ -19,9 +20,9 @@ class CNCManglerHandler(HandlerBase[CNCManglerRequest]):
         self._request.check()
 
     def _data_operate(self) -> None:
-        self._result = self._process(self._session, self._request)
+        self._result = self._process(self._session, self._request.data)
 
-    def _process(self, db: Session, request: CNCManglerRequest) -> Response:
+    def _process(self, db: Session, request: fnt.CNCManglerRequest) -> Response:
         if (
             request.method != "UDP"
             or not 1 <= request.server_port <= 65532
@@ -40,7 +41,7 @@ class CNCManglerHandler(HandlerBase[CNCManglerRequest]):
                     port=request.client_port + i,
                     source_port=request.server_port + i,
                 )
-                for i in range(4 if request.data.multiple else 1)
+                for i in range(4 if request.command.multiple else 1)
                 if request.client_port + i <= 65535
             ]
         )

@@ -5,6 +5,7 @@ import socket
 import socketserver
 import struct
 from time import monotonic
+from uuid import UUID
 
 from core.configs import CONFIG
 from core.contracts.dwc.http import MAX_REPLY, Request, Response
@@ -12,6 +13,7 @@ from core.contracts.dwc.services import GENERATIONS, ServiceName, body_limit, ta
 from core.contracts.routes import route_for
 from core.exceptions.general import UniSpyException
 from frontends.library.network.backend_client import backend
+from frontends.library.network.envelope import bind_sender
 from frontends.library.network.http_handler import HttpClient, HttpHandler
 from frontends.library.network.http_wire import RateLimit, request_headers, send_reply
 
@@ -76,8 +78,14 @@ def dispatch(service: ServiceName, request: Request, post) -> Response:
     return post(path, envelope)
 
 
-def exchange(service: ServiceName, request: Request) -> Response:
-    return dispatch(target(service, request.path), request, _post)
+def exchange(
+    service: ServiceName, request: Request, server_id: UUID, client_port: int
+) -> Response:
+    return dispatch(
+        target(service, request.path),
+        request,
+        bind_sender(_post, server_id, request.client_ip, client_port),
+    )
 
 
 def _post(path: str, envelope: dict) -> Response:
@@ -135,7 +143,12 @@ class Client(HttpClient):
                 reply = Response(status=405)
             else:
                 request = _http_request(handler, service, ip)
-                reply = exchange(service, request)
+                reply = exchange(
+                    service,
+                    request,
+                    self.server_config.server_id,
+                    self.connection.remote_port,
+                )
         except ValueError:
             reply = Response(status=400)
         except OverflowError:
@@ -167,6 +180,7 @@ def _receive(sock: socket.socket, size: int) -> bytes:
 
 class TerminalHandler(socketserver.BaseRequestHandler):
     service: ServiceName
+    server_id: UUID
     limiter: RateLimit
 
     def handle(self) -> None:
@@ -184,7 +198,9 @@ class TerminalHandler(socketserver.BaseRequestHandler):
                 client_ip=ip,
                 body=prefix + _receive(self.request, length - 4),
             )
-            reply = exchange(self.service, message)
+            reply = exchange(
+                self.service, message, self.server_id, self.client_address[1]
+            )
             if reply.status == 200:
                 self.request.settimeout(5)
                 self.request.sendall(reply.body)

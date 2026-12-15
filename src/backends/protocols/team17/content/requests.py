@@ -1,11 +1,14 @@
-from typing import Literal
-
+import backends.library.abstractions.contracts as lib
+import core.contracts.team17.content_requests as fnt
 from backends.library.abstractions.rpc import validate_packet
-from core.contracts.gateway import Request
 
 
-class Team17Request(Request):
-    listener: Literal["Team17"] = "Team17"
+class RequestBase(lib.RequestBase):
+    data: fnt.Team17Request
+
+
+class Team17Request(RequestBase):
+    data: fnt.Team17Request
 
     def check(self) -> None:
-        validate_packet(self.listener, self)
+        validate_packet(self.data.listener, self.data)

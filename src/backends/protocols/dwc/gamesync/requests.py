@@ -1,10 +1,14 @@
-from core.contracts.dwc.http import Request
-from core.contracts.dwc.services import ServiceName, check_packet
-from core.contracts.web_command import WebCommand
+import backends.library.abstractions.contracts as lib
+import core.contracts.dwc.gamesync_requests as fnt
+import core.contracts.dwc.services as services
 
 
-class PokemonGameSyncRequest(Request):
-    data: WebCommand
+class RequestBase(lib.RequestBase):
+    data: fnt.PokemonGameSyncRequest
+
+
+class PokemonGameSyncRequest(RequestBase):
+    data: fnt.PokemonGameSyncRequest
 
     def check(self) -> int:
-        return check_packet(ServiceName.GAMESYNC, self)
+        return services.check_packet(services.ServiceName.GAMESYNC, self.data)

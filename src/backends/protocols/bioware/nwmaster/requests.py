@@ -1,13 +1,14 @@
-from typing import Literal
-
+import backends.library.abstractions.contracts as lib
+import core.contracts.bioware.nwmaster_requests as fnt
 from backends.library.abstractions.rpc import validate_packet
-from core.contracts.gateway import Request
-from core.contracts.nwmaster import Command
 
 
-class NWMasterRequest(Request):
-    data: Command
-    listener: Literal["NWMaster"] = "NWMaster"
+class RequestBase(lib.RequestBase):
+    data: fnt.NWMasterRequest
+
+
+class NWMasterRequest(RequestBase):
+    data: fnt.NWMasterRequest
 
     def check(self) -> None:
-        validate_packet(self.listener, self)
+        validate_packet(self.data.listener, self.data)

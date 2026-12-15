@@ -1,10 +1,14 @@
-from core.contracts.dwc.http import Request
-from core.contracts.dwc.pokemon import Record
-from core.contracts.dwc.services import ServiceName, check_packet
+import backends.library.abstractions.contracts as lib
+import core.contracts.dwc.services as services
+import core.contracts.dwc.vldt_requests as fnt
 
 
-class PokemonValidationRequest(Request):
-    records: list[Record | None]
+class RequestBase(lib.RequestBase):
+    data: fnt.PokemonValidationRequest
+
+
+class PokemonValidationRequest(RequestBase):
+    data: fnt.PokemonValidationRequest
 
     def check(self) -> int:
-        return check_packet(ServiceName.VLDT, self)
+        return services.check_packet(services.ServiceName.VLDT, self.data)

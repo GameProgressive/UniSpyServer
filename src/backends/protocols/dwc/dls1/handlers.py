@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+import core.contracts.dwc.dls1_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.dwc.admin import authorized
 from backends.protocols.dwc.nas import login_devtime
@@ -197,10 +198,10 @@ _AVAILABLE = """
 """
 
 
-def _download(db: Session, env: str, request: DLS1Request) -> Response:
+def _download(db: Session, env: str, request: fnt.DLS1Request) -> Response:
     if len(request.body) > 2 * 1024**2:
         return Response(status=413)
-    fields = {key: value.strip() for key, value in request.data.parameters()}
+    fields = {key: value.strip() for key, value in request.command.parameters()}
     action = fields.get("action", "").lower()
     code = fields.get("gamecd", "")
     if not action or not code:
@@ -318,9 +319,9 @@ class DLS1Handler(HandlerBase[DLS1Request]):
         if self._error:
             self._result = Response(status=self._error)
             return
-        self._result = self._process(self._session, self._request)
+        self._result = self._process(self._session, self._request.data)
 
-    def _process(self, db: Session, request: DLS1Request) -> Response:
+    def _process(self, db: Session, request: fnt.DLS1Request) -> Response:
         env = os.getenv("UNISPY_DLS1_ENVIRONMENT", "development").strip().lower()
         if env not in ("development", "production"):
             return Response(status=503)

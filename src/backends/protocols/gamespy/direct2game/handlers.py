@@ -5,6 +5,7 @@ from xml.etree import ElementTree as ET
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+import core.contracts.gamespy.direct2game_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.gamespy.certificate import verify
 from backends.protocols.gamespy.partner import allows_title
@@ -113,9 +114,9 @@ class Direct2GameHandler(HandlerBase[Direct2GameRequest]):
         self._request.check()
 
     def _data_operate(self) -> None:
-        self._result = self._process(self._session, self._request)
+        self._result = self._process(self._session, self._request.data)
 
-    def _process(self, db: Session, request: Direct2GameRequest) -> Response:
+    def _process(self, db: Session, request: fnt.Direct2GameRequest) -> Response:
         if request.path not in wire.ENDPOINTS:
             return Response(status=404)
         if request.method == "GET":

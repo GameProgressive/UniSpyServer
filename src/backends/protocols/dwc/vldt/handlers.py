@@ -2,6 +2,7 @@
 
 from sqlalchemy.orm import Session
 
+import core.contracts.dwc.vldt_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 from core.contracts.dwc.http import Response
 
@@ -22,14 +23,17 @@ class PokemonValidationHandler(HandlerBase[PokemonValidationRequest]):
         if self._error:
             self._result = Response(status=self._error)
             return
-        if self._request.path == "/" and self._request.method in ("GET", "HEAD"):
+        if self._request.data.path == "/" and self._request.data.method in (
+            "GET",
+            "HEAD",
+        ):
             self._result = Response(
                 body=b"ok", headers={"Content-Type": "text/plain; charset=utf-8"}
             )
             return
-        self._result = self._process(self._session, self._request)
+        self._result = self._process(self._session, self._request.data)
 
-    def _process(self, db: Session, request: PokemonValidationRequest) -> Response:
+    def _process(self, db: Session, request: fnt.PokemonValidationRequest) -> Response:
         if request.path != "/pokemon/validate":
             return Response(status=404)
         if request.method != "POST":

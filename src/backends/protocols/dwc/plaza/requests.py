@@ -1,10 +1,14 @@
-from core.contracts.dwc.http import Request
-from core.contracts.dwc.pokemon import Query
-from core.contracts.dwc.services import ServiceName, check_packet
+import backends.library.abstractions.contracts as lib
+import core.contracts.dwc.plaza_requests as fnt
+import core.contracts.dwc.services as services
 
 
-class PokemonPlazaRequest(Request):
-    data: Query
+class RequestBase(lib.RequestBase):
+    data: fnt.PokemonPlazaRequest
+
+
+class PokemonPlazaRequest(RequestBase):
+    data: fnt.PokemonPlazaRequest
 
     def check(self) -> int:
-        return check_packet(ServiceName.PLAZA, self)
+        return services.check_packet(services.ServiceName.PLAZA, self.data)

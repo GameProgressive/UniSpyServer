@@ -1,14 +1,14 @@
-from core.contracts.dwc.http import Request
-from core.contracts.dwc.rankings import Query, Upload
-from core.contracts.dwc.services import ServiceName, check_packet
+import backends.library.abstractions.contracts as lib
+import core.contracts.dwc.gamestats2_requests as fnt
+import core.contracts.dwc.services as services
 
 
-class GameStats2Request(Request):
-    fields: dict[str, str]
-    prepare: bool = False
-    has_data: bool = False
-    upload: Upload | None = None
-    ranking: Query | None = None
+class RequestBase(lib.RequestBase):
+    data: fnt.GameStats2Request
+
+
+class GameStats2Request(RequestBase):
+    data: fnt.GameStats2Request
 
     def check(self) -> int:
-        return check_packet(ServiceName.STATS, self)
+        return services.check_packet(services.ServiceName.STATS, self.data)

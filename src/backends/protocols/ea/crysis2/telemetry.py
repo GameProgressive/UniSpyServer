@@ -10,10 +10,10 @@ from uuid import uuid4
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+import core.contracts.ea.crysis2_requests as fnt
 from core.contracts.gateway import Response
 
 from . import data as storage
-from .requests import Crysis2Request
 
 UPLOAD_PATHS = {
     "/mycrysislite_dev/telemetry/filestore.php",
@@ -66,7 +66,7 @@ def _identity(fields: dict[str, str], is_server: bool) -> str:
     return digest.hexdigest()
 
 
-def store(db: Session, request: Crysis2Request) -> Response:
+def store(db: Session, request: fnt.Crysis2Request) -> Response:
     try:
         limit = int(os.getenv("UNISPY_CRYSIS2_MAX_UPLOAD_BYTES", str(_MAX_BYTES)))
         if not 0 < limit <= _MAX_BYTES:
@@ -76,7 +76,7 @@ def store(db: Session, request: Crysis2Request) -> Response:
     if len(request.body) > limit:
         return Response(status=413)
     try:
-        params = request.data.parameters()
+        params = request.command.parameters()
         fields = dict(params)
         if len(fields) != len(params) or "\0" in fields.get("tags", ""):
             raise ValueError("Invalid telemetry metadata")

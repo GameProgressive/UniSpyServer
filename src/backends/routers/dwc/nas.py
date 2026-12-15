@@ -18,7 +18,7 @@ router = APIRouter(
 
 @router.post(f"{DWC_NAS}/PacketHandler", responses=RESPONSES_DEF)
 def process(http: HTTPRequest, request: NASRequest) -> NASResponse:
-    if http.scope["route"].path != route_for("NAS", request):
+    if http.scope["route"].path != route_for("NAS", request.data):
         raise HTTPException(400, "Packet does not match operation")
     handler = NASHandler(request)
     handler.handle()

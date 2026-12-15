@@ -15,6 +15,7 @@ from core.contracts.listeners import ENDPOINTS
 from core.contracts.routes import ROUTES
 from frontends.gateway import launcher, rpc
 from frontends.gateway.stream import Channel, Peers, packet_size
+from frontends.library.network.envelope import bind_sender
 
 TOKEN = "t" * 48
 HOST = "127.0.0.1"
@@ -55,7 +56,7 @@ class GatewayTests(unittest.TestCase):
             self.assertFalse(envelope.get("body"))
             self.assertFalse(envelope.get("query"))
             self.assertEqual(
-                envelope["data"]["pairs"], [["key", "one"], ["key", "two"]]
+                envelope["data"]["command"]["pairs"], [["key", "one"], ["key", "two"]]
             )
             response = client.post(route, headers=auth, json=envelope)
             self.assertEqual(response.status_code, 200)
@@ -63,8 +64,10 @@ class GatewayTests(unittest.TestCase):
 
         duplicate = rpc.adapted(
             "PublicAPI",
-            Request(method="GET", path="/healthz", query="key=one&key=two"),
-            post,
+            Request(
+                method="GET", path="/healthz", query="key=one&key=two", client_port=1024
+            ),
+            bind_sender(post, uuid4(), "127.0.0.1", 1024),
         )
         self.assertEqual(duplicate.status, 400)
         with patch.object(

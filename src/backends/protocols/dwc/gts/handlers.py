@@ -5,6 +5,7 @@ import time
 
 from sqlalchemy.orm import Session
 
+import core.contracts.dwc.gts_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.dwc.pokemon import plain, resolve
 from core.contracts.dwc.http import Response
@@ -98,14 +99,17 @@ class PokemonGTSHandler(HandlerBase[PokemonGTSRequest]):
         if self._error:
             self._result = Response(status=self._error)
             return
-        if self._request.path == "/" and self._request.method in ("GET", "HEAD"):
+        if self._request.data.path == "/" and self._request.data.method in (
+            "GET",
+            "HEAD",
+        ):
             self._result = Response(
                 body=b"ok", headers={"Content-Type": "text/plain; charset=utf-8"}
             )
             return
-        self._result = self._process(self._session, self._request)
+        self._result = self._process(self._session, self._request.data)
 
-    def _process(self, db: Session, request: PokemonGTSRequest) -> Response:
+    def _process(self, db: Session, request: fnt.PokemonGTSRequest) -> Response:
         if request.path == "/" and request.method in {"GET", "HEAD"}:
             return plain("ok")
         route = _ROUTES.get(request.path)
@@ -133,10 +137,10 @@ class PokemonGTSHandler(HandlerBase[PokemonGTSRequest]):
                 pid,
                 body if action == "setProfile" else None,
                 now,
-                request.data.special_profile,
+                request.command.special_profile,
             )
         elif family == "battletower":
-            result = battle.handle(db, generation, pid, action, request.data)
+            result = battle.handle(db, generation, pid, action, request.command)
         else:
             mode = os.getenv("UNISPY_PKMN_GTS_RESULT_MODE", "normal").strip().lower()
             if action == "result" and mode in _ERRORS:
@@ -145,7 +149,7 @@ class PokemonGTSHandler(HandlerBase[PokemonGTSRequest]):
                 return plain("invalid result mode", 503)
             else:
                 result = world.handle(
-                    db, generation, pid, action, request.data, now, fled_after
+                    db, generation, pid, action, request.command, now, fled_after
                 )
         if isinstance(result, Response):
             return result

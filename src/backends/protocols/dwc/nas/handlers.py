@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 
 from sqlalchemy.orm import Session
 
+import core.contracts.dwc.nas_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.services.partner_auth import service as partner
 from core.contracts.dwc.form import encode_dwc_form
@@ -158,9 +159,9 @@ class NASHandler(HandlerBase[NASRequest]):
         if self._error:
             self._result = Response(status=self._error)
             return
-        self._result = self._process(self._session, self._request)
+        self._result = self._process(self._session, self._request.data)
 
-    def _process(self, db: Session, request: NASRequest) -> Response:
+    def _process(self, db: Session, request: fnt.NASRequest) -> Response:
         node = os.getenv("UNISPY_NAS_NODE_HEADER", "wifiappe1").strip()
         if len(request.body) > 16 * 1024:
             return Response(status=413)

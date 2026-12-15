@@ -1,10 +1,14 @@
-from core.contracts.dwc.http import Request
-from core.contracts.dwc.services import ServiceName, check_packet
-from core.contracts.web_command import WebCommand
+import backends.library.abstractions.contracts as lib
+import core.contracts.dwc.dls1_requests as fnt
+import core.contracts.dwc.services as services
 
 
-class DLS1Request(Request):
-    data: WebCommand
+class RequestBase(lib.RequestBase):
+    data: fnt.DLS1Request
+
+
+class DLS1Request(RequestBase):
+    data: fnt.DLS1Request
 
     def check(self) -> int:
-        return check_packet(ServiceName.DLS1, self)
+        return services.check_packet(services.ServiceName.DLS1, self.data)

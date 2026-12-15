@@ -8,6 +8,7 @@ from xml.etree import ElementTree as ET
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy.orm import Session
 
+import core.contracts.gamespy.brigades_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.gamespy.certificate import verify
 from backends.protocols.gamespy.web_services.data import profile_for
@@ -94,9 +95,9 @@ class BrigadesHandler(HandlerBase[BrigadesRequest]):
         self._request.check()
 
     def _data_operate(self) -> None:
-        self._result = self._process(self._session, self._request)
+        self._result = self._process(self._session, self._request.data)
 
-    def _process(self, db: Session, request: BrigadesRequest) -> Response:
+    def _process(self, db: Session, request: fnt.BrigadesRequest) -> Response:
         headers = {k.lower(): v for k, v in request.headers.items()}
         if len(headers) != len(request.headers):
             return Response(status=400)

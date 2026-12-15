@@ -8,6 +8,7 @@ from urllib.parse import unquote
 
 from sqlalchemy.orm import Session
 
+import core.contracts.public_api.service_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 from core.contracts.gateway import Request, Response
 
@@ -66,14 +67,14 @@ class CatalogHandler(HandlerBase[CatalogRequest]):
         self._request.check()
 
     def _data_operate(self) -> None:
-        self._result = self._process(self._session, self._request)
+        self._result = self._process(self._session, self._request.data)
 
-    def _process(self, db: Session, request: CatalogRequest) -> Response:
+    def _process(self, db: Session, request: fnt.CatalogRequest) -> Response:
         path = request.path
         private = path.startswith("/v1/claims")
         now = datetime.now(UTC)
         try:
-            params = request.data.parameters()
+            params = request.command.parameters()
             query = dict(params)
             if len(query) != len(params):
                 raise ValueError

@@ -7,6 +7,7 @@ from ipaddress import IPv6Address
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy.orm import Session
 
+import core.contracts.team17.content_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 from core.contracts.gateway import Response
 
@@ -119,9 +120,9 @@ class Team17Handler(HandlerBase[Team17Request]):
         self._request.check()
 
     def _data_operate(self) -> None:
-        self._result = self._process(self._session, self._request)
+        self._result = self._process(self._session, self._request.data)
 
-    def _process(self, db: Session, request: Team17Request) -> Response:
+    def _process(self, db: Session, request: fnt.Team17Request) -> Response:
         if request.method not in ("GET", "HEAD"):
             return Response(status=405)
         try:

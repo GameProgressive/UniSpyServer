@@ -9,9 +9,8 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+import core.contracts.dwc.mkw_requests as fnt
 from core.contracts.dwc.http import Response
-
-from .requests import MKWRaceRequest
 
 RANKINGS = {"GetTopTenRankings", "GetTenAboveRankings", "GetFriendRankings"}
 ACTIONS = RANKINGS | {
@@ -264,9 +263,9 @@ def _run(
         _rankings(db, node, game, region, course, result)
 
 
-def soap(db: Session, request: MKWRaceRequest) -> Response:
+def soap(db: Session, request: fnt.MKWRaceRequest) -> Response:
     try:
-        document = request.data.operation()
+        document = request.command.operation()
     except (ET.ParseError, ValueError):
         return Response(status=400, body=b"invalid soap body")
     nodes = []
@@ -288,7 +287,7 @@ def soap(db: Session, request: MKWRaceRequest) -> Response:
     code = result if action == "SubmitGhost" else ET.SubElement(result, "responseCode")
     try:
         with db.begin_nested():
-            _run(db, node, result, request.data.players)
+            _run(db, node, result, request.command.players)
         code.text = "0"
     except ValueError:
         code.text = "7"

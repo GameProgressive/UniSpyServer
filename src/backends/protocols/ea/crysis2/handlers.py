@@ -4,6 +4,7 @@ from urllib.parse import unquote
 
 from sqlalchemy.orm import Session
 
+import core.contracts.ea.crysis2_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 from core.contracts.gateway import Response
 
@@ -23,9 +24,9 @@ class Crysis2Handler(HandlerBase[Crysis2Request]):
         self._request.check()
 
     def _data_operate(self) -> None:
-        self._result = self._process(self._session, self._request)
+        self._result = self._process(self._session, self._request.data)
 
-    def _process(self, db: Session, request: Crysis2Request) -> Response:
+    def _process(self, db: Session, request: fnt.Crysis2Request) -> Response:
         if request.path in telemetry.UPLOAD_PATHS:
             if request.method != "POST":
                 return Response(status=405)

@@ -1,10 +1,14 @@
-from core.contracts.dwc.http import Request
-from core.contracts.dwc.pokemon import Query
-from core.contracts.dwc.services import ServiceName, check_packet
+import backends.library.abstractions.contracts as lib
+import core.contracts.dwc.gts_requests as fnt
+import core.contracts.dwc.services as services
 
 
-class PokemonGTSRequest(Request):
-    data: Query
+class RequestBase(lib.RequestBase):
+    data: fnt.PokemonGTSRequest
+
+
+class PokemonGTSRequest(RequestBase):
+    data: fnt.PokemonGTSRequest
 
     def check(self) -> int:
-        return check_packet(ServiceName.GTS, self)
+        return services.check_packet(services.ServiceName.GTS, self.data)

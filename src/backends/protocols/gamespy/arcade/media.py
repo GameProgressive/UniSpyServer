@@ -7,11 +7,11 @@ import re
 from PIL import Image
 from sqlalchemy.orm import Session
 
+import core.contracts.gamespy.arcade_requests as fnt
 from core.contracts.gateway import Response
 
 from . import data as storage
 from .common import Params, authenticated, content, number, plain
-from .requests import ArcadeRequest
 
 _IMAGE_LIMIT = 2 * 1024 * 1024
 _INVALID = "GSIERR: invalid request"
@@ -38,9 +38,9 @@ def _jpeg(data: bytes, expected: tuple[int, int]) -> bytes:
 
 
 def _upload(
-    db: Session, route: str, request: ArcadeRequest, p: Params, mime: str
+    db: Session, route: str, request: fnt.ArcadeRequest, p: Params, mime: str
 ) -> Response:
-    if request.data.size > _IMAGE_LIMIT + 65536:
+    if request.command.size > _IMAGE_LIMIT + 65536:
         return Response(status=413)
     pid = authenticated(db, p)
     if pid is None:
@@ -52,7 +52,7 @@ def _upload(
             r"[a-zA-Z0-9_.-]{1,128}", filename
         ):
             return plain(_INVALID)
-        data = request.data.upload
+        data = request.command.upload
         if data is None:
             return plain("GSIERR: missing data")
         if len(data) > 65536:
@@ -68,9 +68,9 @@ def _upload(
             ("portraits", (96, 96)) if route == "ppost.asp" else ("icons", (20, 16))
         )
         try:
-            if data_error := request.data.error:
+            if data_error := request.command.error:
                 raise ValueError(data_error)
-            image = _jpeg(request.data.upload or b"", dimensions)
+            image = _jpeg(request.command.upload or b"", dimensions)
         except ValueError as exc:
             message = str(exc)
             if message not in {
@@ -88,7 +88,7 @@ def _upload(
     return plain("GSIOK")
 
 
-def serve(db: Session, request: ArcadeRequest, p: Params, mime: str) -> Response:
+def serve(db: Session, request: fnt.ArcadeRequest, p: Params, mime: str) -> Response:
     route = request.path.removeprefix("/software/imglib/")
     if route in {"userfilepost.asp", "ppost.asp", "ippost.asp"}:
         if request.method != "POST":
@@ -112,7 +112,7 @@ def serve(db: Session, request: ArcadeRequest, p: Params, mime: str) -> Response
     return Response(status=404)
 
 
-def crash(db: Session, request: ArcadeRequest, p: Params, mime: str) -> Response:
+def crash(db: Session, request: fnt.ArcadeRequest, p: Params, mime: str) -> Response:
     if len(request.body) > 8 * 1024 * 1024:
         return Response(status=413)
     limits = {

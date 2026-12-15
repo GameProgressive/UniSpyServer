@@ -91,6 +91,7 @@ class Service(ServiceBase):
 
             class Handler(TerminalHandler):
                 service = name
+                server_id = config.server_id
                 limiter = rate
 
             class Terminal(TcpService):
