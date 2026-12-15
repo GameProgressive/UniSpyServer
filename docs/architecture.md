@@ -76,3 +76,22 @@ must be live handles in the same frontend group. UDP replies use sockets
 already bound for that protocol. Run cooperating listeners together.
 The separate [URS](publishers/urs.md) reactor forwards admitted datagrams
 locally after a trusted allocation.
+
+## Backend protocol packages
+
+Each service under `src/backends/protocols/<family>` owns four modules.
+Server Browser uses one package per version.
+
+- `requests.py` defines and validates the inbound contract.
+- `handlers.py` uses `HandlerBase` to coordinate validation, data operations,
+  result construction and response construction. Use `handle_in_session` when
+  composing operations inside the caller's transaction.
+- `responses.py` declares the response type used by the handler. Payloads
+  travel in `DataResponse.result`. Acknowledgements use `OKResponse`.
+- `data.py` contains persistence operations or the service's external data access.
+  Shared stores and protocol codecs can be used by several services.
+
+Keep package initializers free of business logic. Register routes in
+`src/backends/routers/<family>`. Shared registration and partner authentication
+live under `common`. Run `python scripts/ci/architecture.py` from the repository
+root to check package boundaries, module presence and direct storage calls.

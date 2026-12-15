@@ -165,7 +165,12 @@ class FileStorageTests(FileHttpCase):
             self.assertEqual(url, CONFIG.backend.http_url + wire.FILE_PATH)
             return client.post(wire.FILE_PATH, headers=headers, content=data)
 
-        self.enterContext(patch.object(api, "get_engine", return_value=conn))
+        self.enterContext(
+            patch(
+                "backends.library.abstractions.handler_base.get_engine",
+                return_value=conn,
+            )
+        )
         self.enterContext(patch.object(wire.backend, "post", side_effect=forward))
 
     def test_binary_round_trip_and_game_isolation(self):

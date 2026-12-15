@@ -57,8 +57,73 @@ def violations():
                     yield f"{path}:{node.lineno} GameSpy parsing belongs in frontends"
 
 
+def protocol_violations():
+    root = SRC / "backends" / "protocols"
+    required = {"requests.py", "handlers.py", "responses.py", "data.py"}
+    services = {p.parent for p in root.rglob("*.py") if p.name in required}
+    for service in sorted(services):
+        for name in sorted(required):
+            path = service / name
+            if not path.is_file():
+                yield f"{path} missing protocol layer"
+                continue
+            module = ast.parse(path.read_bytes(), filename=str(path))
+            definitions = [
+                n for n in module.body if isinstance(n, (ast.ClassDef, ast.FunctionDef))
+            ]
+            if not definitions:
+                yield f"{path} needs a local implementation"
+            if name == "handlers.py":
+                handlers = [
+                    n
+                    for n in definitions
+                    if isinstance(n, ast.ClassDef)
+                    and any(
+                        ast.unparse(base).split("[")[0] == "HandlerBase"
+                        for base in n.bases
+                    )
+                ]
+                if not handlers:
+                    yield f"{path} needs a HandlerBase implementation"
+                for handler in handlers:
+                    if not any(
+                        isinstance(base, ast.Subscript) for base in handler.bases
+                    ):
+                        continue
+                    fields = {
+                        ast.unparse(n.target)
+                        for n in handler.body
+                        if isinstance(n, ast.AnnAssign)
+                    }
+                    for field in sorted({"_request", "_result", "response"} - fields):
+                        yield f"{path}:{handler.lineno} missing {field} annotation"
+    for path in root.rglob("__init__.py"):
+        for node in ast.parse(path.read_bytes()).body:
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                yield f"{path}:{node.lineno} move implementation out of package initializer"
+    routers = SRC / "backends" / "routers"
+    for path in [*routers.rglob("*.py"), *root.rglob("handlers.py")]:
+        tree = ast.parse(path.read_bytes())
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call) or not isinstance(
+                node.func, ast.Attribute
+            ):
+                continue
+            if node.func.attr in {
+                "query",
+                "execute",
+                "scalar",
+                "scalars",
+                "add",
+                "delete",
+                "flush",
+                "commit",
+            } and ast.unparse(node.func.value) in {"db", "session", "self._session"}:
+                yield f"{path}:{node.lineno} move storage calls to data.py"
+
+
 if __name__ == "__main__":
-    errors = list(violations())
+    errors = [*violations(), *protocol_violations()]
     if errors:
         raise SystemExit("\n".join(errors))
     print("Runtime package boundaries verified")

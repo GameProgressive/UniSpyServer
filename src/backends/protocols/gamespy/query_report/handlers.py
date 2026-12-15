@@ -1,6 +1,3 @@
-from sqlalchemy.orm import Session
-
-from backends.library.abstractions.contracts import OKResponse
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.library.database.pg_orm import GameServerCaches
 from backends.protocols.gamespy.query_report import data
@@ -11,19 +8,21 @@ from backends.protocols.gamespy.query_report.requests import (
     HeartbeatRequestV1,
     KeepAliveRequest,
 )
-from core.contracts.websocket import WebsocketMessage
 from core.contracts.query_report.enums import GameServerStatus
 from core.contracts.query_report.exceptions import QRException
+from core.contracts.websocket import WebsocketMessage
+
+from .responses import QueryReportAck
 
 
 class AvaliableHandler(HandlerBase):
     _request: AvaliableRequest
-    response: OKResponse
+    response: QueryReportAck
 
 
 class ChallengeHandler(HandlerBase):
     _request: HeartBeatRequest
-    response: OKResponse
+    response: QueryReportAck
 
     def _data_operate(self) -> None:
         data.status_update(self._session, self._request.data.instant_key)
@@ -36,7 +35,7 @@ class HeartbeatHandler(HandlerBase):
     """
 
     _request: HeartBeatRequest
-    response: OKResponse
+    response: QueryReportAck
 
     def _data_operate(self) -> None:
         # clean the expired server cache
@@ -83,7 +82,7 @@ class HeartbeatHandlerV1(HandlerBase):
     """
 
     _request: HeartbeatRequestV1
-    response: OKResponse
+    response: QueryReportAck
 
     def _data_operate(self) -> None:
         # clean the expired server cache
@@ -121,7 +120,7 @@ class HeartbeatHandlerV1(HandlerBase):
 
 class KeepAliveHandler(HandlerBase):
     _request: KeepAliveRequest
-    response: OKResponse
+    response: QueryReportAck
 
     def _data_operate(self) -> None:
         assert isinstance(self._request.data.instant_key, str)
@@ -132,9 +131,9 @@ class KeepAliveHandler(HandlerBase):
 
 class ClientMessageHandler(HandlerBase):
     _request: ClientMessageRequest
-    response: OKResponse
+    response: QueryReportAck
 
-    def _response_construct(self) -> None:
+    def _data_operate(self) -> None:
         # todo use websocket to send the message to qr client, but how to determine which qr router should be received
         # currently we just use broadcast message to all qr frontends
         from backends.protocols.gamespy.query_report.broker import get_manager

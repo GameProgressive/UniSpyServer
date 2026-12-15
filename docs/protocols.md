@@ -59,3 +59,20 @@ Listener names and overrides are defined in [listeners.py](../src/core/contracts
 ## Verification
 
 The [CI guide](ci-cd.md) describes the isolated PostgreSQL and Redis runs. Hardware compatibility, retail keys and production throughput require independent testing. No console credentials or game archives are included in these migrations.
+
+## Private protocol RPC migration
+
+Deploy frontend and backend from the same revision. The legacy paths
+`/internal/protocols/{name}` and `/internal/dwc/{service}` have been removed.
+Public game ports and game packet formats are unchanged. Use
+`core.contracts.routes.route_for` after selecting the listener. Examples include
+`/DWC/NAS/LoginHandler`, `/EA/FESL/LoginHandler` and
+`/EA/Theater/CreateGameHandler`. These operations share their service's
+transaction and response implementation. The backend rejects a mismatch between
+a recognized command and its selected route.
+
+Services that require connection state to interpret frames, including Medius,
+use a service-specific frame endpoint. Other listeners use packet, HTTP or
+datagram handlers. Unknown commands remain subject to the service's wire-level
+error handling. No RPC path accepts an arbitrary module name. Family-specific
+bearer checks and streaming limits run before JSON parsing.
