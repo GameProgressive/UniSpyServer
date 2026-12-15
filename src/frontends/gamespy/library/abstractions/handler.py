@@ -71,26 +71,20 @@ class CmdHandlerBase:
         else:
             self._is_fetching = True
 
-    def _get_exception_mappings(self):
-        if "_exceptions_mapping" in self.__class__.__annotations__:
-            if len(self._exceptions_mapping) == 0:
+    def _get_exception_mappings(self) -> None:
+        if "_exceptions_mapping" in type(self).__annotations__:
+            if not self._exceptions_mapping:
                 raise UniSpyException("init _exceptions_mapping in child class")
 
-    def _get_property_types(self):
-        """
-        get result and response type by annotations
-        """
-        if "_result" in self.__class__.__annotations__:
-            self._result_cls = self.__class__.__annotations__["_result"]
-            if self._result_cls == ResultBase:
-                self._result_cls = None
-        else:
+    def _get_property_types(self) -> None:
+        """Read only the annotations declared on the concrete handler."""
+        annotations = type(self).__annotations__
+        self._result_cls = annotations.get("_result")
+        self._response_cls = annotations.get("_response")
+
+        if self._result_cls is ResultBase:
             self._result_cls = None
-        if "_response" in self.__class__.__annotations__:
-            self._response_cls = self.__class__.__annotations__["_response"]
-            if self._response_cls == ResponseBase:
-                self._response_cls = None
-        else:
+        if self._response_cls is ResponseBase:
             self._response_cls = None
 
     def handle(self) -> None:
