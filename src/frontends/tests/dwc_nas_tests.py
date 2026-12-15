@@ -11,11 +11,16 @@ from sqlalchemy.orm import Session
 from backends.library.database.engine import get_engine
 from backends.library.database.partner_auth import Partner, PartnerRule
 from backends.protocols.dwc import nas
+from backends.protocols.dwc.nas.handlers import NASHandler
+from backends.protocols.dwc.nas.requests import NASRequest
 from backends.protocols.gamespy.partner import with_challenge
 from backends.services.partner_auth import service
 from backends.services.partner_auth.wire import opaque_token_hash
 from core.contracts.dwc.form import decode_dwc_form, encode_dwc_form
 from core.contracts.dwc.http import Request
+from frontends.tests.protocol_helpers import in_session
+
+run_nas = in_session(NASHandler, NASRequest)
 
 
 class NasWireTests(unittest.TestCase):
@@ -78,7 +83,7 @@ class NasWireTests(unittest.TestCase):
             Session() as db,
             patch.dict(os.environ, UNISPY_NAS_NODE_HEADER="test-node"),
         ):
-            probe = nas.handle(db, Request(method="GET", path="/"))
+            probe = run_nas(db, Request(method="GET", path="/"))
             self.assertEqual(probe.body, b"ok")
             self.assertEqual(probe.headers["node"], "test-node")
             self.assertEqual(probe.headers["server"], "BigIP")
@@ -89,7 +94,7 @@ class NasWireTests(unittest.TestCase):
                 (Request(method="POST", path="/ac", body=b"action=login"), 400),
                 (Request(method="POST", path="/pr", body=b"x" * 16385), 413),
             ):
-                self.assertEqual(nas.handle(db, request).status, status)
+                self.assertEqual(run_nas(db, request).status, status)
 
     def test_profanity_words_and_regions(self):
         env = {
@@ -101,7 +106,7 @@ class NasWireTests(unittest.TestCase):
                 {"words": "clean\tB-l-o-c-k-e-d\tregional word\tLOCAL\t"}
             )
             reply = decode_dwc_form(
-                nas.handle(db, Request(method="POST", path="/pr", body=body)).body
+                run_nas(db, Request(method="POST", path="/pr", body=body)).body
             )
             self.assertEqual(reply["prwords"], "01110")
             self.assertEqual(reply["returncd"], "000")
@@ -110,7 +115,7 @@ class NasWireTests(unittest.TestCase):
             self.assertEqual(reply["prwordsJ"], "01100")
             self.assertEqual(reply["prwordsJ"], reply["prwordsP"])
             empty = decode_dwc_form(
-                nas.handle(db, Request(method="POST", path="/pr")).body
+                run_nas(db, Request(method="POST", path="/pr")).body
             )
             self.assertEqual(empty["prwords"], "")
 
@@ -148,7 +153,7 @@ class NasAccountTests(unittest.TestCase):
 
     def call(self, action: str, **data: str | bytes) -> dict[str, str]:
         body = encode_dwc_form({"action": action, **data})
-        reply = nas.handle(
+        reply = run_nas(
             self.db,
             Request(
                 method="POST",

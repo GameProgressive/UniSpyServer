@@ -1,12 +1,6 @@
-"""Gen V random matchup and GTS soft validation of encrypted party records."""
-
 import os
 import struct
 from itertools import permutations
-
-from sqlalchemy.orm import Session
-
-from core.contracts.dwc.http import Request, Response
 
 _ORDERS = tuple(permutations(range(4)))
 _RECORD_SIZE = 220
@@ -65,28 +59,3 @@ def _tail() -> bytes:
     if len(tails) > 1:
         raise ValueError("Conflicting response tails")
     return next(iter(tails), bytes(128))
-
-
-def handle(db: Session, request: Request) -> Response:
-    if request.path != "/pokemon/validate":
-        return Response(status=404)
-    if request.method != "POST":
-        return Response(status=405)
-    token, _, payload = request.body.partition(b"\0")
-    try:
-        token.decode("utf-8")
-    except UnicodeDecodeError:
-        return Response(status=400)
-    if payload[:2] not in (b"\0\0", b"\0\1") or (len(payload) - 2) % _RECORD_SIZE:
-        return Response(status=400)
-    try:
-        tail = _tail()
-    except ValueError:
-        return Response(status=503)
-    results = bytearray([0])
-    for pos in range(2, len(payload), _RECORD_SIZE):
-        valid = valid_record(payload[pos : pos + _RECORD_SIZE])
-        if not valid:
-            results[0] = 1
-        results.extend(bytes(4) if valid else b"\0\0\0\x3c")
-    return Response(body=bytes(results) + tail, headers={"Content-Type": "text/plain"})

@@ -9,9 +9,11 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from backends.library.abstractions.contracts import ErrorResponse
 from backends.library.database.pg_orm import get_engine, init_database
+from backends.protocols.dwc import storage as dwc
 from backends.relay.lifecycle import managed_relay
-from backends.routers import dwc, gateway
+from backends.routers import gateway
 from backends.routers.common import partner_auth, services
+from backends.routers.dwc.registry import router as dwc_router
 from backends.routers.gamespy import (
     atlas,
     chat,
@@ -47,10 +49,10 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(lifespan=lifespan)
+app.include_router(dwc_router)
 
 app.include_router(services.router)
 app.include_router(partner_auth.router)
-app.include_router(dwc.router)
 app.include_router(gateway.router)
 app.include_router(gcdkey.router)
 app.include_router(sake_files.router)

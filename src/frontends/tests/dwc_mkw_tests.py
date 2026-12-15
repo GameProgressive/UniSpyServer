@@ -14,7 +14,12 @@ from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
 from backends.protocols.dwc import mkw
+from backends.protocols.dwc.mkw.handlers import MKWRaceHandler
+from backends.protocols.dwc.mkw.requests import MKWRaceRequest
 from core.contracts.dwc.http import Request
+from frontends.tests.protocol_helpers import in_session
+
+run_mkw = in_session(MKWRaceHandler, MKWRaceRequest)
 
 
 def _b64(body: bytes) -> str:
@@ -78,7 +83,7 @@ class RaceTests(unittest.TestCase):
         )
 
     def admin(self, resource, **data):
-        return mkw.handle(
+        return run_mkw(
             self.db,
             Request(
                 method="POST",
@@ -96,7 +101,7 @@ class RaceTests(unittest.TestCase):
         if action == "SubmitScores":
             content = f"<gameData>{content}</gameData>"
         xml = f'<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><{action} xmlns="http://gamespy.net/RaceService/">{content}</{action}></s:Body></s:Envelope>'
-        result = mkw.handle(
+        result = run_mkw(
             self.db,
             Request(
                 method="POST",
@@ -160,16 +165,14 @@ class RaceTests(unittest.TestCase):
             self.assertIn("<responseCode>7", self.submit(user=user))
         for bad in (b"<!DOCTYPE a><SubmitScores/>", b"<abc/>", b"\xff"):
             self.assertEqual(
-                mkw.handle(
+                run_mkw(
                     self.db, Request(method="POST", path=mkw.SOAP_PATH, body=bad)
                 ).status,
                 400,
             )
         self.assertIn("<numrecords>0", self.soap("GetTopTenRankings"))
         self.assertEqual(
-            mkw.handle(
-                self.db, Request(method="POST", path=mkw.ADMIN + "regions")
-            ).status,
+            run_mkw(self.db, Request(method="POST", path=mkw.ADMIN + "regions")).status,
             401,
         )
 
@@ -247,7 +250,7 @@ class RaceTests(unittest.TestCase):
             ).status,
             204,
         )
-        payload = mkw.handle(
+        payload = run_mkw(
             self.db, Request(method="GET", path="/raceservice/maindl_eu_en.ashx")
         ).body
         self.assertEqual(len(payload), 0xBC00)
@@ -310,10 +313,10 @@ class RaceTests(unittest.TestCase):
             204,
         )
         path = "/raceservice/" + name
-        result = mkw.handle(self.db, Request(method="GET", path=path))
+        result = run_mkw(self.db, Request(method="GET", path=path))
         self.assertEqual(result.body, payload)
         self.assertEqual(
-            mkw.handle(
+            run_mkw(
                 self.db,
                 Request(
                     method="GET",

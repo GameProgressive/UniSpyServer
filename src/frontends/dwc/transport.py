@@ -6,11 +6,10 @@ import socketserver
 import struct
 from time import monotonic
 
-from pydantic import ValidationError
-
 from core.configs import CONFIG
 from core.contracts.dwc.http import MAX_REPLY, Request, Response
-from core.contracts.dwc.services import GENERATIONS, ServiceName, body_limit
+from core.contracts.dwc.services import GENERATIONS, ServiceName, body_limit, target
+from core.contracts.routes import ROUTES
 from core.exceptions.general import UniSpyException
 from frontends.library.network.backend_client import backend
 from frontends.library.network.http_handler import HttpClient, HttpHandler
@@ -23,7 +22,7 @@ def exchange(service: ServiceName, request: Request) -> Response:
     """The caller token authenticates the frontend, independently of console auth."""
     try:
         with backend.post(
-            f"{CONFIG.backend.http_url}/internal/dwc/{service}",
+            f"{CONFIG.backend.http_url}{ROUTES[target(service, request.path)]}",
             data=request.model_dump_json().encode(),
             headers={
                 "Content-Type": "application/json",
@@ -33,8 +32,8 @@ def exchange(service: ServiceName, request: Request) -> Response:
         ) as reply:
             if reply.status_code != 200 or len(reply.content) > 2 * MAX_REPLY:
                 return Response(status=502)
-            return Response.model_validate_json(reply.content)
-    except (UniSpyException, ValidationError):
+            return Response.model_validate(reply.json()["result"])
+    except (UniSpyException, ValueError, TypeError, KeyError):
         # A lost reply may follow a committed upload or trade. Never retry here.
         return Response(status=502)
 

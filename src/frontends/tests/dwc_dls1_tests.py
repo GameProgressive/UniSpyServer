@@ -13,9 +13,16 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
-from backends.protocols.dwc import dls1, nas
+from backends.protocols.dwc.dls1.handlers import DLS1Handler
+from backends.protocols.dwc.dls1.requests import DLS1Request
+from backends.protocols.dwc.nas.handlers import NASHandler
+from backends.protocols.dwc.nas.requests import NASRequest
 from core.contracts.dwc.form import decode_dwc_form, encode_dwc_form
 from core.contracts.dwc.http import Request, Response
+from frontends.tests.protocol_helpers import in_session
+
+run_nas = in_session(NASHandler, NASRequest)
+run_dls1 = in_session(DLS1Handler, DLS1Request)
 
 
 @unittest.skipUnless(os.getenv("UNISPY_TEST_POSTGRES") == "1", "disposable PostgreSQL")
@@ -41,7 +48,7 @@ class Dls1Tests(unittest.TestCase):
 
     def admin(self, endpoint: str, **fields) -> Response:
         body = json.dumps({"gamecd": "TEST", **fields}).encode()
-        return dls1.handle(
+        return run_dls1(
             self.db,
             Request(
                 method="POST",
@@ -61,7 +68,7 @@ class Dls1Tests(unittest.TestCase):
         self.assertEqual(self.admin("content", **{**publication, **fields}).status, 204)
 
     def download(self, action: str, **fields) -> Response:
-        return dls1.handle(
+        return run_dls1(
             self.db,
             Request(
                 method="POST",
@@ -104,7 +111,7 @@ class Dls1Tests(unittest.TestCase):
             path="/internal/dls1/content/TEST/gift1",
             headers=self.headers,
         )
-        self.assertEqual(dls1.handle(self.db, delete).status, 204)
+        self.assertEqual(run_dls1(self.db, delete).status, 204)
         self.assertEqual(self.download("contents", contents="gift1").status, 404)
 
     def test_large_list_streaming_and_upload_limits(self):
@@ -174,7 +181,7 @@ class Dls1Tests(unittest.TestCase):
 
     def test_auth_before_parse_and_invalid_inputs(self):
         req = Request(method="POST", path="/internal/dls1/content", body=b"broken")
-        self.assertEqual(dls1.handle(self.db, req).status, 401)
+        self.assertEqual(run_dls1(self.db, req).status, 401)
         for change in (
             {"filename": "../bad"},
             {"filename": "x\tname"},
@@ -201,7 +208,7 @@ class Dls1Tests(unittest.TestCase):
         self.assertEqual(self.download("", gamecd="").status, 400)
         self.assertEqual(self.download("contents", contents="\x00").status, 400)
         os.environ.pop("UNISPY_DLS1_INTERNAL_TOKEN")
-        self.assertEqual(dls1.handle(self.db, req).status, 404)
+        self.assertEqual(run_dls1(self.db, req).status, 404)
 
     def test_routes_bad_encoding_and_unknown_actions(self):
         for method, path, expected in (
@@ -218,11 +225,11 @@ class Dls1Tests(unittest.TestCase):
                     "headers": {"authorization": self.headers["authorization"]},
                 }
             )
-            self.assertEqual(dls1.handle(self.db, request).status, expected)
+            self.assertEqual(run_dls1(self.db, request).status, expected)
         request = Request(
             method="POST", path="/download", body=b"gamecd=TEST&action=\xff"
         )
-        self.assertEqual(dls1.handle(self.db, request).status, 400)
+        self.assertEqual(run_dls1(self.db, request).status, 400)
         self.assertEqual(self.download("unknown").body, b"")
         os.environ["UNISPY_DLS1_ENVIRONMENT"] = "invalid"
         self.assertEqual(self.download("count").status, 503)
@@ -236,7 +243,7 @@ class Dls1Tests(unittest.TestCase):
                 path="/ac",
                 body=encode_dwc_form({"passwd": password, **fields}),
             )
-            return decode_dwc_form(nas.handle(self.db, request).body)
+            return decode_dwc_form(run_nas(self.db, request).body)
 
         userid = account(action="acctcreate")["userid"]
         self.assertEqual(

@@ -3,10 +3,14 @@
 import struct
 from collections import defaultdict
 
-from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from core.contracts.dwc.http import Request, Response
+from backends.library.abstractions.handler_base import HandlerBase
+from core.contracts.dwc.http import Response
+
+from . import data as storage
+from .requests import PokemonGlobalTerminalRequest
+from .responses import PokemonGlobalTerminalResponse
 
 _GEN4_SIZES = {
     0x08: 0x360,
@@ -84,20 +88,13 @@ def _gallery(db: Session, gen: int, op: int, pid: int, data: bytes) -> bytes:
             data = data[4:]
         else:
             category = struct.unpack_from("<H", data, 0x84 if gen == 5 else 0x8C)[0]
-        serial = db.scalar(
-            text("""
-            INSERT INTO dwc.pkmn_terminal_gallery (kind,pid,category,data)
-            VALUES (:kind,:pid,:category,:data) RETURNING serial
-        """),
-            {"kind": kind, "pid": pid, "category": category, "data": data},
+        serial = storage.insert_pkmn_terminal_gallery(
+            db, {"kind": kind, "pid": pid, "category": category, "data": data}
         )
         return struct.pack("<2xQ", serial)
     category = struct.unpack_from("<I" if kind == "box" else "<H", data, 4)[0]
-    rows = db.execute(
-        text("""
-        SELECT serial,pid,data FROM dwc.pkmn_terminal_gallery
-        WHERE kind=:kind AND category=:category ORDER BY serial DESC LIMIT :limit
-    """),
+    rows = storage.select_pkmn_terminal_gallery(
+        db,
         {
             "kind": kind,
             "category": category,
@@ -151,13 +148,10 @@ def _upload_video(db: Session, gen: int, pid: int, data: bytes) -> bytes | None:
         signature = data[6312 : 6312 + size]
         data = data[:6308]
     header = data[:header_len]
-    key = db.execute(text("SELECT nextval('dwc.pkmn_video_id')")).scalar_one()
+    key = storage.select_upload_video(db).scalar_one()
     serial = _video_serial(key)
-    db.execute(
-        text("""
-        INSERT INTO dwc.pkmn_terminal_videos (id,serial,gen,pid,header,data,signature,metagame,country,region,party)
-        VALUES (:key,:serial,:gen,:pid,:header,:data,:signature,:metagame,:country,:region,:party)
-    """),
+    storage.insert_pkmn_terminal_videos(
+        db,
         {
             "key": key,
             "serial": serial,
@@ -182,18 +176,8 @@ def _search_videos(db: Session, gen: int, data: bytes) -> bytes:
     country, region = data[7:9] if gen == 4 else data[10:12]
     formats, popular = _formats(gen, ranking, category)
     # Decay while reading instead of refreshing the whole table as epochs roll over.
-    rows = db.execute(
-        text("""
-        SELECT serial,pid,header FROM dwc.pkmn_terminal_videos
-        WHERE gen=:gen AND metagame=ANY(:formats)
-            AND (:ranked OR (
-                (:species=65535 OR :species=ANY(party))
-                AND (:country=255 OR country=:country) AND (:region=255 OR region=:region)
-            ))
-        ORDER BY CASE WHEN :popular THEN
-            popularity * power(0.5::float8, extract(epoch FROM now()-observed_at)/604800.0)
-        END DESC, id DESC LIMIT 30
-    """),
+    rows = storage.select_pkmn_terminal_videos(
+        db,
         {
             "gen": gen,
             "formats": formats,
@@ -212,14 +196,8 @@ def _search_videos(db: Session, gen: int, data: bytes) -> bytes:
 def _video_event(db: Session, gen: int, serial: int, saved: bool) -> bytes:
     if serial > 999999999999:
         return _ERROR
-    row = db.execute(
-        text("""
-        UPDATE dwc.pkmn_terminal_videos SET views=views+:view, saves=saves+:save,
-            popularity=popularity*power(0.5::float8, extract(epoch FROM now()-observed_at)/604800.0)+1,
-            observed_at=now()
-        WHERE gen=:gen AND serial=:serial RETURNING pid,header,data
-    """),
-        {"serial": serial, "gen": gen, "view": int(not saved), "save": int(saved)},
+    row = storage.update_pkmn_terminal_videos(
+        db, {"serial": serial, "gen": gen, "view": int(not saved), "save": int(saved)}
     ).first()
     if row is None:
         return _ERROR
@@ -245,13 +223,8 @@ def _encode_teams(
 
 def _rankings(db: Session, pid: int, data: bytes) -> bytes:
     if data:
-        db.execute(text("SELECT pg_advisory_xact_lock(1735685249, 12)"))
-    periods = db.execute(
-        text("""
-        SELECT id,record_types, ends_at>now() AS active FROM dwc.pkmn_trainer_periods
-        WHERE starts_at<=now() ORDER BY starts_at DESC LIMIT 2
-    """)
-    ).all()
+        storage.select_rankings(db)
+    periods = storage.select_pkmn_trainer_periods(db).all()
     if len(periods) != 2 or not periods[0].active:
         return _ERROR
     current, previous = periods
@@ -261,30 +234,14 @@ def _rankings(db: Session, pid: int, data: bytes) -> bytes:
     entries = list(struct.iter_unpack("<II", data[12:]))
     if [kind for kind, _ in entries] != current.record_types:
         return _ERROR
-    db.execute(
-        text("""
-        DELETE FROM dwc.pkmn_trainer_scores WHERE period IN
-          (SELECT id FROM dwc.pkmn_trainer_periods WHERE ends_at <= now() AND id<>:previous)
-    """),
-        {"previous": previous.id},
-    )
-    retained = db.execute(
-        text("""
-        SELECT count(*) FROM dwc.pkmn_trainer_scores WHERE period<>:current OR pid<>:pid
-    """),
-        {"current": current.id, "pid": pid},
+    storage.delete_pkmn_trainer_scores(db, {"previous": previous.id})
+    retained = storage.select_pkmn_trainer_scores_rankings(
+        db, {"current": current.id, "pid": pid}
     ).scalar_one()
     if retained + len(entries) > 65536:
         return _ERROR
-    db.execute(
-        text("""
-        INSERT INTO dwc.pkmn_trainer_scores
-          (period,pid,trainer_class,birth_month,species,record_type,score)
-        VALUES (:period,:pid,:trainer,:month,:species,:kind,:score)
-        ON CONFLICT (period,pid,record_type) DO UPDATE SET
-          trainer_class=excluded.trainer_class, birth_month=excluded.birth_month,
-          species=excluded.species,score=excluded.score
-    """),
+    storage.insert_pkmn_trainer_scores(
+        db,
         [
             {
                 "period": current.id,
@@ -299,15 +256,8 @@ def _rankings(db: Session, pid: int, data: bytes) -> bytes:
         ],
     )
     groups: dict[tuple[int, int, int], dict[int, int]] = defaultdict(dict)
-    rows = db.execute(
-        text("""
-        SELECT period, record_type, team.dimension, team.id, sum(score) AS total
-        FROM dwc.pkmn_trainer_scores
-        CROSS JOIN LATERAL (VALUES (1,trainer_class),(2,birth_month),(3,species)) AS team(dimension,id)
-        WHERE period IN (:current,:previous)
-        GROUP BY period,record_type,team.dimension,team.id
-    """),
-        {"current": current.id, "previous": previous.id},
+    rows = storage.select_pkmn_trainer_scores(
+        db, {"current": current.id, "previous": previous.id}
     )
     for row in rows:
         groups[row.period, row.record_type, row.dimension][row.id] = int(row.total)
@@ -332,33 +282,47 @@ def _rankings(db: Session, pid: int, data: bytes) -> bytes:
     return bytes(result)
 
 
-def handle(db: Session, request: Request) -> Response:
-    if request.method != "TCP" or request.path not in ("/gen4", "/gen5"):
-        return Response(status=404)
-    gen = 4 if request.path == "/gen4" else 5
-    packet = request.body
-    if len(packet) < 320 or struct.unpack_from("<I", packet)[0] != len(packet):
-        return Response(status=400)
-    op = packet[4]
-    sizes = _GEN4_SIZES if gen == 4 else _GEN5_SIZES
-    if sizes.get(op) != len(packet):
-        return Response(status=400)
-    if gen == 4:
-        packet = crypt_gen4(packet)
-    pid = struct.unpack_from("<I", packet, 8)[0]
-    data = packet[0x140:]
-    if op < 0xD8:
-        body = _gallery(db, gen, op, pid, data)
-    elif gen == 4 and op >= 0xF0:
-        body = _rankings(db, pid, data)
-    elif op in (0xD8, 0xF0):
-        body = _upload_video(db, gen, pid, data)
-        if body is None:
+class PokemonGlobalTerminalHandler(HandlerBase[PokemonGlobalTerminalRequest]):
+    _request: PokemonGlobalTerminalRequest
+    _result: Response
+    response: PokemonGlobalTerminalResponse
+
+    def _request_check(self) -> None:
+        self._error = self._request.check()
+
+    def _data_operate(self) -> None:
+        if self._error:
+            self._result = Response(status=self._error)
+            return
+        self._result = self._process(self._session, self._request)
+
+    def _process(self, db: Session, request: PokemonGlobalTerminalRequest) -> Response:
+        if request.method != "TCP" or request.path not in ("/gen4", "/gen5"):
+            return Response(status=404)
+        gen = 4 if request.path == "/gen4" else 5
+        packet = request.body
+        if len(packet) < 320 or struct.unpack_from("<I", packet)[0] != len(packet):
             return Response(status=400)
-    elif op in (0xD9, 0xF1):
-        body = _search_videos(db, gen, data)
-    else:
-        serial = struct.unpack_from("<Q", data)[0]
-        body = _video_event(db, gen, serial, op in (0xDB, 0xF3))
-    result = struct.pack("<IBB", len(body) + 6, op, packet[5]) + body
-    return Response(body=crypt_gen4(result) if gen == 4 else result)
+        op = packet[4]
+        sizes = _GEN4_SIZES if gen == 4 else _GEN5_SIZES
+        if sizes.get(op) != len(packet):
+            return Response(status=400)
+        if gen == 4:
+            packet = crypt_gen4(packet)
+        pid = struct.unpack_from("<I", packet, 8)[0]
+        data = packet[0x140:]
+        if op < 0xD8:
+            body = _gallery(db, gen, op, pid, data)
+        elif gen == 4 and op >= 0xF0:
+            body = _rankings(db, pid, data)
+        elif op in (0xD8, 0xF0):
+            body = _upload_video(db, gen, pid, data)
+            if body is None:
+                return Response(status=400)
+        elif op in (0xD9, 0xF1):
+            body = _search_videos(db, gen, data)
+        else:
+            serial = struct.unpack_from("<Q", data)[0]
+            body = _video_event(db, gen, serial, op in (0xDB, 0xF3))
+        result = struct.pack("<IBB", len(body) + 6, op, packet[5]) + body
+        return Response(body=crypt_gen4(result) if gen == 4 else result)

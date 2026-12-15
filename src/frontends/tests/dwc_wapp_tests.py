@@ -11,8 +11,13 @@ from unittest.mock import patch
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
-from backends.protocols.dwc import wapp
+from backends.protocols.dwc.wapp.handlers import WAPPHandler
+from backends.protocols.dwc.wapp.requests import WAPPRequest
 from core.contracts.dwc.http import Request, Response
+from frontends.tests.protocol_helpers import in_session
+
+run_wapp = in_session(WAPPHandler, WAPPRequest)
+
 
 _PATH = "/address/078.alas"
 _MODIFIED = "Sun, 06 Sep 2026 12:00:00 GMT"
@@ -37,7 +42,7 @@ class WappTests(unittest.TestCase):
             "body_base64": base64.b64encode(payload).decode(),
             **fields,
         }
-        return wapp.handle(
+        return run_wapp(
             self.db,
             Request(
                 method="POST",
@@ -54,7 +59,7 @@ class WappTests(unittest.TestCase):
         head: bool = False,
         headers: dict[str, str] | None = None,
     ) -> Response:
-        return wapp.handle(
+        return run_wapp(
             self.db,
             Request(method="HEAD" if head else "GET", path=path, headers=headers or {}),
         )
@@ -117,7 +122,7 @@ class WappTests(unittest.TestCase):
 
     def test_publishing_requires_operator_authentication(self):
         req = Request(method="POST", path="/internal/wapp/assets", body=b"{")
-        self.assertEqual(wapp.handle(self.db, req).status, 401)
+        self.assertEqual(run_wapp(self.db, req).status, 401)
         self.headers["authorization"] = "Bearer other"
         self.assertEqual(self.publish(b"secret").status, 401)
         os.environ.pop("UNISPY_WAPP_INTERNAL_TOKEN")

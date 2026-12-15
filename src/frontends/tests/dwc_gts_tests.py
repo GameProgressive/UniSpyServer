@@ -15,7 +15,13 @@ from sqlalchemy.orm import Session
 from backends.library.database.engine import get_engine
 from backends.protocols.dwc import gts, pokemon
 from backends.protocols.dwc.gts import battle
+from backends.protocols.dwc.gts.handlers import PokemonGTSHandler
+from backends.protocols.dwc.gts.requests import PokemonGTSRequest
 from core.contracts.dwc.http import Request, Response
+from frontends.tests.protocol_helpers import in_session
+
+run_gts = in_session(PokemonGTSHandler, PokemonGTSRequest)
+
 
 _KEYS = {4: "synthetic-title-four", 5: "synthetic-title-five"}
 _PREFIX = {4: "/pokemondpds/", 5: "/syachi2ds/web/"}
@@ -74,7 +80,7 @@ class GtsTests(unittest.TestCase):
         os.environ.pop("UNISPY_PKMN_GTS_FLED_AFTER_SECS", None)
 
     def request(self, path: str, query: str) -> Response:
-        return gts.handle(self.db, Request(method="GET", path=path, query=query))
+        return run_gts(self.db, Request(method="GET", path=path, query=query))
 
     def signed(self, gen: int, pid: int, path: str, body: bytes) -> str:
         challenge = self.request(path, f"pid={pid}")
@@ -331,7 +337,7 @@ class GtsTests(unittest.TestCase):
             def submit(q: str) -> bytes:
                 with Session(get_engine()) as db, db.begin():
                     gate.wait()
-                    return gts.handle(db, Request(method="GET", path=url, query=q)).body
+                    return run_gts(db, Request(method="GET", path=url, query=q)).body
 
             with ThreadPoolExecutor(max_workers=len(queries)) as pool:
                 return list(pool.map(submit, queries))

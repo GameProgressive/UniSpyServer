@@ -13,10 +13,13 @@ from urllib.parse import parse_qsl
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from core.contracts.dwc.http import Request, Response
+from backends.library.abstractions.handler_base import HandlerBase
+from core.contracts.dwc.http import Response
 
 from . import data
 from .protocol import MAX_CATEGORY, UINT32_MAX, TitleKey, Upload, decode, rankings
+from .requests import GameStats2Request
+from .responses import GameStats2Response
 
 _PREFIX = "UNISPY_DWC_GAMESTATS2_"
 _TITLE = re.compile(r"[a-zA-Z0-9_-]+")
@@ -148,33 +151,47 @@ def _client(
     return _reply(rankings(key, command.mode, rows, total, now))
 
 
-def handle(db: Session, request: Request) -> Response:
-    route = _ROUTE.fullmatch(request.path)
-    if not route:
-        return _reply(b"unknown Gamestats2 route", 404)
-    if request.method != "GET":
-        return _reply(b"method not allowed", 405)
-    title = route[1].lower()
-    try:
-        query: dict[str, str] = {}
-        for name, value in parse_qsl(
-            request.query, keep_blank_values=True, max_num_fields=32
-        ):
-            query.setdefault(name, value)
-    except ValueError:
-        return _reply(b"invalid Gamestats2 query", 400)
-    try:
-        with db.begin_nested():
-            try:
-                key = _key(db, title)
-            except ValueError:
-                return _reply(b"Gamestats2 configuration unavailable", 500)
-            if key is None:
-                return _reply(b"unknown Gamestats2 title", 404)
-            if route[2] == "admin/getcsv":
-                if not _admin_allowed(request.client_ip):
-                    return _reply(b"forbidden", 403)
-                return _csv(db, title, query)
-            return _client(db, title, key, request.path.rsplit("/", 1)[1], query)
-    except SQLAlchemyError:
-        return _reply(b"Gamestats2 storage unavailable", 500)
+class GameStats2Handler(HandlerBase[GameStats2Request]):
+    _request: GameStats2Request
+    _result: Response
+    response: GameStats2Response
+
+    def _request_check(self) -> None:
+        self._error = self._request.check()
+
+    def _data_operate(self) -> None:
+        if self._error:
+            self._result = Response(status=self._error)
+            return
+        self._result = self._process(self._session, self._request)
+
+    def _process(self, db: Session, request: GameStats2Request) -> Response:
+        route = _ROUTE.fullmatch(request.path)
+        if not route:
+            return _reply(b"unknown Gamestats2 route", 404)
+        if request.method != "GET":
+            return _reply(b"method not allowed", 405)
+        title = route[1].lower()
+        try:
+            query: dict[str, str] = {}
+            for name, value in parse_qsl(
+                request.query, keep_blank_values=True, max_num_fields=32
+            ):
+                query.setdefault(name, value)
+        except ValueError:
+            return _reply(b"invalid Gamestats2 query", 400)
+        try:
+            with db.begin_nested():
+                try:
+                    key = _key(db, title)
+                except ValueError:
+                    return _reply(b"Gamestats2 configuration unavailable", 500)
+                if key is None:
+                    return _reply(b"unknown Gamestats2 title", 404)
+                if route[2] == "admin/getcsv":
+                    if not _admin_allowed(request.client_ip):
+                        return _reply(b"forbidden", 403)
+                    return _csv(db, title, query)
+                return _client(db, title, key, request.path.rsplit("/", 1)[1], query)
+        except SQLAlchemyError:
+            return _reply(b"Gamestats2 storage unavailable", 500)

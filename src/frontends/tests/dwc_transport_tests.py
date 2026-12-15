@@ -12,8 +12,9 @@ import requests
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from backends.routers import dwc
+from backends.protocols.dwc.nas.handlers import NASHandler
 from backends.routers.home import app
+from core.contracts.dwc import services as dwc
 from core.contracts.dwc.http import Request, Response
 from core.contracts.dwc.services import ServiceName
 from frontends.dwc import server_launcher as launcher
@@ -83,7 +84,7 @@ class BoundaryTests(unittest.TestCase):
     def test_rpc_verifies_trust_before_parsing(self):
         client = TestClient(app)
         self.addCleanup(client.close)
-        route = "/internal/dwc/NAS"
+        route = "/DWC/NAS/PacketHandler"
         with patch.dict(os.environ, UNISPY_DWC_RPC_TOKEN=""):
             self.assertEqual(client.post(route, content=b"bad").status_code, 404)
             key = secrets.token_hex(32)
@@ -98,30 +99,30 @@ class BoundaryTests(unittest.TestCase):
             self.assertEqual(client.post(route, content=b"bad").status_code, 400)
             self.assertEqual(client.post(route, content=bytes(320000)).status_code, 413)
             with patch.object(
-                dwc, "dispatch", return_value=Response(body=b"\0\xff")
+                NASHandler, "_process", return_value=Response(body=b"\0\xff")
             ) as spy:
                 msg = Request(method="GET", path="/")
                 reply = client.post(route, content=msg.model_dump_json())
                 self.assertEqual(
-                    Response.model_validate_json(reply.content).body, b"\0\xff"
+                    Response.model_validate(reply.json()["result"]).body, b"\0\xff"
                 )
-                spy.assert_called_once_with(ServiceName.NAS, msg)
+                self.assertEqual(spy.call_args.args[-1].path, msg.path)
 
     def test_scope_and_transport_checks(self):
         frame = Request(
             method="TCP", path="/gen5", body=struct.pack("<I", 320) + bytes(316)
         )
-        self.assertEqual(dwc.dispatch(ServiceName.NAS, frame).status, 405)
-        self.assertEqual(dwc.dispatch(ServiceName.GEN4, frame).status, 400)
+        self.assertEqual(dwc.check_packet(ServiceName.NAS, frame), 405)
+        self.assertEqual(dwc.check_packet(ServiceName.GEN4, frame), 400)
         large = Request(method="POST", path="/ac", body=bytes(16385))
-        self.assertEqual(dwc.dispatch(ServiceName.NAS, large).status, 413)
+        self.assertEqual(dwc.check_packet(ServiceName.NAS, large), 413)
         for path, name in (
             ("/syachi2ds/web/worldexchange/info.asp", ServiceName.GTS),
             ("/pokemondpds/web/enc/lobby/getSchedule.asp", ServiceName.PLAZA),
             ("/game/web/client/get2.asp", ServiceName.STATS),
         ):
-            self.assertEqual(dwc._target(ServiceName.STATS, path), name)
-            self.assertEqual(dwc._target(ServiceName.NAS, path), ServiceName.NAS)
+            self.assertEqual(dwc.target(ServiceName.STATS, path), name)
+            self.assertEqual(dwc.target(ServiceName.NAS, path), ServiceName.NAS)
 
 
 class SocketTests(unittest.TestCase):

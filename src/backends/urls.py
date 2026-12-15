@@ -1,3 +1,15 @@
+from core.contracts.routes import DWC_DLS1 as DWC_DLS1
+from core.contracts.routes import DWC_GAMESTATS2 as DWC_GAMESTATS2
+from core.contracts.routes import DWC_GAMESYNC as DWC_GAMESYNC
+from core.contracts.routes import DWC_GTS as DWC_GTS
+from core.contracts.routes import DWC_MKW as DWC_MKW
+from core.contracts.routes import DWC_NAS as DWC_NAS
+from core.contracts.routes import DWC_PLAZA as DWC_PLAZA
+from core.contracts.routes import DWC_TERMINAL as DWC_TERMINAL
+from core.contracts.routes import DWC_VLDT as DWC_VLDT
+from core.contracts.routes import DWC_WAPP as DWC_WAPP
+from core.contracts.routes import DWC_WC24 as DWC_WC24
+
 PRESENCE_CONNECTION_MANAGER = "/GameSpy/PresenceConnectionManager"
 PRESENCE_SEARCH_PLAYER = "/GameSpy/PresenceSearchPlayer"
 SERVER_BROWSER_V1 = "/GameSpy/ServerBrowserV1"

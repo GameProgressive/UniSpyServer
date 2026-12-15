@@ -6,12 +6,16 @@ import struct
 from typing import Annotated
 
 from pydantic import BaseModel, Field
-from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.dwc.admin import authorized
 from backends.protocols.dwc.pokemon import plain, resolve
 from core.contracts.dwc.http import Request, Response
+
+from . import data as storage
+from .requests import PokemonPlazaRequest
+from .responses import PokemonPlazaResponse
 
 _BASE = "/pokemondpds/web/enc/lobby/"
 _STATE_PATH = "/internal/pkmn-plaza/runtime-state"
@@ -181,25 +185,9 @@ def _update(db: Session, request: Request) -> Response:
     if None in fields.values():
         # Patches can only apply to a fully provisioned state. COALESCE retains
         # values from the latest committed revision during concurrent updates.
-        updated = db.scalar(
-            text("""
-            UPDATE dwc.pkmn_plaza_runtime
-            SET schedule=coalesce(:schedule,schedule), vip=coalesce(:vip,vip),
-                questionnaire=coalesce(:questionnaire,questionnaire)
-            WHERE singleton RETURNING singleton
-        """),
-            fields,
-        )
+        updated = storage.update_pkmn_plaza_runtime(db, fields)
         return Response(status=204 if updated else 409)
-    db.execute(
-        text("""
-        INSERT INTO dwc.pkmn_plaza_runtime (schedule,vip,questionnaire)
-        VALUES (:schedule,:vip,:questionnaire)
-        ON CONFLICT (singleton) DO UPDATE SET
-        schedule=excluded.schedule,vip=excluded.vip,questionnaire=excluded.questionnaire
-    """),
-        fields,
-    )
+    storage.insert_pkmn_plaza_runtime(db, fields)
     return Response(status=204)
 
 
@@ -207,72 +195,73 @@ def _binary(body: bytes) -> Response:
     return Response(body=body, headers={"Content-Type": "application/octet-stream"})
 
 
-def handle(db: Session, request: Request) -> Response:
-    if request.path == _STATE_PATH:
-        return _update(db, request)
-    route = request.path.removeprefix(_BASE)
-    if not request.path.startswith(_BASE) or (
-        route not in _GET
-        and route not in ("checkProfile.asp", "submitQuestionnaire.asp")
-    ):
-        return plain("unknown pokemon plaza route", 404)
-    if request.method not in ("GET", "POST"):
-        return Response(status=405)
-    try:
-        ttl = int(os.getenv("UNISPY_PKMN_PLAZA_WRAPPER_TOKEN_TTL_SECS", "300"))
-    except ValueError:
-        return Response(status=503)
-    result = resolve(db, request, os.getenv("UNISPY_PKMN_PLAZA_KEY", ""), ttl)
-    if isinstance(result, Response):
-        return result
-    pid, body = result
-    if route == "checkProfile.asp":
-        if len(body) != 168:
-            return plain("invalid plaza profile request", 400)
-        db.execute(
-            text("""
-            INSERT INTO dwc.pkmn_plaza_profiles (pid,data) VALUES (:pid,:data)
-            ON CONFLICT (pid) DO UPDATE SET data=excluded.data
-        """),
-            {"pid": pid, "data": body[4:]},
-        )
-        return _binary(body[16:])
-    if route == "submitQuestionnaire.asp":
-        if len(body) != 44:
-            return plain("invalid plaza questionnaire submission", 400)
-        values = struct.unpack("<i16siiiIiHH", body)
-        if values[0] != pid:
-            return plain(
-                "questionnaire profile ID does not match authenticated PID", 400
+class PokemonPlazaHandler(HandlerBase[PokemonPlazaRequest]):
+    _request: PokemonPlazaRequest
+    _result: Response
+    response: PokemonPlazaResponse
+
+    def _request_check(self) -> None:
+        self._error = self._request.check()
+
+    def _data_operate(self) -> None:
+        if self._error:
+            self._result = Response(status=self._error)
+            return
+        if self._request.path == "/" and self._request.method in ("GET", "HEAD"):
+            self._result = Response(
+                body=b"ok", headers={"Content-Type": "text/plain; charset=utf-8"}
             )
-        columns = (
-            "pid",
-            "context",
-            "serial",
-            "question",
-            "answer",
-            "ot",
-            "gender",
-            "country",
-            "region",
-        )
-        db.execute(
-            text("""
-            INSERT INTO dwc.pkmn_plaza_submissions (pid,request_context,serial,question,answer,ot,gender,country,region)
-            VALUES (:pid,:context,:serial,:question,:answer,:ot,:gender,:country,:region)
-        """),
-            dict(zip(columns, values, strict=True)),
-        )
-        return _binary(b"\0\0\0\0thx\0")
-    state = (
-        db.execute(
-            text(
-                "SELECT schedule,vip,questionnaire FROM dwc.pkmn_plaza_runtime WHERE singleton"
+            return
+        self._result = self._process(self._session, self._request)
+
+    def _process(self, db: Session, request: PokemonPlazaRequest) -> Response:
+        if request.path == _STATE_PATH:
+            return _update(db, request)
+        route = request.path.removeprefix(_BASE)
+        if not request.path.startswith(_BASE) or (
+            route not in _GET
+            and route not in ("checkProfile.asp", "submitQuestionnaire.asp")
+        ):
+            return plain("unknown pokemon plaza route", 404)
+        if request.method not in ("GET", "POST"):
+            return Response(status=405)
+        try:
+            ttl = int(os.getenv("UNISPY_PKMN_PLAZA_WRAPPER_TOKEN_TTL_SECS", "300"))
+        except ValueError:
+            return Response(status=503)
+        result = resolve(db, request, os.getenv("UNISPY_PKMN_PLAZA_KEY", ""), ttl)
+        if isinstance(result, Response):
+            return result
+        pid, body = result
+        if route == "checkProfile.asp":
+            if len(body) != 168:
+                return plain("invalid plaza profile request", 400)
+            storage.insert_pkmn_plaza_profiles(db, {"pid": pid, "data": body[4:]})
+            return _binary(body[16:])
+        if route == "submitQuestionnaire.asp":
+            if len(body) != 44:
+                return plain("invalid plaza questionnaire submission", 400)
+            values = struct.unpack("<i16siiiIiHH", body)
+            if values[0] != pid:
+                return plain(
+                    "questionnaire profile ID does not match authenticated PID", 400
+                )
+            columns = (
+                "pid",
+                "context",
+                "serial",
+                "question",
+                "answer",
+                "ot",
+                "gender",
+                "country",
+                "region",
             )
-        )
-        .mappings()
-        .first()
-    )
-    if state is None:
-        return plain("pkmn-plaza runtime state is not provisioned", 503)
-    return _binary(bytes(4) + bytes(state[_GET[route]]))
+            storage.insert_pkmn_plaza_submissions(
+                db, dict(zip(columns, values, strict=True))
+            )
+            return _binary(b"\0\0\0\0thx\0")
+        state = storage.select_pkmn_plaza_runtime(db).mappings().first()
+        if state is None:
+            return plain("pkmn-plaza runtime state is not provisioned", 503)
+        return _binary(bytes(4) + bytes(state[_GET[route]]))

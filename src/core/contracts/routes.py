@@ -1,0 +1,50 @@
+ROUTES: dict[str, str] = {}
+
+DWC_NAS = "/DWC/NAS"
+
+ROUTES.update(dict.fromkeys(["NAS"], DWC_NAS + "/PacketHandler"))
+
+DWC_GAMESTATS2 = "/DWC/GameStats2"
+
+ROUTES.update(dict.fromkeys(["GameStats2"], DWC_GAMESTATS2 + "/PacketHandler"))
+
+DWC_DLS1 = "/DWC/DLS1"
+
+ROUTES.update(dict.fromkeys(["DLS1"], DWC_DLS1 + "/PacketHandler"))
+
+DWC_WAPP = "/DWC/WAPP"
+
+ROUTES.update(dict.fromkeys(["WAPP"], DWC_WAPP + "/PacketHandler"))
+
+DWC_WC24 = "/DWC/WiiConnect24"
+
+ROUTES.update(dict.fromkeys(["WiiConnect24"], DWC_WC24 + "/PacketHandler"))
+
+DWC_MKW = "/DWC/MKWRace"
+
+ROUTES.update(dict.fromkeys(["MKWRace"], DWC_MKW + "/PacketHandler"))
+
+DWC_GTS = "/DWC/PokemonGTS"
+
+ROUTES.update(dict.fromkeys(["PokemonGTS"], DWC_GTS + "/PacketHandler"))
+
+DWC_PLAZA = "/DWC/PokemonPlaza"
+
+ROUTES.update(dict.fromkeys(["PokemonPlaza"], DWC_PLAZA + "/PacketHandler"))
+
+DWC_VLDT = "/DWC/PokemonValidation"
+
+ROUTES.update(dict.fromkeys(["PokemonValidation"], DWC_VLDT + "/PacketHandler"))
+
+DWC_GAMESYNC = "/DWC/PokemonGameSync"
+
+ROUTES.update(dict.fromkeys(["PokemonGameSync"], DWC_GAMESYNC + "/PacketHandler"))
+
+DWC_TERMINAL = "/DWC/PokemonGlobalTerminal"
+
+ROUTES.update(
+    dict.fromkeys(
+        ["PokemonGlobalTerminalGen4", "PokemonGlobalTerminalGen5"],
+        DWC_TERMINAL + "/PacketHandler",
+    )
+)

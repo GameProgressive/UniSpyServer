@@ -14,7 +14,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
-from backends.protocols.dwc.gamestats2 import handle
+from backends.protocols.dwc.gamestats2.handlers import GameStats2Handler
 from backends.protocols.dwc.gamestats2.protocol import (
     Mode,
     Query,
@@ -22,7 +22,12 @@ from backends.protocols.dwc.gamestats2.protocol import (
     Upload,
     decode,
 )
+from backends.protocols.dwc.gamestats2.requests import GameStats2Request
 from core.contracts.dwc.http import Request, Response
+from frontends.tests.protocol_helpers import in_session
+
+handle = in_session(GameStats2Handler, GameStats2Request)
+
 
 # Synthetic title, with a nontrivial modulus to exercise every cipher byte.
 _SALT = b"A" * 20

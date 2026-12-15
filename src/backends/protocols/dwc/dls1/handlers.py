@@ -15,9 +15,14 @@ from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.dwc.admin import authorized
 from backends.protocols.dwc.nas import login_devtime
 from core.contracts.dwc.http import MAX_REPLY, Request, Response
+
+from . import data as storage
+from .requests import DLS1Request
+from .responses import DLS1Response
 
 _TOKEN = "UNISPY_DLS1_INTERNAL_TOKEN"
 _TEXT = {"Content-Type": "text/plain; charset=utf-8"}
@@ -64,17 +69,8 @@ def _digest(password: str) -> str:
 def _policy(db: Session, env: str, data: _Policy) -> Response:
     if not _CODE.fullmatch(data.gamecd):
         return Response(status=400)
-    db.execute(
-        text("""
-            INSERT INTO dwc.dls1_policies
-                (environment, gamecd, selection_mode, force_single_count, password_hash, enabled)
-            VALUES (:env, :code, :mode, :single, :digest, :enabled)
-            ON CONFLICT (environment, gamecd) DO UPDATE SET
-                selection_mode = excluded.selection_mode,
-                force_single_count = excluded.force_single_count,
-                password_hash = excluded.password_hash,
-                enabled = excluded.enabled
-        """),
+    storage.insert_dls1_policies(
+        db,
         {
             "env": env,
             "code": data.gamecd.upper(),
@@ -103,17 +99,8 @@ def _publish(db: Session, env: str, data: _Publication) -> Response:
     body = base64.b64decode(data.body_base64, validate=True)
     if len(body) > _MAX_CONTENT:
         return Response(status=400)
-    db.execute(
-        text("""
-            INSERT INTO dwc.dls1_content
-                (environment, gamecd, filename, description, attr1, attr2, attr3, starts_at, ends_at, body)
-            VALUES (:env, :code, :name, :description, :a, :b, :c, :start, :end, :body)
-            ON CONFLICT (environment, gamecd, filename) DO UPDATE SET
-                description = excluded.description, attr1 = excluded.attr1,
-                attr2 = excluded.attr2, attr3 = excluded.attr3,
-                starts_at = excluded.starts_at, ends_at = excluded.ends_at,
-                body = excluded.body
-        """),
+    storage.insert_dls1_content(
+        db,
         {
             "env": env,
             "code": data.gamecd.upper(),
@@ -147,11 +134,8 @@ def _admin(db: Session, env: str, req: Request) -> Response:
         name = unquote(name, errors="strict")
         if not _valid_filename(name):
             return Response(status=400)
-        db.execute(
-            text(
-                "DELETE FROM dwc.dls1_content WHERE environment = :env AND gamecd = :code AND filename = :name"
-            ),
-            {"env": env, "code": code.upper(), "name": name},
+        storage.delete_dls1_content(
+            db, {"env": env, "code": code.upper(), "name": name}
         )
         return Response(status=204)
     if req.method != "POST":
@@ -240,14 +224,7 @@ def _download(db: Session, env: str, request: Request) -> Response:
         "b": fields.get("attr2", ""),
         "c": fields.get("attr3", ""),
     }
-    policy = db.execute(
-        text("""
-            SELECT selection_mode, force_single_count, password_hash, enabled
-            FROM dwc.dls1_policies WHERE environment = :env AND gamecd = :code
-            FOR SHARE
-        """),
-        args,
-    ).one_or_none()
+    policy = storage.select_dls1_policies(db, args).one_or_none()
     if policy is None:
         if os.getenv(
             "UNISPY_DLS1_REQUIRE_TITLE_POLICY", "false"
@@ -268,7 +245,7 @@ def _download(db: Session, env: str, request: Request) -> Response:
         count = (
             1
             if policy and policy.force_single_count
-            else db.scalar(text("SELECT count(*) " + _AVAILABLE), args)
+            else storage.select_download(db, _AVAILABLE, args)
         )
         return Response(body=str(count).encode(), headers=headers)
     if action == "contents":
@@ -276,9 +253,8 @@ def _download(db: Session, env: str, request: Request) -> Response:
         headers["Content-Type"] = "application/x-dsdl"
         body = None
         if _valid_filename(name):
-            body = db.scalar(
-                text("SELECT body " + _AVAILABLE + " AND filename = :name"),
-                {**args, "name": name},
+            body = storage.select_download_download(
+                db, _AVAILABLE, {**args, "name": name}
             )
         if body is None:
             return Response(status=404, headers=headers)
@@ -315,7 +291,7 @@ def _listing(
             # Only a shorter list needs wrapping. Fetch at most 366 entries.
             sql = text(query + " ORDER BY filename LIMIT :stop")
             args["stop"] = day + 1
-        rows = db.execute(sql, args).all()
+        rows = storage.query_listing_listing(db, sql, args).all()
         if not rows:
             return Response(body=b"\r\n", headers=headers)
         line = "\t".join(map(str, rows[(day or 0) % len(rows)]))
@@ -330,7 +306,7 @@ def _listing(
         "start": _page(fields.get("offset", ""), 0),
     }
     output = BytesIO()
-    with db.execute(sql, page) as rows:
+    with storage.query_listing(db, sql, page) as rows:
         for row in rows:
             output.write(("\t".join(map(str, row)) + "\r\n").encode())
             if output.tell() > MAX_REPLY:
@@ -338,21 +314,35 @@ def _listing(
     return Response(body=output.getvalue() or b"\r\n", headers=headers)
 
 
-def handle(db: Session, request: Request) -> Response:
-    env = os.getenv("UNISPY_DLS1_ENVIRONMENT", "development").strip().lower()
-    if env not in ("development", "production"):
-        return Response(status=503)
-    if request.path == "/" and request.method in ("GET", "HEAD"):
-        return Response(body=b"ok", headers=_TEXT)
-    try:
-        if request.path.startswith("/internal/dls1/"):
-            return _admin(db, env, request)
-        if request.path == "/download":
-            if request.method != "POST":
-                return Response(status=405)
-            return _download(db, env, request)
-    except ValueError:
-        if request.path == "/download":
-            return Response(status=400, body=b"invalid form body", headers=_TEXT)
-        return Response(status=400)
-    return Response(status=404)
+class DLS1Handler(HandlerBase[DLS1Request]):
+    _request: DLS1Request
+    _result: Response
+    response: DLS1Response
+
+    def _request_check(self) -> None:
+        self._error = self._request.check()
+
+    def _data_operate(self) -> None:
+        if self._error:
+            self._result = Response(status=self._error)
+            return
+        self._result = self._process(self._session, self._request)
+
+    def _process(self, db: Session, request: DLS1Request) -> Response:
+        env = os.getenv("UNISPY_DLS1_ENVIRONMENT", "development").strip().lower()
+        if env not in ("development", "production"):
+            return Response(status=503)
+        if request.path == "/" and request.method in ("GET", "HEAD"):
+            return Response(body=b"ok", headers=_TEXT)
+        try:
+            if request.path.startswith("/internal/dls1/"):
+                return _admin(db, env, request)
+            if request.path == "/download":
+                if request.method != "POST":
+                    return Response(status=405)
+                return _download(db, env, request)
+        except ValueError:
+            if request.path == "/download":
+                return Response(status=400, body=b"invalid form body", headers=_TEXT)
+            return Response(status=400)
+        return Response(status=404)

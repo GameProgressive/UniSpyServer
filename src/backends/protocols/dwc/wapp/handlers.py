@@ -9,11 +9,15 @@ from email.utils import format_datetime
 from urllib.parse import unquote
 
 from pydantic import BaseModel
-from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.dwc.admin import authorized
 from core.contracts.dwc.http import Request, Response
+
+from . import data as storage
+from .requests import WAPPRequest
+from .responses import WAPPResponse
 
 _TOKEN = "UNISPY_WAPP_INTERNAL_TOKEN"
 _MAX_BYTES = 16 * 1024**2
@@ -114,15 +118,8 @@ def _publish(db: Session, request: Request) -> Response:
     modified = _http_date(date) if date else datetime.now(UTC).replace(microsecond=0)
     if modified is None:
         return Response(status=400)
-    db.execute(
-        text("""
-            INSERT INTO dwc.wapp_assets (path, content_type, etag, last_modified, body)
-            VALUES (:path, :mime, :etag, :modified, :body)
-            ON CONFLICT (path) DO UPDATE SET
-                content_type = excluded.content_type, etag = excluded.etag,
-                last_modified = excluded.last_modified, body = excluded.body,
-                updated_at = now()
-        """),
+    storage.insert_wapp_assets(
+        db,
         {
             "path": path,
             "mime": mime,
@@ -134,47 +131,53 @@ def _publish(db: Session, request: Request) -> Response:
     return Response(status=204)
 
 
-def handle(db: Session, request: Request) -> Response:
-    if request.path == "/internal/wapp/assets":
-        return _publish(db, request)
-    if request.method not in ("GET", "HEAD"):
-        return Response(status=405)
-    if request.path == "/":
-        return Response(
-            body=b"ok", headers={"Content-Type": "text/plain; charset=utf-8"}
-        )
-    path = _asset_path(unquote(request.path))
-    if not path:
-        return Response(status=404)
-    # Keep the validator and content from the same revision without loading
-    # a potentially multi-megabyte bytea for HEAD or a cache hit.
-    asset = db.execute(
-        text("""
-            SELECT content_type, etag, last_modified, octet_length(body) AS size
-            FROM dwc.wapp_assets WHERE path = :path FOR SHARE
-        """),
-        {"path": path},
-    ).one_or_none()
-    if not asset:
-        return Response(status=404)
-    modified = asset.last_modified.astimezone(UTC)
-    headers = {
-        "ETag": asset.etag,
-        "Last-Modified": format_datetime(modified, usegmt=True),
-        "Server": "WiiApp",
-    }
-    if "if-none-match" in request.headers:
-        unchanged = _matches(request.headers["if-none-match"], asset.etag)
-    else:
-        since = _http_date(request.headers.get("if-modified-since", ""))
-        unchanged = since is not None and modified <= since
-    if unchanged:
-        return Response(status=304, headers=headers)
-    headers["Content-Type"] = asset.content_type
-    headers["Content-Length"] = str(asset.size)
-    if request.method == "HEAD":
-        return Response(headers=headers)
-    body = db.scalar(
-        text("SELECT body FROM dwc.wapp_assets WHERE path = :path"), {"path": path}
-    )
-    return Response(body=bytes(body), headers=headers)
+class WAPPHandler(HandlerBase[WAPPRequest]):
+    _request: WAPPRequest
+    _result: Response
+    response: WAPPResponse
+
+    def _request_check(self) -> None:
+        self._error = self._request.check()
+
+    def _data_operate(self) -> None:
+        if self._error:
+            self._result = Response(status=self._error)
+            return
+        self._result = self._process(self._session, self._request)
+
+    def _process(self, db: Session, request: WAPPRequest) -> Response:
+        if request.path == "/internal/wapp/assets":
+            return _publish(db, request)
+        if request.method not in ("GET", "HEAD"):
+            return Response(status=405)
+        if request.path == "/":
+            return Response(
+                body=b"ok", headers={"Content-Type": "text/plain; charset=utf-8"}
+            )
+        path = _asset_path(unquote(request.path))
+        if not path:
+            return Response(status=404)
+        # Keep the validator and content from the same revision without loading
+        # a potentially multi-megabyte bytea for HEAD or a cache hit.
+        asset = storage.select_wapp_assets_handle(db, {"path": path}).one_or_none()
+        if not asset:
+            return Response(status=404)
+        modified = asset.last_modified.astimezone(UTC)
+        headers = {
+            "ETag": asset.etag,
+            "Last-Modified": format_datetime(modified, usegmt=True),
+            "Server": "WiiApp",
+        }
+        if "if-none-match" in request.headers:
+            unchanged = _matches(request.headers["if-none-match"], asset.etag)
+        else:
+            since = _http_date(request.headers.get("if-modified-since", ""))
+            unchanged = since is not None and modified <= since
+        if unchanged:
+            return Response(status=304, headers=headers)
+        headers["Content-Type"] = asset.content_type
+        headers["Content-Length"] = str(asset.size)
+        if request.method == "HEAD":
+            return Response(headers=headers)
+        body = storage.select_wapp_assets(db, {"path": path})
+        return Response(body=bytes(body), headers=headers)

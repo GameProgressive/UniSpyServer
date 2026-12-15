@@ -11,8 +11,22 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
-from backends.protocols.dwc import gamesync, plaza, pokemon, terminal, vldt
+from backends.protocols.dwc import gamesync, pokemon, terminal, vldt
+from backends.protocols.dwc.gamesync.handlers import PokemonGameSyncHandler
+from backends.protocols.dwc.gamesync.requests import PokemonGameSyncRequest
+from backends.protocols.dwc.plaza.handlers import PokemonPlazaHandler
+from backends.protocols.dwc.plaza.requests import PokemonPlazaRequest
+from backends.protocols.dwc.terminal.handlers import PokemonGlobalTerminalHandler
+from backends.protocols.dwc.terminal.requests import PokemonGlobalTerminalRequest
+from backends.protocols.dwc.vldt.handlers import PokemonValidationHandler
+from backends.protocols.dwc.vldt.requests import PokemonValidationRequest
 from core.contracts.dwc.http import Request, Response
+from frontends.tests.protocol_helpers import in_session
+
+run_plaza = in_session(PokemonPlazaHandler, PokemonPlazaRequest)
+run_vldt = in_session(PokemonValidationHandler, PokemonValidationRequest)
+run_gamesync = in_session(PokemonGameSyncHandler, PokemonGameSyncRequest)
+run_terminal = in_session(PokemonGlobalTerminalHandler, PokemonGlobalTerminalRequest)
 
 
 def _record(move: int = 1) -> bytes:
@@ -49,11 +63,11 @@ class WireTests(unittest.TestCase):
                     body=b"test\0" + struct.pack("<H", mode) + _record() + _record(165),
                 )
                 self.assertEqual(
-                    vldt.handle(db, request).body, b"\1" + bytes(7) + b"\x3c" + tail
+                    run_vldt(db, request).body, b"\1" + bytes(7) + b"\x3c" + tail
                 )
             with patch.dict(os.environ, UNISPY_PKMN_VLDT_SIGNATURE_HEX="00" * 128):
                 self.assertEqual(
-                    vldt.handle(
+                    run_vldt(
                         db,
                         Request(method="POST", path="/pokemon/validate", body=bytes(3)),
                     ).status,
@@ -70,7 +84,7 @@ class WireTests(unittest.TestCase):
                 b"abc\0\0\1a",
             ):
                 self.assertEqual(
-                    vldt.handle(
+                    run_vldt(
                         db, Request(method="POST", path="/pokemon/validate", body=body)
                     ).status,
                     400,
@@ -99,7 +113,7 @@ class WireTests(unittest.TestCase):
                 for n in (size - 1, size + 1):
                     packet = struct.pack("<IB", n, opcode).ljust(n, b"\0")
                     self.assertEqual(
-                        terminal.handle(
+                        run_terminal(
                             db, Request(method="TCP", path=f"/gen{gen}", body=packet)
                         ).status,
                         400,
@@ -108,7 +122,7 @@ class WireTests(unittest.TestCase):
             struct.pack_into("<IB", data, 0, len(data), 0xF0)
             struct.pack_into("<I", data, 0x19E4, 257)
             self.assertEqual(
-                terminal.handle(
+                run_terminal(
                     db, Request(method="TCP", path="/gen5", body=bytes(data))
                 ).status,
                 400,
@@ -144,7 +158,7 @@ class PokemonTests(unittest.TestCase):
         query = urlencode(
             {"p": op, "tok": token, "gsid": gsid, "rom": rom, "langcode": 2}
         )
-        return gamesync.handle(
+        return run_gamesync(
             self.db,
             Request(
                 method="GET" if body is None else "POST",
@@ -219,7 +233,7 @@ class PokemonTests(unittest.TestCase):
 
     def plaza_request(self, route: str, body: bytes = b"") -> Response:
         path = f"/pokemondpds/web/enc/lobby/{route}.asp"
-        token = plaza.handle(
+        token = run_plaza(
             self.db, Request(method="GET", path=path, query="pid=95")
         ).body
         self.assertEqual(len(token), 32)
@@ -231,8 +245,8 @@ class PokemonTests(unittest.TestCase):
             }
         )
         req = Request(method="GET", path=path, query=query)
-        response = plaza.handle(self.db, req)
-        self.assertIn(b"token not found", plaza.handle(self.db, req).body)
+        response = run_plaza(self.db, req)
+        self.assertIn(b"token not found", run_plaza(self.db, req).body)
         return response
 
     def test_plaza_profile_answer_and_replay(self):
@@ -255,7 +269,7 @@ class PokemonTests(unittest.TestCase):
 
     def test_plaza_atomic_runtime_publication(self):
         def publish(fields, token="unit-test-publisher"):
-            return plaza.handle(
+            return run_plaza(
                 self.db,
                 Request(
                     path="/internal/pkmn-plaza/runtime-state",
@@ -326,7 +340,7 @@ class PokemonTests(unittest.TestCase):
         )
         if gen == 4:
             frame = terminal.crypt_gen4(frame)
-        response = terminal.handle(
+        response = run_terminal(
             self.db, Request(method="TCP", path=f"/gen{gen}", body=frame)
         )
         self.assertEqual(response.status, 200)

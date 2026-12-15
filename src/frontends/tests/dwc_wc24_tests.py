@@ -12,8 +12,13 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
-from backends.protocols.dwc.wc24 import handle
+from backends.protocols.dwc.wc24.handlers import WiiConnect24Handler
+from backends.protocols.dwc.wc24.requests import WiiConnect24Request
 from core.contracts.dwc.http import Request
+from frontends.tests.protocol_helpers import in_session
+
+handle = in_session(WiiConnect24Handler, WiiConnect24Request)
+
 
 SENDER = "w1234567890123456"
 RECIPIENT = "w0000000000000002"
