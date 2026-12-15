@@ -1,3 +1,5 @@
+from .requests import Crysis2Request
+
 """Crysis 2 telemetry uploads, retaining both the logical file and individual writes."""
 
 import hashlib
@@ -5,13 +7,12 @@ import json
 import os
 import time
 import unicodedata
-from urllib.parse import parse_qsl
 from uuid import uuid4
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from core.contracts.gateway import Request, Response
+from core.contracts.gateway import Response
 
 from . import data as storage
 
@@ -66,7 +67,7 @@ def _identity(fields: dict[str, str], is_server: bool) -> str:
     return digest.hexdigest()
 
 
-def store(db: Session, request: Request) -> Response:
+def store(db: Session, request: Crysis2Request) -> Response:
     try:
         limit = int(os.getenv("UNISPY_CRYSIS2_MAX_UPLOAD_BYTES", str(_MAX_BYTES)))
         if not 0 < limit <= _MAX_BYTES:
@@ -76,9 +77,7 @@ def store(db: Session, request: Request) -> Response:
     if len(request.body) > limit:
         return Response(status=413)
     try:
-        params = parse_qsl(
-            request.query, keep_blank_values=True, errors="strict", max_num_fields=64
-        )
+        params = request.data.parameters()
         fields = dict(params)
         if len(fields) != len(params) or "\0" in fields.get("tags", ""):
             raise ValueError("Invalid telemetry metadata")

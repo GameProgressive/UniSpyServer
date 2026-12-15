@@ -7,6 +7,7 @@ from core.contracts.routes import route_for
 from core.exceptions.general import UniSpyException
 from frontends.library.network.backend_client import backend
 
+from . import web
 from .commands import SERVICES, dispatch
 
 
@@ -43,6 +44,8 @@ def adapted(name: str, request: Request, send) -> Response:
         from . import svo
 
         return svo.exchange(request, call)
+    if name in web.SERVICES:
+        return web.exchange(name, request, call)
     if name in EA_PACKETS:
         from . import ea_packets
 
@@ -55,7 +58,9 @@ def adapted(name: str, request: Request, send) -> Response:
 
 
 EA_PACKETS = {"CNCLadder", "CNCOnline", "CNCMangler", "BlazeRedirector"}
-ADAPTERS = EA_PACKETS | {"SVO", "SVOExtra", "NWMaster", "DNAS", "TonyHawk"}
+ADAPTERS = (
+    web.SERVICES | EA_PACKETS | {"SVO", "SVOExtra", "NWMaster", "DNAS", "TonyHawk"}
+)
 
 
 def exchange(name: str, request: Request) -> Response:

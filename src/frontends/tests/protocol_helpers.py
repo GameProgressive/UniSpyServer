@@ -17,6 +17,9 @@ def in_session(handler_type, request_type):
             if request.path == "/gen4"
             else ServiceName.GEN5,
             "gts": ServiceName.GTS,
+            "gamesync": ServiceName.GAMESYNC,
+            "mkw": ServiceName.MKW,
+            "dls1": ServiceName.DLS1,
             "nas": ServiceName.NAS,
             "gamestats2": ServiceName.STATS,
             "plaza": ServiceName.PLAZA,

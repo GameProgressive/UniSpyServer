@@ -1,3 +1,5 @@
+from .requests import Direct2GameRequest
+
 """Direct2Game SOAP request fields, bounded parsing and XML serialization."""
 
 import math
@@ -6,7 +8,7 @@ from datetime import UTC, datetime
 from typing import Any
 from xml.etree import ElementTree as ET
 
-from core.contracts.gateway import Request, Response
+from core.contracts.gateway import Response
 
 NAMESPACE = "http://gamespy.net/commerce/2009/02"
 SOAP = "http://schemas.xmlsoap.org/soap/envelope/"
@@ -31,20 +33,8 @@ ENDPOINTS = {
 type Order = dict[str, Any]
 
 
-def parse(request: Request) -> ET.Element:
-    body = request.body.decode("utf-8")
-    if "<!" in body or "\0" in body:
-        raise ValueError("Invalid XML declaration")
-    root = ET.fromstring(body)
-    for idx, node in enumerate(root.iter()):
-        if idx >= 16384:
-            raise ValueError("Too many XML nodes")
-        node.tag = node.tag.rsplit("}", 1)[-1]
-    if root.tag == "Envelope":
-        bodies = root.findall("Body")
-        if len(bodies) != 1 or len(bodies[0]) != 1:
-            raise ValueError("Expected a single SOAP operation")
-        root = bodies[0][0]
+def parse(request: Direct2GameRequest) -> ET.Element:
+    root = request.data.operation()
     header = request.headers.get("soapaction", "").strip().strip('"').rsplit("/", 1)[-1]
     if root.tag not in ENDPOINTS[request.path] or (header and header != root.tag):
         raise ValueError("Invalid SOAPAction")

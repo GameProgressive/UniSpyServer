@@ -27,6 +27,13 @@ def dispatch(service: ServiceName, request: Request, post) -> Response:
         return Response(status=status)
     path = route_for(service, request)
     envelope = request.model_dump(mode="json")
+    if service in (ServiceName.DLS1, ServiceName.GAMESYNC, ServiceName.MKW):
+        from frontends.gateway.web import prepare
+
+        clean, data = prepare(service.value, request)
+        return post(
+            path, dict(clean.model_dump(mode="json"), data=data.model_dump(mode="json"))
+        )
     if service == ServiceName.NAS:
         from core.contracts.dwc.form import decode_dwc_form
 

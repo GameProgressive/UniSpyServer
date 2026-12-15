@@ -1,7 +1,5 @@
 """Battlefield 2 Modern Combat HTTP endpoints."""
 
-from urllib.parse import parse_qsl
-
 from redis.exceptions import RedisError
 from sqlalchemy.orm import Session
 
@@ -48,14 +46,7 @@ class BFMCHandler(HandlerBase[BFMCRequest]):
         if request.method not in ("GET", "POST", "HEAD"):
             return Response(status=405)
         try:
-            params = dict(
-                parse_qsl(
-                    request.query,
-                    keep_blank_values=True,
-                    errors="strict",
-                    max_num_fields=32,
-                )
-            )
+            params = dict(request.data.parameters())
             if request.path in _READ:
                 body = _READ[request.path](db, params)
             elif request.path in _WRITE:

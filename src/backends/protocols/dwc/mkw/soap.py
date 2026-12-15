@@ -1,3 +1,5 @@
+from .requests import MKWRaceRequest
+
 """NintendoRacingService SOAP methods and event-scoped PostgreSQL rankings."""
 
 import base64
@@ -9,7 +11,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from core.contracts.dwc.http import Request, Response
+from core.contracts.dwc.http import Response
 
 from .formats import validate_mii
 
@@ -260,17 +262,13 @@ def _run(db: Session, node: ET.Element, result: ET.Element) -> None:
         _rankings(db, node, game, region, course, result)
 
 
-def soap(db: Session, request: Request) -> Response:
+def soap(db: Session, request: MKWRaceRequest) -> Response:
     try:
-        body = request.body.decode()
-        if "<!DOCTYPE" in body or "\x00" in body:
-            raise ValueError
-        document = ET.fromstring(body)
+        document = request.data.operation()
     except (ET.ParseError, ValueError):
         return Response(status=400, body=b"invalid soap body")
     nodes = []
     for element in document.iter():
-        element.tag = element.tag.rsplit("}", 1)[-1]
         if element.tag in ACTIONS:
             nodes.append(element)
     header = request.headers.get("soapaction", "").strip().strip('"').rsplit("/", 1)[-1]

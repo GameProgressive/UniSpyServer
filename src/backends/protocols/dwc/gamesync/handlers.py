@@ -6,7 +6,6 @@ import hmac
 import os
 import secrets
 import struct
-from urllib.parse import parse_qs
 
 from sqlalchemy.orm import Session
 
@@ -129,10 +128,10 @@ class PokemonGameSyncHandler(HandlerBase[PokemonGameSyncRequest]):
         ):
             return Response(status=401)
         try:
-            params = parse_qs(request.query, keep_blank_values=True, max_num_fields=32)
-            if any(len(values) != 1 for values in params.values()):
+            params = request.data.parameters()
+            query = dict(params)
+            if len(query) != len(params):
                 return Response(status=400)
-            query = {k: v[0] for k, v in params.items()}
             gsid = query["gsid"].strip().upper()
             token = query["tok"]
             op = query["p"]
@@ -154,8 +153,8 @@ class PokemonGameSyncHandler(HandlerBase[PokemonGameSyncRequest]):
             )
             return Response(status=502 if mode in ("maintenance", "502") else 503)
         if op == "account.createdata":
-            pid = request.body.strip(b"\0").strip()
-            if not pid.isdigit() or len(pid) > 10 or int(pid) > 0xFFFFFFFF:
+            pid = request.data.pid
+            if pid is None or not 0 <= pid <= 0xFFFFFFFF:
                 return _reply(3)
             gsid = game_sync_id(int(pid))
             rom = lang = None

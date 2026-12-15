@@ -1,7 +1,6 @@
 """Legacy account reminder pages and the local recovery request queue."""
 
 import os
-from urllib.parse import parse_qsl
 
 from sqlalchemy.orm import Session
 
@@ -113,8 +112,7 @@ class AccountWebHandler(HandlerBase[AccountWebRequest]):
         ):
             return Response(status=415)
         try:
-            raw = request.query if path == _OLD else request.body.decode()
-            fields = dict(parse_qsl(raw, max_num_fields=100, errors="strict"))
+            fields = dict(request.data.parameters())
             email = fields.get("email" if path == _OLD else _FIELD, "").strip()
         except ValueError:
             return Response(status=400)

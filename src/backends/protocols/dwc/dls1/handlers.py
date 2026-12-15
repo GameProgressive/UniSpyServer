@@ -9,7 +9,7 @@ import time
 from datetime import datetime
 from io import BytesIO
 from typing import Annotated, Literal
-from urllib.parse import parse_qsl, quote, unquote
+from urllib.parse import quote, unquote
 
 from pydantic import BaseModel, Field
 from sqlalchemy import text
@@ -197,18 +197,10 @@ _AVAILABLE = """
 """
 
 
-def _download(db: Session, env: str, request: Request) -> Response:
+def _download(db: Session, env: str, request: DLS1Request) -> Response:
     if len(request.body) > 2 * 1024**2:
         return Response(status=413)
-    fields = {
-        key: value.strip()
-        for key, value in parse_qsl(
-            request.body.decode(),
-            keep_blank_values=True,
-            errors="strict",
-            max_num_fields=64,
-        )
-    }
+    fields = {key: value.strip() for key, value in request.data.parameters()}
     action = fields.get("action", "").lower()
     code = fields.get("gamecd", "")
     if not action or not code:

@@ -1,9 +1,11 @@
+from .requests import BrigadesRequest
+
 """GameSpy Brigades SOAP request fields and SDK result envelopes."""
 
 from datetime import UTC, datetime
 from xml.etree import ElementTree as ET
 
-from core.contracts.gateway import Request, Response
+from core.contracts.gateway import Response
 
 NAMESPACE = "http://gamespy.net/brigades/2008/08"
 LISTS = {
@@ -74,19 +76,8 @@ class Rejected(Exception):
         self.code = code
 
 
-def parse(request: Request, soap_action: str) -> ET.Element:
-    if len(request.body) > 512 * 1024:
-        raise ValueError
-    body = request.body.decode()
-    if "<!DOCTYPE" in body or "<!ENTITY" in body or "\0" in body:
-        raise ValueError
-    root = ET.fromstring(body)
-    for node in root.iter():
-        node.tag = node.tag.rsplit("}", 1)[-1]
-    if root.tag == "Envelope":
-        root = child(root, "Body")
-    if root.tag == "Body" and len(root) == 1:
-        root = root[0]
+def parse(request: BrigadesRequest, soap_action: str) -> ET.Element:
+    root = request.data.operation()
     expected = soap_action.strip().strip('"').split("/")[-1]
     if root.tag not in ACTIONS or (expected and expected != root.tag):
         raise ValueError

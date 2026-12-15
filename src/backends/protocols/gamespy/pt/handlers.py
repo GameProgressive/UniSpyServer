@@ -2,7 +2,6 @@
 
 import re
 import time
-from urllib.parse import parse_qsl
 
 from sqlalchemy.orm import Session
 
@@ -173,12 +172,7 @@ class PTHandler(HandlerBase[PTRequest]):
             return Response(headers=_TEXT)
         try:
             params: dict[str, str] = {}
-            for name, value in parse_qsl(
-                request.query,
-                keep_blank_values=True,
-                max_num_fields=64,
-                errors="strict",
-            ):
+            for name, value in request.data.parameters():
                 if name in params or "\0" in value or len(value.encode()) > 1024:
                     raise ValueError("Invalid PT query")
                 params[name] = value
