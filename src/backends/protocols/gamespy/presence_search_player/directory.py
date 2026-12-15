@@ -28,10 +28,10 @@ class PMatchHandler(HandlerBase):
             raise ValueError("Unknown profile")
         query = (
             db.query(Profiles)
-            .join(SubProfiles, SubProfiles.profileid == Profiles.id)
-            .join(Users, Users.id == Profiles.userid)
+            .join(SubProfiles, SubProfiles.profile_id == Profiles.id)
+            .join(Users, Users.id == Profiles.user_id)
             .filter(
-                SubProfiles.namespaceid == req.namespace_id,
+                SubProfiles.namespace_id == req.namespace_id,
                 Profiles.id != actor,
                 Profiles.status != GPStatusCode.OFFLINE,
                 Users.banned.is_(False),
@@ -39,16 +39,16 @@ class PMatchHandler(HandlerBase):
             )
         )
         if fields.get("productid"):
-            query = query.filter(SubProfiles.productid == int(fields["productid"]))
+            query = query.filter(SubProfiles.product_id == int(fields["productid"]))
         elif (game := fields.get("gamename")) and game.lower() != "none":
-            query = query.filter(SubProfiles.gamename == game)
+            query = query.filter(SubProfiles.game_name == game)
         rows = query.order_by(Profiles.id).limit(512).all()
         self._result = DirectoryResult(
             matches=[
                 Match(
                     profile_id=p.id,
                     nick=p.nick,
-                    status=p.statstring or "",
+                    status=p.status_string or "",
                     code=int(p.status),
                 )
                 for p in rows
@@ -71,7 +71,7 @@ class ProfileListHandler(HandlerBase):
         profile = (
             db.query(Profiles)
             .join(SubProfiles)
-            .filter(Profiles.id == target, SubProfiles.namespaceid == req.namespace_id)
+            .filter(Profiles.id == target, SubProfiles.namespace_id == req.namespace_id)
             .first()
         )
         if profile is None:
@@ -80,13 +80,13 @@ class ProfileListHandler(HandlerBase):
         if not int((profile.extra_info or {}).get("publicmask", 0)) & 64:
             owner = resolve(f.get("lt") or f.get("loginticket", ""))
             player = db.get(Profiles, owner) if owner else None
-            if not player or player.userid != profile.userid:
+            if not player or player.user_id != profile.user_id:
                 self._result = DirectoryResult(hidden=True)
                 return
         rows = (
             db.query(Friendlist)
-            .filter_by(profileid=target, namespaceid=req.namespace_id)
-            .order_by(Friendlist.targetid)
+            .filter_by(profile_id=target, namespace_id=req.namespace_id)
+            .order_by(Friendlist.target_id)
             .limit(min(limit or 4096, 4096))
         )
-        self._result = DirectoryResult(buddies=[r.targetid for r in rows])
+        self._result = DirectoryResult(buddies=[r.target_id for r in rows])

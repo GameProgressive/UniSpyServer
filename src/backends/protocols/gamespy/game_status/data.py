@@ -19,9 +19,9 @@ def get_player_data(
     result = (
         session.query(PStorage)
         .where(
-            PStorage.ptype == storage_type.value,
-            PStorage.dindex == data_index,
-            PStorage.profileid == profile_id,
+            PStorage.persist_type == storage_type.value,
+            PStorage.data_index == data_index,
+            PStorage.profile_id == profile_id,
         )
         .first()
     )
@@ -44,6 +44,8 @@ def save_snapshot(session: Session, req: NewGameRequest | UpdateGameRequest) -> 
             req.is_local_storage and req.connection_id
         ):
             raise GSException("Unknown game session")
+        if req.connection_id is None:
+            raise GSException("Missing connection ID")
         row = GameStatusSnapShot(
             connection_id=req.connection_id,
             session_key=req.session_key,
@@ -64,7 +66,9 @@ def save_snapshot(session: Session, req: NewGameRequest | UpdateGameRequest) -> 
 def create_player_data(
     profile_id: int, ptype, dindex, data: str, session: Session
 ) -> None:
-    pd = PStorage(profileid=profile_id, ptype=ptype, dindex=dindex, data=data)
+    pd = PStorage(
+        profile_id=profile_id, persist_type=ptype, data_index=dindex, data=data
+    )
     session.add(pd)
     session.flush()
 
@@ -78,8 +82,8 @@ def update_player_data(pd: PStorage, data: str, session: Session) -> None:
 def get_profile_id_by_token(token: str, session: Session) -> int:
     assert isinstance(token, str)
     result = (
-        session.query(SubProfiles.profileid)
-        .where(SubProfiles.authtoken == token)
+        session.query(SubProfiles.profile_id)
+        .where(SubProfiles.auth_token == token)
         .first()
     )
     if result is None:
@@ -91,8 +95,8 @@ def get_profile_id_by_token(token: str, session: Session) -> int:
 def get_profile_id_by_profile_id(profile_id: int, session: Session) -> int:
     assert isinstance(profile_id, int)
     result = (
-        session.query(SubProfiles.profileid)
-        .where(SubProfiles.profileid == profile_id)
+        session.query(SubProfiles.profile_id)
+        .where(SubProfiles.profile_id == profile_id)
         .count()
     )
     if result != 1:
@@ -105,7 +109,7 @@ def get_profile_id_by_cdkey(cdkey: str, nick_name: str, session: Session) -> int
     result = (
         session.query(Profiles.id)
         .join(SubProfiles)
-        .where(SubProfiles.cdkeyenc == cdkey, Profiles.nick == nick_name)
+        .where(SubProfiles.cd_key_enc == cdkey, Profiles.nick == nick_name)
         .first()
     )
     if result is None:

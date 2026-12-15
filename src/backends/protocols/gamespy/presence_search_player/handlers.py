@@ -115,32 +115,24 @@ class NewUserHandler(HandlerBase):
         assert isinstance(self.user.id, int)
         assert self.profile is not None
         assert isinstance(self.profile.id, int)
-        self._result = NewUserResult(
-            user_id=self.user.id, profile_id=self.profile.id
-        )
+        self._result = NewUserResult(user_id=self.user.id, profile_id=self.profile.id)
 
     def _create_user(self) -> None:
         self.user = Users(
             email=self._request.data.email,
             password=self._request.data.password,
-            lastip=self._request.info.client_ip,
-            lastonline=datetime.now(),
-            createddate=datetime.now(),
+            last_ip=self._request.info.client_ip,
+            last_online=datetime.now(),
+            created_date=datetime.now(),
         )
         self._session.add(self.user)
         self._session.flush()
 
     def _create_profile(self) -> None:
-        profile_dict = {}
-        for key, value in self._request.data.__dict__.items():
-            if key in Profiles.__dict__:
-                profile_dict[key] = value
-
         assert self.user is not None
         assert isinstance(self.user.id, int)
-        profile_dict["userid"] = self.user.id
         self.profile = Profiles(
-            userid=self.user.id,
+            user_id=self.user.id,
             nick=self._request.data.nick,
         )
         self._session.add(self.profile)
@@ -149,13 +141,13 @@ class NewUserHandler(HandlerBase):
     def _create_subprofile(self) -> None:
         assert self.profile
         self.subprofile = SubProfiles(
-            profileid=self.profile.id,
-            uniquenick=self._request.data.uniquenick,
-            namespaceid=self._request.data.namespace_id,
-            partnerid=self._request.data.partner_id,
-            productid=self._request.data.product_id,
-            gamename=self._request.data.game_name,
-            cdkeyenc=self._request.data.cd_key,
+            profile_id=self.profile.id,
+            unique_nick=self._request.data.uniquenick,
+            namespace_id=self._request.data.namespace_id,
+            partner_id=self._request.data.partner_id,
+            product_id=self._request.data.product_id,
+            game_name=self._request.data.game_name,
+            cd_key_enc=self._request.data.cd_key,
         )
         self._session.add(self.subprofile)
         self._session.flush()
@@ -218,7 +210,9 @@ class OthersListHandler(HandlerBase):
 
     def _data_operate(self) -> None:
         self._data: list = data.get_matched_profile_info_list(
-            self._request.data.profile_ids, self._request.data.namespace_id, self._session
+            self._request.data.profile_ids,
+            self._request.data.namespace_id,
+            self._session,
         )
 
     def _result_construct(self) -> None:
@@ -249,10 +243,14 @@ class SearchHandler(HandlerBase):
             self._data = data.get_matched_info_by_nick_and_email(
                 self._request.data.nick, self._request.data.email, self._session
             )
-        elif self._request.data.request_type == SearchType.UNIQUENICK_NAMESPACEID_SEARCH:
+        elif (
+            self._request.data.request_type == SearchType.UNIQUENICK_NAMESPACEID_SEARCH
+        ):
             assert self._request.data.uniquenick
             self._data = data.get_matched_info_by_uniquenick_and_namespaceid(
-                self._request.data.uniquenick, self._request.data.namespace_id, self._session
+                self._request.data.uniquenick,
+                self._request.data.namespace_id,
+                self._session,
             )
         elif self._request.data.request_type == SearchType.EMAIL_SEARCH:
             assert self._request.data.email
@@ -277,7 +275,9 @@ class SearchUniqueHandler(HandlerBase):
 
     def _data_operate(self) -> None:
         self._data = data.get_matched_info_by_uniquenick_and_namespaceids(
-            self._request.data.uniquenick, self._request.data.namespace_ids, self._session
+            self._request.data.uniquenick,
+            self._request.data.namespace_ids,
+            self._session,
         )
 
     def _result_construct(self) -> None:

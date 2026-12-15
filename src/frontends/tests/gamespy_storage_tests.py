@@ -78,16 +78,18 @@ class StorageTests(unittest.TestCase):
         user = Users(email=name + "@example.test", password="test")
         db.add(user)
         db.flush()
-        a = Profiles(userid=user.id, nick=name)
-        b = Profiles(userid=user.id, nick=name + "b")
+        a = Profiles(user_id=user.id, nick=name)
+        b = Profiles(user_id=user.id, nick=name + "b")
         db.add_all([a, b])
         db.flush()
-        sub = SubProfiles(profileid=a.id, namespaceid=12, productid=7, uniquenick=name)
+        sub = SubProfiles(
+            profile_id=a.id, namespace_id=12, product_id=7, unique_nick=name
+        )
         db.add_all(
             [
                 sub,
-                Friendlist(profileid=a.id, targetid=b.id, namespaceid=12),
-                Friendlist(profileid=b.id, targetid=a.id, namespaceid=12),
+                Friendlist(profile_id=a.id, target_id=b.id, namespace_id=12),
+                Friendlist(profile_id=b.id, target_id=a.id, namespace_id=12),
             ]
         )
         db.flush()
@@ -222,7 +224,7 @@ class StorageTests(unittest.TestCase):
         user = Users(email=name + "@example.test", password="test")
         db.add(user)
         db.flush()
-        player = Profiles(userid=user.id, nick=name)
+        player = Profiles(user_id=user.id, nick=name)
         db.add(player)
         db.flush()
         token = uuid4().hex[:24]

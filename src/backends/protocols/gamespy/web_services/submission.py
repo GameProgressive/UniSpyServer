@@ -6,10 +6,16 @@ from datetime import datetime, timedelta, timezone
 from uuid import UUID, uuid4
 
 import xmltodict
-from sqlalchemy import text
+from sqlalchemy import func, select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from backends.library.database.pg_orm import SakeStorage, get_engine
+from backends.library.database.pg_orm import (
+    AtlasSession,
+    AtlasConnection,
+    SakeStorage,
+    get_engine,
+)
 from backends.protocols.gamespy.web_services.data import profile_for, token_digest
 from backends.protocols.gamespy.web_services.requests import WebRequestBase
 
@@ -30,7 +36,7 @@ def adapter(db, params, game, profile, digest):
     values = {f["Name"]: f["Value"]["#text"] for f in fields}
     rows = (
         db.query(SakeStorage)
-        .filter_by(tableid=params["configid"], game_id=game, owner_id=profile)
+        .filter_by(table_id=params["configid"], game_id=game, owner_id=profile)
         .with_for_update()
     )
     now = datetime.now(timezone.utc)
@@ -91,34 +97,29 @@ def validate_snapshot(payload: bytes, connection: UUID):
 def atlas(db, command, params, game, profile):
     if command == "CreateSession":
         sid, cid = uuid4(), uuid4()
-        db.execute(
-            text("""
-            INSERT INTO unispy.atlas_sessions(id,game_id,host_id,host_connection)
-            VALUES (:sid,:game,:profile,:cid)
-        """),
-            dict(sid=sid, game=game, profile=profile, cid=cid),
-        )
+        db.add(AtlasSession(id=sid, game_id=game, host_id=profile, host_connection=cid))
+        db.flush()
         return {"result": 0, "csid": str(sid), "ccid": str(cid)}
     sid = UUID(params["csid"])
-    match = db.execute(
-        text("""
-        SELECT host_id, host_connection FROM unispy.atlas_sessions
-        WHERE id=:sid AND game_id=:game AND created_at > now() - interval '1 day'
-    """),
-        dict(sid=sid, game=game),
-    ).first()
+    match = db.scalar(
+        select(AtlasSession).where(
+            AtlasSession.id == sid,
+            AtlasSession.game_id == game,
+            AtlasSession.created_at > func.now() - timedelta(days=1),
+        )
+    )
     if not match:
         return {"result": 1, "message": "Unknown session"}
     if command == "SetReportIntention":
         cid = match.host_connection if profile == match.host_id else uuid4()
+        stmt = insert(AtlasConnection).values(
+            id=cid, session_id=sid, profile_id=profile
+        )
         cid = db.scalar(
-            text("""
-            INSERT INTO unispy.atlas_connections(id, session_id, profile_id)
-            VALUES (:cid,:sid,:profile)
-            ON CONFLICT(session_id, profile_id) DO UPDATE SET profile_id=EXCLUDED.profile_id
-            RETURNING id
-        """),
-            dict(cid=cid, sid=sid, profile=profile),
+            stmt.on_conflict_do_update(
+                index_elements=[AtlasConnection.session_id, AtlasConnection.profile_id],
+                set_={"profile_id": stmt.excluded.profile_id},
+            ).returning(AtlasConnection.id)
         )
         return {"result": 0, "ccid": str(cid)}
     if command != "SubmitReportData":
@@ -127,12 +128,15 @@ def atlas(db, command, params, game, profile):
     payload = bytes.fromhex(params["snapshotData"])
     validate_snapshot(payload, cid)
     saved = db.scalar(
-        text("""
-        UPDATE unispy.atlas_connections SET snapshot=:payload, submitted_at=now()
-        WHERE id=:cid AND session_id=:sid AND profile_id=:profile AND snapshot IS NULL
-        RETURNING id
-    """),
-        dict(payload=payload, cid=cid, sid=sid, profile=profile),
+        update(AtlasConnection)
+        .where(
+            AtlasConnection.id == cid,
+            AtlasConnection.session_id == sid,
+            AtlasConnection.profile_id == profile,
+            AtlasConnection.snapshot.is_(None),
+        )
+        .values(snapshot=payload, submitted_at=func.now())
+        .returning(AtlasConnection.id)
     )
     return {"result": 0 if saved else 1}
 

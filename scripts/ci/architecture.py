@@ -55,13 +55,3 @@ if __name__ == "__main__":
     if errors:
         raise SystemExit("\n".join(errors))
     print("Runtime package boundaries verified")
-
-    # Inventory code paths that may depend on database identifiers.
-    import re
-    import subprocess
-    pattern = re.compile(r'(?i)\b(emailverified|lastip|lastonline|createddate|userid|serverflag|statstring|profileid|uniquenick|namespaceid|partnerid|productid|gamename|cdkeyenc|authtoken|targetid|sender_profileid|receiver_profileid|gameid|secretkey|groupid|roomname|partnername|ptype|dindex|tableid|avaliable|from_user|to_user|messages|web_sessions|atlas_sessions|atlas_connections|from_subprofile_id|to_subprofile_id)\b')
-    for item in subprocess.check_output(['git','ls-files','-s'],text=True).splitlines():
-        path=Path(item.split('\t')[-1])
-        if path.suffix in ('.py','.sql','.sh','.yml','.yaml') and (pattern.search(path.read_text(errors='ignore')) or 'pg_orm' in path.read_text(errors='ignore') or 'register.py'==path.name):
-            print('SCHEMA_PATH',item.split()[0],path)
-

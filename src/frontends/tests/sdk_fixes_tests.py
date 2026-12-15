@@ -164,7 +164,7 @@ class SDKFixTests(unittest.TestCase):
         session.query().select_from().join().join().where().one_or_none.return_value = (
             SimpleNamespace(id=6, password=digest),
             SimpleNamespace(id=3, nick="sdkuser"),
-            SimpleNamespace(uniquenick="sdkuser", cdkeyenc="fixture"),
+            SimpleNamespace(unique_nick="sdkuser", cd_key_enc="fixture"),
         )
 
         def check(password, cdkey):

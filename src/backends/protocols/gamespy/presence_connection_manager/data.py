@@ -41,10 +41,10 @@ def is_email_exist(email: str, session: Session):
 
 
 def update_online_time(ip: str, port: int, session: Session):
-    result = session.query(Users).where(Users.lastip == ip).first()
+    result = session.query(Users).where(Users.last_ip == ip).first()
     if result is None:
         return False
-    result.lastonline = datetime.now()
+    result.last_online = datetime.now()
     session.flush()
 
 
@@ -52,8 +52,10 @@ def get_blocked_profile_id_list(
     profile_id: int, namespace_id: int, session: Session
 ) -> list[int]:
     result = (
-        session.query(Blacklist.targetid)
-        .where(Blacklist.profileid == profile_id, Blacklist.namespaceid == namespace_id)
+        session.query(Blacklist.target_id)
+        .where(
+            Blacklist.profile_id == profile_id, Blacklist.namespace_id == namespace_id
+        )
         .all()
     )
     if TYPE_CHECKING:
@@ -65,9 +67,9 @@ def get_friend_profile_id_list(
     profile_id: int, namespace_id: int, session: Session
 ) -> list[int]:
     result = (
-        session.query(Friendlist.targetid)
+        session.query(Friendlist.target_id)
         .where(
-            Friendlist.profileid == profile_id, Friendlist.namespaceid == namespace_id
+            Friendlist.profile_id == profile_id, Friendlist.namespace_id == namespace_id
         )
         .all()
     )
@@ -113,11 +115,11 @@ def get_profile_infos(
         result = cast(tuple[Users, Profiles, SubProfiles], result)
     user, profile, subprofile = result
 
-    assert subprofile.uniquenick is not None
+    assert subprofile.unique_nick is not None
     data = GetProfileData(
         nick=profile.nick,
         profile_id=profile.id,
-        unique_nick=subprofile.uniquenick,
+        unique_nick=subprofile.unique_nick,
         email=user.email,
         extra_infos=profile.extra_info,
     )
@@ -141,8 +143,8 @@ def get_user_info_list(
     """
     result = (
         session.query(Users.id, Profiles.id, SubProfiles.id)
-        .join(Users, Profiles.userid == Users.id)
-        .join(SubProfiles, Profiles.id == SubProfiles.profileid)
+        .join(Users, Profiles.user_id == Users.id)
+        .join(SubProfiles, Profiles.id == SubProfiles.profile_id)
         .where(Users.email == email, Profiles.nick == nick_name)
         .all()
     )
@@ -156,11 +158,11 @@ def get_user_info(
 ) -> tuple[int, int, int]:
     result = (
         session.query(Users.id, Profiles.id, SubProfiles.id)
-        .join(Users, Profiles.userid == Users.id)
-        .join(SubProfiles, Profiles.id == SubProfiles.profileid)
+        .join(Users, Profiles.user_id == Users.id)
+        .join(SubProfiles, Profiles.id == SubProfiles.profile_id)
         .where(
-            SubProfiles.uniquenick == unique_nick,
-            SubProfiles.namespaceid == namespace_id,
+            SubProfiles.unique_nick == unique_nick,
+            SubProfiles.namespace_id == namespace_id,
         )
         .first()
     )
@@ -175,11 +177,11 @@ _login_infos = [
     SubProfiles.id,
     Profiles.nick,
     Users.email,
-    SubProfiles.uniquenick,
+    SubProfiles.unique_nick,
     Users.password,
-    Users.emailverified,
+    Users.email_verified,
     Users.banned,
-    SubProfiles.namespaceid,
+    SubProfiles.namespace_id,
 ]
 
 
@@ -188,11 +190,11 @@ def get_user_infos_by_uniquenick_namespace_id(
 ) -> LoginData | None:
     result = (
         session.query(*_login_infos)
-        .join(Users, Profiles.userid == Users.id)
-        .join(SubProfiles, Profiles.id == SubProfiles.profileid)
+        .join(Users, Profiles.user_id == Users.id)
+        .join(SubProfiles, Profiles.id == SubProfiles.profile_id)
         .where(
-            SubProfiles.uniquenick == unique_nick,
-            SubProfiles.namespaceid == namespace_id,
+            SubProfiles.unique_nick == unique_nick,
+            SubProfiles.namespace_id == namespace_id,
         )
         .first()
     )
@@ -246,8 +248,8 @@ def get_user_infos_by_nick_email(
 def update_online_status(subprofile_id: int, status: LoginStatus, session: Session):
     result = (
         session.query(Users, Profiles, SubProfiles)
-        .join(Profiles, Users.id == Profiles.userid)
-        .join(SubProfiles, Profiles.id == SubProfiles.profileid)
+        .join(Profiles, Users.id == Profiles.user_id)
+        .join(SubProfiles, Profiles.id == SubProfiles.profile_id)
         .where(SubProfiles.id == subprofile_id)
         .first()
     )
@@ -255,7 +257,7 @@ def update_online_status(subprofile_id: int, status: LoginStatus, session: Sessi
     if result is None:
         return
     user, profile, subprofile = result.tuple()
-    user.lastonline = datetime.now()
+    user.last_online = datetime.now()
     if status == LoginStatus.DISCONNECTED:
         profile.status = GPStatusCode.OFFLINE
     session.flush()
@@ -265,9 +267,9 @@ def get_user_infos_by_authtoken(auth_token: str, session: Session) -> LoginData 
 
     result = (
         session.query(*_login_infos)
-        .join(Users, Profiles.userid == Users.id)
-        .join(SubProfiles, Profiles.id == SubProfiles.profileid)
-        .where(SubProfiles.authtoken == auth_token)
+        .join(Users, Profiles.user_id == Users.id)
+        .join(SubProfiles, Profiles.id == SubProfiles.profile_id)
+        .where(SubProfiles.auth_token == auth_token)
         .first()
     )
 
@@ -291,10 +293,10 @@ def get_user_infos_by_authtoken(auth_token: str, session: Session) -> LoginData 
 
 def get_block_list(profile_id: int, namespace_id: int, session: Session) -> list[int]:
     result = (
-        session.query(Blacklist.targetid)
+        session.query(Blacklist.target_id)
         .where(
-            Blacklist.namespaceid == namespace_id,
-            Blacklist.profileid == profile_id,
+            Blacklist.namespace_id == namespace_id,
+            Blacklist.profile_id == profile_id,
         )
         .all()
     )
@@ -309,9 +311,9 @@ def get_block_list(profile_id: int, namespace_id: int, session: Session) -> list
 def get_buddy_list(profile_id: int, namespace_id: int, session: Session) -> list[int]:
     pass
     result = (
-        session.query(Friendlist.targetid)
+        session.query(Friendlist.target_id)
         .where(
-            Friendlist.profileid == profile_id, Friendlist.namespaceid == namespace_id
+            Friendlist.profile_id == profile_id, Friendlist.namespace_id == namespace_id
         )
         .all()
     )
@@ -324,19 +326,19 @@ def add_block(subprofile_id: int, target_id: int, session: Session) -> None:
     subprofile = get_subprofile_by_id(subprofile_id, session)
     result = (
         session.query(Blacklist)
-        .join(SubProfiles, SubProfiles.namespaceid == Blacklist.namespaceid)
+        .join(SubProfiles, SubProfiles.namespace_id == Blacklist.namespace_id)
         .where(
-            Blacklist.targetid == target_id,
-            Blacklist.profileid == subprofile.profileid,
-            SubProfiles.namespaceid == subprofile.namespaceid,
+            Blacklist.target_id == target_id,
+            Blacklist.profile_id == subprofile.profile_id,
+            SubProfiles.namespace_id == subprofile.namespace_id,
         )
         .first()
     )
     if result is None:
         b = Blacklist(
-            targetid=target_id,
-            namespaceid=subprofile.namespaceid,
-            profileid=subprofile.profileid,
+            target_id=target_id,
+            namespace_id=subprofile.namespace_id,
+            profile_id=subprofile.profile_id,
         )
         session.add(b)
         session.flush()
@@ -346,11 +348,11 @@ def remove_block(subprofile_id: int, target_profile_id: int, session: Session):
     subprofile = get_subprofile_by_id(subprofile_id, session)
     result = (
         session.query(Blacklist)
-        .join(SubProfiles, SubProfiles.namespaceid == Blacklist.namespaceid)
+        .join(SubProfiles, SubProfiles.namespace_id == Blacklist.namespace_id)
         .where(
-            Blacklist.targetid == target_profile_id,
-            Blacklist.profileid == subprofile.profileid,
-            SubProfiles.namespaceid == subprofile.namespaceid,
+            Blacklist.target_id == target_profile_id,
+            Blacklist.profile_id == subprofile.profile_id,
+            SubProfiles.namespace_id == subprofile.namespace_id,
         )
         .first()
     )
@@ -370,9 +372,9 @@ def add_buddy(
     is_buddy_exist = (
         session.query(Friendlist)
         .where(
-            FriendRequest.sender_profileid == sender_subprofile.profileid,
-            FriendRequest.receiver_profileid == receiver_profile_id,
-            FriendRequest.namespaceid == sender_subprofile.namespaceid,
+            FriendRequest.sender_profile_id == sender_subprofile.profile_id,
+            FriendRequest.receiver_profile_id == receiver_profile_id,
+            FriendRequest.namespace_id == sender_subprofile.namespace_id,
         )
         .count()
     )
@@ -382,11 +384,11 @@ def add_buddy(
 
     data = (
         session.query(FriendRequest)
-        .join(SubProfiles, SubProfiles.namespaceid == FriendRequest.namespaceid)
+        .join(SubProfiles, SubProfiles.namespace_id == FriendRequest.namespace_id)
         .where(
-            FriendRequest.sender_profileid == sender_subprofile.profileid,
-            FriendRequest.receiver_profileid == receiver_profile_id,
-            SubProfiles.namespaceid == sender_subprofile.namespaceid,
+            FriendRequest.sender_profile_id == sender_subprofile.profile_id,
+            FriendRequest.receiver_profile_id == receiver_profile_id,
+            SubProfiles.namespace_id == sender_subprofile.namespace_id,
         )
         .first()
     )
@@ -395,9 +397,9 @@ def add_buddy(
         return
 
     request = FriendRequest(
-        sender_profileid=sender_subprofile.profileid,
-        receiver_profileid=receiver_profile_id,
-        namespaceid=sender_subprofile.namespaceid,
+        sender_profile_id=sender_subprofile.profile_id,
+        receiver_profile_id=receiver_profile_id,
+        namespace_id=sender_subprofile.namespace_id,
         reason=reason,
         update_time=datetime.now(),
     )
@@ -410,17 +412,17 @@ def get_friend_add_info(
 ) -> list[BuddyMessageFriendAddResult.BuddyMessageFriendAddData]:
     result = (
         session.query(FriendRequest)
-        .join(SubProfiles, SubProfiles.namespaceid == FriendRequest.namespaceid)
+        .join(SubProfiles, SubProfiles.namespace_id == FriendRequest.namespace_id)
         .where(
-            FriendRequest.sender_profileid == profile_id,
-            SubProfiles.namespaceid == namespace_id,
+            FriendRequest.sender_profile_id == profile_id,
+            SubProfiles.namespace_id == namespace_id,
         )
         .all()
     )
     data = []
     for r in result:
         d = BuddyMessageFriendAddResult.BuddyMessageFriendAddData(
-            from_profile_id=r.sender_profileid,
+            from_profile_id=r.sender_profile_id,
             date=r.update_time,
             message=r.reason,
             signature="fake_signature",
@@ -439,9 +441,9 @@ def set_friendship_bidirectional(
     result = (
         session.query(FriendRequest)
         .where(
-            FriendRequest.sender_profileid == sender_subprofile.profileid,
-            FriendRequest.receiver_profileid == receiver_profile_id,
-            FriendRequest.namespaceid == sender_subprofile.namespaceid,
+            FriendRequest.sender_profile_id == sender_subprofile.profile_id,
+            FriendRequest.receiver_profile_id == receiver_profile_id,
+            FriendRequest.namespace_id == sender_subprofile.namespace_id,
         )
         .first()
     )
@@ -451,35 +453,35 @@ def set_friendship_bidirectional(
     from_to = (
         session.query(Friendlist)
         .where(
-            Friendlist.profileid == sender_subprofile.profileid,
-            Friendlist.targetid == receiver_profile_id,
-            Friendlist.namespaceid == sender_subprofile.namespaceid,
+            Friendlist.profile_id == sender_subprofile.profile_id,
+            Friendlist.target_id == receiver_profile_id,
+            Friendlist.namespace_id == sender_subprofile.namespace_id,
         )
         .count()
     )
     to_from = (
         session.query(Friendlist)
         .where(
-            Friendlist.profileid == receiver_profile_id,
-            Friendlist.targetid == sender_subprofile.profileid,
-            Friendlist.namespaceid == sender_subprofile.namespaceid,
+            Friendlist.profile_id == receiver_profile_id,
+            Friendlist.target_id == sender_subprofile.profile_id,
+            Friendlist.namespace_id == sender_subprofile.namespace_id,
         )
         .count()
     )
 
     if from_to == 0:
         from_to_relation = Friendlist(
-            profileid=sender_subprofile.profileid,
-            targetid=receiver_profile_id,
-            namespaceid=sender_subprofile.namespaceid,
+            profile_id=sender_subprofile.profile_id,
+            target_id=receiver_profile_id,
+            namespace_id=sender_subprofile.namespace_id,
         )
         session.add(from_to_relation)
 
     if to_from == 0:
         to_from_relation = Friendlist(
-            profileid=receiver_profile_id,
-            targetid=sender_subprofile.profileid,
-            namespaceid=sender_subprofile.namespaceid,
+            profile_id=receiver_profile_id,
+            target_id=sender_subprofile.profile_id,
+            namespace_id=sender_subprofile.namespace_id,
         )
         session.add(to_from_relation)
 
@@ -493,13 +495,15 @@ def update_friend_info(
     result = (
         session.query(Friendlist)
         .where(
-            Friendlist.targetid == target_id,
-            Friendlist.namespaceid == namespace_id,
-            Friendlist.profileid == profile_id,
+            Friendlist.target_id == target_id,
+            Friendlist.namespace_id == namespace_id,
+            Friendlist.profile_id == profile_id,
         )
         .count()
     )
-    f = Friendlist(targetid=target_id, namespaceid=namespace_id, profileid=profile_id)
+    f = Friendlist(
+        target_id=target_id, namespace_id=namespace_id, profile_id=profile_id
+    )
 
     if result == 0:
         session.add(f)
@@ -533,7 +537,7 @@ def update_unique_nick(subprofile_id: int, unique_nick: str, session: Session):
     result = session.query(SubProfiles).where(SubProfiles.id == subprofile_id).first()
     if result is None:
         raise GPDatabaseException("user not existed")
-    result.uniquenick = unique_nick
+    result.unique_nick = unique_nick
     session.flush()
 
 
@@ -553,13 +557,11 @@ def get_status(subprofile_id: int, session: Session) -> dict:
         raise GPStatusException("No profile found with the provided subprofile id")
 
     if TYPE_CHECKING:
-        assert isinstance(result.statstring, str)
+        assert isinstance(result.status_string, str)
         assert isinstance(result.status, GPStatusCode)
-    if "location" not in result.extra_info:
-        result.extra_info["location"] = ""
     data = {
-        "status_string": result.statstring,
-        "location_string": result.extra_info["locstring"],
+        "status_string": result.status_string,
+        "location_string": result.extra_info.get("locstring", ""),
         "current_status": result.status,
     }
     return data
@@ -582,7 +584,7 @@ def update_status(
     if result is None:
         raise GPStatusException("No profile found with the provided subprofile id")
 
-    result.statstring = status_string
+    result.status_string = status_string
     result.status = current_status
     assert isinstance(result.extra_info, dict)
     result.extra_info = {**result.extra_info, "locstring": location_string}
@@ -610,14 +612,14 @@ def update_cdkey(subprofile_id: int, cdkey: str, session: Session):
     if subprofile is None:
         raise GPDatabaseException(f"no subprofile found with subprofile id")
 
-    subprofile.cdkeyenc = cdkey
+    subprofile.cd_key_enc = cdkey
 
     session.flush()
 
 
 def update_uniquenick(subprofile_id: int, uniquenick: str, session: Session):
     subprofile = get_subprofile_by_id(subprofile_id, session)
-    subprofile.uniquenick = uniquenick
+    subprofile.unique_nick = uniquenick
     session.flush()
 
 

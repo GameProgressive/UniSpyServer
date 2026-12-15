@@ -52,11 +52,14 @@ class HandlerTest(unittest.TestCase):
         handler.handle()
         engine = get_engine()
         from sqlalchemy.orm.session import Session
-        from backends.library.database.pg_orm import Users,Profiles,SubProfiles
+        from backends.library.database.pg_orm import Users, Profiles, SubProfiles
+
         with Session(engine) as session:
             user = session.query(Users).where(Users.email == "xiaojiuwo@gamespy.com")
             profile = session.query(Profiles).where(Profiles.nick == "xiaojiuwo")
-            subprofile = session.query(SubProfiles).where(SubProfiles.uniquenick == "xiaojiuwo")
+            subprofile = session.query(SubProfiles).where(
+                SubProfiles.unique_nick == "xiaojiuwo"
+            )
             self.assertIsNotNone(user)
             self.assertIsNotNone(profile)
             self.assertIsNotNone(subprofile)

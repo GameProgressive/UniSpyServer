@@ -14,7 +14,6 @@ from core.contracts.presence_search_player.results import (
 )
 
 
-
 def verify_email(email: str, session: Session):
     assert isinstance(email, str)
 
@@ -39,13 +38,13 @@ def get_profile_id(
 ) -> int | None:
     result = (
         session.query(Profiles.id)
-        .join(Users, Profiles.userid == Users.id)
-        .join(SubProfiles, Profiles.id == SubProfiles.profileid)
+        .join(Users, Profiles.user_id == Users.id)
+        .join(SubProfiles, Profiles.id == SubProfiles.profile_id)
         .where(
             Users.email == email,
             Users.password == password,
             Profiles.nick == nick_name,
-            SubProfiles.partnerid == partner_id,
+            SubProfiles.partner_id == partner_id,
         )
         .first()
     )
@@ -98,7 +97,7 @@ def get_profile(user_id: int, nick_name: str, session: Session) -> Profiles | No
 
     result = (
         session.query(Profiles)
-        .where(Profiles.userid == user_id, Profiles.nick == nick_name)
+        .where(Profiles.user_id == user_id, Profiles.nick == nick_name)
         .first()
     )
     return result
@@ -114,9 +113,9 @@ def get_sub_profile(
     result = (
         session.query(SubProfiles)
         .where(
-            SubProfiles.profileid == profile_id,
-            SubProfiles.namespaceid == namespace_id,
-            SubProfiles.productid == product_id,
+            SubProfiles.profile_id == profile_id,
+            SubProfiles.namespace_id == namespace_id,
+            SubProfiles.product_id == product_id,
         )
         .first()
     )
@@ -131,13 +130,13 @@ def get_nick_and_unique_nick_list(
     """
 
     result = (
-        session.query(Profiles.nick, SubProfiles.uniquenick)
-        .join(Users, Profiles.userid == Users.id)
-        .join(SubProfiles, Profiles.id == SubProfiles.profileid)
+        session.query(Profiles.nick, SubProfiles.unique_nick)
+        .join(Users, Profiles.user_id == Users.id)
+        .join(SubProfiles, Profiles.id == SubProfiles.profile_id)
         .where(
             Users.email == email,
             Users.password == password,
-            SubProfiles.namespaceid == namespace_id,
+            SubProfiles.namespace_id == namespace_id,
         )
         .all()
     )
@@ -160,18 +159,18 @@ def get_friend_info_list(
         session.query(
             Profiles.id,
             Profiles.nick,
-            SubProfiles.uniquenick,
+            SubProfiles.unique_nick,
             Users.id,
             Users.email,
         )
-        .join(Users, Profiles.userid == Users.id)
-        .join(SubProfiles, Profiles.id == SubProfiles.profileid)
-        .join(Friendlist, Profiles.id == Friendlist.profileid)
+        .join(Users, Profiles.user_id == Users.id)
+        .join(SubProfiles, Profiles.id == SubProfiles.profile_id)
+        .join(Friendlist, Profiles.id == Friendlist.profile_id)
         # todo check whether friends table join is correct
         .where(
-            Friendlist.profileid == profile_id,
-            SubProfiles.namespaceid == namespace_id,
-            SubProfiles.gamename == game_name,
+            Friendlist.profile_id == profile_id,
+            SubProfiles.namespace_id == namespace_id,
+            SubProfiles.game_name == game_name,
         )
         .all()
     )
@@ -186,15 +185,15 @@ def get_matched_profile_info_list(
 
     """
     if TYPE_CHECKING:
-        assert isinstance(SubProfiles.profileid, Column)
-        assert isinstance(SubProfiles.uniquenick, Column)
-        assert isinstance(SubProfiles.namespaceid, Column)
+        assert isinstance(SubProfiles.profile_id, Column)
+        assert isinstance(SubProfiles.unique_nick, Column)
+        assert isinstance(SubProfiles.namespace_id, Column)
 
     result = (
-        session.query(SubProfiles.profileid, SubProfiles.uniquenick)
+        session.query(SubProfiles.profile_id, SubProfiles.unique_nick)
         .where(
-            SubProfiles.profileid.in_(profile_ids),
-            SubProfiles.namespaceid == namespace_id,
+            SubProfiles.profile_id.in_(profile_ids),
+            SubProfiles.namespace_id == namespace_id,
         )
         .all()
     )
@@ -210,12 +209,12 @@ def get_matched_info_by_nick(nick_name: str, session: Session) -> list[dict]:
             Users.email,
             Profiles.id,
             Profiles.nick,
-            SubProfiles.uniquenick,
-            SubProfiles.namespaceid,
+            SubProfiles.unique_nick,
+            SubProfiles.namespace_id,
             Profiles.extra_info,
         )
-        .join(Users, Profiles.userid == Users.id)
-        .join(SubProfiles, Profiles.id == SubProfiles.profileid)
+        .join(Users, Profiles.user_id == Users.id)
+        .join(SubProfiles, Profiles.id == SubProfiles.profile_id)
         .where(Profiles.nick == nick_name)
         .all()
     )
@@ -245,12 +244,12 @@ def get_matched_info_by_email(email: str, session: Session) -> list[dict]:
             Users.email,
             Profiles.id,
             Profiles.nick,
-            SubProfiles.uniquenick,
-            SubProfiles.namespaceid,
+            SubProfiles.unique_nick,
+            SubProfiles.namespace_id,
             Profiles.extra_info,
         )
-        .join(Users, Profiles.userid == Users.id)
-        .join(SubProfiles, Profiles.id == SubProfiles.profileid)
+        .join(Users, Profiles.user_id == Users.id)
+        .join(SubProfiles, Profiles.id == SubProfiles.profile_id)
         .where(Users.email == email)
         .all()
     )
@@ -281,12 +280,12 @@ def get_matched_info_by_nick_and_email(
             Users.email,
             Profiles.id,
             Profiles.nick,
-            SubProfiles.uniquenick,
-            SubProfiles.namespaceid,
+            SubProfiles.unique_nick,
+            SubProfiles.namespace_id,
             Profiles.extra_info,
         )
-        .join(Users, Profiles.userid == Users.id)
-        .join(SubProfiles, Profiles.id == SubProfiles.profileid)
+        .join(Users, Profiles.user_id == Users.id)
+        .join(SubProfiles, Profiles.id == SubProfiles.profile_id)
         .where(Users.email == email, Profiles.nick == nick_name)
         .all()
     )
@@ -317,15 +316,15 @@ def get_matched_info_by_uniquenick_and_namespaceid(
             Users.email,
             Profiles.id,
             Profiles.nick,
-            SubProfiles.uniquenick,
-            SubProfiles.namespaceid,
+            SubProfiles.unique_nick,
+            SubProfiles.namespace_id,
             Profiles.extra_info,
         )
-        .join(Users, Profiles.userid == Users.id)
-        .join(SubProfiles, Profiles.id == SubProfiles.profileid)
+        .join(Users, Profiles.user_id == Users.id)
+        .join(SubProfiles, Profiles.id == SubProfiles.profile_id)
         .where(
-            SubProfiles.uniquenick == unique_nick,
-            SubProfiles.namespaceid == namespace_id,
+            SubProfiles.unique_nick == unique_nick,
+            SubProfiles.namespace_id == namespace_id,
         )
         .all()
     )
@@ -357,15 +356,15 @@ def get_matched_info_by_uniquenick_and_namespaceids(
             Users.email,
             Profiles.id,
             Profiles.nick,
-            SubProfiles.uniquenick,
-            SubProfiles.namespaceid,
+            SubProfiles.unique_nick,
+            SubProfiles.namespace_id,
             Profiles.extra_info,
         )
-        .join(Users, Profiles.userid == Users.id)
-        .join(SubProfiles, Profiles.id == SubProfiles.profileid)
+        .join(Users, Profiles.user_id == Users.id)
+        .join(SubProfiles, Profiles.id == SubProfiles.profile_id)
         .where(
-            SubProfiles.uniquenick == unique_nick,
-            SubProfiles.namespaceid.in_(namespace_ids),
+            SubProfiles.unique_nick == unique_nick,
+            SubProfiles.namespace_id.in_(namespace_ids),
         )
         .all()
     )
@@ -395,11 +394,11 @@ def is_uniquenick_exist(
 ) -> bool:
     result = (
         session.query(Profiles)
-        .join(SubProfiles, Profiles.id == SubProfiles.profileid)
+        .join(SubProfiles, Profiles.id == SubProfiles.profile_id)
         .where(
-            SubProfiles.uniquenick == unique_nick,
-            SubProfiles.gamename == game_name,
-            SubProfiles.namespaceid == namespace_id,
+            SubProfiles.unique_nick == unique_nick,
+            SubProfiles.game_name == game_name,
+            SubProfiles.namespace_id == namespace_id,
         )
         .count()
     )

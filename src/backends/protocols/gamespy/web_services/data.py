@@ -4,7 +4,7 @@ import re
 import secrets
 from datetime import datetime, timezone
 
-from sqlalchemy import Integer, text
+from sqlalchemy import Integer, delete, func, select
 from sqlalchemy.orm import Session
 
 from backends.library.database.pg_orm import (
@@ -12,6 +12,7 @@ from backends.library.database.pg_orm import (
     SakeStorage,
     SubProfiles,
     Users,
+    WebSession,
 )
 from core.contracts.web_services.auth.exceptions import (
     AuthException,
@@ -35,10 +36,10 @@ def is_user_exist(
         .join(Users)
         .join(SubProfiles)
         .where(
-            SubProfiles.uniquenick == uniquenick,
-            SubProfiles.cdkeyenc == cdkey,
-            SubProfiles.partnerid == partner_id,
-            SubProfiles.namespaceid == namespace_id,
+            SubProfiles.unique_nick == uniquenick,
+            SubProfiles.cd_key_enc == cdkey,
+            SubProfiles.partner_id == partner_id,
+            SubProfiles.namespace_id == namespace_id,
             Users.email == email,
             Users.password == password,
         )
@@ -54,19 +55,31 @@ def is_user_exist(
         raise AuthException("No account exists with the provided email address.")
 
 
-def authenticate_profile(nick: str, namespace_id: int, partner_id: int,
-                         email: str, password: str, cdkey: str | None, session: Session) -> tuple[int, int, str, str, str] | None:
+def authenticate_profile(
+    nick: str,
+    namespace_id: int,
+    partner_id: int,
+    email: str,
+    password: str,
+    cdkey: str | None,
+    session: Session,
+) -> tuple[int, int, str, str, str] | None:
 
     if not password:
         return None
     row = (
         session.query(Users, Profiles, SubProfiles)
         .select_from(Users)
-        .join(Profiles, Profiles.userid == Users.id)
-        .join(SubProfiles, SubProfiles.profileid == Profiles.id)
-        .where(Profiles.nick == nick, Users.email == email, Users.banned.is_(False),
-               Users.deleted.is_(False), SubProfiles.namespaceid == namespace_id,
-               SubProfiles.partnerid == partner_id)
+        .join(Profiles, Profiles.user_id == Users.id)
+        .join(SubProfiles, SubProfiles.profile_id == Profiles.id)
+        .where(
+            Profiles.nick == nick,
+            Users.email == email,
+            Users.banned.is_(False),
+            Users.deleted.is_(False),
+            SubProfiles.namespace_id == namespace_id,
+            SubProfiles.partner_id == partner_id,
+        )
         .one_or_none()
     )
     if row is None:
@@ -74,10 +87,15 @@ def authenticate_profile(nick: str, namespace_id: int, partner_id: int,
     user, profile, sub = row
     if not hmac.compare_digest(user.password, password):
         return None
-    if (sub.cdkeyenc or cdkey) and sub.cdkeyenc != cdkey:
+    if (sub.cd_key_enc or cdkey) and sub.cd_key_enc != cdkey:
         return None
-    return (user.id, profile.id, profile.nick, sub.uniquenick or profile.nick,
-            hashlib.md5((cdkey or "").encode()).hexdigest())
+    return (
+        user.id,
+        profile.id,
+        profile.nick,
+        sub.unique_nick or profile.nick,
+        hashlib.md5((cdkey or "").encode()).hexdigest(),
+    )
 
 
 def get_info_by_authtoken(
@@ -92,24 +110,24 @@ def get_info_by_authtoken(
             Users.id,
             Profiles.id,
             Profiles.nick,
-            SubProfiles.uniquenick,
-            SubProfiles.cdkeyenc,
+            SubProfiles.unique_nick,
+            SubProfiles.cd_key_enc,
         )
-        .join(Profiles, Profiles.userid == Users.id)
-        .join(SubProfiles, SubProfiles.profileid == Profiles.id)
-        .where(SubProfiles.authtoken == auth_token)
+        .join(Profiles, Profiles.user_id == Users.id)
+        .join(SubProfiles, SubProfiles.profile_id == Profiles.id)
+        .where(SubProfiles.auth_token == auth_token)
         .first()
     )
     if result is None:
         return None
 
-    userid, profileid, nick, uniquenick, cdkeyenc = result
+    userid, profileid, nick, uniquenick, cd_key_enc = result
     assert isinstance(userid, int)
     assert isinstance(profileid, int)
     assert isinstance(nick, str)
     assert isinstance(uniquenick, str)
-    assert isinstance(cdkeyenc, str)
-    return (userid, profileid, nick, uniquenick, cdkeyenc)
+    assert isinstance(cd_key_enc, str)
+    return (userid, profileid, nick, uniquenick, cd_key_enc)
 
 
 def get_info_by_uniquenick(
@@ -121,13 +139,13 @@ def get_info_by_uniquenick(
 
     result = (
         session.query(Users, Profiles, SubProfiles)
-        .join(Users, Users.id == Profiles.userid)
-        .join(SubProfiles, SubProfiles.profileid == Profiles.id)
+        .join(Users, Users.id == Profiles.user_id)
+        .join(SubProfiles, SubProfiles.profile_id == Profiles.id)
         .where(
-            SubProfiles.uniquenick == uniquenick,
-            SubProfiles.partnerid == partner_id,
+            SubProfiles.unique_nick == uniquenick,
+            SubProfiles.partner_id == partner_id,
             Users.password == password,
-            SubProfiles.namespaceid == namespace_id,
+            SubProfiles.namespace_id == namespace_id,
         )
         .first()
     )
@@ -140,25 +158,27 @@ def get_info_by_uniquenick(
     assert isinstance(user.id, int)
     assert isinstance(profile.id, int)
     assert isinstance(profile.nick, str)
-    assert isinstance(subprofile.uniquenick, str)
-    assert isinstance(subprofile.cdkeyenc, str) or subprofile.cdkeyenc is None
+    assert isinstance(subprofile.unique_nick, str)
+    assert isinstance(subprofile.cd_key_enc, str) or subprofile.cd_key_enc is None
     return (
         user.id,
         profile.id,
         profile.nick,
-        subprofile.uniquenick,
-        subprofile.cdkeyenc,
+        subprofile.unique_nick,
+        subprofile.cd_key_enc,
     )
 
 
 # Web sessions and SAKE
 def issue_session(session: Session, game_id: int | None, profile_id: int) -> str:
     token = secrets.token_hex(16)
-    session.execute(text("DELETE FROM unispy.web_sessions WHERE expires_at <= now()"))
-    session.execute(text("""
-        INSERT INTO unispy.web_sessions(digest, game_id, profile_id)
-        VALUES (:digest, :game, :profile)
-    """), dict(digest=token_digest(token), game=game_id or 0, profile=profile_id))
+    session.execute(delete(WebSession).where(WebSession.expires_at <= func.now()))
+    session.add(
+        WebSession(
+            digest=token_digest(token), game_id=game_id or 0, profile_id=profile_id
+        )
+    )
+    session.flush()
     return token
 
 
@@ -167,16 +187,21 @@ def token_digest(token: str) -> str:
 
 
 def profile_for(session: Session, game_id: int, token: str) -> int | None:
-    return session.scalar(text("""
-        SELECT profile_id FROM unispy.web_sessions
-        WHERE digest=:digest AND game_id=:game AND expires_at > now()
-    """), dict(digest=token_digest(token), game=game_id))
+    return session.scalar(
+        select(WebSession.profile_id).where(
+            WebSession.digest == token_digest(token),
+            WebSession.game_id == game_id,
+            WebSession.expires_at > func.now(),
+        )
+    )
 
 
 def _owner(session, req):
     # Older GP requests carry loginTicket in the body. Isolate legacy rows
     # from web sessions, including when both ticket formats are supplied.
-    if req.str_mapping.get("loginTicket") and not (req.raw_request.headers or {}).get("SessionToken"):
+    if req.str_mapping.get("loginTicket") and not (req.raw_request.headers or {}).get(
+        "SessionToken"
+    ):
         return None, None
     owner = profile_for(session, req.game_id, req.login_ticket)
     if owner is None:
@@ -186,7 +211,9 @@ def _owner(session, req):
 
 def _rows(session, req):
     game, owner = _owner(session, req)
-    return session.query(SakeStorage).filter_by(tableid=req.table_id, game_id=game, owner_id=owner)
+    return session.query(SakeStorage).filter_by(
+        table_id=req.table_id, game_id=game, owner_id=owner
+    )
 
 
 def _filtered(session, req):
@@ -195,7 +222,9 @@ def _filtered(session, req):
     if not condition:
         return query
     for clause in re.split(r"(?i)\s+AND\s+", condition.strip()):
-        match = re.fullmatch(r"([A-Za-z_][A-Za-z_0-9]*)\s*(>=|<=|!=|=|>|<)\s*(-?\d+|'[^']*')", clause)
+        match = re.fullmatch(
+            r"([A-Za-z_][A-Za-z_0-9]*)\s*(>=|<=|!=|=|>|<)\s*(-?\d+|'[^']*')", clause
+        )
         if not match:
             raise SakeException("Invalid filter", req.command_name)
         name, op, literal = match.groups()
@@ -234,7 +263,9 @@ def get_my_records(session, req):
 
 def create_records(session, req):
     game, owner = _owner(session, req)
-    row = SakeStorage(tableid=req.table_id, record=req.records, game_id=game, owner_id=owner)
+    row = SakeStorage(
+        table_id=req.table_id, record=req.records, game_id=game, owner_id=owner
+    )
     session.add(row)
     session.flush()
     return row.id

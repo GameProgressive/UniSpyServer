@@ -147,7 +147,7 @@ if [[ $MODE == auto ]]; then
 elif [[ $MODE != direct ]]; then
     if grep -q 'Encrypted peer path active' "$CI_WORK"/player*.log; then exit 1; fi
 fi
-psql -X -v ON_ERROR_STOP=1 -c "insert into unispy.subprofiles(profileid,uniquenick,namespaceid,partnerid,productid) select id,'UniqueSeven',7,0,0 from unispy.profiles where nick='sdkuser'"
+psql -X -v ON_ERROR_STOP=1 -c "insert into unispy.subprofiles(profile_id,unique_nick,namespace_id,partner_id,product_id) select id,'UniqueSeven',7,0,0 from unispy.profiles where nick='sdkuser'"
 for kind in unique profile zero; do
     timeout 10 "$bin/chat-login" "$kind"
     echo "PASS chat $kind" | tee -a "$report/sdk.txt"

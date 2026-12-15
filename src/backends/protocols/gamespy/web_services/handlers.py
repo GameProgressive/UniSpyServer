@@ -68,8 +68,13 @@ class LoginProfileHandler(HandlerBase):
 
         req = self._request.data
         self.data = data.authenticate_profile(
-            req.nick, req.namespace_id, req.partner_code, req.email,
-            req.password, req.cdkey, self._session,
+            req.nick,
+            req.namespace_id,
+            req.partner_code,
+            req.email,
+            req.password,
+            req.cdkey,
+            self._session,
         )
         if self.data is None:
             raise InvalidPasswordException("Invalid credentials", req.command_name)
@@ -80,7 +85,9 @@ class LoginProfileHandler(HandlerBase):
         self._result = LoginProfileResult(
             headers=self._request.data.raw_request.headers,
             command_name=self._request.data.command_name,
-            session_token=data.issue_session(self._session, self._request.data.game_id, self.data[1]),
+            session_token=data.issue_session(
+                self._session, self._request.data.game_id, self.data[1]
+            ),
             user_id=self.data[0],
             profile_id=self.data[1],
             profile_nick=self.data[2],
@@ -156,7 +163,9 @@ class LoginUniqueNickHandler(HandlerBase):
         self._result = LoginUniqueNickResult(
             headers=self._request.data.raw_request.headers,
             command_name=self._request.data.command_name,
-            session_token=data.issue_session(self._session, self._request.data.game_id, self.data[1]),
+            session_token=data.issue_session(
+                self._session, self._request.data.game_id, self.data[1]
+            ),
             user_id=self.data[0],
             profile_id=self.data[1],
             profile_nick=self.data[2],
@@ -176,29 +185,46 @@ class CreateUserAccountHandler(HandlerBase):
         req = self._request.data
         headers = req.raw_request.headers or {}
         value = next((str(v) for k, v in headers.items() if k.lower() == "gameid"), "")
-        game_id = int(value) if value.isascii() and value.isdigit() and len(value) <= 9 else 0
+        game_id = (
+            int(value) if value.isascii() and value.isdigit() and len(value) <= 9 else 0
+        )
         self.sub_game_id = game_id
         game = self._session.get(Games, game_id)
         if not game or game.disabled:
             raise InvalidGameId("Invalid game", req.command_name)
         if self._session.query(Users).filter_by(email=req.email).first() or (
-            self._session.query(SubProfiles).filter_by(
-                uniquenick=req.uniquenick, namespaceid=req.namespace_id, partnerid=req.partner_code
-            ).first()
+            self._session.query(SubProfiles)
+            .filter_by(
+                unique_nick=req.uniquenick,
+                namespace_id=req.namespace_id,
+                partner_id=req.partner_code,
+            )
+            .first()
         ):
             raise InvalidPasswordException("Account unavailable", req.command_name)
         now = datetime.now()
-        self.user = Users(email=req.email, password=req.password, lastip=self._request.info.client_ip,
-                          lastonline=now, createddate=now)
+        self.user = Users(
+            email=req.email,
+            password=req.password,
+            last_ip=self._request.info.client_ip,
+            last_online=now,
+            created_date=now,
+        )
         self._session.add(self.user)
         self._session.flush()
-        self.profile = Profiles(userid=self.user.id, nick=req.nick)
+        self.profile = Profiles(user_id=self.user.id, nick=req.nick)
         self._session.add(self.profile)
         self._session.flush()
-        self._session.add(SubProfiles(
-            profileid=self.profile.id, uniquenick=req.uniquenick, namespaceid=req.namespace_id,
-            partnerid=req.partner_code, productid=game_id, gamename=game.gamename,
-        ))
+        self._session.add(
+            SubProfiles(
+                profile_id=self.profile.id,
+                unique_nick=req.uniquenick,
+                namespace_id=req.namespace_id,
+                partner_id=req.partner_code,
+                product_id=game_id,
+                game_name=game.game_name,
+            )
+        )
         self._session.flush()
 
     def _result_construct(self) -> None:
@@ -206,7 +232,9 @@ class CreateUserAccountHandler(HandlerBase):
         self._result = CreateUserAccountResult(
             headers=self._request.data.raw_request.headers,
             command_name=self._request.data.command_name,
-            session_token=data.issue_session(self._session, self.sub_game_id, self.profile.id),
+            session_token=data.issue_session(
+                self._session, self.sub_game_id, self.profile.id
+            ),
             user_id=self.user.id,
             profile_id=self.profile.id,
             profile_nick=self._request.data.nick,

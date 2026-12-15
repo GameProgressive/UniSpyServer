@@ -24,20 +24,30 @@ from core.contracts.chat.exceptions import (
 from core.contracts.chat.results import WhoIsResult
 
 
-def resolve_chat_login(*, namespace_id: int, password_hash: str,
-                       unique_nick: str | None, nick: str | None,
-                       email: str | None, session: Session) -> tuple[int, int, str]:
+def resolve_chat_login(
+    *,
+    namespace_id: int,
+    password_hash: str,
+    unique_nick: str | None,
+    nick: str | None,
+    email: str | None,
+    session: Session,
+) -> tuple[int, int, str]:
     """Resolve one authenticated identity before reserving a Chat nickname."""
     query = (
-        session.query(Users.id, Profiles.id, Profiles.nick, SubProfiles.uniquenick)
+        session.query(Users.id, Profiles.id, Profiles.nick, SubProfiles.unique_nick)
         .select_from(Users)
-        .join(Profiles, Users.id == Profiles.userid)
-        .join(SubProfiles, Profiles.id == SubProfiles.profileid)
-        .where(Users.password == password_hash, Users.banned.is_(False),
-               Users.deleted.is_(False), SubProfiles.namespaceid == namespace_id)
+        .join(Profiles, Users.id == Profiles.user_id)
+        .join(SubProfiles, Profiles.id == SubProfiles.profile_id)
+        .where(
+            Users.password == password_hash,
+            Users.banned.is_(False),
+            Users.deleted.is_(False),
+            SubProfiles.namespace_id == namespace_id,
+        )
     )
     if unique_nick:
-        query = query.where(SubProfiles.uniquenick == unique_nick)
+        query = query.where(SubProfiles.unique_nick == unique_nick)
     elif nick and email:
         query = query.where(Profiles.nick == nick, Users.email == email)
     else:
@@ -48,7 +58,12 @@ def resolve_chat_login(*, namespace_id: int, password_hash: str,
     user_id, profile_id, profile_nick, canonical = rows[0]
     # ciSendNick uses the profile nick only for namespace-zero profile login.
     name = profile_nick if not unique_nick and namespace_id == 0 else canonical
-    if not name or name == "*" or name.startswith(":") or any(c.isspace() for c in name):
+    if (
+        not name
+        or name == "*"
+        or name.startswith(":")
+        or any(c.isspace() for c in name)
+    ):
         raise NoUniqueNickException("No usable nickname")
     return user_id, profile_id, name
 
@@ -59,12 +74,12 @@ def is_nick_exist(nick_name: str, session: Session) -> bool:
 
 
 def get_secret_key_by_game_name(game_name: str, session: Session) -> str | None:
-    result = session.query(Games).where(Games.gamename == game_name).first()
+    result = session.query(Games).where(Games.game_name == game_name).first()
     if result is None:
         return None
     else:
-        assert isinstance(result.secretkey, str)
-        return result.secretkey
+        assert isinstance(result.secret_key, str)
+        return result.secret_key
 
 
 def create_user_cache(cache: ChatUserCaches, session: Session) -> Session:
@@ -85,8 +100,8 @@ def nick_and_email_login(
     assert isinstance(password_hash, str)
 
     result = (
-        session.query(Users.id, Profiles.id, Users.emailverified, Users.banned)
-        .join(Profiles, (Users.id == Profiles.userid))
+        session.query(Users.id, Profiles.id, Users.email_verified, Users.banned)
+        .join(Profiles, (Users.id == Profiles.user_id))
         .where(
             Users.email == email,
             Profiles.nick == nick_name,
@@ -115,12 +130,12 @@ def uniquenick_login(
     assert isinstance(namespace_id, int)
 
     result = (
-        session.query(Users.id, Profiles.id, Users.emailverified, Users.banned)
-        .join(Profiles, (Users.id == Profiles.userid))
-        .join(Profiles, (Profiles.id == SubProfiles.profileid))
+        session.query(Users.id, Profiles.id, Users.email_verified, Users.banned)
+        .join(Profiles, (Users.id == Profiles.user_id))
+        .join(Profiles, (Profiles.id == SubProfiles.profile_id))
         .where(
-            SubProfiles.namespaceid == namespace_id,
-            SubProfiles.uniquenick == uniquenick,
+            SubProfiles.namespace_id == namespace_id,
+            SubProfiles.unique_nick == uniquenick,
         )
         .first()
     )
@@ -137,7 +152,7 @@ def uniquenick_login(
 
 
 def is_cdkey_valid(cdkey: str, session: Session) -> bool:
-    result = session.query(SubProfiles).where(SubProfiles.cdkeyenc == cdkey).count()
+    result = session.query(SubProfiles).where(SubProfiles.cd_key_enc == cdkey).count()
     return result != 0
 
 
@@ -159,6 +174,7 @@ def is_channel_exist(channel_name: str, game_name: str, session: Session) -> boo
 def add_channel(channel: ChatChannelCaches, session: Session):
     session.add(channel)
     session.flush()
+
 
 def get_channel_by_name_and_game(
     channel_name: str, game_name: str, session: Session
@@ -185,11 +201,17 @@ def get_channel_by_name(
     return channel
 
 
-
-def get_channel_user_list_by_channel_name(channel_name:str)->list[ChatChannelUserCaches]:
+def get_channel_user_list_by_channel_name(
+    channel_name: str,
+) -> list[ChatChannelUserCaches]:
     with Session(get_engine()) as session:
-        chan_users = (session.query(ChatChannelUserCaches).where(ChatChannelUserCaches.channel_name == channel_name).all())
+        chan_users = (
+            session.query(ChatChannelUserCaches)
+            .where(ChatChannelUserCaches.channel_name == channel_name)
+            .all()
+        )
     return chan_users
+
 
 def get_channel_by_name_and_ip_port(
     channel_name: str, ip: str, port: int, session: Session
@@ -291,7 +313,10 @@ def get_user_cache_by_nick_name(
     )
     return result
 
-def get_user_cache_by_user_name(user_name: str, session: Session) -> ChatUserCaches | None:
+
+def get_user_cache_by_user_name(
+    user_name: str, session: Session
+) -> ChatUserCaches | None:
     result = (
         session.query(ChatUserCaches)
         .where(ChatUserCaches.user_name == user_name)
@@ -299,15 +324,21 @@ def get_user_cache_by_user_name(user_name: str, session: Session) -> ChatUserCac
     )
     return result
 
-def get_user_cache_by_ip(server_id:UUID,ip:str,port:int,session:Session)-> ChatUserCaches | None:
+
+def get_user_cache_by_ip(
+    server_id: UUID, ip: str, port: int, session: Session
+) -> ChatUserCaches | None:
     result = (
         session.query(ChatUserCaches)
-        .where(ChatUserCaches.server_id == server_id,
-               ChatUserCaches.remote_ip == ip,
-               ChatUserCaches.remote_port == port)
+        .where(
+            ChatUserCaches.server_id == server_id,
+            ChatUserCaches.remote_ip == ip,
+            ChatUserCaches.remote_port == port,
+        )
         .first()
     )
     return result
+
 
 def get_whois_result(nick: str, session: Session) -> WhoIsResult:
     """
@@ -347,23 +378,30 @@ def get_whois_result(nick: str, session: Session) -> WhoIsResult:
     return re
 
 
-
-def remove_channel_user_cache_by_ip(server_id:UUID,ip:str,port:int,session:Session):
-    (session.query(ChatChannelUserCaches)
-    .join(
-        ChatUserCaches,
-        ChatChannelUserCaches.nick_name == ChatUserCaches.nick_name)
-    .where(ChatUserCaches.server_id == server_id,
-           ChatUserCaches.remote_ip == ip,
-           ChatUserCaches.remote_port == port)
-    .delete()
+def remove_channel_user_cache_by_ip(
+    server_id: UUID, ip: str, port: int, session: Session
+):
+    (
+        session.query(ChatChannelUserCaches)
+        .join(
+            ChatUserCaches, ChatChannelUserCaches.nick_name == ChatUserCaches.nick_name
+        )
+        .where(
+            ChatUserCaches.server_id == server_id,
+            ChatUserCaches.remote_ip == ip,
+            ChatUserCaches.remote_port == port,
+        )
+        .delete()
     )
     session.flush()
 
-def remove_user_cache_by_ip(server_id:UUID,ip:str,port:int,session:Session):
-    session.query(ChatUserCaches).where(ChatUserCaches.server_id == server_id,
-                                        ChatUserCaches.remote_ip == ip,
-                                        ChatUserCaches.remote_port == port).delete()
+
+def remove_user_cache_by_ip(server_id: UUID, ip: str, port: int, session: Session):
+    session.query(ChatUserCaches).where(
+        ChatUserCaches.server_id == server_id,
+        ChatUserCaches.remote_ip == ip,
+        ChatUserCaches.remote_port == port,
+    ).delete()
     session.flush()
 
 

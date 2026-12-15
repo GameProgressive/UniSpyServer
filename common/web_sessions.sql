@@ -10,7 +10,7 @@ ALTER TABLE unispy.sakestorage
     ADD COLUMN IF NOT EXISTS owner_id integer,
     ADD COLUMN IF NOT EXISTS lock_digest text,
     ADD COLUMN IF NOT EXISTS lock_until timestamptz;
-CREATE INDEX IF NOT EXISTS sake_owner ON unispy.sakestorage(game_id, tableid, owner_id);
+CREATE INDEX IF NOT EXISTS sake_owner ON unispy.sakestorage(game_id, table_id, owner_id);
 CREATE TABLE IF NOT EXISTS unispy.atlas_sessions (
     id uuid PRIMARY KEY, game_id integer NOT NULL, host_id integer NOT NULL,
     host_connection uuid NOT NULL, created_at timestamptz NOT NULL DEFAULT now()

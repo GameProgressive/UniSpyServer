@@ -429,7 +429,7 @@ class LoginPreAuthHandler(HandlerBase):
         )
         self._session.add(self._user)
         _flush_nick(self._session, "*", profile.nick)
-        self._result = LoginResult(profile_id=profile.id, user_id=profile.userid)
+        self._result = LoginResult(profile_id=profile.id, user_id=profile.user_id)
 
 
 class LoginHandler(HandlerBase):

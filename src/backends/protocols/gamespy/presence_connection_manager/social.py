@@ -42,7 +42,7 @@ class SocialHandler(HandlerBase):
 
         if (
             not sub
-            or sub.profileid != req.profile
+            or sub.profile_id != req.profile
             or resolve(req.ticket) != req.profile
         ):
             result.error = 4
@@ -50,7 +50,7 @@ class SocialHandler(HandlerBase):
         p = db.query(Profiles).filter_by(id=req.profile).with_for_update().one()
         extra = dict(p.extra_info or {})
         if cmd in (CommandName.UPDATEPRO, CommandName.UPDATEUI):
-            user = db.query(Users).filter_by(id=p.userid).with_for_update().one()
+            user = db.query(Users).filter_by(id=p.user_id).with_for_update().one()
             allowed = ExtraInfo.model_fields.keys() - {"adminrights", "subscription"}
             changes = ExtraInfo.model_validate(
                 {k: v for k, v in f.items() if k in allowed and v != ""}
@@ -68,7 +68,7 @@ class SocialHandler(HandlerBase):
                     return
                 if user.email != email:
                     user.email = email
-                    user.emailverified = False
+                    user.email_verified = False
                 if req.password_hash:
                     user.password = req.password_hash
                 for key in (
@@ -97,15 +97,15 @@ class SocialHandler(HandlerBase):
                     if (
                         db.query(SubProfiles)
                         .filter(
-                            SubProfiles.namespaceid == sub.namespaceid,
-                            SubProfiles.uniquenick == unique,
+                            SubProfiles.namespace_id == sub.namespace_id,
+                            SubProfiles.unique_nick == unique,
                             SubProfiles.id != sub.id,
                         )
                         .first()
                     ):
                         result.error = 0x401
                         return
-                    sub.uniquenick = unique
+                    sub.unique_nick = unique
                 p.nick = nick
             p.extra_info = {**extra, **changes.model_dump(exclude_unset=True)}
             return
@@ -121,7 +121,7 @@ class SocialHandler(HandlerBase):
             }
             return
         roster = db.query(Friendlist).filter_by(
-            profileid=p.id, namespaceid=sub.namespaceid
+            profile_id=p.id, namespace_id=sub.namespace_id
         )
         if cmd == CommandName.DELBUDDY:
             target = int(
@@ -131,35 +131,37 @@ class SocialHandler(HandlerBase):
                 nick := f.get("uniquenick") or f.get("nick") or f.get("user")
             ):
                 target = (
-                    db.query(SubProfiles.profileid)
+                    db.query(SubProfiles.profile_id)
                     .join(Profiles)
                     .filter(
-                        SubProfiles.namespaceid == sub.namespaceid,
-                        or_(SubProfiles.uniquenick == nick, Profiles.nick == nick),
+                        SubProfiles.namespace_id == sub.namespace_id,
+                        or_(SubProfiles.unique_nick == nick, Profiles.nick == nick),
                     )
                     .scalar()
                 )
-            if not target or not roster.filter_by(targetid=target).first():
+            if not target or not roster.filter_by(target_id=target).first():
                 result.error = 0xB01
                 return
             db.query(Friendlist).filter(
-                Friendlist.namespaceid == sub.namespaceid,
+                Friendlist.namespace_id == sub.namespace_id,
                 or_(
-                    and_(Friendlist.profileid == p.id, Friendlist.targetid == target),
-                    and_(Friendlist.profileid == target, Friendlist.targetid == p.id),
+                    and_(Friendlist.profile_id == p.id, Friendlist.target_id == target),
+                    and_(Friendlist.profile_id == target, Friendlist.target_id == p.id),
                 ),
             ).delete(synchronize_session=False)
             return
         blocked = db.query(Blacklist).filter(
-            Blacklist.namespaceid == sub.namespaceid,
-            or_(Blacklist.profileid == p.id, Blacklist.targetid == p.id),
+            Blacklist.namespace_id == sub.namespace_id,
+            or_(Blacklist.profile_id == p.id, Blacklist.target_id == p.id),
         )
-        deny = {b.targetid if b.profileid == p.id else b.profileid for b in blocked}
-        friends = {b.targetid for b in roster} - deny
+        deny = {b.target_id if b.profile_id == p.id else b.profile_id for b in blocked}
+        friends = {b.target_id for b in roster} - deny
         if cmd == CommandName.STATUSINFO:
             state = GPStatusCode(int(f.get("state", 1)))
             p.status = state
-            p.statstring = f.get("richstatus", f.get("rechstatus", p.statstring or ""))
+            p.status_string = f.get(
+                "richstatus", f.get("rechstatus", p.status_string or "")
+            )
             fields = {
                 k: f.get(k, "0")
                 for k in (
@@ -176,7 +178,7 @@ class SocialHandler(HandlerBase):
             }
             fields.update(
                 state=str(state.value),
-                rstatus=p.statstring,
+                rstatus=p.status_string,
                 gameType=f.get("gametype", ""),
                 gameVnt=f.get("gamevariant", ""),
                 gameMn=f.get("gamemapname", ""),

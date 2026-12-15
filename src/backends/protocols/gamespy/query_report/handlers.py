@@ -59,7 +59,7 @@ class HeartbeatHandler(HandlerBase):
                 query_report_port=self._request.info.client_port,
                 status=self._request.data.status,
                 data=self._request.data.game_data,
-                avaliable=True,
+                available=True,
             )
             data.create_game_server_cache(cache, self._session)
         else:
@@ -102,7 +102,7 @@ class HeartbeatHandlerV1(HandlerBase):
                 query_report_port=self._request.info.client_port,
                 status=GameServerStatus.NORMAL,
                 data=self._request.data.request_dict,
-                avaliable=True,
+                available=True,
             )
             data.create_game_server_cache(cache, self._session)
         else:
@@ -138,8 +138,9 @@ class ClientMessageHandler(HandlerBase):
         # todo use websocket to send the message to qr client, but how to determine which qr router should be received
         # currently we just use broadcast message to all qr frontends
         from backends.protocols.gamespy.query_report.broker import get_manager
+
         msg = WebsocketMessage(
             sender_server_id=self._request.info.server_id,
-            message=self._request.data.model_dump_json()
+            message=self._request.data.model_dump_json(),
         )
         get_manager().broadcast(msg)

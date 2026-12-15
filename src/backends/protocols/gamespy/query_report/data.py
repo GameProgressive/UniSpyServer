@@ -58,7 +58,7 @@ def status_update(session: Session, instant_key: str):
     )
     if cache is None:
         raise QRException("No server found, please make sure there is a server.")
-    cache.avaliable = True  # type: ignore
+    cache.available = True  # type: ignore
     session.flush()
 
 
@@ -67,8 +67,8 @@ def get_peer_group_channel(game_name: str, session: Session) -> list[PeerRoomInf
     group_data = (
         session.query(GroupList)
         .select_from(Games)
-        .join(GroupList, (Games.gameid == GroupList.gameid))
-        .where(Games.gamename == game_name)
+        .join(GroupList, (Games.game_id == GroupList.game_id))
+        .where(Games.game_name == game_name)
         .all()
     )
     group_info: list[PeerRoomInfo] = []
@@ -76,7 +76,7 @@ def get_peer_group_channel(game_name: str, session: Session) -> list[PeerRoomInf
         # get the group room info from GroupList
 
         # Construct the group names based on the provided group_ids
-        group_room_channel_name = f"{PeerRoom.GroupRoomPrefix}!{gd.groupid}"
+        group_room_channel_name = f"{PeerRoom.GroupRoomPrefix}!{gd.group_id}"
         channel_name_prefix_regex = f"{group_room_channel_name}!%"
         # Query the database for channels matching the constructed group names
         result = (
@@ -84,12 +84,12 @@ def get_peer_group_channel(game_name: str, session: Session) -> list[PeerRoomInf
             .where(ChatChannelCaches.channel_name == group_room_channel_name)
             .first()
         )
-        assert isinstance(gd.groupid, int)
-        assert isinstance(gd.roomname, str)
+        assert isinstance(gd.group_id, int)
+        assert isinstance(gd.room_name, str)
 
         if result is None:
             info = PeerRoomInfo(
-                groupid=gd.groupid, game_name=game_name, hostname=gd.roomname
+                groupid=gd.group_id, game_name=game_name, hostname=gd.room_name
             )
         else:
             assert isinstance(result.channel_name, str)
@@ -111,9 +111,9 @@ def get_peer_group_channel(game_name: str, session: Session) -> list[PeerRoomInf
             password = result.password if result.password is not None else ""
             assert isinstance(password, str)
             info = PeerRoomInfo(
-                groupid=gd.groupid,
+                groupid=gd.group_id,
                 game_name=game_name,
-                hostname=gd.roomname,
+                hostname=gd.room_name,
                 password=password,
                 maxplayers=result.max_num_user,
                 numplayers=waiting_player_count + playing_player_count,
@@ -168,7 +168,7 @@ def get_server_info_with_game_name(
 
 
 def get_secret_key(game_name: str, session: Session) -> str:
-    result = session.query(Games.secretkey).where(Games.gamename == game_name).first()
+    result = session.query(Games.secret_key).where(Games.game_name == game_name).first()
     if result is None:
         raise SBException(f"{game_name} secret key not found in database")
     return result[0]
@@ -182,7 +182,7 @@ def get_server_info_list_with_game_name(
         .where(
             GameServerCaches.game_name == game_name,
             GameServerCaches.update_time >= __expire_time(),
-            GameServerCaches.avaliable == True,
+            GameServerCaches.available == True,
         )
         .all()
     )

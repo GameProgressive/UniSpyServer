@@ -18,7 +18,7 @@ sql = re.sub(r"^COPY [^\n]*\n.*?^\\\.$", "", sql, flags=re.M | re.S)
 if re.search(r"^(COPY|INSERT|TRUNCATE|DROP)\b", sql, re.M | re.I):
     raise SystemExit("Unexpected data or destructive SQL in schema")
 sql += """
-INSERT INTO unispy.games(gameid,gamename,secretkey,description,disabled)
+INSERT INTO unispy.games(game_id,game_name,secret_key,description,disabled)
 VALUES (1,'gmtest','HA6zkS','SDK',false);
 """
 subprocess.run(
