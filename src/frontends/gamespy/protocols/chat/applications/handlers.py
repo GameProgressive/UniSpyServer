@@ -10,6 +10,7 @@ from frontends.gamespy.protocols.chat.aggregates.enums import (
     CommandName,
     ModeRequestType,
 )
+from frontends.gamespy.protocols.chat.aggregates.exceptions import NoUniqueNickException
 from frontends.gamespy.protocols.chat.applications.client import Client
 from frontends.gamespy.protocols.chat.contracts.requests import (
     AtmRequest,
@@ -174,6 +175,10 @@ class LoginHandler(CmdHandlerBase):
         assert isinstance(request, LoginRequest)
         super().__init__(client, request)
 
+    def _data_operate(self) -> None:
+        super()._data_operate()
+        self._client.info.login_profile_id = self._result.profile_id
+
 
 class NickHandler(CmdHandlerBase):
     _request: NickRequest
@@ -184,9 +189,13 @@ class NickHandler(CmdHandlerBase):
         assert isinstance(request, NickRequest)
         super().__init__(client, request)
 
+    def _request_check(self) -> None:
+        if self._request.nick_name == "*" and self._client.info.login_profile_id is None:
+            raise NoUniqueNickException("Login required for NICK *")
+
     def _data_operate(self) -> None:
         super()._data_operate()
-        self._client.info.nick_name = self._request.nick_name
+        self._client.info.nick_name = self._result.nick_name
 
 
 class PingHandler(CmdHandlerBase):
