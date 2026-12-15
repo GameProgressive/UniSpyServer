@@ -64,7 +64,7 @@ class ServerListRequest(shared.ServerListRequest, ServerListUpdateOptionRequestB
         if data_dict["update_option"] & ServerListUpdateOption.LIMIT_RESULT_COUNT:
             if len(remain_data) != 4:
                 raise SBException("The max number of server is incorrect.")
-            data_dict["max_servers"] = int(remain_data[:4][::-1])
+            data_dict["max_servers"] = int.from_bytes(remain_data, "little")
         data = ServerListRequest(**data_dict)
         return data
 

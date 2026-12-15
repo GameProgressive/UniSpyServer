@@ -70,6 +70,6 @@ class ResponseBase(lib.ResponseBase):
         body = str(self._content)
         headers = {
             "SessionToken": self._result.login_ticket,
-            "Content-Length": len(body),
+            "Content-Length": len(body.encode()),
         }
         self.sending_buffer = HttpData(path=None, body=body, headers=headers)

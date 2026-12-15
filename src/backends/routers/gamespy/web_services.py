@@ -1,3 +1,5 @@
+from backends.protocols.gamespy.web_services.submission import submit
+from backends.protocols.gamespy.web_services.requests import WebRequestBase
 from fastapi import APIRouter
 
 from backends.library.abstractions.contracts import RESPONSES_DEF, OKResponse
@@ -182,3 +184,8 @@ if __name__ == "__main__":
     app = FastAPI()
     app.include_router(router)
     uvicorn.run(app, host="0.0.0.0", port=8080)
+
+
+@router.post(f"{WEB_SERVICES}/SubmissionHandler")
+def submit_game_data(request: WebRequestBase):
+    return submit(request)

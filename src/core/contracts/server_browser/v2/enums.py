@@ -1,4 +1,4 @@
-from enum import IntEnum
+from enum import IntEnum, IntFlag
 
 
 class PlayerSearchOptions(IntEnum):
@@ -43,7 +43,7 @@ class ProtocolVersion(IntEnum):
     LIST_ENCODING_VERSION = 3
 
 
-class ServerListUpdateOption(IntEnum):
+class ServerListUpdateOption(IntFlag):
     SERVER_MAIN_LIST = 0
     SEND_FIELD_FOR_ALL = 1
     SERVER_FULL_INFO_LIST = 2

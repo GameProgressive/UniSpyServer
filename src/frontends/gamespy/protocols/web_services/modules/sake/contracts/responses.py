@@ -59,11 +59,10 @@ class GetMyRecordsResponse(ResponseBase):
         self._content = SoapEnvelop("GetMyRecordsResponse")
         self._content.add("GetMyRecordsResult", SakeCode.SUCCESS.value)
         self._content.add("values")
-        if len(self._result.records) != 0:
-            gamespy_record = RecordConverter.to_gamespy_format(self._result.records)
-            values = [record['value'] for record in gamespy_record]
-            self._content.add("ArrayOfRecordValue", {
-                "RecordValue": values})
+        self._content.add("ArrayOfRecordValue", [
+            {"RecordValue": [item["value"] for item in RecordConverter.to_gamespy_format(row)]}
+            for row in self._result.records
+        ])
         super().build()
 
 
@@ -98,15 +97,10 @@ class SearchForRecordsResponse(ResponseBase):
         self._content.add("SearchForRecordsResult", "Success")
 
         self._content.add("values")
-        if len(self._result.records_list) != 0:
-            for record in self._result.records_list:
-                gamespy_record = RecordConverter.to_gamespy_format(record)
-                record_value = []
-                for values in gamespy_record:
-                    record_value.append(values['value'])
-                self._content.add("ArrayOfRecordValue", {
-                    "RecordValue": record_value})
-
+        self._content.add("ArrayOfRecordValue", [
+            {"RecordValue": [item["value"] for item in RecordConverter.to_gamespy_format(row)]}
+            for row in self._result.records_list
+        ])
         super().build()
 
 

@@ -69,15 +69,15 @@ class Switcher(SwitcherBase):
         check update option and create handler
         """
         req = ServerListRequest.gs_parse(request)
-        match req.update_option:
-            case (
-                ServerListUpdateOption.SERVER_MAIN_LIST
-                | ServerListUpdateOption.P2P_SERVER_MAIN_LIST
-                | ServerListUpdateOption.LIMIT_RESULT_COUNT
-            ):
-                return ServerMainListHandler(
-                    self._client, ServerListRequest.gs_parse(request)
-                )
+        modifiers = (
+            ServerListUpdateOption.SEND_FIELD_FOR_ALL
+            | ServerListUpdateOption.LIMIT_RESULT_COUNT
+            | ServerListUpdateOption.NO_LIST_CACHE
+            | ServerListUpdateOption.ALTERNATE_SOURCE_IP
+        )
+        match int(req.update_option) & ~int(modifiers):
+            case ServerListUpdateOption.SERVER_MAIN_LIST | ServerListUpdateOption.P2P_SERVER_MAIN_LIST:
+                return ServerMainListHandler(self._client, req)
             case ServerListUpdateOption.P2P_GROUP_ROOM_LIST:
                 return P2PGroupRoomListHandler(
                     self._client, ServerListRequest.gs_parse(request)
