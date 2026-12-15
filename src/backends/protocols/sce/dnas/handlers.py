@@ -9,7 +9,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from backends.library.abstractions.handler_base import HandlerBase
-from core.contracts.gateway import Request, Response
+from core.contracts.gateway import Response
 from core.contracts.sce import dnas
 
 from . import admin, keys
@@ -26,76 +26,72 @@ def _text(status: int, message: str) -> Response:
     )
 
 
-def _connect(db: Session, request: Request, region: str, title: bytes) -> bytes | None:
-    row = storage.select_dnas_titles(db, {"id": title.hex()}).first()
-    if not row or not os.getenv("UNISPY_SCE_DNAS_MASTER_SEED_FILE"):
+def _select(
+    db: Session, request: DNASRequest, region: str, endpoint: str
+) -> dnas.Result | None:
+    data = request.data
+    if len(data.kind) != 4 or len(data.title) != 8:
         return None
-    key = keys.resolve(row.title_id, bytes(row.sealed_key) if row.sealed_key else None)
-    response, token, challenge = dnas.connect(
-        request.body, keys.material(generated=True), key, row.token_prefix
-    )
-    storage.delete_dnas_sessions(db)
-    storage.insert_dnas_sessions(
+    if endpoint == "connect" and data.kind in dnas.CONNECT:
+        row = storage.select_dnas_titles(db, {"id": data.title.hex()}).first()
+        if row and os.getenv("UNISPY_SCE_DNAS_MASTER_SEED_FILE"):
+            if (
+                not data.can_generate
+                or not data.fingerprint
+                or len(data.challenge) != 32
+            ):
+                raise ValueError("Invalid handshake")
+            key = keys.resolve(
+                row.title_id, bytes(row.sealed_key) if row.sealed_key else None
+            )
+            token = (row.token_prefix + data.fingerprint).encode("ascii")
+            signature = keys.issue_signature(key, token)
+            storage.delete_dnas_sessions(db)
+            storage.insert_dnas_sessions(
+                db,
+                {
+                    "hash": sha256(token).digest(),
+                    "region": region,
+                    "ip": request.client_ip,
+                    "title": row.title_id,
+                    "echo": data.challenge,
+                },
+            )
+            return dnas.Result(layout="connect", body=signature, token=token)
+    if (
+        endpoint == "others"
+        and data.kind in dnas.OTHERS
+        and (data.challenge or data.token_hash)
+    ):
+        match = "s.challenge=:value" if data.challenge else "s.token_hash=:value"
+        echo = storage.select_dnas_sessions(
+            db,
+            match,
+            {
+                "value": data.challenge or data.token_hash,
+                "region": region,
+                "ip": request.client_ip,
+            },
+        )
+        if echo is not None:
+            return dnas.Result(layout="follow", body=bytes(echo))
+    template = storage.select_dnas_responses(
         db,
         {
-            "hash": sha256(token).digest(),
             "region": region,
-            "ip": request.client_ip,
-            "title": row.title_id,
-            "echo": challenge,
+            "endpoint": endpoint,
+            "title": data.title,
+            "kind": data.kind,
         },
-    )
-    return response
-
-
-def _others(db: Session, request: Request, region: str) -> bytes | None:
-    body = request.body
-    short = len(body) < 0xB8
-    if short and (len(body) < 0x24 or body[:4] not in dnas.OTHERS[1:]):
-        return None
-    # Short-form follow-ups have no token. Match a live challenge from the same peer.
-    match = "s.challenge=:value" if short else "s.token_hash=:value"
-    value = body[4:0x24] if short else sha256(body[0x38:0x40]).digest()
-    echo = storage.select_dnas_sessions(
-        db, match, {"region": region, "ip": request.client_ip, "value": value}
-    )
-    if echo is None:
-        return None
-    tail = (
-        keys.material(short=True).short_tail
-        if short and body[:4] == dnas.OTHERS[2]
-        else None
-    )
-    return dnas.others(body, bytes(echo), tail)
-
-
-def _select(db: Session, request: Request, region: str, endpoint: str) -> bytes | None:
-    body = request.body
-    connect = endpoint == "connect"
-    if len(body) < (0x134 if connect else 0x23):
-        return None
-    title = body[0x2C:0x34] if connect else body[0x1B:0x23]
-    if connect and body[:4] in dnas.CONNECT:
-        generated = _connect(db, request, region, title)
-        if generated:
-            return generated
-    if not connect and body[:4] in dnas.OTHERS:
-        follow_up = _others(db, request, region)
-        if follow_up:
-            return follow_up
-    template = storage.select_dnas_responses(
-        db, {"region": region, "endpoint": endpoint, "title": title, "kind": body[:4]}
     )
     if template is None:
         return None
-    return (
-        dnas.wrap(body, bytes(template), keys.material())
-        if connect
-        else bytes(template)
+    return dnas.Result(
+        layout="template" if endpoint == "connect" else "plain", body=bytes(template)
     )
 
 
-def _route(db: Session, request: Request) -> Response:
+def _route(db: Session, request: DNASRequest) -> Response:
     if len(request.body) > 65536:
         return _text(413, "payload too large")
     if request.path == admin.PATH or request.path.startswith(admin.PATH + "/"):
@@ -106,24 +102,30 @@ def _route(db: Session, request: Request) -> Response:
     if not match:
         return _text(404, "not found")
     region, endpoint = match.groups()
-    body = _select(db, request, region, endpoint.removeprefix("i-"))
-    if body is None:
-        body = storage.select_dnas_error_response(db)
-    if body is None:
-        return _text(503, "service unavailable")
-    return Response(headers={"content-type": "image/gif"}, body=bytes(body))
+    if request.body:
+        return _text(400, "Unexpected payload")
+    result = _select(db, request, region, endpoint.removeprefix("i-"))
+    if result is None:
+        fallback = storage.select_dnas_error_response(db)
+        if fallback is None:
+            return _text(503, "service unavailable")
+        result = dnas.Result(body=bytes(fallback))
+    result.headers = {"content-type": "image/gif"}
+    return result
 
 
 class DNASHandler(HandlerBase[DNASRequest]):
     _request: DNASRequest
-    _result: Response
+    _result: dnas.Result
     response: DNASResponse
 
     def _request_check(self) -> None:
         self._request.check()
 
     def _data_operate(self) -> None:
-        self._result = self._process(self._session, self._request)
+        self._result = dnas.Result.model_validate(
+            self._process(self._session, self._request), from_attributes=True
+        )
 
     def _process(self, db: Session, request: DNASRequest) -> Response:
         try:

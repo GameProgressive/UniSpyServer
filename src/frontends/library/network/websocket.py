@@ -72,7 +72,7 @@ class WebSocketListener(BrockerBase):
             self._thread.join(timeout=5)
         self.is_started = False
 
-    def publish_message(self, message: str):
+    def publish_message(self, message: str) -> None:
         raise RuntimeError(
             "Event subscriptions are receive-only. Use HTTP for requests."
         )

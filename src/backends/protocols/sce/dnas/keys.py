@@ -1,6 +1,5 @@
 """Operator key loading, title key derivation and sealed explicit keys."""
 
-import json
 import os
 import secrets
 from functools import lru_cache
@@ -12,8 +11,6 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
-from core.contracts.sce.dnas import Material
-
 
 def _read(name: str) -> bytes:
     path = os.getenv("UNISPY_SCE_DNAS_" + name + "_FILE")
@@ -24,31 +21,6 @@ def _read(name: str) -> bytes:
     if not 1 <= len(data) <= 65536:
         raise ValueError("Invalid operator configuration")
     return data
-
-
-def material(*, generated: bool = False, short: bool = False) -> Material:
-    data = json.loads(_read("MATERIAL"))
-    if not isinstance(data, dict):
-        raise TypeError("Invalid operator configuration")
-
-    def field(name: str, size: int, required: bool = True) -> bytes:
-        if not required:
-            return b""
-        value = data.get(name)
-        if not isinstance(value, str) or len(value) != 2 * size:
-            raise ValueError("Missing DNAS field")
-        decoded = bytes.fromhex(value)
-        if len(decoded) != size:
-            raise ValueError("Invalid DNAS field")
-        return decoded
-
-    return Material(
-        field("envelope_key", 24, not short),
-        field("envelope_iv", 8, not short),
-        field("session_key", 8, generated),
-        field("session_block", 32, generated),
-        field("short_tail", 32, short),
-    )
 
 
 def _prime_test(n: int) -> bool:
@@ -131,3 +103,10 @@ def resolve(title_id: str, sealed: bytes | None) -> rsa.RSAPrivateKey:
     if sealed is None:
         return _derive(seed, title_id)
     return _load(_cipher(seed).decrypt(sealed[:12], sealed[12:], title_id.encode()))
+
+
+def issue_signature(key: rsa.RSAPrivateKey, token: bytes) -> bytes:
+    """Sign only the server-issued token. Never export title private keys."""
+    from cryptography.hazmat.primitives.asymmetric import padding, utils
+
+    return key.sign(token.ljust(117, b"\0"), padding.PKCS1v15(), utils.NoDigestInfo())

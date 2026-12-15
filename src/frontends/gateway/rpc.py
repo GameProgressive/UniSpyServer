@@ -26,17 +26,22 @@ def _send(path: str, envelope: dict) -> dict:
 
 
 def adapted(name: str, request: Request, send) -> Response:
-    from . import nwmaster
+    from core.contracts.sce.dnas import Result
+
+    from . import dnas, nwmaster
 
     def call(packet, data):
         envelope = packet.model_dump(mode="json")
         envelope.update(listener=name, data=data.model_dump(mode="json"))
-        return Response.model_validate(send(route_for(name, packet), envelope))
+        model = Result if name == "DNAS" else Response
+        return model.model_validate(send(route_for(name, packet), envelope))
 
+    if name == "DNAS":
+        return dnas.exchange(request, call)
     return nwmaster.exchange(request, call)
 
 
-ADAPTERS = {"NWMaster"}
+ADAPTERS = {"NWMaster", "DNAS"}
 
 
 def exchange(name: str, request: Request) -> Response:

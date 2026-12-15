@@ -5,7 +5,9 @@ from core.contracts.listeners import ENDPOINTS
 
 
 def in_session(handler_type, request_type):
-    def run(db, request):
+    from typing import Any
+
+    def run(db, request) -> Any:
         from frontends.gateway.rpc import ADAPTERS, adapted
 
         listener = request_type.model_fields.get("listener")
