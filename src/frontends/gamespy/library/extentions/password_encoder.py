@@ -57,13 +57,13 @@ def game_spy_byte_shift(num):
     a *= 0x41A7
     a += (c & 0x7FFF) << 16
 
-    if a < 0:
+    if a > 0x7FFFFFFF:
         a &= 0x7FFFFFFF
         a += 1
 
     a += c >> 15
 
-    if a < 0:
+    if a > 0x7FFFFFFF:
         a &= 0x7FFFFFFF
         a += 1
 

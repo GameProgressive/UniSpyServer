@@ -103,6 +103,7 @@ def update_nat_result_info(info: NatResultCaches, session: Session) -> None:
 
     session.query(NatResultCaches).where(
         NatResultCaches.cookie == info.cookie,
+        NatResultCaches.client_index == info.client_index,
         NatResultCaches.public_ip == info.public_ip,
         NatResultCaches.private_ip == info.private_ip
     ).delete()

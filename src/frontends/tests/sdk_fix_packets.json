@@ -1,0 +1,92 @@
+{
+  "NewUser": {
+    "request": "\\newuser\\\\nick\\sdkuser\\email\\probe@example.com\\passenc\\YpeHhhrp35g_\\productID\\0\\namespaceid\\0\\uniquenick\\sdkuser\\partnerid\\0\\gamename\\gmtest\\final\\",
+    "result": {
+      "user_id": 6,
+      "profile_id": 3
+    },
+    "response": "\\nur\\\\pid\\3\\final\\"
+  },
+  "Login": {
+    "request": "\\login\\\\challenge\\6X2OxP8Afm2SbX7aOGc00w56ErqnKPbG\\user\\sdkuser@probe@example.com\\partnerid\\0\\response\\5176ab928e00e000abe73a7b68b191b1\\firewall\\1\\port\\0\\productid\\0\\gamename\\gmtest\\namespaceid\\0\\sdkrevision\\59\\quiet\\0\\id\\1\\final\\",
+    "result": {
+      "operation_id": 1,
+      "data": {
+        "user_id": 6,
+        "profile_id": 3,
+        "subprofile_id": 1,
+        "nick": "sdkuser",
+        "email": "probe@example.com",
+        "unique_nick": "sdkuser",
+        "email_verified_flag": true,
+        "banned_flag": false,
+        "namespace_id": 0
+      },
+      "user_data": "sdkuser@probe@example.com",
+      "type": 0,
+      "partner_id": 0,
+      "user_challenge": "6X2OxP8Afm2SbX7aOGc00w56ErqnKPbG",
+      "subprofile_id": 1
+    },
+    "response": "\\lc\\2\\sesskey\\1\\proof\\2177338167dfabad666ddcac5592bde8\\userid\\6\\profileid\\3\\uniquenick\\sdkuser\\lt\\0000000000000000000000__\\id\\1\\final\\"
+  },
+  "Web": {
+    "request": {
+      "path": "/AuthService/AuthService.asmx",
+      "headers": {
+        "Host": "127.0.0.1:18080",
+        "User-Agent": "GameSpyHTTP/1.0",
+        "Connection": "close",
+        "Content-Length": "942",
+        "Content-Type": "text/xml",
+        "SOAPAction": "\"http://gamespy.net/AuthService/LoginProfileWithGameId\"",
+        "AccessKey": ""
+      },
+      "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><SOAP-ENV:Envelope xmlns:SOAP-ENV=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:SOAP-ENC=\"http://schemas.xmlsoap.org/soap/encoding/\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\" xmlns:ns1=\"http://gamespy.net/AuthService/\"><SOAP-ENV:Body><ns1:LoginProfileWithGameId><ns1:version>1</ns1:version><ns1:gameid>1</ns1:gameid><ns1:partnercode>0</ns1:partnercode><ns1:namespaceid>0</ns1:namespaceid><ns1:email>probe@example.com</ns1:email><ns1:profilenick>sdkuser</ns1:profilenick><ns1:password><ns1:Value>{cipher}</ns1:Value></ns1:password></ns1:LoginProfileWithGameId></SOAP-ENV:Body></SOAP-ENV:Envelope>"
+    },
+    "result": {
+      "headers": {
+        "Host": "127.0.0.1:18080",
+        "User-Agent": "GameSpyHTTP/1.0",
+        "Connection": "close",
+        "Content-Length": "942",
+        "Content-Type": "text/xml",
+        "SOAPAction": "\"http://gamespy.net/AuthService/LoginProfileWithGameId\"",
+        "AccessKey": ""
+      },
+      "command_name": "LoginProfileWithGameId",
+      "response_code": 0,
+      "length": 303,
+      "user_id": 6,
+      "profile_id": 3,
+      "profile_nick": "sdkuser",
+      "unique_nick": "sdkuser",
+      "version": 1,
+      "namespace_id": 0,
+      "partner_code": 0,
+      "cdkey_hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "response": "<?xml version=\"1.0\" encoding=\"utf-8\"?><LoginProfileWithGameIdResult><responseCode>0</responseCode><certificate><length>303</length><version>1</version><partnercode>0</partnercode><namespaceid>0</namespaceid><userid>6</userid><profileid>3</profileid><expiretime>{expiretime}</expiretime><profilenick>sdkuser</profilenick><uniquenick>sdkuser</uniquenick><cdkeyhash>d41d8cd98f00b204e9800998ecf8427e</cdkeyhash><peerkeymodulus>{peerkeymodulus}</peerkeymodulus><peerkeyexponent>010001</peerkeyexponent><serverdata>{serverdata}</serverdata><signature>{signature}</signature></certificate><peerkeyprivate>{peerkeyprivate}</peerkeyprivate></LoginProfileWithGameIdResult>",
+    "denied": "<?xml version=\"1.0\" encoding=\"utf-8\"?><LoginProfileWithGameIdResult><responseCode>3</responseCode></LoginProfileWithGameIdResult>"
+  },
+  "NN0": {
+    "requests": [
+      "fdfc1e666ab204000000029b010000c00002010000676d7465737400",
+      "fdfc1e666ab204000000029b020000c00002019b30676d7465737400",
+      "fdfc1e666ab204000000029b030000c00002019b30676d7465737400"
+    ],
+    "port": 39728,
+    "response": "fdfc1e666ab204050000029b7f0000019b300100",
+    "report": "fdfc1e666ab2040d0000029b0000010600000000000000676d7465737400"
+  },
+  "NN1": {
+    "requests": [
+      "fdfc1e666ab204000000029b010100c00002010000676d7465737400",
+      "fdfc1e666ab204000000029b020100c0000201ae0a676d7465737400",
+      "fdfc1e666ab204000000029b030100c0000201ae0a676d7465737400"
+    ],
+    "port": 44554,
+    "response": "fdfc1e666ab204050000029b7f000001ae0a0100",
+    "report": "fdfc1e666ab2040d0000029b0001010600000000000000676d7465737400"
+  }
+}

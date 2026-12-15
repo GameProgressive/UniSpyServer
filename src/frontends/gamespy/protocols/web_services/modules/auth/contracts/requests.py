@@ -1,6 +1,8 @@
+from frontends.gamespy.library.extentions.password_encoder import get_md5_hash
 from frontends.gamespy.library.network.http_data import HttpData
 from frontends.gamespy.protocols.web_services.modules.auth.abstractions.contracts import (
     NAMESPACE,
+    decrypt_rsa,
     RequestBase,
 )
 from frontends.gamespy.protocols.web_services.modules.auth.aggregates.enums import (
@@ -12,6 +14,15 @@ from frontends.gamespy.protocols.web_services.modules.auth.aggregates.exceptions
 
 
 class LoginProfileRequest(RequestBase):
+    @staticmethod
+    def _profile_password(data: RequestBase) -> str:
+        # GP stores the digest of the original bytes, not the hex ciphertext.
+        try:
+            raw = bytes.fromhex(decrypt_rsa(data.dict_mapping["password"]["Value"]))
+            return get_md5_hash(raw.decode("utf-8")) if raw else ""
+        except (ValueError, KeyError, TypeError):
+            return ""
+
     email: str
     nick: str
     password: str
@@ -24,7 +35,7 @@ class LoginProfileRequest(RequestBase):
         data_dict = data.model_dump()
         data_dict["email"] = data.str_mapping["email"]
         data_dict["nick"] = data.str_mapping["profilenick"]
-        data_dict["password"] = data._parse_password()
+        data_dict["password"] = LoginProfileRequest._profile_password(data)
 
         data_dict["cdkey"] = data.str_mapping.get("cdkey")
         data = LoginProfileRequest(**data_dict)

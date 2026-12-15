@@ -24,6 +24,19 @@ class Client(ClientBase):
         self.info = ClientInfo()
         self.is_log_raw = False
 
+    def log_network_upload(self, data: object) -> None:
+        if "/LoginProfile" not in str(data):
+            super().log_network_upload(data)
+
+    def log_network_fetch(self, data: object) -> None:
+        if "/LoginProfile" not in str(data):
+            super().log_network_fetch(data)
+
+    def log_network_sending(self, data: str | bytes | HttpData) -> None:
+        if isinstance(data, HttpData) and "LoginProfile" in data.body:
+            return
+        super().log_network_sending(data)
+
     def on_received(self, buffer: bytes) -> None:
         """
         http server do not have custom encryption
@@ -35,7 +48,8 @@ class Client(ClientBase):
             path=http_h.path, headers=dict(http_h.headers), body=buffer.decode()
         )
         http_raw = data.model_dump_json()
-        self.log_network_receving(http_raw)
+        if "LoginProfile" not in http_raw:
+            self.log_network_receving(http_raw)
         switcher = self._create_switcher(data)
         if switcher is not None:
             switcher.handle()

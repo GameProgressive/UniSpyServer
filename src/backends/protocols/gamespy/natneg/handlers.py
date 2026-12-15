@@ -10,6 +10,7 @@ from backends.protocols.gamespy.natneg.responses import ConnectResponse
 from frontends.gamespy.protocols.natneg.aggregations.enums import (
     ConnectPacketStatus,
     NatClientIndex,
+    NatPortType,
 )
 from frontends.gamespy.protocols.natneg.aggregations.exceptions import NatNegException
 from frontends.gamespy.protocols.natneg.contracts.results import ConnectResult
@@ -48,6 +49,11 @@ class InitHandler(HandlerBase):
             )
             data.add_init_packet(info, self._session)
         else:
+            info.public_ip = self._request.info.client_ip
+            info.public_port = self._request.info.client_port
+            info.private_ip = self._request.data.private_ip
+            info.private_port = self._request.data.private_port
+            info.use_game_port = self._request.data.use_game_port
             info.update_time = datetime.now()  # type: ignore
             data.update_init_info(info, self._session)
 
@@ -95,7 +101,7 @@ class ConnectHandler(HandlerBase):
             init_infos_1[0].public_ip, self._session
         )
         self._strategy = NatStrategy.USE_GAME_TRAFFIC_RALEY
-        if len(nat_fail_infos) != 0:
+        if any(not report.is_success for report in nat_fail_infos):
             self._strategy = NatStrategy.USE_GAME_TRAFFIC_RALEY
         else:
             self._helper1 = NatProtocolHelper(init_infos_1)
@@ -167,6 +173,14 @@ class ReportHandler(HandlerBase):
             self._request.data.port_type,
             self._session
         )
+        # The SDK reports GP even when it only opened a negotiation socket.
+        if init_cache is None and self._request.data.port_type == NatPortType.GP:
+            init_cache = data.get_init_cache(
+                self._request.data.cookie, self._request.data.client_index,
+                NatPortType.NN1, self._session,
+            )
+            if init_cache is not None and init_cache.use_game_port:
+                init_cache = None
         if init_cache is None:
             raise NatNegException(
                 f"No init package found for report pacakge cookie: {self._request.data.cookie} client_index: {self._request.data.client_index}")

@@ -1,3 +1,4 @@
+import secrets
 from backends.library.abstractions.contracts import RequestBase
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.gamespy.presence_search_player.handlers import NewUserHandler
@@ -62,20 +63,15 @@ class LoginProfileHandler(HandlerBase):
     response: LoginProfileResponse
 
     def _data_operate(self) -> None:
-        assert self._request.data.cdkey
-        self.data = data.get_info_by_cdkey_email(
-            uniquenick=self._request.data.nick,
-            namespace_id=self._request.data.namespace_id,
-            cdkey=self._request.data.cdkey,
-            email=self._request.data.email,
-            session=self._session,
-        )
+        from frontends.gamespy.protocols.web_services.modules.auth.aggregates.exceptions import InvalidPasswordException
 
+        req = self._request.data
+        self.data = data.authenticate_profile(
+            req.nick, req.namespace_id, req.partner_code, req.email,
+            req.password, req.cdkey, self._session,
+        )
         if self.data is None:
-            raise UserNotFoundException(
-                "No account exists with the provided uniquenick and namespace id.",
-                self._request.data.command_name,
-            )
+            raise InvalidPasswordException("Invalid credentials", req.command_name)
 
     def _result_construct(self) -> None:
         assert self.data is not None
@@ -83,7 +79,7 @@ class LoginProfileHandler(HandlerBase):
         self._result = LoginProfileResult(
             headers=self._request.data.raw_request.headers,
             command_name=self._request.data.command_name,
-            session_token="example_token",
+            session_token=secrets.token_hex(16),
             user_id=self.data[0],
             profile_id=self.data[1],
             profile_nick=self.data[2],
