@@ -1,11 +1,12 @@
 """Lobby channel directory, membership, player lists and chat."""
 
 import os
-from struct import pack, unpack_from
+from struct import pack
 
 from sqlalchemy.orm import Session
 
 from backends.protocols.sce.medius import Channel, load_by_id
+from core.contracts.sce.commands import Application
 from core.contracts.sce.commands import Push as Delivery
 from core.contracts.sce.medius import fixed
 from core.contracts.sce.mls import header, net_info, reply
@@ -24,7 +25,7 @@ def seed(db: Session, app: int):
 
 
 def listing(
-    db: Session, channel: Channel, payload: bytes, extended: bool
+    db: Session, channel: Channel, payload: Application, extended: bool
 ) -> list[bytes]:
     code = 0xED01 if extended else 0x2C01
     rows = storage.select_mls_channels(db, {"app": channel.app_id}).all()
@@ -50,8 +51,8 @@ def listing(
     return out
 
 
-def join(db: Session, channel: Channel, payload: bytes) -> bytes:
-    lobby, _ = unpack_from("<i32s", payload, 42)
+def join(db: Session, channel: Channel, payload: Application) -> bytes:
+    lobby = payload.target
     args = {"lobby": lobby, "app": channel.app_id, "account": channel.account_id}
     capacity = storage.select_mls_channels_join(db, args)
     if capacity is None:
@@ -69,9 +70,9 @@ def join(db: Session, channel: Channel, payload: bytes) -> bytes:
 
 
 def players(
-    db: Session, channel: Channel, payload: bytes, extended: bool
+    db: Session, channel: Channel, payload: Application, extended: bool
 ) -> list[bytes]:
-    lobby = unpack_from("<i", payload, 26 if extended else 42)[0]
+    lobby = payload.target
     rows = storage.select_mls_channels_players(
         db, {"lobby": lobby, "app": channel.app_id}
     ).all()
@@ -99,8 +100,8 @@ def players(
     return out
 
 
-def chat(db: Session, channel: Channel, payload: bytes) -> list[Delivery]:
-    mode, target, message = unpack_from("<ii64s", payload, 42)
+def chat(db: Session, channel: Channel, payload: Application) -> list[Delivery]:
+    mode, target, message = payload.mode, payload.target, payload.content
     if mode not in (0, 1):
         return []
     recipients = storage.select_mls_connections_chat(

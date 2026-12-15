@@ -2,7 +2,7 @@
 
 import os
 from ipaddress import IPv4Address
-from struct import pack, unpack_from
+from struct import pack
 
 from sqlalchemy import RowMapping
 from sqlalchemy.orm import Session
@@ -18,10 +18,10 @@ from backends.protocols.sce.medius import (
 )
 from core.contracts.gateway import Request
 from core.contracts.sce import dme_commands as api
+from core.contracts.sce.commands import Application, Record, record
 from core.contracts.sce.commands import Push as Delivery
-from core.contracts.sce.commands import Record, record
 from core.contracts.sce.commands import Reply as Response
-from core.contracts.sce.medius import cstr, fixed
+from core.contracts.sce.medius import fixed
 from core.contracts.sce.mls import address, net_info
 
 from . import data as storage
@@ -36,14 +36,14 @@ def _count(db: Session, world: int | None) -> int:
 
 
 def _admit(
-    db: Session, request: Request, channel: Channel, kind: int, data: bytes
+    db: Session, request: Request, channel: Channel, kind: int, data: Application
 ) -> Response:
-    if kind not in (0, 0x15) or len(data) not in (106, 107):
+    if kind not in (0, 0x15) or data.size not in (106, 107):
         return Response(close=True)
-    world, app = unpack_from("<3xHI" if len(data) == 107 else "<II", data)
-    if kind == 0 and len(data) == 107:
+    world, app = data.world, data.app
+    if kind == 0 and data.size == 107:
         world = None  # Medius 1.08 MGCL server, without a game client slot.
-    session, access = cstr(data[-34:-17]), cstr(data[-17:])
+    session, access = data.key, data.access
     account = authenticate(db, app, session, access)
     if account is None:
         return Response(close=True)
@@ -143,7 +143,7 @@ def _relay(
     db: Session,
     client: RowMapping,
     kind: int,
-    payload: bytes,
+    packet: Application,
     udp_port: int | None = None,
 ) -> list[Delivery]:
     """Broadcast, single recipient or bit list. Always replace the source id."""
@@ -151,16 +151,13 @@ def _relay(
         return []
     if kind == 2:
         flag, mask = 1, -1
-    elif kind == 3 and len(payload) >= 2:
-        target = unpack_from("<H", payload)[0]
-        if target >= 10:
-            return []
-        flag, mask, payload = 4, 1 << target, payload[2:]
-    elif kind == 4 and payload and len(payload) > payload[0]:
-        end = payload[0] + 1
-        flag, mask, payload = 2, int.from_bytes(payload[1:end], "little"), payload[end:]
+    elif kind == 3 and not packet.malformed and 0 <= packet.target < 10:
+        flag, mask = 4, 1 << packet.target
+    elif kind == 4 and not packet.malformed:
+        flag, mask = 2, packet.mask
     else:
         return []
+    payload = packet.content
     if len(payload) > 8190:
         return []
     return _deliver(
@@ -174,10 +171,10 @@ def _relay(
     )
 
 
-def _bind(db: Session, request: Request, data: bytes, ip: bytes) -> list[Record]:
-    if len(data) < 17:
+def _bind(db: Session, request: Request, data: Application, ip: bytes) -> list[Record]:
+    if data.size < 17:
         return []
-    world, app, slot = unpack_from("<3xHI6xH", data)
+    world, app, slot = data.world, data.app, data.target
     params = {
         "ip": request.client_ip,
         "port": request.client_port,
@@ -232,7 +229,7 @@ class ServiceHandler(HandlerBase[req.Packet]):
         ):
             return _close(db, channel)
 
-        return self.execute(db, request, channel, client, request.data.payload)
+        return self.execute(db, request, channel, client, request.data.application)
 
     def execute(
         self,
@@ -240,15 +237,15 @@ class ServiceHandler(HandlerBase[req.Packet]):
         request: req.Packet,
         ch: Channel,
         client: RowMapping,
-        payload: bytes,
+        payload: Application,
     ) -> Response:
         raise NotImplementedError
 
 
-def _game_session(ch: Channel, code: int, payload: bytes) -> Response:
+def _game_session(ch: Channel, code: int, payload: Application) -> Response:
     info = net_info("DME", 0, ch.session_key, ch.access_key)
     return Response(
-        records=[record(10, pack("<H", code) + payload[2:23] + bytes(6) + info)]
+        records=[record(10, pack("<H", code) + payload.message_id + bytes(6) + info)]
     )
 
 
@@ -266,7 +263,7 @@ def _close(db: Session, channel: Channel) -> Response:
 
 
 def _ready(
-    db: Session, channel: Channel, client: RowMapping, kind: int, data: bytes
+    db: Session, channel: Channel, client: RowMapping, kind: int, data: Application
 ) -> Response:
     params = {"id": channel.connection_id}
     result = Response()
@@ -284,8 +281,7 @@ def _ready(
             record(10, bytes(2) + fixed(version, 16)),
         ]
     elif kind in (0x0D, 0x21):
-        offset = int(kind == 0x21)
-        flag = data[offset] if len(data) > offset else 0
+        flag = data.mask
         storage.update_dme_clients_4(db, {**params, "flag": flag})
         if kind == 0x21:
             result.records = [
@@ -337,9 +333,9 @@ class EchoHandler(ServiceHandler):
         request: req.Packet,
         ch: Channel,
         client: RowMapping,
-        payload: bytes,
+        payload: Application,
     ) -> Response:
-        return Response(records=[record(5, payload)])
+        return Response(records=[record(5, request.data.payload)])
 
 
 class AdmitServerHandler(ServiceHandler):
@@ -351,7 +347,7 @@ class AdmitServerHandler(ServiceHandler):
         ch = load(db, request, "dme")
         if ch.established:
             return _close(db, ch)
-        return _admit(db, request, ch, request.data.tag, request.data.payload)
+        return _admit(db, request, ch, request.data.tag, request.data.application)
 
 
 class AdmitPlayerHandler(ServiceHandler):
@@ -363,7 +359,7 @@ class AdmitPlayerHandler(ServiceHandler):
         ch = load(db, request, "dme")
         if ch.established:
             return _close(db, ch)
-        return _admit(db, request, ch, request.data.tag, request.data.payload)
+        return _admit(db, request, ch, request.data.tag, request.data.application)
 
 
 class ReadyHandler(ServiceHandler):
@@ -377,7 +373,7 @@ class ReadyHandler(ServiceHandler):
         request: req.Packet,
         ch: Channel,
         client: RowMapping,
-        payload: bytes,
+        payload: Application,
     ) -> Response:
         return _ready(db, ch, client, 23, payload)
 
@@ -393,7 +389,7 @@ class ReadyRequireHandler(ServiceHandler):
         request: req.Packet,
         ch: Channel,
         client: RowMapping,
-        payload: bytes,
+        payload: Application,
     ) -> Response:
         return _ready(db, ch, client, 35, payload)
 
@@ -409,7 +405,7 @@ class ReadyTcpHandler(ServiceHandler):
         request: req.Packet,
         ch: Channel,
         client: RowMapping,
-        payload: bytes,
+        payload: Application,
     ) -> Response:
         return _ready(db, ch, client, 33, payload)
 
@@ -425,7 +421,7 @@ class SetReceiveFlagHandler(ServiceHandler):
         request: req.Packet,
         ch: Channel,
         client: RowMapping,
-        payload: bytes,
+        payload: Application,
     ) -> Response:
         return _ready(db, ch, client, 13, payload)
 
@@ -441,7 +437,7 @@ class BroadcastHandler(ServiceHandler):
         request: req.Packet,
         ch: Channel,
         client: RowMapping,
-        payload: bytes,
+        payload: Application,
     ) -> Response:
         return Response(deliveries=_relay(db, client, 2, payload))
 
@@ -457,7 +453,7 @@ class UnicastHandler(ServiceHandler):
         request: req.Packet,
         ch: Channel,
         client: RowMapping,
-        payload: bytes,
+        payload: Application,
     ) -> Response:
         return Response(deliveries=_relay(db, client, 3, payload))
 
@@ -473,7 +469,7 @@ class MulticastHandler(ServiceHandler):
         request: req.Packet,
         ch: Channel,
         client: RowMapping,
-        payload: bytes,
+        payload: Application,
     ) -> Response:
         return Response(deliveries=_relay(db, client, 4, payload))
 
@@ -489,9 +485,9 @@ class EndGameHandler(ServiceHandler):
         request: req.Packet,
         ch: Channel,
         client: RowMapping,
-        payload: bytes,
+        payload: Application,
     ) -> Response:
-        if len(payload) >= 23:
+        if payload.size >= 23:
             storage.update_dme_clients_mgcl(db, {"cid": ch.connection_id})
         return Response()
 
@@ -507,15 +503,18 @@ class StartGameHandler(ServiceHandler):
         request: req.Packet,
         ch: Channel,
         client: RowMapping,
-        payload: bytes,
+        payload: Application,
     ) -> Response:
-        if len(payload) < 58:
+        if payload.size < 58:
             return Response()
-        app = unpack_from("<i", payload, 30)[0]
+        app = payload.app
         if app > 0 and app != ch.app_id:
             return Response(
                 records=[
-                    record(10, pack("<H", 0x0403) + payload[2:23] + pack("<i158x", -13))
+                    record(
+                        10,
+                        pack("<H", 0x0403) + payload.message_id + pack("<i158x", -13),
+                    )
                 ]
             )
         storage.update_dme_clients_2(db, {"cid": ch.connection_id})
@@ -533,9 +532,9 @@ class BeginGameSessionHandler(ServiceHandler):
         request: req.Packet,
         ch: Channel,
         client: RowMapping,
-        payload: bytes,
+        payload: Application,
     ) -> Response:
-        if len(payload) < 78:
+        if payload.size < 78:
             return Response()
         storage.update_dme_clients_3(db, {"cid": ch.connection_id})
         return _game_session(ch, 0x0203, payload)
@@ -564,7 +563,10 @@ class BindAddressHandler(ServiceHandler):
             return Response()
         return Response(
             records=_bind(
-                db, request, request.data.payload, IPv4Address(request.client_ip).packed
+                db,
+                request,
+                request.data.application,
+                IPv4Address(request.client_ip).packed,
             )
         )
 
@@ -595,7 +597,11 @@ class BroadcastDatagramHandler(ServiceHandler):
             return Response()
         return Response(
             deliveries=_relay(
-                db, source, request.data.tag, request.data.payload, request.server_port
+                db,
+                source,
+                request.data.tag,
+                request.data.application,
+                request.server_port,
             )
         )
 
@@ -617,7 +623,11 @@ class UnicastDatagramHandler(ServiceHandler):
             return Response()
         return Response(
             deliveries=_relay(
-                db, source, request.data.tag, request.data.payload, request.server_port
+                db,
+                source,
+                request.data.tag,
+                request.data.application,
+                request.server_port,
             )
         )
 
@@ -639,6 +649,10 @@ class MulticastDatagramHandler(ServiceHandler):
             return Response()
         return Response(
             deliveries=_relay(
-                db, source, request.data.tag, request.data.payload, request.server_port
+                db,
+                source,
+                request.data.tag,
+                request.data.application,
+                request.server_port,
             )
         )

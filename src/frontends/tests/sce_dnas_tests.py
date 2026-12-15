@@ -42,11 +42,16 @@ def _connect_body() -> bytes:
 
 class DnasTransportTests(unittest.TestCase):
     def test_unknown_or_unauthorized(self):
-        from fastapi import HTTPException
+        from unittest.mock import Mock
 
-        with Session() as db, self.assertRaises(HTTPException) as caught:
-            handle(db, Request(method="POST", path=CONNECT, body=bytes(65537)))
-        self.assertEqual(caught.exception.status_code, 413)
+        from frontends.gateway.rpc import adapted
+
+        post = Mock()
+        result = adapted(
+            "DNAS", Request(method="POST", path=CONNECT, body=bytes(65537)), post
+        )
+        self.assertEqual(result.status, 413)
+        post.assert_not_called()
         with Session() as db:
             for request, status in (
                 (Request(method="GET", path=ADMIN), 403),

@@ -1,12 +1,13 @@
 """Universe catalog and SCE-RT variable-information records."""
 
 import os
-from struct import pack, unpack_from
+from struct import pack
 
 from sqlalchemy.orm import Session
 
 from backends.protocols.sce.medius import Channel
 from core.contracts.gateway import Request
+from core.contracts.sce.commands import Application
 from core.contracts.sce.medius import fixed
 
 from . import data as storage
@@ -53,11 +54,13 @@ def _universes(db: Session, app_id: int):
     return storage.select_muis_universes(db, {"app": app_id}).all()
 
 
-def handle_app(db: Session, ch: Channel, request: Request, data: bytes) -> list[bytes]:
-    if len(data) < 38 or data[:2] != b"\x01\xc8":
+def handle_app(
+    db: Session, ch: Channel, request: Request, data: Application
+) -> list[bytes]:
+    if data.size < 38 or data.code != 51201:
         return []
-    mid = data[2:23]
-    mask = unpack_from("<I", data, 26)[0]
+    mid = data.message_id
+    mask = data.mask
     app_id = ch.app_id
     rows = _universes(db, app_id)
     if not rows and app_id:

@@ -3,6 +3,7 @@
 import os
 import struct
 
+from core.contracts.sce.commands import Application
 from core.contracts.sce.medius import fixed
 
 
@@ -29,9 +30,9 @@ def net_info(
     )
 
 
-def header(payload: bytes, code: int) -> bytes:
-    return struct.pack("<H", code) + payload[2:23] + bytes(3)
+def header(payload: Application, code: int) -> bytes:
+    return struct.pack("<H", code) + payload.message_id + bytes(3)
 
 
-def reply(payload: bytes, code: int, status: int = 0, data: bytes = b"") -> bytes:
+def reply(payload: Application, code: int, status: int = 0, data: bytes = b"") -> bytes:
     return header(payload, code) + struct.pack("<i", status) + data

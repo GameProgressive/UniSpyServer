@@ -9,10 +9,10 @@ from backends.library.abstractions.contracts import DataResponse
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.sce.medius import Channel, authenticate, load, token_hash
 from core.contracts.sce import mls_commands as api
+from core.contracts.sce.commands import Application, record
 from core.contracts.sce.commands import Push as Delivery
 from core.contracts.sce.commands import Reply as Response
-from core.contracts.sce.commands import record
-from core.contracts.sce.medius import cstr, fixed
+from core.contracts.sce.medius import fixed
 from core.contracts.sce.mls import header, reply
 
 from . import data as storage
@@ -104,20 +104,20 @@ class ServiceHandler(HandlerBase[req.Packet]):
             return _close(db, channel)
         data = request.data
         if data.tag == 11:
-            if len(data.payload) < 23:
+            if data.application.malformed or data.application.size < 23:
                 return Response()
             if data.code in _KEYED and (
-                len(data.payload) < 40
-                or cstr(data.payload[23:40]) != channel.session_key
+                data.application.size < 40
+                or data.application.key != channel.session_key
             ):
                 return Response()
         try:
-            return self.execute(db, request, channel, data.payload)
+            return self.execute(db, request, channel, data.application)
         except struct.error:
             return Response()
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
         raise NotImplementedError
 
@@ -186,9 +186,9 @@ class EchoHandler(ServiceHandler):
     response: res.EchoResponse
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
-        return Response(records=[record(5, payload)])
+        return Response(records=[record(5, request.data.payload)])
 
 
 class EndSessionHandler(ServiceHandler):
@@ -197,7 +197,7 @@ class EndSessionHandler(ServiceHandler):
     response: res.EndSessionResponse
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
         result = _close(db, ch)
         result.records = [record(10, reply(payload, 1537))]
@@ -210,7 +210,7 @@ class LogoutHandler(ServiceHandler):
     response: res.LogoutResponse
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
         result = _close(db, ch)
         result.records = [record(10, reply(payload, 5633))]
@@ -223,7 +223,7 @@ class ChatHandler(ServiceHandler):
     response: res.ChatResponse
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
         return Response(deliveries=lobby.chat(db, ch, payload))
 
@@ -234,7 +234,7 @@ class ListChannelsHandler(ServiceHandler):
     response: res.ListChannelsResponse
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
         return _messages(lobby.listing(db, ch, payload, False))
 
@@ -245,7 +245,7 @@ class ListChannelsExtraHandler(ServiceHandler):
     response: res.ListChannelsExtraResponse
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
         return _messages(lobby.listing(db, ch, payload, True))
 
@@ -256,7 +256,7 @@ class JoinChannelHandler(ServiceHandler):
     response: res.JoinChannelResponse
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
         return _messages([lobby.join(db, ch, payload)])
 
@@ -267,7 +267,7 @@ class ListPlayersHandler(ServiceHandler):
     response: res.ListPlayersResponse
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
         return _messages(lobby.players(db, ch, payload, False))
 
@@ -278,7 +278,7 @@ class ListPlayersExtraHandler(ServiceHandler):
     response: res.ListPlayersExtraResponse
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
         return _messages(lobby.players(db, ch, payload, True))
 
@@ -289,7 +289,7 @@ class CreateGameHandler(ServiceHandler):
     response: res.CreateGameResponse
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
         return _messages([games.create(db, ch, payload)])
 
@@ -300,7 +300,7 @@ class JoinGameHandler(ServiceHandler):
     response: res.JoinGameResponse
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
         return _messages([games.join(db, ch, payload)])
 
@@ -311,7 +311,7 @@ class ReportGameHandler(ServiceHandler):
     response: res.ReportGameResponse
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
         games.report(db, ch, payload)
         return Response()
@@ -323,7 +323,7 @@ class ListGamesHandler(ServiceHandler):
     response: res.ListGamesResponse
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
         return _messages(games.listing(db, ch, payload, False))
 
@@ -334,7 +334,7 @@ class ListGamesExtraHandler(ServiceHandler):
     response: res.ListGamesExtraResponse
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
         return _messages(games.listing(db, ch, payload, True))
 
@@ -345,7 +345,7 @@ class CreateClanHandler(ServiceHandler):
     response: res.CreateClanResponse
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
         return _messages([directory.clan(db, ch, 0x5401, payload)])
 
@@ -356,7 +356,7 @@ class GetMyClanHandler(ServiceHandler):
     response: res.GetMyClanResponse
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
         return _messages([directory.clan(db, ch, 0x7C01, payload)])
 
@@ -367,7 +367,7 @@ class GetClanHandler(ServiceHandler):
     response: res.GetClanResponse
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
         return _messages([directory.clan(db, ch, 0xDA01, payload)])
 
@@ -378,7 +378,7 @@ class GetPlayerHandler(ServiceHandler):
     response: res.GetPlayerResponse
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
         return _messages(directory.player(db, ch, payload))
 
@@ -389,7 +389,7 @@ class ServerVersionHandler(ServiceHandler):
     response: res.ServerVersionResponse
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
         return _messages(directory.version(db, ch, payload))
 
@@ -400,7 +400,7 @@ class LocationsHandler(ServiceHandler):
     response: res.LocationsResponse
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
         return _messages(directory.locations(db, ch, payload))
 
@@ -411,7 +411,7 @@ class GetPolicyHandler(ServiceHandler):
     response: res.GetPolicyResponse
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
         return _messages(directory.policy(db, ch, payload))
 
@@ -422,11 +422,11 @@ class FilterTextHandler(ServiceHandler):
     response: res.FilterTextResponse
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
         return _messages(
-            [header(payload, 39169) + fixed(cstr(payload[46:110]), 64) + bytes(7)]
-            if len(payload) >= 110
+            [header(payload, 39169) + fixed(payload.name, 64) + bytes(7)]
+            if payload.size >= 110
             else []
         )
 
@@ -437,7 +437,7 @@ class Directory8E01Handler(ServiceHandler):
     response: res.Directory8E01Response
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
         return _messages([reply(payload, 0x8F01)])
 
@@ -448,7 +448,7 @@ class Directory9601Handler(ServiceHandler):
     response: res.Directory9601Response
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
         return _messages([reply(payload, 0x9701)])
 
@@ -459,7 +459,7 @@ class Directory1101Handler(ServiceHandler):
     response: res.Directory1101Response
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
         return _messages([reply(payload, 0x1201)])
 
@@ -470,7 +470,7 @@ class Directory0B04Handler(ServiceHandler):
     response: res.Directory0B04Response
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
         return _messages([reply(payload, 0x0C04)])
 
@@ -481,7 +481,7 @@ class Directory5001Handler(ServiceHandler):
     response: res.Directory5001Response
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
         return _messages([reply(payload, 0x5101)])
 
@@ -492,7 +492,7 @@ class Directory4E01Handler(ServiceHandler):
     response: res.Directory4E01Response
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
         return _messages([reply(payload, 0x4F01)])
 
@@ -503,7 +503,7 @@ class DirectoryD601Handler(ServiceHandler):
     response: res.DirectoryD601Response
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
         return _messages(directory.empty_list(0xD601, payload))
 
@@ -514,7 +514,7 @@ class Directory0F04Handler(ServiceHandler):
     response: res.Directory0F04Response
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
         return _messages(directory.empty_list(0x0F04, payload))
 
@@ -525,7 +525,7 @@ class Directory6401Handler(ServiceHandler):
     response: res.Directory6401Response
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
         return _messages(directory.empty_list(0x6401, payload))
 
@@ -536,7 +536,7 @@ class Directory7A01Handler(ServiceHandler):
     response: res.Directory7A01Response
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
         return _messages(directory.empty_list(0x7A01, payload))
 
@@ -547,7 +547,7 @@ class Directory7E01Handler(ServiceHandler):
     response: res.Directory7E01Response
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
         return _messages(directory.empty_list(0x7E01, payload))
 
@@ -558,7 +558,7 @@ class Directory4C01Handler(ServiceHandler):
     response: res.Directory4C01Response
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
         return _messages(directory.empty_list(0x4C01, payload))
 
@@ -569,7 +569,7 @@ class DirectoryD201Handler(ServiceHandler):
     response: res.DirectoryD201Response
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
         return _messages([header(payload, 54017) + pack("<40xii", 1, 1)])
 
@@ -580,11 +580,11 @@ class Directory0D04Handler(ServiceHandler):
     response: res.Directory0D04Response
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
         return _messages(
-            [reply(payload, 3588, 0, payload[26:30] + bytes(400))]
-            if len(payload) >= 30
+            [reply(payload, 3588, 0, payload.content + bytes(400))]
+            if payload.size >= 30
             else []
         )
 
@@ -595,10 +595,10 @@ class DirectoryF101Handler(ServiceHandler):
     response: res.DirectoryF101Response
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
         return _messages(
-            [reply(payload, 61953, 1, bytes(8))] if len(payload) >= 30 else []
+            [reply(payload, 61953, 1, bytes(8))] if payload.size >= 30 else []
         )
 
 
@@ -608,8 +608,8 @@ class Directory1204Handler(ServiceHandler):
     response: res.Directory1204Response
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
         return _messages(
-            [reply(payload, 4868, 0, payload[26:50])] if len(payload) >= 50 else []
+            [reply(payload, 4868, 0, payload.content)] if payload.size >= 50 else []
         )

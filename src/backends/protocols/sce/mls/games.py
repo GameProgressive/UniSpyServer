@@ -3,12 +3,13 @@
 import hashlib
 import hmac
 import secrets
-from struct import pack, unpack_from
+from struct import pack
 
 from sqlalchemy.orm import Session
 
 from backends.protocols.sce.medius import Channel
-from core.contracts.sce.medius import cstr, fixed
+from core.contracts.sce.commands import Application
+from core.contracts.sce.medius import fixed
 from core.contracts.sce.mls import net_info, reply
 
 from . import data as storage
@@ -22,20 +23,32 @@ def _password(raw: bytes, salt: bytes) -> str:
     return (salt + hashlib.pbkdf2_hmac("sha256", raw, salt, 100000)).hex()
 
 
-def create(db: Session, channel: Channel, payload: bytes) -> bytes:
-    app, minimum, maximum, level, name, password, _, skill, rules, g1, g2, g3, host = (
-        unpack_from("<4i64s32s32s6i", payload, 42)
+def create(db: Session, channel: Channel, payload: Application) -> bytes:
+    app, minimum, maximum, level, name = (
+        payload.app,
+        payload.minimum,
+        payload.maximum,
+        payload.level,
+        payload.name,
     )
-    attrs = unpack_from("<i", payload, 210)[0] if len(payload) >= 214 else 0
-    if maximum <= 0 or not cstr(name):
+    skill, rules, g1, g2, g3, host, attrs = (
+        payload.skill,
+        payload.rules,
+        payload.g1,
+        payload.g2,
+        payload.g3,
+        payload.host,
+        payload.attrs,
+    )
+    if maximum <= 0 or not name:
         return reply(payload, 0x1E01, -966, bytes(4))
     if app > 0 and app != channel.app_id:
         return reply(payload, 0x1E01, DENIED, bytes(4))
-    raw = password.partition(b"\0")[0]
+    raw = payload.game_password
     args = {
         "app": channel.app_id,
         "owner": channel.account_id,
-        "name": cstr(name),
+        "name": name,
         "minimum": minimum,
         "maximum": maximum,
         "level": level,
@@ -62,8 +75,8 @@ def leave(db: Session, account: int) -> None:
         storage.update_mls_game_worlds(db, {"old": old})
 
 
-def join(db: Session, channel: Channel, payload: bytes) -> bytes:
-    world, _, password, _ = unpack_from("<ii32si", payload, 42)
+def join(db: Session, channel: Channel, payload: Application) -> bytes:
+    world = payload.world
     account = channel.account_id
     if account is None:
         return reply(payload, 0x2401, DENIED, bytes(160))
@@ -80,7 +93,7 @@ def join(db: Session, channel: Channel, payload: bytes) -> bytes:
         if game.game_password:
             salt = bytes.fromhex(game.game_password[:32])
             if not hmac.compare_digest(
-                game.game_password, _password(password.partition(b"\0")[0], salt)
+                game.game_password, _password(payload.game_password, salt)
             ):
                 return reply(payload, 0x2401, PASSWORD, bytes(160))
         if players[0] >= game.max_players:
@@ -92,11 +105,11 @@ def join(db: Session, channel: Channel, payload: bytes) -> bytes:
     return reply(payload, 0x2401, 0, pack("<i", 4) + info)
 
 
-def report(db: Session, channel: Channel, payload: bytes) -> None:
-    if len(payload) < 386 or cstr(payload[2:19]) != channel.session_key:
+def report(db: Session, channel: Channel, payload: Application) -> None:
+    if payload.size < 386 or payload.key != channel.session_key:
         return
-    world, count = unpack_from("<ii", payload, 22)
-    status = unpack_from("<i", payload, 382)[0]
+    world, count = payload.world, payload.count
+    status = payload.status
     if count < 0 or status not in (1, 2, 3):
         return
     args = {
@@ -113,14 +126,14 @@ def report(db: Session, channel: Channel, payload: bytes) -> None:
 
 
 def listing(
-    db: Session, channel: Channel, payload: bytes, extended: bool
+    db: Session, channel: Channel, payload: Application, extended: bool
 ) -> list[bytes]:
     if extended:
         code, width = 0xEB01, 372
         page, size = 1, 128
     else:
         code, width = 0x2A01, 84
-        page, size = unpack_from("<HH", payload, 46)
+        page, size = payload.page, payload.limit
         if page < 1 or not 1 <= size <= 128:
             return [reply(payload, code, DENIED, bytes(width - 4) + pack("<i", 1))]
     games = storage.select_mls_game_worlds_listing(

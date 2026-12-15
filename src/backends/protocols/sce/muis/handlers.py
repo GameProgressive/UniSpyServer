@@ -231,7 +231,10 @@ class GetUniverseInformationHandler(ServiceHandler):
         self, db: Session, request: req.Packet, ch: Channel, payload: bytes
     ) -> Response:
         return Response(
-            records=[record(10, item) for item in handle_app(db, ch, request, payload)]
+            records=[
+                record(10, item)
+                for item in handle_app(db, ch, request, request.data.application)
+            ]
         )
 
 

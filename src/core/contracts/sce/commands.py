@@ -6,7 +6,40 @@ from core.contracts.base import ResultBase
 from core.contracts.gateway import Delivery, Message
 
 
+class Application(Message):
+    code: int = -1
+    size: int = 0
+    malformed: bool = False
+    message_id: bytes = b""
+    access: str = Field(default="", repr=False)
+    key: str = Field(default="", repr=False)
+    name: str = ""
+    password: str = Field(default="", repr=False)
+    game_password: bytes = Field(default=b"", repr=False)
+    app: int = 0
+    world: int = 0
+    count: int = 0
+    status: int = 0
+    minimum: int = 0
+    maximum: int = 0
+    level: int = 0
+    skill: int = 0
+    rules: int = 0
+    g1: int = 0
+    g2: int = 0
+    g3: int = 0
+    host: int = 0
+    attrs: int = 0
+    page: int = 0
+    limit: int = 0
+    target: int = 0
+    mode: int = 0
+    mask: int = 0
+    content: bytes = b""
+
+
 class Command(Message):
+    application: Application = Field(default_factory=Application)
     operation: str
     tag: int = Field(default=-1, ge=-1, le=127)
     payload: bytes = Field(default=b"", repr=False, max_length=65536)
@@ -17,6 +50,8 @@ class Command(Message):
 
     @property
     def code(self) -> int:
+        if self.application.code >= 0:
+            return self.application.code
         return (
             int.from_bytes(self.payload[:2], "little") if len(self.payload) >= 2 else -1
         )

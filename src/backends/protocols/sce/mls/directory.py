@@ -1,29 +1,30 @@
 """Lobby metadata and the Medius player and clan commands."""
 
 import os
-from struct import pack, unpack_from
+from struct import pack
 
 from sqlalchemy.orm import Session
 
 from backends.protocols.sce.medius import Channel
-from core.contracts.sce.medius import cstr, fixed
+from core.contracts.sce.commands import Application
+from core.contracts.sce.medius import fixed
 from core.contracts.sce.mls import header, reply
 
 from . import data as storage
 
 
-def clan(db: Session, channel: Channel, code: int, payload: bytes) -> bytes:
+def clan(db: Session, channel: Channel, code: int, payload: Application) -> bytes:
     args = {"app": channel.app_id, "account": channel.account_id}
     if code == 0x5401:
-        app, name = unpack_from("<i32s", payload, 42)
-        if app not in (0, channel.app_id) or not cstr(name):
+        app, name = payload.app, payload.name
+        if app not in (0, channel.app_id) or not name:
             return reply(payload, 0x5501, -966, bytes(4))
         if storage.select_mls_clans(db, args):
             return reply(payload, 0x5501, -992, bytes(4))
-        clan_id = storage.insert_mls_clans(db, {**args, "name": cstr(name)})
+        clan_id = storage.insert_mls_clans(db, {**args, "name": name})
         return reply(payload, 0x5501, 0 if clan_id else -966, pack("<i", clan_id or 0))
 
-    wanted = unpack_from("<i", payload, 26)[0] if code == 0xDA01 else None
+    wanted = payload.target if code == 0xDA01 else None
     row = storage.select_mls_clans_clan(db, args).first()
     if code == 0x7C01:
         data = (
@@ -66,8 +67,8 @@ _EMPTY = {
 }
 
 
-def player(db: Session, channel: Channel, payload: bytes) -> list[bytes]:
-    account = unpack_from("<i", payload, 40)[0]
+def player(db: Session, channel: Channel, payload: Application) -> list[bytes]:
+    account = payload.target
     name = storage.select_mas_accounts_query(db, {"account": account})
     return [
         reply(
@@ -79,20 +80,20 @@ def player(db: Session, channel: Channel, payload: bytes) -> list[bytes]:
     ]
 
 
-def version(db: Session, channel: Channel, payload: bytes) -> list[bytes]:
+def version(db: Session, channel: Channel, payload: Application) -> list[bytes]:
     version = os.getenv(
         "UNISPY_MLS_SERVER_VERSION", "Medius Lobby Server Version 2.10.0009"
     )
-    return [pack("<H", 34561) + payload[2:23] + fixed(version, 56)]
+    return [pack("<H", 34561) + payload.message_id + fixed(version, 56)]
 
 
-def locations(db: Session, channel: Channel, payload: bytes) -> list[bytes]:
+def locations(db: Session, channel: Channel, payload: Application) -> list[bytes]:
     location = os.getenv("UNISPY_MLS_LOCATION_NAME", "UniSpy")
     return [header(payload, 36097) + pack("<i64sii", 1, fixed(location, 64), 0, 1)]
 
 
-def policy(db: Session, channel: Channel, payload: bytes) -> list[bytes]:
-    if len(payload) < 46:
+def policy(db: Session, channel: Channel, payload: Application) -> list[bytes]:
+    if payload.size < 46:
         return []
     path = os.getenv("UNISPY_MLS_POLICY_FILE")
     policy = b""
@@ -110,6 +111,6 @@ def policy(db: Session, channel: Channel, payload: bytes) -> list[bytes]:
     ]
 
 
-def empty_list(code: int, payload: bytes) -> list[bytes]:
+def empty_list(code: int, payload: Application) -> list[bytes]:
     target, width = _EMPTY[code]
     return [reply(payload, target, 1, bytes(width) + pack("<i", 1))]

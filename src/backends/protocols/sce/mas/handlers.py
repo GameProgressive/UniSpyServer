@@ -6,7 +6,7 @@ import os
 import secrets
 import string
 import time
-from struct import pack, unpack_from
+from struct import pack
 
 from sqlalchemy.orm import Session
 
@@ -14,9 +14,9 @@ from backends.library.abstractions.contracts import DataResponse
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.sce.medius import Channel, load, revoke, token_hash
 from core.contracts.sce import mas_commands as api
+from core.contracts.sce.commands import Application, record
 from core.contracts.sce.commands import Reply as Response
-from core.contracts.sce.commands import record
-from core.contracts.sce.medius import cstr, fixed
+from core.contracts.sce.medius import fixed
 
 from . import data as storage
 from . import requests as req
@@ -81,11 +81,11 @@ def _address(service: str, kind: int, default_port: int) -> bytes:
     return pack("<I16sH2x", kind, fixed(addr, 16), port)
 
 
-def _login(db: Session, ch: Channel, data: bytes) -> bytes:
+def _login(db: Session, ch: Channel, data: Application) -> bytes:
     def fail(status: int) -> bytes:
-        return pack("<H21s3xi168x", 0x0801, data[2:23], status)
+        return pack("<H21s3xi168x", 0x0801, data.message_id, status)
 
-    if not ch.session_key or cstr(data[23:40]) != ch.session_key:
+    if not ch.session_key or data.key != ch.session_key:
         return fail(-993)
     if ch.account_id is not None:
         return fail(-997)
@@ -93,7 +93,7 @@ def _login(db: Session, ch: Channel, data: bytes) -> bytes:
     ttl = int(os.getenv("UNISPY_MAS_SESSION_TTL_SECS", "86400"))
     if not 0 < ttl < 2**63 - now:
         return fail(-995)
-    username, password = cstr(data[40:72]), cstr(data[72:104])
+    username, password = data.name, data.password
     if not username or not password:
         return fail(-995)
     account = storage.find_account(db, username)
@@ -130,7 +130,7 @@ def _login(db: Session, ch: Channel, data: bytes) -> bytes:
         pack(
             "<H21s3xiiiii",
             0x0801,
-            data[2:23],
+            data.message_id,
             0,
             ch.account_id,
             account.account_type,
@@ -167,7 +167,7 @@ class ServiceHandler(HandlerBase[req.Packet]):
             return Response(close=True)
 
         try:
-            result = self.execute(db, request, channel, request.data.payload)
+            result = self.execute(db, request, channel, request.data.application)
         except ValueError:
             channel.drop(db)
             return Response(close=True)
@@ -175,13 +175,13 @@ class ServiceHandler(HandlerBase[req.Packet]):
         return result
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
         raise NotImplementedError
 
 
-def _status(data: bytes, result: int = 0) -> bytes:
-    return pack("<H21s3xi", unpack_from("<H", data)[0] + 0x100, data[2:23], result)
+def _status(data: Application, result: int = 0) -> bytes:
+    return pack("<H21s3xi", data.code + 0x100, data.message_id, result)
 
 
 class ConnectHandler(ServiceHandler):
@@ -239,9 +239,9 @@ class EchoHandler(ServiceHandler):
     response: res.EchoResponse
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
-        return Response(records=[record(5, payload)])
+        return Response(records=[record(5, request.data.payload)])
 
 
 class BeginSessionHandler(ServiceHandler):
@@ -250,9 +250,9 @@ class BeginSessionHandler(ServiceHandler):
     response: res.BeginSessionResponse
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
-        if len(payload) < 30:
+        if payload.size < 30:
             return Response()
         data = payload
         ch.session_key = _token()
@@ -267,9 +267,9 @@ class ConfirmSessionHandler(ServiceHandler):
     response: res.ConfirmSessionResponse
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
-        if len(payload) < 50:
+        if payload.size < 50:
             return Response()
         data = payload
         return Response(records=[record(10, _status(data))])
@@ -281,12 +281,12 @@ class ServerVersionHandler(ServiceHandler):
     response: res.ServerVersionResponse
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
-        if len(payload) < 40:
+        if payload.size < 40:
             return Response()
         data = payload
-        mid = data[2:23]
+        mid = data.message_id
         version = os.getenv(
             "UNISPY_MAS_SERVER_VERSION",
             "Medius Authentication Server Version 2.10.0009",
@@ -302,12 +302,12 @@ class GetMyAddressHandler(ServiceHandler):
     response: res.GetMyAddressResponse
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
-        if len(payload) < 40:
+        if payload.size < 40:
             return Response()
         data = payload
-        mid = data[2:23]
+        mid = data.message_id
         return Response(
             records=[
                 record(
@@ -323,20 +323,20 @@ class CreateAccountHandler(ServiceHandler):
     response: res.CreateAccountResponse
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
-        if len(payload) < 110:
+        if payload.size < 110:
             return Response()
         data = payload
-        key = cstr(data[23:40])
+        key = data.key
         if key != ch.session_key:
             return Response(records=[record(10, _status(data, -993) + bytes(4))])
-        name, password = cstr(data[46:78]), cstr(data[78:110])
+        name, password = data.name, data.password
         if not name or not password:
             return Response(records=[record(10, _status(data, -994) + bytes(4))])
         if _configured_password(name):
             return Response(records=[record(10, _status(data, -999) + bytes(4))])
-        account = _register(db, name, password, unpack_from("<i", data, 42)[0])
+        account = _register(db, name, password, data.app)
         return Response(
             records=[
                 record(
@@ -352,9 +352,9 @@ class LoginHandler(ServiceHandler):
     response: res.LoginResponse
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
-        if len(payload) < 104:
+        if payload.size < 104:
             return Response()
         data = payload
         return Response(records=[record(10, _login(db, ch, data))])
@@ -366,12 +366,12 @@ class LogoutHandler(ServiceHandler):
     response: res.LogoutResponse
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
-        if len(payload) < 40:
+        if payload.size < 40:
             return Response()
         data = payload
-        key = cstr(data[23:40])
+        key = data.key
         if key != ch.session_key and (
             ch.session_key or ch.account_id is not None or ch.access_key
         ):
@@ -390,12 +390,12 @@ class EndSessionHandler(ServiceHandler):
     response: res.EndSessionResponse
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+        self, db: Session, request: req.Packet, ch: Channel, payload: Application
     ) -> Response:
-        if len(payload) < 40:
+        if payload.size < 40:
             return Response()
         data = payload
-        key = cstr(data[23:40])
+        key = data.key
         if key != ch.session_key and (
             ch.session_key or ch.account_id is not None or ch.access_key
         ):

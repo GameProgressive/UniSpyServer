@@ -38,6 +38,12 @@ def invoke(name: str, packet: Request, command, send):
     operation = api.identify(packet.method, packet.path, command)
     if operation is None:
         raise ValueError("Unknown command")
+    if (ENDPOINTS[name].module in {"mas", "mls", "muis"} and command.tag == 11) or (
+        ENDPOINTS[name].module == "dme" and command.tag not in (-1, 5)
+    ):
+        from .application import decode
+
+        command = decode(command, operation)
     data = api.REQUESTS[operation].model_validate(
         command.model_copy(update={"operation": operation}), from_attributes=True
     )
