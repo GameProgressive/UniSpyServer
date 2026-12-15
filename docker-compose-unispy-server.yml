@@ -12,6 +12,45 @@ services:
       - UNISPY_PARTNER_AUTH_RESOLVER_REQUEST_PRIVATE_KEY
       - UNISPY_PARTNER_AUTH_RESOLVER_RESPONSE_KEY_ID
       - UNISPY_PARTNER_AUTH_RESOLVER_RESPONSE_PRIVATE_KEY
+      - UNISPY_DWC_RPC_TOKEN
+      - UNISPY_NAS_REQUIRE_PASSWORD
+      - UNISPY_NAS_REMOTE_AUTH_ISSUER
+      - UNISPY_NAS_REMOTE_AUTH_TOKEN_TTL_SECS
+      - UNISPY_NAS_LOGIN_RETENTION_SECS
+      - UNISPY_NAS_DLS1_HOST
+      - UNISPY_NAS_NODE_HEADER
+      - UNISPY_NAS_PROFANITY_TERMS
+      - UNISPY_NAS_PROFANITY_FILE
+      - UNISPY_DWC_GAMESTATS2_TITLES
+      - UNISPY_DWC_GAMESTATS2_CHALLENGE_TTL_SECS
+      - UNISPY_DWC_GAMESTATS2_ENVIRONMENT
+      - UNISPY_DWC_GAMESTATS2_ADMIN_ALLOWED_IPS
+      - UNISPY_DLS1_INTERNAL_TOKEN
+      - UNISPY_DLS1_REQUIRE_TITLE_POLICY
+      - UNISPY_DLS1_ENVIRONMENT
+      - UNISPY_DLS1_PUBLIC_URL
+      - UNISPY_WAPP_INTERNAL_TOKEN
+      - UNISPY_WIICONNECT24_HASH_KEY
+      - UNISPY_WIICONNECT24_INTERNAL_TOKEN
+      - UNISPY_WIICONNECT24_MAIL_INTERVAL_MINUTES
+      - UNISPY_MKW_RACE_INTERNAL_TOKEN
+      - UNISPY_MKW_RACE_DOWNLOAD_GAME_ID
+      - UNISPY_PKMN_GTS_GEN4_KEY
+      - UNISPY_PKMN_GTS_GEN5_KEY
+      - UNISPY_PKMN_GTS_INFO_MODE
+      - UNISPY_PKMN_GTS_RESULT_MODE
+      - UNISPY_PKMN_GTS_WRAPPER_TOKEN_TTL_SECS
+      - UNISPY_PKMN_GTS_FLED_AFTER_SECS
+      - UNISPY_PKMN_PLAZA_KEY
+      - UNISPY_PKMN_PLAZA_INTERNAL_TOKEN
+      - UNISPY_PKMN_PLAZA_WRAPPER_TOKEN_TTL_SECS
+      - UNISPY_PKMN_VLDT_RESPONSE_TAIL_HEX
+      - UNISPY_PKMN_GAMESYNC_BASIC_AUTH_HEADER
+      - UNISPY_PKMN_GAMESYNC_WORLDBATTLE_MODE
+      - UNISPY_PKMN_GAMESYNC_ALLOW_OVERWRITE_UPLOADED_SAVE
+      - UNISPY_PKMN_GAMESYNC_ALLOW_PLAYER_VERSION_MISMATCH
+      - UNISPY_PKMN_GAMESYNC_CLEAR_DOWNLOAD_PAYLOAD_ON_WAKE
+      - UNISPY_PKMN_GAMESYNC_SLEEPY_BITLIST_HEX
     volumes:
       - ./:/unispy-server/
       - ./log:/root/Downloads/unispy-server/log/
@@ -193,6 +232,30 @@ services:
     ports:
       - "80:80"
     command: python -u src/frontends/gamespy/protocols/web_services/applications/server_launcher.py
+    depends_on:
+      backends:
+        condition: service_healthy
+    networks:
+      - unispy
+
+  dwc:
+    profiles: ["dwc"]
+    image: unispy-python
+    restart: always
+    environment:
+      - PYTHONPATH=/unispy-server/src
+      - UNISPY_CONFIG=/unispy-server/common/config.json
+      - UNISPY_DWC_RPC_TOKEN
+      - UNISPY_DWC_SERVICES
+    volumes:
+      - ./src:/unispy-server/src:ro
+      - ./common/config.json:/unispy-server/common/config.json:ro
+    ports:
+      - "8086-8092:8086-8092"
+      - "8097-8098:8097-8098"
+      - "18087:18087"
+      - "12400-12401:12400-12401"
+    command: python -u -m frontends.dwc.server_launcher
     depends_on:
       backends:
         condition: service_healthy

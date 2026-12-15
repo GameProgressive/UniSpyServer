@@ -1,7 +1,7 @@
 # UniSpy service boundaries
 
 Each Python service ships with its own package and `src/core`. A frontend
-translates GameSpy packets into shared models and serializes responses.
+translates client packets into shared models and serializes responses.
 The backend handles business logic, persistence and service lifecycle.
 Both services communicate over the network. Neither imports the other.
 
@@ -53,3 +53,13 @@ Keep discovery and backend RPC on a trusted network. The unused public
 /token placeholder has been removed. Per-protocol provider identities use
 [signed partner authentication](partner-auth.md). See [SSL Edge](ssl-edge.md)
 for certificate selection and deployment.
+
+## Nintendo DWC
+
+The [DWC launcher](dwc/README.md) uses the common service lifecycle and
+the dwc protocol identifier. The frontend owns HTTP framing, socket peer
+identity, request size limits and one-frame Global Terminal TCP connections.
+Shared Pydantic models preserve binary requests and responses across the
+authenticated internal RPC. The backend dispatches to DWC handlers, each
+with a single SQLAlchemy transaction. GameStats2 routes Pokémon requests
+locally. NAS issues scoped grants through the partner authentication service.

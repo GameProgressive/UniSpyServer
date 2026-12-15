@@ -19,6 +19,7 @@ if __name__ == "__main__":
         raise SystemExit(0)
 
     from core.configs import CONFIG
+    from frontends.dwc.server_launcher import services as dwc_services
     from frontends.gamespy.protocols.chat.applications.server_launcher import (
         Service as chat,
     )
@@ -73,6 +74,8 @@ if __name__ == "__main__":
     ]
     if "GCDKey" in CONFIG.servers:
         launchers.append(gcdkey())
+
+    launchers.extend(dwc_services())
 
     if edge_enabled():
         launchers.append(EdgeService())

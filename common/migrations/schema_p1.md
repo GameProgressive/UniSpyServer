@@ -60,3 +60,11 @@ psql -X -f common/init.sql
 The script loads the populated P1 baseline UniSpy_pg.sql and applies the
 schema split, GameSpy services and the partner registry. Docker Compose runs the same
 files in order on first startup only. Do not rerun the catalog importer or migration on this database.
+
+## Nintendo DWC upgrade
+
+For an existing installation with the partner registry and no dwc schema,
+apply [the additive DWC migration](dwc.sql) once using psql. Keep the
+adjacent dwc directory with the migration. New installations using
+common/init.sql already include it. For new Compose volumes use the
+[DWC initialization overlay](../../docs/dwc/README.md#compose).

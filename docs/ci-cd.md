@@ -35,3 +35,10 @@ The live jobs wait for the eleven GameSpy services, including GCDKey.
 The direct job also starts SSL Edge with an ephemeral loopback certificate.
 It verifies service registration, a TLS request to WebServices, and graceful
 unregistration. Unit tests generate their own legacy test credentials.
+
+The direct job also starts all twelve [DWC listeners](dwc/README.md) on
+loopback, giving 24 total registrations. The Python client in
+scripts/ci/dwc_live.py checks the NAS-to-GameSpy handshake, date-based
+downloads, HTTP caching, Wii mail, RaceService SOAP, ranking and Pokémon
+challenges, validation, terminal framing and shutdown. The test generates
+temporary service credentials. No retail title key or console is required.

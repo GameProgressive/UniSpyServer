@@ -79,6 +79,8 @@ def issue(
     profile_key: str | None = None,
     nick: str | None = None,
     uniquenick: str | None = None,
+    email: str | None = None,
+    compact: bool = False,
     ttl: int = 300,
 ) -> tuple[str, str]:
     """Call only after the issuer has authenticated the player. Never expose as a public route."""
@@ -88,14 +90,21 @@ def issue(
         or not _rule(db, issuer, partner_id, namespace_id)
     ):
         raise ValueError("Invalid local partner grant")
-    token = _prefix(issuer) + secrets.token_urlsafe(32)
-    challenge = secrets.token_urlsafe(24)
+    # Legacy DWC clients require a 32-character token and 8-character challenge.
+    if compact:
+        token = secrets.token_hex(16)
+        challenge = secrets.token_hex(4)
+    else:
+        token = _prefix(issuer) + secrets.token_urlsafe(32)
+        challenge = secrets.token_urlsafe(24)
     attrs = {
         "partner_account_key": account_key,
         "partner_profile_key": profile_key,
         "nick": nick,
         "uniquenick": uniquenick,
     }
+    if email is not None:
+        attrs["email"] = email
     expires_at = int(time.time()) + ttl
     digest = wire.opaque_token_hash(token)
     record = Resolved(
@@ -107,6 +116,7 @@ def issue(
         partner_profile_key=profile_key,
         nick=nick,
         uniquenick=uniquenick,
+        email=email,
         nonce="local",
         token_hash=digest,
         expires_at=expires_at,

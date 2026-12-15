@@ -98,6 +98,23 @@ wait_log() {
     echo "Timed out waiting for $2" >&2
     return 1
 }
+if [[ $MODE == direct ]]; then
+    # Isolated, generated credentials and a synthetic ranking key. Never use player data.
+    export UNISPY_DWC_SERVICES=all UNISPY_DWC_BIND_IP=127.0.0.1
+    export UNISPY_NAS_DLS1_HOST=127.0.0.1:8091 UNISPY_NAS_REQUIRE_PASSWORD=1
+    export UNISPY_DWC_GAMESTATS2_TITLES=testdwc:AAAAAAAAAAAAAAAAAAAA0001966100001a2b00fffffb89abcdef
+    export UNISPY_DWC_GAMESTATS2_ADMIN_ALLOWED_IPS=192.0.2.8
+    for secret in DWC_RPC_TOKEN DLS1_INTERNAL_TOKEN WAPP_INTERNAL_TOKEN WIICONNECT24_HASH_KEY \
+        PKMN_GTS_GEN4_KEY PKMN_GTS_GEN5_KEY PKMN_PLAZA_KEY; do
+        export "UNISPY_$secret=$(openssl rand -hex 24)"
+    done
+    export UNISPY_PKMN_GAMESYNC_BASIC_AUTH_HEADER="Basic $(openssl rand -base64 24)"
+    psql -qX -v ON_ERROR_STOP=1 <<'SQL'
+INSERT INTO common.partner_issuers(issuer) VALUES ('nas');
+INSERT INTO common.partner_rules(issuer, partner_id, namespace_id, game_names)
+VALUES ('nas', 11, 16, ARRAY['gmtest']);
+SQL
+fi
 backend
 expected_online=11
 if [[ $MODE == direct ]]; then
@@ -109,7 +126,7 @@ if [[ $MODE == direct ]]; then
     export UNISPY_SSL_EDGE_UPSTREAM_ADDR=127.0.0.1:18080
     export UNISPY_SSL_EDGE_MODERN_CERT_FILE="$CI_WORK/edge.pem"
     export UNISPY_SSL_EDGE_MODERN_KEY_FILE="$CI_WORK/edge.key"
-    expected_online=12
+    expected_online=24
 fi
 PYTHONPATH="$CI_WORK/frontends" python -u src/frontends/app.py >"$CI_WORK/frontend.log" 2>&1 &
 children+=("$!")
@@ -175,6 +192,7 @@ for kind in unique profile zero; do
 done
 
 if [[ $MODE == direct ]]; then
+    python scripts/ci/dwc_live.py | tee -a "$report/sdk.txt"
     services='http://127.0.0.1:8080/services/common/SSLEdge?online=true'
     curl -fsS "$services" | python -c 'import json,sys; assert [s["listening_port"] for s in json.load(sys.stdin)] == [18443]'
     result=$(curl --max-time 10 -fsS --cacert "$CI_WORK/edge.pem" https://127.0.0.1:18443/st_highscore/top_1.txt)
@@ -183,5 +201,6 @@ if [[ $MODE == direct ]]; then
     wait "${children[1]}"
     children[1]=''
     [[ $(curl -fsS "$services") == '[]' ]]
+    [[ $(curl -fsS 'http://127.0.0.1:8080/services?protocol=dwc&online=true') == '[]' ]]
     echo 'PASS TLS edge registration, WebServices relay and shutdown' | tee -a "$report/sdk.txt"
 fi
