@@ -11,6 +11,7 @@ from ipaddress import IPv4Address
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+import core.contracts.sce.np_requests as fnt
 from backends.library.abstractions.contracts import DataResponse
 from backends.library.abstractions.handler_base import HandlerBase
 from core.contracts.gateway import Request
@@ -128,14 +129,14 @@ def _discover(db: Session, command: int, payload: api.Command) -> bytes:
     return struct.pack(f"<x{prefix}{len(ids)}{integer}", len(ids), *ids)
 
 
-def _udp(db: Session, request: req.Packet) -> Response:
-    if request.data.uid is None or not request.client_port:
+def _udp(db: Session, request: fnt.RequestBase) -> Response:
+    if request.command.uid is None or not request.client_port:
         return Response()
     try:
         ip = IPv4Address(request.client_ip)
     except ValueError:
         return Response()
-    uid = request.data.uid
+    uid = request.command.uid
     # The legacy 9-byte probe has no authenticator. Require the TCP peer IP.
     valid = storage.update_np_sessions(
         db, {"uid": uid, "port": request.client_port, "ip": str(ip)}
@@ -147,8 +148,8 @@ def _udp(db: Session, request: req.Packet) -> Response:
     )
 
 
-class ServiceHandler(HandlerBase[req.Packet]):
-    _request: req.Packet
+class ServiceHandler(HandlerBase[req.RequestBase]):
+    _request: req.RequestBase
     _result: api.Reply
     response: DataResponse
 
@@ -156,14 +157,14 @@ class ServiceHandler(HandlerBase[req.Packet]):
         self._request.check()
 
     def _data_operate(self) -> None:
-        result = self.run(self._session, self._request)
+        result = self.run(self._session, self._request.data)
         self._result = (
             type(self)
             .__annotations__["_result"]
             .model_validate(result, from_attributes=True)
         )
 
-    def run(self, db: Session, request: req.Packet) -> Response:
+    def run(self, db: Session, request: fnt.RequestBase) -> Response:
         out = api.Reply(close=True)
         try:
             with db.begin_nested():
@@ -175,9 +176,9 @@ class ServiceHandler(HandlerBase[req.Packet]):
                     out.close = user is None
                     return out
                 out.close = user is None
-                if request.data.malformed:
+                if request.command.malformed:
                     raise ValueError("Malformed NP request")
-                out.payload = self.execute(db, request, user, request.data, out)
+                out.payload = self.execute(db, request, user, request.command, out)
             return out
         except (ValueError, SQLAlchemyError) as exc:
             result = (
@@ -192,7 +193,7 @@ class ServiceHandler(HandlerBase[req.Packet]):
     def execute(
         self,
         db: Session,
-        request: req.Packet,
+        request: fnt.RequestBase,
         user,
         payload: api.Command,
         out: Response,
@@ -205,7 +206,7 @@ class ConnectHandler(ServiceHandler):
     _result: api.ConnectResult
     response: res.ConnectResponse
 
-    def run(self, db: Session, request: req.Packet) -> Response:
+    def run(self, db: Session, request: fnt.RequestBase) -> Response:
         return Response()
 
 
@@ -214,7 +215,7 @@ class DisconnectHandler(ServiceHandler):
     _result: api.DisconnectResult
     response: res.DisconnectResponse
 
-    def run(self, db: Session, request: req.Packet) -> Response:
+    def run(self, db: Session, request: fnt.RequestBase) -> Response:
         return logout(db, request.connection_id)
 
 
@@ -223,7 +224,7 @@ class KeepAliveHandler(ServiceHandler):
     _result: api.KeepAliveResult
     response: res.KeepAliveResponse
 
-    def run(self, db: Session, request: req.Packet) -> Response:
+    def run(self, db: Session, request: fnt.RequestBase) -> Response:
         storage.update_np_sessions_handle(db, {"cid": request.connection_id})
         return Response()
 
@@ -233,7 +234,7 @@ class BindAddressHandler(ServiceHandler):
     _result: api.BindAddressResult
     response: res.BindAddressResponse
 
-    def run(self, db: Session, request: req.Packet) -> Response:
+    def run(self, db: Session, request: fnt.RequestBase) -> Response:
         return _udp(db, request)
 
 
@@ -242,7 +243,7 @@ class LogoutHandler(ServiceHandler):
     _result: api.LogoutResult
     response: res.LogoutResponse
 
-    def run(self, db: Session, request: req.Packet) -> Response:
+    def run(self, db: Session, request: fnt.RequestBase) -> Response:
         return api.Reply(close=True)
 
 
@@ -255,7 +256,7 @@ class LoginHandler(ServiceHandler):
     def execute(
         self,
         db: Session,
-        request: req.Packet,
+        request: fnt.RequestBase,
         user,
         payload: api.Command,
         out: Response,
@@ -272,7 +273,7 @@ class CreateAccountHandler(ServiceHandler):
     def execute(
         self,
         db: Session,
-        request: req.Packet,
+        request: fnt.RequestBase,
         user,
         payload: api.Command,
         out: Response,
@@ -288,7 +289,7 @@ class AddFriendHandler(ServiceHandler):
     def execute(
         self,
         db: Session,
-        request: req.Packet,
+        request: fnt.RequestBase,
         user,
         payload: api.Command,
         out: Response,
@@ -304,7 +305,7 @@ class RemoveFriendHandler(ServiceHandler):
     def execute(
         self,
         db: Session,
-        request: req.Packet,
+        request: fnt.RequestBase,
         user,
         payload: api.Command,
         out: Response,
@@ -320,7 +321,7 @@ class BlockUserHandler(ServiceHandler):
     def execute(
         self,
         db: Session,
-        request: req.Packet,
+        request: fnt.RequestBase,
         user,
         payload: api.Command,
         out: Response,
@@ -336,7 +337,7 @@ class UnblockUserHandler(ServiceHandler):
     def execute(
         self,
         db: Session,
-        request: req.Packet,
+        request: fnt.RequestBase,
         user,
         payload: api.Command,
         out: Response,
@@ -352,7 +353,7 @@ class ListServersHandler(ServiceHandler):
     def execute(
         self,
         db: Session,
-        request: req.Packet,
+        request: fnt.RequestBase,
         user,
         payload: api.Command,
         out: Response,
@@ -368,7 +369,7 @@ class ListWorldsHandler(ServiceHandler):
     def execute(
         self,
         db: Session,
-        request: req.Packet,
+        request: fnt.RequestBase,
         user,
         payload: api.Command,
         out: Response,
@@ -384,7 +385,7 @@ class GetPeerAddressHandler(ServiceHandler):
     def execute(
         self,
         db: Session,
-        request: req.Packet,
+        request: fnt.RequestBase,
         user,
         payload: api.Command,
         out: Response,
@@ -409,7 +410,7 @@ class GetTicketHandler(ServiceHandler):
     def execute(
         self,
         db: Session,
-        request: req.Packet,
+        request: fnt.RequestBase,
         user,
         payload: api.Command,
         out: Response,
@@ -435,7 +436,7 @@ class UnsupportedHandler(ServiceHandler):
     def execute(
         self,
         db: Session,
-        request: req.Packet,
+        request: fnt.RequestBase,
         user,
         payload: api.Command,
         out: Response,
@@ -451,7 +452,7 @@ class InvalidHandler(ServiceHandler):
     def execute(
         self,
         db: Session,
-        request: req.Packet,
+        request: fnt.RequestBase,
         user,
         payload: api.Command,
         out: Response,

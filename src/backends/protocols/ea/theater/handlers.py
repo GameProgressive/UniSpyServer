@@ -7,6 +7,7 @@ from base64 import b64encode
 
 from sqlalchemy.orm import Session
 
+import core.contracts.ea.theater_requests as fnt
 from backends.library.abstractions.contracts import DataResponse
 from backends.library.abstractions.handler_base import HandlerBase
 from core.contracts.ea import theater_commands as api
@@ -138,7 +139,7 @@ def _enter(game: Game, frame: Frame, pid: str, player: dict[str, str]) -> Reply:
     )
 
 
-def _store(db: Session, request: req.Packet) -> Store:
+def _store(db: Session, request: fnt.RequestBase) -> Store:
     timeout = int(os.getenv("UNISPY_THEATER_ACTIVITY_TIMEOUT_SECS", "3600"))
     if not 1 <= timeout <= 86400:
         raise ValueError("Invalid Theater timeout")
@@ -151,7 +152,7 @@ def _reply(frame: Frame, **fields) -> Reply:
     )
 
 
-def _player(store: Store, request: req.Packet, frame: Frame) -> Reply:
+def _player(store: Store, request: fnt.RequestBase, frame: Frame) -> Reply:
     if frame.kind in {"EGAM", "PENT", "UPLA"}:
         store.admission()
     data = _fields(frame)
@@ -175,8 +176,8 @@ def _player(store: Store, request: req.Packet, frame: Frame) -> Reply:
     return _reply(frame, PID=pid)
 
 
-class ServiceHandler(HandlerBase[req.Packet]):
-    _request: req.Packet
+class ServiceHandler(HandlerBase[req.RequestBase]):
+    _request: req.RequestBase
     _result: Reply
     response: DataResponse
 
@@ -186,16 +187,16 @@ class ServiceHandler(HandlerBase[req.Packet]):
     def _data_operate(self) -> None:
         try:
             with self._session.begin_nested():
-                result = self.run(self._session, self._request)
+                result = self.run(self._session, self._request.data)
         except ValueError:
-            result = Reply(close=self._request.method != "UDP")
+            result = Reply(close=self._request.data.method != "UDP")
         self._result = (
             type(self)
             .__annotations__["_result"]
             .model_validate(result, from_attributes=True)
         )
 
-    def run(self, db: Session, request: req.Packet) -> Reply:
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
         raise NotImplementedError
 
 
@@ -204,7 +205,7 @@ class ConnectHandler(ServiceHandler):
     _result: api.ConnectResult
     response: res.ConnectResponse
 
-    def run(self, db: Session, request: req.Packet) -> Reply:
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
         return Reply()
 
 
@@ -213,7 +214,7 @@ class DisconnectHandler(ServiceHandler):
     _result: api.DisconnectResult
     response: res.DisconnectResponse
 
-    def run(self, db: Session, request: req.Packet) -> Reply:
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
         _store(db, request).close()
         return Reply()
 
@@ -223,7 +224,7 @@ class KeepAliveHandler(ServiceHandler):
     _result: api.KeepAliveResult
     response: res.KeepAliveResponse
 
-    def run(self, db: Session, request: req.Packet) -> Reply:
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
         _store(db, request).renew()
         return Reply(frames=[message("PING", 0, {"TID": 0})])
 
@@ -233,8 +234,8 @@ class CreateGameHandler(ServiceHandler):
     _result: api.CreateGameResult
     response: res.CreateGameResponse
 
-    def run(self, db: Session, request: req.Packet) -> Reply:
-        frame = request.data.frame
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
+        frame = request.command.frame
         assert frame is not None
         store = _store(db, request)
         return _create(store, request, frame)
@@ -245,8 +246,8 @@ class GetGameDataHandler(ServiceHandler):
     _result: api.GetGameDataResult
     response: res.GetGameDataResponse
 
-    def run(self, db: Session, request: req.Packet) -> Reply:
-        frame = request.data.frame
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
+        frame = request.command.frame
         assert frame is not None
         store = _store(db, request)
         game = store.game(_fields(frame).get("GID", ""))
@@ -258,8 +259,8 @@ class UpdateGameHandler(ServiceHandler):
     _result: api.UpdateGameResult
     response: res.UpdateGameResponse
 
-    def run(self, db: Session, request: req.Packet) -> Reply:
-        frame = request.data.frame
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
+        frame = request.command.frame
         assert frame is not None
         store = _store(db, request)
         data = _fields(frame)
@@ -274,8 +275,8 @@ class EnterGameHandler(ServiceHandler):
     _result: api.EnterGameResult
     response: res.EnterGameResponse
 
-    def run(self, db: Session, request: req.Packet) -> Reply:
-        frame = request.data.frame
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
+        frame = request.command.frame
         assert frame is not None
         store = _store(db, request)
         return _player(store, request, frame)
@@ -286,8 +287,8 @@ class UpdatePlayerHandler(ServiceHandler):
     _result: api.UpdatePlayerResult
     response: res.UpdatePlayerResponse
 
-    def run(self, db: Session, request: req.Packet) -> Reply:
-        frame = request.data.frame
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
+        frame = request.command.frame
         assert frame is not None
         store = _store(db, request)
         return _player(store, request, frame)
@@ -298,8 +299,8 @@ class PlayerEnterHandler(ServiceHandler):
     _result: api.PlayerEnterResult
     response: res.PlayerEnterResponse
 
-    def run(self, db: Session, request: req.Packet) -> Reply:
-        frame = request.data.frame
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
+        frame = request.command.frame
         assert frame is not None
         store = _store(db, request)
         return _player(store, request, frame)
@@ -310,8 +311,8 @@ class PlayerLeaveHandler(ServiceHandler):
     _result: api.PlayerLeaveResult
     response: res.PlayerLeaveResponse
 
-    def run(self, db: Session, request: req.Packet) -> Reply:
-        frame = request.data.frame
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
+        frame = request.command.frame
         assert frame is not None
         store = _store(db, request)
         return _player(store, request, frame)
@@ -322,8 +323,8 @@ class EchoHandler(ServiceHandler):
     _result: api.EchoResult
     response: res.EchoResponse
 
-    def run(self, db: Session, request: req.Packet) -> Reply:
-        frame = request.data.frame
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
+        frame = request.command.frame
         assert frame is not None
         return _reply(
             frame,
@@ -341,8 +342,8 @@ class PingHandler(ServiceHandler):
     _result: api.PingResult
     response: res.PingResponse
 
-    def run(self, db: Session, request: req.Packet) -> Reply:
-        frame = request.data.frame
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
+        frame = request.command.frame
         assert frame is not None
         return _reply(frame)
 
@@ -352,8 +353,8 @@ class HandshakeHandler(ServiceHandler):
     _result: api.HandshakeResult
     response: res.HandshakeResponse
 
-    def run(self, db: Session, request: req.Packet) -> Reply:
-        frame = request.data.frame
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
+        frame = request.command.frame
         assert frame is not None
         return _reply(
             frame,
@@ -370,7 +371,7 @@ class UserHandler(ServiceHandler):
     _result: api.UserResult
     response: res.UserResponse
 
-    def run(self, db: Session, request: req.Packet) -> Reply:
-        frame = request.data.frame
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
+        frame = request.command.frame
         assert frame is not None
         return _reply(frame, CID=frame.get("CID"), NAME=frame.get("NAME"))

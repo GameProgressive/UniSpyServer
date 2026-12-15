@@ -1,71 +1,70 @@
-from typing import Literal
-
 from fastapi import HTTPException
 
+import backends.library.abstractions.contracts as lib
+import core.contracts.sce.mas_commands as commands
+import core.contracts.sce.mas_requests as fnt
 from backends.library.abstractions.rpc import validate_packet
-from core.contracts.gateway import Request
-from core.contracts.sce import mas_commands as api
 
 
-class Packet(Request):
-    data: api.Command
-    listener: Literal["MAS"] = "MAS"
+class RequestBase(lib.RequestBase):
+    data: fnt.RequestBase
 
     def check(self) -> None:
-        validate_packet(self.listener, self)
-        if self.body or self.data.operation != api.identify(
-            self.method, self.path, self.data
+        packet = self.data
+        validate_packet(packet.listener, packet)
+        if packet.body or packet.command.operation != commands.identify(
+            packet.method, packet.path, packet.command
         ):
             raise HTTPException(400, "Command does not match request")
 
 
-class ConnectRequest(Packet):
-    data: api.ConnectRequest
+class ConnectRequest(RequestBase):
+    data: fnt.ConnectRequest
 
 
-class DisconnectRequest(Packet):
-    data: api.DisconnectRequest
+class DisconnectRequest(RequestBase):
+    data: fnt.DisconnectRequest
 
 
-class KeepAliveRequest(Packet):
-    data: api.KeepAliveRequest
+class KeepAliveRequest(RequestBase):
+    data: fnt.KeepAliveRequest
 
 
-class AuthorizeRequest(Packet):
-    data: api.AuthorizeRequest
+class AuthorizeRequest(RequestBase):
+    data: fnt.AuthorizeRequest
 
 
-class EchoRequest(Packet):
-    data: api.EchoRequest
+class EchoRequest(RequestBase):
+    data: fnt.EchoRequest
 
 
-class BeginSessionRequest(Packet):
-    data: api.BeginSessionRequest
+class BeginSessionRequest(RequestBase):
+    data: fnt.BeginSessionRequest
 
 
-class ConfirmSessionRequest(Packet):
-    data: api.ConfirmSessionRequest
+class ConfirmSessionRequest(RequestBase):
+    data: fnt.ConfirmSessionRequest
 
 
-class ServerVersionRequest(Packet):
-    data: api.ServerVersionRequest
+class ServerVersionRequest(RequestBase):
+    data: fnt.ServerVersionRequest
 
 
-class GetMyAddressRequest(Packet):
-    data: api.GetMyAddressRequest
+class GetMyAddressRequest(RequestBase):
+    data: fnt.GetMyAddressRequest
 
 
-class CreateAccountRequest(Packet):
-    data: api.CreateAccountRequest
+class CreateAccountRequest(RequestBase):
+    data: fnt.CreateAccountRequest
 
 
-class LoginRequest(Packet):
-    data: api.LoginRequest
+class LoginRequest(RequestBase):
+    data: fnt.LoginRequest
 
 
-class LogoutRequest(Packet):
-    data: api.LogoutRequest
+class LogoutRequest(RequestBase):
+    data: fnt.LogoutRequest
 
 
-class EndSessionRequest(Packet):
-    data: api.EndSessionRequest
+class EndSessionRequest(RequestBase):
+    data: fnt.EndSessionRequest

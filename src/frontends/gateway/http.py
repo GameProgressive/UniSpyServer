@@ -53,7 +53,7 @@ class Client(HttpClient):
             return Response(status=503)
         try:
             for index in range(12):
-                reply = rpc.exchange("PublicAPI", request)
+                reply = rpc.exchange("PublicAPI", request, self.server_config.server_id)
                 if reply.status != 200 or "ETag" not in reply.headers:
                     return reply if index == 0 else None
                 if index == 0:
@@ -105,7 +105,7 @@ class Client(HttpClient):
             )
             if name == "PublicAPI" and path == "/v1/events" and request.method == "GET":
                 return self._events(handler, request)
-            return rpc.exchange(name, request)
+            return rpc.exchange(name, request, self.server_config.server_id)
         finally:
             if large:
                 _buffers.release()

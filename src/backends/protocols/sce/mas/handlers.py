@@ -10,6 +10,7 @@ from struct import pack
 
 from sqlalchemy.orm import Session
 
+import core.contracts.sce.mas_requests as fnt
 from backends.library.abstractions.contracts import DataResponse
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.sce.medius import Channel, load, revoke, token_hash
@@ -145,8 +146,8 @@ def _login(db: Session, ch: Channel, data: Application) -> bytes:
     )
 
 
-class ServiceHandler(HandlerBase[req.Packet]):
-    _request: req.Packet
+class ServiceHandler(HandlerBase[req.RequestBase]):
+    _request: req.RequestBase
     _result: api.Reply
     response: DataResponse
 
@@ -154,20 +155,20 @@ class ServiceHandler(HandlerBase[req.Packet]):
         self._request.check()
 
     def _data_operate(self) -> None:
-        reply = self.run(self._session, self._request)
+        reply = self.run(self._session, self._request.data)
         self._result = (
             type(self)
             .__annotations__["_result"]
             .model_validate(reply, from_attributes=True)
         )
 
-    def run(self, db: Session, request: req.Packet) -> Response:
+    def run(self, db: Session, request: fnt.RequestBase) -> Response:
         channel = load(db, request, "mas")
         if not channel.established:
             return Response(close=True)
 
         try:
-            result = self.execute(db, request, channel, request.data.application)
+            result = self.execute(db, request, channel, request.command.application)
         except ValueError:
             channel.drop(db)
             return Response(close=True)
@@ -175,7 +176,7 @@ class ServiceHandler(HandlerBase[req.Packet]):
         return result
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: Application
+        self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Response:
         raise NotImplementedError
 
@@ -189,7 +190,7 @@ class ConnectHandler(ServiceHandler):
     _result: api.ConnectResult
     response: res.ConnectResponse
 
-    def run(self, db: Session, request: req.Packet) -> Response:
+    def run(self, db: Session, request: fnt.RequestBase) -> Response:
         ch = load(db, request, "mas")
         ch.save(db)
         return api.Reply(client_index=ch.client_index, count=ch.count)
@@ -200,7 +201,7 @@ class DisconnectHandler(ServiceHandler):
     _result: api.DisconnectResult
     response: res.DisconnectResponse
 
-    def run(self, db: Session, request: req.Packet) -> Response:
+    def run(self, db: Session, request: fnt.RequestBase) -> Response:
         ch = load(db, request, "mas")
         ch.drop(db)
         return Response()
@@ -211,7 +212,7 @@ class KeepAliveHandler(ServiceHandler):
     _result: api.KeepAliveResult
     response: res.KeepAliveResponse
 
-    def run(self, db: Session, request: req.Packet) -> Response:
+    def run(self, db: Session, request: fnt.RequestBase) -> Response:
         load(db, request, "mas")
         return Response()
 
@@ -221,13 +222,13 @@ class AuthorizeHandler(ServiceHandler):
     _result: api.AuthorizeResult
     response: res.AuthorizeResponse
 
-    def run(self, db: Session, request: req.Packet) -> Response:
+    def run(self, db: Session, request: fnt.RequestBase) -> Response:
         ch = load(db, request, "mas")
         if ch.established:
             return Response(close=True)
         ch.established = True
-        ch.app_id = request.data.app_id
-        ch.version = request.data.version
+        ch.app_id = request.command.app_id
+        ch.version = request.command.version
         result = Response()
         ch.save(db)
         return result
@@ -239,9 +240,9 @@ class EchoHandler(ServiceHandler):
     response: res.EchoResponse
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: Application
+        self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Response:
-        return Response(records=[record(5, request.data.payload)])
+        return Response(records=[record(5, request.command.payload)])
 
 
 class BeginSessionHandler(ServiceHandler):
@@ -250,7 +251,7 @@ class BeginSessionHandler(ServiceHandler):
     response: res.BeginSessionResponse
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: Application
+        self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Response:
         if payload.size < 30:
             return Response()
@@ -267,7 +268,7 @@ class ConfirmSessionHandler(ServiceHandler):
     response: res.ConfirmSessionResponse
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: Application
+        self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Response:
         if payload.size < 50:
             return Response()
@@ -281,7 +282,7 @@ class ServerVersionHandler(ServiceHandler):
     response: res.ServerVersionResponse
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: Application
+        self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Response:
         if payload.size < 40:
             return Response()
@@ -302,7 +303,7 @@ class GetMyAddressHandler(ServiceHandler):
     response: res.GetMyAddressResponse
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: Application
+        self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Response:
         if payload.size < 40:
             return Response()
@@ -323,7 +324,7 @@ class CreateAccountHandler(ServiceHandler):
     response: res.CreateAccountResponse
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: Application
+        self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Response:
         if payload.size < 110:
             return Response()
@@ -352,7 +353,7 @@ class LoginHandler(ServiceHandler):
     response: res.LoginResponse
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: Application
+        self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Response:
         if payload.size < 104:
             return Response()
@@ -366,7 +367,7 @@ class LogoutHandler(ServiceHandler):
     response: res.LogoutResponse
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: Application
+        self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Response:
         if payload.size < 40:
             return Response()
@@ -390,7 +391,7 @@ class EndSessionHandler(ServiceHandler):
     response: res.EndSessionResponse
 
     def execute(
-        self, db: Session, request: req.Packet, ch: Channel, payload: Application
+        self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Response:
         if payload.size < 40:
             return Response()

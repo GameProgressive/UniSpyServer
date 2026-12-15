@@ -1,77 +1,74 @@
-from typing import Literal
-
 from fastapi import HTTPException
 
+import backends.library.abstractions.contracts as lib
+import core.contracts.ea.theater_commands as commands
+import core.contracts.ea.theater_requests as fnt
 from backends.library.abstractions.rpc import validate_packet
-from core.contracts.ea import theater_commands as api
-from core.contracts.gateway import Request
 
 
-class Packet(Request):
-    data: api.Command
-    listener: Literal["Theater", "TheaterServer", "TheaterUDP", "TheaterServerUDP"] = (
-        "Theater"
-    )
+class RequestBase(lib.RequestBase):
+    data: fnt.RequestBase
 
     def check(self) -> None:
-        validate_packet(self.listener, self)
-        if self.body or self.data.operation != api.identify(
-            self.method, self.path, self.data
+        packet = self.data
+        validate_packet(packet.listener, packet)
+        if packet.body or packet.command.operation != commands.identify(
+            packet.method, packet.path, packet.command
         ):
             raise HTTPException(400, "Command does not match request")
 
 
-class ConnectRequest(Packet):
-    data: api.ConnectRequest
+class ConnectRequest(RequestBase):
+    data: fnt.ConnectRequest
 
 
-class DisconnectRequest(Packet):
-    data: api.DisconnectRequest
+class DisconnectRequest(RequestBase):
+    data: fnt.DisconnectRequest
 
 
-class KeepAliveRequest(Packet):
-    data: api.KeepAliveRequest
+class KeepAliveRequest(RequestBase):
+    data: fnt.KeepAliveRequest
 
 
-class CreateGameRequest(Packet):
-    data: api.CreateGameRequest
+class CreateGameRequest(RequestBase):
+    data: fnt.CreateGameRequest
 
 
-class GetGameDataRequest(Packet):
-    data: api.GetGameDataRequest
+class GetGameDataRequest(RequestBase):
+    data: fnt.GetGameDataRequest
 
 
-class UpdateGameRequest(Packet):
-    data: api.UpdateGameRequest
+class UpdateGameRequest(RequestBase):
+    data: fnt.UpdateGameRequest
 
 
-class EnterGameRequest(Packet):
-    data: api.EnterGameRequest
+class EnterGameRequest(RequestBase):
+    data: fnt.EnterGameRequest
 
 
-class UpdatePlayerRequest(Packet):
-    data: api.UpdatePlayerRequest
+class UpdatePlayerRequest(RequestBase):
+    data: fnt.UpdatePlayerRequest
 
 
-class PlayerEnterRequest(Packet):
-    data: api.PlayerEnterRequest
+class PlayerEnterRequest(RequestBase):
+    data: fnt.PlayerEnterRequest
 
 
-class PlayerLeaveRequest(Packet):
-    data: api.PlayerLeaveRequest
+class PlayerLeaveRequest(RequestBase):
+    data: fnt.PlayerLeaveRequest
 
 
-class EchoRequest(Packet):
-    data: api.EchoRequest
+class EchoRequest(RequestBase):
+    data: fnt.EchoRequest
 
 
-class PingRequest(Packet):
-    data: api.PingRequest
+class PingRequest(RequestBase):
+    data: fnt.PingRequest
 
 
-class HandshakeRequest(Packet):
-    data: api.HandshakeRequest
+class HandshakeRequest(RequestBase):
+    data: fnt.HandshakeRequest
 
 
-class UserRequest(Packet):
-    data: api.UserRequest
+class UserRequest(RequestBase):
+    data: fnt.UserRequest

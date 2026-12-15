@@ -1,107 +1,106 @@
-from typing import Literal
-
 from fastapi import HTTPException
 
+import backends.library.abstractions.contracts as lib
+import core.contracts.sce.dme_commands as commands
+import core.contracts.sce.dme_requests as fnt
 from backends.library.abstractions.rpc import validate_packet
-from core.contracts.gateway import Request
-from core.contracts.sce import dme_commands as api
 
 
-class Packet(Request):
-    data: api.Command
-    listener: Literal["DME", "DMEUDP", "DMENat"] = "DME"
+class RequestBase(lib.RequestBase):
+    data: fnt.RequestBase
 
     def check(self) -> None:
-        validate_packet(self.listener, self)
-        if self.body or self.data.operation != api.identify(
-            self.method, self.path, self.data
+        packet = self.data
+        validate_packet(packet.listener, packet)
+        if packet.body or packet.command.operation != commands.identify(
+            packet.method, packet.path, packet.command
         ):
             raise HTTPException(400, "Command does not match request")
 
 
-class ConnectRequest(Packet):
-    data: api.ConnectRequest
+class ConnectRequest(RequestBase):
+    data: fnt.ConnectRequest
 
 
-class DisconnectRequest(Packet):
-    data: api.DisconnectRequest
+class DisconnectRequest(RequestBase):
+    data: fnt.DisconnectRequest
 
 
-class KeepAliveRequest(Packet):
-    data: api.KeepAliveRequest
+class KeepAliveRequest(RequestBase):
+    data: fnt.KeepAliveRequest
 
 
-class EchoRequest(Packet):
-    data: api.EchoRequest
+class EchoRequest(RequestBase):
+    data: fnt.EchoRequest
 
 
-class AdmitServerRequest(Packet):
-    data: api.AdmitServerRequest
+class AdmitServerRequest(RequestBase):
+    data: fnt.AdmitServerRequest
 
 
-class AdmitPlayerRequest(Packet):
-    data: api.AdmitPlayerRequest
+class AdmitPlayerRequest(RequestBase):
+    data: fnt.AdmitPlayerRequest
 
 
-class ReadyRequest(Packet):
-    data: api.ReadyRequest
+class ReadyRequest(RequestBase):
+    data: fnt.ReadyRequest
 
 
-class ReadyRequireRequest(Packet):
-    data: api.ReadyRequireRequest
+class ReadyRequireRequest(RequestBase):
+    data: fnt.ReadyRequireRequest
 
 
-class ReadyTcpRequest(Packet):
-    data: api.ReadyTcpRequest
+class ReadyTcpRequest(RequestBase):
+    data: fnt.ReadyTcpRequest
 
 
-class SetReceiveFlagRequest(Packet):
-    data: api.SetReceiveFlagRequest
+class SetReceiveFlagRequest(RequestBase):
+    data: fnt.SetReceiveFlagRequest
 
 
-class BroadcastRequest(Packet):
-    data: api.BroadcastRequest
+class BroadcastRequest(RequestBase):
+    data: fnt.BroadcastRequest
 
 
-class UnicastRequest(Packet):
-    data: api.UnicastRequest
+class UnicastRequest(RequestBase):
+    data: fnt.UnicastRequest
 
 
-class MulticastRequest(Packet):
-    data: api.MulticastRequest
+class MulticastRequest(RequestBase):
+    data: fnt.MulticastRequest
 
 
-class EndGameRequest(Packet):
-    data: api.EndGameRequest
+class EndGameRequest(RequestBase):
+    data: fnt.EndGameRequest
 
 
-class StartGameRequest(Packet):
-    data: api.StartGameRequest
+class StartGameRequest(RequestBase):
+    data: fnt.StartGameRequest
 
 
-class BeginGameSessionRequest(Packet):
-    data: api.BeginGameSessionRequest
+class BeginGameSessionRequest(RequestBase):
+    data: fnt.BeginGameSessionRequest
 
 
-class AddressProbeRequest(Packet):
-    data: api.AddressProbeRequest
+class AddressProbeRequest(RequestBase):
+    data: fnt.AddressProbeRequest
 
 
-class BindAddressRequest(Packet):
-    data: api.BindAddressRequest
+class BindAddressRequest(RequestBase):
+    data: fnt.BindAddressRequest
 
 
-class EchoDatagramRequest(Packet):
-    data: api.EchoDatagramRequest
+class EchoDatagramRequest(RequestBase):
+    data: fnt.EchoDatagramRequest
 
 
-class BroadcastDatagramRequest(Packet):
-    data: api.BroadcastDatagramRequest
+class BroadcastDatagramRequest(RequestBase):
+    data: fnt.BroadcastDatagramRequest
 
 
-class UnicastDatagramRequest(Packet):
-    data: api.UnicastDatagramRequest
+class UnicastDatagramRequest(RequestBase):
+    data: fnt.UnicastDatagramRequest
 
 
-class MulticastDatagramRequest(Packet):
-    data: api.MulticastDatagramRequest
+class MulticastDatagramRequest(RequestBase):
+    data: fnt.MulticastDatagramRequest

@@ -1,11 +1,14 @@
 """One authenticated backend exchange per parsed packet. Never retry mutations."""
 
+from uuid import UUID
+
 from core.configs import CONFIG
 from core.contracts.gateway import MAX_BYTES, Request, Response
 from core.contracts.listeners import ENDPOINTS, rpc_token
 from core.contracts.routes import route_for
 from core.exceptions.general import UniSpyException
 from frontends.library.network.backend_client import backend
+from frontends.library.network.envelope import bind_sender
 
 from . import web
 from .commands import SERVICES, dispatch
@@ -67,10 +70,14 @@ ADAPTERS = {"Arcade"} | (
 )
 
 
-def exchange(name: str, request: Request) -> Response:
+def exchange(name: str, request: Request, server_id: UUID) -> Response:
     try:
         if ENDPOINTS[name].module in SERVICES:
-            return dispatch(name, request, _send)
+            return dispatch(
+                name,
+                request,
+                bind_sender(_send, server_id, request.client_ip, request.client_port),
+            )
         if name in ADAPTERS:
             return adapted(name, request, _send)
         path = route_for(name, request)

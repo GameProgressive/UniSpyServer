@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 
 from sqlalchemy.orm import Session
 
+import core.contracts.ea.fesl_requests as fnt
 from backends.library.abstractions.contracts import DataResponse
 from backends.library.abstractions.handler_base import HandlerBase
 from core.contracts.ea import fesl_commands as api
@@ -62,19 +63,19 @@ def _timeout() -> int:
     return value
 
 
-def _lease(db: Session, request: req.Packet) -> int | None:
+def _lease(db: Session, request: fnt.RequestBase) -> int | None:
     return storage.insert_fesl_sessions(
         db, {"cid": request.connection_id, "timeout": _timeout()}
     )
 
 
 def _transaction(
-    db: Session, request: req.Packet, operation, *, goodbye: bool = False
+    db: Session, request: fnt.RequestBase, operation, *, goodbye: bool = False
 ) -> Reply:
     seq = _lease(db, request)
     if seq is None:
         return Reply(close=True)
-    frame = request.data.frame
+    frame = request.command.frame
     assert frame is not None
     cid = request.connection_id
     fields: dict[str, object] = {"TXN": frame.get("TXN")}
@@ -93,8 +94,8 @@ def _domain() -> str:
     return os.getenv("UNISPY_FESL_DOMAIN", "eagames")
 
 
-class ServiceHandler(HandlerBase[req.Packet]):
-    _request: req.Packet
+class ServiceHandler(HandlerBase[req.RequestBase]):
+    _request: req.RequestBase
     _result: Reply
     response: DataResponse
 
@@ -104,16 +105,16 @@ class ServiceHandler(HandlerBase[req.Packet]):
     def _data_operate(self) -> None:
         try:
             with self._session.begin_nested():
-                result = self.run(self._session, self._request)
+                result = self.run(self._session, self._request.data)
         except ValueError:
-            result = Reply(close=self._request.method != "UDP")
+            result = Reply(close=self._request.data.method != "UDP")
         self._result = (
             type(self)
             .__annotations__["_result"]
             .model_validate(result, from_attributes=True)
         )
 
-    def run(self, db: Session, request: req.Packet) -> Reply:
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
         raise NotImplementedError
 
 
@@ -122,7 +123,7 @@ class ConnectHandler(ServiceHandler):
     _result: api.ConnectResult
     response: res.ConnectResponse
 
-    def run(self, db: Session, request: req.Packet) -> Reply:
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
         storage.delete_fesl_sessions_dispatch(db)
         return Reply(close=_lease(db, request) is None)
 
@@ -132,7 +133,7 @@ class DisconnectHandler(ServiceHandler):
     _result: api.DisconnectResult
     response: res.DisconnectResponse
 
-    def run(self, db: Session, request: req.Packet) -> Reply:
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
         storage.delete_fesl_sessions(db, {"cid": request.connection_id})
         return Reply()
 
@@ -142,7 +143,7 @@ class KeepAliveHandler(ServiceHandler):
     _result: api.KeepAliveResult
     response: res.KeepAliveResponse
 
-    def run(self, db: Session, request: req.Packet) -> Reply:
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
         if not storage.select_fesl_sessions(db, {"cid": request.connection_id}):
             return Reply(close=True)
         return Reply(
@@ -167,7 +168,7 @@ class GetEntitlementsHandler(ServiceHandler):
     _result: api.GetEntitlementsResult
     response: res.GetEntitlementsResponse
 
-    def run(self, db: Session, request: req.Packet) -> Reply:
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
         return _transaction(db, request, account.entitlements)
 
 
@@ -176,7 +177,7 @@ class GetEntitlementCountHandler(ServiceHandler):
     _result: api.GetEntitlementCountResult
     response: res.GetEntitlementCountResponse
 
-    def run(self, db: Session, request: req.Packet) -> Reply:
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
         return _transaction(db, request, account.entitlements)
 
 
@@ -185,7 +186,7 @@ class HelloHandler(ServiceHandler):
     _result: api.HelloResult
     response: res.HelloResponse
 
-    def run(self, db: Session, request: req.Packet) -> Reply:
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
         return _transaction(
             db,
             request,
@@ -198,7 +199,7 @@ class GoodbyeHandler(ServiceHandler):
     _result: api.GoodbyeResult
     response: res.GoodbyeResponse
 
-    def run(self, db: Session, request: req.Packet) -> Reply:
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
         return _transaction(
             db,
             request,
@@ -212,7 +213,7 @@ class GetPingSitesHandler(ServiceHandler):
     _result: api.GetPingSitesResult
     response: res.GetPingSitesResponse
 
-    def run(self, db: Session, request: req.Packet) -> Reply:
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
         return _transaction(
             db, request, lambda db, cid, f: _title(db, _domain(), "GetPingSites")
         )
@@ -223,7 +224,7 @@ class GetTelemetryTokenHandler(ServiceHandler):
     _result: api.GetTelemetryTokenResult
     response: res.GetTelemetryTokenResponse
 
-    def run(self, db: Session, request: req.Packet) -> Reply:
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
         return _transaction(
             db, request, lambda db, cid, f: _title(db, _domain(), "GetTelemetryToken")
         )
@@ -234,7 +235,7 @@ class LoginHandler(ServiceHandler):
     _result: api.LoginResult
     response: res.LoginResponse
 
-    def run(self, db: Session, request: req.Packet) -> Reply:
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
         return _transaction(db, request, account.login)
 
 
@@ -243,7 +244,7 @@ class GameSpyPreAuthHandler(ServiceHandler):
     _result: api.GameSpyPreAuthResult
     response: res.GameSpyPreAuthResponse
 
-    def run(self, db: Session, request: req.Packet) -> Reply:
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
         return _transaction(db, request, account.preauth)
 
 
@@ -252,7 +253,7 @@ class GetPersonasHandler(ServiceHandler):
     _result: api.GetPersonasResult
     response: res.GetPersonasResponse
 
-    def run(self, db: Session, request: req.Packet) -> Reply:
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
         return _transaction(db, request, account.personas)
 
 
@@ -261,7 +262,7 @@ class LoginPersonaHandler(ServiceHandler):
     _result: api.LoginPersonaResult
     response: res.LoginPersonaResponse
 
-    def run(self, db: Session, request: req.Packet) -> Reply:
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
         return _transaction(db, request, account.persona)
 
 
@@ -270,7 +271,7 @@ class GetAccountHandler(ServiceHandler):
     _result: api.GetAccountResult
     response: res.GetAccountResponse
 
-    def run(self, db: Session, request: req.Packet) -> Reply:
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
         return _transaction(db, request, account.details)
 
 
@@ -279,7 +280,7 @@ class EntitleGameHandler(ServiceHandler):
     _result: api.EntitleGameResult
     response: res.EntitleGameResponse
 
-    def run(self, db: Session, request: req.Packet) -> Reply:
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
         return _transaction(db, request, account.entitle)
 
 
@@ -288,5 +289,5 @@ class EntitleUserHandler(ServiceHandler):
     _result: api.EntitleUserResult
     response: res.EntitleUserResponse
 
-    def run(self, db: Session, request: req.Packet) -> Reply:
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
         return _transaction(db, request, account.entitle)

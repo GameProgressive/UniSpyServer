@@ -1,87 +1,86 @@
-from typing import Literal
-
 from fastapi import HTTPException
 
+import backends.library.abstractions.contracts as lib
+import core.contracts.sce.np_commands as commands
+import core.contracts.sce.np_requests as fnt
 from backends.library.abstractions.rpc import validate_packet
-from core.contracts.gateway import Request
-from core.contracts.sce import np_commands as api
 
 
-class Packet(Request):
-    data: api.Command
-    listener: Literal["NP", "NPUDP"] = "NP"
+class RequestBase(lib.RequestBase):
+    data: fnt.RequestBase
 
     def check(self) -> None:
-        validate_packet(self.listener, self)
-        if self.body or self.data.operation != api.identify(
-            self.method, self.path, self.data
+        packet = self.data
+        validate_packet(packet.listener, packet)
+        if packet.body or packet.command.operation != commands.identify(
+            packet.method, packet.path, packet.command
         ):
             raise HTTPException(400, "Command does not match request")
 
 
-class ConnectRequest(Packet):
-    data: api.ConnectRequest
+class ConnectRequest(RequestBase):
+    data: fnt.ConnectRequest
 
 
-class DisconnectRequest(Packet):
-    data: api.DisconnectRequest
+class DisconnectRequest(RequestBase):
+    data: fnt.DisconnectRequest
 
 
-class KeepAliveRequest(Packet):
-    data: api.KeepAliveRequest
+class KeepAliveRequest(RequestBase):
+    data: fnt.KeepAliveRequest
 
 
-class BindAddressRequest(Packet):
-    data: api.BindAddressRequest
+class BindAddressRequest(RequestBase):
+    data: fnt.BindAddressRequest
 
 
-class LogoutRequest(Packet):
-    data: api.LogoutRequest
+class LogoutRequest(RequestBase):
+    data: fnt.LogoutRequest
 
 
-class LoginRequest(Packet):
-    data: api.LoginRequest
+class LoginRequest(RequestBase):
+    data: fnt.LoginRequest
 
 
-class CreateAccountRequest(Packet):
-    data: api.CreateAccountRequest
+class CreateAccountRequest(RequestBase):
+    data: fnt.CreateAccountRequest
 
 
-class AddFriendRequest(Packet):
-    data: api.AddFriendRequest
+class AddFriendRequest(RequestBase):
+    data: fnt.AddFriendRequest
 
 
-class RemoveFriendRequest(Packet):
-    data: api.RemoveFriendRequest
+class RemoveFriendRequest(RequestBase):
+    data: fnt.RemoveFriendRequest
 
 
-class BlockUserRequest(Packet):
-    data: api.BlockUserRequest
+class BlockUserRequest(RequestBase):
+    data: fnt.BlockUserRequest
 
 
-class UnblockUserRequest(Packet):
-    data: api.UnblockUserRequest
+class UnblockUserRequest(RequestBase):
+    data: fnt.UnblockUserRequest
 
 
-class ListServersRequest(Packet):
-    data: api.ListServersRequest
+class ListServersRequest(RequestBase):
+    data: fnt.ListServersRequest
 
 
-class ListWorldsRequest(Packet):
-    data: api.ListWorldsRequest
+class ListWorldsRequest(RequestBase):
+    data: fnt.ListWorldsRequest
 
 
-class GetPeerAddressRequest(Packet):
-    data: api.GetPeerAddressRequest
+class GetPeerAddressRequest(RequestBase):
+    data: fnt.GetPeerAddressRequest
 
 
-class GetTicketRequest(Packet):
-    data: api.GetTicketRequest
+class GetTicketRequest(RequestBase):
+    data: fnt.GetTicketRequest
 
 
-class UnsupportedRequest(Packet):
-    data: api.UnsupportedRequest
+class UnsupportedRequest(RequestBase):
+    data: fnt.UnsupportedRequest
 
 
-class InvalidRequest(Packet):
-    data: api.InvalidRequest
+class InvalidRequest(RequestBase):
+    data: fnt.InvalidRequest

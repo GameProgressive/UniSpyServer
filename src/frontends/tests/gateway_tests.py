@@ -4,6 +4,7 @@ import os
 import socket
 import unittest
 from unittest.mock import patch
+from uuid import uuid4
 
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
@@ -74,7 +75,11 @@ class GatewayTests(unittest.TestCase):
             ).json()["result"],
         ):
             self.assertEqual(
-                rpc.exchange("PublicAPI", Request(method="GET", path="/healthz")).body,
+                rpc.exchange(
+                    "PublicAPI",
+                    Request(method="GET", path="/healthz", client_port=1024),
+                    uuid4(),
+                ).body,
                 b'{"status":"ok"}',
             )
         with patch.dict(os.environ, UNISPY_GATEWAY_RPC_TOKEN=""):

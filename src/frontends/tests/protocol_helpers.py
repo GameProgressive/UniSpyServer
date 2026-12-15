@@ -1,7 +1,10 @@
 """Exercise a production handler with a caller-owned rollback transaction."""
 
+from uuid import uuid4
+
 from core.contracts.gateway import Request
 from core.contracts.listeners import ENDPOINTS
+from frontends.library.network.envelope import bind_sender
 
 
 def in_session(handler_type, request_type):
@@ -112,7 +115,7 @@ def commands_in_session(listener, handlers):
         return dispatch(
             name,
             Request.model_validate(vars(packet)),
-            send,
+            bind_sender(send, uuid4(), packet.client_ip, packet.client_port or 1024),
             channels=db.info.setdefault("medius", {}),
         )
 

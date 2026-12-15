@@ -1,12 +1,26 @@
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, model_validator
 
 import core.contracts.base as core
+import core.contracts.dwc.http as dwc
+import core.contracts.gateway as gateway
 
 
 class RequestBase(BaseModel):
     model_config = ConfigDict(extra="forbid")
     info: core.ClientInfo
     data: core.RequestBase
+
+    @model_validator(mode="after")
+    def _bind_peer(self):
+        # Socket metadata comes exclusively from ClientInfo.
+        packet = self.data
+        if isinstance(packet, (gateway.Request, dwc.Request)):
+            if {"client_ip", "client_port"} & packet.model_fields_set:
+                raise ValueError("Put peer information in info")
+            packet.client_ip = self.info.client_ip
+            if isinstance(packet, gateway.Request):
+                packet.client_port = self.info.client_port
+        return self
 
 
 class Response(BaseModel):

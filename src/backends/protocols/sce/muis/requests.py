@@ -1,83 +1,82 @@
-from typing import Literal
-
 from fastapi import HTTPException
 
+import backends.library.abstractions.contracts as lib
+import core.contracts.sce.muis_commands as commands
+import core.contracts.sce.muis_requests as fnt
 from backends.library.abstractions.rpc import validate_packet
-from core.contracts.gateway import Request
-from core.contracts.sce import muis_commands as api
 
 
-class Packet(Request):
-    data: api.Command
-    listener: Literal["MUIS", "MUISApi"] = "MUIS"
+class RequestBase(lib.RequestBase):
+    data: fnt.RequestBase
 
     def check(self) -> None:
-        validate_packet(self.listener, self)
-        if self.body or self.data.operation != api.identify(
-            self.method, self.path, self.data
+        packet = self.data
+        validate_packet(packet.listener, packet)
+        if packet.body or packet.command.operation != commands.identify(
+            packet.method, packet.path, packet.command
         ):
             raise HTTPException(400, "Command does not match request")
 
 
-class ConnectRequest(Packet):
-    data: api.ConnectRequest
+class ConnectRequest(RequestBase):
+    data: fnt.ConnectRequest
 
 
-class DisconnectRequest(Packet):
-    data: api.DisconnectRequest
+class DisconnectRequest(RequestBase):
+    data: fnt.DisconnectRequest
 
 
-class KeepAliveRequest(Packet):
-    data: api.KeepAliveRequest
+class KeepAliveRequest(RequestBase):
+    data: fnt.KeepAliveRequest
 
 
-class AuthorizeRequest(Packet):
-    data: api.AuthorizeRequest
+class AuthorizeRequest(RequestBase):
+    data: fnt.AuthorizeRequest
 
 
-class EchoRequest(Packet):
-    data: api.EchoRequest
+class EchoRequest(RequestBase):
+    data: fnt.EchoRequest
 
 
-class GetUniverseInformationRequest(Packet):
-    data: api.GetUniverseInformationRequest
+class GetUniverseInformationRequest(RequestBase):
+    data: fnt.GetUniverseInformationRequest
 
 
-class GetStatsRequest(Packet):
-    data: api.GetStatsRequest
+class GetStatsRequest(RequestBase):
+    data: fnt.GetStatsRequest
 
 
-class UpdateStatsRequest(Packet):
-    data: api.UpdateStatsRequest
+class UpdateStatsRequest(RequestBase):
+    data: fnt.UpdateStatsRequest
 
 
-class GetAccountRequest(Packet):
-    data: api.GetAccountRequest
+class GetAccountRequest(RequestBase):
+    data: fnt.GetAccountRequest
 
 
-class FindAccountRequest(Packet):
-    data: api.FindAccountRequest
+class FindAccountRequest(RequestBase):
+    data: fnt.FindAccountRequest
 
 
-class GetLeaderboardRequest(Packet):
-    data: api.GetLeaderboardRequest
+class GetLeaderboardRequest(RequestBase):
+    data: fnt.GetLeaderboardRequest
 
 
-class GetClanRequest(Packet):
-    data: api.GetClanRequest
+class GetClanRequest(RequestBase):
+    data: fnt.GetClanRequest
 
 
-class GetClanMembersRequest(Packet):
-    data: api.GetClanMembersRequest
+class GetClanMembersRequest(RequestBase):
+    data: fnt.GetClanMembersRequest
 
 
-class AnnouncementsRequest(Packet):
-    data: api.AnnouncementsRequest
+class AnnouncementsRequest(RequestBase):
+    data: fnt.AnnouncementsRequest
 
 
-class UniverseStatusRequest(Packet):
-    data: api.UniverseStatusRequest
+class UniverseStatusRequest(RequestBase):
+    data: fnt.UniverseStatusRequest
 
 
-class UnknownResourceRequest(Packet):
-    data: api.UnknownResourceRequest
+class UnknownResourceRequest(RequestBase):
+    data: fnt.UnknownResourceRequest

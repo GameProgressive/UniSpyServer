@@ -8,7 +8,7 @@ from contextlib import suppress
 from ipaddress import ip_address
 from time import monotonic
 from typing import Protocol
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from pydantic import TypeAdapter
 
@@ -147,6 +147,7 @@ class Peers:
 
 class Datagram(socketserver.BaseRequestHandler):
     name: str
+    server_id: UUID
     peers: Peers
     rate: RateLimit
 
@@ -168,6 +169,7 @@ class Datagram(socketserver.BaseRequestHandler):
                 server_port=port,
                 body=data,
             ),
+            self.server_id,
         )
         if response.status == 200:
             if response.body and len(response.body) <= 65507:
@@ -179,13 +181,14 @@ class Datagram(socketserver.BaseRequestHandler):
 
 class Connection(socketserver.BaseRequestHandler):
     name: str
+    server_id: UUID
     peers: Peers
     rate: RateLimit
     tls: TlsAcceptor | None
 
     def _process(self, method: str, body: bytes = b"") -> bool:
         message = self.template.model_copy(update={"method": method, "body": body})
-        response: Response = rpc.exchange(self.name, message)
+        response: Response = rpc.exchange(self.name, message, self.server_id)
         if response.status >= 400:
             return False
         if response.body and method != "CLOSE":

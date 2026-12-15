@@ -1,83 +1,82 @@
-from typing import Literal
-
 from fastapi import HTTPException
 
+import backends.library.abstractions.contracts as lib
+import core.contracts.ea.fesl_commands as commands
+import core.contracts.ea.fesl_requests as fnt
 from backends.library.abstractions.rpc import validate_packet
-from core.contracts.ea import fesl_commands as api
-from core.contracts.gateway import Request
 
 
-class Packet(Request):
-    data: api.Command
-    listener: Literal["FESL", "FESLServer"] = "FESL"
+class RequestBase(lib.RequestBase):
+    data: fnt.RequestBase
 
     def check(self) -> None:
-        validate_packet(self.listener, self)
-        if self.body or self.data.operation != api.identify(
-            self.method, self.path, self.data
+        packet = self.data
+        validate_packet(packet.listener, packet)
+        if packet.body or packet.command.operation != commands.identify(
+            packet.method, packet.path, packet.command
         ):
             raise HTTPException(400, "Command does not match request")
 
 
-class ConnectRequest(Packet):
-    data: api.ConnectRequest
+class ConnectRequest(RequestBase):
+    data: fnt.ConnectRequest
 
 
-class DisconnectRequest(Packet):
-    data: api.DisconnectRequest
+class DisconnectRequest(RequestBase):
+    data: fnt.DisconnectRequest
 
 
-class KeepAliveRequest(Packet):
-    data: api.KeepAliveRequest
+class KeepAliveRequest(RequestBase):
+    data: fnt.KeepAliveRequest
 
 
-class GetEntitlementsRequest(Packet):
-    data: api.GetEntitlementsRequest
+class GetEntitlementsRequest(RequestBase):
+    data: fnt.GetEntitlementsRequest
 
 
-class GetEntitlementCountRequest(Packet):
-    data: api.GetEntitlementCountRequest
+class GetEntitlementCountRequest(RequestBase):
+    data: fnt.GetEntitlementCountRequest
 
 
-class HelloRequest(Packet):
-    data: api.HelloRequest
+class HelloRequest(RequestBase):
+    data: fnt.HelloRequest
 
 
-class GoodbyeRequest(Packet):
-    data: api.GoodbyeRequest
+class GoodbyeRequest(RequestBase):
+    data: fnt.GoodbyeRequest
 
 
-class GetPingSitesRequest(Packet):
-    data: api.GetPingSitesRequest
+class GetPingSitesRequest(RequestBase):
+    data: fnt.GetPingSitesRequest
 
 
-class GetTelemetryTokenRequest(Packet):
-    data: api.GetTelemetryTokenRequest
+class GetTelemetryTokenRequest(RequestBase):
+    data: fnt.GetTelemetryTokenRequest
 
 
-class LoginRequest(Packet):
-    data: api.LoginRequest
+class LoginRequest(RequestBase):
+    data: fnt.LoginRequest
 
 
-class GameSpyPreAuthRequest(Packet):
-    data: api.GameSpyPreAuthRequest
+class GameSpyPreAuthRequest(RequestBase):
+    data: fnt.GameSpyPreAuthRequest
 
 
-class GetPersonasRequest(Packet):
-    data: api.GetPersonasRequest
+class GetPersonasRequest(RequestBase):
+    data: fnt.GetPersonasRequest
 
 
-class LoginPersonaRequest(Packet):
-    data: api.LoginPersonaRequest
+class LoginPersonaRequest(RequestBase):
+    data: fnt.LoginPersonaRequest
 
 
-class GetAccountRequest(Packet):
-    data: api.GetAccountRequest
+class GetAccountRequest(RequestBase):
+    data: fnt.GetAccountRequest
 
 
-class EntitleGameRequest(Packet):
-    data: api.EntitleGameRequest
+class EntitleGameRequest(RequestBase):
+    data: fnt.EntitleGameRequest
 
 
-class EntitleUserRequest(Packet):
-    data: api.EntitleUserRequest
+class EntitleUserRequest(RequestBase):
+    data: fnt.EntitleUserRequest
