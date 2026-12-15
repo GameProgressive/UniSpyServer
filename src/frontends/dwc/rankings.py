@@ -116,11 +116,7 @@ def exchange(request: Request, path: str, post) -> Response:
         # Private lookup over the authenticated DWC route. Never forward its body.
         lookup = post(path, dict(envelope, prepare=True))
         if lookup.status != 200:
-            return (
-                lookup.model_copy(update={"body": b""})
-                if lookup.status == 502
-                else lookup
-            )
+            return Response(status=lookup.status)
         if len(lookup.body) != 16:
             return Response(status=502)
         codec = Codec(*struct.unpack(">4I", lookup.body))

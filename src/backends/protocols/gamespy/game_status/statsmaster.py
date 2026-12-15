@@ -69,20 +69,14 @@ def _profile_keys(path: str) -> dict[str, str]:
 
 
 def _verified(db: Session, row: GameStatusSnapShot) -> dict[str, str]:
-    raw = row.game_data.get("snapshot")
-    if not isinstance(raw, str) or len(raw) > 1024 * 1024 or "\x00" in raw:
-        raise ValueError("invalid snapshot")
-    parts = raw.removeprefix("\x01").split("\x01")
-    if len(parts) % 2 and not parts[-1]:
-        parts.pop()
-    if not parts or len(parts) % 2 or len(parts) > 8192:
-        raise ValueError("invalid field count")
-    fields: dict[str, str] = {}
-    for index in range(0, len(parts), 2):
-        key = parts[index].lower()
-        if not key or key in fields:
-            raise ValueError("duplicate or missing field")
-        fields[key] = parts[index + 1]
+    if "fields" in row.game_data:
+        fields = row.game_data["fields"]
+        if not isinstance(fields, dict) or not fields or len(fields) > 4096:
+            raise ValueError("invalid snapshot")
+    else:
+        from core.contracts.game_status.snapshot import fields_for
+
+        fields = fields_for(row.game_data.get("snapshot"))
     # Never accept client-supplied resolved profile IDs.
     fields = {k: v for k, v in fields.items() if not k.startswith("id_")}
     challenge = row.game_data.get("challenge")

@@ -1,4 +1,3 @@
-import json
 from typing import final
 
 from core.configs import CONFIG
@@ -95,9 +94,18 @@ class CmdHandlerBase:
             server_id=self._client.server_config.server_id,
             client_port=self._client.connection.remote_port,
         )
+        data = self._request.model_dump(mode="json")
+        # Legacy models require the field. Send only HTTP metadata or a command enum.
+        if "raw_request" in data:
+            from enum import Enum
+
+            if isinstance(data["raw_request"], dict):
+                data["raw_request"]["body"] = ""
+            elif not isinstance(self._request.raw_request, Enum):
+                data["raw_request"] = ""
         self._temp_data = {
             "info": info.model_dump(mode="json"),
-            "data": self._request.model_dump(mode="json"),
+            "data": data,
         }
 
     def _get_url(self) -> str:
@@ -107,12 +115,12 @@ class CmdHandlerBase:
     @final
     def _upload_data(self):
         self._url = self._get_url()
-        self._client.log_network_upload(f"[{self._url}] {json.dumps(self._temp_data)}")
+        self._client.log_network_upload(f"[{self._url}] POST")
         status, result = backend.post_json(self._url, json=self._temp_data)
         if status not in (200, 450, 500):
             raise UniSpyException(f"Unexpected backend status {status}")
         self._http_result = result
-        self._client.log_network_fetch(f"[{self._url}] {self._http_result}")
+        self._client.log_network_fetch(f"[{self._url}] {status}")
         if status == 450:
             self._handle_unispy_error()
         elif status == 500:

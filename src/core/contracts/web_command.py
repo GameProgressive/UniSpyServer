@@ -8,6 +8,8 @@ from core.contracts.gateway import Message
 class WebCommand(Message):
     pairs: list[tuple[str, str]] | None = []
     nodes: list[tuple[int, str, str | None]] = []
+    claim: dict | None = None
+    players: list[bytes | None] = []
     pid: int | None = None
 
     def parameters(self) -> list[tuple[str, str]]:

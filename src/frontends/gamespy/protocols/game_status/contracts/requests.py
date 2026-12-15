@@ -117,7 +117,13 @@ class UpdateGameRequest(shared.UpdateGameRequest, RequestBase):
     def gs_parse(raw_request: str) -> "UpdateGameRequest":
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
+        from core.contracts.game_status.snapshot import fields_for
+
         data_dict["game_data"] = data.request_dict["gamedata"]
+        try:
+            data_dict["fields"] = fields_for(data_dict["game_data"])
+        except ValueError:
+            data_dict["fields"] = None
         data_dict["is_done"] = data.request_dict["done"]
         data_dict["session_key"] = data.request_dict["sesskey"]
         data_dict["connection_id"] = data.request_dict.get("connid")

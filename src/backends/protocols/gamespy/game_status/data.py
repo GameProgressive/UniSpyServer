@@ -64,6 +64,7 @@ def save_snapshot(session: Session, req: NewGameRequest | UpdateGameRequest) -> 
             "done": req.is_done,
             "challenge": row.game_data.get("challenge"),
             "snapshot": req.game_data,
+            "fields": req.fields,
             "disk_log": req.is_local_storage,
         }
         row.update_time = datetime.now(UTC).replace(tzinfo=None)

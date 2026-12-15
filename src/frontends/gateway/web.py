@@ -4,7 +4,15 @@ from xml.etree import ElementTree as ET
 from core.contracts.gateway import Response
 from core.contracts.web_command import WebCommand
 
-SERVICES = {"AccountWeb", "PT", "BFMC", "Crysis2", "Direct2Game", "Brigades"}
+SERVICES = {
+    "PublicAPI",
+    "AccountWeb",
+    "PT",
+    "BFMC",
+    "Crysis2",
+    "Direct2Game",
+    "Brigades",
+}
 RACE_PATH = "/RaceService/NintendoRacingService.asmx"
 
 
@@ -50,6 +58,27 @@ def prepare(name: str, request):
                 body = b""
                 if request.method == "POST":
                     data.nodes = operation(name, request.body)
+                    if name == "MKWRace":
+                        import base64
+
+                        from core.contracts.dwc.mii import validate_mii
+
+                        cleaned = []
+                        for parent, tag, value in data.nodes:
+                            if tag == "playerinfobase64":
+                                try:
+                                    player = base64.b64decode(
+                                        (value or "").strip(), validate=True
+                                    )
+                                    if len(player) != 80 or player[76] > 3:
+                                        raise ValueError
+                                    validate_mii(player[:76])
+                                    data.players.append(player)
+                                except ValueError:
+                                    data.players.append(None)
+                                value = str(len(data.players) - 1)
+                            cleaned.append((parent, tag, value))
+                        data.nodes = cleaned
         elif name == "AccountWeb":
             body = b""
             raw = (
@@ -68,11 +97,24 @@ def prepare(name: str, request):
                     max_num_fields=64,
                 )
         else:
+            if name == "PublicAPI":
+                import json
+
+                body = b""
+                if request.method == "POST" and request.path == "/v1/claims":
+                    try:
+                        obj = json.loads(request.body)
+                        if isinstance(obj, dict):
+                            data.claim = obj
+                    except (ValueError, RecursionError):
+                        pass
             data.pairs = parse_qsl(
                 request.query,
                 keep_blank_values=True,
                 errors="replace" if name == "PokemonGameSync" else "strict",
-                max_num_fields=32 if name in ("BFMC", "PokemonGameSync") else 64,
+                max_num_fields=32
+                if name in ("BFMC", "PokemonGameSync", "PublicAPI")
+                else 64,
             )
             if (
                 name == "PokemonGameSync"

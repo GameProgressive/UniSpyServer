@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from core.contracts.gateway import Request
+from .service.requests import CatalogRequest
 
 
 class Claim(BaseModel):
@@ -73,7 +73,9 @@ def _create(db: Session, claim: Claim):
     return (201 if inserted else 200), {"claim": dict(row)}
 
 
-def handle(db: Session, request: Request, query: dict[str, str], key: str | None):
+def handle(
+    db: Session, request: CatalogRequest, query: dict[str, str], key: str | None
+):
     token = os.getenv("UNISPY_PUBLIC_API_SERVICE_TOKEN", "")
     if len(token) < 32:
         return 503, {"error": "claims_disabled"}
@@ -82,7 +84,7 @@ def handle(db: Session, request: Request, query: dict[str, str], key: str | None
     ):
         return 401, {"error": "unauthorized"}
     if request.method == "POST" and key is None:
-        return _create(db, Claim.model_validate_json(request.body))
+        return _create(db, Claim.model_validate(request.data.claim))
     sub = query.get("sub", "")
     if not 1 <= len(sub) <= 255:
         return 400, {"error": "missing_sub"}

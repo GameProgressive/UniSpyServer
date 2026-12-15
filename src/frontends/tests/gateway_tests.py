@@ -47,10 +47,36 @@ class GatewayTests(unittest.TestCase):
             ).status_code,
             413,
         )
-        response = client.post(path, headers=auth, content=msg)
-        self.assertEqual(
-            Response.model_validate(response.json()["result"]).body, b'{"status":"ok"}'
+        self.assertEqual(client.post(path, headers=auth, content=msg).status_code, 400)
+
+        def post(route, envelope):
+            self.assertEqual(route, path)
+            self.assertFalse(envelope.get("body"))
+            self.assertFalse(envelope.get("query"))
+            self.assertEqual(
+                envelope["data"]["pairs"], [["key", "one"], ["key", "two"]]
+            )
+            response = client.post(route, headers=auth, json=envelope)
+            self.assertEqual(response.status_code, 200)
+            return response.json()["result"]
+
+        duplicate = rpc.adapted(
+            "PublicAPI",
+            Request(method="GET", path="/healthz", query="key=one&key=two"),
+            post,
         )
+        self.assertEqual(duplicate.status, 400)
+        with patch.object(
+            rpc,
+            "_send",
+            side_effect=lambda route, envelope: client.post(
+                route, headers=auth, json=envelope
+            ).json()["result"],
+        ):
+            self.assertEqual(
+                rpc.exchange("PublicAPI", Request(method="GET", path="/healthz")).body,
+                b'{"status":"ok"}',
+            )
         with patch.dict(os.environ, UNISPY_GATEWAY_RPC_TOKEN=""):
             self.assertEqual(
                 client.post(path, headers=auth, content=msg).status_code, 404

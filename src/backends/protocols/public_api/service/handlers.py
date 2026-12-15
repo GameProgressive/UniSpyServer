@@ -4,7 +4,7 @@ import hashlib
 import json
 import re
 from datetime import UTC, datetime
-from urllib.parse import parse_qsl, unquote
+from urllib.parse import unquote
 
 from sqlalchemy.orm import Session
 
@@ -73,12 +73,7 @@ class CatalogHandler(HandlerBase[CatalogRequest]):
         private = path.startswith("/v1/claims")
         now = datetime.now(UTC)
         try:
-            params = parse_qsl(
-                request.query,
-                max_num_fields=32,
-                keep_blank_values=True,
-                errors="strict",
-            )
+            params = request.data.parameters()
             query = dict(params)
             if len(query) != len(params):
                 raise ValueError

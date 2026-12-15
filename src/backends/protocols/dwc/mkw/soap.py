@@ -11,7 +11,6 @@ from sqlalchemy.orm import Session
 
 from core.contracts.dwc.http import Response
 
-from .formats import validate_mii
 from .requests import MKWRaceRequest
 
 RANKINGS = {"GetTopTenRankings", "GetTenAboveRankings", "GetFriendRankings"}
@@ -72,7 +71,9 @@ def _scope(
     return scopes.pop() if len(scopes) == 1 else None
 
 
-def _submit(db: Session, node: ET.Element, game: int, region: int) -> None:
+def _submit(
+    db: Session, node: ET.Element, game: int, region: int, players: list[bytes | None]
+) -> None:
     profile = _number(node, "profileid")
     mode = _number(node, "scoremode", 0)
     entries = node.findall("ScoreDatas/ScoreData") or node.findall(
@@ -84,12 +85,12 @@ def _submit(db: Session, node: ET.Element, game: int, region: int) -> None:
     for entry in entries:
         course = _number(entry, "courseid")
         score = _number(entry, "time")
-        data = base64.b64decode(
-            entry.findtext("playerinfobase64", "").strip(), validate=True
-        )
-        if not score or len(data) != 80 or data[76] > 3:
+        index = int(entry.findtext("playerinfobase64", ""))
+        if not 0 <= index < len(players):
             raise ValueError
-        validate_mii(data[:76])
+        data = players[index]
+        if not score or data is None or len(data) != 80:
+            raise ValueError
         scores.append((course, score, data))
     event = 0
     if mode:
@@ -208,7 +209,9 @@ def _rankings(
         ET.SubElement(row, "userdata").text = base64.b64encode(info).decode()
 
 
-def _run(db: Session, node: ET.Element, result: ET.Element) -> None:
+def _run(
+    db: Session, node: ET.Element, result: ET.Element, players: list[bytes | None]
+) -> None:
     action = node.tag
     if action == "SubmitScores" and (nested := node.find("gameData")) is not None:
         node = nested
@@ -229,7 +232,7 @@ def _run(db: Session, node: ET.Element, result: ET.Element) -> None:
         return
     region = _number(node, "regionid")
     if action == "SubmitScores":
-        _submit(db, node, game, region)
+        _submit(db, node, game, region, players)
         return
     course = _number(node, "courseid")
     if action == "GetContestData":
@@ -285,7 +288,7 @@ def soap(db: Session, request: MKWRaceRequest) -> Response:
     code = result if action == "SubmitGhost" else ET.SubElement(result, "responseCode")
     try:
         with db.begin_nested():
-            _run(db, node, result)
+            _run(db, node, result, request.data.players)
         code.text = "0"
     except ValueError:
         code.text = "7"
