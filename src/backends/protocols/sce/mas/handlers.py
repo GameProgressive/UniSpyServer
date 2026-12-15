@@ -8,7 +8,6 @@ import string
 import time
 from struct import pack, unpack_from
 
-from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backends.library.abstractions.contracts import DataResponse
@@ -97,22 +96,17 @@ def _login(db: Session, ch: Channel, data: bytes) -> bytes:
     username, password = cstr(data[40:72]), cstr(data[72:104])
     if not username or not password:
         return fail(-995)
-    lookup = text(
-        "SELECT accountid, password, account_type FROM sce.mas_accounts WHERE username=:name"
-    )
-    account = storage.query_login(db, lookup, {"name": username}).one_or_none()
+    account = storage.find_account(db, username)
     created = None
     if account is None and (configured := _configured_password(username)):
         _register(db, username, configured, 1)
-        account = storage.query_login_login(
-            db, lookup, {"name": username}
-        ).one_or_none()
+        account = storage.find_account(db, username)
     if account is None and os.getenv(
         "UNISPY_MAS_AUTO_CREATE_ACCOUNTS", "true"
     ).lower() in {"1", "true", "yes", "on"}:
         created = _register(db, username, password, 1)
         # Another MAS worker may have won the race for this name.
-        account = storage.query_login_2(db, lookup, {"name": username}).one_or_none()
+        account = storage.find_account(db, username)
     if account is None:
         return fail(-998)
     if account.accountid != created and not _verify(password, account.password):

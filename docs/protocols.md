@@ -64,15 +64,21 @@ The [CI guide](ci-cd.md) describes the isolated PostgreSQL and Redis runs. Hardw
 
 Deploy frontend and backend from the same revision. The legacy paths
 `/internal/protocols/{name}` and `/internal/dwc/{service}` have been removed.
-Public game ports and game packet formats are unchanged. Use
-`core.contracts.routes.route_for` after selecting the listener. Examples include
-`/DWC/NAS/LoginHandler`, `/EA/FESL/LoginHandler` and
-`/EA/Theater/CreateGameHandler`. These operations share their service's
-transaction and response implementation. The backend rejects a mismatch between
-a recognized command and its selected route.
+Public game ports and game packet formats are unchanged. Drain existing sockets
+before switching revisions. Upgrade the backend and its listeners together.
 
-Services that require connection state to interpret frames, including Medius,
-use a service-specific frame endpoint. Other listeners use packet, HTTP or
-datagram handlers. Unknown commands remain subject to the service's wire-level
-error handling. No RPC path accepts an arbitrary module name. Family-specific
-bearer checks and streaming limits run before JSON parsing.
+FESL, Theater, NP, MUIS, MAS, MLS and DME use command-specific RPCs.
+The frontend resolves wire commands through the allowlists in
+`core.contracts.ea` and `core.contracts.sce`. It posts the decoded command and
+socket metadata to the corresponding typed route. The backend validates the
+operation, listener and transport before executing business logic. Each route
+has its own request, handler, result and response types. Examples include
+`/EA/FESL/LoginHandler`, `/EA/Theater/CreateGameHandler`,
+`/SCE/MLS/JoinChannelHandler` and `/SCE/DME/BindAddressHandler`.
+Connection setup, keepalive and teardown use distinct commands. Crypto-only
+handshake flights complete locally. The old frame endpoint is unavailable.
+
+DWC and the other packet-oriented listeners continue to use
+`core.contracts.routes.route_for`. No RPC path accepts an arbitrary module
+name. Family-specific bearer checks and streaming limits run before JSON
+parsing.

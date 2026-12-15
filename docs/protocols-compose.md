@@ -63,6 +63,13 @@ The profile reserves its full port list even if only a subset of the listeners i
 | matchbot | None | None |
 | urs | 30720 | 31000–31031 |
 
+The `sce` service now reads `UNISPY_MEDIUS_RSA_N`, `UNISPY_MEDIUS_RSA_D` and
+`UNISPY_MAS_PS3_HELLO_FILE`. For PS3, put the template in the SCE mount
+(`UNISPY_PROTOCOLS_SCE_TLS_DIR`) and set the path inside the container, for
+example `/run/unispy/sce/hello.bin`. The backend-only directory is inaccessible
+to this listener. Keep account configuration and database credentials on the
+backend.
+
 For additional NWMaster addresses or custom listener ports, adjust the corresponding mappings. The EA container selects its assigned IPv4 address for the four Mangler sockets. Client-visible hostnames and ports for FESL, Medius and SVO need to match the network clients use to reach the server.
 
 ## Optional relay and presence notifications

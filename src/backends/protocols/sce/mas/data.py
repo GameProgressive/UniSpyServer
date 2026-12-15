@@ -31,13 +31,8 @@ def insert_mas_sessions(db: Session, params):
     )
 
 
-def query_login(db: Session, lookup, params):
-    return db.execute(lookup, params)
-
-
-def query_login_login(db: Session, lookup, params):
-    return db.execute(lookup, params)
-
-
-def query_login_2(db: Session, lookup, params):
-    return db.execute(lookup, params)
+def find_account(db: Session, username: str):
+    lookup = text(
+        "SELECT accountid, password, account_type FROM sce.mas_accounts WHERE username=:name"
+    )
+    return db.execute(lookup, {"name": username}).one_or_none()
