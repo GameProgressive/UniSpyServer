@@ -8,9 +8,9 @@ class SubmissionResult(ResultBase):
 
 
 class SubmissionResponse(ResponseBase):
-    _result: SubmissionResult
-
     def build(self) -> None:
+        if not isinstance(self._result, SubmissionResult):
+            raise TypeError("SubmissionResponse requires a SubmissionResult")
         body = self._result.body
         self.sending_buffer = HttpData(
             path=None,
@@ -23,5 +23,6 @@ class SubmissionResponse(ResponseBase):
 
 
 class SubmissionHandler(CmdHandlerBase):
-    _result: SubmissionResult
-    _response: SubmissionResponse
+    def _get_property_types(self) -> None:
+        self._result_cls = SubmissionResult
+        self._response_cls = SubmissionResponse
