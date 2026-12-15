@@ -17,7 +17,7 @@ from backends.tests.utils import add_headers
 class HandlerTests(unittest.TestCase):
     @unittest.skip("")
     def test_report(self):
-        raw=b"\\xfd\\xfc\x1efj\\xb2\x04\r\x00\x00\x02\\x9a\x00\x00\x00\x00\x00\x00\x00\x01\x00\x00\x00gmtest\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"
+        raw = b"\\xfd\\xfc\x1efj\\xb2\x04\r\x00\x00\x02\\x9a\x00\x00\x00\x00\x00\x00\x00\x01\x00\x00\x00gmtest\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"
         r = fnt.ReportRequest.gs_parse(raw)
         data = r.model_dump(mode="json")
         req_dict = add_headers(data)
@@ -42,7 +42,14 @@ class HandlerTests(unittest.TestCase):
         request = InitRequest(**req_dict)
         handler = InitHandler(request)
         handler.handle()
-        from backends.library.database.pg_orm import get_engine,InitPacketCaches,Session,NatClientIndex
+        from sqlalchemy.orm import Session
+        from backends.library.database.pg_orm import get_engine, InitPacketCaches
+        from core.contracts.natneg.enums import NatClientIndex
+
         with Session(get_engine()) as session:
-            session.query(InitPacketCaches).where(InitPacketCaches.version == 3,InitPacketCaches.cookie == 777,InitPacketCaches.client_index == NatClientIndex.GAME_CLIENT).delete()
+            session.query(InitPacketCaches).where(
+                InitPacketCaches.version == 3,
+                InitPacketCaches.cookie == 777,
+                InitPacketCaches.client_index == NatClientIndex.GAME_CLIENT,
+            ).delete()
             session.commit()

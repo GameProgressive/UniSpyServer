@@ -39,9 +39,9 @@ class ChatNickTests(TestCase):
             db.exec_driver_sql(
                 "CREATE TABLE users(id, email, password, banned, deleted)"
             )
-            db.exec_driver_sql("CREATE TABLE profiles(id, userid, nick)")
+            db.exec_driver_sql("CREATE TABLE profiles(id, user_id, nick)")
             db.exec_driver_sql(
-                "CREATE TABLE subprofiles(profileid, namespaceid, uniquenick)"
+                "CREATE TABLE subprofiles(profile_id, namespace_id, unique_nick)"
             )
             db.exec_driver_sql(
                 "INSERT INTO users VALUES(6, 'probe@example.com', ?, 0, 0)", (HASH,)

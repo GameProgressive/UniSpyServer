@@ -74,12 +74,8 @@ def is_nick_exist(nick_name: str, session: Session) -> bool:
 
 
 def get_secret_key_by_game_name(game_name: str, session: Session) -> str | None:
-    result = session.query(Games).where(Games.game_name == game_name).first()
-    if result is None:
-        return None
-    else:
-        assert isinstance(result.secret_key, str)
-        return result.secret_key
+    result = session.query(Games.secret_key).where(Games.game_name == game_name).first()
+    return result[0] if result else None
 
 
 def create_user_cache(cache: ChatUserCaches, session: Session) -> Session:

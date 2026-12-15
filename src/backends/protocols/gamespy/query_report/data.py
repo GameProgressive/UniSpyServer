@@ -169,7 +169,7 @@ def get_server_info_with_game_name(
 
 def get_secret_key(game_name: str, session: Session) -> str:
     result = session.query(Games.secret_key).where(Games.game_name == game_name).first()
-    if result is None:
+    if result is None or result[0] is None:
         raise SBException(f"{game_name} secret key not found in database")
     return result[0]
 
