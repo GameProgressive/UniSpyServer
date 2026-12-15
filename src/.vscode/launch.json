@@ -40,7 +40,9 @@
             "name": "frontends",
             "type": "debugpy",
             "request": "launch",
-            "program": "frontends/app.py",
+            "program": "${workspaceFolder}/frontends/app.py",
+            "cwd": "${workspaceFolder}",
+            "subProcess": true,
             "console": "integratedTerminal",
             "args": [
                 "--debug"

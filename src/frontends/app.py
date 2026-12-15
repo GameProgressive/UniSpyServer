@@ -1,6 +1,10 @@
+from pathlib import Path
+
 from frontends.gamespy.library.extentions.debug_helper import DebugHelper
 
 if __name__ == "__main__":
+    DebugHelper.watch_if_requested(Path(__file__).resolve().parent)
+
     from frontends.gamespy.library.abstractions.server_launcher import ServicesFactory
     from frontends.gamespy.protocols.chat.applications.server_launcher import (
         Service as chat,
@@ -33,6 +37,4 @@ if __name__ == "__main__":
 
     launchers = [chat(), gs(), gtr(), nn(), pcm(), psp(), qr(), sb1(), sb2(), web()]
 
-    factory = ServicesFactory(launchers)
-    helper = DebugHelper("./frontends", factory)
-    helper.start()
+    ServicesFactory(launchers).start()

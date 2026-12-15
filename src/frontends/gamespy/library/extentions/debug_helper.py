@@ -1,8 +1,10 @@
 import argparse
 import os
-import time
-from collections.abc import Callable
-from multiprocessing import Process
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+from threading import Event
 from typing import TYPE_CHECKING
 
 from watchdog.events import FileSystemEventHandler
@@ -13,78 +15,77 @@ if TYPE_CHECKING:
 
 
 class FileChangeHandler(FileSystemEventHandler):
-    process: Process | None
-    monitor_path: str
-    launch_func: Callable
-
-    def __init__(self, folder_path: str, launch_func: Callable):
-        assert isinstance(folder_path, str)
+    def __init__(self, changed: Event):
         super().__init__()
-        self.process = None
-        self.monitor_path = os.path.abspath(folder_path)
-        self.launch_func = launch_func
-        self.__start_process()
+        self.changed = changed
 
-    def __start_process(self):
-        if self.process is not None:
-            self.process.terminate()
-        self.process = Process(target=self.launch_func)
-        self.process.start()
+    def on_any_event(self, event):
+        if event.is_directory or event.event_type not in {
+            "created", "modified", "moved", "deleted"
+        }:
+            return
+        if any(os.fsdecode(path).endswith(".py") for path in (
+            event.src_path, getattr(event, "dest_path", "")
+        ) if path):
+            self.changed.set()
 
-    def on_modified(self, event):
-        assert isinstance(event.src_path, str)
-        abs_event_path = os.path.abspath(event.src_path)
-        if abs_event_path.endswith(".py"):
-            common_path = os.path.commonpath([abs_event_path, self.monitor_path])
-            if common_path == self.monitor_path:
-                print(f"File {event.src_path} has been modified. Restarting process...")
-                self.__start_process()
+
+def _stop(process: subprocess.Popen) -> None:
+    if process.poll() is None:
+        process.terminate()
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
 
 
 class DebugHelper:
-    _observer: object
-    _folder_path: str
-    _factory: "ServicesFactory"
-
     def __init__(self, folder_path: str, factory: "ServicesFactory") -> None:
         self._folder_path = folder_path
         self._factory = factory
 
-    def start(self):
-        # Initialize the ArgumentParser
-        parser = argparse.ArgumentParser(
-            description="Example script to demonstrate argparse with debug mode."
-        )
-
-        # Add a debug argument
-        parser.add_argument(
-            "--debug", action="store_true", help="Enable debugging mode."
-        )
-
-        # Parse the arguments
-        args = parser.parse_args()
-
-        # Check if debug mode is enabled
-        if args.debug:
-            print(
-                "\033[93mUniSpy is starting with watchdog, any changes in code will restart the server\033[0m"
-            )
-            self.__start_with_watch()
-        else:
-            self.__start_normal()
-
-    def __start_with_watch(self):
-        event_handler = FileChangeHandler(self._folder_path, self.__start_normal)
-        self._observer = Observer()
-        self._observer.schedule(event_handler, self._folder_path, recursive=True)
-        try:
-            self._observer.start()
-            while True:
-                time.sleep(1)
-        except Exception as e:
-            print(str(e))
-        finally:
-            self._observer.stop()
-
-    def __start_normal(self):
+    def start(self) -> None:
+        # Standalone protocol launchers also use this entry point.
+        self.watch_if_requested(self._folder_path)
         self._factory.start()
+
+    @staticmethod
+    def watch_if_requested(folder_path: str | Path) -> None:
+        parser = argparse.ArgumentParser(allow_abbrev=False)
+        parser.add_argument("--debug", action="store_true", help="Reload on Python changes")
+        if not parser.parse_args().debug:
+            return
+
+        root = Path(folder_path).resolve()
+        changed = Event()
+        observer = Observer()
+        observer.schedule(FileChangeHandler(changed), str(root), recursive=True)
+        observer.start()
+        print(f"Watching {root} for Python changes", flush=True)
+        try:
+            # A separate cache avoids stale bytecode on same-size, same-second edits.
+            with TemporaryDirectory() as cache:
+                spec = getattr(sys.modules["__main__"], "__spec__", None)
+                entry = ["-m", spec.name] if spec else [sys.argv[0]]
+                # Omit --debug so only the parent watches the source tree.
+                command = [sys.executable, "-B", "-X", f"pycache_prefix={cache}", "-u", *entry]
+                while True:
+                    process = subprocess.Popen(command)
+                    try:
+                        while not changed.wait(0.25):
+                            if process.poll() is not None:
+                                print(f"Frontend exited ({process.returncode}). Waiting for edits.", flush=True)
+                                changed.wait()
+                        while changed.is_set():
+                            changed.clear()
+                            changed.wait(0.3)
+                        print("Python files changed. Restarting frontend...", flush=True)
+                    finally:
+                        _stop(process)
+        except KeyboardInterrupt:
+            pass
+        finally:
+            observer.stop()
+            observer.join()
+        raise SystemExit(0)
