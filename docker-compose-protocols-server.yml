@@ -1,0 +1,270 @@
+# Combine with docker-compose-unispy-server.yml. All new services are opt-in.
+x-protocol-listener: &listener
+  image: unispy-python
+  restart: unless-stopped
+  stop_grace_period: 40s
+  networks: [unispy]
+  depends_on:
+    backends:
+      condition: service_healthy
+
+x-listener-environment: &listener-env
+  PYTHONPATH: /unispy-server/src
+  UNISPY_CONFIG: /unispy-server/common/config.json
+  UNISPY_GATEWAY_RPC_TOKEN:
+  UNISPY_GATEWAY_BIND_IP: "0.0.0.0"
+
+services:
+  backends:
+    volumes:
+      - ${UNISPY_PROTOCOLS_BACKEND_DIR:-/etc/unispy/protocols/backend}:/run/unispy/backend:ro
+    environment:
+      - UNISPY_GATEWAY_RPC_TOKEN
+      - UNISPY_AUTH_PUBLIC_KEY
+      - UNISPY_URS_API_URL
+      - UNISPY_URS_API_TOKEN
+      - UNISPY_URS_ALLOW_PRIVATE_HTTP
+      - UNISPY_FESL_DOMAIN
+      - UNISPY_FESL_CLIENT_SUBDOMAIN
+      - UNISPY_FESL_SERVER_SUBDOMAIN
+      - UNISPY_FESL_THEATER_HOST
+      - UNISPY_FESL_THEATER_CLIENT_PORT
+      - UNISPY_FESL_THEATER_SERVER_PORT
+      - UNISPY_FESL_MESSENGER_HOST
+      - UNISPY_FESL_MESSENGER_PORT
+      - UNISPY_FESL_LOGIN_CRYPTO_PRIVATE_KEY_FILE
+      - UNISPY_FESL_REMOTE_AUTH_ISSUER
+      - UNISPY_FESL_GAMESPY_PARTNERID
+      - UNISPY_FESL_GAMESPY_NAMESPACEID
+      - UNISPY_FESL_REMOTE_AUTH_TOKEN_TTL_SECS
+      - UNISPY_FESL_ACTIVITY_TIMEOUT_SECS
+      - UNISPY_THEATER_ACTIVITY_TIMEOUT_SECS
+      - UNISPY_CNC_ONLINE_LADDER_GAME
+      - UNISPY_CRYSIS2_MAX_UPLOAD_BYTES
+      - UNISPY_CRYSIS2_DATAPATCH_CVARS
+      - UNISPY_CRYSIS2_DATAPATCH_KEY_HEX
+      - UNISPY_CRYSIS2_DATAPATCH_SALT_HEX
+      - UNISPY_CRYSIS2_ANTICHEAT_KEY_HEX
+      - UNISPY_CRYSIS2_ANTICHEAT_SALT_HEX
+      - UNISPY_BLAZE_REDIRECTOR_MAX_FRAME_BYTES
+      - UNISPY_BLAZE_REDIRECTOR_SERVER_INSTANCE_HOST
+      - UNISPY_BLAZE_REDIRECTOR_SERVER_INSTANCE_PORT
+      - UNISPY_BLAZE_REDIRECTOR_SERVER_INSTANCE_SECURE
+      - UNISPY_MEDIUS_RSA_N
+      - UNISPY_MEDIUS_RSA_D
+      - UNISPY_MUIS_HTTP_TOKEN
+      - UNISPY_MUIS_MUM_ADDRESS
+      - UNISPY_MUIS_MUM_PORT
+      - UNISPY_MUIS_MAX_USERS
+      - UNISPY_MUIS_SVO_URL
+      - UNISPY_MAS_USERS_FILE
+      - UNISPY_MAS_USERS
+      - UNISPY_MAS_SERVER_VERSION
+      - UNISPY_MAS_SESSION_TTL_SECS
+      - UNISPY_MAS_AUTO_CREATE_ACCOUNTS
+      - UNISPY_MAS_MLS_ADDRESS
+      - UNISPY_MAS_MLS_PORT
+      - UNISPY_MAS_NAT_ADDRESS
+      - UNISPY_MAS_NAT_PORT
+      - UNISPY_MAS_PS3_HELLO_FILE
+      - UNISPY_MLS_CHANNELS
+      - UNISPY_MLS_ADDRESS
+      - UNISPY_MLS_PORT
+      - UNISPY_MLS_DME_ADDRESS
+      - UNISPY_MLS_DME_PORT
+      - UNISPY_MLS_NAT_ADDRESS
+      - UNISPY_MLS_NAT_PORT
+      - UNISPY_DME_ADDRESS
+      - UNISPY_DME_PORT
+      - UNISPY_DME_NAT_ADDRESS
+      - UNISPY_DME_NAT_PORT
+      - UNISPY_DME_UDP_ADDRESS
+      - UNISPY_DME_UDP_PORT
+      - UNISPY_MLS_LOCATION_NAME
+      - UNISPY_MLS_SERVER_VERSION
+      - UNISPY_MLS_POLICY_FILE
+      - UNISPY_DME_SERVER_VERSION
+      - UNISPY_NP_SEED_SERVERS
+      - UNISPY_SVO_DOMAIN
+      - UNISPY_SVO_MOTD
+      - UNISPY_SCE_DNAS_ADMIN_TOKEN
+      - UNISPY_SCE_DNAS_MASTER_SEED_FILE
+      - UNISPY_SCE_DNAS_MATERIAL_FILE
+      - UNISPY_SCE_DNAS_SIG_TOKEN_PREFIX
+      - UNISPY_ACCOUNT_WEB_MAX_REQUESTS_PER_SEC_PER_IP
+      - UNISPY_ACCOUNT_WEB_REMINDER_COOLDOWN_SECS
+      - UNISPY_BFMC_NAMESPACE_ID
+      - UNISPY_BFMC_GAMENAME
+      - UNISPY_BFMC_NOTIFICATIONS
+      - UNISPY_BRIGADES_INTERNAL_TOKEN
+      - UNISPY_ARCADE_ROOM_KEY
+      - UNISPY_ARCADE_RA3_RATINGS
+      - UNISPY_PUBLIC_API_SERVICE_TOKEN
+      - UNISPY_NWMASTER_ACCOUNTS
+      - UNISPY_NWMASTER_CREATION_KEY_FILE
+      - UNISPY_NWMASTER_GAME_VERSION
+      - UNISPY_NWMASTER_MOTD
+      - UNISPY_NWMASTER_MAX_AVAILABILITIES
+      - UNISPY_NWMASTER_AVAILABILITY_TTL_SECS
+      - UNISPY_NWMASTER_MAX_SERVERS
+      - UNISPY_NWMASTER_SERVER_TTL_SECS
+      - UNISPY_NWMASTER_MAX_PRESENCE
+      - UNISPY_NWMASTER_UNREGISTERED_PRESENCE_TTL_SECS
+
+  # The login service signs SDK certificates. Backends need only the public key.
+  web:
+    environment:
+      - UNISPY_AUTH_KEY
+    volumes:
+      - ${UNISPY_PROTOCOLS_WEB_DIR:-/etc/unispy/protocols/web}:/run/unispy/web:ro
+
+  pcm:
+    environment:
+      - UNISPY_GATEWAY_RPC_TOKEN
+      - UNISPY_BFMC_NOTIFICATIONS
+
+  ea:
+    <<: *listener
+    profiles: [ea]
+    environment:
+      <<: *listener-env
+      UNISPY_EA_SERVICES: ${UNISPY_EA_SERVICES:-Theater,CNCOnline,CNCLadder,CNCMangler,Crysis2}
+      UNISPY_FESL_TLS: ${UNISPY_FESL_TLS:-on}
+      UNISPY_FESL_TLS_CERT_FILE: /run/unispy/ea/fesl.crt
+      UNISPY_FESL_TLS_KEY_FILE: /run/unispy/ea/fesl.key
+      UNISPY_FESL_ALLOW_LEGACY:
+      UNISPY_BLAZE_REDIRECTOR_TLS_CERT_FILE: /run/unispy/ea/blaze.crt
+      UNISPY_BLAZE_REDIRECTOR_TLS_KEY_FILE: /run/unispy/ea/blaze.key
+      UNISPY_BLAZE_REDIRECTOR_ALLOW_LEGACY:
+      UNISPY_BLAZE_REDIRECTOR_MAX_FRAME_BYTES:
+      UNISPY_CNC_MANGLER_BIND:
+    volumes:
+      - ./src:/unispy-server/src:ro
+      - ./common/config.json:/unispy-server/common/config.json:ro
+      - ${UNISPY_PROTOCOLS_EA_TLS_DIR:-/etc/unispy/protocols/ea}:/run/unispy/ea:ro
+    ports:
+      - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:18270:18270"
+      - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:18051:18051"
+      - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:18275:18275"
+      - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:18275:18275/udp"
+      - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:18056:18056"
+      - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:18056:18056/udp"
+      - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:8100:8100"
+      - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:4325:4325"
+      - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:4321-4324:4321-4324/udp"
+      - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:8099:8099"
+      - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:42127:42127"
+    # Mangler's four UDP sockets require an assigned IPv4 address.
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        if [ -z "$${UNISPY_CNC_MANGLER_BIND:-}" ]; then
+          ip=$$(python -c 'import socket; print(socket.gethostbyname(socket.gethostname()))')
+          export UNISPY_CNC_MANGLER_BIND="$$ip:4321"
+        fi
+        exec python -u -m frontends.ea.server_launcher
+
+  sce:
+    <<: *listener
+    profiles: [sce]
+    environment:
+      <<: *listener-env
+      UNISPY_SCE_SERVICES: ${UNISPY_SCE_SERVICES:-MUIS,MAS,MLS,DME,SVO,DNAS}
+      UNISPY_MUIS_HTTP_BIND: "0.0.0.0:8171"
+      UNISPY_SCE_DNAS_BIND: "0.0.0.0:18111"
+      UNISPY_NP_TLS_CERT: /run/unispy/sce/np.crt
+      UNISPY_NP_TLS_KEY: /run/unispy/sce/np.key
+    volumes:
+      - ./src:/unispy-server/src:ro
+      - ./common/config.json:/unispy-server/common/config.json:ro
+      - ${UNISPY_PROTOCOLS_SCE_TLS_DIR:-/etc/unispy/protocols/sce}:/run/unispy/sce:ro
+    ports:
+      - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:10071:10071"
+      - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:10075:10075"
+      - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:10078:10078"
+      - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:10079:10079"
+      - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:10079:10079/udp"
+      - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:10070:10070/udp"
+      - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:31313:31313"
+      - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:3657:3657/udp"
+      - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:10058:10058"
+      - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:10060:10060"
+      - "127.0.0.1:8171:8171"
+      - "127.0.0.1:18111:18111"
+    command: python -u -m frontends.sce.server_launcher
+
+  publishers:
+    <<: *listener
+    profiles: [publishers]
+    environment:
+      <<: *listener-env
+      UNISPY_PUBLISHERS_SERVICES: ${UNISPY_PUBLISHERS_SERVICES:-all}
+      UNISPY_PUBLIC_API_BIND: "0.0.0.0:8114"
+      UNISPY_NWMASTER_BIND_EXTRA:
+    volumes:
+      - ./src:/unispy-server/src:ro
+      - ./common/config.json:/unispy-server/common/config.json:ro
+    ports:
+      - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:8085:8085"
+      - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:8110:8110"
+      - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:8084:8084"
+      - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:8101:8101"
+      - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:8102:8102"
+      - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:8083:8083"
+      - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:5121:5121/udp"
+      - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:8112:8112"
+      - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:8113:8113"
+      - "127.0.0.1:8114:8114"
+    command: python -u -m frontends.publishers.server_launcher
+
+  matchbot:
+    <<: *listener
+    profiles: [matchbot]
+    environment:
+      PYTHONPATH: /unispy-server/src
+      UNISPY_CONFIG: /unispy-server/common/config.json
+      UNISPY_CNC_MATCHBOT_GAME:
+      UNISPY_CNC_MATCHBOT_NICK:
+      UNISPY_CNC_MATCHBOT_PROFILEID:
+      UNISPY_CNC_MATCHBOT_GROUPID:
+      UNISPY_CNC_MATCHBOT_SECRET_KEY:
+      UNISPY_CNC_MATCHBOT_CDKEY:
+      UNISPY_CNC_MATCHBOT_PEERCHAT: ${UNISPY_CNC_MATCHBOT_PEERCHAT:-chat:6667}
+    volumes:
+      - ./src:/unispy-server/src:ro
+      - ./common/config.json:/unispy-server/common/config.json:ro
+    depends_on:
+      chat:
+        condition: service_started
+    command: python -u -m frontends.ea.matchbot
+
+  urs:
+    <<: *listener
+    profiles: [urs]
+    environment:
+      PYTHONPATH: /unispy-server/src
+      UNISPY_CONFIG: /unispy-server/common/config.json
+      UNISPY_URS_API_BIND: "0.0.0.0:30720"
+      UNISPY_URS_API_URL:
+      UNISPY_URS_API_TOKEN:
+      UNISPY_URS_ADVERTISE_IP:
+      UNISPY_URS_NODE_ID:
+      UNISPY_URS_REGION:
+      UNISPY_URS_PORT_START: "${UNISPY_URS_PORT_START:-31000}"
+      UNISPY_URS_PORT_END: "${UNISPY_URS_PORT_END:-31031}"
+      UNISPY_URS_MAX_SESSIONS:
+      UNISPY_URS_MAX_PARTICIPANTS:
+      UNISPY_URS_MAX_PACKET_SIZE:
+      UNISPY_URS_SESSION_TTL_SECS:
+      UNISPY_URS_PACKETS_PER_SEC:
+      UNISPY_URS_BYTES_PER_SEC:
+      UNISPY_URS_SESSION_PACKETS_PER_SEC:
+      UNISPY_URS_SESSION_BYTES_PER_SEC:
+    volumes:
+      - ./src:/unispy-server/src:ro
+      - ./common/config.json:/unispy-server/common/config.json:ro
+    ports:
+      - "127.0.0.1:30720:30720"
+      - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:${UNISPY_URS_PORT_START:-31000}-${UNISPY_URS_PORT_END:-31031}:${UNISPY_URS_PORT_START:-31000}-${UNISPY_URS_PORT_END:-31031}/udp"
+    command: python -u -m frontends.gamespy.protocols.urs.server_launcher

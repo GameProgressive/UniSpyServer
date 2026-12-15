@@ -102,7 +102,7 @@ class SDKFixTests(unittest.TestCase):
                 signature=signature,
                 peerkeyprivate=response._peer_private,
                 peerkeymodulus=response._peer_modulus,
-                serverdata=auth.SERVER_DATA,
+                serverdata=response._server_data,
             ),
         )
         key.public_key().verify(

@@ -1,8 +1,8 @@
 from uuid import UUID
 
-from pydantic import BaseModel, TypeAdapter
+from pydantic import BaseModel, Field, TypeAdapter
 
-from core.contracts.chat.results import KickResult
+from core.contracts.chat.results import KickResult, PrivateResult
 from core.contracts.websocket import WebsocketMessage as WsMessage
 
 
@@ -22,4 +22,12 @@ class KickNotification(WsMessage):
     recipient_servers: list[UUID]
 
 
-chat_event = TypeAdapter(WebsocketMessage | KickNotification)
+class PrivateNotification(WsMessage):
+    """A private message is addressed to one registered TCP connection."""
+
+    message: PrivateResult = Field(repr=False)
+    recipient_server: UUID
+    recipient_endpoint: str = Field(repr=False)
+
+
+chat_event = TypeAdapter(PrivateNotification | KickNotification | WebsocketMessage)

@@ -8,6 +8,7 @@ from frontends.gamespy.protocols.chat.abstractions.handler import (
 )
 from frontends.gamespy.protocols.chat.aggregates.enums import (
     CommandName,
+    MessageType,
     ModeRequestType,
 )
 from frontends.gamespy.protocols.chat.aggregates.exceptions import (
@@ -253,9 +254,9 @@ class QuitHandler(CmdHandlerBase):
         assert isinstance(request, QuitRequest)
         super().__init__(client, request)
 
-    def _response_send(self) -> None:
-        for channel_name in self._client.info.joined_channels:
-            self._client.leave_channel(channel_name)
+    def _data_operate(self) -> None:
+        # PART requires a registered sender. QUIT deletes their cache entry.
+        for channel_name in tuple(self._client.info.joined_channels):
             req = PartRequest(
                 command_name=CommandName.PART,
                 raw_request="",
@@ -265,6 +266,8 @@ class QuitHandler(CmdHandlerBase):
             )
             handler = PartHandler(self._client, req)
             handler.handle()
+            self._client.leave_channel(channel_name)
+        super()._data_operate()
 
 
 class SetKeyHandler(PostLoginHandlerBase):
@@ -510,3 +513,8 @@ class PrivateHandler(ChannelMessageHandlerBase):
     def __init__(self, client: Client, request: PrivateRequest):
         assert isinstance(request, PrivateRequest)
         super().__init__(client, request)
+
+    def _response_send(self) -> None:
+        # User messages are delivered directly by the backend after commit.
+        if self._request.type != MessageType.USER_MESSAGE:
+            super()._response_send()

@@ -45,12 +45,19 @@ class _ThreadingUDPServer(WorkerMixin, socketserver.ThreadingUDPServer):
         super().__init__(server_address, RequestHandlerClass)
 
 
+class FullDatagramServer(_ThreadingUDPServer):
+    """Receive a full IPv4 UDP payload before protocol-specific size checks."""
+
+    max_packet_size = 65535
+
+
 class UdpService(NetworkServiceBase):
+    server_cls: type[_ThreadingUDPServer] = _ThreadingUDPServer
     handler_cls: type[socketserver.BaseRequestHandler] = UdpHandler
 
     def __init__(self, param: ServerParams) -> None:
         super().__init__(param)
-        self._server = _ThreadingUDPServer(param, self.handler_cls)
+        self._server = self.server_cls(param, self.handler_cls)
 
     def __exit__(self, *args):
         self._server.__exit__(*args)

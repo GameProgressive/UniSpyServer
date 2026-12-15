@@ -9,6 +9,7 @@ from core.contracts.websocket import WebsocketMessage as WebsocketMessage
 
 
 class WebSocketListener(BrockerBase):
+    additional_headers: dict[str, str] | None = None
     _subscriber: Connection | None = None
     _publisher: Connection | None = None
 
@@ -33,7 +34,12 @@ class WebSocketListener(BrockerBase):
         delay = 1
         while not self._stop.is_set():
             try:
-                with connect(self.url, open_timeout=3, close_timeout=2) as ws:
+                with connect(
+                    self.url,
+                    open_timeout=3,
+                    close_timeout=2,
+                    additional_headers=self.additional_headers,
+                ) as ws:
                     self._publisher = self._subscriber = ws
                     delay = 1
                     while not self._stop.is_set():

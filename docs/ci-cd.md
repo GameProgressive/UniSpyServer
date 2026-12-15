@@ -37,8 +37,17 @@ It verifies service registration, a TLS request to WebServices, and graceful
 unregistration. Unit tests generate their own legacy test credentials.
 
 The direct job also starts all twelve [DWC listeners](dwc/README.md) on
-loopback, giving 24 total registrations. The Python client in
+loopback alongside the other protocol listeners. The Python client in
 scripts/ci/dwc_live.py checks the NAS-to-GameSpy handshake, date-based
 downloads, HTTP caching, Wii mail, RaceService SOAP, ranking and Pokémon
 challenges, validation, terminal framing and shutdown. The test generates
 temporary service credentials. No retail title key or console is required.
+
+The direct job adds 33 [optional protocol listeners](protocols.md) plus
+the URS control API. It checks all 58 registrations and verifies that
+shutdown releases them. `scripts/ci/protocols_live.py` opens real TCP,
+UDP, TLS and HTTP connections, including two Theater peers, split and
+coalesced frames, four Mangler ports, chunked telemetry, Medius hello,
+NP and SVO, legacy publisher routes and website events. Unit tests cover
+private control admission, catalogues, disposable signing keys, session
+ownership and relay data transfer.

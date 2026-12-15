@@ -3,3 +3,6 @@
 \ir UniSpy_pg.sql
 \ir migrations/protocol_schemas.sql
 \ir migrations/dwc.sql
+\ir migrations/ea.sql
+\ir migrations/sce.sql
+\ir migrations/publishers.sql

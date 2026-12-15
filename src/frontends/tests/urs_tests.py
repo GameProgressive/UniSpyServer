@@ -1,0 +1,152 @@
+import os
+import socket
+import unittest
+from contextlib import closing
+from unittest.mock import patch
+
+import httpx
+
+from backends.protocols.gamespy.urs import allocate
+from core.contracts.urs import CreateRelay, address
+from frontends.gamespy.protocols.urs.server_launcher import Service
+
+
+class RelayTests(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(
+            patch.dict(
+                os.environ,
+                UNISPY_URS_API_BIND="127.0.0.1:0",
+                UNISPY_URS_API_TOKEN="a" * 32,
+                UNISPY_URS_BIND_IP="127.0.0.1",
+                UNISPY_URS_MAX_SESSIONS="1",
+                UNISPY_URS_MAX_PACKET_SIZE="20",
+            )
+        )
+        service = Service()
+        self.addCleanup(service.stop)
+        service.start()
+        base = f"http://127.0.0.1:{service.config.listening_port}"
+        os.environ["UNISPY_URS_API_URL"] = base
+        self.http = self.enterContext(
+            httpx.Client(
+                base_url=base,
+                headers={"Authorization": "Bearer " + "a" * 32},
+                trust_env=False,
+            )
+        )
+        self.a, self.b, self.c = [
+            self.enterContext(closing(socket.socket(socket.AF_INET, socket.SOCK_DGRAM)))
+            for _ in range(3)
+        ]
+        for sock in self.a, self.b, self.c:
+            sock.settimeout(0.2)
+            sock.bind(("127.0.0.1", 0))
+        self.members = [
+            f"127.0.0.1:{sock.getsockname()[1]}" for sock in (self.a, self.b)
+        ]
+
+    def test_control_and_packets(self):
+        self.assertEqual(
+            self.http.get("/v1/node", headers={"authorization": "invalid"}).status_code,
+            401,
+        )
+        self.assertEqual(
+            self.http.post(
+                "/v1/sessions", json={"kind": "natneg", "participants": ["224.1.2.3:4"]}
+            ).status_code,
+            400,
+        )
+        req = CreateRelay(
+            kind="peerchat", label="test", reuse_label=True, max_participants=2
+        )
+        result = allocate(req)
+        assert result
+        data = self.http.post("/v1/sessions", json=req.model_dump()).json()
+        self.assertEqual(result[0], data["relay_key"])
+        self.assertEqual(
+            self.http.get("/v1/cluster/nodes").json()[0]["active_sessions"], 1
+        )
+        self.assertEqual(
+            self.http.post("/v1/sessions", json={"kind": "peerchat"}).status_code, 503
+        )
+        uri = "/v1/sessions/" + data["session_id"]
+        for member in self.members:
+            self.assertEqual(
+                self.http.post(
+                    uri + "/participants", json={"participant": member}
+                ).status_code,
+                200,
+            )
+        self.assertEqual(
+            self.http.post(
+                uri + "/participants", json={"participant": "127.0.0.1:555"}
+            ).status_code,
+            400,
+        )
+        self.assertEqual(self.http.get(uri).json()["participant_count"], 2)
+        dest = address(data["relay_addr"])
+        self.c.sendto(b"outsider", dest)
+        self.a.sendto(b"*" * 21, dest)
+        self.a.sendto(b"hello", dest)
+        self.assertEqual(self.b.recvfrom(64), (b"hello", dest))
+        self.assertEqual(self.http.delete(uri).status_code, 204)
+        self.assertEqual(self.http.get(uri).status_code, 404)
+
+    def test_nat_admission_remap_conflict_and_timeout(self):
+        request = CreateRelay(
+            kind="natneg",
+            label="natneg:deadbeef",
+            participants=self.members,
+            reuse_label=True,
+            ttl_secs=1,
+        )
+        data = self.http.post("/v1/sessions", json=request.model_dump()).json()
+        uri = "/v1/sessions/" + data["session_id"]
+        dest = address(data["relay_addr"])
+        self.assertIsNone(
+            allocate(request.model_copy(update={"participants": self.members[:1]}))
+        )
+        ping = bytes.fromhex("fdfc1e666ab20307deadbeef") + bytes(8)
+        self.a.sendto(ping, dest)
+        with self.assertRaises(TimeoutError):
+            self.b.recv(64)
+        self.b.sendto(ping[:8] + bytes(12), dest)
+        with self.assertRaises(TimeoutError):
+            self.a.recv(64)
+        self.c.sendto(ping, dest)
+        self.assertEqual(self.a.recv(64), ping)
+        self.a.sendto(b"reply", dest)
+        self.assertEqual(self.c.recv(64), b"reply")
+        with patch(
+            "frontends.gamespy.protocols.urs.node.monotonic", return_value=float("inf")
+        ):
+            self.assertEqual(self.http.get(uri).status_code, 404)
+
+    def test_control_url_policy(self):
+        request = CreateRelay(kind="peerchat", label="test")
+        with (
+            patch.dict(
+                os.environ,
+                UNISPY_URS_ALLOW_PRIVATE_HTTP="1",
+                UNISPY_URS_API_URL="http://192.0.2.1:30720",
+            ),
+            patch("httpx.stream") as post,
+        ):
+            self.assertIsNone(allocate(request))
+            post.assert_not_called()
+        with (
+            patch.dict(
+                os.environ,
+                UNISPY_URS_ALLOW_PRIVATE_HTTP="1",
+                UNISPY_URS_API_URL="http://urs:30720",
+            ),
+            patch("socket.gethostbyname", return_value="172.18.1.3"),
+            patch(
+                "httpx.stream", side_effect=httpx.ConnectError("unavailable")
+            ) as post,
+        ):
+            self.assertIsNone(allocate(request))
+            self.assertEqual(
+                post.call_args.args[1], "http://172.18.1.3:30720/v1/sessions"
+            )

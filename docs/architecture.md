@@ -63,3 +63,16 @@ Shared Pydantic models preserve binary requests and responses across the
 authenticated internal RPC. The backend dispatches to DWC handlers, each
 with a single SQLAlchemy transaction. GameStats2 routes Pokémon requests
 locally. NAS issues scoped grants through the partner authentication service.
+
+## Additional protocol listeners
+
+The [protocol gateway](protocols.md) accepts only the named listeners in
+`core.contracts.listeners`. Socket framing, TLS, peer addresses and bounded
+reads live in the frontend. The frontend assigns opaque connection IDs and
+sends a binary-safe shared model to an authenticated internal endpoint.
+The backend handles a complete protocol message in a database transaction.
+It returns a typed response with optional deliveries. TCP destinations
+must be live handles in the same frontend group. UDP replies use sockets
+already bound for that protocol. Run cooperating listeners together.
+The separate [URS](publishers/urs.md) reactor forwards admitted datagrams
+locally after a trusted allocation.

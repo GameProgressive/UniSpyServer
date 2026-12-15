@@ -75,6 +75,7 @@ from backends.protocols.gamespy.chat.response import (
 from core.contracts.chat.enums import (
     GetKeyRequestType,
     LoginRequestType,
+    MessageType,
     ModeRequestType,
     TopicRequestType,
     WhoRequestType,
@@ -90,7 +91,12 @@ from core.contracts.chat.exceptions import (
     NoUniqueNickException,
     UserNotInChannelException,
 )
-from core.contracts.chat.messages import KickNotification, WebsocketMessage, chat_event
+from core.contracts.chat.messages import (
+    KickNotification,
+    PrivateNotification,
+    WebsocketMessage,
+    chat_event,
+)
 from core.contracts.chat.results import (
     AtmResult,
     CryptResult,
@@ -301,7 +307,11 @@ class GetUdpRelayHandler(HandlerBase):
     response: RelayResponse
 
     def _data_operate(self) -> None:
+        import os
         from secrets import randbelow
+
+        from core.contracts.urs import CreateRelay
+        from ..urs import allocate
 
         from backends.library.database.pg_orm import RelayServerCaches
 
@@ -322,6 +332,15 @@ class GetUdpRelayHandler(HandlerBase):
             raise NoSuchChannelException("Channel membership required", channel)
         result = RelayResult(channel=channel, nick=self._user.nick_name)
         self._result = result
+        if os.getenv("UNISPY_URS_API_URL"):
+            allocation = allocate(
+                CreateRelay(
+                    kind="peerchat", label=f"peerchat:{channel}", reuse_label=True
+                )
+            )
+            if allocation:
+                result.allocation = " ".join(map(str, allocation))
+            return
         relay = (
             self._session.query(RelayServerCaches)
             .order_by(RelayServerCaches.client_count, RelayServerCaches.server_id)
@@ -1074,6 +1093,37 @@ class NoticeHandler(MessageHandlerBase):
 class PrivateHandler(MessageHandlerBase):
     _request: PrivateRequest
     response: PrivateResponse
+    _recipient: tuple[UUID, str] | None = None
+
+    def _request_check(self) -> None:
+        if self._request.data.type != MessageType.USER_MESSAGE:
+            return super()._request_check()
+        self._require_registered_user()
+        nick = self._request.data.target_name
+        target = data.get_user_cache_by_nick_name(nick, self._session)
+        if (
+            not target
+            or not target.user_name
+            or "#" in nick
+            or nick != self._request.data.channel_name
+        ):
+            raise NoSuchNickException("No such nickname")
+        self._recipient = (
+            UUID(str(target.server_id)),
+            f"{target.remote_ip}:{target.remote_port}",
+        )
+
+    def handle(self) -> None:
+        super().handle()
+        if self._recipient:
+            server, endpoint = self._recipient
+            event = PrivateNotification(
+                sender_server_id=self._request.info.server_id,
+                recipient_server=server,
+                recipient_endpoint=endpoint,
+                message=self.response.result,
+            )
+            get_brocker().publish_message(event.model_dump_json())
 
     def _result_construct(self) -> None:
         assert self._user is not None
@@ -1104,7 +1154,9 @@ class MessageBroadcastHandler:
     def handler_global_message(message: str):
         try:
             request = chat_event.validate_json(message)
-            if isinstance(request, KickNotification):
+            if isinstance(request, PrivateNotification):
+                get_manager().broadcast(request, [str(request.recipient_server)])
+            elif isinstance(request, KickNotification):
                 get_manager().broadcast(
                     request, [str(s) for s in request.recipient_servers]
                 )

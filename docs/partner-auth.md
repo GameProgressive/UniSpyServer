@@ -1,7 +1,7 @@
 # Partner authentication
 
 UniSpy accepts preauthenticated identities from a trusted issuer, for example
-a future Nintendo NAS or EA FESL service. One PostgreSQL database is enough.
+[Nintendo NAS](dwc/README.md) or [EA FESL](ea/sessions.md). One PostgreSQL database is enough.
 A separate provider can also answer Ed25519-signed HTTP requests. No issuer,
 private key, listener or external account is enabled by this migration.
 

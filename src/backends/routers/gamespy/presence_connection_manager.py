@@ -1,7 +1,8 @@
-from backends.protocols.gamespy.presence_connection_manager import social
 from fastapi import APIRouter
 
 from backends.library.abstractions.contracts import RESPONSES_DEF, OKResponse
+from backends.protocols.gamespy.bfmc.notifications import listen as clan_listener
+from backends.protocols.gamespy.presence_connection_manager import social
 from backends.protocols.gamespy.presence_connection_manager.handlers import (
     AddBlockHandler,
     AddBuddyHandler,
@@ -33,8 +34,8 @@ from backends.protocols.gamespy.presence_connection_manager.requests import (
     NewProfileRequest,
     NewUserRequest,
     RegisterCDKeyRequest,
-    StatusRequest,
     RegisterNickRequest,
+    StatusRequest,
 )
 from backends.protocols.gamespy.presence_connection_manager.responses import (
     BlockListRetriveResponse,
@@ -48,6 +49,7 @@ from backends.protocols.gamespy.presence_connection_manager.responses import (
 from backends.urls import PRESENCE_CONNECTION_MANAGER
 
 router = APIRouter(tags=["Presence connection manager"])
+router.websocket(f"{PRESENCE_CONNECTION_MANAGER}/clans")(clan_listener)
 
 
 @router.post(f"{PRESENCE_CONNECTION_MANAGER}/LoginHandler", responses=RESPONSES_DEF)

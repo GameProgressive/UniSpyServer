@@ -51,7 +51,9 @@ class BoundaryTests(unittest.TestCase):
 
     def test_rate_limit(self):
         rate = transport.RateLimit(1)
-        with patch.object(transport, "monotonic", side_effect=[2, 2, 2, 3]):
+        with patch(
+            "frontends.library.network.http_wire.monotonic", side_effect=[2, 2, 2, 3]
+        ):
             self.assertTrue(rate.accept("127.0.0.1"))
             self.assertFalse(rate.accept("127.0.0.1"))
             self.assertTrue(rate.accept("127.0.0.2"))

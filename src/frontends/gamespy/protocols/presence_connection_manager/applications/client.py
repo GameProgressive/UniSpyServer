@@ -1,6 +1,8 @@
 import secrets
 import string
+from contextlib import suppress
 
+from core.contracts.presence_connection_manager.clan import ClanNotice
 from frontends.gamespy.library.abstractions.client import ClientBase, ClientInfoBase
 from frontends.gamespy.library.abstractions.switcher import SwitcherBase
 from frontends.gamespy.library.configs import ServerConfig
@@ -74,6 +76,23 @@ class Client(ClientBase):
         )
         self.log_network_sending(buffer)
         self.connection.send(buffer)
+
+    @staticmethod
+    def websocket_message_callback(message: str) -> None:
+        notice = ClanNotice.verified(message)
+        packet = (
+            f"\\bm\\1\\f\\{notice.sender}\\date\\{notice.timestamp}"
+            f"\\msg\\{notice.message}\\final\\"
+        ).encode("ascii")
+        for peer in list(Client.client_pool.values()):
+            if (
+                peer.info.login_status == LoginStatus.COMPLETED
+                and peer.info.proof_verified
+                and peer.info.namespace_id == notice.namespace
+                and peer.info.profile_id in notice.recipients
+            ):
+                with suppress(OSError):
+                    peer.connection.send(packet)
 
     def _create_switcher(self, buffer: bytes) -> SwitcherBase:
         from frontends.gamespy.protocols.presence_connection_manager.applications.switcher import (

@@ -29,10 +29,18 @@ subprocess.run(
     check=True,
     stdout=subprocess.DEVNULL,
 )
-subprocess.run(
-    ["psql", "-Xq", "-v", "ON_ERROR_STOP=1", "-f", "common/migrations/dwc.sql"],
-    check=True,
-)
+for migration in ("dwc", "ea", "sce", "publishers"):
+    subprocess.run(
+        [
+            "psql",
+            "-Xq",
+            "-v",
+            "ON_ERROR_STOP=1",
+            "-f",
+            f"common/migrations/{migration}.sql",
+        ],
+        check=True,
+    )
 c = json.loads(Path("common/config.json").read_text())
 c.pop("mongodb", None)
 c["backend"].update(

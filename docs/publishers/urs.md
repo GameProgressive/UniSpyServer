@@ -1,0 +1,25 @@
+# GameSpy UDP relay
+
+Run `PYTHONPATH=src python -m frontends.gamespy.protocols.urs.server_launcher` or set `UNISPY_URS_ENABLED=1` on the combined direct-mode launcher. This is an optional IPv4 relay. Its control API is registered as gamespy/URS. The UDP reactor and its dynamic ports stay in the same process. A restart drops those sessions.
+
+Set a dedicated random `UNISPY_URS_API_TOKEN` of at least 32 printable ASCII characters without spaces on the node and backend. Every control request needs this Bearer token. The default control bind is `127.0.0.1:30720`. Set `UNISPY_URS_API_URL=http://127.0.0.1:30720` on the backend to enable allocation. For a remote API use a trusted HTTPS reverse proxy. Setting `UNISPY_URS_ALLOW_PRIVATE_HTTP=1` also allows an IPv4 destination in 10/8, 172.16/12 or 192.168/16 on an isolated network. The backend resolves and pins the destination for each POST. An invalid URL, bad token or unavailable configured node fails allocation.
+
+| Setting after UNISPY_URS_ | Default | Meaning |
+| --- | --- | --- |
+| API_BIND | 127.0.0.1:30720 | Private HTTP control endpoint |
+| BIND_IP, ADVERTISE_IP | 0.0.0.0, 127.0.0.1 | UDP bind and address sent to players |
+| PORT_START, PORT_END | 31000, 31999 | Inclusive UDP range, one port per session |
+| NODE_ID, REGION | node-0, default | This node's identity |
+| SESSION_TTL_SECS | 120 | Idle timeout renewed by admitted traffic |
+| MAX_SESSIONS, MAX_PARTICIPANTS | 4096, 8 | Capacity also depends on available ports |
+| MAX_PACKET_SIZE | 2048 | Maximum accepted datagram length |
+| PACKETS_PER_SEC, BYTES_PER_SEC | 100000, 104857600 | Global forwarding limits |
+| SESSION_PACKETS_PER_SEC, SESSION_BYTES_PER_SEC | 10000, 10485760 | Per-session limits |
+
+Use `GET /v1/node` and `GET /v1/cluster/nodes` for the local node. Multi-node discovery, failover and region scheduling are unavailable. Region preference has no effect on local allocation.
+
+Use `POST /v1/sessions` with JSON fields `kind` (natneg or peerchat), optional `label`, `reuse_label`, `participants` (IPv4:port strings), `ttl_secs` and `max_participants`. The response includes session_id, relay_addr, relay_key, limits, initial and current endpoints and expiry. Use `GET` or `DELETE` on `/v1/sessions/{session_id}`. A trusted caller can explicitly confirm a UDP endpoint with `POST /v1/sessions/{session_id}/participants` and a JSON object containing `participant`.
+
+NATNEG keeps direct negotiation where possible. On fallback it allocates both observed endpoints with a cookie-bound label. Reuse requires identical initial membership. A matching SDK CONNECT_PING confirms a pending address. If the NAT changed its port, only an unambiguous pending IP can be remapped. Forwarding targets confirmed peers only.
+
+PeerChat checks current room membership before returning a reusable relay allocation. TCP membership cannot identify a UDP socket. A trusted coordinator must register the participants separately. The relay key alone grants no forwarding rights. Leaving the API URL unset preserves the earlier GTR lookup.

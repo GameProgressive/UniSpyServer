@@ -1,7 +1,11 @@
 import threading
 from uuid import UUID
 
-from core.contracts.chat.messages import KickNotification, chat_event
+from core.contracts.chat.messages import (
+    KickNotification,
+    PrivateNotification,
+    chat_event,
+)
 from core.contracts.chat.results import KickResult
 from frontends.gamespy.library.abstractions.client import ClientBase
 from frontends.gamespy.library.abstractions.switcher import SwitcherBase
@@ -12,6 +16,7 @@ from frontends.gamespy.library.network.websocket_brocker import WebSocketListene
 from frontends.gamespy.protocols.chat.abstractions.contract import (
     SERVER_DOMAIN,
 )
+from frontends.library.abstractions.contracts import ResponseBase
 
 
 class ClientInfo:
@@ -49,6 +54,12 @@ class Client(ClientBase):
         super().__init__(connection, server_config, logger)
         self.info = ClientInfo()
         self.quit_received = False
+        self._send_lock = threading.Lock()
+
+    def send(self, response: ResponseBase) -> None:
+        # Broker notifications and command replies share a stream cipher.
+        with self._send_lock:
+            super().send(response)
 
     def log_network_receving(self, data: object) -> None:
         if isinstance(data, bytes) and data.lstrip().upper().startswith(b"LOGIN"):
@@ -71,8 +82,6 @@ class Client(ClientBase):
     def on_disconnected(self) -> None:
         with self._lock:
             Client.pool.pop(self.connection.ip_endpoint, None)
-        for name in tuple(self.info.joined_channels):
-            self.leave_channel(name)
         if self.quit_received:
             return
         from frontends.gamespy.protocols.chat.applications.handlers import QuitHandler
@@ -81,10 +90,29 @@ class Client(ClientBase):
         req = QuitRequest.gs_parse("QUIT :disconnected\r\n")
         h = QuitHandler(self, req)
         h.handle()
+        for name in tuple(self.info.joined_channels):
+            self.leave_channel(name)
 
     @staticmethod
     def websocket_message_callback(message: str) -> None:
         event = chat_event.validate_json(message)
+        if isinstance(event, PrivateNotification):
+            from frontends.gamespy.protocols.chat.contracts.responses import (
+                PrivateResponse,
+            )
+
+            with Client._lock:
+                peer = Client.pool.get(event.recipient_endpoint)
+            if (
+                peer is not None
+                and peer.server_config.server_id == event.recipient_server
+                and peer.info.nick_name == event.message.target_name
+            ):
+                try:
+                    peer.send(PrivateResponse(event.message))
+                except OSError:
+                    peer.log_warn("Peer disconnected during PRIVMSG")
+            return
         if isinstance(event, KickNotification):
             Client.notify_kick(event.message, set(event.recipient_servers))
             return
@@ -94,7 +122,14 @@ class Client(ClientBase):
             )
         for peer in peers:
             peer.log_network_broadcast(event.message.message)
-            peer.connection.send(event.message.message.encode())
+            try:
+                with peer._send_lock:
+                    packet = event.message.message.encode()
+                    peer.connection.send(
+                        peer.crypto.encrypt(packet) if peer.crypto else packet
+                    )
+            except OSError:
+                peer.log_warn("Peer disconnected during channel notification")
 
     @classmethod
     def notify_kick(cls, result: KickResult, server_ids: set[UUID]) -> None:

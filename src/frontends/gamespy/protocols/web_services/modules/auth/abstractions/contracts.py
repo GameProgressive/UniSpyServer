@@ -16,6 +16,7 @@ import frontends.gamespy.protocols.web_services.abstractions.contracts as lib
 from core.contracts.web_services.auth.base import NAMESPACE as NAMESPACE
 from core.contracts.web_services.auth.base import LoginResultBase as LoginResultBase
 from core.contracts.web_services.auth.base import ResultBase as ResultBase
+from core.contracts.web_services.auth.certificate import server_data, signed_data
 from frontends.gamespy.library.network.http_data import HttpData
 from frontends.gamespy.protocols.web_services.aggregations.soap_envelop import (
     SoapEnvelop,
@@ -25,7 +26,6 @@ from frontends.gamespy.protocols.web_services.modules.auth.aggregates.enums impo
 )
 
 PEER_KEY_EXPONENT = "010001"
-SERVER_DATA = "95980bf5011ce73f2866b995a272420c36f1e8b4ac946f0b5bfe87c9fef0811036da00cfa85e77e00af11c924d425ec06b1dd052feab1250376155272904cbf9da831b0ce3d52964424c0a426b869e2c0ad11ffa3e70496e27ea250adb707a96b3496bff190eafc0b6b9c99db75b02c2a822bb1b5b3d954e7b2c0f9b1487e3e1"
 SIGNATURE_PREFIX = "0001FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF003020300C06082A864886F70D020505000410"
 
 
@@ -97,8 +97,7 @@ class LoginResponseBase(lib.ResponseBase):
         super().__init__(result)
         self._expiretime = int(
             (
-                datetime.datetime.now(datetime.timezone.utc)
-                + datetime.timedelta(days=1)
+                datetime.datetime.now(datetime.UTC) + datetime.timedelta(days=1)
             ).timestamp()
         )
 
@@ -133,7 +132,8 @@ class LoginResponseBase(lib.ResponseBase):
         self._peer_private = f"{peer.d:0256X}"
         self._content.add("peerkeymodulus", self._peer_modulus)
         self._content.add("peerkeyexponent", PEER_KEY_EXPONENT)
-        self._content.add("serverdata", SERVER_DATA)
+        self._server_data = server_data(bytes.fromhex(self._peer_private))
+        self._content.add("serverdata", self._server_data)
         hash_str = self.__compute_hash()
         # signature = ClientInfo.SIGNATURE_PREFIX + hash_str
         signature = sign_rsa(hash_str).upper()
@@ -148,23 +148,20 @@ class LoginResponseBase(lib.ResponseBase):
         """
 
     def __compute_hash(self) -> bytes:
-        """return md5 str"""
-        data_to_hash = bytearray()
-        data_to_hash.extend(self._result.length.to_bytes(4, byteorder="little"))
-        data_to_hash.extend(self._result.version.to_bytes(4, byteorder="little"))
-        data_to_hash.extend(self._result.partner_code.to_bytes(4, byteorder="little"))
-        data_to_hash.extend(self._result.namespace_id.to_bytes(4, byteorder="little"))
-        data_to_hash.extend(self._result.user_id.to_bytes(4, byteorder="little"))
-        data_to_hash.extend(self._result.profile_id.to_bytes(4, byteorder="little"))
-        data_to_hash.extend(self._expiretime.to_bytes(4, byteorder="little"))
-        data_to_hash.extend(self._result.profile_nick.encode("ascii"))
-        data_to_hash.extend(self._result.unique_nick.encode("ascii"))
-        if self._result.cdkey_hash is not None:
-            data_to_hash.extend(self._result.cdkey_hash.encode("ascii"))
-
-        data_to_hash.extend(bytes.fromhex(self._peer_modulus))
-        data_to_hash.extend(int(PEER_KEY_EXPONENT, 16).to_bytes(3))
-        # server data should be convert to bytes[128] then added to list
-        data_to_hash.extend(bytes.fromhex(SERVER_DATA))
-
-        return bytes(data_to_hash)
+        return signed_data(
+            {
+                "length": str(self._result.length),
+                "version": str(self._result.version),
+                "partnercode": str(self._result.partner_code),
+                "namespaceid": str(self._result.namespace_id),
+                "userid": str(self._result.user_id),
+                "profileid": str(self._result.profile_id),
+                "expiretime": str(self._expiretime),
+                "profilenick": self._result.profile_nick,
+                "uniquenick": self._result.unique_nick,
+                "cdkeyhash": self._result.cdkey_hash or "",
+                "peerkeymodulus": self._peer_modulus,
+                "peerkeyexponent": PEER_KEY_EXPONENT,
+                "serverdata": self._server_data,
+            }
+        )

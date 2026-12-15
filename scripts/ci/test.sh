@@ -104,7 +104,11 @@ if [[ $MODE == direct ]]; then
     export UNISPY_NAS_DLS1_HOST=127.0.0.1:8091 UNISPY_NAS_REQUIRE_PASSWORD=1
     export UNISPY_DWC_GAMESTATS2_TITLES=testdwc:AAAAAAAAAAAAAAAAAAAA0001966100001a2b00fffffb89abcdef
     export UNISPY_DWC_GAMESTATS2_ADMIN_ALLOWED_IPS=192.0.2.8
-    for secret in DWC_RPC_TOKEN DLS1_INTERNAL_TOKEN WAPP_INTERNAL_TOKEN WIICONNECT24_HASH_KEY \
+    export UNISPY_GATEWAY_BIND_IP=127.0.0.1 UNISPY_EA_SERVICES=all UNISPY_SCE_SERVICES=all
+    export UNISPY_PUBLISHERS_SERVICES=all UNISPY_URS_ENABLED=1 UNISPY_URS_BIND_IP=127.0.0.1
+    export UNISPY_BLAZE_REDIRECTOR_SERVER_INSTANCE_HOST=127.0.0.1
+    export UNISPY_BLAZE_REDIRECTOR_SERVER_INSTANCE_PORT=42127 UNISPY_BLAZE_REDIRECTOR_SERVER_INSTANCE_SECURE=1
+    for secret in GATEWAY_RPC_TOKEN URS_API_TOKEN MUIS_HTTP_TOKEN DWC_RPC_TOKEN DLS1_INTERNAL_TOKEN WAPP_INTERNAL_TOKEN WIICONNECT24_HASH_KEY \
         PKMN_GTS_GEN4_KEY PKMN_GTS_GEN5_KEY PKMN_PLAZA_KEY; do
         export "UNISPY_$secret=$(openssl rand -hex 24)"
     done
@@ -126,7 +130,12 @@ if [[ $MODE == direct ]]; then
     export UNISPY_SSL_EDGE_UPSTREAM_ADDR=127.0.0.1:18080
     export UNISPY_SSL_EDGE_MODERN_CERT_FILE="$CI_WORK/edge.pem"
     export UNISPY_SSL_EDGE_MODERN_KEY_FILE="$CI_WORK/edge.key"
-    expected_online=24
+    export UNISPY_FESL_TLS=on UNISPY_NP_TLS_CERT="$CI_WORK/edge.pem" UNISPY_NP_TLS_KEY="$CI_WORK/edge.key"
+    for service in FESL BLAZE_REDIRECTOR; do
+        export "UNISPY_${service}_TLS_CERT_FILE=$CI_WORK/edge.pem"
+        export "UNISPY_${service}_TLS_KEY_FILE=$CI_WORK/edge.key"
+    done
+    expected_online=58
 fi
 PYTHONPATH="$CI_WORK/frontends" python -u src/frontends/app.py >"$CI_WORK/frontend.log" 2>&1 &
 children+=("$!")
@@ -192,6 +201,7 @@ for kind in unique profile zero; do
 done
 
 if [[ $MODE == direct ]]; then
+    python scripts/ci/protocols_live.py | tee -a "$report/sdk.txt"
     python scripts/ci/dwc_live.py | tee -a "$report/sdk.txt"
     services='http://127.0.0.1:8080/services/common/SSLEdge?online=true'
     curl -fsS "$services" | python -c 'import json,sys; assert [s["listening_port"] for s in json.load(sys.stdin)] == [18443]'
@@ -202,5 +212,6 @@ if [[ $MODE == direct ]]; then
     children[1]=''
     [[ $(curl -fsS "$services") == '[]' ]]
     [[ $(curl -fsS 'http://127.0.0.1:8080/services?protocol=dwc&online=true') == '[]' ]]
+    [[ $(curl -fsS "http://127.0.0.1:8080/services?online=true") == "[]" ]]
     echo 'PASS TLS edge registration, WebServices relay and shutdown' | tee -a "$report/sdk.txt"
 fi

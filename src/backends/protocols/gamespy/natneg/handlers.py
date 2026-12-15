@@ -1,3 +1,4 @@
+import os
 from datetime import datetime, timezone
 from time import sleep
 from backends.library.abstractions.contracts import OKResponse
@@ -5,7 +6,11 @@ from backends.library.abstractions.handler_base import HandlerBase
 from backends.library.database.pg_orm import InitPacketCaches, NatResultCaches
 import backends.protocols.gamespy.natneg.data as data
 from backends.protocols.gamespy.natneg.helpers import NatProtocolHelper, NatStrategy
-from backends.protocols.gamespy.natneg.requests import ConnectRequest, InitRequest, ReportRequest
+from backends.protocols.gamespy.natneg.requests import (
+    ConnectRequest,
+    InitRequest,
+    ReportRequest,
+)
 from backends.protocols.gamespy.natneg.responses import ConnectResponse
 from core.contracts.natneg.enums import (
     ConnectPacketStatus,
@@ -19,7 +24,7 @@ from core.contracts.natneg.results import ConnectResult
 class InitHandler(HandlerBase):
     _request: InitRequest
     response: OKResponse
-    
+
     def __init__(self, request: InitRequest) -> None:
         assert isinstance(request, InitRequest)
         super().__init__(request)
@@ -91,7 +96,8 @@ class ConnectHandler(HandlerBase):
         if len(init_infos_1) == 0 or len(init_infos_2) == 0:
             self._is_valid = False
             self.logger.info(
-                f"client1 init count:{len(init_infos_1)}, client2 init count:{len(init_infos_2)}")
+                f"client1 init count:{len(init_infos_1)}, client2 init count:{len(init_infos_2)}"
+            )
             return
         else:
             self._is_valid = True
@@ -101,8 +107,23 @@ class ConnectHandler(HandlerBase):
         nat_fail_infos = data.get_nat_result_info_by_ip(
             init_infos_1[0].public_ip, self._session
         )
+        if not self.direct_only and os.getenv("UNISPY_URS_API_URL"):
+            # Both sides must select the same relay, even when only one reported failure.
+            if init_infos_1[0].public_ip != init_infos_2[0].public_ip:
+                nat_fail_infos = nat_fail_infos + data.get_nat_result_info_by_ip(
+                    init_infos_2[0].public_ip, self._session
+                )
+            self._relay_peers = []
+            for infos in (init_infos_1, init_infos_2):
+                ports = {entry.port_type: entry for entry in infos}
+                peer = (
+                    ports.get(NatPortType.GP) or ports.get(NatPortType.NN3) or infos[0]
+                )
+                self._relay_peers.append(f"{peer.public_ip}:{peer.public_port}")
         self._strategy = NatStrategy.USE_GAME_TRAFFIC_RALEY
-        if not self.direct_only and any(not report.is_success for report in nat_fail_infos):
+        if not self.direct_only and any(
+            not report.is_success for report in nat_fail_infos
+        ):
             self._strategy = NatStrategy.USE_GAME_TRAFFIC_RALEY
         else:
             self._helper1 = NatProtocolHelper(init_infos_1)
@@ -145,18 +166,46 @@ class ConnectHandler(HandlerBase):
         elif self._strategy == NatStrategy.USE_GAME_TRAFFIC_RALEY:
             if self.direct_only:
                 self._result = ConnectResult(
-                    is_both_client_ready=True, ip="0.0.0.0", port=0,
+                    is_both_client_ready=True,
+                    ip="0.0.0.0",
+                    port=0,
                     status=ConnectPacketStatus.INIT_PACKET_TIMEOUT,
-                    version=self._request.data.version, cookie=self._request.data.cookie,
+                    version=self._request.data.version,
+                    cookie=self._request.data.cookie,
+                )
+                return
+            if os.getenv("UNISPY_URS_API_URL"):
+                from backends.protocols.gamespy.urs import allocate
+                from core.contracts.urs import CreateRelay
+
+                cookie = self._request.data.cookie
+                allocated = allocate(
+                    CreateRelay(
+                        kind="natneg",
+                        label=f"natneg:{cookie & 0xFFFFFFFF:08x}",
+                        reuse_label=True,
+                        participants=self._relay_peers,
+                        max_participants=2,
+                    )
+                )
+                self._result = ConnectResult(
+                    is_both_client_ready=True,
+                    ip=allocated[1] if allocated else "0.0.0.0",
+                    port=allocated[2] if allocated else 0,
+                    status=ConnectPacketStatus.NO_ERROR
+                    if allocated
+                    else ConnectPacketStatus.INIT_PACKET_TIMEOUT,
+                    version=self._request.data.version,
+                    cookie=cookie,
                 )
                 return
             # get a small number of players server from database
-            relay_servers = data.get_game_traffic_relay_servers(
-                self._session, 5)
+            relay_servers = data.get_game_traffic_relay_servers(self._session, 5)
             # select strategy to choose one gtr server
             if len(relay_servers) == 0:
                 raise NatNegException(
-                    "No relay server found, please check the database")
+                    "No relay server found, please check the database"
+                )
             rs = relay_servers[0]
             assert isinstance(rs.public_ip, str)
             assert isinstance(rs.public_port, int)
@@ -179,19 +228,22 @@ class ReportHandler(HandlerBase):
             self._request.data.cookie,
             self._request.data.client_index,
             self._request.data.port_type,
-            self._session
+            self._session,
         )
         # The SDK reports GP even when it only opened a negotiation socket.
         if init_cache is None and self._request.data.port_type == NatPortType.GP:
             init_cache = data.get_init_cache(
-                self._request.data.cookie, self._request.data.client_index,
-                NatPortType.NN1, self._session,
+                self._request.data.cookie,
+                self._request.data.client_index,
+                NatPortType.NN1,
+                self._session,
             )
             if init_cache is not None and init_cache.use_game_port:
                 init_cache = None
         if init_cache is None:
             raise NatNegException(
-                f"No init package found for report pacakge cookie: {self._request.data.cookie} client_index: {self._request.data.client_index}")
+                f"No init package found for report pacakge cookie: {self._request.data.cookie} client_index: {self._request.data.client_index}"
+            )
         report_cache = NatResultCaches(
             cookie=self._request.data.cookie,
             public_ip=init_cache.public_ip,

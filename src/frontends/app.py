@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 from frontends.gamespy.library.extentions.debug_helper import DebugHelper
@@ -53,6 +54,7 @@ if __name__ == "__main__":
     from frontends.gamespy.protocols.web_services.applications.server_launcher import (
         Service as web,
     )
+    from frontends.gateway.launcher import services as gateway_services
     from frontends.library.abstractions.server_launcher import (
         ServiceBase,
         ServicesFactory,
@@ -76,6 +78,15 @@ if __name__ == "__main__":
         launchers.append(gcdkey())
 
     launchers.extend(dwc_services())
+    for group in ("ea", "sce", "publishers"):
+        launchers.extend(gateway_services(group))
+
+    if os.getenv("UNISPY_URS_ENABLED") == "1":
+        from frontends.gamespy.protocols.urs.server_launcher import (
+            Service as UrsService,
+        )
+
+        launchers.append(UrsService())
 
     if edge_enabled():
         launchers.append(EdgeService())

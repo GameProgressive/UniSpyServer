@@ -68,3 +68,11 @@ apply [the additive DWC migration](dwc.sql) once using psql. Keep the
 adjacent dwc directory with the migration. New installations using
 common/init.sql already include it. For new Compose volumes use the
 [DWC initialization overlay](../../docs/dwc/README.md#compose).
+
+## EA, Sony and publisher upgrades
+
+After DWC, apply [ea.sql](ea.sql), [sce.sql](sce.sql) and
+[publishers.sql](publishers.sql) in order. Each file runs one transaction
+and uses relative includes. Apply each once. Fresh databases created with
+`common/init.sql` include them. See [protocol setup](../../docs/protocols.md)
+and [Compose overlays](../../docs/protocols-compose.md).

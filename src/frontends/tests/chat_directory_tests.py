@@ -17,9 +17,14 @@ from backends.library.database.pg_orm import (
 from backends.protocols.gamespy.chat import handlers
 from backends.routers.home import app
 from core.configs import CONFIG
-from core.contracts.chat.messages import KickNotification, chat_event
+from core.contracts.chat.messages import (
+    KickNotification,
+    PrivateNotification,
+    chat_event,
+)
 from core.log_manager import LogWriter
 from frontends.gamespy.library.abstractions.connections import ServerParams
+from frontends.gamespy.library.encryption.gs_encryption import ChatCrypt
 from frontends.gamespy.library.network.backend_client import backend
 from frontends.gamespy.library.network.tcp_handler import TcpConnection
 from frontends.gamespy.protocols.chat.applications.client import Client
@@ -222,4 +227,44 @@ class ChatDirectoryTests(TestCase):
                 "/GameSpy/Chat/MessageBroadcast", json=event.model_dump(mode="json")
             ).status_code,
             400,
+        )
+
+    def test_direct_messages_only_reach_the_encrypted_target(self):
+        sender = self.connect("Alice")
+        bot = self.connect("Bot", remote=True)
+        observer = self.connect("Observer", remote=True)
+        for conn in (bot, observer):
+            conn.handler.request.sendall.reset_mock()
+        assert isinstance(bot._client, Client)
+        bot._client.crypto = ChatCrypt("sample")
+        self.assertEqual(self.replay(sender, r"PRIVMSG Bot :\WIDEN"), "")
+        self.broker.publish_message.assert_called_once()
+        event_json = self.broker.publish_message.call_args.args[0]
+        event = chat_event.validate_json(event_json)
+        assert isinstance(event, PrivateNotification)
+        handlers.MessageBroadcastHandler.handler_global_message(event_json)
+        self.manager.broadcast.assert_called_once_with(event, [str(self.remote)])
+        Client.websocket_message_callback(event_json)
+        wire = bot.handler.request.sendall.call_args.args[0]
+        self.assertEqual(
+            ChatCrypt("sample").decrypt(wire),
+            b":Alice!userAlice@unispy.net PRIVMSG Bot :\\WIDEN\r\n",
+        )
+        observer.handler.request.sendall.assert_not_called()
+        # A late event cannot reach a connection with a different nickname.
+        bot._client.info.nick_name = "NewNick"
+        Client.websocket_message_callback(event_json)
+        bot.handler.request.sendall.assert_called_once()
+
+    def test_quit_announces_every_room_before_removing_membership(self):
+        alice = self.connect("Alice")
+        bot = self.connect("Bot")
+        for channel in ("#room", "#other"):
+            self.join(bot, channel)
+            self.join(alice, channel)
+        self.broker.reset_mock()
+        self.replay(alice, "QUIT :gone")
+        self.assertEqual(self.broker.publish_message.call_count, 2)
+        self.assertFalse(
+            self.db.query(ChatChannelUserCaches).filter_by(nick_name="Alice").count()
         )

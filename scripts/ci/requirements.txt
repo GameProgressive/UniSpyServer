@@ -19,3 +19,6 @@ responses==0.26.3
 xmltodict==1.1.1
 email-validator==2.4.0
 httpx==0.28.1
+cryptography>=50
+pycryptodome==3.23.0
+Pillow>=11.3

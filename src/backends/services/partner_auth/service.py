@@ -3,6 +3,7 @@
 import hashlib
 import re
 import secrets
+import string
 import time
 from datetime import datetime
 from typing import Literal
@@ -80,7 +81,7 @@ def issue(
     nick: str | None = None,
     uniquenick: str | None = None,
     email: str | None = None,
-    compact: bool = False,
+    compact: bool | Literal["fesl"] = False,
     ttl: int = 300,
 ) -> tuple[str, str]:
     """Call only after the issuer has authenticated the player. Never expose as a public route."""
@@ -91,7 +92,11 @@ def issue(
     ):
         raise ValueError("Invalid local partner grant")
     # Legacy DWC clients require a 32-character token and 8-character challenge.
-    if compact:
+    if compact == "fesl":
+        alphabet = string.ascii_letters + string.digits
+        token = "".join(secrets.choice(alphabet) for _ in range(32))
+        challenge = "".join(secrets.choice(alphabet) for _ in range(16))
+    elif compact:
         token = secrets.token_hex(16)
         challenge = secrets.token_hex(4)
     else:

@@ -120,16 +120,49 @@ class _Console:
         return self.by_host.get(hello.sni or "", fallback)
 
 
-class Edge:
-    """Share read-only certificate sets and resolved endpoints across workers."""
+class TlsAcceptor:
+    """TLS termination shared by SSL Edge and protocol-specific TCP listeners."""
 
     def __init__(self, config: EdgeConfig):
         self.config = config
+        self.modern = _modern(config)
+        self.console = _Console(config) if config.allow_legacy else None
+
+    def accept(self, sock: socket.socket) -> tuple[ssl.SSLSocket | LegacySocket, bool]:
+        config = self.config
+        if self.console is not None:
+            from .legacy import accept, peek_hello
+
+            hello = peek_hello(sock, config.client_hello_timeout_secs)
+            if hello.path != "modern":
+                identity = self.console.select(hello)
+                stream = accept(sock, hello, identity, config.handshake_timeout_secs)
+                return (
+                    stream,
+                    hello.path == "sce_dnas"
+                    and config.sce_dnas_upstream_addr is not None,
+                )
+        else:
+            sock.settimeout(config.client_hello_timeout_secs)
+            if not sock.recv(1, socket.MSG_PEEK):
+                raise ConnectionError("Expected a TLS handshake")
+        # wrap_socket detaches its argument. Keep the accepted descriptor valid
+        # for the shared TCP listener's shutdown and connection tracking.
+        with sock.dup() as accepted:
+            accepted.settimeout(config.handshake_timeout_secs)
+            return self.modern.wrap_socket(
+                accepted, server_side=True, suppress_ragged_eofs=False
+            ), False
+
+
+class Edge(TlsAcceptor):
+    """Share read-only certificate sets and resolved endpoints across workers."""
+
+    def __init__(self, config: EdgeConfig):
+        super().__init__(config)
         self._active: set[socket.socket] = set()
         self._lock = Lock()
         self._closed = False
-        self.modern = _modern(config)
-        self.console = _Console(config) if config.allow_legacy else None
         self.upstreams = _resolve(
             config.upstream_addr, config.upstream_connect_timeout_secs
         )
@@ -177,31 +210,9 @@ class Edge:
                         self._active.discard(upstream)
         raise ConnectionError("Cannot connect to SSL Edge upstream") from last_error
 
-    def _accept(self, sock: socket.socket) -> tuple[ssl.SSLSocket | LegacySocket, bool]:
-        config = self.config
-        if self.console is not None:
-            from .legacy import accept, peek_hello
-
-            hello = peek_hello(sock, config.client_hello_timeout_secs)
-            if hello.path != "modern":
-                identity = self.console.select(hello)
-                stream = accept(sock, hello, identity, config.handshake_timeout_secs)
-                return stream, hello.path == "sce_dnas" and self.dnas is not None
-        else:
-            sock.settimeout(config.client_hello_timeout_secs)
-            if not sock.recv(1, socket.MSG_PEEK):
-                raise ConnectionError("Expected a TLS handshake")
-        # wrap_socket detaches its argument. Keep the accepted descriptor valid
-        # for the shared TCP listener's shutdown and connection tracking.
-        with sock.dup() as accepted:
-            accepted.settimeout(config.handshake_timeout_secs)
-            return self.modern.wrap_socket(
-                accepted, server_side=True, suppress_ragged_eofs=False
-            ), False
-
     def handle(self, sock: socket.socket) -> None:
         config = self.config
-        stream, dedicated = self._accept(sock)
+        stream, dedicated = self.accept(sock)
         with closing(stream):
             targets = self.dnas if dedicated and self.dnas else self.upstreams
             with self._connect(targets) as upstream:
