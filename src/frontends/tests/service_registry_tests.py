@@ -35,6 +35,9 @@ class RegistryTests(TestCase):
             "listening_address": "127.0.0.1",
             "listening_port": 1111,
         }
+        self.info = dict(
+            server_id=str(self.server), client_ip="127.0.0.1", client_port=4555
+        )
         self.key = register.lease_key(self.server, "Directory")
         self.addCleanup(self.cleanup_registry)
 
@@ -53,10 +56,18 @@ class RegistryTests(TestCase):
     def post(self, action, instance=None, **fields):
         params = {"instance": str(instance)} if instance is not None else {}
         path = f"/services/{action}" if action else "/"
-        return self.http.post(path, params=params, json={**self.body, **fields})
+        return self.http.post(
+            path,
+            json=dict(
+                info=self.info, data=dict(config={**self.body, **fields}, **params)
+            ),
+        )
 
     def discover(self, path="/services", **params):
-        resp = self.http.get(path, params={"server_id": str(self.server), **params})
+        resp = self.http.post(
+            path,
+            json=dict(info=self.info, data={"server_id": str(self.server), **params}),
+        )
         self.assertEqual(resp.status_code, 200)
         return resp.json()
 
@@ -90,7 +101,10 @@ class RegistryTests(TestCase):
         self.assertNotIn("instance_id", rows[0])
         self.assertEqual(self.discover(protocol="dwc", online=True), [])
         self.assertEqual(
-            self.http.get("/services/gamespy/Directory?server_name=Other").status_code,
+            self.http.post(
+                "/services/gamespy/Directory",
+                json=dict(info=self.info, data=dict(server_name="Other")),
+            ).status_code,
             400,
         )
 

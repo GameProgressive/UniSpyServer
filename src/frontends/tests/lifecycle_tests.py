@@ -1,6 +1,7 @@
 """Regression tests for backend transactions and frontend lifecycle."""
-import os
+
 import asyncio
+import os
 import unittest
 from unittest.mock import Mock, patch
 from uuid import uuid4
@@ -31,7 +32,9 @@ class LifecycleTests(unittest.TestCase):
         with engine.begin() as connection:
             connection.execute(text("CREATE TABLE records (id INTEGER)"))
         handler = WriteHandler(RequestBase.model_construct())
-        with patch("backends.library.abstractions.handler_base.get_engine", return_value=engine):
+        with patch(
+            "backends.library.abstractions.handler_base.get_engine", return_value=engine
+        ):
             if fail:
                 with patch.object(handler, "_result_construct", side_effect=ValueError):
                     with self.assertRaises(ValueError):
@@ -49,8 +52,10 @@ class LifecycleTests(unittest.TestCase):
 
     def test_shared_id_has_distinct_leases(self):
         server = uuid4()
-        self.assertNotEqual(register.lease_key(server, "Chat"),
-                            register.lease_key(server, "QueryReport"))
+        self.assertNotEqual(
+            register.lease_key(server, "Chat"),
+            register.lease_key(server, "QueryReport"),
+        )
 
     def test_heartbeat_failure_does_not_stop_scheduler(self):
         service = Mock()
@@ -70,41 +75,62 @@ class LifecycleTests(unittest.TestCase):
             self.assertIs(manager.get_websocket("chat"), new)
             manager.disconnect(new, "chat")
             self.assertIsNone(manager.get_websocket("chat"))
+
         asyncio.run(check())
 
     @patch.object(home, "leases")
     @patch.object(home, "init_database")
     def test_readiness(self, db, redis):
-        self.assertEqual(home.readiness(), {"status": "ready"})
+        body = home.HealthRequest.model_validate(
+            {
+                "info": {
+                    "server_id": "00000000-0000-4000-8000-000000000001",
+                    "client_ip": "127.0.0.1",
+                    "client_port": 8080,
+                },
+                "data": {},
+            }
+        )
+        self.assertEqual(home.readiness(body), {"status": "ready"})
         redis.ping.side_effect = RedisUnavailable()
-        self.assertEqual(home.readiness().status_code, 503)
+        self.assertEqual(getattr(home.readiness(body), "status_code"), 503)
         db.side_effect = OperationalError(None, None, Exception())
-        self.assertEqual(home.readiness().status_code, 503)
-        self.assertEqual(home.health(), {"status": "ok"})
+        self.assertEqual(getattr(home.readiness(body), "status_code"), 503)
+        self.assertEqual(home.health(body), {"status": "ok"})
 
 
-@unittest.skipUnless(os.getenv("UNISPY_TEST_POSTGRES") == "1",
-                     "Requires an isolated UniSpy PostgreSQL database")
+@unittest.skipUnless(
+    os.getenv("UNISPY_TEST_POSTGRES") == "1",
+    "Requires an isolated UniSpy PostgreSQL database",
+)
 class RegistrationIntegrationTests(unittest.TestCase):
     def test_subprofile_failure_rolls_back_user_and_profile(self):
         from types import SimpleNamespace
+
         from sqlalchemy import select
         from sqlalchemy.orm import Session
-        from backends.library.database.pg_orm import get_engine, Users, Profiles
-        from backends.protocols.gamespy.presence_search_player.handlers import NewUserHandler
+
+        from backends.library.database.pg_orm import Profiles, Users, get_engine
+        from backends.protocols.gamespy.presence_search_player.handlers import (
+            NewUserHandler,
+        )
 
         nick = uuid4().hex[:14]
         email = f"{nick}@example.invalid"
         req = RequestBase.model_construct(
             info=SimpleNamespace(client_ip="127.0.0.1"),
-            data=SimpleNamespace(email=email, password="fixture", nick=nick,
-                                 namespace_id=0, product_id=1),
+            data=SimpleNamespace(
+                email=email, password="fixture", nick=nick, namespace_id=0, product_id=1
+            ),
         )
-        with patch.object(NewUserHandler, "_create_subprofile",
-                          side_effect=RuntimeError("injected")) as create:
+        with patch.object(
+            NewUserHandler, "_create_subprofile", side_effect=RuntimeError("injected")
+        ) as create:
             with self.assertRaisesRegex(RuntimeError, "injected"):
                 NewUserHandler(req).handle()
             create.assert_called_once()
         with Session(get_engine()) as session:
             self.assertIsNone(session.scalar(select(Users).where(Users.email == email)))
-            self.assertIsNone(session.scalar(select(Profiles).where(Profiles.nick == nick)))
+            self.assertIsNone(
+                session.scalar(select(Profiles).where(Profiles.nick == nick))
+            )

@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 umask 077
+post_internal() {
+    local path=$1 body=$2
+    shift 2
+    curl -fsS "$@" -H 'Content-Type: application/json' --data '{"info":{"server_id":"00000000-0000-4000-8000-000000000001","client_ip":"127.0.0.1","client_port":8080},"data":'"$body"'}' "http://127.0.0.1:8080/$path"
+}
 export MODE=$1
 case "$MODE" in unit|direct|relay|auto|mixed|restart) ;; *) exit 2;; esac
 export PGHOST=127.0.0.1 PGPORT=5432 PGUSER=unispy PGDATABASE=unispy_ci
@@ -88,7 +93,7 @@ export UNISPY_AUTH_KEY="$bin/auth.pem"
 backend() {
     PYTHONPATH="$CI_WORK/backends" UNISPY_RELAY_CONFIG="$CI_WORK/server.json" python -m uvicorn backends.routers.home:app --port 8080 >>"$CI_WORK/backend.log" 2>&1 &
     children+=("$!")
-    curl --retry 20 --retry-connrefused --retry-delay 1 -fs http://127.0.0.1:8080/health/ready >/dev/null
+    post_internal health/ready '{}' --retry 20 --retry-connrefused --retry-delay 1 >/dev/null
 }
 wait_log() {
     for _ in {1..100}; do
@@ -141,7 +146,7 @@ PYTHONPATH="$CI_WORK/frontends" python -u src/frontends/app.py >"$CI_WORK/fronte
 children+=("$!")
 wait_log "$CI_WORK/frontend.log" 'Server successfully launched'
 for _ in {1..50}; do
-    online=$(curl -fs http://127.0.0.1:8080/services | python -c 'import json,sys;print(sum(r["online"] for r in json.load(sys.stdin)))')
+    online=$(post_internal services '{}' | python -c 'import json,sys;print(sum(r["online"] for r in json.load(sys.stdin)))')
     [[ $online == "$expected_online" ]] && break
     sleep .2
 done
@@ -203,15 +208,15 @@ done
 if [[ $MODE == direct ]]; then
     python scripts/ci/protocols_live.py | tee -a "$report/sdk.txt"
     python scripts/ci/dwc_live.py | tee -a "$report/sdk.txt"
-    services='http://127.0.0.1:8080/services/common/SSLEdge?online=true'
-    curl -fsS "$services" | python -c 'import json,sys; assert [s["listening_port"] for s in json.load(sys.stdin)] == [18443]'
+    services='{"protocol":"common","name":"SSLEdge","online":true}'
+    post_internal services "$services" | python -c 'import json,sys; assert [s["listening_port"] for s in json.load(sys.stdin)] == [18443]'
     result=$(curl --max-time 10 -fsS --cacert "$CI_WORK/edge.pem" https://127.0.0.1:18443/st_highscore/top_1.txt)
     [[ $result == 0 ]]
     kill -TERM "${children[1]}"
     wait "${children[1]}"
     children[1]=''
-    [[ $(curl -fsS "$services") == '[]' ]]
-    [[ $(curl -fsS 'http://127.0.0.1:8080/services?protocol=dwc&online=true') == '[]' ]]
-    [[ $(curl -fsS "http://127.0.0.1:8080/services?online=true") == "[]" ]]
+    [[ $(post_internal services "$services") == '[]' ]]
+    [[ $(post_internal services '{"protocol":"dwc","online":true}' ) == '[]' ]]
+    [[ $(post_internal services '{"online":true}' ) == "[]" ]]
     echo 'PASS TLS edge registration, WebServices relay and shutdown' | tee -a "$report/sdk.txt"
 fi

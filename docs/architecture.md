@@ -66,8 +66,8 @@ every 30 seconds. PostgreSQL stores the owner. A new registration supersedes
 the previous instance. Stale heartbeats return HTTP 409, including after a
 Redis restart. An explicit shutdown revokes only the owning instance.
 
-Use GET /services with optional protocol, name, server_id and online filters.
-GET /services/common/SSLEdge?online=true returns active SSL Edge instances.
+Use POST /services with optional protocol, name, server_id and online filters.
+POST /services/common/SSLEdge with data.online=true returns active SSL Edge instances.
 Keep discovery and backend RPC on a trusted network. The unused public
 /token placeholder has been removed. Per-protocol provider identities use
 [signed partner authentication](partner-auth.md). See [SSL Edge](ssl-edge.md)
@@ -114,3 +114,21 @@ Keep package initializers free of business logic. Register routes in
 `src/backends/routers/<family>`. Shared registration and partner authentication
 live under `common`. Run `python scripts/ci/architecture.py` from the repository
 root to check package boundaries, module presence and direct storage calls.
+
+### Internal HTTP migration
+
+Deploy the backend, frontends, service discovery clients and probes together.
+Every application HTTP route requires POST with exactly two top-level keys.
+The frontend populates `info` with the listener UUID and socket peer. Service
+tasks use the listener address and port. Business fields go inside `data`.
+WebSocket connections carry real-time events. No new frontend token is required.
+
+```sh
+curl -fsS http://127.0.0.1:8080/services -H 'Content-Type: application/json' \
+  --data '{"info":{"server_id":"00000000-0000-4000-8000-000000000001","client_ip":"127.0.0.1","client_port":8080},"data":{"online":true}}'
+```
+
+For /health, /health/live and /health/ready use an empty object for data.
+For /services/register, /services/heartbeat and /services/unregister send
+config and instance in data. For SAKE file transfers send metadata and a
+URL-safe base64 payload in data. Download responses remain binary.

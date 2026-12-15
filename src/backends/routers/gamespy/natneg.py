@@ -2,7 +2,6 @@ from fastapi import APIRouter, Request
 
 from backends.library.abstractions.contracts import (
     RESPONSES_DEF,
-    DataResponse,
     OKResponse,
     Response,
 )
@@ -12,16 +11,14 @@ from backends.protocols.gamespy.natneg.handlers import (
     ReportHandler,
 )
 from backends.protocols.gamespy.natneg.requests import (
+    AddressCheckRequest,
     ConnectRequest,
+    ErtAckRequest,
     InitRequest,
     ReportRequest,
 )
 from backends.protocols.gamespy.natneg.responses import ConnectResponse
 from backends.urls import NATNEG
-from core.contracts.natneg.requests import (
-    AddressCheckRequest,
-    ErtAckRequest,
-)
 
 router = APIRouter(tags=["NatNeg"])
 
@@ -33,7 +30,9 @@ def address_check(request: AddressCheckRequest) -> Response:
 
 @router.post(f"{NATNEG}/ConnectHandler", responses=RESPONSES_DEF)
 def connect(request: ConnectRequest, http: Request) -> ConnectResponse:
-    handler = ConnectHandler(request, direct_only=getattr(http.app.state, "relay_mode", None) == "direct")
+    handler = ConnectHandler(
+        request, direct_only=getattr(http.app.state, "relay_mode", None) == "direct"
+    )
     handler.handle()
     return handler.response
 

@@ -222,3 +222,12 @@ class PrivateRequest(ChannelMessageRequestBase):
 
 class UtmRequest(ChannelMessageRequestBase):
     pass
+
+
+from pydantic import UUID4, BaseModel
+
+
+class WebsocketIpBindRequest(BaseModel):
+    server_id: UUID4
+    client_ip_address: str
+    client_ws_address: str

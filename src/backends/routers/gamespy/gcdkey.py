@@ -1,5 +1,3 @@
-from uuid import UUID
-
 from fastapi import APIRouter
 
 from backends.library.abstractions.contracts import RESPONSES_DEF
@@ -20,7 +18,7 @@ def packet(request: PacketRequest) -> PacketResponse:
 
 
 @router.post(f"{GCDKEY}/ExpireHandler", responses=RESPONSES_DEF)
-def expire_sessions(server_id: UUID) -> list[Reply]:
-    handler = ExpireHandler(ExpireRequest(server_id=server_id))
+def expire_sessions(request: ExpireRequest) -> list[Reply]:
+    handler = ExpireHandler(request)
     handler.handle()
     return handler.response.result.replies

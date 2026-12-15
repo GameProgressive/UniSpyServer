@@ -1,14 +1,10 @@
 from enum import Enum
-from typing import Any
-import uuid
-from pydantic import UUID4, BaseModel
+
 import backends.library.abstractions.contracts as lib
-from core.contracts.base import ClientInfo
 import core.contracts.chat.requests as fnt
 
 
 class RequestBase(lib.RequestBase):
-    info: ClientInfo
     data: fnt.RequestBase
 
 
@@ -92,6 +88,7 @@ class GetKeyRequest(RequestBase):
 class ChannelRequestBase(RequestBase):
     data: fnt.ChannelRequestBase
 
+
 # region Channel
 
 
@@ -165,7 +162,12 @@ class PublishMessageType(Enum):
     USER = 1
 
 
-class WebsocketIpBindRequest(BaseModel):
-    server_id: UUID4
-    client_ip_address: str
-    client_ws_address: str
+import core.contracts.chat.messages as messages
+
+
+class WebsocketIpBindRequest(RequestBase):
+    data: fnt.WebsocketIpBindRequest
+
+
+class BroadcastRequest(RequestBase):
+    data: messages.WebsocketMessage

@@ -29,5 +29,7 @@ class ExpireHandler(HandlerBase[ExpireRequest]):
 
     def _data_operate(self) -> None:
         self._result = ExpireResult(
-            replies=expire(self._session, self._request.server_id, datetime.now(UTC))
+            replies=expire(
+                self._session, self._request.info.server_id, datetime.now(UTC)
+            )
         )

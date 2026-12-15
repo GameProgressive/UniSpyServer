@@ -7,6 +7,7 @@ from core.configs import CONFIG
 from frontends.gamespy.library.exceptions.general import UniSpyException
 from frontends.gamespy.library.network.backend_client import backend
 from frontends.gamespy.library.network.http_handler import HttpHandler
+from frontends.library.network.envelope import client_body
 
 _PAGE = re.compile(
     r"/(?:games/([a-z0-9_-]{1,64})/web|([a-z0-9_-]{1,64}))/"
@@ -40,7 +41,9 @@ def serve_statistics(handler: HttpHandler) -> bool:
         pid = parse_qs(query, max_num_fields=64).get("pid", [""])[0]
         result = backend.post(
             f"{CONFIG.backend.http_url}/GameSpy/GameStatus/StatisticsHandler",
-            json={"game": game, "page": match[3].lower(), "pid": pid},
+            json=client_body(
+                handler.conn, {"game": game, "page": match[3].lower(), "pid": pid}
+            ),
         )
     except (OverflowError, ValueError):
         handler.send_error(400)

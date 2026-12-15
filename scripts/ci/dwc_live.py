@@ -194,7 +194,18 @@ def pokemon():
 
 if __name__ == "__main__":
     assert os.environ["MODE"] == "direct" and os.environ["PGDATABASE"] == "unispy_ci"
-    registry = call(8080, "/services?protocol=dwc&online=true").json()
+    registry = requests.post(
+        "http://127.0.0.1:8080/services",
+        json={
+            "info": {
+                "server_id": "00000000-0000-4000-8000-000000000001",
+                "client_ip": "127.0.0.1",
+                "client_port": 8080,
+            },
+            "data": {"protocol": "dwc", "online": True},
+        },
+        timeout=5,
+    ).json()
     assert {row["server_name"] for row in registry} == set(ServiceName)
     service_token = login()
     downloads(service_token)

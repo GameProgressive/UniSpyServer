@@ -10,6 +10,7 @@ import time
 from collections.abc import Callable, Mapping, Sequence
 from typing import Literal
 from urllib.parse import urlsplit
+from uuid import NAMESPACE_URL, uuid5
 
 import httpx
 from cryptography.exceptions import InvalidSignature
@@ -18,6 +19,8 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
     Ed25519PublicKey,
 )
 
+import core.contracts.base as core
+from backends.services.partner_auth import requests as models
 from core.contracts.partner_auth import ResolveRequest, ResolveResponse
 
 KEY_ID_HEADER = "x-unispy-partner-auth-key-id"
@@ -192,7 +195,18 @@ def _unique_fields(fields: list[tuple[str, object]]) -> dict[str, object]:
 def sign_request(
     request: ResolveRequest, key: SigningKey
 ) -> tuple[bytes, dict[str, str]]:
-    body = request.model_dump_json(exclude_none=True).encode("utf-8")
+    # This caller is a server, without a game socket. Identify its signing key
+    # and advertised endpoint. These fields are never authorization inputs.
+    info = core.ClientInfo(
+        server_id=uuid5(NAMESPACE_URL, "partner-auth:" + key.key_id),
+        client_ip=os.getenv("UNISPY_PARTNER_AUTH_SOURCE_IP", "127.0.0.1"),
+        client_port=int(os.getenv("UNISPY_PARTNER_AUTH_SOURCE_PORT", "8080")),
+    )
+    body = (
+        models.ResolveRequest(info=info, data=request)
+        .model_dump_json(exclude_none=True)
+        .encode("utf-8")
+    )
     return body, key.sign(_REQUEST, body)
 
 
@@ -207,9 +221,13 @@ def verify_request(
     try:
         data = json.loads(body.decode("utf-8"), object_pairs_hook=_unique_fields)
         # The nonce factory is for clients only. Never invent a nonce on receipt.
-        if not isinstance(data, dict) or "nonce" not in data:
+        if (
+            not isinstance(data, dict)
+            or not isinstance(data.get("data"), dict)
+            or "nonce" not in data["data"]
+        ):
             raise ValueError("missing nonce")
-        request = ResolveRequest.model_validate(data)
+        request = models.ResolveRequest.model_validate(data).data
     except (ValueError, RecursionError):
         raise WireError(400) from None
     digest = hashlib.sha256(

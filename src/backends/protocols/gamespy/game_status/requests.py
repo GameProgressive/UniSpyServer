@@ -34,10 +34,5 @@ class UpdateGameRequest(RequestBase):
     data: fnt.UpdateGameRequest
 
 
-from pydantic import BaseModel
-
-from core.contracts.game_status.requests import StatisticsRequest
-
-
-class StatisticsRequestEnvelope(BaseModel):
-    page: StatisticsRequest
+class StatisticsRequestEnvelope(RequestBase):
+    data: fnt.StatisticsRequest

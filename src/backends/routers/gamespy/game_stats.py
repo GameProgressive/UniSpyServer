@@ -30,7 +30,6 @@ from backends.protocols.gamespy.game_status.responses import (
     SetPlayerDataResponse,
 )
 from backends.urls import GAMESTATUS
-from core.contracts.game_status.requests import StatisticsRequest
 
 router = APIRouter(tags=["Game status"])
 
@@ -85,8 +84,8 @@ def get_profileid(request: GetProfileIdRequest) -> GetProfileIdResponse:
 
 
 @router.post(f"{GAMESTATUS}/StatisticsHandler", response_class=PlainTextResponse)
-def statistics(request: StatisticsRequest) -> str:
-    handler = StatisticsHandler(StatisticsRequestEnvelope(page=request))
+def statistics(request: StatisticsRequestEnvelope) -> str:
+    handler = StatisticsHandler(request)
     handler.handle()
     output = handler.response.result.text
     if output is None:

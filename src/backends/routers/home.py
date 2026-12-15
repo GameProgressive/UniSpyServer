@@ -91,14 +91,17 @@ def general_exception_handler(_, exc: Exception):
     )
 
 
-@app.get("/health/live")
-@app.get("/health")
-def health() -> dict[str, str]:
+from backends.services.requests import HealthRequest
+
+
+@app.post("/health/live")
+@app.post("/health")
+def health(body: HealthRequest) -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.get("/health/ready")
-def readiness():
+@app.post("/health/ready")
+def readiness(body: HealthRequest):
     try:
         init_database()
         leases.ping()

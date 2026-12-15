@@ -53,3 +53,14 @@ class FileRequest(FileMetadata):
 class FileResponse(FileMetadata):
     result: FileResult
     file_id: Identifier | None = None
+
+
+from pydantic import ConfigDict
+
+
+class TransferRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid", ser_json_bytes="base64", val_json_bytes="base64"
+    )
+    metadata: FileRequest
+    payload: bytes = Field(max_length=MAX_UPLOAD_BYTES)

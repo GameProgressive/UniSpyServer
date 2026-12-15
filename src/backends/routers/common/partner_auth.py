@@ -8,11 +8,13 @@ from redis.exceptions import RedisError
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from backends.library.abstractions.bounded import bounded_route
 from backends.library.database.engine import get_engine
 from backends.services.partner_auth import service, wire
+from backends.services.partner_auth.requests import ResolveRequest
 from backends.services.register import leases
 
-router = APIRouter()
+router = APIRouter(route_class=bounded_route(wire.MAX_RESOLVER_BODY_BYTES))
 _NO_STORE = {"Cache-Control": "no-store"}
 
 
@@ -40,13 +42,9 @@ def _resolve(issuer: str, request: Request, body: bytes) -> Response:
 
 
 @router.post("/internal/partner-auth/resolve", include_in_schema=False)
-async def resolve_partner(request: Request) -> Response:
+async def resolve_partner(request: Request, envelope: ResolveRequest) -> Response:
     issuer = os.environ.get("UNISPY_PARTNER_AUTH_RESOLVER_ISSUER")
     if not issuer:
         return Response(status_code=404, headers=_NO_STORE)
-    body = bytearray()
-    async for chunk in request.stream():
-        if len(body) + len(chunk) > wire.MAX_RESOLVER_BODY_BYTES:
-            return Response(status_code=413, headers=_NO_STORE)
-        body.extend(chunk)
-    return await run_in_threadpool(_resolve, issuer, request, bytes(body))
+    # Verify the exact signed bytes, including info. Never reserialize the DTO.
+    return await run_in_threadpool(_resolve, issuer, request, await request.body())

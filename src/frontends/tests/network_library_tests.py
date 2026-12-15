@@ -250,7 +250,9 @@ class TransportTests(unittest.TestCase):
             ["/services/register", "/services/heartbeat", "/services/heartbeat"],
         )
         for call in post.call_args_list:
-            data = json.loads(call.kwargs["data"])
+            envelope = json.loads(call.kwargs["data"])
+            self.assertEqual(envelope["data"]["instance"], str(service._instance))
+            data = envelope["data"]["config"]
             self.assertEqual(data["protocol"], "example")
             self.assertEqual(data["listening_port"], service.config.listening_port)
         stop.assert_called_once()

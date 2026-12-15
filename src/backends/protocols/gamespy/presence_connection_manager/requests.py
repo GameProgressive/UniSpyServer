@@ -1,22 +1,17 @@
-from typing import Any, Optional, Union
+from typing import Any
 
-from pydantic import ValidationError
-
-from core.contracts.presence_connection_manager.enums import (
-    GPStatusCode,
-    LoginType,
-    SdkRevisionType,
-)
-
+import core.contracts.presence_connection_manager.requests as fnt
 from backends.library.abstractions.contracts import RequestBase
+from core.contracts.presence_connection_manager.enums import (
+    LoginType,
+)
 from core.contracts.presence_search_player.exceptions import (
     GPException,
 )
-import core.contracts.presence_connection_manager.requests as fnt
 
 
 class ErrorOnParse(RequestBase):
-    raw_request: str
+    pass
 
 
 # region buddy
@@ -103,7 +98,6 @@ class LogoutRequest(RequestBase):
     data: fnt.LogoutRequest
 
 
-
 # region profile
 
 
@@ -111,30 +105,24 @@ class GetProfileRequest(RequestBase):
     data: fnt.GetProfileRequest
 
 
-
 class NewProfileRequest(RequestBase):
     data: fnt.NewProfileRequest
-
 
 
 class RegisterCDKeyRequest(RequestBase):
     data: fnt.RegisterCDKeyRequest
 
 
-
 class RegisterNickRequest(RequestBase):
     data: fnt.RegisterNickRequest
-
 
 
 class UpdateProfileRequest(RequestBase):
     data: fnt.UpdateProfileRequest
 
 
-
 class UpdateUserInfoRequest(RequestBase):
     data: fnt.UpdateUserInfoRequest
-
 
 
 if __name__ == "__main__":

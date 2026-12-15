@@ -54,7 +54,7 @@ Listener names and overrides are defined in [listeners.py](../src/core/contracts
 | [TonyHawk, Team17](publishers/content.md) | Content catalogues, downloads and moderated Tony Hawk uploads. |
 | [PublicAPI](publishers/public-api.md) | Game catalogue, server browser, rankings, statistics, events and private profile claims. |
 
-`GET /services?online=true` on the private backend shows active registrations. Opening every group adds 33 registered listeners. URS adds one more. The three additional Mangler reply sockets are owned by the base listener.
+`POST /services with data.online=true` on the private backend shows active registrations. Opening every group adds 33 registered listeners. URS adds one more. The three additional Mangler reply sockets are owned by the base listener.
 
 ## Verification
 

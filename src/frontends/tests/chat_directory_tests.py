@@ -224,7 +224,15 @@ class ChatDirectoryTests(TestCase):
         # A regular client broadcast must never be interpreted as a membership change.
         self.assertEqual(
             self.http.post(
-                "/GameSpy/Chat/MessageBroadcast", json=event.model_dump(mode="json")
+                "/GameSpy/Chat/MessageBroadcast",
+                json=dict(
+                    info=dict(
+                        server_id=str(self.server),
+                        client_ip="127.0.0.1",
+                        client_port=1000,
+                    ),
+                    data=event.model_dump(mode="json"),
+                ),
             ).status_code,
             400,
         )

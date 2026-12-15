@@ -36,6 +36,7 @@ from backends.protocols.gamespy.chat.handlers import (
 )
 from backends.protocols.gamespy.chat.requests import (
     AtmRequest,
+    BroadcastRequest,
     CdkeyRequest,
     CryptRequest,
     GetChannelKeyRequest,
@@ -92,18 +93,17 @@ from backends.protocols.gamespy.chat.responses import (
     WhoResponse,
 )
 from backends.urls import CHAT
-from core.contracts.chat.messages import WebsocketMessage
 
 router = APIRouter(lifespan=launch_brocker, tags=["Chat"])
 client_pool = {}
 
 
 @router.post(f"{CHAT}/MessageBroadcast", responses=RESPONSES_DEF)
-def publish_message(request: WebsocketMessage) -> OKResponse:
+def publish_message(request: BroadcastRequest) -> OKResponse:
     """
     client send broadcast message to this route, it will broadcast to redis and websocket clients which should be receive message
     """
-    MessageBroadcastHandler.broadcast_global(request)
+    MessageBroadcastHandler.broadcast_global(request.data)
     return OKResponse()
 
 
@@ -118,10 +118,10 @@ async def websocket_endpoint(ws: WebSocket, server_id: str = Query(...)):
 
 @router.post(f"{CHAT}/WebsocketIpBind", responses=RESPONSES_DEF)
 def client_ip_bind(request: WebsocketIpBindRequest):
-    if request.client_ws_address in get_manager().client_pool:
-        client = get_manager().client_pool[request.client_ws_address]
-        del get_manager().client_pool[request.client_ws_address]
-        get_manager().client_pool[request.client_ip_address] = client
+    if request.data.client_ws_address in get_manager().client_pool:
+        client = get_manager().client_pool[request.data.client_ws_address]
+        del get_manager().client_pool[request.data.client_ws_address]
+        get_manager().client_pool[request.data.client_ip_address] = client
 
 
 # region General

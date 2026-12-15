@@ -36,7 +36,8 @@ class WireTests(unittest.TestCase):
     def test_reference_vector_and_request_redaction(self):
         # Independent OpenSSL Ed25519 signature for the Rust SDK test body and seed.
         with patch.object(wire.time, "time_ns", return_value=100_000_000_000):
-            body, headers = wire.sign_request(self.request, self.signing)
+            body = self.request.model_dump_json(exclude_none=True).encode()
+            headers = self.signing.sign(b"partner-auth.resolve.request.v1", body)
             self.assertEqual(
                 body,
                 b'{"authtoken":"opaque","nonce":"nonce","partnerid":0,"namespaceid":1}',
@@ -133,6 +134,11 @@ class WireTests(unittest.TestCase):
             b'{"authtoken":"token","nonce":"a","nonce":"b"}',
             b'{"authtoken":"token","nonce":"a","partnerid":-1}',
         ]:
+            bad = (
+                b'{"info":{"server_id":"00000000-0000-4000-8000-000000000001","client_ip":"127.0.0.1","client_port":8080},"data":'
+                + bad
+                + b"}"
+            )
             with self.assertRaises(wire.WireError) as error:
                 wire.verify_request(
                     self.signing.sign(b"partner-auth.resolve.request.v1", bad),

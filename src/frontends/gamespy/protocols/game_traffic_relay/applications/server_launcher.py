@@ -17,7 +17,6 @@ from frontends.gamespy.protocols.game_traffic_relay.contracts.general import (
 
 
 class Service(ServiceBase):
-
     def __init__(self) -> None:
         super().__init__(
             config_name="GameTrafficRelay",
@@ -40,12 +39,15 @@ class Service(ServiceBase):
         )
 
         req_str = req.model_dump(mode="json")
-        data_to_send = {"data": req_str}
+        from frontends.library.network.envelope import service_body
+
+        data_to_send = service_body(self.config, req_str)
         import json
 
         data_to_send_str = json.dumps(data_to_send)
         self._heartbeat_to_backend(
-            f"{CONFIG.backend.http_url}/GameSpy/GameTrafficRelay/Heartbeat", data_to_send_str
+            f"{CONFIG.backend.http_url}/GameSpy/GameTrafficRelay/Heartbeat",
+            data_to_send_str,
         )
 
     def __check_expired_connection(self):

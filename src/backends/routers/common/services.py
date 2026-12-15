@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException, Request
 from redis.exceptions import RedisError
 from sqlalchemy.exc import SQLAlchemyError
 
+import backends.services.requests as req
 from backends.library.utils.misc import check_public_ip
 from backends.services.register import (
     LeaseConflict,
@@ -26,16 +27,15 @@ def _client_ip(request: Request, config: ServerConfig) -> str:
     return request.client.host
 
 
-@router.get("/services")
-@router.get("/services/{protocol}/{name}")
-def services(
-    protocol: str | None = None,
-    name: str | None = None,
-    online: bool | None = None,
-    server_id: UUID | None = None,
-    server_name: str | None = None,
-) -> list[dict]:
-    """Return all matching registrations, including offline nodes unless filtered."""
+@router.post("/services")
+@router.post("/services/{protocol}/{name}")
+def services(body: req.DiscoveryRequest, request: Request) -> list[dict]:
+    data = body.data
+    protocol = request.path_params.get("protocol", data.protocol)
+    name = request.path_params.get("name", data.name)
+    online, server_id, server_name = data.online, data.server_id, data.server_name
+    if protocol != (data.protocol or protocol) or name != (data.name or name):
+        raise HTTPException(400, "Conflicting discovery filters")
     if name is not None and server_name is not None and name != server_name:
         raise HTTPException(400, "Conflicting service names")
     try:
@@ -61,23 +61,18 @@ def _activate(
 
 @router.post("/")
 @router.post("/services/register")
-def register(
-    request: Request, config: ServerConfig, instance: UUID | None = None
-) -> dict:
-    return _activate(request, config, instance, renew=False)
+def register(request: Request, body: req.RegistrationRequest) -> dict:
+    return _activate(request, body.data.config, body.data.instance, renew=False)
 
 
 @router.post("/services/heartbeat")
-def heartbeat(
-    request: Request, config: ServerConfig, instance: UUID | None = None
-) -> dict:
-    return _activate(request, config, instance, renew=True)
+def heartbeat(request: Request, body: req.RegistrationRequest) -> dict:
+    return _activate(request, body.data.config, body.data.instance, renew=True)
 
 
 @router.post("/services/unregister")
-def remove_service(
-    request: Request, config: ServerConfig, instance: UUID
-) -> dict[str, bool]:
+def remove_service(request: Request, body: req.RemovalRequest) -> dict[str, bool]:
+    config, instance = body.data.config, body.data.instance
     _client_ip(request, config)
     try:
         return {

@@ -18,10 +18,11 @@ from frontends.gamespy.protocols.chat.aggregates.enums import MessageType
 from frontends.gamespy.protocols.chat.aggregates.exceptions import (
     EXCEPTIONS,
     ChatException,
-    IRCException,
     IrcChannelException,
+    IRCException,
 )
 from frontends.gamespy.protocols.chat.applications.client import Client
+from frontends.library.network.envelope import client_body
 
 
 class CmdHandlerBase(lib.CmdHandlerBase):
@@ -120,7 +121,7 @@ class ChannelHandlerBase(PostLoginHandlerBase):
         )
         resp = backend.post(
             f"{CONFIG.backend.http_url}/GameSpy/{self._client.server_config.server_name}/MessageBroadcast",
-            json=message.model_dump(mode="json"),
+            json=client_body(self._client.connection, message.model_dump(mode="json")),
         )
         self._client.log_network_upload(message.model_dump_json())
         if resp.status_code != 200:

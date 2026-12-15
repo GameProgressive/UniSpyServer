@@ -82,3 +82,12 @@ providers. If several issuers share a namespace and a client supplies no
 unambiguous route, use a locally issued grant or a GP ticket for that client.
 Disabled issuers, revoked grants, unknown signing keys and out-of-policy
 titles fail authentication. The backend looks up policy on each exchange.
+
+### Resolver migration
+
+Upgrade both peers together. The signature covers the complete POST body,
+including `info` and `data`. Move the existing token, nonce and optional
+partner and namespace IDs under `data`. The Python caller derives the server
+UUID from its signing key ID and advertises UNISPY_PARTNER_AUTH_SOURCE_IP
+and UNISPY_PARTNER_AUTH_SOURCE_PORT (defaults 127.0.0.1 and 8080).
+Only the signed identity and grant policy authorize a request.

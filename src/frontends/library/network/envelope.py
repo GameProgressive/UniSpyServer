@@ -23,3 +23,25 @@ def bind_sender(send, server_id: UUID, client_ip: str, client_port: int):
         return send(path, request_body(info, data))
 
     return post
+
+
+def service_body(config, data: dict) -> dict:
+    return request_body(
+        core.ClientInfo(
+            server_id=config.server_id,
+            client_ip=config.listening_address,
+            client_port=config.listening_port,
+        ),
+        data,
+    )
+
+
+def client_body(connection, data: dict) -> dict:
+    return request_body(
+        core.ClientInfo(
+            server_id=connection.unispy_param.config.server_id,
+            client_ip=connection.remote_ip,
+            client_port=connection.remote_port,
+        ),
+        data,
+    )

@@ -98,7 +98,7 @@ Verify startup from the backend host. A service registration indicates a
 running listener. Individual titles still need their configuration.
 
 ```sh
-curl -fsS 'http://127.0.0.1:8080/services?protocol=dwc&online=true'
+curl -fsS http://127.0.0.1:8080/services -H 'Content-Type: application/json' --data '{"info":{"server_id":"00000000-0000-4000-8000-000000000001","client_ip":"127.0.0.1","client_port":8080},"data":{"protocol":"dwc","online":true}}'
 curl -fsS http://127.0.0.1:8090/
 ```
 

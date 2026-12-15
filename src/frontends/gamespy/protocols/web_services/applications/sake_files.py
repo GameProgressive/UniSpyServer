@@ -5,6 +5,7 @@ from email.parser import BytesHeaderParser
 from threading import BoundedSemaphore
 from urllib.parse import parse_qs
 
+import core.contracts.web_services.sake_files as files
 from core.contracts.web_services.sake_files import (
     FILE_PATH,
     MAX_UPLOAD_BYTES,
@@ -17,6 +18,7 @@ from frontends.gamespy.library.configs import CONFIG
 from frontends.gamespy.library.exceptions.general import UniSpyException
 from frontends.gamespy.library.network.backend_client import backend
 from frontends.gamespy.library.network.http_handler import HttpHandler
+from frontends.library.network.envelope import client_body
 
 _UPLOAD = "/sakefileserver/upload.aspx"
 _STREAM = "/sakefileserver/uploadstream.aspx"
@@ -163,11 +165,12 @@ def _transfer(handler: HttpHandler, path: str, query: str) -> bool:
     try:
         reply = backend.post(
             CONFIG.backend.http_url + FILE_PATH,
-            headers={
-                METADATA: request.model_dump_json(),
-                "Content-Type": "application/octet-stream",
-            },
-            data=payload,
+            json=client_body(
+                handler.conn,
+                files.TransferRequest(metadata=request, payload=payload).model_dump(
+                    mode="json"
+                ),
+            ),
         )
         if reply.status_code != 200:
             return fail(FileResult.SERVER_ERROR)

@@ -22,7 +22,7 @@ python -m uvicorn backends.routers.home:app --host 127.0.0.1 --port 8080
 python -u src/frontends/app.py
 ```
 
-Wait for /health and all ten registrations. Run the UniSpySDK probes documented in Samples/headless/LIVE.md. A fresh account and database are required on every repeat.
+Wait for POST /health and all ten registrations. Run the UniSpySDK probes documented in Samples/headless/LIVE.md. A fresh account and database are required on every repeat.
 
 ## Additional regression coverage
 

@@ -161,9 +161,9 @@ class FileStorageTests(FileHttpCase):
         client = TestClient(app)
         self.addCleanup(client.close)
 
-        def forward(url, headers, data):
+        def forward(url, json):
             self.assertEqual(url, CONFIG.backend.http_url + wire.FILE_PATH)
-            return client.post(wire.FILE_PATH, headers=headers, content=data)
+            return client.post(wire.FILE_PATH, json=json)
 
         self.enterContext(
             patch(

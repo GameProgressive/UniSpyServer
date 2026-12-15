@@ -37,8 +37,9 @@ class KeymasterUDP(UdpService):
         super().stop()
 
     def _expire(self) -> None:
-        server_id = self.unispy_param.config.server_id
-        url = f"{CONFIG.backend.http_url}/GameSpy/GCDKey/ExpireHandler?server_id={server_id}"
+        from frontends.library.network.envelope import service_body
+
+        url = f"{CONFIG.backend.http_url}/GameSpy/GCDKey/ExpireHandler"
         assert isinstance(self._server, UDPServer)
         # Poll promptly for pending proofs, including those left by a restart.
         # Ordinary idle listeners need only remove inactive server leases.
@@ -55,7 +56,18 @@ class KeymasterUDP(UdpService):
                     self._challenge_sent.clear()
                     active_until = monotonic() + REAUTH_SECONDS + 1
                 try:
-                    status, replies = backend.post_json(url, timeout=(0.5, 1.0))
+                    status, replies = backend.post_json(
+                        url,
+                        json=service_body(
+                            self.unispy_param.config.model_copy(
+                                update={
+                                    "listening_port": self._server.server_address[1]
+                                }
+                            ),
+                            {},
+                        ),
+                        timeout=(0.5, 1.0),
+                    )
                     if status != 200 or not isinstance(replies, list):
                         raise UniSpyException("Unexpected expiry response")
                     for data in replies:

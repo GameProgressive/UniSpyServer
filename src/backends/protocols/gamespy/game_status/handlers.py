@@ -256,8 +256,8 @@ class StatisticsHandler(HandlerBase[StatisticsRequestEnvelope]):
         self._result = StatisticsResult(
             text=render(
                 self._session,
-                self._request.page.game,
-                self._request.page.page,
-                self._request.page.pid,
+                self._request.data.game,
+                self._request.data.page,
+                self._request.data.pid,
             )
         )

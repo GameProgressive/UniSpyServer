@@ -1,3 +1,4 @@
+import json
 import re
 import signal
 import threading
@@ -90,15 +91,26 @@ class ServiceBase:
                 try:
                     backend.post(
                         self._service_url("unregister"),
-                        json=self.config.model_dump(mode="json"),
+                        json=self._registration(),
                         timeout=(0.3, 0.5),
                     )
                 except UniSpyException:
                     self._logger.warn("Backend unavailable, lease will expire")
                 self._registered = False
 
+    def _registration(self):
+        from frontends.library.network.envelope import service_body
+
+        return service_body(
+            self.config,
+            {
+                "config": self.config.model_dump(mode="json"),
+                "instance": str(self._instance),
+            },
+        )
+
     def _service_url(self, action):
-        return f"{CONFIG.backend.http_url}/services/{action}?instance={self._instance}"
+        return f"{CONFIG.backend.http_url}/services/{action}"
 
     @staticmethod
     def get_data_from_backends(url: str, json_str: str):
@@ -123,7 +135,7 @@ class ServiceBase:
             return
         self._heartbeat_to_backend(
             self._service_url("heartbeat" if self._registered else "register"),
-            self.config.model_dump_json(),
+            json.dumps(self._registration()),
         )
         self._registered = True
 

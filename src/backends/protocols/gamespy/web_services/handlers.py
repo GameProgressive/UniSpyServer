@@ -487,7 +487,7 @@ class TransferHandler(HandlerBase[TransferRequest]):
 
     def _data_operate(self) -> None:
         metadata, body = transfer(
-            self._session, self._request.metadata, self._request.payload
+            self._session, self._request.data.metadata, self._request.data.payload
         )
         self._result = TransferResult(metadata=metadata, payload=body)
 
