@@ -1,19 +1,28 @@
-"""C&C wire fixtures and MatchBot encrypted loopback exchange."""
-
 import asyncio
 import os
 from unittest import IsolatedAsyncioTestCase, TestCase, skipUnless
 from unittest.mock import patch
 
+from fastapi import HTTPException
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
 from backends.protocols.ea import cnc, mangler
+from backends.protocols.ea.cnc.handlers import CNCOnlineHandler
+from backends.protocols.ea.cnc.requests import CNCOnlineRequest
+from backends.protocols.ea.mangler.handlers import CNCManglerHandler
+from backends.protocols.ea.mangler.requests import CNCManglerRequest
 from core.contracts.gateway import Request
 from frontends.ea.matchbot.client import Config, Connection, peer_user, run
 from frontends.ea.matchbot.matchmaking import Matchmaker
 from frontends.gamespy.library.encryption.gs_encryption import ChatCrypt
+from frontends.tests.protocol_helpers import in_session
+
+run_cnc = in_session(CNCOnlineHandler, CNCOnlineRequest)
+run_mangler = in_session(CNCManglerHandler, CNCManglerRequest)
+"""C&C wire fixtures and MatchBot encrypted loopback exchange."""
+
 
 CINFO = (
     r"\CINFO\Widen\30\LadID\0\LadPass\0\PointsMin\80\PointsMax\120\Points\1000"
@@ -55,7 +64,7 @@ class WireTests(TestCase):
 
         def send(data: bytes):
             with Session() as db:
-                return mangler.handle(
+                return run_mangler(
                     db,
                     Request(
                         method="UDP",
@@ -74,8 +83,11 @@ class WireTests(TestCase):
         body = replies[0].body
         self.assertEqual(body[8:17], bytes.fromhex("9c406d60cb0071072c"))
         self.assertEqual(body[:4], mangler.checksum(body[4:]))
-        for bad in [packet[:-1], packet + b"X", body, packet[:7] + b"x" + packet[8:]]:
+        for bad in [packet[:-1], body, packet[:7] + b"x" + packet[8:]]:
             self.assertFalse(send(bad))
+        with self.assertRaises(HTTPException) as caught:
+            send(packet + b"X")
+        self.assertEqual(caught.exception.status_code, 413)
         single = packet[4:16] + b"\x2b\x00" + packet[18:]
         self.assertEqual(len(send(mangler.checksum(single) + single)), 1)
 
@@ -100,36 +112,36 @@ class OnlineTests(TestCase):
                 {"path": path, "body": body, "stamp": modified},
             )
         req = Request(method="GET", path="/servserv/GeneralsZH/config.txt")
-        self.assertEqual(cnc.handle(self.db, req).body, config)
+        self.assertEqual(run_cnc(self.db, req).body, config)
         req.method = "HEAD"
-        resp = cnc.handle(self.db, req)
+        resp = run_cnc(self.db, req)
         self.assertEqual(resp.body, b"")
         self.assertEqual(resp.headers["Last-Modified"], modified)
         self.assertEqual(resp.headers["Content-Length"], str(len(config)))
         req.method = "GET"
         req.path = "/servserv/generals/config.txt"
-        self.assertEqual(cnc.handle(self.db, req).status, 503)
+        self.assertEqual(run_cnc(self.db, req).status, 503)
         for path in [
             "/servserv/GeneralsZH/%2e%2e",
             "/ccgenzh/count.txt",
             "/servserv/GeneralsZH/other.txt",
         ]:
             req.path = path
-            self.assertEqual(cnc.handle(self.db, req).status, 404)
+            self.assertEqual(run_cnc(self.db, req).status, 404)
         req.path = "/software/launch/arcadecount2.dll"
         req.query = "svcname=ccgenzh"
-        self.assertEqual(cnc.handle(self.db, req).body, b"\\count\\12\n")
+        self.assertEqual(run_cnc(self.db, req).body, b"\\count\\12\n")
         req.query += "&svcname=ccgenzh"
-        self.assertEqual(cnc.handle(self.db, req).status, 400)
+        self.assertEqual(run_cnc(self.db, req).status, 400)
 
     @patch.dict(os.environ, UNISPY_CNC_ONLINE_LADDER_GAME="ccgenzh")
     def test_persist_valid_bytes_only(self):
         request = Request(
             method="TCP", path="/ladder", client_ip="192.0.2.199", body=report(BODY)
         )
-        self.assertTrue(cnc.handle(self.db, request).close)
+        self.assertTrue(run_cnc(self.db, request).close)
         request.body = request.body[:-1]
-        self.assertEqual(cnc.handle(self.db, request).status, 400)
+        self.assertEqual(run_cnc(self.db, request).status, 400)
         rows = self.db.execute(
             text(
                 "SELECT gamename,body FROM ea.cnc_ladder_reports WHERE source_ip='192.0.2.199'"

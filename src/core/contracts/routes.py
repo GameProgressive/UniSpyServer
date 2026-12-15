@@ -48,3 +48,34 @@ ROUTES.update(
         DWC_TERMINAL + "/PacketHandler",
     )
 )
+
+EA_FESL = "/EA/FESL"
+
+ROUTES.update(dict.fromkeys(["FESL", "FESLServer"], EA_FESL + "/FrameHandler"))
+
+EA_THEATER = "/EA/Theater"
+
+ROUTES.update(
+    dict.fromkeys(
+        ["Theater", "TheaterServer", "TheaterUDP", "TheaterServerUDP"],
+        EA_THEATER + "/FrameHandler",
+    )
+)
+
+EA_CNC = "/EA/CNCOnline"
+
+ROUTES.update(dict.fromkeys(["CNCOnline", "CNCLadder"], EA_CNC + "/HttpHandler"))
+
+EA_MANGLER = "/EA/CNCMangler"
+
+ROUTES.update(dict.fromkeys(["CNCMangler"], EA_MANGLER + "/DatagramHandler"))
+
+EA_CRYSIS2 = "/EA/Crysis2"
+
+ROUTES.update(dict.fromkeys(["Crysis2"], EA_CRYSIS2 + "/HttpHandler"))
+
+EA_BLAZE = "/EA/BlazeRedirector"
+
+ROUTES.update(
+    dict.fromkeys(["BlazeRedirector"], EA_BLAZE + "/GetServerInstanceHandler")
+)

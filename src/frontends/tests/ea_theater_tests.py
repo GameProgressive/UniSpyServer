@@ -9,9 +9,13 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
-from backends.protocols.ea.theater import handle
+from backends.protocols.ea.theater.handlers import TheaterHandler
+from backends.protocols.ea.theater.requests import TheaterRequest
 from core.contracts.ea.frames import HEADER, decode, encode
 from core.contracts.gateway import Request
+from frontends.tests.protocol_helpers import in_session
+
+handle = in_session(TheaterHandler, TheaterRequest)
 
 
 @unittest.skipUnless(os.getenv("UNISPY_TEST_POSTGRES") == "1", "disposable PostgreSQL")

@@ -16,6 +16,7 @@ from starlette.concurrency import run_in_threadpool
 from backends.library.database.engine import get_engine
 from core.contracts.gateway import Request, Response
 from core.contracts.listeners import ENDPOINTS, Endpoint, rpc_token
+from core.contracts.routes import ROUTES
 
 router = APIRouter(prefix="/internal/protocols", tags=["Protocol listeners"])
 
@@ -72,7 +73,7 @@ def _dispatch(name: str, data: bytearray) -> HttpResponse:
 @router.post("/{name}")
 async def gateway(name: str, request: HttpRequest) -> HttpResponse:
     spec = ENDPOINTS.get(name)
-    if not spec:
+    if not spec or name in ROUTES:
         raise HTTPException(404, "Unknown listener")
     try:
         token = rpc_token()

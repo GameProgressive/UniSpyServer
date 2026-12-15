@@ -12,6 +12,7 @@ from backends.routers.gateway import handler_for
 from backends.routers.home import app
 from core.contracts.gateway import Delivery, Request, Response
 from core.contracts.listeners import ENDPOINTS
+from core.contracts.routes import ROUTES
 from frontends.gateway import launcher, rpc
 from frontends.gateway.stream import Channel, Peers, packet_size
 
@@ -36,11 +37,14 @@ class GatewayTests(unittest.TestCase):
         )
         msg = Request(method="GET", path="/healthz").model_dump_json()
         self.assertEqual(
-            client.post(prefix + "NP", headers=auth, content=msg).status_code, 400
+            client.post(
+                ROUTES.get("NP", prefix + "NP"), headers=auth, content=msg
+            ).status_code,
+            400,
         )
         self.assertEqual(
             client.post(
-                prefix + "DNAS", headers=auth, content=bytes(400000)
+                ROUTES.get("DNAS", prefix + "DNAS"), headers=auth, content=bytes(400000)
             ).status_code,
             413,
         )
@@ -53,7 +57,10 @@ class GatewayTests(unittest.TestCase):
                 client.post(path, headers=auth, content=msg).status_code, 404
             )
         for name in ENDPOINTS:
-            self.assertTrue(callable(handler_for(name)), name)
+            if name in ROUTES:
+                self.assertIn(ROUTES[name], app.openapi()["paths"])
+            else:
+                self.assertTrue(callable(handler_for(name)), name)
 
     def test_selection_and_limits(self):
         with patch.dict(

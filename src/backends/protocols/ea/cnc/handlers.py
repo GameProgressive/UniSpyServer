@@ -5,10 +5,14 @@ import re
 from email.utils import parsedate_to_datetime
 from urllib.parse import parse_qs
 
-from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from backends.library.abstractions.handler_base import HandlerBase
 from core.contracts.gateway import Request, Response
+
+from . import data as storage
+from .requests import CNCOnlineRequest
+from .responses import CNCOnlineResponse
 
 _GAMES = {"ccgenerals", "ccgenzh"}
 _ASSET = re.compile(
@@ -91,12 +95,8 @@ def _report(db: Session, request: Request) -> Response:
         return Response(status=503, close=True)
     if not valid_report(request.body):
         return Response(status=400, close=True)
-    db.execute(
-        text("""
-            INSERT INTO ea.cnc_ladder_reports(gamename, source_ip, body)
-            VALUES (:game, CAST(:ip AS inet), :body)
-        """),
-        {"game": game, "ip": request.client_ip, "body": request.body},
+    storage.insert_cnc_ladder_reports(
+        db, {"game": game, "ip": request.client_ip, "body": request.body}
     )
     return Response(close=True)
 
@@ -119,43 +119,51 @@ def _valid_asset(path: str, body: bytes, modified: str) -> bool:
     return True
 
 
-def handle(db: Session, request: Request) -> Response:
-    if request.method in ("OPEN", "CLOSE"):
-        return Response()
-    if request.method == "TCP":
-        return _report(db, request)
-    if request.method not in ("GET", "HEAD"):
-        return Response(status=405)
-    path = request.path
-    if path == "/software/launch/arcadecount2.dll":
-        try:
-            names = parse_qs(
-                request.query, keep_blank_values=True, max_num_fields=64
-            ).get("svcname", [])
-        except ValueError:
-            return Response(status=400)
-        if len(names) != 1:
-            return Response(status=400)
-        if names[0] not in _GAMES:
+class CNCOnlineHandler(HandlerBase[CNCOnlineRequest]):
+    _request: CNCOnlineRequest
+    _result: Response
+    response: CNCOnlineResponse
+
+    def _request_check(self) -> None:
+        self._request.check()
+
+    def _data_operate(self) -> None:
+        self._result = self._process(self._session, self._request)
+
+    def _process(self, db: Session, request: CNCOnlineRequest) -> Response:
+        if request.method in ("OPEN", "CLOSE"):
+            return Response()
+        if request.method == "TCP":
+            return _report(db, request)
+        if request.method not in ("GET", "HEAD"):
+            return Response(status=405)
+        path = request.path
+        if path == "/software/launch/arcadecount2.dll":
+            try:
+                names = parse_qs(
+                    request.query, keep_blank_values=True, max_num_fields=64
+                ).get("svcname", [])
+            except ValueError:
+                return Response(status=400)
+            if len(names) != 1:
+                return Response(status=400)
+            if names[0] not in _GAMES:
+                return Response(status=404)
+            path = f"/{names[0]}/count.txt"
+        elif not _ASSET.fullmatch(path):
             return Response(status=404)
-        path = f"/{names[0]}/count.txt"
-    elif not _ASSET.fullmatch(path):
-        return Response(status=404)
-    row = db.execute(
-        text("SELECT body, last_modified FROM ea.cnc_content WHERE path=:path"),
-        {"path": path[1:]},
-    ).first()
-    if row is None:
-        return Response(status=404)
-    body = bytes(row.body)
-    if not _valid_asset(path, body, row.last_modified):
-        return Response(status=503)
-    return Response(
-        headers={
-            "Content-Type": "text/html" if path.endswith(".html") else "text/plain",
-            "Content-Length": str(len(body)),
-            "Last-Modified": row.last_modified,
-            "Cache-Control": "no-cache",
-        },
-        body=body if request.method == "GET" else b"",
-    )
+        row = storage.select_cnc_content(db, {"path": path[1:]}).first()
+        if row is None:
+            return Response(status=404)
+        body = bytes(row.body)
+        if not _valid_asset(path, body, row.last_modified):
+            return Response(status=503)
+        return Response(
+            headers={
+                "Content-Type": "text/html" if path.endswith(".html") else "text/plain",
+                "Content-Length": str(len(body)),
+                "Last-Modified": row.last_modified,
+                "Cache-Control": "no-cache",
+            },
+            body=body if request.method == "GET" else b"",
+        )

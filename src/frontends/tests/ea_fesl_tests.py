@@ -9,12 +9,16 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
-from backends.protocols.ea.fesl import handle
 from backends.protocols.ea.fesl.credentials import verify
+from backends.protocols.ea.fesl.handlers import FESLHandler
 from backends.protocols.ea.fesl.provision import Account, seed
+from backends.protocols.ea.fesl.requests import FESLRequest
 from backends.services.partner_auth.service import resolve
 from core.contracts.ea.frames import decode, encode
 from core.contracts.gateway import Request
+from frontends.tests.protocol_helpers import in_session
+
+handle = in_session(FESLHandler, FESLRequest)
 
 
 class FrameTests(unittest.TestCase):

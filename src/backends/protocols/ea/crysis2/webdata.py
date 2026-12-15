@@ -4,12 +4,12 @@ import os
 import re
 from xml.etree import ElementTree
 
-from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from core.contracts.gateway import Response
 
 from . import codec
+from . import data as storage
 
 _ATOM = "{http://www.w3.org/2005/Atom}"
 _RSS = re.compile(r"rss-[A-Za-z0-9_-]{1,32}\.xml")
@@ -130,11 +130,8 @@ def _resolve(
     db: Session, name: str, source: str | None, max_plain: int, max_body: int
 ) -> bytes | None:
     # Bound the catalogue and load only the requested aliases in one snapshot.
-    rows = db.execute(
-        text("""
-        SELECT name, CASE WHEN name IN (:name,:alternative) THEN body END
-        FROM ea.crysis2_webdata LIMIT 65
-    """),
+    rows = storage.select_crysis2_webdata(
+        db,
         {
             "name": name,
             "alternative": source or (_NEWS if _RSS.fullmatch(name) else name),

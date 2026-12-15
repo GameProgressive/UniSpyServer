@@ -1,16 +1,18 @@
 """Blaze Redirector component 5, GetServerInstance command 1."""
 
-import os
 import re
 from ipaddress import ip_address
 
-from pydantic import TypeAdapter
 from sqlalchemy.orm import Session
 
+from backends.library.abstractions.handler_base import HandlerBase
 from core.contracts.ea.blaze import FireFrame
-from core.contracts.gateway import Request, Response
+from core.contracts.gateway import Response
 
-_PREFIX = "UNISPY_BLAZE_REDIRECTOR_SERVER_INSTANCE_"
+from .data import destination
+from .requests import BlazeRedirectorRequest
+from .responses import BlazeRedirectorResponse
+
 _DNS_LABEL = re.compile(r"[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?")
 
 
@@ -61,25 +63,34 @@ def instance_payload(host: str, port: int, secure: bool) -> bytes:
     )
 
 
-def handle(db: Session, request: Request) -> Response:
-    if request.method in ("OPEN", "CLOSE"):
-        return Response()
-    if request.method != "TCP":
-        return Response(status=405, close=True)
-    try:
-        frame = FireFrame.parse(request.body)
-    except ValueError:
-        return Response(status=400, close=True)
-    if (frame.message_type, frame.component, frame.command) != (0, 5, 1):
-        # Other components do not receive replies on a redirector connection.
-        return Response()
-    try:
-        payload = instance_payload(
-            os.environ[_PREFIX + "HOST"].strip(),
-            int(os.environ[_PREFIX + "PORT"]),
-            TypeAdapter(bool).validate_python(os.environ[_PREFIX + "SECURE"].strip()),
+class BlazeRedirectorHandler(HandlerBase[BlazeRedirectorRequest]):
+    _request: BlazeRedirectorRequest
+    _result: Response
+    response: BlazeRedirectorResponse
+
+    def _request_check(self) -> None:
+        self._request.check()
+
+    def _data_operate(self) -> None:
+        self._result = self._process(self._session, self._request)
+
+    def _process(self, db: Session, request: BlazeRedirectorRequest) -> Response:
+        if request.method in ("OPEN", "CLOSE"):
+            return Response()
+        if request.method != "TCP":
+            return Response(status=405, close=True)
+        try:
+            frame = FireFrame.parse(request.body)
+        except ValueError:
+            return Response(status=400, close=True)
+        if (frame.message_type, frame.component, frame.command) != (0, 5, 1):
+            # Other components do not receive replies on a redirector connection.
+            return Response()
+        try:
+            payload = instance_payload(*destination())
+        except (KeyError, ValueError):
+            return Response(status=503, close=True)
+        reply = frame.model_copy(
+            update={"message_type": 1, "error": 0, "payload": payload}
         )
-    except (KeyError, ValueError):
-        return Response(status=503, close=True)
-    reply = frame.model_copy(update={"message_type": 1, "error": 0, "payload": payload})
-    return Response(body=reply.build())
+        return Response(body=reply.build())

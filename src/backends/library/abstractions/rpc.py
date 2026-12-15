@@ -8,6 +8,9 @@ from fastapi.routing import APIRoute
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.responses import Response
 
+from core.contracts.gateway import Request as Packet
+from core.contracts.listeners import ENDPOINTS
+
 
 def protected_route(
     token_provider: Callable[[], str], body_limit: int
@@ -53,3 +56,31 @@ def protected_route(
             return checked
 
     return FrontendRoute
+
+
+def validate_packet(listener: str, packet: Packet) -> None:
+    spec = ENDPOINTS[listener]
+    if len(packet.body) > spec.limit:
+        raise HTTPException(413, "Request too large")
+    if spec.transport == "http":
+        if packet.method not in {
+            "GET",
+            "HEAD",
+            "OPTIONS",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+        }:
+            raise HTTPException(400, "Expected HTTP")
+        return
+    if packet.path != spec.path or not packet.client_port or not packet.server_port:
+        raise HTTPException(400, "Invalid socket metadata")
+    if spec.transport == "udp":
+        if packet.method != "UDP":
+            raise HTTPException(400, "Expected datagram")
+    elif (
+        packet.method not in {"OPEN", "CLOSE", "TCP", "TICK"}
+        or not packet.connection_id
+    ):
+        raise HTTPException(400, "Invalid TCP connection")

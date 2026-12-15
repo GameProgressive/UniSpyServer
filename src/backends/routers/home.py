@@ -14,6 +14,7 @@ from backends.relay.lifecycle import managed_relay
 from backends.routers import gateway
 from backends.routers.common import partner_auth, services
 from backends.routers.dwc.registry import router as dwc_router
+from backends.routers.ea.registry import router as ea_router
 from backends.routers.gamespy import (
     atlas,
     chat,
@@ -49,6 +50,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(lifespan=lifespan)
+app.include_router(ea_router)
 app.include_router(dwc_router)
 
 app.include_router(services.router)

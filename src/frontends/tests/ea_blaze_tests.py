@@ -6,9 +6,14 @@ from unittest.mock import patch
 
 from sqlalchemy.orm import Session
 
-from backends.protocols.ea import blaze
+from backends.protocols.ea.blaze.handlers import BlazeRedirectorHandler
+from backends.protocols.ea.blaze.requests import BlazeRedirectorRequest
 from core.contracts.ea.blaze import FireFrame, frame_size
 from core.contracts.gateway import Request
+from frontends.tests.protocol_helpers import in_session
+
+run_blaze = in_session(BlazeRedirectorHandler, BlazeRedirectorRequest)
+
 
 _PREFIX = "UNISPY_BLAZE_REDIRECTOR_SERVER_INSTANCE_"
 _HELLO = bytes.fromhex("000000050001000000000001")
@@ -30,7 +35,7 @@ class BlazeTests(unittest.TestCase):
         )
 
     def request(self, body):
-        return blaze.handle(self.db, Request(method="TCP", body=body))
+        return run_blaze(self.db, Request(method="TCP", body=body))
 
     def test_reference_reply(self):
         packet = bytes.fromhex(
@@ -85,7 +90,7 @@ class BlazeTests(unittest.TestCase):
             self.assertFalse(response.close)
             self.assertEqual(response.body, b"")
         for method in ("OPEN", "CLOSE"):
-            self.assertFalse(blaze.handle(self.db, Request(method=method)).body)
+            self.assertFalse(run_blaze(self.db, Request(method=method)).body)
 
     def test_malformed_and_over_limit(self):
         for malformed in (_HELLO[:-1], _HELLO + b"\0", b"\0\1" + _HELLO[2:]):

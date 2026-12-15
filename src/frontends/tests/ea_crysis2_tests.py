@@ -12,8 +12,14 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
-from backends.protocols.ea.crysis2 import codec, handle, telemetry, webdata
+from backends.protocols.ea.crysis2 import codec, telemetry, webdata
+from backends.protocols.ea.crysis2.handlers import Crysis2Handler
+from backends.protocols.ea.crysis2.requests import Crysis2Request
 from core.contracts.gateway import Request
+from frontends.tests.protocol_helpers import in_session
+
+handle = in_session(Crysis2Handler, Crysis2Request)
+
 
 _PATH = "/~steven/telemetry/filestore.php"
 

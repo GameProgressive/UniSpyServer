@@ -13,6 +13,8 @@ from sqlalchemy.orm import Session
 
 from core.contracts.gateway import Request, Response
 
+from . import data as storage
+
 UPLOAD_PATHS = {
     "/mycrysislite_dev/telemetry/filestore.php",
     "/~cryuser/telemetry/filestore.php",
@@ -103,7 +105,8 @@ def store(db: Session, request: Request) -> Response:
         "content_type": request.headers.get("content-type"),
         "payload_bytes": len(request.body),
     }
-    changed = db.scalar(
+    changed = storage.query_store(
+        db,
         _COMMIT,
         {
             "payload": request.body,

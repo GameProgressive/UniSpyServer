@@ -9,6 +9,12 @@ from core.contracts.routes import DWC_TERMINAL as DWC_TERMINAL
 from core.contracts.routes import DWC_VLDT as DWC_VLDT
 from core.contracts.routes import DWC_WAPP as DWC_WAPP
 from core.contracts.routes import DWC_WC24 as DWC_WC24
+from core.contracts.routes import EA_BLAZE as EA_BLAZE
+from core.contracts.routes import EA_CNC as EA_CNC
+from core.contracts.routes import EA_CRYSIS2 as EA_CRYSIS2
+from core.contracts.routes import EA_FESL as EA_FESL
+from core.contracts.routes import EA_MANGLER as EA_MANGLER
+from core.contracts.routes import EA_THEATER as EA_THEATER
 
 PRESENCE_CONNECTION_MANAGER = "/GameSpy/PresenceConnectionManager"
 PRESENCE_SEARCH_PLAYER = "/GameSpy/PresenceSearchPlayer"
