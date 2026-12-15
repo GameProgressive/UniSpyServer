@@ -27,6 +27,15 @@ def dispatch(service: ServiceName, request: Request, post) -> Response:
         return Response(status=status)
     path = route_for(service, request)
     envelope = request.model_dump(mode="json")
+    if service == ServiceName.NAS:
+        from core.contracts.dwc.form import decode_dwc_form
+
+        del envelope["body"]
+        if request.method == "POST":
+            try:
+                envelope["fields"] = decode_dwc_form(request.body)
+            except ValueError:
+                envelope["fields"] = None
     if service == ServiceName.STATS:
         from frontends.dwc import rankings
 

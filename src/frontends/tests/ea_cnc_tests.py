@@ -3,12 +3,10 @@ import os
 from unittest import IsolatedAsyncioTestCase, TestCase, skipUnless
 from unittest.mock import patch
 
-from fastapi import HTTPException
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
-from backends.protocols.ea import cnc, mangler
 from backends.protocols.ea.cnc.handlers import CNCOnlineHandler
 from backends.protocols.ea.cnc.requests import CNCOnlineRequest
 from backends.protocols.ea.mangler.handlers import CNCManglerHandler
@@ -17,6 +15,8 @@ from core.contracts.gateway import Request
 from frontends.ea.matchbot.client import Config, Connection, peer_user, run
 from frontends.ea.matchbot.matchmaking import Matchmaker
 from frontends.gamespy.library.encryption.gs_encryption import ChatCrypt
+from frontends.gateway import ea_packets as cnc
+from frontends.gateway import ea_packets as mangler
 from frontends.tests.protocol_helpers import in_session
 
 run_cnc = in_session(CNCOnlineHandler, CNCOnlineRequest)
@@ -85,9 +85,16 @@ class WireTests(TestCase):
         self.assertEqual(body[:4], mangler.checksum(body[4:]))
         for bad in [packet[:-1], body, packet[:7] + b"x" + packet[8:]]:
             self.assertFalse(send(bad))
-        with self.assertRaises(HTTPException) as caught:
-            send(packet + b"X")
-        self.assertEqual(caught.exception.status_code, 413)
+        from unittest.mock import Mock
+
+        from frontends.gateway.rpc import adapted
+
+        post = Mock()
+        rejected = adapted(
+            "CNCMangler", Request(method="UDP", body=packet + b"X"), post
+        )
+        self.assertEqual(rejected.status, 413)
+        post.assert_not_called()
         single = packet[4:16] + b"\x2b\x00" + packet[18:]
         self.assertEqual(len(send(mangler.checksum(single) + single)), 1)
 

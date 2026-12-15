@@ -6,7 +6,6 @@ from ipaddress import ip_address
 from sqlalchemy.orm import Session
 
 from backends.library.abstractions.handler_base import HandlerBase
-from core.contracts.ea.blaze import FireFrame
 from core.contracts.gateway import Response
 
 from .data import destination
@@ -80,17 +79,7 @@ class BlazeRedirectorHandler(HandlerBase[BlazeRedirectorRequest]):
         if request.method != "TCP":
             return Response(status=405, close=True)
         try:
-            frame = FireFrame.parse(request.body)
-        except ValueError:
-            return Response(status=400, close=True)
-        if (frame.message_type, frame.component, frame.command) != (0, 5, 1):
-            # Other components do not receive replies on a redirector connection.
-            return Response()
-        try:
             payload = instance_payload(*destination())
         except (KeyError, ValueError):
             return Response(status=503, close=True)
-        reply = frame.model_copy(
-            update={"message_type": 1, "error": 0, "payload": payload}
-        )
-        return Response(body=reply.build())
+        return Response(body=payload)

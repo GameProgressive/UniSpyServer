@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.services.partner_auth import service as partner
-from core.contracts.dwc.form import decode_dwc_form, encode_dwc_form
+from core.contracts.dwc.form import encode_dwc_form
 from core.contracts.dwc.http import Request, Response
 
 from . import data as store
@@ -180,9 +180,8 @@ class NASHandler(HandlerBase[NASRequest]):
             return Response(status=404)
         if request.method != "POST":
             return Response(status=405)
-        try:
-            fields = decode_dwc_form(request.body)
-        except ValueError:
+        fields = request.fields
+        if fields is None:
             return Response(status=400, body=b"invalid form body")
         timestamp = datetime.now(UTC).strftime("%Y%m%d%H%M%S")
         if request.path == "/ac":

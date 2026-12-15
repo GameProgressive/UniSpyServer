@@ -30,12 +30,19 @@ def adapted(name: str, request: Request, send) -> Response:
 
     from . import dnas, nwmaster, tonyhawk
 
+    if len(request.body) > ENDPOINTS[name].limit:
+        return Response(status=413)
+
     def call(packet, data):
         envelope = packet.model_dump(mode="json")
         envelope.update(listener=name, data=data.model_dump(mode="json"))
         model = Result if name == "DNAS" else Response
         return model.model_validate(send(route_for(name, packet), envelope))
 
+    if name in EA_PACKETS:
+        from . import ea_packets
+
+        return ea_packets.exchange(name, request, call)
     if name == "TonyHawk":
         return tonyhawk.exchange(request, call)
     if name == "DNAS":
@@ -43,7 +50,8 @@ def adapted(name: str, request: Request, send) -> Response:
     return nwmaster.exchange(request, call)
 
 
-ADAPTERS = {"NWMaster", "DNAS", "TonyHawk"}
+EA_PACKETS = {"CNCLadder", "CNCOnline", "CNCMangler", "BlazeRedirector"}
+ADAPTERS = EA_PACKETS | {"NWMaster", "DNAS", "TonyHawk"}
 
 
 def exchange(name: str, request: Request) -> Response:

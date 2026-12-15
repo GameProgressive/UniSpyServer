@@ -158,7 +158,13 @@ def route_for(listener: str, packet: Request | ConsoleRequest) -> str:
             if packet.path == "/pr":
                 action = "FilterWords"
             elif packet.path == "/ac":
-                fields = decode_dwc_form(packet.body)
+                fields = (
+                    getattr(packet, "fields", None)
+                    if hasattr(packet, "fields")
+                    else decode_dwc_form(packet.body)
+                )
+                if fields is None:
+                    return default
                 action = NAS_ACTIONS.get(fields.get("action", "").strip().lower())
     except ValueError:
         return default
