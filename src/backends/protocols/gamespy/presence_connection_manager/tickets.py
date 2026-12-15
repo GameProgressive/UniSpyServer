@@ -35,6 +35,10 @@ def issue(req: LoginRequest, player: LoginData) -> str | None:
     return ticket
 
 
+def revoke(ticket: str) -> None:
+    store.delete(key(ticket))
+
+
 def resolve(ticket: str) -> int | None:
     if len(ticket) != 24:
         return None

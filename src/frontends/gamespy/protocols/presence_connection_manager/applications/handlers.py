@@ -130,6 +130,8 @@ class LogoutHandler(LoginedHandlerBase):
     _request: LogoutRequest
 
     def _data_operate(self) -> None:
+        self._request.ticket = self._client.info.login_ticket
+        self._client.info.login_ticket = ""
         self._client.info.proof_verified = False
         super()._data_operate()
 

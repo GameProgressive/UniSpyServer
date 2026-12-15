@@ -256,6 +256,8 @@ def update_online_status(subprofile_id: int, status: LoginStatus, session: Sessi
         return
     user, profile, subprofile = result.tuple()
     user.lastonline = datetime.now()
+    if status == LoginStatus.DISCONNECTED:
+        profile.status = GPStatusCode.OFFLINE
     session.flush()
 
 

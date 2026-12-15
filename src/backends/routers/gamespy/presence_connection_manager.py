@@ -1,3 +1,4 @@
+from backends.protocols.gamespy.presence_connection_manager import social
 from fastapi import APIRouter
 
 from backends.library.abstractions.contracts import RESPONSES_DEF, OKResponse
@@ -173,16 +174,6 @@ def block_list(request: BlockListRetriveRequest) -> BlockListRetriveResponse:
     return handler.response
 
 
-if __name__ == "__main__":
-    import uvicorn
-    from fastapi import FastAPI
-
-    app = FastAPI()
-    app.include_router(router)
-    uvicorn.run(app, host="0.0.0.0", port=8080)
-from backends.protocols.gamespy.presence_connection_manager import social
-
-
 @router.post(
     f"{PRESENCE_CONNECTION_MANAGER}/UpdateProfileHandler", responses=RESPONSES_DEF
 )
@@ -240,3 +231,12 @@ def pinvite(request: social.SocialRequest) -> social.SocialResponse:
     handler = social.PlayerInviteHandler(request)
     handler.handle()
     return handler.response
+
+
+if __name__ == "__main__":
+    import uvicorn
+    from fastapi import FastAPI
+
+    app = FastAPI()
+    app.include_router(router)
+    uvicorn.run(app, host="0.0.0.0", port=8080)

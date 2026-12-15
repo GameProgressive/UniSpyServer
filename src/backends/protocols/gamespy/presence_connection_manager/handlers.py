@@ -129,6 +129,10 @@ class LogoutHandler(HandlerBase):
     response: OKResponse
 
     def _data_operate(self) -> None:
+        from .tickets import revoke
+
+        if self._request.data.ticket:
+            revoke(self._request.data.ticket)
         data.update_online_status(
             subprofile_id=self._request.data.subprofile_id,
             status=LoginStatus.DISCONNECTED,

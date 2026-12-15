@@ -200,3 +200,111 @@ class StorageTests(unittest.TestCase):
         )
         act(social.DelBuddyHandler, f"\\delbuddy\\\\delprofileid\\{b.id}")
         self.assertTrue(act(social.BuddyMessageHandler, f"\\bm\\1\\t\\{b.id}").error)
+
+    def test_peerchat_ticket_invite_and_relay(self):
+        from backends.library.database.pg_orm import (
+            ChatUserCaches,
+            ChatChannelCaches,
+            ChatChannelUserCaches,
+            RelayServerCaches,
+        )
+        from backends.protocols.gamespy.chat import handlers, requests
+        from frontends.gamespy.protocols.chat.contracts import requests as wire
+        from core.contracts.chat.exceptions import (
+            LoginFailedException,
+            NoSuchChannelException,
+        )
+
+        db = self.db
+        name = uuid4().hex[:12]
+        channel = "#" + name
+        info = ClientInfo(server_id=uuid4(), client_ip="127.0.0.1", client_port=21901)
+        user = Users(email=name + "@example.test", password="test")
+        db.add(user)
+        db.flush()
+        player = Profiles(userid=user.id, nick=name)
+        db.add(player)
+        db.flush()
+        token = uuid4().hex[:24]
+
+        def run(cls, envelope):
+            handler = cls(envelope)
+            handler._session = db
+            handler._request_check()
+            handler._data_operate()
+            handler._response_construct()
+            return handler.response
+
+        login = requests.LoginPreAuthRequest(
+            info=info,
+            data=wire.LoginPreAuthRequest.gs_parse(f"LOGINPREAUTH {token} challenge"),
+        )
+        with self.assertRaises(LoginFailedException):
+            run(handlers.LoginPreAuthHandler, login)
+        tickets.store.setex(tickets.key(token), 60, str(player.id))
+        self.addCleanup(tickets.revoke, token)
+        self.assertEqual(
+            run(handlers.LoginPreAuthHandler, login).result.profile_id, player.id
+        )
+        tickets.revoke(token)
+        self.assertIsNone(tickets.resolve(token))
+        relay = requests.GetUdpRelayRequest(
+            info=info, data=wire.GetUdpRelayRequest.gs_parse(f"GETUDPRELAY {channel}")
+        )
+        with self.assertRaises(NoSuchChannelException):
+            run(handlers.GetUdpRelayHandler, relay)
+        room = ChatChannelCaches(
+            channel_name=channel,
+            server_id=info.server_id,
+            creator=name,
+            game_name="gmtest",
+            room_name=name,
+            group_id=0,
+            max_num_user=10,
+        )
+        db.add(room)
+        db.add(
+            ChatUserCaches(
+                server_id=info.server_id,
+                nick_name=name + "b",
+                user_name="peer",
+                remote_ip=info.client_ip,
+                remote_port=21902,
+            )
+        )
+        db.flush()
+        db.add(
+            ChatChannelUserCaches(
+                nick_name=name,
+                user_name="host",
+                channel_name=channel,
+                server_id=info.server_id,
+                is_voiceable=True,
+                is_channel_operator=True,
+                is_channel_creator=True,
+                remote_ip=info.client_ip,
+                remote_port=info.client_port,
+            )
+        )
+        db.add(
+            RelayServerCaches(
+                server_id=info.server_id,
+                public_ip="127.0.0.1",
+                public_port=21600,
+                client_count=0,
+            )
+        )
+        db.flush()
+        invitation = requests.InviteRequest(
+            info=info, data=wire.InviteRequest.gs_parse(f"INVITE {name}b :{channel}")
+        )
+        run(handlers.InviteHandler, invitation)
+        db.flush()
+        db.refresh(room)
+        self.assertIn(name + "b", room.invited_nicks)
+        self.addCleanup(tickets.store.delete, f"unispy:peerchat:relay:{channel}")
+        allocation = run(handlers.GetUdpRelayHandler, relay).result.allocation
+        self.assertTrue(allocation)
+        self.assertEqual(
+            allocation, run(handlers.GetUdpRelayHandler, relay).result.allocation
+        )

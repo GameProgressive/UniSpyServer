@@ -117,6 +117,7 @@ class LoginRequest(RequestBase):
 
 
 class LogoutRequest(RequestBase):
+    ticket: str = ""
     subprofile_id: int
 
 

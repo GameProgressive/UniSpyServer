@@ -159,7 +159,7 @@ class SocialHandler(HandlerBase):
         if cmd == CommandName.STATUSINFO:
             state = GPStatusCode(int(f.get("state", 1)))
             p.status = state
-            p.statstring = f.get("richstatus", f.get("rechstatus", p.statstring))
+            p.statstring = f.get("richstatus", f.get("rechstatus", p.statstring or ""))
             fields = {
                 k: f.get(k, "0")
                 for k in (

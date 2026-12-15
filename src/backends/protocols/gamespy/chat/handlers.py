@@ -298,6 +298,7 @@ class GetUdpRelayHandler(HandlerBase):
             not self._user
             or not self._user.nick_name
             or not member
+            or member.server_id != info.server_id
             or member.nick_name != self._user.nick_name
         ):
             raise NoSuchChannelException("Channel membership required", channel)
@@ -330,12 +331,24 @@ class InviteHandler(HandlerBase):
             self._request.info.client_port,
             self._session,
         )
-        if chann is None:
+        if chann is None or not self._user or not self._user.nick_name:
             raise NoSuchChannelException(
                 "you have to be in this channel to invite your friends",
                 self._request.data.channel_name,
             )
 
+        member = data.get_channel_user_cache_by_name_and_ip_port(
+            chann.channel_name,
+            self._request.info.client_ip,
+            self._request.info.client_port,
+            self._session,
+        )
+        if (
+            not member
+            or member.nick_name != self._user.nick_name
+            or member.server_id != self._request.info.server_id
+        ):
+            raise NoSuchChannelException("Membership required", chann.channel_name)
         nick = self._request.data.nick_name
         if data.get_user_cache_by_nick_name(nick, self._session) is None:
             raise NoSuchNickException("Invite target is offline")
