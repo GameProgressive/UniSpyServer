@@ -20,7 +20,7 @@ GET and HEAD under `/webdata/pc/` serve a fixed set of resources. The backend ch
 | `datapatch.szxml` | `datapatch.xml` | Missing unless configured |
 | `anticheatconfig.szxml` | `anticheatconfig.xml` | Missing |
 
-The plaintext names for playlists, variants and terms are aliases that return the packed response. To generate a datapatch without a database override, set `UNISPY_CRYSIS2_DATAPATCH_CVARS` to comma-separated `name=value` items. Datapatch and anti-cheat resources require operator-provided key material in the backend environment, each value encoding 37 bytes as hex.
+The plaintext names for playlists, variants and terms are aliases that return the packed response. To generate a datapatch without a database override, set `UNISPY_CRYSIS2_DATAPATCH_CVARS` to comma-separated `name=value` items. Datapatch and anti-cheat resources require operator-provided key material in the EA frontend environment, each value encoding 37 bytes as hex.
 
 - `UNISPY_CRYSIS2_DATAPATCH_KEY_HEX` and `UNISPY_CRYSIS2_DATAPATCH_SALT_HEX`
 - `UNISPY_CRYSIS2_ANTICHEAT_KEY_HEX` and `UNISPY_CRYSIS2_ANTICHEAT_SALT_HEX`

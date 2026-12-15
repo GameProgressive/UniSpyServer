@@ -26,13 +26,13 @@ The primary port defaults to 5121. Additional binds accept comma-separated addre
 | BMBA, BMBC, BMBE | Adds, removes or lists buddies. Presence follows the registered port and offline buddies use zero address and port. Each entire list must fit one 65,507-byte datagram |
 | BMFG, BMBI | Stores and reads an expiring availability value |
 
-The backend accepts these settings with the prefix `UNISPY_NWMASTER_`.
+Use the prefix `UNISPY_NWMASTER_`. Set `CREATION_KEY_FILE` on the publisher frontend and the remaining settings in this table on the backend.
 
 | Suffix | Default or behavior |
 | --- | --- |
 | GAME_VERSION, MOTD | Version 1.69, no welcome message |
 | ACCOUNTS | Optional comma-separated `name:md5_hex` entries. The backend seeds a missing entry on first lookup and preserves existing records |
-| CREATION_KEY_FILE | Optional path to a private 512-bit RSA key with exponent 65537. A single backend generates a temporary key by default. Multiple workers must share this key file or keep both creation steps on one worker |
+| CREATION_KEY_FILE | Optional path to a private 512-bit RSA key with exponent 65537. A single publisher frontend generates a temporary key by default. Multiple workers must share this key file or keep both creation steps on one worker |
 | SERVER_TTL_SECS, UNREGISTERED_PRESENCE_TTL_SECS, AVAILABILITY_TTL_SECS | Each defaults to 300 seconds |
 | MAX_SERVERS, MAX_PRESENCE, MAX_AVAILABILITIES | 16384, 65536 and 65536 respectively |
 

@@ -5,6 +5,25 @@ translates client packets into shared models and serializes responses.
 The backend handles business logic, persistence and service lifecycle.
 Both services communicate over the network. Neither imports the other.
 
+## Business requests and events
+
+Frontend listeners terminate native encryption, framing and parsing. They
+send business commands as JSON over the existing REST endpoints. Keep
+opaque content (files, saved games and relay payloads) separate from routing
+fields. Legacy GameSpy models may retain an empty raw request field or HTTP
+metadata. A response can include deliveries to other live connection IDs.
+
+Chat, Query Report and BFMC clan subscriptions receive asynchronous events
+over WebSocket. Client application messages close a subscription with code
+1008. Heartbeats, commands and writes use HTTP. Redis remains internal to
+backend workers. The optional QUIC tunnel and local UDP forwarding carry
+transport traffic independently of these business APIs.
+
+Keep the REST endpoints private and protect traffic between hosts. Commands
+can contain plaintext credentials. Exclude request and response bodies from
+logs. Password verification, server-issued signatures, database key wrapping
+and reads of historical records remain backend responsibilities.
+
 ## Adding a protocol
 
 1. Define the Pydantic request fields, validation, results, enums and error
@@ -70,7 +89,7 @@ The [protocol gateway](protocols.md) accepts only the named listeners in
 `core.contracts.listeners`. Socket framing, TLS, peer addresses and bounded
 reads live in the frontend. The frontend assigns opaque connection IDs and
 sends a binary-safe shared model to an authenticated internal endpoint.
-The backend handles a complete protocol message in a database transaction.
+The backend handles each business command in a database transaction.
 It returns a typed response with optional deliveries. TCP destinations
 must be live handles in the same frontend group. UDP replies use sockets
 already bound for that protocol. Run cooperating listeners together.

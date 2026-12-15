@@ -80,6 +80,25 @@ Set `UNISPY_URS_API_URL` on the backend to enable relay allocation. The backend 
 
 For optional BFMC clan notifications, set `UNISPY_BFMC_NOTIFICATIONS=1` and start the existing `pcm` service with this overlay. Both the backend and presence service receive the shared `UNISPY_GATEWAY_RPC_TOKEN`.
 
+## Upgrading listener keys and stored content
+
+Update the backend and listeners together. The JSON command contracts changed.
+For existing publisher databases apply
+[`th_asset_encoding.sql`](../common/migrations/th_asset_encoding.sql)
+before deploying. Fresh installations already include the column. Existing
+packed resources keep their original bytes. Newly published binary MOTDs
+are marked for encryption at delivery.
+
+| Frontend | Private settings | Container directory |
+| --- | --- | --- |
+| EA | `UNISPY_FESL_LOGIN_CRYPTO_PRIVATE_KEY_FILE` and the [Crysis 2 keys and salts](ea/titles.md) | `/run/unispy/ea` |
+| SCE | `UNISPY_SCE_DNAS_MATERIAL_FILE` | `/run/unispy/sce` |
+| Publishers | `UNISPY_NWMASTER_CREATION_KEY_FILE` | `/run/unispy/publishers` |
+
+The publisher directory comes from `UNISPY_PROTOCOLS_PUBLISHERS_DIR`
+(default `/etc/unispy/protocols/publishers`). Reuse the existing keys
+when moving files. Keep the DNAS registry master seed on the backend.
+
 ## Private files and protocol setup
 
 The backend receives `UNISPY_PROTOCOLS_BACKEND_DIR` (default `/etc/unispy/protocols/backend`) as a read-only mount at `/run/unispy/backend`. Backend file settings such as `UNISPY_MAS_USERS_FILE` must reference paths inside the container. The listener containers receive separate certificate directories. Keep private keys out of the repository and upload directories.

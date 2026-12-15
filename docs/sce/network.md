@@ -61,12 +61,12 @@ absent from this directory. Unknown requests receive the error body as image/gif
 
 ### Registered titles
 
-Use only material for your own local clients. Set backend `UNISPY_SCE_DNAS_MATERIAL_FILE`
+Use only material for your own local clients. Set `UNISPY_SCE_DNAS_MATERIAL_FILE` on the SCE frontend
 to a protected JSON file with hexadecimal strings. Connect templates require envelope_key
 (24 bytes) and envelope_iv (8 bytes). Registered connect generation also needs session_key
 (8 bytes) and session_block (32 bytes). The extended short follow-up needs short_tail (32 bytes).
 
-Set `UNISPY_SCE_DNAS_MASTER_SEED_FILE` to a protected binary file of at least 32 random bytes.
+On the backend, set `UNISPY_SCE_DNAS_MASTER_SEED_FILE` to a protected binary file of at least 32 random bytes.
 The server reads all bytes, including any final newline. The seed derives registered keys
 and wraps explicit keys with AES-GCM. Back up this file separately. A seed change requires
 re-enrolling clients and importing explicit keys again.

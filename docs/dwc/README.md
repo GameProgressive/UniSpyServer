@@ -138,3 +138,11 @@ docker compose -f docker-compose-unispy-server.yml --profile dwc up -d
 This profile publishes the default ports. Adjust mappings for your network
 and restrict access before starting it. Use container-reachable backend,
 database and Redis addresses. Keep secrets outside the mounted source tree.
+
+## Internal ranking exchange
+
+GameStats2 resolves a title's stream parameters through the protected REST
+route before decoding a signed ranking operation. The salt stays on the
+backend. The frontend submits parsed fields and the challenge proof, including
+a failure indication when decoding fails. The backend consumes the challenge
+in the business transaction. Avoid retrying a lost response to a mutation.

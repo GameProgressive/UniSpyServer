@@ -19,7 +19,7 @@ Use `PYTHONPATH=src python -m backends.protocols.ea.fesl.provision < "$PRIVATE_A
 
 - Each account requires `user_id`, `account_profile_id`, `login`, `email`, `password`, `display_name`, `country` and at least one persona in `personas` with `profile_id` and `name`.
 - Optional fields include `date_of_birth` with `day`, `month` and `year`, `game_features` and `entitlements`. The exact input types are defined in `src/backends/protocols/ea/fesl/provision.py`.
-- `UNISPY_FESL_LOGIN_CRYPTO_PRIVATE_KEY_FILE` points to a separate RSA PEM on the backend for cached encrypted logins. Without this setting each process generates its own temporary key. Share a protected login key across backend workers for persistent cached logins.
+- `UNISPY_FESL_LOGIN_CRYPTO_PRIVATE_KEY_FILE` points to a separate RSA PEM on the EA frontend for cached encrypted logins. Without this setting each process generates its own temporary key. Share a protected login key across EA frontend workers for persistent cached logins.
 - Store ping sites and telemetry in `ea.fesl_title_data` under `UNISPY_FESL_DOMAIN` (default `eagames`). Each ping site has `addr`, `name` and numeric `type`. The default lists and token are empty.
 - `NuEntitleGame` and `NuEntitleUser` return legacy code 181. Only the operator provisions entitlements.
 
