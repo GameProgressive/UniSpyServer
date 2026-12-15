@@ -70,9 +70,8 @@ class GetSpecificRecordsHansler(CmdHandlerBase):
 
 class DeleteRecordHandler(CmdHandlerBase):
     _request: DeleteRecordRequest
-    def _get_property_types(self) -> None:
-        self._result_cls = DeleteRecordResult
-        self._response_cls = DeleteRecordResponse
+    _result: DeleteRecordResult
+    _response: DeleteRecordResponse
 
 
 class RateRecordHandler(CmdHandlerBase):

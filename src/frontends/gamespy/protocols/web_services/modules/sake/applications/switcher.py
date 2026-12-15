@@ -1,6 +1,4 @@
-from frontends.gamespy.protocols.web_services.applications.submission import (
-    SubmissionHandler,
-)
+from frontends.gamespy.protocols.web_services.applications.submission import SubmissionHandler
 from frontends.gamespy.library.network.http_data import HttpData
 import frontends.gamespy.protocols.web_services.applications.switcher as web
 from frontends.gamespy.library.abstractions.handler import CmdHandlerBase
@@ -32,9 +30,7 @@ class Switcher(web.Switcher):
         self, name: str, raw_request: HttpData
     ) -> CmdHandlerBase | None:
         if name == "ExecuteAdapter":
-            return SubmissionHandler(
-                self._client, web.RequestBase.gs_parse(raw_request)
-            )
+            return SubmissionHandler(self._client, web.RequestBase.gs_parse(raw_request))
         cmd = CommandName(name)
         match cmd:
             case CommandName.GET_SPECIFIC_RECORD:
@@ -44,9 +40,7 @@ class Switcher(web.Switcher):
                     self._client, CreateRecordRequest.gs_parse(raw_request)
                 )
             case CommandName.DELETE_RECORD:
-                return DeleteRecordHandler(
-                    self._client, DeleteRecordRequest.gs_parse(raw_request)
-                )
+                return DeleteRecordHandler(self._client, DeleteRecordRequest.gs_parse(raw_request))
             case CommandName.GET_RECORD_COUNT:
                 return GetRecordCountHandler(
                     self._client, GetRecordCountRequest.gs_parse(raw_request)
