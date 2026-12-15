@@ -33,11 +33,11 @@ from backends.protocols.gamespy.presence_connection_manager.responses import (
     RegisterCDKeyResponse,
     RegisterNickResponse,
 )
-from frontends.gamespy.protocols.presence_connection_manager.aggregates.enums import (
+from core.contracts.presence_connection_manager.enums import (
     LoginStatus,
     LoginType,
 )
-from frontends.gamespy.protocols.presence_connection_manager.contracts.results import (
+from core.contracts.presence_connection_manager.results import (
     BlockListResult,
     BuddyListResult,
     BuddyMessageFriendAddResult,
@@ -46,7 +46,7 @@ from frontends.gamespy.protocols.presence_connection_manager.contracts.results i
     RegisterCDKeyResult,
     RegisterNickResult,
 )
-from frontends.gamespy.protocols.presence_search_player.aggregates.exceptions import (
+from core.contracts.presence_search_player.exceptions import (
     GPLoginBadEmailException,
     GPLoginException,
 )

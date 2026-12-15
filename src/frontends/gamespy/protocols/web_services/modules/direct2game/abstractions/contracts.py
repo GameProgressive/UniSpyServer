@@ -1,20 +1,13 @@
+import core.contracts.web_services.direct2game.base as shared
 import frontends.gamespy.protocols.web_services.abstractions.contracts as lib
+from core.contracts.web_services.direct2game.base import NAMESPACE as NAMESPACE
+from core.contracts.web_services.direct2game.base import ResultBase as ResultBase
 from frontends.gamespy.protocols.web_services.aggregations.soap_envelop import (
     SoapEnvelop,
 )
-from frontends.gamespy.protocols.web_services.modules.direct2game.aggregation.enums import (
-    CommandName,
-)
-
-NAMESPACE = "http://gamespy.net/commerce/"
 
 
-class RequestBase(lib.RequestBase):
-    command_name: CommandName
-    pass
-
-
-class ResultBase(lib.ResultBase):
+class RequestBase(shared.RequestBase, lib.RequestBase):
     pass
 
 

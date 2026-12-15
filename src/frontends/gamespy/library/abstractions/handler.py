@@ -1,6 +1,6 @@
 import json
 from typing import final
-from frontends.gamespy.library.network.backend_client import backend
+
 from frontends.gamespy.library.abstractions.client import ClientBase
 
 # if TYPE_CHECKING:
@@ -11,8 +11,12 @@ from frontends.gamespy.library.abstractions.contracts import (
     ResultBase,
 )
 from frontends.gamespy.library.configs import CONFIG
-from frontends.gamespy.library.exceptions.general import UniSpyException
+from frontends.gamespy.library.exceptions.general import (
+    UniSpyException,
+    handle_exception,
+)
 from frontends.gamespy.library.log.log_manager import GLOBAL_LOGGER
+from frontends.gamespy.library.network.backend_client import backend
 
 
 class CmdHandlerBase:
@@ -70,8 +74,7 @@ class CmdHandlerBase:
     def _get_exception_mappings(self):
         if "_exceptions_mapping" in self.__class__.__annotations__:
             if len(self._exceptions_mapping) == 0:
-                raise UniSpyException(
-                    "init _exceptions_mapping in child class")
+                raise UniSpyException("init _exceptions_mapping in child class")
 
     def _get_property_types(self):
         """
@@ -134,7 +137,7 @@ class CmdHandlerBase:
         #     del data["request_dict"]
         self._temp_data = {
             "info": info.model_dump(mode="json"),
-            "data": self._request.model_dump(mode="json")
+            "data": self._request.model_dump(mode="json"),
         }
 
     def _get_url(self) -> str:
@@ -148,8 +151,7 @@ class CmdHandlerBase:
         if child class do not require fetch, overide this function to do nothing
         """
         self._url = self._get_url()
-        self._client.log_network_upload(
-            f"[{self._url}] {json.dumps(self._temp_data)}")
+        self._client.log_network_upload(f"[{self._url}] {json.dumps(self._temp_data)}")
         status, result = backend.post_json(self._url, json=self._temp_data)
         if status not in (200, 450, 500):
             raise UniSpyException(f"Unexpected backend status {status}")
@@ -189,8 +191,7 @@ class CmdHandlerBase:
         if child class do not require feach, overide this function to do nothing
         """
         if self._result_cls is None:
-            raise UniSpyException(
-                "_result_cls can not be null when feach data.")
+            raise UniSpyException("_result_cls can not be null when feach data.")
 
         assert issubclass(self._result_cls, ResultBase)
         if "result" not in self._http_result:
@@ -218,7 +219,7 @@ class CmdHandlerBase:
         """
         override in child class if there are different exception handling behavior
         """
-        UniSpyException.handle_exception(ex, self._client)
+        handle_exception(ex, self._client)
 
     @final
     def _log_current_class(self) -> None:

@@ -1,5 +1,5 @@
 import backends.library.abstractions.contracts as lib
-import frontends.gamespy.protocols.natneg.contracts.requests as fnt
+import core.contracts.natneg.requests as fnt
 # region Requests
 
 

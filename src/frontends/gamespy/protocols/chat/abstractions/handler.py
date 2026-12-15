@@ -1,8 +1,13 @@
-from frontends.gamespy.library.network.backend_client import backend
 from typing import cast
 
+import core.contracts.chat.channel as shared
+import frontends.gamespy.library.abstractions.handler as lib
+from core.contracts.chat.channel import (
+    ChannelMessageResultBase as ChannelMessageResultBase,
+)
 from frontends.gamespy.library.abstractions.client import ClientBase
 from frontends.gamespy.library.configs import CONFIG
+from frontends.gamespy.library.network.backend_client import backend
 from frontends.gamespy.protocols.chat.abstractions.contract import (
     ChatChannelCaches,
     RequestBase,
@@ -14,10 +19,8 @@ from frontends.gamespy.protocols.chat.aggregates.exceptions import (
     EXCEPTIONS,
     ChatException,
     IRCException,
-    NoSuchNickException,
 )
 from frontends.gamespy.protocols.chat.applications.client import Client
-import frontends.gamespy.library.abstractions.handler as lib
 
 
 class CmdHandlerBase(lib.CmdHandlerBase):
@@ -42,20 +45,14 @@ class PostLoginHandlerBase(CmdHandlerBase):
     pass
 
 
-# region Channel
-
-
-class ChannelRequestBase(RequestBase):
-    channel_name: str
-
+class ChannelRequestBase(shared.ChannelRequestBase, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "ChannelRequestBase":
         data = RequestBase.gs_parse(raw_request)
         if len(data.irc.params) < 1:
             raise ChatException("Channel name is missing.")
         channel_name = data.irc.params[0]
-        data = ChannelRequestBase(
-            **data.model_dump(), channel_name=channel_name)
+        data = ChannelRequestBase(**data.model_dump(), channel_name=channel_name)
         return data
 
 
@@ -106,27 +103,28 @@ class ChannelHandlerBase(PostLoginHandlerBase):
     def _broadcast(self) -> None:
         self._response.build()
         # send message to backend
-        from frontends.gamespy.protocols.chat.applications.messages import ChannelMessage, WebsocketMessage
+        from frontends.gamespy.protocols.chat.applications.messages import (
+            ChannelMessage,
+            WebsocketMessage,
+        )
+
         message = WebsocketMessage(
             sender_server_id=self._client.server_config.server_id,
             message=ChannelMessage(
                 target_name=self._request.channel_name,
-                message=self._response.sending_buffer
-            )
+                message=self._response.sending_buffer,
+            ),
         )
-        resp = backend.post(f"{CONFIG.backend.http_url}/GameSpy/{self._client.server_config.server_name}/MessageBroadcast",
-                             json=message.model_dump(mode="json"))
+        resp = backend.post(
+            f"{CONFIG.backend.http_url}/GameSpy/{self._client.server_config.server_name}/MessageBroadcast",
+            json=message.model_dump(mode="json"),
+        )
         self._client.log_network_upload(message.model_dump_json())
         if resp.status_code != 200:
             raise ChatException("Message broadcast failed")
 
 
-# region Message
-class ChannelMessageRequestBase(ChannelRequestBase):
-    type: MessageType
-    message: str
-    target_name: str
-
+class ChannelMessageRequestBase(shared.ChannelMessageRequestBase, ChannelRequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "ChannelMessageRequestBase":
         data = ChannelRequestBase.gs_parse(raw_request)
@@ -144,13 +142,6 @@ class ChannelMessageRequestBase(ChannelRequestBase):
             **data.model_dump(), type=msg_type, target_name=target_name, message=message
         )
         return data
-
-
-class ChannelMessageResultBase(ResultBase):
-    sender_nick_name: str
-    sender_user_name: str
-    target_name: str
-    message: str
 
 
 class ChannelMessageHandlerBase(ChannelHandlerBase):

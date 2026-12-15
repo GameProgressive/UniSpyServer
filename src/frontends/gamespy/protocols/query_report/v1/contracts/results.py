@@ -1,9 +1,5 @@
-from frontends.gamespy.protocols.query_report.v1.abstractions.contracts import (
-    ResultBase,
+"""Compatibility imports for the shared definitions."""
+
+from core.contracts.query_report.v1.results import (
+    HeartbeatPreResult as HeartbeatPreResult,
 )
-from frontends.gamespy.protocols.query_report.v1.aggregates.enums import ServerStatus
-
-
-class HeartbeatPreResult(ResultBase):
-    status: ServerStatus
-    game_name: str

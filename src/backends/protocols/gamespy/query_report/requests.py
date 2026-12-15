@@ -1,10 +1,10 @@
 from pydantic import UUID4
 
 import backends.library.abstractions.contracts as lib
-from frontends.gamespy.protocols.query_report.aggregates.enums import GameServerStatus
+from core.contracts.query_report.enums import GameServerStatus
 
-import frontends.gamespy.protocols.query_report.v1.contracts.requests as v1fnt
-import frontends.gamespy.protocols.query_report.v2.contracts.requests as qr_v2_fnt
+import core.contracts.query_report.v1.requests as v1fnt
+import core.contracts.query_report.v2.requests as qr_v2_fnt
 
 
 class RequestBase(lib.RequestBase):

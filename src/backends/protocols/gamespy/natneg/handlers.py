@@ -7,13 +7,13 @@ import backends.protocols.gamespy.natneg.data as data
 from backends.protocols.gamespy.natneg.helpers import NatProtocolHelper, NatStrategy
 from backends.protocols.gamespy.natneg.requests import ConnectRequest, InitRequest, ReportRequest
 from backends.protocols.gamespy.natneg.responses import ConnectResponse
-from frontends.gamespy.protocols.natneg.aggregations.enums import (
+from core.contracts.natneg.enums import (
     ConnectPacketStatus,
     NatClientIndex,
     NatPortType,
 )
-from frontends.gamespy.protocols.natneg.aggregations.exceptions import NatNegException
-from frontends.gamespy.protocols.natneg.contracts.results import ConnectResult
+from core.contracts.natneg.exceptions import NatNegException
+from core.contracts.natneg.results import ConnectResult
 
 
 class InitHandler(HandlerBase):
@@ -204,4 +204,3 @@ class ReportHandler(HandlerBase):
             game_name=self._request.data.game_name,
         )
         data.update_nat_result_info(report_cache, self._session)
-

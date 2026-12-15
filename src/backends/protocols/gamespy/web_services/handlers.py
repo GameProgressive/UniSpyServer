@@ -31,20 +31,20 @@ from backends.protocols.gamespy.web_services.responses import (
     SearchForRecordsResponse,
     UpdateRecordResponse,
 )
-from frontends.gamespy.protocols.web_services.modules.auth.aggregates.exceptions import (
+from core.contracts.web_services.auth.exceptions import (
     UserNotFoundException,
 )
-from frontends.gamespy.protocols.web_services.modules.auth.contracts.results import (
+from core.contracts.web_services.auth.results import (
     CreateUserAccountResult,
     LoginProfileResult,
     LoginRemoteAuthResult,
     LoginUniqueNickResult,
 )
-from frontends.gamespy.protocols.web_services.modules.direct2game.contracts.results import (
+from core.contracts.web_services.direct2game.results import (
     GetPurchaseHistoryResult,
     GetStoreAvailabilityResult,
 )
-from frontends.gamespy.protocols.web_services.modules.sake.contracts.results import (
+from core.contracts.web_services.sake.results import (
     CreateRecordResult,
     DeleteRecordResult,
     GetMyRecordsResult,
@@ -63,7 +63,7 @@ class LoginProfileHandler(HandlerBase):
     response: LoginProfileResponse
 
     def _data_operate(self) -> None:
-        from frontends.gamespy.protocols.web_services.modules.auth.aggregates.exceptions import InvalidPasswordException
+        from core.contracts.web_services.auth.exceptions import InvalidPasswordException
 
         req = self._request.data
         self.data = data.authenticate_profile(

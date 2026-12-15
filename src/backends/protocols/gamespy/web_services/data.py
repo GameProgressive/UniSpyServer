@@ -15,13 +15,13 @@ from backends.library.database.pg_orm import (
     SubProfiles,
     Users,
 )
-from frontends.gamespy.protocols.web_services.modules.auth.aggregates.exceptions import (
+from core.contracts.web_services.auth.exceptions import (
     AuthException,
 )
-from frontends.gamespy.protocols.web_services.modules.sake.aggregates.enums import (
+from core.contracts.web_services.sake.enums import (
     CommandName,
 )
-from frontends.gamespy.protocols.web_services.modules.sake.aggregates.exceptions import (
+from core.contracts.web_services.sake.exceptions import (
     SakeException,
 )
 

@@ -1,11 +1,4 @@
-from pydantic import BaseModel
-from frontends.gamespy.library.network.websocket_brocker import WebsocketMessage as WsMessage
+"""Compatibility imports for the shared definitions."""
 
-
-class ChannelMessage(BaseModel):
-    target_name: str
-    message: str
-
-
-class WebsocketMessage(WsMessage):
-    message: ChannelMessage
+from core.contracts.chat.messages import ChannelMessage as ChannelMessage
+from core.contracts.chat.messages import WebsocketMessage as WebsocketMessage

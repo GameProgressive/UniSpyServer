@@ -1,5 +1,5 @@
 from pydantic import BaseModel
-import frontends.gamespy.library.abstractions.contracts as fnt
+import core.contracts.base as fnt
 
 
 class RequestBase(BaseModel):
@@ -47,3 +47,4 @@ RESPONSES_DEF: dict = {
     450: {"model": ErrorResponse},
 }
 """Dict type is using to compatible with language checking"""
+

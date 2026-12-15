@@ -1,32 +1,29 @@
 from socket import inet_ntoa
 
+import core.contracts.server_browser.v2.base as shared
 import frontends.gamespy.library.abstractions.contracts as lib
+from core.contracts.server_browser.v2.base import (
+    QUERY_REPORT_DEFAULT_PORT as QUERY_REPORT_DEFAULT_PORT,
+)
+from core.contracts.server_browser.v2.base import AdHocResultBase as AdHocResultBase
+from core.contracts.server_browser.v2.base import ResultBase as ResultBase
+from core.contracts.server_browser.v2.base import (
+    ServerListUpdateOptionResultBase as ServerListUpdateOptionResultBase,
+)
 from frontends.gamespy.library.extentions.bytes_extentions import ip_to_4_bytes
 from frontends.gamespy.library.extentions.encoding import get_bytes
-from frontends.gamespy.protocols.query_report.aggregates.game_server_info import (
-    GameServerInfo,
-)
 from frontends.gamespy.protocols.server_browser.v2.aggregations.encryption import (
     SERVER_CHALLENGE,
 )
 from frontends.gamespy.protocols.server_browser.v2.aggregations.enums import (
     DataKeyType,
-    GameServerFlags,
-    CommandName,
-    ServerListUpdateOption,
 )
 from frontends.gamespy.protocols.server_browser.v2.aggregations.string_flags import (
     STRING_SPLITER,
 )
 
-QUERY_REPORT_DEFAULT_PORT: int = 6500
 
-
-class RequestBase(lib.RequestBase):
-    request_length: int
-    raw_request: bytes
-    command_name: CommandName
-
+class RequestBase(shared.RequestBase, lib.RequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "RequestBase":
         data = lib.RequestBase.gs_parse(raw_request)
@@ -40,10 +37,6 @@ class RequestBase(lib.RequestBase):
         return data
 
 
-class ResultBase(lib.ResultBase):
-    pass
-
-
 class ResponseBase(lib.ResponseBase):
     _result: ResultBase
     sending_buffer: bytes
@@ -53,27 +46,10 @@ class ResponseBase(lib.ResponseBase):
         super().__init__(result)
 
 
-class ServerListUpdateOptionRequestBase(RequestBase):
-    request_version: int
-    protocol_version: int
-    encoding_version: int
-    game_version: int
-    query_options: int | None = None
-    dev_game_name: str
-    game_name: str
-    client_challenge: str
-    update_option: ServerListUpdateOption
-    keys: list[str]
-    filter: str | None
-    source_ip: str | None
-    max_servers: int | None
-
-
-class ServerListUpdateOptionResultBase(ResultBase):
-    client_remote_ip: str
-    flag: GameServerFlags
-    game_secret_key: str
-    keys: list[str]
+class ServerListUpdateOptionRequestBase(
+    shared.ServerListUpdateOptionRequestBase, RequestBase
+):
+    pass
 
 
 class ServerListUpdateOptionResponseBase(ResponseBase):
@@ -118,20 +94,12 @@ class ServerListUpdateOptionResponseBase(ResponseBase):
         self._buffer.append(0)
 
 
-class AdHocResultBase(ResultBase):
-    game_server_info: GameServerInfo
-
-
-class AdHocRequestBase(RequestBase):
-    game_server_public_ip: str
-    game_server_public_port: int
-
+class AdHocRequestBase(shared.AdHocRequestBase, RequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "AdHocRequestBase":
         data = RequestBase.gs_parse(raw_request)
         game_server_public_ip = inet_ntoa(raw_request[3:7])
-        game_server_public_port = int.from_bytes(
-            raw_request[7:9], byteorder="big")
+        game_server_public_port = int.from_bytes(raw_request[7:9], byteorder="big")
         data = AdHocRequestBase(
             **data.model_dump(),
             game_server_public_ip=game_server_public_ip,

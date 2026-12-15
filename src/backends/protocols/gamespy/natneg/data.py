@@ -7,7 +7,7 @@ from backends.library.database.pg_orm import (
     NatResultCaches,
     RelayServerCaches,
 )
-from frontends.gamespy.protocols.natneg.aggregations.enums import (
+from core.contracts.natneg.enums import (
     NatClientIndex,
     NatPortType,
 )

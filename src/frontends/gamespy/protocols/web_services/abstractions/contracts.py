@@ -1,11 +1,8 @@
-from enum import Enum
-from pydantic import Field
 import xmltodict
 
+import core.contracts.web_services.base as shared
 import frontends.gamespy.library.abstractions.contracts as lib
-from frontends.gamespy.protocols.web_services.aggregations.exceptions import (
-    WebException,
-)
+from core.contracts.web_services.base import ResultBase as ResultBase
 from frontends.gamespy.protocols.web_services.aggregations.soap_envelop import (
     SoapEnvelop,
 )
@@ -22,39 +19,7 @@ def remove_namespace(data) -> list | dict:
         return data
 
 
-class RequestBase(lib.RequestBase):
-    raw_request: lib.HttpData = Field(repr=False)
-    request_dict: dict[str, object] = Field(repr=False)
-    command_name: str
-
-    @property
-    def str_mapping(self) -> dict[str, str]:
-        """
-        type checking trick
-        """
-        return self.request_dict  # type: ignore
-
-    @property
-    def int_mapping(self) -> dict[str, int]:
-        """
-        type checking trick
-        """
-        return self.request_dict  # type: ignore
-
-    @property
-    def list_mapping(self) -> dict[str, list]:
-        """
-        type checking trick
-        """
-        return self.request_dict  # type: ignore
-
-    @property
-    def dict_mapping(self) -> dict[str, dict]:
-        """
-        type checking trick
-        """
-        return self.request_dict  # type: ignore
-
+class RequestBase(shared.RequestBase, lib.RequestBase):
     @staticmethod
     def gs_parse(raw_request: lib.HttpData) -> "RequestBase":
         data = lib.RequestBase.gs_parse(raw_request)
@@ -66,13 +31,6 @@ class RequestBase(lib.RequestBase):
         request_dict = body[data.command_name]
         data = RequestBase(**data.model_dump(), request_dict=request_dict)
         return data
-
-
-class ResultBase(lib.ResultBase):
-    headers: dict[str, object]
-    command_name: Enum
-
-    pass
 
 
 class ResponseBase(lib.ResponseBase):
@@ -87,7 +45,6 @@ class ResponseBase(lib.ResponseBase):
         assert issubclass(type(result), ResultBase)
         super().__init__(result)
         self._content = SoapEnvelop(f"{self._result.command_name.value}Result")
-
 
     def build(self) -> None:
         self.sending_buffer = lib.HttpData(

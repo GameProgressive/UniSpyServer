@@ -1,7 +1,6 @@
 """Role-specific config. An adapter never needs the game database config."""
 
 import os
-from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
 
@@ -46,15 +45,3 @@ def load(schema):
     if path is None:
         return schema(mode="direct")
     return schema.model_validate_json(Path(path).read_text(encoding="utf8"))
-
-
-@asynccontextmanager
-async def managed_relay():
-    settings = load(Relay)
-    if settings.mode == "direct":
-        yield settings.mode if "UNISPY_RELAY_CONFIG" in os.environ else None
-    else:
-        from backends.relay.server import running
-
-        async with running(settings):
-            yield settings.mode

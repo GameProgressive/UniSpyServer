@@ -15,13 +15,13 @@ from backends.library.database.pg_orm import (
     Users,
     get_engine,
 )
-from frontends.gamespy.protocols.chat.aggregates.exceptions import (
+from core.contracts.chat.exceptions import (
     ChatException,
     LoginFailedException,
     NoUniqueNickException,
     NoSuchNickException,
 )
-from frontends.gamespy.protocols.chat.contracts.results import WhoIsResult
+from core.contracts.chat.results import WhoIsResult
 
 
 def resolve_chat_login(*, namespace_id: int, password_hash: str,

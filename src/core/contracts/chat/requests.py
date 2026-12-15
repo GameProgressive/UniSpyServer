@@ -1,0 +1,222 @@
+from pydantic import field_validator
+
+from core.contracts.chat.base import RequestBase
+from core.contracts.chat.channel import (
+    ChannelMessageRequestBase,
+    ChannelRequestBase,
+)
+from core.contracts.chat.enums import (
+    GetKeyRequestType,
+    LoginRequestType,
+    ModeName,
+    ModeOperation,
+    ModeRequestType,
+    SearchOption,
+    TopicRequestType,
+    WhoRequestType,
+)
+
+
+class CdkeyRequest(RequestBase):
+    cdkey: str
+
+
+class CryptRequest(RequestBase):
+    version_id: str
+    gamename: str
+
+
+class InviteRequest(RequestBase):
+    channel_name: str
+    nick_name: str
+
+
+class ListLimitRequest(RequestBase):
+    max_number_of_channels: int
+    filter: str
+
+
+class ListRequest(RequestBase):
+    option: SearchOption
+    filter: str
+
+
+class LoginPreAuthRequest(RequestBase):
+    auth_token: str
+    partner_challenge: str
+
+
+class LoginRequest(RequestBase):
+    request_type: LoginRequestType
+    namespace_id: int
+    nick_name: str | None = None
+    email: str | None = None
+    unique_nick: str | None = None
+    password_hash: str
+
+
+INVALID_CHARS = "#@$%^&()~"
+
+
+class NickRequest(RequestBase):
+    nick_name: str
+
+    @field_validator("nick_name")
+    def validate_nick_name(cls, value: str) -> str:
+        invalid = set(value) & set(INVALID_CHARS)
+        if invalid:
+            raise ValueError(f"Invalid characters: {', '.join(sorted(invalid))}")
+        return value
+
+
+class PingRequest(RequestBase):
+    pass
+
+
+class PongRequest(RequestBase):
+    echo_message: str
+
+
+class QuitRequest(RequestBase):
+    reason: str
+
+
+class RegisterNickRequest(RequestBase):
+    namespace_id: int
+    unique_nick: str
+    cdkey: str
+
+
+class SetKeyRequest(RequestBase):
+    key_values: dict[str, str]
+
+
+class UserIPRequest(RequestBase):
+    pass
+
+
+class UserRequest(RequestBase):
+    user_name: str
+    local_ip_address: str
+    server_name: str
+
+
+class WhoIsRequest(RequestBase):
+    nick_name: str
+
+
+class WhoRequest(RequestBase):
+    request_type: WhoRequestType
+    channel_name: str | None
+    nick_name: str | None
+
+
+class GetKeyRequest(RequestBase):
+    is_get_all_user: bool = False
+    nick_name: str
+    cookie: str
+    unknown_cmd_param: str
+    keys: list[str]
+
+
+class GetChannelKeyRequest(ChannelRequestBase):
+    """
+    sprintf(buffer, "GETCHANKEY %s %s 0 :", channel, cookie);
+    """
+
+    cookie: str
+    keys: list
+
+
+class GetCKeyRequest(ChannelRequestBase):
+    """
+    sprintf(buffer, "GETCKEY %s %s %s 0 :", channel, nick, cookie);
+    """
+
+    nick_name: str | None
+    cookie: str
+    keys: list
+    request_type: GetKeyRequestType
+
+
+class GetUdpRelayRequest(ChannelRequestBase):
+    pass
+
+
+class JoinRequest(ChannelRequestBase):
+    password: str | None = None
+
+
+class KickRequest(ChannelRequestBase):
+    kickee_nick_name: str
+    reason: str
+
+
+class ModeRequest(ChannelRequestBase):
+    request_type: ModeRequestType
+    mode_flags: list[tuple[ModeOperation, ModeName]]
+    """
+    <mode_name>,<operation>
+    o,+
+    i,+
+    """
+    nick_name: str | None = None
+    user_name: str | None = None
+    limit_number: int | None = None
+    password: str | None = None
+
+
+class NamesRequest(ChannelRequestBase):
+    pass
+
+
+class PartRequest(ChannelRequestBase):
+    reason: str
+
+
+class SetChannelKeyRequest(ChannelRequestBase):
+    """
+    sprintf(buffer, "SETCHANKEY %s :", channel);
+    BCAST is broadcast flag
+    """
+
+    key_values: dict[str, str]
+    is_broadcast: bool
+    cookie: str | None
+
+
+class SetCKeyRequest(ChannelRequestBase):
+    """
+    sprintf(buffer, "SETCKEY %s %s :", channel, user);
+    BCAST is broadcast flag
+    """
+
+    nick_name: str
+    cookie: str | None
+    is_broadcast: bool
+    key_values: dict[str, str]
+
+
+class SetGroupRequest(ChannelRequestBase):
+    group_name: str
+
+
+class TopicRequest(ChannelRequestBase):
+    channel_topic: str | None
+    request_type: TopicRequestType
+
+
+class AtmRequest(ChannelMessageRequestBase):
+    pass
+
+
+class NoticeRequest(ChannelMessageRequestBase):
+    pass
+
+
+class PrivateRequest(ChannelMessageRequestBase):
+    pass
+
+
+class UtmRequest(ChannelMessageRequestBase):
+    pass

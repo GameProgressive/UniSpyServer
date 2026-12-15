@@ -1,20 +1,14 @@
-from uuid import UUID
-
-from pydantic import BaseModel
-
+import core.contracts.query_report.v2.requests as shared
+from core.contracts.query_report.v2.requests import POSTFIX as POSTFIX
+from core.contracts.query_report.v2.requests import PREFIX as PREFIX
 from frontends.gamespy.library.extentions.encoding import get_string
-from frontends.gamespy.protocols.query_report.aggregates.enums import GameServerStatus
 from frontends.gamespy.protocols.query_report.aggregates.exceptions import QRException
 from frontends.gamespy.protocols.query_report.v2.abstractions.contracts import (
     RequestBase,
 )
 
-PREFIX = bytes([0x09, 0x00, 0x00, 0x00, 0x00])
-POSTFIX = bytes([0x00])
 
-
-class AvaliableRequest(RequestBase):
-
+class AvaliableRequest(shared.AvaliableRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "AvaliableRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -28,7 +22,7 @@ class AvaliableRequest(RequestBase):
         return data
 
 
-class ChallengeRequest(RequestBase):
+class ChallengeRequest(shared.ChallengeRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "ChallengeRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -36,7 +30,7 @@ class ChallengeRequest(RequestBase):
         return data
 
 
-class ClientMessageAckRequest(RequestBase):
+class ClientMessageAckRequest(shared.ClientMessageAckRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "ClientMessageAckRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -44,34 +38,15 @@ class ClientMessageAckRequest(RequestBase):
         return data
 
 
-class ClientMessageRequest(RequestBase):
-    server_browser_sender_id: UUID
-    natneg_message: bytes
-    target_ip_address: str
-    target_port: int
-    message_key: int
-
+class ClientMessageRequest(shared.ClientMessageRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "ClientMessageRequest":
         data = RequestBase.gs_parse(raw_request)
         data = ClientMessageRequest(**data.model_dump())
         return data
 
-    @property
-    def cookie(self) -> int:
-        return int.from_bytes(self.natneg_message[6:10], "little")
 
-    @property
-    def target_ip_endpoint(self) -> str:
-        return f"{self.target_ip_address}:{self.target_port}"
-
-
-class HeartbeatRequest(RequestBase):
-    game_data: dict[str, str]
-    status: GameServerStatus
-    group_id: int | None
-    game_name: str
-
+class HeartbeatRequest(shared.HeartbeatRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "HeartbeatRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -161,7 +136,6 @@ class HeartbeatRequest(RequestBase):
 
         key_value = {}
         for player_index in range(player_count):
-
             for key_index in range(len(keys)):
                 temp_key = keys[key_index] + str(player_index)
                 temp_value = values[player_index * len(keys) + key_index]
@@ -188,7 +162,6 @@ class HeartbeatRequest(RequestBase):
 
         key_value = {}
         for team_index in range(team_count):
-
             for key_index in range(len(keys)):
                 temp_key = keys[key_index] + str(team_index)
                 temp_value = values[team_index * len(keys) + key_index]
@@ -202,7 +175,7 @@ class HeartbeatRequest(RequestBase):
             request_dict[key] = value
 
 
-class EchoRequest(RequestBase):
+class EchoRequest(shared.EchoRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "EchoRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -210,7 +183,7 @@ class EchoRequest(RequestBase):
         return data
 
 
-class KeepAliveRequest(RequestBase):
+class KeepAliveRequest(shared.KeepAliveRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "KeepAliveRequest":
         data = RequestBase.gs_parse(raw_request)

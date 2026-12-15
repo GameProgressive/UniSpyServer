@@ -68,8 +68,8 @@ from backends.protocols.gamespy.chat.response import (
     LoginResponse,
     NoticeResponse
 )
-from frontends.gamespy.library.log.log_manager import GLOBAL_LOGGER
-from frontends.gamespy.protocols.chat.aggregates.enums import (
+from core.log_manager import GLOBAL_LOGGER
+from core.contracts.chat.enums import (
     CommandName,
     GetKeyRequestType,
     LoginRequestType,
@@ -78,7 +78,7 @@ from frontends.gamespy.protocols.chat.aggregates.enums import (
     TopicRequestType,
     WhoRequestType,
 )
-from frontends.gamespy.protocols.chat.aggregates.exceptions import (
+from core.contracts.chat.exceptions import (
     BadChannelKeyException,
     ChatException,
     LoginFailedException,
@@ -87,8 +87,8 @@ from frontends.gamespy.protocols.chat.aggregates.exceptions import (
     NoSuchNickException,
     NoUniqueNickException,
 )
-from frontends.gamespy.protocols.chat.applications.messages import WebsocketMessage
-from frontends.gamespy.protocols.chat.contracts.results import (
+from core.contracts.chat.messages import WebsocketMessage
+from core.contracts.chat.results import (
     AtmResult,
     CryptResult,
     GetChannelKeyResult,

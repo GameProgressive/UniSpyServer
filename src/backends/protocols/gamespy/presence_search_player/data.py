@@ -9,7 +9,7 @@ from backends.library.database.pg_orm import (
     SubProfiles,
     Users,
 )
-from frontends.gamespy.protocols.presence_search_player.contracts.results import (
+from core.contracts.presence_search_player.results import (
     SearchResultData,
 )
 

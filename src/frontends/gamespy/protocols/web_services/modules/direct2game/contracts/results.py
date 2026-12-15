@@ -1,21 +1,11 @@
-from enum import IntEnum
+"""Compatibility imports for the shared definitions."""
 
-from frontends.gamespy.protocols.web_services.modules.direct2game.abstractions.contracts import (
-    ResultBase,
+from core.contracts.web_services.direct2game.results import (
+    AvailableCode as AvailableCode,
 )
-
-
-class GetPurchaseHistoryResult(ResultBase):
-    code: int = 0
-
-
-class AvailableCode(IntEnum):
-    STORE_ONLINE = 10
-    STORE_OFFLINE_FOR_MAINTAIN = 20
-    STORE_OFFLINE_RETIRED = 50
-    STORE_NOT_YET_LAUNCHED = 100
-
-
-class GetStoreAvailabilityResult(ResultBase):
-    code: int = 0
-    store_status_id: AvailableCode = AvailableCode.STORE_ONLINE
+from core.contracts.web_services.direct2game.results import (
+    GetPurchaseHistoryResult as GetPurchaseHistoryResult,
+)
+from core.contracts.web_services.direct2game.results import (
+    GetStoreAvailabilityResult as GetStoreAvailabilityResult,
+)

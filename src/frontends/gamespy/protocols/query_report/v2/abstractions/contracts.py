@@ -1,18 +1,10 @@
+import core.contracts.query_report.v2.base as shared
 import frontends.gamespy.library.abstractions.contracts as lib
-from frontends.gamespy.protocols.query_report.aggregates.exceptions import QRException
-from frontends.gamespy.protocols.query_report.v2.aggregates.enums import (
-    PacketType,
-    CommndName,
-)
-
-MAGIC_DATA = [0xFE, 0xFD]
+from core.contracts.query_report.v2.base import MAGIC_DATA as MAGIC_DATA
+from core.contracts.query_report.v2.base import ResultBase as ResultBase
 
 
-class RequestBase(lib.RequestBase):
-    instant_key: str
-    command_name: CommndName
-    raw_request: bytes
-
+class RequestBase(shared.RequestBase, lib.RequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "RequestBase":
         data = lib.RequestBase.gs_parse(raw_request)
@@ -21,12 +13,6 @@ class RequestBase(lib.RequestBase):
         data_dict["instant_key"] = str(int.from_bytes(raw_request[1:5]))
         data = RequestBase(**data_dict)
         return data
-
-
-class ResultBase(lib.ResultBase):
-    packet_type: PacketType
-    command_name: CommndName
-    instant_key: str
 
 
 class ResponseBase(lib.ResponseBase):

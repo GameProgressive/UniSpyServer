@@ -1,15 +1,15 @@
 from backends.library.abstractions.contracts import DataResponse
-from frontends.gamespy.protocols.web_services.modules.auth.contracts.results import (
+from core.contracts.web_services.auth.results import (
     CreateUserAccountResult,
     LoginProfileResult,
     LoginPs3CertResult,
     LoginRemoteAuthResult,
     LoginUniqueNickResult,
 )
-from frontends.gamespy.protocols.web_services.modules.direct2game.contracts.results import (
+from core.contracts.web_services.direct2game.results import (
     GetPurchaseHistoryResult,
 )
-from frontends.gamespy.protocols.web_services.modules.sake.contracts.results import (
+from core.contracts.web_services.sake.results import (
     CreateRecordResult,
     DeleteRecordResult,
     GetMyRecordsResult,

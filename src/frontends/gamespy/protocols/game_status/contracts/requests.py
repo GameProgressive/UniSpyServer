@@ -1,23 +1,12 @@
-from typing import Any, final
-
-from pydantic import BaseModel
-
-from frontends.gamespy.library.extentions.gamespy_utils import convert_to_key_value
+import core.contracts.game_status.requests as shared
 from frontends.gamespy.protocols.game_status.abstractions.contracts import RequestBase
 from frontends.gamespy.protocols.game_status.aggregations.enums import (
     AuthMethod,
-    PersistStorageType,
 )
 from frontends.gamespy.protocols.game_status.aggregations.exceptions import GSException
 
 
-@final
-class AuthGameRequest(RequestBase):
-    game_name: str
-    response: str | None
-    port: int | None
-    local_id: int
-
+class AuthGameRequest(shared.AuthGameRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "AuthGameRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -30,15 +19,7 @@ class AuthGameRequest(RequestBase):
         return data
 
 
-class AuthPlayerRequest(RequestBase):
-    auth_type: AuthMethod
-    profile_id: int | None
-    auth_token: str | None
-    response: str | None
-    cdkey_hash: str | None
-    nick: str | None
-    local_id: int
-
+class AuthPlayerRequest(shared.AuthPlayerRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "AuthPlayerRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -70,15 +51,7 @@ class AuthPlayerRequest(RequestBase):
         return data
 
 
-@final
-class GetPlayerDataRequest(RequestBase):
-    profile_id: int
-    storage_type: PersistStorageType
-    data_index: int
-    is_get_all_data: bool
-    keys: list[str]
-    local_id: int
-
+class GetPlayerDataRequest(shared.GetPlayerDataRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "GetPlayerDataRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -98,12 +71,7 @@ class GetPlayerDataRequest(RequestBase):
         return data
 
 
-@final
-class GetProfileIdRequest(RequestBase):
-    nick: str
-    key_hash: str
-    local_id: int
-
+class GetProfileIdRequest(shared.GetProfileIdRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "GetProfileIdRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -114,24 +82,7 @@ class GetProfileIdRequest(RequestBase):
         return data
 
 
-@final
-class NewGameRequest(RequestBase):
-    is_client_local_storage_available: bool
-    challenge: str | None
-    connection_id: int
-    """
-    client session key
-    """
-    session_key: str | None
-    """
-    game session key
-    """
-
-    def model_post_init(self, context: Any) -> None:
-        super().model_post_init(context)
-        if self.challenge is None and self.session_key is None:
-            raise GSException("Authentication info missing")
-
+class NewGameRequest(shared.NewGameRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "NewGameRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -144,22 +95,7 @@ class NewGameRequest(RequestBase):
         return data
 
 
-@final
-class SetPlayerDataRequest(RequestBase):
-    """
-    request have 2 different data type
-    SetPersistData() data type is bytes
-    SetPersistDataValues() data type is \\key\\value
-    """
-
-    profile_id: int
-    data_index: int
-    length: int
-    local_id: int
-    game_data: str
-    is_key_value: bool
-    storage_type: PersistStorageType
-
+class SetPlayerDataRequest(shared.SetPlayerDataRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "SetPlayerDataRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -174,14 +110,7 @@ class SetPlayerDataRequest(RequestBase):
         return data
 
 
-@final
-class UpdateGameRequest(RequestBase):
-    session_key: str
-    connection_id: int | None
-    is_done: bool
-    is_local_storage: bool = False
-    game_data: str
-
+class UpdateGameRequest(shared.UpdateGameRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "UpdateGameRequest":
         data = RequestBase.gs_parse(raw_request)

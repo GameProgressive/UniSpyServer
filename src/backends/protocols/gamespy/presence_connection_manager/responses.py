@@ -1,5 +1,5 @@
 from backends.library.abstractions.contracts import DataResponse
-from frontends.gamespy.protocols.presence_connection_manager.contracts.results import (
+from core.contracts.presence_connection_manager.results import (
     BlockListResult,
     BuddyListResult,
     BuddyMessageFriendAddResult,

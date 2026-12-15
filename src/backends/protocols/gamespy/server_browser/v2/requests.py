@@ -1,5 +1,5 @@
 import backends.library.abstractions.contracts as lib
-import frontends.gamespy.protocols.server_browser.v2.contracts.requests as fnt
+import core.contracts.server_browser.v2.requests as fnt
 
 
 class RequestBase(lib.RequestBase):

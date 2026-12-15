@@ -1,11 +1,4 @@
-from enum import Enum
+"""Compatibility imports for the shared definitions."""
 
-
-class CommandName(Enum):
-    SERVER_LIST = "gamename"
-
-
-class Modifier(Enum):
-    GROUPS = "group"
-    INFO = "info2"
-    COMPRESS = "cmp"
+from core.contracts.server_browser.v1.enums import CommandName as CommandName
+from core.contracts.server_browser.v1.enums import Modifier as Modifier

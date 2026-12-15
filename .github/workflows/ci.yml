@@ -33,6 +33,7 @@ jobs:
             requirements-relay.txt
       - run: python -m pip install -r scripts/ci/requirements.txt
       - run: python -m compileall -q src scripts/ci
+      - run: python scripts/ci/architecture.py
       - name: Block new errors and formatting regressions
         env:
           BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}

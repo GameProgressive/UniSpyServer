@@ -1,11 +1,7 @@
+import core.contracts.presence_connection_manager.base as shared
 import frontends.gamespy.library.abstractions.contracts as lib
+from core.contracts.presence_connection_manager.base import ResultBase as ResultBase
 from frontends.gamespy.library.extentions.gamespy_utils import convert_to_key_value
-from frontends.gamespy.protocols.presence_connection_manager.aggregates.enums import (
-    CommandName,
-)
-from frontends.gamespy.protocols.presence_search_player.aggregates.exceptions import (
-    GPParseException,
-)
 
 
 def normalize_request(message: str):
@@ -17,16 +13,7 @@ def normalize_request(message: str):
     return message
 
 
-class RequestBase(lib.RequestBase):
-    command_name: CommandName
-    operation_id: int
-    """
-    todo some request do not have operation id we just set it to 0 as default
-    todo check this in future
-    """
-    raw_request: str
-    request_dict: dict[str, str]
-
+class RequestBase(shared.RequestBase, lib.RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "RequestBase":
         data = lib.RequestBase.gs_parse(raw_request)
@@ -36,11 +23,6 @@ class RequestBase(lib.RequestBase):
         data_dict["operation_id"] = data_dict["request_dict"].get("id", 0)
         data = RequestBase(**data_dict)
         return data
-
-
-class ResultBase(lib.ResultBase):
-    operation_id: int
-    pass
 
 
 class ResponseBase(lib.ResponseBase):

@@ -1,5 +1,5 @@
-from frontends.gamespy.library.configs import CONFIG
-from frontends.gamespy.library.exceptions.general import UniSpyException
+from core.configs import CONFIG
+from core.exceptions.general import UniSpyException
 
 
 def check_public_ip(real_ip: str, report_ip: str):

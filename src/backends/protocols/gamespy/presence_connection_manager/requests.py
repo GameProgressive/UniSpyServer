@@ -2,17 +2,17 @@ from typing import Any, Optional, Union
 
 from pydantic import ValidationError
 
-from frontends.gamespy.protocols.presence_connection_manager.aggregates.enums import (
+from core.contracts.presence_connection_manager.enums import (
     GPStatusCode,
     LoginType,
     SdkRevisionType,
 )
 
 from backends.library.abstractions.contracts import RequestBase
-from frontends.gamespy.protocols.presence_search_player.aggregates.exceptions import (
+from core.contracts.presence_search_player.exceptions import (
     GPException,
 )
-import frontends.gamespy.protocols.presence_connection_manager.contracts.requests as fnt
+import core.contracts.presence_connection_manager.requests as fnt
 
 
 class ErrorOnParse(RequestBase):

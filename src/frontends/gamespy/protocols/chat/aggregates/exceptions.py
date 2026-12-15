@@ -1,151 +1,90 @@
 import abc
 
+import core.contracts.chat.exceptions as shared
+from core.contracts.chat.exceptions import ChatException as ChatException
+from core.contracts.chat.exceptions import (
+    IrcChannelExceptionValidator as IrcChannelExceptionValidator,
+)
+from core.contracts.chat.exceptions import (
+    NickNameInUseExceptionValidator as NickNameInUseExceptionValidator,
+)
 from frontends.gamespy.library.abstractions.contracts import ResponseBase
-from frontends.gamespy.library.exceptions.general import UniSpyException as ER
 from frontends.gamespy.library.exceptions.general import (
-    UniSpyExceptionValidator,
     get_exceptions_dict,
 )
 from frontends.gamespy.protocols.chat.abstractions.contract import SERVER_DOMAIN
-from frontends.gamespy.protocols.chat.aggregates.enums import IRCErrorCode
 
 
-class ChatException(ER):
-    def __init__(self, message: str):
-        self.message = message
-
-
-class IRCException(ChatException, ResponseBase):
-    error_code: IRCErrorCode
-
-    def __init__(self, message: str, error_code: IRCErrorCode) -> None:
-        ChatException.__init__(self, message)
-        self.error_code = error_code
-
+class IRCException(shared.IRCException, ChatException, ResponseBase):
     @abc.abstractmethod
     def build(self):
         self.sending_buffer = f":{SERVER_DOMAIN} {self.error_code.value}\r\n"
 
 
-class IrcChannelExceptionValidator(UniSpyExceptionValidator):
-    channel_name: str
-
-
-class IrcChannelException(IRCException):
-    channel_name: str
-    _validator: IrcChannelExceptionValidator
-
-    def __init__(
-        self, message: str, channel_name: str, error_code: IRCErrorCode
-    ) -> None:
-        super().__init__(message, error_code)
-        self.channel_name = channel_name
-
+class IrcChannelException(shared.IrcChannelException, IRCException):
     def build(self):
         self.sending_buffer = f":{SERVER_DOMAIN} {self.error_code} * {self.channel_name} :{self.message}\r\n"  # noqa: E501
 
 
-class ErrOneUSNickNameException(IRCException):
-    def __init__(self, message: str) -> None:
-        super().__init__(message, IRCErrorCode.ERR_ONE_US_NICK_NAME)
+class ErrOneUSNickNameException(shared.ErrOneUSNickNameException, IRCException):
+    pass
 
 
-class LoginFailedException(IRCException):
-    def __init__(
-        self,
-        message: str,
-    ) -> None:
-        super().__init__(message, IRCErrorCode.LOGIN_FAILED)
+class LoginFailedException(shared.LoginFailedException, IRCException):
+    pass
 
 
-class MoreParametersException(IRCException):
-    def __init__(
-        self,
-        message: str,
-    ) -> None:
-        super().__init__(message, IRCErrorCode.MORE_PARAMETERS)
+class MoreParametersException(shared.MoreParametersException, IRCException):
+    pass
 
 
-class NickNameInUseExceptionValidator(UniSpyExceptionValidator):
-    old_nick: str
-    new_nick: str
-
-
-class NickNameInUseException(IRCException):
-    old_nick: str
-    new_nick: str
-    _validator: NickNameInUseExceptionValidator
-
-    def __init__(
-        self,
-        old_nick: str,
-        new_nick: str,
-        message: str,
-    ) -> None:
-        super().__init__(message, IRCErrorCode.NICK_NAME_IN_USE)
-        self.old_nick = old_nick
-        self.new_nick = new_nick
-
+class NickNameInUseException(shared.NickNameInUseException, IRCException):
     def build(self):
         self.sending_buffer = f":{SERVER_DOMAIN} {self.error_code.value} {self.old_nick} {self.new_nick}\r\n"
 
 
-class NoSuchNickException(IRCException):
-    def __init__(self, message: str) -> None:
-        super().__init__(message, IRCErrorCode.NO_SUCH_NICK)
+class NoSuchNickException(shared.NoSuchNickException, IRCException):
+    pass
 
 
-class NoUniqueNickException(IRCException):
-    def __init__(self, message: str) -> None:
-        super().__init__(message, IRCErrorCode.NO_UNIQUE_NICK)
+class NoUniqueNickException(shared.NoUniqueNickException, IRCException):
+    pass
 
 
-class RegisterNickFaildException(IRCException):
-    def __init__(self, message: str) -> None:
-        super().__init__(message, IRCErrorCode.REGISTER_NICK_FAILED)
+class RegisterNickFaildException(shared.RegisterNickFaildException, IRCException):
+    pass
 
 
-class TooManyChannelsException(IRCException):
-    def __init__(self, message: str) -> None:
-        super().__init__(message, IRCErrorCode.TOO_MANY_CHANNELS)
+class TooManyChannelsException(shared.TooManyChannelsException, IRCException):
+    pass
 
 
-class UniqueNickExpiredException(IRCException):
-    def __init__(self, message: str) -> None:
-        super().__init__(message, IRCErrorCode.UNIQUE_NICK_EXPIRED)
+class UniqueNickExpiredException(shared.UniqueNickExpiredException, IRCException):
+    pass
 
 
-# region Channel Exceptions
+class BadChannelMaskException(shared.BadChannelMaskException, IrcChannelException):
+    pass
 
 
-class BadChannelMaskException(IrcChannelException):
-    def __init__(self, message: str, channel_name: str) -> None:
-        super().__init__(message, channel_name, IRCErrorCode.BAD_CHAN_MASK)
+class BadChannelKeyException(shared.BadChannelKeyException, IrcChannelException):
+    pass
 
 
-class BadChannelKeyException(IrcChannelException):
-    def __init__(self, message: str, channel_name: str) -> None:
-        super().__init__(message, channel_name, IRCErrorCode.BAD_CHANNEL_KEY)
+class BannedFromChanException(shared.BannedFromChanException, IrcChannelException):
+    pass
 
 
-class BannedFromChanException(IrcChannelException):
-    def __init__(self, message: str, channel_name: str) -> None:
-        super().__init__(message, channel_name, IRCErrorCode.BANNED_FROM_CHAN)
+class ChannelIsFullException(shared.ChannelIsFullException, IrcChannelException):
+    pass
 
 
-class ChannelIsFullException(IrcChannelException):
-    def __init__(self, message: str, channel_name: str) -> None:
-        super().__init__(message, channel_name, IRCErrorCode.CHANNEL_IS_FULL)
+class InviteOnlyChanException(shared.InviteOnlyChanException, IrcChannelException):
+    pass
 
 
-class InviteOnlyChanException(IrcChannelException):
-    def __init__(self, message: str, channel_name: str) -> None:
-        super().__init__(message, channel_name, IRCErrorCode.INVITE_ONLY_CHAN)
-
-
-class NoSuchChannelException(IrcChannelException):
-    def __init__(self, message: str, channel_name: str) -> None:
-        super().__init__(message, channel_name, IRCErrorCode.NO_SUCH_CHANNEL)
+class NoSuchChannelException(shared.NoSuchChannelException, IrcChannelException):
+    pass
 
 
 EXCEPTIONS = get_exceptions_dict(__name__)

@@ -1,5 +1,5 @@
 from backends.library.abstractions.contracts import DataResponse
-from frontends.gamespy.protocols.presence_search_player.contracts.results import (
+from core.contracts.presence_search_player.results import (
     CheckResult,
     NewUserResult,
     NicksResult,

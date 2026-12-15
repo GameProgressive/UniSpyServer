@@ -4,8 +4,8 @@ from redis.client import PubSub
 from typing import Callable
 from redis import Redis
 
-from frontends.gamespy.library.abstractions.brocker import BrockerBase
-from frontends.gamespy.library.configs import CONFIG
+from core.broker import BrockerBase
+from core.configs import CONFIG
 
 
 

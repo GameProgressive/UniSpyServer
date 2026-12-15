@@ -1,13 +1,13 @@
 import enum
 from ipaddress import ip_address
 from backends.library.database.pg_orm import InitPacketCaches
-from frontends.gamespy.protocols.natneg.aggregations.enums import (
+from core.contracts.natneg.enums import (
     NatClientIndex,
     NatPortMappingScheme,
     NatPortType,
     NatType,
 )
-from frontends.gamespy.protocols.natneg.aggregations.exceptions import NatNegException
+from core.contracts.natneg.exceptions import NatNegException
 
 
 class NatStrategy(enum.IntEnum):

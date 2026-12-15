@@ -83,7 +83,7 @@ from backends.protocols.gamespy.chat.response import (
     WhoResponse,
 )
 from backends.urls import CHAT
-from frontends.gamespy.protocols.chat.applications.messages import WebsocketMessage
+from core.contracts.chat.messages import WebsocketMessage
 
 router = APIRouter(lifespan=launch_brocker, tags=["Chat"])
 client_pool = {}

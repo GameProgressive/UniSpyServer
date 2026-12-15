@@ -10,22 +10,18 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from backends.protocols.gamespy.chat import handlers, requests
-from frontends.gamespy.library.abstractions.contracts import ClientInfo
-from frontends.gamespy.protocols.chat.aggregates.enums import CommandName
-from frontends.gamespy.protocols.chat.aggregates.exceptions import (
+from core.contracts.chat.exceptions import (
     LoginFailedException,
     NickNameInUseException,
     NoUniqueNickException,
 )
-from frontends.gamespy.protocols.chat.applications.client import (
-    Client,
-    ClientInfo as ChatInfo,
-)
+from frontends.gamespy.library.abstractions.contracts import ClientInfo
+from frontends.gamespy.protocols.chat.aggregates.enums import CommandName
+from frontends.gamespy.protocols.chat.applications.client import Client
+from frontends.gamespy.protocols.chat.applications.client import ClientInfo as ChatInfo
 from frontends.gamespy.protocols.chat.applications.switcher import Switcher
-from frontends.gamespy.protocols.chat.contracts import (
-    requests as chat,
-    responses as irc,
-)
+from frontends.gamespy.protocols.chat.contracts import requests as chat
+from frontends.gamespy.protocols.chat.contracts import responses as irc
 
 HASH = md5(b"test1234").hexdigest()
 

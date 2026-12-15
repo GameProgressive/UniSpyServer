@@ -2,6 +2,7 @@ from abc import abstractmethod
 
 from frontends.gamespy.library.abstractions.client import ClientBase
 from frontends.gamespy.library.abstractions.handler import CmdHandlerBase
+from frontends.gamespy.library.exceptions.general import handle_exception
 from frontends.gamespy.library.network.http_data import HttpData
 
 
@@ -33,7 +34,6 @@ class SwitcherBase:
         """
 
     def handle(self):
-        from frontends.gamespy.library.exceptions.general import UniSpyException
 
         try:
             self._process_raw_request()
@@ -51,7 +51,7 @@ class SwitcherBase:
             for handler in self._handlers:
                 handler.handle()
         except Exception as e:
-            UniSpyException.handle_exception(e, self._client)
+            handle_exception(e, self._client)
 
     @abstractmethod
     def _process_raw_request(self) -> None:
@@ -62,4 +62,3 @@ class SwitcherBase:
         self, name: object, raw_request: object
     ) -> CmdHandlerBase | None:
         pass
-

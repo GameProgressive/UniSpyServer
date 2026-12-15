@@ -1,20 +1,15 @@
 import threading
 from uuid import UUID
 
-from pydantic import BaseModel
 from websockets.exceptions import WebSocketException
 from websockets.sync.client import ClientConnection, connect
 
+from core.contracts.websocket import WebsocketMessage as WebsocketMessage
 from frontends.gamespy.library.abstractions.brocker import BrockerBase
 from frontends.gamespy.library.log.log_manager import GLOBAL_LOGGER
 
 
-class WebsocketMessage(BaseModel):
-    """
-    The websocket message from backends
-    """
-    sender_server_id: UUID
-    message: str
+COUNT = 0
 
 
 class WebSocketListener(BrockerBase):
@@ -49,7 +44,9 @@ class WebSocketListener(BrockerBase):
                         try:
                             self.receive_message(message)
                         except Exception as exc:
-                            self._logger.warn(f"Websocket callback failed: {type(exc).__name__}")
+                            self._logger.warn(
+                                f"Websocket callback failed: {type(exc).__name__}"
+                            )
             except (OSError, WebSocketException, EOFError) as exc:
                 if not self._stop.is_set():
                     self._logger.warn(f"Websocket disconnected: {type(exc).__name__}")
@@ -73,14 +70,10 @@ class WebSocketListener(BrockerBase):
         self._publisher.send(message)
 
 
-COUNT = 0
-
-
 def call_back(str):
     global COUNT
     COUNT += 1
     print(COUNT)
-    # print(f"{datetime.now()}:{str}")
 
 
 if __name__ == "__main__":

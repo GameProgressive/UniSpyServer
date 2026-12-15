@@ -15,19 +15,19 @@ from backends.library.database.pg_orm import (
     SubProfiles,
     Users,
 )
-from frontends.gamespy.protocols.presence_connection_manager.aggregates.enums import (
+from core.contracts.presence_connection_manager.enums import (
     GPStatusCode,
     LoginStatus,
 )
-from frontends.gamespy.protocols.presence_connection_manager.contracts.requests import (
+from core.contracts.presence_connection_manager.requests import (
     ExtraInfo,
 )
-from frontends.gamespy.protocols.presence_connection_manager.contracts.results import (
+from core.contracts.presence_connection_manager.results import (
     BuddyMessageFriendAddResult,
     GetProfileData,
     LoginData,
 )
-from frontends.gamespy.protocols.presence_search_player.aggregates.exceptions import (
+from core.contracts.presence_search_player.exceptions import (
     GPAddBuddyException,
     GPDatabaseException,
     GPException,

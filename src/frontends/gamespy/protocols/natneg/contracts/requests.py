@@ -2,23 +2,14 @@ import socket
 import struct
 from socket import inet_ntoa
 
-# from frontends.gamespy.library.extentions.string_extentions import IPEndPoint
+import core.contracts.natneg.requests as shared
 from frontends.gamespy.protocols.natneg.abstractions.contracts import (
-    MAGIC_DATA,
     CommonRequestBase,
     RequestBase,
 )
-from frontends.gamespy.protocols.natneg.aggregations.enums import (
-    NatClientIndex,
-    NatPortMappingScheme,
-    NatPortType,
-    NatType,
-    PreInitState,
-    CommandName,
-)
 
 
-class AddressCheckRequest(CommonRequestBase):
+class AddressCheckRequest(shared.AddressCheckRequest, CommonRequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "AddressCheckRequest":
         data = CommonRequestBase.gs_parse(raw_request)
@@ -26,12 +17,7 @@ class AddressCheckRequest(CommonRequestBase):
         return data
 
 
-class PingRequest(RequestBase):
-    ip: str
-    port: int
-    got_your_data: bool
-    is_finished: bool
-
+class PingRequest(shared.PingRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "PingRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -46,9 +32,7 @@ class PingRequest(RequestBase):
         return data
 
 
-class ConnectAckRequest(RequestBase):
-    client_index: NatClientIndex
-
+class ConnectAckRequest(shared.ConnectAckRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "ConnectAckRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -58,11 +42,7 @@ class ConnectAckRequest(RequestBase):
         return data
 
 
-class ConnectRequest(CommonRequestBase):
-    """
-    Server will send this request to client to let them connect to each other
-    """
-
+class ConnectRequest(shared.ConnectRequest, CommonRequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "ConnectRequest":
         data = CommonRequestBase.gs_parse(raw_request)
@@ -70,7 +50,7 @@ class ConnectRequest(CommonRequestBase):
         return data
 
 
-class ErtAckRequest(CommonRequestBase):
+class ErtAckRequest(shared.ErtAckRequest, CommonRequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "ErtAckRequest":
         data = CommonRequestBase.gs_parse(raw_request)
@@ -78,11 +58,7 @@ class ErtAckRequest(CommonRequestBase):
         return data
 
 
-class InitRequest(CommonRequestBase):
-    game_name: str | None
-    private_ip: str
-    private_port: int
-
+class InitRequest(shared.InitRequest, CommonRequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "InitRequest":
         data = CommonRequestBase.gs_parse(raw_request)
@@ -104,7 +80,7 @@ class InitRequest(CommonRequestBase):
         return data
 
 
-class NatifyRequest(CommonRequestBase):
+class NatifyRequest(shared.NatifyRequest, CommonRequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "NatifyRequest":
         data = CommonRequestBase.gs_parse(raw_request)
@@ -112,14 +88,7 @@ class NatifyRequest(CommonRequestBase):
         return data
 
 
-class PreInitRequest(RequestBase):
-    state: int
-    """
-    todo check the type of state
-    """
-    target_cookie: int
-    client_index: NatClientIndex
-
+class PreInitRequest(shared.PreInitRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "PreInitRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -133,12 +102,7 @@ class PreInitRequest(RequestBase):
         return data
 
 
-class ReportRequest(CommonRequestBase):
-    is_nat_success: bool
-    game_name: str
-    nat_type: NatType
-    mapping_scheme: NatPortMappingScheme
-
+class ReportRequest(shared.ReportRequest, CommonRequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "ReportRequest":
         data = CommonRequestBase.gs_parse(raw_request)

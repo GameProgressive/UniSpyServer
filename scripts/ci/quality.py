@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import subprocess
 import sys
 from collections import Counter
@@ -33,10 +34,16 @@ def diagnostics(root: Path):
         file = Path(item["file"])
         line = item["range"]["start"]["line"]
         source = file.read_text(encoding="utf-8").splitlines()
+        message = item["message"].replace(str(root), ".")
+        # Pyright expands an unspecialized generic after its base moves.
+        # Match only unchanged declarations with the same override diagnostic.
+        # Concrete type arguments and the number of errors still matter.
+        if item.get("rule") == "reportIncompatibleVariableOverride":
+            message = re.sub(r"\[Unknown(?:, Unknown)*\]", "", message)
         key = (
             str(file.relative_to(root)),
             item.get("rule"),
-            item["message"].replace(str(root), "."),
+            message,
             source[line].strip() if line < len(source) else "",
         )
         yield key, line + 1

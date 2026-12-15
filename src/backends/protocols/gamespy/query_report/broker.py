@@ -7,8 +7,8 @@ from backends.library.networks.redis_brocker import RedisBrocker
 from backends.library.networks.websocket_manager import WebsocketManager
 from backends.protocols.gamespy.query_report.handlers import ClientMessageHandler
 from backends.protocols.gamespy.query_report.requests import ClientMessageRequest
-from frontends.gamespy.library.configs import CONFIG
-from frontends.gamespy.library.log.log_manager import GLOBAL_LOGGER
+from core.configs import CONFIG
+from core.log_manager import GLOBAL_LOGGER
 
 logger = logging.getLogger("backend")
 

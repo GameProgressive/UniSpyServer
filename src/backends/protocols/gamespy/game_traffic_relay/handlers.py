@@ -9,7 +9,7 @@ from backends.protocols.gamespy.game_traffic_relay.requests import (
 )
 
 import backends.protocols.gamespy.game_traffic_relay.data as data
-from frontends.gamespy.library.exceptions.general import UniSpyException
+from core.exceptions.general import UniSpyException
 
 
 class GtrHeartBeatHandler(HandlerBase):

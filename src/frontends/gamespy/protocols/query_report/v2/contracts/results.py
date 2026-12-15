@@ -1,39 +1,9 @@
-from typing import final
+"""Compatibility imports for the shared definitions."""
 
-from frontends.gamespy.protocols.query_report.v2.abstractions.contracts import (
-    ResultBase,
+from core.contracts.query_report.v2.results import AvailableResult as AvailableResult
+from core.contracts.query_report.v2.results import ChallengeResult as ChallengeResult
+from core.contracts.query_report.v2.results import (
+    ClientMessageResult as ClientMessageResult,
 )
-from frontends.gamespy.protocols.query_report.v2.aggregates.enums import PacketType
-
-
-@final
-class AvailableResult(ResultBase):
-    packet_type: PacketType = PacketType.AVALIABLE_CHECK
-
-
-@final
-class ChallengeResult(ResultBase):
-    packet_type: PacketType = PacketType.CHALLENGE
-
-
-@final
-class ClientMessageResult(ResultBase):
-    natneg_message: bytes
-    message_key: int
-    packet_type: PacketType = PacketType.CLIENT_MESSAGE
-
-
-@final
-class EchoResult(ResultBase):
-    info: dict
-    packet_type: PacketType = PacketType.ECHO
-
-
-@final
-class HeartbeatResult(ResultBase):
-    """
-    this result is replied in unispy server
-    """
-    packet_type: PacketType = PacketType.HEARTBEAT
-    remote_ip: str
-    remote_port: int
+from core.contracts.query_report.v2.results import EchoResult as EchoResult
+from core.contracts.query_report.v2.results import HeartbeatResult as HeartbeatResult

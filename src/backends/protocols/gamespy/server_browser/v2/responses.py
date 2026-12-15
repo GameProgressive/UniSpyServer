@@ -1,5 +1,5 @@
 from backends.library.abstractions.contracts import DataResponse
-from frontends.gamespy.protocols.server_browser.v2.contracts.results import (
+from core.contracts.server_browser.v2.results import (
     P2PGroupRoomListResult,
     ClientMessage,
     ServerFullInfoListResult,

@@ -19,9 +19,9 @@ from backends.protocols.gamespy.game_status.response import (
     GetProfileIdResponse,
     SetPlayerDataResponse,
 )
-from frontends.gamespy.protocols.game_status.aggregations.enums import AuthMethod
-from frontends.gamespy.protocols.game_status.aggregations.exceptions import GSException
-from frontends.gamespy.protocols.game_status.contracts.results import (
+from core.contracts.game_status.enums import AuthMethod
+from core.contracts.game_status.exceptions import GSException
+from core.contracts.game_status.results import (
     AuthGameResult,
     AuthPlayerResult,
     GetPlayerDataResult,

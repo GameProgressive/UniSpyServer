@@ -25,14 +25,14 @@ from backends.protocols.gamespy.presence_search_player.responses import (
     UniqueSearchResponse,
     ValidResponse,
 )
-from frontends.gamespy.protocols.presence_search_player.aggregates.enums import (
+from core.contracts.presence_search_player.enums import (
     SearchType,
 )
-from frontends.gamespy.protocols.presence_search_player.aggregates.exceptions import (
+from core.contracts.presence_search_player.exceptions import (
     CheckException,
     GPException,
 )
-from frontends.gamespy.protocols.presence_search_player.contracts.results import (
+from core.contracts.presence_search_player.results import (
     CheckResult,
     NewUserResult,
     NickResultData,

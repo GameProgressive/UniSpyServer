@@ -1,7 +1,3 @@
-from pydantic import BaseModel
+"""Compatibility imports for the shared definitions."""
 
-
-class HttpData(BaseModel):
-    path: str | None
-    headers: dict[str, object] | None
-    body: str
+from core.contracts.http_data import HttpData as HttpData

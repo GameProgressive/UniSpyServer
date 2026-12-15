@@ -1,48 +1,32 @@
-from frontends.gamespy.protocols.web_services.modules.sake.abstractions.contracts import (
-    ResultBase,
+"""Compatibility imports for the shared definitions."""
+
+from core.contracts.web_services.sake.results import (
+    CreateRecordResult as CreateRecordResult,
 )
-
-
-class CreateRecordResult(ResultBase):
-    table_id: str
-    record_id: int
-    # fields: dict
-
-
-class UpdateRecordResult(ResultBase):
-    table_id: str
-    record_id: int
-
-
-class GetMyRecordsResult(ResultBase):
-    records: dict
-    fields: list[str]
-
-
-class SearchForRecordsResult(ResultBase):
-    records_list: list[dict]
-    fields: list[str]
-
-
-class GetSpecificRecordsResult(ResultBase):
-    records: dict
-
-
-class GetRandomRecordsResult(ResultBase):
-    records: dict
-
-
-class GetRecordLimitResult(ResultBase):
-    pass
-
-
-class GetRecordCountResult(ResultBase):
-    count: int
-
-
-class RateRecordResult(ResultBase):
-    pass
-
-
-class DeleteRecordResult(ResultBase):
-    pass
+from core.contracts.web_services.sake.results import (
+    DeleteRecordResult as DeleteRecordResult,
+)
+from core.contracts.web_services.sake.results import (
+    GetMyRecordsResult as GetMyRecordsResult,
+)
+from core.contracts.web_services.sake.results import (
+    GetRandomRecordsResult as GetRandomRecordsResult,
+)
+from core.contracts.web_services.sake.results import (
+    GetRecordCountResult as GetRecordCountResult,
+)
+from core.contracts.web_services.sake.results import (
+    GetRecordLimitResult as GetRecordLimitResult,
+)
+from core.contracts.web_services.sake.results import (
+    GetSpecificRecordsResult as GetSpecificRecordsResult,
+)
+from core.contracts.web_services.sake.results import (
+    RateRecordResult as RateRecordResult,
+)
+from core.contracts.web_services.sake.results import (
+    SearchForRecordsResult as SearchForRecordsResult,
+)
+from core.contracts.web_services.sake.results import (
+    UpdateRecordResult as UpdateRecordResult,
+)

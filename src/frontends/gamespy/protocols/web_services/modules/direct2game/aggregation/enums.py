@@ -1,7 +1,5 @@
-from enum import Enum
+"""Compatibility imports for the shared definitions."""
 
-
-class CommandName(Enum):
-    GET_STORE_AVAILABILITY = "GetStoreAvailability"
-    GET_PURCHACE_HISTORY = "GetPurchaseHistory"
-    GET_TARGET_AD = "GetTargettedAd"
+from core.contracts.web_services.direct2game.aggregation.enums import (
+    CommandName as CommandName,
+)

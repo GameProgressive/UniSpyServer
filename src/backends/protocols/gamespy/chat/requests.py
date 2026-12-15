@@ -3,8 +3,8 @@ from typing import Any
 import uuid
 from pydantic import UUID4, BaseModel
 import backends.library.abstractions.contracts as lib
-from frontends.gamespy.library.abstractions.contracts import ClientInfo
-import frontends.gamespy.protocols.chat.contracts.requests as fnt
+from core.contracts.base import ClientInfo
+import core.contracts.chat.requests as fnt
 
 
 class RequestBase(lib.RequestBase):

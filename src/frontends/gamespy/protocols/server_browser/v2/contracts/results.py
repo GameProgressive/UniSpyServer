@@ -1,40 +1,15 @@
-from uuid import UUID
+"""Compatibility imports for the shared definitions."""
 
-from frontends.gamespy.protocols.query_report.aggregates.game_server_info import (
-    GameServerInfo,
+from core.contracts.server_browser.v2.results import ClientMessage as ClientMessage
+from core.contracts.server_browser.v2.results import (
+    P2PGroupRoomListResult as P2PGroupRoomListResult,
 )
-from frontends.gamespy.protocols.query_report.aggregates.peer_room_info import (
-    PeerRoomInfo,
+from core.contracts.server_browser.v2.results import (
+    ServerFullInfoListResult as ServerFullInfoListResult,
 )
-from frontends.gamespy.protocols.server_browser.v2.abstractions.contracts import (
-    AdHocResultBase,
-    ResultBase,
-    ServerListUpdateOptionResultBase,
+from core.contracts.server_browser.v2.results import (
+    ServerInfoResult as ServerInfoResult,
 )
-from frontends.gamespy.protocols.server_browser.v2.aggregations.enums import (
-    GameServerFlags,
+from core.contracts.server_browser.v2.results import (
+    ServerMainListResult as ServerMainListResult,
 )
-
-
-class ServerInfoResult(AdHocResultBase):
-    pass
-
-
-class P2PGroupRoomListResult(ServerListUpdateOptionResultBase):
-    peer_room_info: list[PeerRoomInfo]
-
-
-class ServerMainListResult(ServerListUpdateOptionResultBase):
-    servers_info: list[GameServerInfo]
-    flag: GameServerFlags = GameServerFlags.HAS_KEYS_FLAG
-
-
-class ServerFullInfoListResult(ServerListUpdateOptionResultBase):
-    servers_info: list[GameServerInfo]
-    flag: GameServerFlags = GameServerFlags.HAS_FULL_RULES_FLAG
-
-
-class ClientMessage(ResultBase):
-    sb_sender_id: UUID
-    natneg_message: str
-    server_info: GameServerInfo

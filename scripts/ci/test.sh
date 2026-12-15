@@ -48,6 +48,11 @@ if [[ $MODE == unit ]]; then
     python -m coverage report --format=total | tee "$report/coverage.txt"
     exit
 fi
+# Give each running service only its own package and core.
+for role in frontends backends; do
+    mkdir "$CI_WORK/$role"
+    ln -s "$PWD/src/core" "$PWD/src/$role" "$CI_WORK/$role/"
+done
 sdk=$(realpath "$2")
 root=$PWD
 export TMPDIR=$CI_WORK
@@ -72,7 +77,7 @@ export UNISPY_AUTH_KEY="$bin/auth.pem"
         Chat/{chatCallbacks,chatChannel,chatCrypt,chatHandlers,chatMain,chatSocket}.c -o "$bin/chat-login" -lm
 )
 backend() {
-    UNISPY_RELAY_CONFIG="$CI_WORK/server.json" python -m uvicorn backends.routers.home:app --port 8080 >>"$CI_WORK/backend.log" 2>&1 &
+    PYTHONPATH="$CI_WORK/backends" UNISPY_RELAY_CONFIG="$CI_WORK/server.json" python -m uvicorn backends.routers.home:app --port 8080 >>"$CI_WORK/backend.log" 2>&1 &
     children+=("$!")
     curl --retry 20 --retry-connrefused --retry-delay 1 -fs http://127.0.0.1:8080/health/ready >/dev/null
 }
@@ -85,7 +90,7 @@ wait_log() {
     return 1
 }
 backend
-python -u src/frontends/app.py >"$CI_WORK/frontend.log" 2>&1 &
+PYTHONPATH="$CI_WORK/frontends" python -u src/frontends/app.py >"$CI_WORK/frontend.log" 2>&1 &
 children+=("$!")
 wait_log "$CI_WORK/frontend.log" 'Server successfully launched'
 for _ in {1..50}; do
@@ -96,7 +101,7 @@ done
 [[ $online == 10 ]]
 players() {
     for i in 2 3; do
-        UNISPY_RELAY_CONFIG="$CI_WORK/c$i.json" python -u src/frontends/app.py >"$CI_WORK/player$i.log" 2>&1 &
+        UNISPY_RELAY_CONFIG="$CI_WORK/c$i.json" PYTHONPATH="$CI_WORK/frontends" python -u src/frontends/app.py >"$CI_WORK/player$i.log" 2>&1 &
         children+=("$!")
         wait_log "$CI_WORK/player$i.log" 'QUIC relay ready'
     done
