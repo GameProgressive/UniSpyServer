@@ -22,7 +22,11 @@ from backends.routers.gamespy import (
     web_services,
 )
 from backends.services.register import (
-    init_registry, leases, list_services, register_services, unregister,
+    init_registry,
+    leases,
+    list_services,
+    register_services,
+    unregister,
 )
 from backends.library.database.pg_orm import get_engine
 from redis.exceptions import RedisError
@@ -47,6 +51,7 @@ async def lifespan(app: FastAPI):
     finally:
         leases.close()
         get_engine().dispose()
+
 
 app = FastAPI(lifespan=lifespan)
 
@@ -132,7 +137,11 @@ def home(request: Request, config: ServerConfig, instance: UUID | None = None) -
 def remove_service(request: Request, config: ServerConfig, instance: UUID):
     assert request.client is not None
     check_public_ip(request.client.host, config.listening_address)
-    return {"removed": unregister(config.server_id, config.server_name, instance)}
+    return {
+        "removed": unregister(
+            config.server_id, config.server_name, instance, config.protocol
+        )
+    }
 
 
 class RegisterRequest(BaseModel):
@@ -143,7 +152,6 @@ class RegisterRequest(BaseModel):
 @app.post("/token")
 def get_auth_token(request: RegisterRequest):
     pass
-
 
 
 if __name__ == "__main__":

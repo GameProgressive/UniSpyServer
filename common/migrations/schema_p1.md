@@ -17,17 +17,36 @@ references or a different legacy schema will abort the transaction. Investigate
 those rows before retrying. An ORM-created installation using subprofile IDs
 for messages requires an explicit identity mapping before this upgrade.
 
-## New installation
+## Split protocol schemas after P1
 
-Create the unispy role first. The bootstrap creates empty tables without
-shipping account credentials or game keys. To populate the game catalog,
-supply a trusted local pre-P1 SQL dump to the optional importer (psycopg2).
+Keep the database name and connection URL unchanged. Stop backend writers and
+back up existing P1 databases. Apply this **once**, without reloading seed data.
 
 ```sh
-psql -X -1 -v ON_ERROR_STOP=1 -f common/UniSpy_pg.sql
-python scripts/import_game_catalog.py < /path/to/legacy/UniSpy_pg.sql
+psql -X -v ON_ERROR_STOP=1 -f common/migrations/protocol_schemas.sql
 ```
 
-Only games, grouplist and partner are imported. Run the importer against
-empty catalog tables. Keep the source dump private. Do not rerun the P1
-migration on a newly initialized database.
+The migration renames the legacy unispy schema to gamespy and moves
+frontend_info into common. Existing registrations get protocol gamespy.
+Check for duplicate server_id and server_name pairs before upgrading.
+Duplicates or existing destination schemas abort the transaction without
+deleting registrations. Review conflicting entries before retrying.
+Deploy the matching backend after migration. A separate runtime role needs
+USAGE on both schemas and the appropriate table and sequence privileges.
+
+Registration, heartbeat and unregister accept an optional protocol field
+(default gamespy). Use lowercase identifiers such as dwc or ea. GET /services
+includes protocol. Redis leases now include protocol. Existing processes
+appear offline until their next heartbeat. Old leases expire within 90 seconds.
+
+## New installation
+
+Create the unispy role first, then use the following entry point from the project root.
+
+```sh
+psql -X -f common/init.sql
+```
+
+The script loads the populated P1 baseline UniSpy_pg.sql and applies the
+schema split. Docker Compose runs the same files in order on first startup
+only. Do not rerun the catalog importer or migration on this database.

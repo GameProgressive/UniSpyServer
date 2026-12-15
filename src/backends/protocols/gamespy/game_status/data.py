@@ -2,7 +2,6 @@ from datetime import datetime
 from backends.library.database.pg_orm import GameStatusSnapShot
 from core.contracts.game_status.requests import NewGameRequest, UpdateGameRequest
 from backends.library.database.pg_orm import (
-    _engine,
     PStorage,
     Profiles,
     SubProfiles,

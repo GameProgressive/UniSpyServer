@@ -33,7 +33,9 @@ HASH = md5(b"test1234").hexdigest()
 
 class ChatNickTests(TestCase):
     def setUp(self):
-        engine = create_engine("sqlite://")
+        engine = create_engine("sqlite://").execution_options(
+            schema_translate_map={"gamespy": None}
+        )
         self.addCleanup(engine.dispose)
         with engine.begin() as db:
             db.exec_driver_sql(

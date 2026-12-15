@@ -17,12 +17,13 @@ sql = Path("common/UniSpy_pg.sql").read_text(encoding="utf-8")
 sql = re.sub(r"^COPY [^\n]*\n.*?^\\\.$", "", sql, flags=re.M | re.S)
 if re.search(r"^(COPY|INSERT|TRUNCATE|DROP)\b", sql, re.M | re.I):
     raise SystemExit("Unexpected data or destructive SQL in schema")
+sql += "\n" + Path("common/migrations/protocol_schemas.sql").read_text(encoding="utf-8")
 sql += """
-INSERT INTO unispy.games(game_id,game_name,secret_key,description,disabled)
+INSERT INTO gamespy.games(game_id,game_name,secret_key,description,disabled)
 VALUES (1,'gmtest','HA6zkS','SDK',false);
 """
 subprocess.run(
-    ["psql", "-X", "-1", "-v", "ON_ERROR_STOP=1", "-q"],
+    ["psql", "-X", "-v", "ON_ERROR_STOP=1", "-q"],
     input=sql,
     text=True,
     check=True,

@@ -10,9 +10,9 @@ import sys
 import psycopg2
 
 TABLES = {
-    "COPY unispy.games (gameid, gamename, secretkey, description, disabled) FROM stdin;": "COPY unispy.games (game_id, game_name, secret_key, description, disabled) FROM STDIN",
-    "COPY unispy.grouplist (groupid, gameid, roomname) FROM stdin;": "COPY unispy.grouplist (group_id, game_id, room_name) FROM STDIN",
-    "COPY unispy.partner (partnerid, partnername) FROM stdin;": "COPY unispy.partner (partner_id, partner_name) FROM STDIN",
+    "COPY unispy.games (gameid, gamename, secretkey, description, disabled) FROM stdin;": "COPY gamespy.games (game_id, game_name, secret_key, description, disabled) FROM STDIN",
+    "COPY unispy.grouplist (groupid, gameid, roomname) FROM stdin;": "COPY gamespy.grouplist (group_id, game_id, room_name) FROM STDIN",
+    "COPY unispy.partner (partnerid, partnername) FROM stdin;": "COPY gamespy.partner (partner_id, partner_name) FROM STDIN",
 }
 
 
@@ -35,9 +35,9 @@ def main():
         if pending:
             raise ValueError("Expected games, grouplist and partner from a P0 dump")
         cursor.execute("""
-            SELECT setval(pg_get_serial_sequence('unispy.partner', 'partner_id'),
+            SELECT setval(pg_get_serial_sequence('gamespy.partner', 'partner_id'),
                           COALESCE(max(partner_id), 1), max(partner_id) IS NOT NULL)
-            FROM unispy.partner
+            FROM gamespy.partner
         """)
 
 

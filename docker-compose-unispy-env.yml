@@ -20,7 +20,8 @@ services:
       POSTGRES_PASSWORD: 123456
       POSTGRES_DB: unispy
     volumes:
-      - ./common/UniSpy_pg.sql:/docker-entrypoint-initdb.d/init.sql
+      - ./common/UniSpy_pg.sql:/docker-entrypoint-initdb.d/01-unispy.sql:ro
+      - ./common/migrations/protocol_schemas.sql:/docker-entrypoint-initdb.d/02-protocol-schemas.sql:ro
     networks:
       - unispy
 networks:
