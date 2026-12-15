@@ -2,9 +2,9 @@
 
 from xml.etree import ElementTree as ET
 
-from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from . import data as storage
 from .wire import child, collection, field, fields, money, number, pairs, time_string
 
 FREE_ACCOUNT = 2147483647
@@ -19,13 +19,7 @@ def browse(
         "region": field(request, "region", ""),
         "token": field(request, "accesstoken", ""),
     }
-    store = db.execute(
-        text("""
-        SELECT status_id,extensions FROM gamespy.direct2game_stores
-        WHERE game_id=:game AND version=:version AND region=:region AND access_token=:token
-    """),
-        scope,
-    ).first()
+    store = storage.select_direct2game_stores_browse(db, scope).first()
     if action == "GetStoreAvailability":
         fields(data, storestatusid=store.status_id if store else 100)
         return
@@ -38,16 +32,8 @@ def browse(
         if action == "GetItemsByCategory"
         else None
     )
-    items = db.execute(
-        text("""
-        SELECT * FROM gamespy.direct2game_items
-        WHERE game_id=:game AND version=:version AND region=:region AND access_token=:token
-            AND (CAST(:item AS bigint) IS NULL OR item_id=:item)
-            AND (CAST(:category AS text) IS NULL OR EXISTS(
-                SELECT FROM unnest(categories) c WHERE lower(c)=lower(:category)))
-        ORDER BY item_id
-    """),
-        {**scope, "item": item, "category": category},
+    items = storage.select_direct2game_items_browse(
+        db, {**scope, "item": item, "category": category}
     ).all()
     listing = collection(data, "catalogitemlist", len(items))
     for row in items:
@@ -79,23 +65,10 @@ def browse(
 def accounts(
     db: Session, actor: int, game: int, valid_only: bool, data: ET.Element
 ) -> None:
-    rows = db.execute(
-        text("""
-        SELECT account_id,label,expires_at,(valid AND expires_at>now()) AS usable,is_default
-        FROM gamespy.direct2game_accounts WHERE game_id=:game AND profile_id=:actor
-          AND (NOT :valid OR (valid AND expires_at>now()))
-        ORDER BY is_default DESC,account_id
-    """),
-        {"game": game, "actor": actor, "valid": valid_only},
+    rows = storage.select_direct2game_accounts_accounts(
+        db, {"game": game, "actor": actor, "valid": valid_only}
     ).all()
-    free = bool(
-        db.scalar(
-            text(
-                "SELECT 1 FROM gamespy.direct2game_stores WHERE game_id=:game AND status_id=10 LIMIT 1"
-            ),
-            {"game": game},
-        )
-    )
+    free = bool(storage.select_direct2game_stores_accounts(db, {"game": game}))
     listing = collection(data, "creditcardlist", len(rows) + int(free))
 
     def add(account: int, expires: str, name: str, default: bool) -> None:
@@ -126,13 +99,8 @@ def accounts(
 def download(
     db: Session, actor: int, game: int, file_id: int, data: ET.Element
 ) -> None:
-    row = db.execute(
-        text("""
-        SELECT d.url,d.headers FROM gamespy.direct2game_downloads d
-        JOIN gamespy.direct2game_owned o USING(game_id,item_id)
-        WHERE d.game_id=:game AND o.profile_id=:actor AND d.file_id=:file
-    """),
-        {"game": game, "actor": actor, "file": file_id},
+    row = storage.select_direct2game_downloads_download(
+        db, {"game": game, "actor": actor, "file": file_id}
     ).first()
     info = ET.SubElement(data, "downloadinfo")
     fields(
@@ -147,15 +115,8 @@ def download(
 def activation(
     db: Session, actor: int, game: int, package: int, data: ET.Element
 ) -> bool:
-    row = db.execute(
-        text("""
-        SELECT i.item_id,e.activation_code FROM gamespy.direct2game_items i
-        JOIN gamespy.direct2game_owned o USING(game_id,item_id)
-        JOIN gamespy.direct2game_entitlements e USING(game_id,item_id,profile_id)
-        WHERE i.game_id=:game AND o.profile_id=:actor AND i.package_id=:package
-            AND e.enabled AND e.activation_code IS NOT NULL
-    """),
-        {"game": game, "actor": actor, "package": package},
+    row = storage.select_direct2game_items_activation(
+        db, {"game": game, "actor": actor, "package": package}
     ).first()
     if row:
         fields(data, itemid=row.item_id, activationcode=row.activation_code)
@@ -170,13 +131,8 @@ def updates(
     versions: dict[tuple[int, int], float],
     data: ET.Element,
 ) -> None:
-    rows = db.execute(
-        text("""
-        SELECT d.* FROM gamespy.direct2game_downloads d
-        JOIN gamespy.direct2game_owned o USING(game_id,item_id)
-        WHERE d.game_id=:game AND o.profile_id=:actor ORDER BY d.item_id,d.download_url_id
-    """),
-        {"game": game, "actor": actor},
+    rows = storage.select_direct2game_downloads_updates(
+        db, {"game": game, "actor": actor}
     )
     changes = []
     for row in rows:

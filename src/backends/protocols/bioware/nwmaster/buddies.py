@@ -2,25 +2,16 @@
 
 from ipaddress import IPv4Address, ip_address
 
-from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from . import data as storage
 from .registry import reap
 from .wire import MAX_PACKET, Reader, field, setting, word
 
 
 def _list(db: Session, account: str) -> bytes:
     reap(db)
-    rows = db.execute(
-        text("""
-        SELECT b.buddy,host(p.ip) AS ip,p.game_port
-        FROM bioware.biomaster_buddies b
-        LEFT JOIN bioware.biomaster_presence p ON b.buddy=p.account
-        WHERE b.account=:account ORDER BY b.buddy
-        LIMIT 8188
-    """),
-        {"account": account},
-    )
+    rows = storage.select_biomaster_buddies(db, {"account": account})
     entries = bytearray()
     count = 0
     for row in rows:
@@ -38,33 +29,15 @@ def _list(db: Session, account: str) -> bytes:
 def _update(db: Session, account: str, buddy: str, add: bool) -> bytes:
     params = {"account": account, "buddy": buddy}
     # Lock one list for both the byte-budget check and the mutation.
-    db.execute(
-        text("SELECT pg_advisory_xact_lock(hashtextextended(:account,5121))"), params
-    )
+    storage.select_update(db, params)
     if not add:
-        db.execute(
-            text(
-                "DELETE FROM bioware.biomaster_buddies WHERE account=:account AND buddy=:buddy"
-            ),
-            params,
-        )
+        storage.delete_biomaster_buddies(db, params)
         return b"BMBD" + field(account) + word(0)
-    row = db.execute(
-        text("""
-        SELECT COALESCE(sum(octet_length(buddy)+8),0) AS used, bool_or(buddy=:buddy) AS present
-        FROM bioware.biomaster_buddies WHERE account=:account
-    """),
-        params,
-    ).one()
+    row = storage.select_biomaster_buddies_update(db, params).one()
     if not row.present:
         if row.used + 16 + len(buddy.encode()) > MAX_PACKET:
             return b"BMBB" + field(account) + word(1)
-        db.execute(
-            text(
-                "INSERT INTO bioware.biomaster_buddies(account,buddy) VALUES (:account,:buddy)"
-            ),
-            params,
-        )
+        storage.insert_biomaster_buddies(db, params)
     return b"BMBB" + field(account) + word(0)
 
 
@@ -75,23 +48,9 @@ def _set_availability(db: Session, account: str, value: int) -> bytes:
         "max": setting("MAX_AVAILABILITIES", 65536),
         "ttl": setting("AVAILABILITY_TTL_SECS", 300),
     }
-    db.execute(
-        text("SELECT pg_advisory_xact_lock(hashtextextended('bioware.availability',0))")
-    )
-    db.execute(
-        text("DELETE FROM bioware.biomaster_availability WHERE expires_at<=now()")
-    )
-    changed = db.execute(
-        text("""
-        INSERT INTO bioware.biomaster_availability(account,availability,expires_at)
-        SELECT :account,:value,now()+:ttl * interval '1 second'
-        WHERE EXISTS(SELECT 1 FROM bioware.biomaster_availability WHERE account=:account)
-           OR (SELECT count(*) FROM bioware.biomaster_availability)<:max
-        ON CONFLICT (account) DO UPDATE SET availability=excluded.availability, expires_at=excluded.expires_at
-        RETURNING account
-    """),
-        params,
-    ).scalar()
+    storage.select_set_availability(db)
+    storage.delete_biomaster_availability(db)
+    changed = storage.insert_biomaster_availability(db, params).scalar()
     return b"BMBH" + word(int(changed is None))
 
 
@@ -109,11 +68,5 @@ def buddies(db: Session, tag: bytes, reader: Reader) -> bytes:
     reader.finish()
     if tag == b"BMBE":
         return _list(db, account)
-    flag = db.execute(
-        text("""
-        SELECT availability FROM bioware.biomaster_availability
-        WHERE account=:account AND expires_at>now()
-    """),
-        {"account": account},
-    ).scalar()
+    flag = storage.select_biomaster_availability(db, {"account": account}).scalar()
     return b"BMBJ" + word(0) + word(flag or 0)

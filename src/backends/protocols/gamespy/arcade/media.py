@@ -8,11 +8,11 @@ from email.parser import BytesHeaderParser
 from urllib.parse import unquote_to_bytes
 
 from PIL import Image
-from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from core.contracts.gateway import Request, Response
 
+from . import data as storage
 from .common import Params, authenticated, content, number, plain
 
 _IMAGE_LIMIT = 2 * 1024 * 1024
@@ -101,13 +101,8 @@ def _upload(
             return plain("GSIERR: missing data")
         if len(data) > 65536:
             return plain(_INVALID)
-        db.execute(
-            text("""
-            INSERT INTO gamespy.arcade_user_files (profile_id,public_path,body)
-            VALUES (:pid,:path,:data) ON CONFLICT(public_path)
-            DO UPDATE SET body=excluded.body,updated_at=now()
-        """),
-            {"pid": pid, "path": f"{folder}/{filename}", "data": data},
+        storage.insert_arcade_user_files(
+            db, {"pid": pid, "path": f"{folder}/{filename}", "data": data}
         )
     else:
         picnum = number(p["picnum"])
@@ -129,13 +124,8 @@ def _upload(
             }:
                 message = "invalid upload"
             return plain("GSIERR: " + message)
-        db.execute(
-            text("""
-            INSERT INTO gamespy.arcade_profile_images (profile_id,public_path,body)
-            VALUES (:pid,:path,:data) ON CONFLICT(public_path)
-            DO UPDATE SET body=excluded.body,updated_at=now()
-        """),
-            {"pid": pid, "path": f"{kind}/user/{folder}/{picnum:05}", "data": image},
+        storage.insert_arcade_profile_images(
+            db, {"pid": pid, "path": f"{kind}/user/{folder}/{picnum:05}", "data": image}
         )
     return plain("GSIOK")
 
@@ -150,10 +140,7 @@ def serve(db: Session, request: Request, p: Params, mime: str) -> Response:
         return Response(status=404)
     if route.startswith("userfiles/"):
         path = route.removeprefix("userfiles/").strip("/")
-        body = db.scalar(
-            text("SELECT body FROM gamespy.arcade_user_files WHERE public_path=:path"),
-            {"path": path},
-        )
+        body = storage.select_arcade_user_files(db, {"path": path})
         if body is None:
             return Response(status=404)
         response = content(bytes(body), "application/octet-stream")
@@ -161,12 +148,7 @@ def serve(db: Session, request: Request, p: Params, mime: str) -> Response:
         return response
     if route.startswith(("portraits/user/", "icons/user/")):
         path = route.rstrip("/").removesuffix(".jpg").removesuffix(".jpeg")
-        body = db.scalar(
-            text(
-                "SELECT body FROM gamespy.arcade_profile_images WHERE public_path=:path"
-            ),
-            {"path": path},
-        )
+        body = storage.select_arcade_profile_images(db, {"path": path})
         if body is not None:
             return content(bytes(body), "image/jpeg")
     return Response(status=404)
@@ -191,19 +173,11 @@ def crash(db: Session, request: Request, p: Params, mime: str) -> Response:
             key != "extra" and re.search(r"[\r\n]", value)
         ):
             return Response(status=400)
-    db.execute(text("SELECT pg_advisory_xact_lock(646513982106)"))
-    count, total = db.execute(
-        text("""
-        SELECT count(*),coalesce(sum(octet_length(body)),0) FROM gamespy.arcade_crash_reports
-    """)
-    ).one()
+    storage.select_crash(db)
+    count, total = storage.select_arcade_crash_reports(db).one()
     if count >= 1024 or total + len(request.body) > 256 * 1024 * 1024:
         return Response(status=503)
-    db.execute(
-        text("""
-        INSERT INTO gamespy.arcade_crash_reports(metadata,content_type,body)
-        VALUES (CAST(:meta AS jsonb),:mime,:body)
-    """),
-        {"meta": json.dumps(meta), "mime": mime, "body": request.body},
+    storage.insert_arcade_crash_reports(
+        db, {"meta": json.dumps(meta), "mime": mime, "body": request.body}
     )
     return content(b"<Close />", "text/xml; charset=Windows-1252")

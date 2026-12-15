@@ -4,9 +4,9 @@ import os
 import re
 
 from cryptography.fernet import Fernet, InvalidToken
-from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from . import data as storage
 from .common import Params, authenticated
 
 
@@ -43,42 +43,21 @@ def command(db: Session, p: Params) -> str:
         r"#gsp!cc_[^\\|\r\n ]{1,88}", channel, re.IGNORECASE
     ):
         return "ERR_FAILURE\\Invalid User Room channel"
-    db.execute(text("SELECT pg_advisory_xact_lock(646513982107)"))
+    storage.select_command(db)
     if cmd == "create":
-        if not db.scalar(
-            text("""
-            SELECT 1 FROM gamespy.pt_subscriptions s JOIN gamespy.profiles p ON p.user_id=s.user_id
-            WHERE p.id=:pid AND (expires_at IS NULL OR expires_at>now())
-              AND 'arcade.user_rooms.create'=ANY(capabilities)
-        """),
-            {"pid": pid},
-        ):
+        if not storage.select_pt_subscriptions_command(db, {"pid": pid}):
             return "ERR_NOTSUB\\You must be a Game Tools or Founders' Club subscriber to create a User Room"
-        if (
-            db.execute(
-                text(
-                    "SELECT count(*) FROM gamespy.arcade_chatclubs WHERE profile_id=:pid"
-                ),
-                {"pid": pid},
-            ).scalar_one()
-            >= 5
-        ):
+        if storage.select_arcade_chatclubs_2(db, {"pid": pid}).scalar_one() >= 5:
             return "ERR_CLUBLIMIT\\You have reached the maximum limit of 5 userrooms"
     else:
-        room = db.execute(
-            text("""
-            SELECT * FROM gamespy.arcade_chatclubs WHERE profile_id=:pid AND lower(channel)=lower(:channel) FOR UPDATE
-        """),
-            {"pid": pid, "channel": channel},
+        room = storage.select_arcade_chatclubs_command(
+            db, {"pid": pid, "channel": channel}
         ).first()
         if room is None:
             return "ERR_NOTOWNER\\You do not own that User Room"
         channel = room.channel
         if cmd == "destroy":
-            db.execute(
-                text("DELETE FROM gamespy.arcade_chatclubs WHERE id=:id"),
-                {"id": room.id},
-            )
+            storage.delete_arcade_chatclubs(db, {"id": room.id})
             return "OK_DESTROY"
         if cmd == "getdesc":
             return "OK_GETDESC\\" + room.title
@@ -95,12 +74,8 @@ def command(db: Session, p: Params) -> str:
     title = p.get("title", "").strip()
     if not _valid(title):
         return "ERR_NODESC\\A User Room needs a title"
-    if db.scalar(
-        text("""
-        SELECT 1 FROM gamespy.arcade_chatclubs WHERE channel<>:channel AND
-        lower(split_part(title,'|',1))=lower(split_part(:title,'|',1))
-    """),
-        {"title": title, "channel": channel if cmd != "create" else ""},
+    if storage.select_arcade_chatclubs(
+        db, {"title": title, "channel": channel if cmd != "create" else ""}
     ):
         return "ERR_TITLEINUSE\\That User Room title is already in use"
     password = p.get("privpw", "").strip()
@@ -112,19 +87,7 @@ def command(db: Session, p: Params) -> str:
         return "ERR_FAILURE\\Private rooms unavailable"
     params = {"pid": pid, "channel": channel, "title": title, "secret": encrypted}
     if cmd == "create":
-        channel = db.execute(
-            text("""
-            INSERT INTO gamespy.arcade_chatclubs(profile_id,title,private_password)
-            VALUES (:pid,:title,:secret) RETURNING channel
-        """),
-            params,
-        ).scalar_one()
+        channel = storage.insert_arcade_chatclubs(db, params).scalar_one()
         return f"OK_CREATE\\{channel}\\{title}"
-    db.execute(
-        text("""
-        UPDATE gamespy.arcade_chatclubs SET title=:title,private_password=:secret
-        WHERE profile_id=:pid AND channel=:channel
-    """),
-        params,
-    )
+    storage.update_arcade_chatclubs(db, params)
     return f"OK_MODIFY\\{channel}\\{title}" + ("\\" + password if password else "")

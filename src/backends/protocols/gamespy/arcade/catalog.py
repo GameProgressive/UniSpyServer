@@ -4,11 +4,12 @@ import json
 import re
 from urllib.parse import quote_plus, unquote
 
-from sqlalchemy import RowMapping, text
+from sqlalchemy import RowMapping
 from sqlalchemy.orm import Session
 
 from core.contracts.gateway import Response
 
+from . import data as storage
 from .common import Params, content, number, plain
 
 
@@ -19,18 +20,7 @@ class CatalogError(Exception):
 def _services(db: Session, *, files: bool = False, only: str = "") -> list[RowMapping]:
     # The correlated aggregate keeps metadata and digests at a single snapshot
     # without fetching binary resources for discovery queries.
-    rows = db.execute(
-        text("""
-        SELECT s.*,CASE WHEN :files THEN (
-            SELECT jsonb_agg(jsonb_build_object('name',f.name,'mandatory',f.mandatory,
-                   'download_time',f.download_time,'md5',f.md5,'size',octet_length(f.body))
-                   ORDER BY f.display_order,f.name)
-            FROM gamespy.arcade_service_files f WHERE f.service_key=s.key
-        ) END AS files FROM gamespy.arcade_services s
-        WHERE enabled AND (:key='' OR lower(key)=lower(:key)) ORDER BY s.key
-    """),
-        {"files": files, "key": only},
-    )
+    rows = storage.select_arcade_service_files(db, {"files": files, "key": only})
     return list(rows.mappings())
 
 
@@ -164,14 +154,8 @@ def serve(db: Session, path: str, p: Params) -> Response:
     if slash and folder.isascii() and folder.isdecimal():
         version = number(folder)
         file = filename
-    row = db.execute(
-        text("""
-        SELECT f.body,f.content_type FROM gamespy.arcade_services s
-        JOIN gamespy.arcade_service_files f ON f.service_key=s.key
-        WHERE s.enabled AND lower(s.key)=lower(:key) AND lower(f.name)=lower(:name)
-          AND (:version=-1 OR s.file_set_version=:version)
-    """),
-        {"key": service, "name": file, "version": version},
+    row = storage.select_arcade_services(
+        db, {"key": service, "name": file, "version": version}
     ).first()
     return content(bytes(row.body), row.content_type) if row else Response(status=404)
 

@@ -9,7 +9,12 @@ from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
 from backends.protocols.gamespy import pt
+from backends.protocols.gamespy.pt.handlers import PTHandler
+from backends.protocols.gamespy.pt.requests import PTRequest
 from core.contracts.gateway import Request
+from frontends.tests.protocol_helpers import in_session
+
+run_pt = in_session(PTHandler, PTRequest)
 
 
 class CookieTests(unittest.TestCase):
@@ -31,7 +36,7 @@ class PTTests(unittest.TestCase):
         self.db = self.enterContext(Session(get_engine()))
 
     def get(self, path="/motd/vercheck.asp", **params):
-        return pt.handle(
+        return run_pt(
             self.db, Request(method="GET", path=path, query=urlencode(params))
         )
 
@@ -149,7 +154,7 @@ class PTTests(unittest.TestCase):
     def test_head_and_bad_input(self):
         for path in ("/motd/vercheck.asp", "/motd/motd.asp"):
             self.assertEqual(
-                pt.handle(self.db, Request(method="HEAD", path=path)).status, 200
+                run_pt(self.db, Request(method="HEAD", path=path)).status, 200
             )
             self.assertEqual(self.get(path).status, 400)
             self.assertEqual(

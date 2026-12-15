@@ -10,8 +10,12 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
-from backends.protocols.bioware.nwmaster import handle
+from backends.protocols.bioware.nwmaster.handlers import NWMasterHandler
+from backends.protocols.bioware.nwmaster.requests import NWMasterRequest
 from core.contracts.gateway import Request, Response
+from frontends.tests.protocol_helpers import in_session
+
+handle = in_session(NWMasterHandler, NWMasterRequest)
 
 
 def word(value: int) -> bytes:

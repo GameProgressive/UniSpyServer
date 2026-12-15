@@ -8,7 +8,6 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from backends.routers.gateway import handler_for
 from backends.routers.home import app
 from core.contracts.gateway import Delivery, Request, Response
 from core.contracts.listeners import ENDPOINTS
@@ -29,7 +28,7 @@ class GatewayTests(unittest.TestCase):
         self.addCleanup(client.close)
         prefix = "/internal/protocols/"
         auth = {"Authorization": "Bearer " + TOKEN}
-        path = prefix + "PublicAPI"
+        path = ROUTES["PublicAPI"]
         self.assertEqual(client.post(prefix + "Unknown", headers=auth).status_code, 404)
         self.assertEqual(client.post(path, content=b"garbage").status_code, 403)
         self.assertEqual(
@@ -37,30 +36,25 @@ class GatewayTests(unittest.TestCase):
         )
         msg = Request(method="GET", path="/healthz").model_dump_json()
         self.assertEqual(
-            client.post(
-                ROUTES.get("NP", prefix + "NP"), headers=auth, content=msg
-            ).status_code,
+            client.post(ROUTES["NP"], headers=auth, content=msg).status_code,
             400,
         )
         self.assertEqual(
             client.post(
-                ROUTES.get("DNAS", prefix + "DNAS"), headers=auth, content=bytes(400000)
+                ROUTES["DNAS"], headers=auth, content=bytes(400000)
             ).status_code,
             413,
         )
         response = client.post(path, headers=auth, content=msg)
         self.assertEqual(
-            Response.model_validate_json(response.content).body, b'{"status":"ok"}'
+            Response.model_validate(response.json()["result"]).body, b'{"status":"ok"}'
         )
         with patch.dict(os.environ, UNISPY_GATEWAY_RPC_TOKEN=""):
             self.assertEqual(
                 client.post(path, headers=auth, content=msg).status_code, 404
             )
         for name in ENDPOINTS:
-            if name in ROUTES:
-                self.assertIn(ROUTES[name], app.openapi()["paths"])
-            else:
-                self.assertTrue(callable(handler_for(name)), name)
+            self.assertIn(ROUTES[name], app.openapi()["paths"])
 
     def test_selection_and_limits(self):
         with patch.dict(

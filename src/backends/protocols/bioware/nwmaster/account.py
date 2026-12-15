@@ -12,9 +12,9 @@ from pathlib import Path
 
 from Crypto.PublicKey import RSA
 from Crypto.Util.number import getPrime
-from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from . import data as storage
 from .wire import Reader, field, word
 
 
@@ -66,20 +66,11 @@ def _lookup(db: Session, name: str):
     for entry in os.getenv("UNISPY_NWMASTER_ACCOUNTS", "").split(","):
         user, _, digest = entry.strip().partition(":")
         if name == user and re.fullmatch("[0-9a-fA-F]{32}", digest):
-            db.execute(
-                text("""
-                INSERT INTO bioware.biomaster_accounts(name,password_md5_hex)
-                VALUES (:name,:digest) ON CONFLICT DO NOTHING
-            """),
-                {"name": name, "digest": digest.lower()},
+            storage.insert_biomaster_accounts(
+                db, {"name": name, "digest": digest.lower()}
             )
             break
-    return db.execute(
-        text(
-            "SELECT password_md5_hex,email FROM bioware.biomaster_accounts WHERE name=:name"
-        ),
-        {"name": name},
-    ).first()
+    return storage.select_biomaster_accounts(db, {"name": name}).first()
 
 
 def _create(db: Session, name: str, reader: Reader) -> int:
@@ -96,12 +87,8 @@ def _create(db: Session, name: str, reader: Reader) -> int:
         return 1
     existing = _lookup(db, name)
     if existing is None:
-        inserted = db.execute(
-            text("""
-            INSERT INTO bioware.biomaster_accounts(name,password_md5_hex,email)
-            VALUES (:name,:digest,:email) ON CONFLICT DO NOTHING RETURNING name
-            """),
-            {"name": name, "digest": digest, "email": email},
+        inserted = storage.insert_biomaster_accounts_create(
+            db, {"name": name, "digest": digest, "email": email}
         ).scalar()
         if inserted:
             return 0

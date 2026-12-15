@@ -10,11 +10,9 @@ from frontends.library.network.backend_client import backend
 
 def exchange(name: str, request: Request) -> Response:
     try:
-        route = ROUTES.get(name)
-        path = route or "/internal/protocols/" + name
+        path = ROUTES[name]
         envelope = request.model_dump(mode="json")
-        if route:
-            envelope["listener"] = name
+        envelope["listener"] = name
         with backend.post(
             f"{CONFIG.backend.http_url}{path}",
             json=envelope,
@@ -26,8 +24,6 @@ def exchange(name: str, request: Request) -> Response:
         ) as reply:
             if reply.status_code != 200 or len(reply.content) > 2 * MAX_BYTES:
                 return Response(status=502, close=True)
-            if route:
-                return Response.model_validate(reply.json()["result"])
-            return Response.model_validate_json(reply.content)
+            return Response.model_validate(reply.json()["result"])
     except (UniSpyException, ValueError, KeyError, TypeError):
         return Response(status=502, close=True)

@@ -7,7 +7,7 @@ import anyio
 from fastapi import WebSocket, WebSocketDisconnect
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
-from sqlalchemy import event, text
+from sqlalchemy import event
 from sqlalchemy.orm import Session
 
 from backends.protocols.gamespy.presence_connection_manager import tickets
@@ -18,6 +18,7 @@ from core.contracts.presence_connection_manager.clan import (
     enabled,
 )
 
+from . import data as storage
 from .statistics import namespace
 
 _CHANNEL = "unispy:bfmc:clans"
@@ -28,13 +29,7 @@ def notify(db: Session, actor: int, targets: list[int], message: str) -> None:
     if not targets or not enabled():
         return
     ns = namespace()
-    blocked = set(
-        db.scalars(
-            text("""SELECT CASE WHEN profile_id=:actor THEN target_id ELSE profile_id END
-                  FROM gamespy.black_list WHERE namespace_id=:ns AND (profile_id=:actor OR target_id=:actor)"""),
-            {"actor": actor, "ns": ns},
-        )
-    )
+    blocked = set(storage.select_black_list(db, {"actor": actor, "ns": ns}))
     recipients = [pid for pid in targets if pid not in blocked]
     if not recipients:
         return

@@ -2,8 +2,9 @@
 
 import os
 
-from sqlalchemy import text
 from sqlalchemy.orm import Session
+
+from . import data as storage
 
 _FIELDS = [
     "score",
@@ -64,14 +65,7 @@ def number(value: str | None) -> int | None:
 
 def player_info(db: Session, params: dict[str, str]) -> str:
     pid = number(params.get("pid"))
-    stats = (
-        db.execute(
-            text("SELECT * FROM gamespy.bfmc_player_stats WHERE profileid=:pid"),
-            {"pid": pid},
-        )
-        .mappings()
-        .one_or_none()
-    )
+    stats = storage.select_bfmc_player_stats(db, {"pid": pid}).mappings().one_or_none()
     return ",".join(str(stats[f] if stats else int(f == "rank")) for f in _FIELDS)
 
 
@@ -113,24 +107,10 @@ def leaderboard(db: Session, params: dict[str, str]) -> str:
     own = ids[0] if ids else None
     around = own if len(ids) == 1 else None
     order = "rank DESC,score DESC,pph DESC" if value == "rank" else f"{value} DESC"
-    rows = db.execute(
-        text(f"""
-        WITH ranked AS (
-            SELECT profileid,nick,rank,pph,score,({value}) AS stat,
-              row_number() OVER (ORDER BY {order},profileid) AS place
-            FROM gamespy.bfmc_player_stats
-            JOIN LATERAL (
-                SELECT unique_nick AS nick FROM gamespy.subprofiles
-                WHERE profile_id=profileid AND namespace_id=:ns AND unique_nick IS NOT NULL
-                ORDER BY id LIMIT 1
-            ) AS names ON true
-            WHERE NOT :subset OR profileid=ANY(CAST(:ids AS integer[]))
-        ), bounds AS (
-            SELECT CASE WHEN CAST(:around AS integer) IS NULL THEN 1
-                ELSE (SELECT greatest(1,place-4) FROM ranked WHERE profileid=:around)
-                END AS first_rank
-        )
-        SELECT ranked.* FROM ranked,bounds WHERE place>=first_rank ORDER BY place LIMIT 10"""),
+    rows = storage.with_bfmc_player_stats(
+        db,
+        order,
+        value,
         {"ns": namespace(), "ids": ids, "subset": len(ids) > 1, "around": around},
     )
     lines = []

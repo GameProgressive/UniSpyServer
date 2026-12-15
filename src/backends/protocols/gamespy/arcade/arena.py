@@ -4,13 +4,13 @@ import os
 from urllib.parse import parse_qsl, urlencode
 
 from redis.exceptions import RedisError
-from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backends.protocols.gamespy.partner import allows_title
 from backends.protocols.gamespy.presence_connection_manager.tickets import resolve
 from core.contracts.gateway import Request, Response
 
+from . import data as storage
 from .common import content, number, query, redirect
 
 
@@ -51,31 +51,8 @@ def sdk(db: Session, request: Request, host: str) -> Response:
     if 0 in ladders:
         return Response(status=400)
     # Evaluate both ranks against a single snapshot and preserve request order.
-    rows = db.execute(
-        text("""
-        WITH targets AS (
-            SELECT ladder_id,atlas_game_id,atlas_version,atlas_category FROM gamespy.arcade_arena_endpoints
-            JOIN gamespy.arcade_arena_ladders USING (ladder_id)
-            WHERE host=:host AND enabled AND ladder_id=ANY(:ids)
-        ), standings AS (
-            SELECT ladder_id,rank() OVER(PARTITION BY ladder_id ORDER BY rating DESC,wins DESC) AS rank,
-                owner_profileid=:profile OR EXISTS (
-                    SELECT 1 FROM gamespy.arcade_arena_members m
-                    WHERE m.team_id=t.team_id AND m.profileid=:profile
-                ) AS member
-            FROM gamespy.arcade_arena_teams t JOIN targets USING (ladder_id)
-            WHERE atlas_game_id IS NULL
-            UNION ALL
-            SELECT ladder_id,rank() OVER(PARTITION BY ladder_id ORDER BY rating DESC,wins DESC),
-                owner_id=:profile
-            FROM targets JOIN gamespy.atlas_statistics ON game_id=atlas_game_id
-            AND version=atlas_version AND category=atlas_category AND scope='Player'
-        )
-        SELECT ladder_id,count(rank) AS teams,min(rank) FILTER (WHERE member) AS place,
-               count(rank) FILTER (WHERE member) AS matches
-        FROM targets LEFT JOIN standings USING (ladder_id) GROUP BY ladder_id
-    """),
-        {"ids": ladders, "profile": profile, "host": host},
+    rows = storage.with_arcade_arena_endpoints(
+        db, {"ids": ladders, "profile": profile, "host": host}
     )
     by_id = {row.ladder_id: row for row in rows}
     results = []
@@ -110,33 +87,12 @@ def ratings(db: Session, request: Request, host: str, ticket: str) -> Response:
         return Response(status=503)
     if not pid or not allows_title(db, pid, "redalert3pc"):
         return Response(status=401)
-    if not db.scalar(
-        text("""
-        SELECT 1 FROM gamespy.profiles p JOIN gamespy.users u ON p.user_id=u.id
-        WHERE p.id=:profile AND NOT u.deleted AND NOT u.banned
-    """),
-        {"profile": pid},
-    ):
+    if not storage.select_profiles(db, {"profile": pid}):
         return Response(status=401)
-    titles = db.scalars(
-        text("""
-        SELECT game_id FROM gamespy.games WHERE game_name='redalert3pc' AND NOT disabled LIMIT 2
-    """)
-    ).all()
+    titles = storage.select_games(db).all()
     if len(titles) != 1:
         return Response(status=503)
-    rows = db.execute(
-        text("""
-        SELECT category,rating,place FROM (
-            SELECT category,owner_id,rating,
-                   rank() OVER(PARTITION BY category ORDER BY rating DESC,wins DESC) AS place
-            FROM gamespy.atlas_statistics
-            WHERE game_id=:game AND version=5 AND scope='Player'
-              AND category IN ('Ranked_1v1','Ranked_2v2')
-        ) AS ranked WHERE owner_id=:pid
-    """),
-        {"game": titles[0], "pid": pid},
-    )
+    rows = storage.select_atlas_statistics(db, {"game": titles[0], "pid": pid})
     results = {row.category: (row.place, row.rating) for row in rows}
     entries = []
     for ladder, key in [(58938, "Ranked_1v1"), (58940, "Ranked_2v2")]:

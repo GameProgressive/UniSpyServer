@@ -4,12 +4,12 @@ import re
 from html import escape
 from urllib.parse import unquote, urlsplit
 
-from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from core.contracts.gateway import Request, Response
 
 from . import catalog
+from . import data as storage
 from .common import Params, content, number, redirect
 
 _ARCADE = {"gamespyarcade.com", "www.gamespyarcade.com"}
@@ -42,20 +42,8 @@ def _stored(db: Session, host: str, path: str, query: str) -> Response | None:
     # Prefer the newest exact capture. Fold IIS case/slash variants only when
     # all candidate bodies match. Keep the raw query byte-for-byte distinct.
     aliases = "." not in path.rstrip("/").split("/")[-1]
-    row = db.execute(
-        text("""
-        WITH latest AS (
-            SELECT DISTINCT ON (path) id,path,sha256 FROM gamespy.arcade_documents
-            WHERE host=:host AND lower(rtrim(path,'/'))=lower(rtrim(:path,'/'))
-              AND md5(query)=md5(:query) AND query=:query
-              AND (lower(path)=lower(:path) OR :aliases)
-            ORDER BY path,captured_at DESC,id DESC
-        ), chosen AS (
-            SELECT id FROM latest WHERE path=:path OR (SELECT count(DISTINCT sha256) FROM latest)=1
-            ORDER BY (path=:path) DESC,id DESC LIMIT 1
-        )
-        SELECT body,content_type,cache_control FROM gamespy.arcade_documents JOIN chosen USING(id)
-    """),
+    row = storage.with_arcade_documents(
+        db,
         {
             "host": host,
             "path": path,
@@ -89,14 +77,7 @@ def _target(raw: str, fallback: str) -> Response:
 
 def download(db: Session, p: Params) -> Response:
     file_id = number(p["f"], signed=True)
-    link = db.scalar(
-        text("""
-        SELECT m.url FROM gamespy.arcade_file_publications f JOIN gamespy.pt_file_mirrors m
-            USING(file_id,gamename) WHERE enabled AND file_id=:file
-            ORDER BY lower(gamename),display_order LIMIT 1
-    """),
-        {"file": file_id},
-    )
+    link = storage.select_arcade_file_publications(db, {"file": file_id})
     if link:
         if urlsplit(link).scheme not in {"http", "https"} or re.search(r"[\r\n]", link):
             return Response(status=503)
@@ -202,16 +183,7 @@ def _counts(db: Session, host: str, path: str) -> Response:
     if not template:
         return Response(status=503)
     # The QR registry stores both numeric strings and JSON numbers.
-    rows = db.execute(
-        text("""
-        SELECT lower(game_name) AS game,sum((data->>'numplayers')::bigint) AS players
-        FROM gamespy.game_server_caches q WHERE available
-          AND update_time>=now()-interval '5 days'
-          AND (data->>'numplayers') ~ '^[0-9]{1,9}$'
-          AND EXISTS (SELECT 1 FROM gamespy.games g WHERE g.game_name=q.game_name AND NOT g.disabled)
-        GROUP BY lower(game_name)
-    """)
-    )
+    rows = storage.select_game_server_caches(db)
     counts = {row.game.encode(): str(row.players).encode() for row in rows}
     body = bytearray()
     for line in template.body.splitlines(keepends=True):

@@ -9,6 +9,7 @@ from xml.etree import ElementTree as ET
 from sqlalchemy import RowMapping, text
 from sqlalchemy.orm import Session
 
+from . import data as storage
 from .catalog import FREE_ACCOUNT
 from .wire import Order, checked, collection, fields, money, time_string
 
@@ -26,21 +27,10 @@ _MESSAGES = {
 
 def _account_status(db: Session, actor: int, game: int, account: int) -> int:
     if account == FREE_ACCOUNT:
-        online = db.scalar(
-            text("""
-            SELECT 1 FROM gamespy.direct2game_stores
-            WHERE game_id=:game AND status_id=10 LIMIT 1 FOR SHARE
-        """),
-            {"game": game},
-        )
+        online = storage.select_direct2game_stores(db, {"game": game})
         return 1 if online else 42
-    row = db.execute(
-        text("""
-        SELECT valid AND expires_at>now() AS active,status_code
-        FROM gamespy.direct2game_accounts
-        WHERE profile_id=:actor AND game_id=:game AND account_id=:account FOR SHARE
-    """),
-        {"actor": actor, "game": game, "account": account},
+    row = storage.select_direct2game_accounts(
+        db, {"actor": actor, "game": game, "account": account}
     ).first()
     if row is None:
         return 42
@@ -48,15 +38,7 @@ def _account_status(db: Session, actor: int, game: int, account: int) -> int:
 
 
 def _items(db: Session, game: int, ids: list[int]) -> dict[int, RowMapping]:
-    rows = db.execute(
-        text("""
-        SELECT i.*,s.status_id FROM gamespy.direct2game_items i
-        JOIN gamespy.direct2game_stores s USING(game_id,version,region,access_token)
-        WHERE i.game_id=:game AND i.item_id=ANY(:ids)
-        ORDER BY i.item_id FOR SHARE
-    """),
-        {"game": game, "ids": ids},
-    ).mappings()
+    rows = storage.select_direct2game_items(db, {"game": game, "ids": ids}).mappings()
     return {row["item_id"]: row for row in rows}
 
 
@@ -101,11 +83,8 @@ def quote(db: Session, actor: int, game: int, order: Order, data: ET.Element) ->
     )
     order.update(subtotal=subtotal, tax=tax, total=checked(subtotal + tax))
     root = str(uuid4())
-    date = db.execute(
-        text("""
-        INSERT INTO gamespy.direct2game_orders(root_order_id,profile_id,game_id,quote,quote_status,line_status)
-        VALUES(:root,:actor,:game,CAST(:quote AS jsonb),:status,:lines) RETURNING quoted_at
-    """),
+    date = storage.insert_direct2game_orders(
+        db,
         {
             "root": root,
             "actor": actor,
@@ -132,24 +111,10 @@ def _attach(db: Session, actor: int, game: int, order: Order) -> list[int] | Non
         params = {"actor": actor, "game": game, "ids": ids}
         grants = {
             row.item_id: row
-            for row in db.execute(
-                text("""
-            SELECT * FROM gamespy.direct2game_entitlements
-            WHERE profile_id=:actor AND game_id=:game AND item_id=ANY(:ids)
-            ORDER BY item_id FOR SHARE
-        """),
-                params,
-            )
+            for row in storage.select_direct2game_entitlements(db, params)
         }
         downloads: dict[int, list[Order]] = {}
-        for row in db.execute(
-            text("""
-            SELECT item_id,download_url_id,file_id,sequence,asset_type,version,name
-            FROM gamespy.direct2game_downloads WHERE game_id=:game AND item_id=ANY(:ids)
-            ORDER BY item_id,sequence,download_url_id FOR SHARE
-        """),
-            params,
-        ):
+        for row in storage.select_direct2game_downloads(db, params):
             downloads.setdefault(row.item_id, []).append(
                 {
                     "downloadurlid": row.download_url_id,
@@ -210,12 +175,8 @@ def _fulfill(db: Session, row: RowMapping) -> None:
                 owned = ids
             else:
                 status = 60
-    db.execute(
-        text("""
-        UPDATE gamespy.direct2game_orders
-        SET purchased_at=coalesce(purchased_at,now()),purchase=CAST(:receipt AS jsonb),
-            purchase_status=:status,owned_ids=:owned WHERE root_order_id=:root
-    """),
+    storage.update_direct2game_orders(
+        db,
         {
             "receipt": json.dumps(order),
             "status": status,
@@ -231,17 +192,8 @@ def place(
     # An SDK retry can omit rootorderid. The original line order, names and all
     # monetary values must still match before choosing a quote to lock.
     row = (
-        db.execute(
-            text("""
-        SELECT * FROM gamespy.direct2game_orders
-        WHERE profile_id=:actor AND game_id=:game AND quote=CAST(:order AS jsonb)
-          AND (:root='' OR root_order_id=:root)
-          AND (purchase_status IS NOT NULL OR quoted_at>now()-interval '30 minutes')
-        ORDER BY CASE WHEN purchase_status IN (1,61) THEN 2
-                      WHEN purchase_status IS NULL THEN 1 ELSE 0 END DESC,
-                 quoted_at DESC,root_order_id DESC LIMIT 1 FOR UPDATE
-    """),
-            {"actor": actor, "game": game, "root": root, "order": json.dumps(order)},
+        storage.select_direct2game_orders_place(
+            db, {"actor": actor, "game": game, "root": root, "order": json.dumps(order)}
         )
         .mappings()
         .first()
@@ -267,26 +219,20 @@ def placed(
         SELECT * FROM gamespy.direct2game_orders WHERE root_order_id=:root
         AND profile_id=:actor AND game_id=:game AND purchase_status IS NOT NULL FOR UPDATE
     """)
-    row = db.execute(query, params).mappings().first()
+    row = storage.query_placed(db, query, params).mappings().first()
     if not row:
         return False
     if refresh and row["purchase_status"] == 61:
         _fulfill(db, row)
-        row = db.execute(query, params).mappings().one()
+        row = storage.query_placed_placed(db, query, params).mappings().one()
     _receipt(data, row)
     return True
 
 
 def history(db: Session, actor: int, game: int, token: str, data: ET.Element) -> None:
     rows = (
-        db.execute(
-            text("""
-        SELECT * FROM gamespy.direct2game_orders
-        WHERE profile_id=:actor AND game_id=:game AND purchased_at IS NOT NULL
-          AND EXISTS(SELECT FROM gamespy.direct2game_stores WHERE game_id=:game AND access_token=:token)
-        ORDER BY purchased_at,root_order_id
-    """),
-            {"actor": actor, "game": game, "token": token},
+        storage.select_direct2game_orders_history(
+            db, {"actor": actor, "game": game, "token": token}
         )
         .mappings()
         .all()

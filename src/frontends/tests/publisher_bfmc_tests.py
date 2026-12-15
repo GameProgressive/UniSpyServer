@@ -13,8 +13,9 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backends.library.database.pg_orm import Profiles, SubProfiles, Users, get_engine
-from backends.protocols.gamespy import bfmc
+from backends.protocols.gamespy.bfmc.handlers import BFMCHandler
 from backends.protocols.gamespy.bfmc.notifications import listen
+from backends.protocols.gamespy.bfmc.requests import BFMCRequest
 from backends.protocols.gamespy.presence_connection_manager import tickets
 from core.contracts.gateway import Request
 from core.contracts.presence_connection_manager.clan import ClanNotice, authorization
@@ -22,6 +23,9 @@ from core.contracts.presence_connection_manager.enums import LoginStatus
 from frontends.gamespy.protocols.presence_connection_manager.applications.client import (
     Client,
 )
+from frontends.tests.protocol_helpers import in_session
+
+run_bfmc = in_session(BFMCHandler, BFMCRequest)
 
 
 @unittest.skipUnless(
@@ -70,7 +74,7 @@ class BFMC(unittest.TestCase):
         section = "Stats" if action in ("getplayerinfo", "stats") else "Clans"
         if actor is not None:
             params["authtoken"] = self.tokens[actor]
-        result = bfmc.handle(
+        result = run_bfmc(
             self.db,
             Request(
                 method="POST",

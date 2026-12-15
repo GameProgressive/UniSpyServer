@@ -15,9 +15,14 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
-from backends.protocols.gamespy.arcade import handle
+from backends.protocols.gamespy.arcade.handlers import ArcadeHandler
+from backends.protocols.gamespy.arcade.requests import ArcadeRequest
 from backends.protocols.gamespy.presence_connection_manager import tickets
 from core.contracts.gateway import Request
+from frontends.tests.protocol_helpers import in_session
+
+handle = in_session(ArcadeHandler, ArcadeRequest)
+
 
 _INDEX = "/software/services/index.aspx"
 _CLUB = "/software/chatclubs/club.aspx"

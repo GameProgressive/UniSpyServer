@@ -8,8 +8,12 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
-from backends.protocols.public_api.service import handle
+from backends.protocols.public_api.service.handlers import CatalogHandler
+from backends.protocols.public_api.service.requests import CatalogRequest
 from core.contracts.gateway import Request
+from frontends.tests.protocol_helpers import in_session
+
+handle = in_session(CatalogHandler, CatalogRequest)
 
 
 @unittest.skipUnless(os.getenv("UNISPY_TEST_POSTGRES") == "1", "disposable PostgreSQL")

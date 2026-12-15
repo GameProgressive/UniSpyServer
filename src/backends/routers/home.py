@@ -11,25 +11,15 @@ from backends.library.abstractions.contracts import ErrorResponse
 from backends.library.database.pg_orm import get_engine, init_database
 from backends.protocols.dwc import storage as dwc
 from backends.relay.lifecycle import managed_relay
-from backends.routers import gateway
+from backends.routers.activision.registry import router as activision_router
+from backends.routers.bioware.registry import router as bioware_router
 from backends.routers.common import partner_auth, services
 from backends.routers.dwc.registry import router as dwc_router
 from backends.routers.ea.registry import router as ea_router
-from backends.routers.gamespy import (
-    atlas,
-    chat,
-    game_stats,
-    game_traffic_relay,
-    gcdkey,
-    natneg,
-    presence_connection_manager,
-    presence_search_player,
-    query_report,
-    sake_files,
-    server_browser,
-    web_services,
-)
+from backends.routers.gamespy.registry import router as gamespy_router
+from backends.routers.public_api.registry import router as public_api_router
 from backends.routers.sce.registry import router as sce_router
+from backends.routers.team17.registry import router as team17_router
 from backends.services.register import init_registry, leases
 from core.exceptions.general import UniSpyException
 from core.log_manager import LogManager
@@ -51,25 +41,18 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(lifespan=lifespan)
+app.include_router(public_api_router)
+app.include_router(team17_router)
+app.include_router(activision_router)
+app.include_router(bioware_router)
+app.include_router(gamespy_router)
 app.include_router(sce_router)
 app.include_router(ea_router)
 app.include_router(dwc_router)
 
 app.include_router(services.router)
 app.include_router(partner_auth.router)
-app.include_router(gateway.router)
-app.include_router(gcdkey.router)
-app.include_router(sake_files.router)
-app.include_router(atlas.router)
-app.include_router(chat.router)
-app.include_router(game_stats.router)
-app.include_router(game_traffic_relay.router)
-app.include_router(natneg.router)
-app.include_router(presence_connection_manager.router)
-app.include_router(presence_search_player.router)
-app.include_router(query_report.router)
-app.include_router(server_browser.router)
-app.include_router(web_services.router)
+
 
 logger = LogManager.create("backend")
 

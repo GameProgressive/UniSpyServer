@@ -10,7 +10,13 @@ from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
 from backends.protocols.team17 import content
+from backends.protocols.team17.content.handlers import Team17Handler
+from backends.protocols.team17.content.requests import Team17Request
 from core.contracts.gateway import Request
+from frontends.tests.protocol_helpers import in_session
+
+run_content = in_session(Team17Handler, Team17Request)
+
 
 _TITLE = {"title_key": "test-title", "display_name": "Test"}
 _RESOURCE = {
@@ -59,7 +65,7 @@ class Team17DatabaseTests(unittest.TestCase):
 
     def get(self, path="/motd", host="CONTENT.EXAMPLE.TEST:80", method="GET"):
         headers = {"host": host} if host else {}
-        return content.handle(
+        return run_content(
             self.db,
             Request(method=method, path=path, headers=headers, query="ignored=1"),
         )

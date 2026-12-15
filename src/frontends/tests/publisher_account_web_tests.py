@@ -10,8 +10,12 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backends.library.database.pg_orm import Users, get_engine
-from backends.protocols.gamespy.account_web import handle
+from backends.protocols.gamespy.account_web.handlers import AccountWebHandler
+from backends.protocols.gamespy.account_web.requests import AccountWebRequest
 from core.contracts.gateway import Request
+from frontends.tests.protocol_helpers import in_session
+
+handle = in_session(AccountWebHandler, AccountWebRequest)
 
 
 @unittest.skipUnless(

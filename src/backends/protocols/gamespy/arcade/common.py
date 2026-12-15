@@ -5,10 +5,11 @@ import re
 from hmac import compare_digest
 from urllib.parse import parse_qsl
 
-from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from core.contracts.gateway import Response
+
+from . import data as storage
 
 TEXT = "text/plain; charset=Windows-1252"
 Params = dict[str, str]
@@ -55,13 +56,7 @@ def redirect(location: str) -> Response:
 
 def authenticated(db: Session, params: Params, *, chat: bool = False) -> int | None:
     pid = number(params["pid"])
-    row = db.execute(
-        text("""
-        SELECT u.id,u.password FROM gamespy.users u JOIN gamespy.profiles p ON p.user_id=u.id
-        WHERE p.id=:pid AND NOT u.deleted AND NOT u.banned
-    """),
-        {"pid": pid},
-    ).first()
+    row = storage.select_users(db, {"pid": pid}).first()
     if chat:
         proof = params["passmd5"].lower()
     else:

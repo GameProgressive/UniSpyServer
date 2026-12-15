@@ -16,9 +16,15 @@ from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
 from backends.library.database.gamespy import Profiles, Users
-from backends.protocols.gamespy.direct2game import handle, wire
+from backends.protocols.gamespy.direct2game import wire
+from backends.protocols.gamespy.direct2game.handlers import Direct2GameHandler
+from backends.protocols.gamespy.direct2game.requests import Direct2GameRequest
 from core.contracts.gateway import Request
 from core.contracts.web_services.auth.certificate import server_data, signed_data
+from frontends.tests.protocol_helpers import in_session
+
+handle = in_session(Direct2GameHandler, Direct2GameRequest)
+
 
 CATALOG = "/catalogservice.svc"
 PURCHASE = "/purchaseservice.svc"

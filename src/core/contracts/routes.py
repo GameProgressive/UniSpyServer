@@ -107,3 +107,43 @@ ROUTES.update(dict.fromkeys(["NP", "NPUDP"], SCE_NP + "/FrameHandler"))
 SCE_SVO = "/SCE/SVO"
 
 ROUTES.update(dict.fromkeys(["SVO", "SVOExtra"], SCE_SVO + "/HttpHandler"))
+
+GAMESPY_PT = "/GameSpy/PT"
+
+ROUTES.update(dict.fromkeys(["PT"], GAMESPY_PT + "/HttpHandler"))
+
+GAMESPY_ARCADE = "/GameSpy/Arcade"
+
+ROUTES.update(dict.fromkeys(["Arcade"], GAMESPY_ARCADE + "/HttpHandler"))
+
+GAMESPY_BFMC = "/GameSpy/BFMC"
+
+ROUTES.update(dict.fromkeys(["BFMC"], GAMESPY_BFMC + "/HttpHandler"))
+
+GAMESPY_ACCOUNT_WEB = "/GameSpy/AccountWeb"
+
+ROUTES.update(dict.fromkeys(["AccountWeb"], GAMESPY_ACCOUNT_WEB + "/HttpHandler"))
+
+GAMESPY_BRIGADES = "/GameSpy/Brigades"
+
+ROUTES.update(dict.fromkeys(["Brigades"], GAMESPY_BRIGADES + "/HttpHandler"))
+
+GAMESPY_DIRECT2GAME = "/GameSpy/Direct2Game"
+
+ROUTES.update(dict.fromkeys(["Direct2Game"], GAMESPY_DIRECT2GAME + "/HttpHandler"))
+
+BIOWARE_NWMASTER = "/BioWare/NWMaster"
+
+ROUTES.update(dict.fromkeys(["NWMaster"], BIOWARE_NWMASTER + "/DatagramHandler"))
+
+ACTIVISION_TH = "/Activision/TonyHawk"
+
+ROUTES.update(dict.fromkeys(["TonyHawk"], ACTIVISION_TH + "/HttpHandler"))
+
+TEAM17_CONTENT = "/Team17/Team17"
+
+ROUTES.update(dict.fromkeys(["Team17"], TEAM17_CONTENT + "/HttpHandler"))
+
+PUBLIC_API_SERVICE = "/PublicAPI/Catalog"
+
+ROUTES.update(dict.fromkeys(["PublicAPI"], PUBLIC_API_SERVICE + "/HttpHandler"))

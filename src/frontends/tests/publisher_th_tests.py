@@ -12,8 +12,14 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
-from backends.protocols.activision.th import catalog, handle, wire
+from backends.protocols.activision.th import catalog, wire
+from backends.protocols.activision.th.handlers import TonyHawkHandler
+from backends.protocols.activision.th.requests import TonyHawkRequest
 from core.contracts.gateway import Request
+from frontends.tests.protocol_helpers import in_session
+
+handle = in_session(TonyHawkHandler, TonyHawkRequest)
+
 
 _FILE = b"\x00\xffNative data\r\n--boundary-prefix\r\n"
 _HEADERS = {"content-type": "multipart/form-data; boundary=boundary", "host": wire.HOST}

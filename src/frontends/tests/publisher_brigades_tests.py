@@ -16,7 +16,8 @@ from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
 from backends.library.database.gamespy import Profiles, Users
-from backends.protocols.gamespy import brigades
+from backends.protocols.gamespy.brigades.handlers import BrigadesHandler
+from backends.protocols.gamespy.brigades.requests import BrigadesRequest
 from backends.protocols.gamespy.web_services.data import issue_session
 from core.contracts.gateway import Request
 from frontends.gamespy.protocols.web_services.modules.auth.contracts.responses import (
@@ -25,6 +26,10 @@ from frontends.gamespy.protocols.web_services.modules.auth.contracts.responses i
 from frontends.gamespy.protocols.web_services.modules.auth.contracts.results import (
     LoginProfileResult,
 )
+from frontends.tests.protocol_helpers import in_session
+
+run_brigades = in_session(BrigadesHandler, BrigadesRequest)
+
 
 PATH = "/BrigadesService.svc"
 
@@ -67,7 +72,7 @@ class BrigadesTests(unittest.TestCase):
             },
             body=f'<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><{action} xmlns="http://gamespy.net/brigades/2008/08"><Request><GameID>1</GameID>{cert}{fields}</Request></{action}></s:Body></s:Envelope>'.encode(),
         )
-        response = brigades.handle(self.db, request)
+        response = run_brigades(self.db, request)
         self.assertEqual(response.status, 200)
         xml = ET.fromstring(response.body)
         for n in xml.iter():
@@ -151,7 +156,7 @@ class BrigadesTests(unittest.TestCase):
             self.post(action, user=-1, status=3)
         for body in [b"<!DOCTYPE root><root/>", b"<abc/>", b"<BrigadeSearch>"]:
             self.assertEqual(
-                brigades.handle(
+                run_brigades(
                     self.db, Request(method="POST", path=PATH, body=body)
                 ).status,
                 400,
@@ -239,7 +244,7 @@ class BrigadesTests(unittest.TestCase):
         self.post("BrigadeHistoryGet", self.bid, 1)
 
         def record(token):
-            return brigades.handle(
+            return run_brigades(
                 self.db,
                 Request(
                     method="POST",

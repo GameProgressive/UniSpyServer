@@ -2,57 +2,28 @@
 
 import struct
 
-from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from core.contracts.gateway import Request
 
+from . import data as storage
 from .wire import Reader, field, setting, word
 
 
 def reap(db: Session):
     # A single mutation boundary protects registration, presence, and removal,
     # including writes from concurrent backend processes.
-    db.execute(
-        text("SELECT pg_advisory_xact_lock(hashtextextended('bioware.registry',0))")
-    )
-    db.execute(
-        text("""
-        WITH expired AS (
-            DELETE FROM bioware.biomaster_servers WHERE expires_at<=now()
-            RETURNING ip,port
-        )
-        DELETE FROM bioware.biomaster_presence p USING expired s
-        WHERE p.ip=s.ip AND p.port=s.port
-    """)
-    )
-    db.execute(text("DELETE FROM bioware.biomaster_presence WHERE expires_at<=now()"))
+    storage.select_reap(db)
+    storage.with_biomaster_servers(db)
+    storage.delete_biomaster_presence(db)
 
 
 def _register(db: Session, peer: dict, port: int) -> bytes:
     params = {**peer, "game_port": port, "limit": setting("MAX_SERVERS", 16384)}
-    accepted = db.execute(
-        text("""
-        INSERT INTO bioware.biomaster_servers(ip,port,lport,expires_at)
-        SELECT CAST(:ip AS inet),:port,:game_port,now()+:ttl * interval '1 second'
-        WHERE EXISTS(SELECT 1 FROM bioware.biomaster_servers WHERE ip=CAST(:ip AS inet) AND port=:port)
-            OR (SELECT count(*) FROM bioware.biomaster_servers)<:limit
-        ON CONFLICT(ip,port) DO UPDATE
-        SET lport=excluded.lport,expires_at=excluded.expires_at,
-            platform=0,gametype=0,build=0,gamespy=0,expansion=0,modulename=NULL
-        RETURNING port
-    """),
-        params,
-    ).scalar()
+    accepted = storage.insert_biomaster_servers(db, params).scalar()
     if accepted is None:
         return b""
-    db.execute(
-        text("""
-        UPDATE bioware.biomaster_presence SET expires_at=NULL
-        WHERE ip=CAST(:ip AS inet) AND port=:port AND expires_at IS NOT NULL
-    """),
-        peer,
-    )
+    storage.update_biomaster_presence(db, peer)
     return b"BMSR" + word(0)
 
 
@@ -69,19 +40,8 @@ def _validate(db: Session, peer: dict, reader: Reader) -> bytes:
     ttl = setting("UNREGISTERED_PRESENCE_TTL_SECS", 300)
     maximum = setting("MAX_PRESENCE", 65536)
     reap(db)
-    admitted = db.execute(
-        text("""
-        INSERT INTO bioware.biomaster_presence(account,ip,port,game_port,public_keys,expires_at)
-        SELECT :account,CAST(:ip AS inet),:port,COALESCE(s.lport,:claimed),CAST(:keys AS text[]),
-               CASE WHEN s.ip IS NULL THEN now()+:ttl * interval '1 second' END
-        FROM (SELECT 1) x LEFT JOIN bioware.biomaster_servers s
-             ON s.ip=CAST(:ip AS inet) AND s.port=:port
-        WHERE EXISTS(SELECT 1 FROM bioware.biomaster_presence WHERE account=:account)
-           OR (SELECT count(*) FROM bioware.biomaster_presence)<:maximum
-        ON CONFLICT(account) DO UPDATE SET ip=excluded.ip,port=excluded.port,
-            game_port=excluded.game_port,public_keys=excluded.public_keys,expires_at=excluded.expires_at
-        RETURNING account
-    """),
+    admitted = storage.insert_biomaster_presence(
+        db,
         {
             **peer,
             "ttl": ttl,
@@ -99,14 +59,8 @@ def _validate(db: Session, peer: dict, reader: Reader) -> bytes:
     entries = bytearray(b"BMAR" + word(len(keys)))
     for index, key in enumerate(keys):
         expansion = min(index, 3)
-        status = db.execute(
-            text("""
-            INSERT INTO bioware.biomaster_cdkeys(publickey,expansion,first_account)
-            VALUES (:key,:expansion,:account)
-            ON CONFLICT(publickey) DO UPDATE SET last_seen=now()
-            RETURNING status
-        """),
-            {"key": key, "expansion": expansion, "account": account},
+        status = storage.insert_biomaster_cdkeys(
+            db, {"key": key, "expansion": expansion, "account": account}
         ).scalar_one()
         entries.extend(
             field(key.encode()[:8].ljust(8, b"\0"))
@@ -156,34 +110,12 @@ def registry(db: Session, request: Request, tag: bytes, reader: Reader) -> bytes
     reader.finish()
     reap(db)
     if shutdown:
-        db.execute(
-            text(
-                "DELETE FROM bioware.biomaster_presence WHERE ip=CAST(:ip AS inet) AND port=:port"
-            ),
-            peer,
-        )
-        db.execute(
-            text(
-                "DELETE FROM bioware.biomaster_servers WHERE ip=CAST(:ip AS inet) AND port=:port"
-            ),
-            peer,
-        )
+        storage.delete_biomaster_presence_registry(db, peer)
+        storage.delete_biomaster_servers(db, peer)
         return b""
     if keys:
-        db.execute(
-            text("""
-            DELETE FROM bioware.biomaster_presence
-            WHERE ip=CAST(:ip AS inet) AND port=:port AND public_keys && CAST(:keys AS text[])
-        """),
-            {**peer, "keys": keys},
-        )
+        storage.delete_biomaster_presence_2(db, {**peer, "keys": keys})
     # Names come exclusively from the two literal update layouts above.
     assignments = "".join(f", {name}=:{name}" for name in changes)
-    db.execute(
-        text(f"""
-        UPDATE bioware.biomaster_servers SET expires_at=now()+:ttl * interval '1 second' {assignments}
-        WHERE ip=CAST(:ip AS inet) AND port=:port
-    """),
-        {**peer, **changes},
-    )
+    storage.update_biomaster_servers(db, assignments, {**peer, **changes})
     return b""

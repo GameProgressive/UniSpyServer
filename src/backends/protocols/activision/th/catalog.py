@@ -5,9 +5,9 @@ from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from . import data as storage
 from . import wire
 
 
@@ -123,29 +123,16 @@ def publish_catalog(db: Session, path: Path) -> None:
     catalog = Catalog.model_validate_json(_read(base, path.name, 256 * 1024))
     assets = _assets(base, catalog)
     with db.begin_nested():
-        db.execute(
-            text("""
-            UPDATE activision.th_publication_settings SET
-                upload_quota_bytes=:upload_quota_bytes,
-                upload_quota_files=:upload_quota_files,
-                uploads_per_minute=:uploads_per_minute WHERE singleton
-        """),
-            catalog.model_dump(exclude={"motds", "assets", "vaults"}),
+        storage.update_th_publication_settings(
+            db, catalog.model_dump(exclude={"motds", "assets", "vaults"})
         )
-        db.execute(text("DELETE FROM activision.th_vaults"))
-        db.execute(text("DELETE FROM activision.th_assets"))
+        storage.delete_th_vaults(db)
+        storage.delete_th_assets(db)
         if catalog.vaults:
-            db.execute(
-                text("""
-                INSERT INTO activision.th_vaults(root,filetype) VALUES (:root,:filetype)
-            """),
-                [v.model_dump() for v in catalog.vaults],
-            )
+            storage.insert_th_vaults(db, [v.model_dump() for v in catalog.vaults])
         if assets:
-            db.execute(
-                text("""
-                INSERT INTO activision.th_assets(host,path,body) VALUES (:host,:path,:body)
-            """),
+            storage.insert_th_assets(
+                db,
                 [
                     {"host": host, "path": path, "body": data}
                     for (host, path), data in assets.items()

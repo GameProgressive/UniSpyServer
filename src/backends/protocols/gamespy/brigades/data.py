@@ -658,3 +658,11 @@ class Store:
         else:
             raise ValueError
         return []
+
+
+def select_brigades_groups(db: Session, params):
+    return db.scalar(
+        text("""SELECT game_id FROM gamespy.brigades_groups WHERE brigade_id=:bid
+                    AND disbanded_at IS NULL FOR UPDATE"""),
+        params,
+    )

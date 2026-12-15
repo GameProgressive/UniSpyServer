@@ -2,13 +2,13 @@
 
 import os
 
-from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from backends.protocols.gamespy.partner import allows_title
 from backends.protocols.gamespy.presence_connection_manager import tickets
 
+from . import data as storage
 from .notifications import notify
 from .statistics import namespace, number
 
@@ -25,18 +25,8 @@ def leaderboard(db: Session, params: dict[str, str]) -> str:
     start = number(params.get("startrank")) if "endrank" in params else None
     if start == 0 and around is None:
         return "\r\n"
-    rows = db.execute(
-        text("""
-       WITH ranked AS (
-         SELECT *, row_number() OVER (
-             ORDER BY rating DESC,wins DESC,losses DESC,draws DESC,clanid
-         ) AS place FROM gamespy.bfmc_clans
-       ), bounds AS (
-         SELECT CASE WHEN CAST(:around AS integer) IS NULL THEN :start
-            ELSE (SELECT greatest(1,place-4) FROM ranked WHERE clanid=:around)
-         END AS first_rank
-       )
-       SELECT * FROM ranked,bounds WHERE place>=first_rank ORDER BY place LIMIT :size"""),
+    rows = storage.with_bfmc_clans(
+        db,
         {
             "around": around,
             "start": start or 1,
@@ -54,14 +44,8 @@ def info(db: Session, params: dict[str, str]) -> str:
     name = params.get("name")
     if name and (not name.isascii() or "\x00" in name):
         name = None
-    row = db.execute(
-        text("""
-        SELECT c.*,(SELECT count(*) FROM gamespy.bfmc_clan_members WHERE clanid=c.clanid) AS n
-        FROM gamespy.bfmc_clans c
-        WHERE c.clanid=:id OR name=:name OR tag=:name
-           OR clanid=(SELECT clanid FROM gamespy.bfmc_clan_members WHERE profileid=:pid)
-        ORDER BY (c.clanid=:id) DESC,(name=:name OR tag=:name) DESC,clanid LIMIT 1
-    """),
+    row = storage.select_bfmc_clan_members(
+        db,
         {
             "id": number(params.get("clanid")),
             "name": name,
@@ -91,12 +75,7 @@ def info(db: Session, params: dict[str, str]) -> str:
 
 def members(db: Session, params: dict[str, str]) -> str:
     cid = number(params.get("clanid"))
-    rows = db.execute(
-        text("""
-        SELECT profileid,rank FROM gamespy.bfmc_clans LEFT JOIN gamespy.bfmc_clan_members USING(clanid)
-        WHERE clanid=:id ORDER BY profileid LIMIT 257"""),
-        {"id": cid},
-    ).all()
+    rows = storage.select_bfmc_clans(db, {"id": cid}).all()
     if not rows:
         return "\r\n"
     if len(rows) > _MEMBER_LIMIT:
@@ -136,32 +115,15 @@ def _create(db: Session, actor: int, params: dict[str, str]) -> str:
     fields = _fields(params, False)
     if fields is None:
         return "ERROR"
-    clan = db.scalar(
-        text("""INSERT INTO gamespy.bfmc_clans(name,tag,homepage,info,region)
-                    VALUES(:name,:tag,:homepage,:info,:region)
-                    ON CONFLICT DO NOTHING RETURNING clanid"""),
-        fields,
-    )
+    clan = storage.insert_bfmc_clans(db, fields)
     if clan is None:
         return "NAMEINUSE"
-    db.execute(
-        text(
-            "INSERT INTO gamespy.bfmc_clan_members(profileid,clanid,rank) VALUES(:id,:clan,0)"
-        ),
-        {"id": actor, "clan": clan},
-    )
+    storage.insert_bfmc_clan_members(db, {"id": actor, "clan": clan})
     return "OK"
 
 
 def _active(db: Session, pid: int) -> bool:
-    return bool(
-        db.scalar(
-            text("""SELECT true FROM gamespy.profiles p JOIN gamespy.users u ON p.user_id=u.id
-           WHERE p.id=:pid AND NOT u.banned AND NOT u.deleted
-           AND EXISTS(SELECT 1 FROM gamespy.subprofiles s WHERE s.profile_id=p.id AND namespace_id=:ns)"""),
-            {"pid": pid, "ns": namespace()},
-        )
-    )
+    return bool(storage.select_profiles(db, {"pid": pid, "ns": namespace()}))
 
 
 def _mutate(db: Session, cmd: str, params: dict[str, str], actor: int) -> str:
@@ -169,14 +131,8 @@ def _mutate(db: Session, cmd: str, params: dict[str, str], actor: int) -> str:
     # Lock the affected identities in one order, then recheck permissions
     # under the clan lock. The unique member constraint also covers races.
     for pid in sorted({actor, target or actor}):
-        db.execute(
-            text("SELECT pg_advisory_xact_lock(hashtext('gamespy.bfmc'),:id)"),
-            {"id": pid},
-        )
-    cid = db.scalar(
-        text("SELECT clanid FROM gamespy.bfmc_clan_members WHERE profileid=:id"),
-        {"id": actor},
-    )
+        storage.select_mutate(db, {"id": pid})
+    cid = storage.select_bfmc_clan_members_mutate(db, {"id": actor})
     if cmd == "createclan":
         return "CANTJOIN" if cid else _create(db, actor, params)
     if cmd == "clanmessage":
@@ -193,18 +149,11 @@ def _mutate(db: Session, cmd: str, params: dict[str, str], actor: int) -> str:
             return "OK"
     if not cid:
         return "NOTLEADER" if cmd == "addmember" else "INVALIDCLAN"
-    if not db.scalar(
-        text("SELECT clanid FROM gamespy.bfmc_clans WHERE clanid=:id FOR UPDATE"),
-        {"id": cid},
-    ):
+    if not storage.select_bfmc_clans_mutate(db, {"id": cid}):
         return "INVALIDCLAN"
     ranks = {
         row.profileid: row.rank
-        for row in db.execute(
-            text("""SELECT profileid,rank
-         FROM gamespy.bfmc_clan_members WHERE clanid=:id LIMIT 257"""),
-            {"id": cid},
-        )
+        for row in storage.select_bfmc_clan_members_2(db, {"id": cid})
     }
     if actor not in ranks or len(ranks) > _MEMBER_LIMIT:
         return "ERROR"
@@ -221,18 +170,12 @@ def _mutate(db: Session, cmd: str, params: dict[str, str], actor: int) -> str:
         if rank != _LEADER:
             return "NOTLEADER"
         if cmd == "disband":
-            db.execute(
-                text("DELETE FROM gamespy.bfmc_clans WHERE clanid=:id"), {"id": cid}
-            )
+            storage.delete_bfmc_clans(db, {"id": cid})
         else:
             fields = _fields(params, True)
             if fields is None:
                 return "ERROR"
-            db.execute(
-                text("""UPDATE gamespy.bfmc_clans SET tag=coalesce(:tag,tag),homepage=coalesce(:homepage,homepage),
-                       info=coalesce(:info,info),region=coalesce(:region,region) WHERE clanid=:id"""),
-                fields | {"id": cid},
-            )
+            storage.update_bfmc_clans(db, fields | {"id": cid})
         return "OK"
     if cmd == "addmember" and rank > _CO_LEADER:
         return "NOTLEADER"
@@ -245,11 +188,7 @@ def _mutate(db: Session, cmd: str, params: dict[str, str], actor: int) -> str:
             return "OK"
         # A leader cannot move members out of another clan unilaterally.
         if (
-            db.scalar(
-                text("""INSERT INTO gamespy.bfmc_clan_members(clanid,profileid)
-             VALUES(:clan,:target) ON CONFLICT DO NOTHING RETURNING profileid"""),
-                {"clan": cid, "target": target},
-            )
+            storage.insert_bfmc_clan_members_mutate(db, {"clan": cid, "target": target})
             is None
         ):
             return "ERROR"
@@ -262,27 +201,12 @@ def _mutate(db: Session, cmd: str, params: dict[str, str], actor: int) -> str:
         if rank != _LEADER:
             return "NOTLEADER"
         if new == _LEADER:
-            db.execute(
-                text(
-                    "UPDATE gamespy.bfmc_clan_members SET rank=1 WHERE clanid=:id AND profileid=:pid"
-                ),
-                {"id": cid, "pid": actor},
-            )
-        db.execute(
-            text(
-                "UPDATE gamespy.bfmc_clan_members SET rank=:rank WHERE clanid=:id AND profileid=:pid"
-            ),
-            {"rank": new, "id": cid, "pid": target},
-        )
+            storage.update_bfmc_clan_members_mutate(db, {"id": cid, "pid": actor})
+        storage.update_bfmc_clan_members(db, {"rank": new, "id": cid, "pid": target})
     elif cmd == "deletemember":
         if rank >= ranks[target] and not (actor == target and rank != _LEADER):
             return "NOTLEADER"
-        db.execute(
-            text(
-                "DELETE FROM gamespy.bfmc_clan_members WHERE clanid=:id AND profileid=:pid"
-            ),
-            {"id": cid, "pid": target},
-        )
+        storage.delete_bfmc_clan_members(db, {"id": cid, "pid": target})
     else:
         return "ERROR"
     if target != actor:
