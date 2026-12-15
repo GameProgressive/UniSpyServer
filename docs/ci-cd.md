@@ -24,3 +24,5 @@ Reset both services between commands. The unit job collects the top-level fronte
 Download reports from the Actions run within 14 days. Unit artifacts include JUnit XML and HTML/XML coverage. Live artifacts include test markers. Raw traffic and temporary keys are excluded.
 
 The isolated restart job simulates an abrupt backend failure after both SDK peers exchange small and large datagrams. It starts a new backend with the same keys and requires both peers to repeat the exchange on their existing sockets. This checks recovery after process loss, not graceful shutdown.
+
+The pinned SDK leaves ReportPacket.porttype uninitialized in SendReportPacket. The CI build uses GCC automatic zero initialization for the pair probe so that the field consistently selects GP. The SDK source is unchanged. Remove this workaround once the pinned SDK initializes the packet explicitly.

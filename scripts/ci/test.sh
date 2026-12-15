@@ -51,7 +51,17 @@ fi
 sdk=$(realpath "$2")
 root=$PWD
 export TMPDIR=$CI_WORK
+# The pinned SDK leaves ReportPacket.porttype unset in SendReportPacket.
+# Make GP (zero) deterministic for the pair probe on all runner stacks.
+gcc() {
+    case " $* " in
+        *" Samples/headless/pair.c "*) command gcc -ftrivial-auto-var-init=zero "$@" ;;
+        *) command gcc "$@" ;;
+    esac
+}
+export -f gcc
 bash "$sdk/Samples/headless/build.sh" >"$CI_WORK/build.log"
+unset -f gcc
 bin=$(sed -n 's/^SDK binaries: //p' "$CI_WORK/build.log")
 test -s "$bin/auth.pem"
 export UNISPY_AUTH_KEY="$bin/auth.pem"
