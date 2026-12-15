@@ -1,5 +1,1 @@
-from frontends.gamespy.library.exceptions.general import UniSpyException
-
-
-class SBException(UniSpyException):
-    pass
+from core.contracts.server_browser.v2.exceptions import SBException as SBException

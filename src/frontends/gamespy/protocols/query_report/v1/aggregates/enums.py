@@ -1,12 +1,4 @@
-from enum import Enum
+"""Compatibility imports for the shared definitions."""
 
-
-class CommandName(Enum):
-    HEARTBEAT = "heartbeat"
-    HEARTBEAT_ACK = "gamename"
-
-
-class ServerStatus(Enum):
-    START = 0
-    CHANGED = 1
-    SHUTDOWN = 2
+from core.contracts.query_report.v1.enums import CommandName as CommandName
+from core.contracts.query_report.v1.enums import ServerStatus as ServerStatus

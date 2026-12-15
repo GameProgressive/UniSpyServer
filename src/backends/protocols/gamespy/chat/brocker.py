@@ -1,9 +1,9 @@
 from contextlib import asynccontextmanager
 from fastapi import APIRouter
 from backends.library.networks.redis_brocker import RedisBrocker
-from frontends.gamespy.library.configs import CONFIG
+from core.configs import CONFIG
 from backends.library.networks.websocket_manager import WebsocketManager
-from frontends.gamespy.library.log.log_manager import GLOBAL_LOGGER
+from core.log_manager import GLOBAL_LOGGER
 
 
 def handle_client_message(message: str):

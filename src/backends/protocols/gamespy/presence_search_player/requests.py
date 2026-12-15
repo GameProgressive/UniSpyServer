@@ -1,8 +1,8 @@
 import backends.library.abstractions.contracts as lib
-from frontends.gamespy.protocols.presence_search_player.aggregates.enums import (
+from core.contracts.presence_search_player.enums import (
     SearchType,
 )
-import frontends.gamespy.protocols.presence_search_player.contracts.requests as fnt
+import core.contracts.presence_search_player.requests as fnt
 
 
 class RequestBase(lib.RequestBase):
@@ -56,4 +56,3 @@ class UniqueSearchRequest(RequestBase):
 
 class ValidRequest(RequestBase):
     data: fnt.ValidRequest
-

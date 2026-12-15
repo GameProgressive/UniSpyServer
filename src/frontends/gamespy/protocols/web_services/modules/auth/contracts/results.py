@@ -1,33 +1,17 @@
+"""Compatibility imports for the shared definitions."""
 
-from frontends.gamespy.protocols.web_services.abstractions.contracts import ResultBase
-from frontends.gamespy.protocols.web_services.modules.auth.abstractions.contracts import (
-    LoginResultBase,
+from core.contracts.web_services.auth.results import (
+    CreateUserAccountResult as CreateUserAccountResult,
 )
-from frontends.gamespy.protocols.web_services.modules.auth.aggregates.enums import (
-    AuthCode,
+from core.contracts.web_services.auth.results import (
+    LoginProfileResult as LoginProfileResult,
 )
-
-
-class LoginProfileResult(LoginResultBase):
-    pass
-
-
-class LoginPs3CertResult(LoginResultBase):
-    auth_token: str
-    partner_challenge: str
-
-
-
-class LoginRemoteAuthResult(LoginResultBase):
-    pass
-
-
-class LoginUniqueNickResult(LoginResultBase):
-    pass
-
-
-class CreateUserAccountResult(LoginResultBase):
-    pass
-
-
-# region Exception
+from core.contracts.web_services.auth.results import (
+    LoginPs3CertResult as LoginPs3CertResult,
+)
+from core.contracts.web_services.auth.results import (
+    LoginRemoteAuthResult as LoginRemoteAuthResult,
+)
+from core.contracts.web_services.auth.results import (
+    LoginUniqueNickResult as LoginUniqueNickResult,
+)

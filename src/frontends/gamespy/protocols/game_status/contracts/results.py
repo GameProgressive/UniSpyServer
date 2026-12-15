@@ -1,33 +1,11 @@
-from datetime import datetime
-from typing import final
+"""Compatibility imports for the shared definitions."""
 
-from frontends.gamespy.protocols.game_status.abstractions.contracts import ResultBase
-
-
-@final
-class AuthGameResult(ResultBase):
-    session_key: str
-    game_name: str
-
-
-@final
-class AuthPlayerResult(ResultBase):
-    profile_id: int
-
-
-@final
-class GetPlayerDataResult(ResultBase):
-    data: str
-    profile_id: int
-    modified: datetime
-
-
-@final
-class GetProfileIdResult(ResultBase):
-    profile_id: int
-
-
-@final
-class SetPlayerDataResult(ResultBase):
-    profile_id: int
-    modified: datetime
+from core.contracts.game_status.results import AuthGameResult as AuthGameResult
+from core.contracts.game_status.results import AuthPlayerResult as AuthPlayerResult
+from core.contracts.game_status.results import (
+    GetPlayerDataResult as GetPlayerDataResult,
+)
+from core.contracts.game_status.results import GetProfileIdResult as GetProfileIdResult
+from core.contracts.game_status.results import (
+    SetPlayerDataResult as SetPlayerDataResult,
+)

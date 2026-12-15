@@ -11,9 +11,9 @@ from backends.protocols.gamespy.query_report.requests import (
     HeartbeatRequestV1,
     KeepAliveRequest,
 )
-from frontends.gamespy.library.network.websocket_brocker import WebsocketMessage
-from frontends.gamespy.protocols.query_report.aggregates.enums import GameServerStatus
-from frontends.gamespy.protocols.query_report.aggregates.exceptions import QRException
+from core.contracts.websocket import WebsocketMessage
+from core.contracts.query_report.enums import GameServerStatus
+from core.contracts.query_report.exceptions import QRException
 
 
 class AvaliableHandler(HandlerBase):

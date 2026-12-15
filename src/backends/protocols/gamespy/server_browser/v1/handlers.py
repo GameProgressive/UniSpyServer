@@ -8,7 +8,7 @@ from backends.protocols.gamespy.server_browser.v1.responses import (
     ServerInfoResponse,
     ServerListCompressResponse,
 )
-from frontends.gamespy.protocols.server_browser.v1.contracts.results import (
+from core.contracts.server_browser.v1.results import (
     GroupListResult,
     ServerInfoResult,
     ServerListCompressResult,

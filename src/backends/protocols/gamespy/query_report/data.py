@@ -11,16 +11,16 @@ from backends.library.database.pg_orm import (
     GameServerCaches,
     GroupList,
 )
-from frontends.gamespy.protocols.chat.aggregates.peer_room import PeerRoom
-from frontends.gamespy.protocols.query_report.aggregates.enums import GameServerStatus
-from frontends.gamespy.protocols.query_report.aggregates.exceptions import QRException
-from frontends.gamespy.protocols.query_report.aggregates.game_server_info import (
+from core.contracts.chat.peer_room import PeerRoom
+from core.contracts.query_report.enums import GameServerStatus
+from core.contracts.query_report.exceptions import QRException
+from core.contracts.query_report.game_server_info import (
     GameServerInfo,
 )
-from frontends.gamespy.protocols.query_report.aggregates.peer_room_info import (
+from core.contracts.query_report.peer_room_info import (
     PeerRoomInfo,
 )
-from frontends.gamespy.protocols.server_browser.v2.aggregations.exceptions import (
+from core.contracts.server_browser.v2.exceptions import (
     SBException,
 )
 

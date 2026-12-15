@@ -18,7 +18,7 @@ from backends.protocols.gamespy.natneg.requests import (
 )
 from backends.protocols.gamespy.natneg.responses import ConnectResponse
 from backends.urls import NATNEG
-from frontends.gamespy.protocols.natneg.contracts.requests import (
+from core.contracts.natneg.requests import (
     AddressCheckRequest,
     ErtAckRequest,
 )
@@ -64,4 +64,3 @@ if __name__ == "__main__":
     app = FastAPI()
     app.include_router(router)
     uvicorn.run(app, host="0.0.0.0", port=8080)
-

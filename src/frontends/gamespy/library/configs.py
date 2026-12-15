@@ -1,117 +1,12 @@
-import os
-from typing import Literal, Optional
-from uuid import UUID
+"""Compatibility imports for the shared definitions."""
 
-from pydantic import BaseModel, field_validator
-
-
-class PostgreSql(BaseModel):
-    server: str
-    port: int
-    database: str
-    username: str
-    password: str
-    ssl_mode: str  # You might want to restrict this to specific values
-    trust_server_cert: bool
-    ssl_key: str | None = None  # Optional field for SSL key
-    ssl_password: str | None = None  # Optional field for SSL password
-    root_cert: str | None = None  # Optional field for root certificate
-
-    @property
-    def url(self) -> str:
-        return f"postgresql://{self.username}:{self.password}@{self.server}:{self.port}/{self.database}?sslmode={self.ssl_mode}"
-
-
-class RedisConfig(BaseModel):
-    server: str
-    port: int
-    user: str
-    password: str
-    ssl: bool  # Use bool for SSL flag
-    ssl_host: str | None = None  # Optional field for SSL host
-
-    @property
-    def url(self) -> str:
-        if self.ssl:
-            return f"rediss://{self.user}:{self.password}@{self.server}:{self.port}/0"
-        else:
-            return f"redis://{self.user}:{self.password}@{self.server}:{self.port}/0"
-
-
-class ServerConfig(BaseModel):
-    server_id: UUID
-    server_name: str
-    listening_address: str
-    listening_port: int  # Ensures listening_port is between 1 and 65535
-
-
-class LoggingConfig(BaseModel):
-    path: str
-    min_log_level: Literal["debug", "info", "warning", "error"]
-
-    @field_validator("path", mode="before")
-    def expand_user_path(cls, value):
-        if "~" in value:
-            return os.path.expanduser(value)
-        return value
-
-
-class BackendConfig(BaseModel):
-    url: str
-    token_secret_key: str
-    token_algorithm: str
-    token_expire_time: int = 30
-    is_check_public_ip: bool
-
-    @property
-    def http_url(self) -> str:
-        return f"http://{self.url}"
-
-    @property
-    def ws_url(self) -> str:
-        return f"ws://{self.url}"
-
-
-class UnittestConfig(BaseModel):
-    """
-    unittest related config
-    """
-
-    is_raise_except: bool
-    """
-    whether raise exception after log it
-    """
-    is_collect_request: bool
-    """
-    only connect the request do not actually do anything
-    """
-
-
-class UniSpyServerConfig(BaseModel):
-    postgresql: PostgreSql
-    redis: RedisConfig
-    backend: BackendConfig
-    servers: dict[str, ServerConfig]
-    logging: LoggingConfig
-    unittest: UnittestConfig
-
-
-unispy_config = os.environ.get("UNISPY_CONFIG")
-default_config = "../common/config.json"
-if unispy_config is None:
-    unispy_config = default_config
-    # raise Exception(
-    #     "Unispy server config not found, you should set the UNISPY_CONFIG in the system enviroment."
-    # )
-if not os.path.exists(unispy_config):
-    raise Exception(
-        "Unispy server config file not exist, check UNISPY_CONFIG path.")
-with open(unispy_config, "r") as f:
-    import json
-
-    config = json.load(f)
-CONFIG = UniSpyServerConfig.model_validate(config)
-pass
-
-if __name__ == "__main__":
-    pass
+from core.configs import CONFIG as CONFIG
+from core.configs import BackendConfig as BackendConfig
+from core.configs import LoggingConfig as LoggingConfig
+from core.configs import PostgreSql as PostgreSql
+from core.configs import RedisConfig as RedisConfig
+from core.configs import ServerConfig as ServerConfig
+from core.configs import UniSpyServerConfig as UniSpyServerConfig
+from core.configs import UnittestConfig as UnittestConfig
+from core.configs import default_config as default_config
+from core.configs import unispy_config as unispy_config

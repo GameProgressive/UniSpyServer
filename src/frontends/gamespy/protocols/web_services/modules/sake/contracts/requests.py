@@ -1,19 +1,12 @@
+import core.contracts.web_services.sake.requests as shared
 from frontends.gamespy.library.abstractions.contracts import HttpData
 from frontends.gamespy.protocols.web_services.abstractions.contracts import RequestBase
 from frontends.gamespy.protocols.web_services.modules.sake.abstractions.contracts import (
     RequestBase,
 )
-from frontends.gamespy.protocols.web_services.modules.sake.aggregates.exceptions import (
-    SakeException,
-)
 
 
-class CreateRecordRequest(RequestBase):
-    records: dict
-    """
-    (name,type,value)
-    """
-
+class CreateRecordRequest(shared.CreateRecordRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "CreateRecordRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -23,9 +16,7 @@ class CreateRecordRequest(RequestBase):
         return data
 
 
-class DeleteRecordRequest(RequestBase):
-    record_id: int
-
+class DeleteRecordRequest(shared.DeleteRecordRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "DeleteRecordRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -35,9 +26,7 @@ class DeleteRecordRequest(RequestBase):
         return data
 
 
-class GetMyRecordsRequest(RequestBase):
-    fields: list
-
+class GetMyRecordsRequest(shared.GetMyRecordsRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "GetMyRecordsRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -47,10 +36,7 @@ class GetMyRecordsRequest(RequestBase):
         return data
 
 
-class GetRandomRecordsRequest(RequestBase):
-    max_value: int
-    fields: list
-
+class GetRandomRecordsRequest(shared.GetRandomRecordsRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "GetRandomRecordsRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -61,32 +47,11 @@ class GetRandomRecordsRequest(RequestBase):
         return data
 
 
-class GetRecordLimitRequest(RequestBase):
+class GetRecordLimitRequest(shared.GetRecordLimitRequest, RequestBase):
     pass
 
 
-class GetSpecificRecordsRequest(RequestBase):
-    record_ids: dict
-    """
-    [
-    (field_name,field_type),
-    (field_name,field_type),
-    (field_name,field_type),
-    ...
-    (field_name,field_type)
-    ]
-    """
-    fields: dict
-    """
-    [
-    (field_name,field_type),
-    (field_name,field_type),
-    (field_name,field_type),
-    ...
-    (field_name,field_type)
-    ]
-    """
-
+class GetSpecificRecordsRequest(shared.GetSpecificRecordsRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "GetSpecificRecordsRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -97,10 +62,7 @@ class GetSpecificRecordsRequest(RequestBase):
         return data
 
 
-class RateRecordRequest(RequestBase):
-    record_id: str
-    rating: str
-
+class RateRecordRequest(shared.RateRecordRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "RateRecordRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -112,25 +74,7 @@ class RateRecordRequest(RequestBase):
         return data
 
 
-class SearchForRecordsRequest(RequestBase):
-    offset: str
-    max_value: int
-    surrounding: str | None
-    cache_flag: str | None
-    fields: list[str]
-    """
-    [
-    (field_name, field_type),
-    (field_name, field_type),
-    (field_name, field_type),
-    ...
-    (field_name, field_type)
-    ]
-    """
-    owner_ids: list | None
-    sort: str | None
-    filter: str | None
-
+class SearchForRecordsRequest(shared.SearchForRecordsRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "SearchForRecordsRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -156,19 +100,7 @@ class SearchForRecordsRequest(RequestBase):
         return data
 
 
-class UpdateRecordRequest(RequestBase):
-    record_id: str
-    records: dict
-    """
-    [
-    (field_name,field_type,field_value),
-    (field_name,field_type,field_value),
-    (field_name,field_type,field_value),
-    ...
-    (field_name,field_type,field_value)
-    ]
-    """
-
+class UpdateRecordRequest(shared.UpdateRecordRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "UpdateRecordRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -179,5 +111,5 @@ class UpdateRecordRequest(RequestBase):
         return data
 
 
-class GetRecordCountRequest(RequestBase):
+class GetRecordCountRequest(shared.GetRecordCountRequest, RequestBase):
     pass

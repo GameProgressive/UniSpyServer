@@ -1,23 +1,12 @@
-from uuid import UUID
-from datetime import datetime
-from pydantic import BaseModel
-
+import core.contracts.chat.base as shared
 import frontends.gamespy.library.abstractions.contracts as lib
-from frontends.gamespy.protocols.chat.aggregates.enums import CommandName
+from core.contracts.chat.base import SERVER_DOMAIN as SERVER_DOMAIN
+from core.contracts.chat.base import ChatChannelCaches as ChatChannelCaches
+from core.contracts.chat.base import IrcParam as IrcParam
+from core.contracts.chat.base import ResultBase as ResultBase
 
 
-class IrcParam(BaseModel):
-    prefix: str
-    command: str
-    params: list[str] = []
-    trailing: str
-
-
-class RequestBase(lib.RequestBase):
-    raw_request: str
-    command_name: CommandName | None
-    irc: IrcParam
-
+class RequestBase(shared.RequestBase, lib.RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "RequestBase":
         # at most 2 colon character
@@ -70,13 +59,6 @@ class RequestBase(lib.RequestBase):
         return data
 
 
-class ResultBase(lib.ResultBase):
-    pass
-
-
-SERVER_DOMAIN = "unispy.net"
-
-
 class ResponseBase(lib.ResponseBase):
     sending_buffer: str
     _result: ResultBase
@@ -89,25 +71,3 @@ class ResponseBase(lib.ResponseBase):
     @staticmethod
     def build_irc_user_prefix(nick_name: str, user_name: str):
         return f"{nick_name}!{user_name}@{SERVER_DOMAIN}"
-
-
-# region Brocker
-
-
-
-
-class ChatChannelCaches(BaseModel):
-    channel_name: str
-    server_id: UUID
-    creator: str
-    game_name: str
-    room_name: str
-    topic: str | None
-    password: str | None
-    group_id: int
-    max_num_user: int
-    key_values: dict
-    invited_nicks: list[str]
-    modes: list[str]
-    banned_nicks: list[str]
-    update_time: datetime

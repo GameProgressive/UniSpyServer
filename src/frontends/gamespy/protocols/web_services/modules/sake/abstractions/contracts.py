@@ -1,4 +1,7 @@
+import core.contracts.web_services.sake.base as shared
 import frontends.gamespy.protocols.web_services.abstractions.contracts as lib
+from core.contracts.web_services.sake.base import NAMESPACE as NAMESPACE
+from core.contracts.web_services.sake.base import ResultBase as ResultBase
 from frontends.gamespy.library.network.http_data import HttpData
 from frontends.gamespy.protocols.web_services.modules.sake.aggregates.enums import (
     CommandName,
@@ -11,21 +14,8 @@ from frontends.gamespy.protocols.web_services.modules.sake.aggregates.utils impo
     RecordConverter,
 )
 
-NAMESPACE = "http://gamespy.net/sake"
 
-
-class RequestBase(lib.RequestBase):
-    command_name: CommandName
-    game_id: int
-    table_id: str
-    secret_key: str | None
-    login_ticket: str
-    platform: SakePlatform
-    """
-    c sdk require gp to get login_ticket
-    dotnet sdk require auth service to get session token
-    """
-
+class RequestBase(shared.RequestBase, lib.RequestBase):
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "RequestBase":
         data = lib.RequestBase.gs_parse(raw_request)
@@ -65,17 +55,6 @@ class RequestBase(lib.RequestBase):
             raise SakeException("record field value is not dict", command_name)
         s_value = RecordConverter.to_searchable_format(values)
         return s_value
-
-
-class ResultBase(lib.ResultBase):
-    login_ticket: str
-    command_name: CommandName
-    """
-    CreateRecordResponse,
-    UpdateRecordResponse,
-    ....
-    """
-    pass
 
 
 class ResponseBase(lib.ResponseBase):

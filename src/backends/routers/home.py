@@ -27,12 +27,12 @@ from backends.services.register import (
 from backends.library.database.pg_orm import get_engine
 from redis.exceptions import RedisError
 from sqlalchemy.exc import SQLAlchemyError
-from frontends.gamespy.library.configs import CONFIG, ServerConfig
-from frontends.gamespy.library.exceptions.general import UniSpyException
-from frontends.gamespy.library.log.log_manager import LogManager
+from core.configs import CONFIG, ServerConfig
+from core.exceptions.general import UniSpyException
+from core.log_manager import LogManager
 
 from contextlib import asynccontextmanager
-from core.relay.settings import managed_relay
+from backends.relay.lifecycle import managed_relay
 
 
 @asynccontextmanager
@@ -148,4 +148,3 @@ def get_auth_token(request: RegisterRequest):
 
 if __name__ == "__main__":
     uvicorn.run("backends.routers.home:app", host="0.0.0.0", port=8080, reload=True)
-

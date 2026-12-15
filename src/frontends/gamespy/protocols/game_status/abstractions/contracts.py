@@ -1,15 +1,10 @@
+import core.contracts.game_status.base as shared
 import frontends.gamespy.library.abstractions.contracts as lib
+from core.contracts.game_status.base import ResultBase as ResultBase
 from frontends.gamespy.library.extentions.gamespy_utils import convert_to_key_value
-from frontends.gamespy.protocols.game_status.aggregations.enums import CommandName
-from frontends.gamespy.protocols.game_status.aggregations.exceptions import GSException
 
 
-class RequestBase(lib.RequestBase):
-    command_name: CommandName
-    raw_request: str
-    local_id: int | None
-    request_dict: dict[str, str]
-
+class RequestBase(shared.RequestBase, lib.RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "RequestBase":
         assert isinstance(raw_request, str)
@@ -27,11 +22,6 @@ class RequestBase(lib.RequestBase):
         assert isinstance(game_data, str)
         game_data = game_data.replace("\u0001", "\\")
         convert_to_key_value(game_data)
-
-
-class ResultBase(lib.ResultBase):
-    local_id: int
-    pass
 
 
 class ResponseBase(lib.ResponseBase):

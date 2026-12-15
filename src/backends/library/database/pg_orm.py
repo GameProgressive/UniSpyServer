@@ -20,17 +20,17 @@ from sqlalchemy.orm.decl_api import DeclarativeBase
 from sqlalchemy.orm.session import Session
 from sqlalchemy.types import TypeDecorator
 
-from frontends.gamespy.library.configs import CONFIG
-from frontends.gamespy.protocols.natneg.aggregations.enums import (
+from core.configs import CONFIG
+from core.contracts.natneg.enums import (
     NatClientIndex,
     NatPortMappingScheme,
     NatPortType,
     NatType,
 )
-from frontends.gamespy.protocols.presence_connection_manager.aggregates.enums import (
+from core.contracts.presence_connection_manager.enums import (
     GPStatusCode,
 )
-from frontends.gamespy.protocols.query_report.aggregates.enums import GameServerStatus
+from core.contracts.query_report.enums import GameServerStatus
 
 
 class IntEnum(TypeDecorator):

@@ -1,5 +1,4 @@
-from typing import final
-from frontends.gamespy.library.extentions.gamespy_utils import is_email_format_correct
+import core.contracts.presence_search_player.requests as shared
 from frontends.gamespy.library.extentions.password_encoder import process_password
 from frontends.gamespy.protocols.presence_search_player.abstractions.contracts import (
     RequestBase,
@@ -7,21 +6,9 @@ from frontends.gamespy.protocols.presence_search_player.abstractions.contracts i
 from frontends.gamespy.protocols.presence_search_player.aggregates.enums import (
     SearchType,
 )
-from frontends.gamespy.protocols.presence_search_player.aggregates.exceptions import (
-    GPParseException,
-)
-from pydantic import BaseModel
 
 
-@final
-class CheckRequest(RequestBase):
-    # \check\\nick\<nick>\email\<email>\partnerid\0\passenc\<passenc>\gamename\gmtest\final\
-
-    nick: str
-    password: str
-    email: str
-    partner_id: int
-
+class CheckRequest(shared.CheckRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "CheckRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -34,17 +21,7 @@ class CheckRequest(RequestBase):
         return data
 
 
-class NewUserRequest(RequestBase):
-    nick: str
-    email: str
-    password: str
-    uniquenick: str | None
-    product_id: int
-    game_name: str
-    partner_id: int
-    cd_key: str | None
-    game_port: int | None
-
+class NewUserRequest(shared.NewUserRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "NewUserRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -68,12 +45,7 @@ class NewUserRequest(RequestBase):
         return other_data
 
 
-@final
-class NicksRequest(RequestBase):
-    password: str
-    email: str
-    is_require_uniquenicks: bool
-
+class NicksRequest(shared.NicksRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "NicksRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -88,10 +60,7 @@ class NicksRequest(RequestBase):
         return data
 
 
-@final
-class OthersListRequest(RequestBase):
-    profile_ids: list[int]
-
+class OthersListRequest(shared.OthersListRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "OthersListRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -103,11 +72,7 @@ class OthersListRequest(RequestBase):
         return data
 
 
-@final
-class OthersRequest(RequestBase):
-    profile_id: int
-    game_name: str
-
+class OthersRequest(shared.OthersRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "OthersRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -119,21 +84,7 @@ class OthersRequest(RequestBase):
         return data
 
 
-@final
-class SearchRequest(RequestBase):
-    subprofile_id: str
-    skip_num: int
-    request_type: SearchType
-    game_name: str
-    profile_id: int
-    partner_id: int
-    email: str | None = None
-    nick: str | None = None
-    uniquenick: str | None = None
-    firstname: str | None = None
-    lastname: str | None = None
-    icquin: str|None = None
-
+class SearchRequest(shared.SearchRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "SearchRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -144,9 +95,9 @@ class SearchRequest(RequestBase):
         data_dict["profile_id"] = int(data.request_dict["profileid"])
 
         data_dict["partner_id"] = data.request_dict.get("partnerid", 0)
-        data_dict["skip_num"] = data.request_dict.get("skip",0)
+        data_dict["skip_num"] = data.request_dict.get("skip", 0)
         data_dict["uniquenick"] = data.request_dict.get("uniquenick")
-        
+
         data_dict["firstname"] = data.request_dict.get("firstname")
         data_dict["lastname"] = data.request_dict.get("lastname")
         data_dict["icquin"] = data.request_dict.get("icquin")
@@ -166,11 +117,7 @@ class SearchRequest(RequestBase):
         return data
 
 
-@final
-class SearchUniqueRequest(RequestBase):
-    uniquenick: str
-    namespace_ids: list[int]
-
+class SearchUniqueRequest(shared.SearchUniqueRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "SearchUniqueRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -185,11 +132,7 @@ class SearchUniqueRequest(RequestBase):
         return data
 
 
-@final
-class UniqueSearchRequest(RequestBase):
-    preferred_nick: str
-    game_name: str
-
+class UniqueSearchRequest(shared.UniqueSearchRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "UniqueSearchRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -200,13 +143,7 @@ class UniqueSearchRequest(RequestBase):
         return data
 
 
-from pydantic import BaseModel, EmailStr
-
-
-@final
-class ValidRequest(RequestBase):
-    email: EmailStr
-
+class ValidRequest(shared.ValidRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "ValidRequest":
         data = RequestBase.gs_parse(raw_request)

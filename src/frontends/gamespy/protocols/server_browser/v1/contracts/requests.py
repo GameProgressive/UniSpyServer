@@ -1,18 +1,11 @@
-from frontends.gamespy.protocols.query_report.aggregates.exceptions import QRException
+import core.contracts.server_browser.v1.requests as shared
 from frontends.gamespy.protocols.server_browser.v1.abstractions.contracts import (
     RequestBase,
 )
 from frontends.gamespy.protocols.server_browser.v1.aggregations.enums import Modifier
 
 
-class ValidateRequest(RequestBase):
-    game_name: str
-    game_version: str
-    validate_data: str
-    enctype: str
-    query_id: str
-    version: str
-
+class ValidateRequest(shared.ValidateRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "ValidateRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -26,11 +19,7 @@ class ValidateRequest(RequestBase):
         return data
 
 
-class ServerListRequest(RequestBase):
-    modifier: Modifier
-    filter: str | None
-    game_name: str
-
+class ServerListRequest(shared.ServerListRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "ServerListRequest":
         data = RequestBase.gs_parse(raw_request)

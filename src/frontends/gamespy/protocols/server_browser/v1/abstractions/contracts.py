@@ -1,13 +1,10 @@
+import core.contracts.server_browser.v1.base as shared
 import frontends.gamespy.library.abstractions.contracts as lib
+from core.contracts.server_browser.v1.base import ResultBase as ResultBase
 from frontends.gamespy.library.extentions.gamespy_utils import convert_to_key_value
-from frontends.gamespy.protocols.server_browser.v1.aggregations.enums import CommandName
 
 
-class RequestBase(lib.RequestBase):
-    request_dict: dict[str, str]
-    raw_request: str
-    command_name: CommandName
-
+class RequestBase(shared.RequestBase, lib.RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "RequestBase":
         data = lib.RequestBase.gs_parse(raw_request)
@@ -18,10 +15,6 @@ class RequestBase(lib.RequestBase):
 
         data = RequestBase(**data_dict)
         return data
-
-
-class ResultBase(lib.ResultBase):
-    pass
 
 
 class ResponseBase(lib.ResponseBase):

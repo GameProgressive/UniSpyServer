@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING, cast
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 import backends.library.abstractions.handler_base as hb
@@ -67,8 +68,8 @@ from backends.protocols.gamespy.chat.response import (
     LoginResponse,
     NoticeResponse
 )
-from frontends.gamespy.library.log.log_manager import GLOBAL_LOGGER
-from frontends.gamespy.protocols.chat.aggregates.enums import (
+from core.log_manager import GLOBAL_LOGGER
+from core.contracts.chat.enums import (
     CommandName,
     GetKeyRequestType,
     LoginRequestType,
@@ -77,16 +78,17 @@ from frontends.gamespy.protocols.chat.aggregates.enums import (
     TopicRequestType,
     WhoRequestType,
 )
-from frontends.gamespy.protocols.chat.aggregates.exceptions import (
+from core.contracts.chat.exceptions import (
     BadChannelKeyException,
     ChatException,
     LoginFailedException,
     NickNameInUseException,
     NoSuchChannelException,
     NoSuchNickException,
+    NoUniqueNickException,
 )
-from frontends.gamespy.protocols.chat.applications.messages import WebsocketMessage
-from frontends.gamespy.protocols.chat.contracts.results import (
+from core.contracts.chat.messages import WebsocketMessage
+from core.contracts.chat.results import (
     AtmResult,
     CryptResult,
     GetChannelKeyResult,
@@ -342,22 +344,41 @@ class LoginHandler(HandlerBase):
     _result: LoginResult
     response: LoginResponse
 
-    def _data_operate(self) -> None:
-        if self._request.data.request_type == LoginRequestType.UNIQUE_NICK_LOGIN:
-            self._login_by_uniquenick_and_namespaceid()
-        else:
-            self._login_by_nick_and_email()
+    def _request_check(self) -> None:
+        # LOGIN precedes USER. There is normally no cache entry yet.
+        data.clean_expired_user_cache(self._session)
+        self._get_user()
+        if self._user is not None:
+            raise LoginFailedException("Already registered")
 
-    def _login_by_uniquenick_and_namespaceid(self):
-        assert self._request.data.unique_nick
-        assert self._request.data.namespace_id
-        user_id, profile_id = data.get_user_by_unique_and_namespaceid(
-            self._request.data.unique_nick,
-            self._request.data.namespace_id, self._session)
+    def _data_operate(self) -> None:
+        req = self._request.data
+        info = self._request.info
+        by_unique = req.request_type == LoginRequestType.UNIQUE_NICK_LOGIN
+        user_id, profile_id, name = data.resolve_chat_login(
+            namespace_id=req.namespace_id, password_hash=req.password_hash,
+            unique_nick=req.unique_nick if by_unique else None,
+            nick=None if by_unique else req.nick_name,
+            email=None if by_unique else req.email, session=self._session,
+        )
+        self._user = ChatUserCaches(
+            server_id=info.server_id, remote_ip=info.client_ip,
+            remote_port=info.client_port, nick_name=name,
+            user_name=None, game_name="", update_time=datetime.now(),
+        )
+        self._session.add(self._user)
+        _flush_nick(self._session, "*", name)
         self._result = LoginResult(profile_id=profile_id, user_id=user_id)
 
-    def _login_by_nick_and_email(self):
-        raise NotImplementedError()
+
+def _flush_nick(session: Session, old: str, new: str) -> None:
+    # The primary key arbitrates concurrent reservations.
+    try:
+        session.flush()
+    except IntegrityError as exc:
+        if getattr(exc.orig, "sqlstate", getattr(exc.orig, "pgcode", None)) != "23505":
+            raise
+        raise NickNameInUseException(old, new, "Nickname in use") from exc
 
 
 class NickHandler(HandlerBase):
@@ -365,29 +386,28 @@ class NickHandler(HandlerBase):
     response: NicksResponse
 
     def _data_operate(self) -> None:
-        # some game do not use CRYPT
-        if self._user is None:
-            raise NoSuchNickException(
-                "user not found")
-        self.__update_user_cache()
-
-    def __update_user_cache(self) -> None:
-        # update user cache
-        assert self._user
-        if self._request.data.nick_name == "*":
-            self._user.nick_name = self._request.info.ip_addr
-        else:
-            self._user.nick_name = self._request.data.nick_name
-        self._user.update_time = datetime.now()
-        data.db_flush(self._session)
+        assert self._user is not None
+        old = self._user.nick_name
+        name = self._request.data.nick_name
+        if name == "*":
+            if not old or old == self._request.info.ip_addr:
+                raise NoUniqueNickException("Login required for NICK *")
+            return
+        self._user.nick_name = name
+        _flush_nick(self._session, old or "*", name)
 
     def _result_construct(self) -> None:
-        self._result = NickResult(nick_name=self._request.data.nick_name)
+        assert self._user is not None and self._user.nick_name
+        self._result = NickResult(nick_name=self._user.nick_name)
 
 
 class QuitHandler(HandlerBase):
     _request: QuitRequest
     response: OKResponse
+
+    def _request_check(self) -> None:
+        # A failed LOGIN can disconnect before it owns a cache entry.
+        self._get_user()
 
     def _data_operate(self) -> None:
         if self._user is None:

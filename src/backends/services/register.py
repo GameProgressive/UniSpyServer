@@ -7,7 +7,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from backends.library.database.pg_orm import FrontendInfo, get_engine
-from frontends.gamespy.library.configs import CONFIG, ServerConfig
+from core.configs import CONFIG, ServerConfig
 
 LEASE_SECONDS = 90
 leases = Redis.from_url(CONFIG.redis.url, socket_connect_timeout=2, socket_timeout=2,

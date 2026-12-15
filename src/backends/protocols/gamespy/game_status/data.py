@@ -1,7 +1,7 @@
 from datetime import datetime
 from backends.library.database.pg_orm import _engine, PStorage, Profiles, SubProfiles, Users
-from frontends.gamespy.protocols.game_status.aggregations.enums import PersistStorageType
-from frontends.gamespy.protocols.game_status.aggregations.exceptions import GSException
+from core.contracts.game_status.enums import PersistStorageType
+from core.contracts.game_status.exceptions import GSException
 from sqlalchemy.orm import Session
 
 

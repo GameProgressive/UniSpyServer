@@ -18,20 +18,20 @@ from backends.protocols.gamespy.server_browser.v2.responses import (
     ServerInfoResponse,
     ServerMainListResponse,
 )
-from frontends.gamespy.protocols.query_report.aggregates.game_server_info import (
+from core.contracts.query_report.game_server_info import (
     GameServerInfo,
 )
-from frontends.gamespy.protocols.query_report.aggregates.peer_room_info import (
+from core.contracts.query_report.peer_room_info import (
     PeerRoomInfo,
 )
-from frontends.gamespy.protocols.query_report.v2.aggregates.enums import CommndName
-from frontends.gamespy.protocols.server_browser.v2.aggregations.enums import (
+from core.contracts.query_report.v2.enums import CommndName
+from core.contracts.server_browser.v2.enums import (
     GameServerFlags,
 )
-from frontends.gamespy.protocols.server_browser.v2.aggregations.exceptions import (
+from core.contracts.server_browser.v2.exceptions import (
     SBException,
 )
-from frontends.gamespy.protocols.server_browser.v2.contracts.results import (
+from core.contracts.server_browser.v2.results import (
     P2PGroupRoomListResult,
     ClientMessage,
     ServerFullInfoListResult,
@@ -168,7 +168,7 @@ class ClientMessageHandler(HandlerBase):
             )
         assert isinstance(cache.instant_key, str)
         assert isinstance(cache.server_id, UUID)
-        import frontends.gamespy.protocols.query_report.v2.contracts.requests as qr_v2_fnt
+        import core.contracts.query_report.v2.requests as qr_v2_fnt
         import backends.protocols.gamespy.query_report.requests as qr_v2
         qr_request = qr_v2.ClientMessageRequest(
             info=self._request.info,

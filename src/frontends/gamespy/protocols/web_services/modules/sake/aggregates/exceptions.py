@@ -1,7 +1,10 @@
 from typing import TYPE_CHECKING
 
+import core.contracts.web_services.sake.exceptions as shared
+from core.contracts.web_services.sake.exceptions import (
+    SakeExceptionValidator as SakeExceptionValidator,
+)
 from frontends.gamespy.library.exceptions.general import (
-    UniSpyExceptionValidator,
     get_exceptions_dict,
 )
 from frontends.gamespy.library.network.http_data import HttpData
@@ -12,32 +15,14 @@ from frontends.gamespy.protocols.web_services.aggregations.soap_envelop import (
     SoapEnvelop,
 )
 from frontends.gamespy.protocols.web_services.modules.sake.aggregates.enums import (
-    CommandName,
     SakeCode,
 )
 
 if TYPE_CHECKING:
-    from frontends.gamespy.protocols.web_services.modules.sake.abstractions.contracts import (
-        ResultBase,
-    )
+    pass
 
 
-class SakeExceptionValidator(UniSpyExceptionValidator):
-    command_name: CommandName
-
-
-class SakeException(WebException):
-    """
-    sake exception will send error in http header
-    """
-
-    command_name: CommandName
-    _validator: SakeExceptionValidator
-
-    def __init__(self, message: str, command_name: CommandName) -> None:
-        super().__init__(message)
-        self.command_name = command_name
-
+class SakeException(shared.SakeException, WebException):
     def build(self) -> None:
         content = SoapEnvelop(f"{self.command_name}Response")
         content.add(f"{self.command_name}Result", SakeCode.DATABASE_UNAVAILABLE.value)

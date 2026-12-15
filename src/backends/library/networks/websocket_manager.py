@@ -1,7 +1,7 @@
 import asyncio
 import logging
 from fastapi import WebSocket, WebSocketDisconnect
-from frontends.gamespy.library.network.websocket_brocker import WebsocketMessage
+from core.contracts.websocket import WebsocketMessage
 
 
 class WebsocketManager:

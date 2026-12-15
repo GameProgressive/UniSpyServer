@@ -24,6 +24,7 @@ class ClientInfo:
         self.gamename = None
         self.user_name = None
         self.uniquenick = None
+        self.login_profile_id: int | None = None
 
     @property
     def irc_prefix(self) -> str:
@@ -44,6 +45,16 @@ class Client(ClientBase):
         super().__init__(connection, server_config, logger)
         self.info = ClientInfo()
         self.quit_received = False
+
+    def log_network_receving(self, data: object) -> None:
+        if isinstance(data, bytes) and data.lstrip().upper().startswith(b"LOGIN"):
+            data = "LOGIN [redacted]"
+        super().log_network_receving(data)
+
+    def log_network_upload(self, data: object) -> None:
+        if "/Chat/LoginHandler]" in str(data):
+            data = "LOGIN [redacted]"
+        super().log_network_upload(data)
 
     def _create_switcher(self, buffer: bytes) -> SwitcherBase:
         from frontends.gamespy.protocols.chat.applications.switcher import Switcher

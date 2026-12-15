@@ -1,24 +1,12 @@
+import core.contracts.natneg.base as shared
 import frontends.gamespy.library.abstractions.contracts as lib
+from core.contracts.natneg.base import MAGIC_DATA as MAGIC_DATA
+from core.contracts.natneg.base import CommonResultBase as CommonResultBase
+from core.contracts.natneg.base import ResultBase as ResultBase
 from frontends.gamespy.library.extentions.bytes_extentions import ip_to_4_bytes
-from frontends.gamespy.protocols.natneg.aggregations.enums import (
-    NatClientIndex,
-    NatPortType,
-    CommandName,
-    ResponseType,
-)
-
-MAGIC_DATA = b"\xfd\xfc\x1e\x66\x6a\xb2"
 
 
-class RequestBase(lib.RequestBase):
-    version: int
-    cookie: int
-    """
-    byteorder: big
-    """
-    command_name: CommandName
-    raw_request: bytes
-
+class RequestBase(shared.RequestBase, lib.RequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "RequestBase":
         data = lib.RequestBase.gs_parse(raw_request)
@@ -28,13 +16,6 @@ class RequestBase(lib.RequestBase):
         data_dict["cookie"] = int.from_bytes(raw_request[8:12])
         data = RequestBase(**data_dict)
         return data
-
-
-class ResultBase(lib.ResultBase):
-    packet_type: ResponseType
-    version: int
-    cookie: int
-    pass
 
 
 class ResponseBase(lib.ResponseBase):
@@ -54,11 +35,7 @@ class ResponseBase(lib.ResponseBase):
         self.sending_buffer = bytes(data)
 
 
-class CommonRequestBase(RequestBase):
-    client_index: NatClientIndex
-    use_game_port: bool
-    port_type: NatPortType
-
+class CommonRequestBase(shared.CommonRequestBase, RequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "CommonRequestBase":
         data = RequestBase.gs_parse(raw_request)
@@ -68,14 +45,6 @@ class CommonRequestBase(RequestBase):
         data_dict["use_game_port"] = bool(raw_request[14])
         data = CommonRequestBase(**data_dict)
         return data
-
-
-class CommonResultBase(ResultBase):
-    public_ip_addr: str
-    public_port: int
-    port_type: NatPortType
-    client_index: NatClientIndex
-    use_game_port: bool
 
 
 class CommonResponseBase(ResponseBase):

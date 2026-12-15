@@ -6,13 +6,13 @@ from backends.library.abstractions.contracts import (
     RequestBase as RequestBase,
 )
 from backends.library.database.pg_orm import get_engine
-from frontends.gamespy.library.abstractions.contracts import ResultBase
+from core.contracts.base import ResultBase
 
 import logging
 from sqlalchemy.orm import Session
 
-from frontends.gamespy.library.exceptions.general import UniSpyException
-import frontends.gamespy.library.abstractions.contracts as fnt
+from core.exceptions.general import UniSpyException
+import core.contracts.base as fnt
 
 
 class HandlerBase:

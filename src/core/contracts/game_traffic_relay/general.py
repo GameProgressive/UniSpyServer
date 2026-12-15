@@ -1,0 +1,33 @@
+from pydantic import UUID4, BaseModel
+
+from core.contracts.base import RequestBase
+from core.contracts.natneg.enums import (
+    NatClientIndex,
+    NatPortType,
+)
+
+
+class InitPacketInfo(BaseModel):
+    server_id: UUID4
+    cookie: int
+    version: int
+    port_type: NatPortType
+    client_index: NatClientIndex
+    game_name: str
+    use_game_port: bool
+    public_ip: str
+    public_port: int
+    private_ip: str
+    private_port: int
+
+
+class GtrHeartbeatData(BaseModel):
+    server_id: UUID4
+    public_ip_address: str
+    public_port: int
+    client_count: int
+
+
+class MessageRelayRequest(RequestBase):
+    raw_request: bytes
+    pass

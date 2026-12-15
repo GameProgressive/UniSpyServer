@@ -1,17 +1,15 @@
 import re
-from typing import final
 
-from pydantic import field_validator
-
-import frontends.gamespy.library.abstractions.contracts as lib
+import core.contracts.chat.requests as shared
+from core.contracts.chat.requests import INVALID_CHARS as INVALID_CHARS
 from frontends.gamespy.library.extentions.string_extentions import (
     convert_keystr_to_list,
     convert_kvstring_to_dictionary,
 )
 from frontends.gamespy.protocols.chat.abstractions.contract import RequestBase
 from frontends.gamespy.protocols.chat.abstractions.handler import (
-    ChannelRequestBase,
     ChannelMessageRequestBase,
+    ChannelRequestBase,
 )
 from frontends.gamespy.protocols.chat.aggregates.enums import (
     GetKeyRequestType,
@@ -27,13 +25,8 @@ from frontends.gamespy.protocols.chat.aggregates.exceptions import (
     ChatException,
 )
 
-# General
 
-
-@final
-class CdkeyRequest(RequestBase):
-    cdkey: str
-
+class CdkeyRequest(shared.CdkeyRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "CdkeyRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -43,11 +36,7 @@ class CdkeyRequest(RequestBase):
         return data
 
 
-@final
-class CryptRequest(RequestBase):
-    version_id: str
-    gamename: str
-
+class CryptRequest(shared.CryptRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "CryptRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -63,11 +52,7 @@ class CryptRequest(RequestBase):
         return data
 
 
-@final
-class InviteRequest(RequestBase):
-    channel_name: str
-    nick_name: str
-
+class InviteRequest(shared.InviteRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "InviteRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -83,11 +68,7 @@ class InviteRequest(RequestBase):
         return data
 
 
-@final
-class ListLimitRequest(RequestBase):
-    max_number_of_channels: int
-    filter: str
-
+class ListLimitRequest(shared.ListLimitRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "ListLimitRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -99,11 +80,7 @@ class ListLimitRequest(RequestBase):
         return data
 
 
-@final
-class ListRequest(RequestBase):
-    option: SearchOption
-    filter: str
-
+class ListRequest(shared.ListRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "ListRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -117,11 +94,7 @@ class ListRequest(RequestBase):
         return data
 
 
-@final
-class LoginPreAuthRequest(RequestBase):
-    auth_token: str
-    partner_challenge: str
-
+class LoginPreAuthRequest(shared.LoginPreAuthRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> RequestBase:
         data = RequestBase.gs_parse(raw_request)
@@ -132,15 +105,7 @@ class LoginPreAuthRequest(RequestBase):
         return data
 
 
-@final
-class LoginRequest(RequestBase):
-    request_type: LoginRequestType
-    namespace_id: int
-    nick_name: str | None = None
-    email: str | None = None
-    unique_nick: str | None = None
-    password_hash: str
-
+class LoginRequest(shared.LoginRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "LoginRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -153,7 +118,7 @@ class LoginRequest(RequestBase):
             data_dict["request_type"] = LoginRequestType.NICK_AND_EMAIL_LOGIN
             data_dict["password_hash"] = data.irc.params[2]
             data_dict["nick_name"] = data.irc.trailing[0:profile_nick_index]
-            data_dict["email"] = data.irc.trailing[profile_nick_index + 1:]
+            data_dict["email"] = data.irc.trailing[profile_nick_index + 1 :]
             data = LoginRequest(**data_dict)
             return data
         else:
@@ -164,21 +129,7 @@ class LoginRequest(RequestBase):
             return data
 
 
-INVALID_CHARS = "#@$%^&()~"
-
-
-@final
-class NickRequest(RequestBase):
-    nick_name: str
-
-    @field_validator("nick_name")
-    def validate_nick_name(cls, value: str) -> str:
-        invalid = set(value) & set(INVALID_CHARS)
-        if invalid:
-            raise ValueError(
-                f"Invalid characters: {', '.join(sorted(invalid))}")
-        return value
-
+class NickRequest(shared.NickRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "NickRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -193,8 +144,7 @@ class NickRequest(RequestBase):
         return NickRequest(**data_dict)
 
 
-@final
-class PingRequest(RequestBase):
+class PingRequest(shared.PingRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "PingRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -202,10 +152,7 @@ class PingRequest(RequestBase):
         return data
 
 
-@final
-class PongRequest(RequestBase):
-    echo_message: str
-
+class PongRequest(shared.PongRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "PongRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -215,10 +162,7 @@ class PongRequest(RequestBase):
         return data
 
 
-@final
-class QuitRequest(RequestBase):
-    reason: str
-
+class QuitRequest(shared.QuitRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "QuitRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -228,12 +172,7 @@ class QuitRequest(RequestBase):
         return data
 
 
-@final
-class RegisterNickRequest(RequestBase):
-    namespace_id: int
-    unique_nick: str
-    cdkey: str
-
+class RegisterNickRequest(shared.RegisterNickRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "RegisterNickRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -246,10 +185,7 @@ class RegisterNickRequest(RequestBase):
         return data
 
 
-@final
-class SetKeyRequest(RequestBase):
-    key_values: dict[str, str]
-
+class SetKeyRequest(shared.SetKeyRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "SetKeyRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -260,8 +196,7 @@ class SetKeyRequest(RequestBase):
         return data
 
 
-@final
-class UserIPRequest(RequestBase):
+class UserIPRequest(shared.UserIPRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "UserIPRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -269,11 +204,7 @@ class UserIPRequest(RequestBase):
         return data
 
 
-class UserRequest(RequestBase):
-    user_name: str
-    local_ip_address: str
-    server_name: str
-
+class UserRequest(shared.UserRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "UserRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -290,9 +221,7 @@ class UserRequest(RequestBase):
         return data
 
 
-class WhoIsRequest(RequestBase):
-    nick_name: str
-
+class WhoIsRequest(shared.WhoIsRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "WhoIsRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -302,11 +231,7 @@ class WhoIsRequest(RequestBase):
         return data
 
 
-class WhoRequest(RequestBase):
-    request_type: WhoRequestType
-    channel_name: str | None
-    nick_name: str | None
-
+class WhoRequest(shared.WhoRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "WhoRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -324,13 +249,7 @@ class WhoRequest(RequestBase):
         return data
 
 
-class GetKeyRequest(RequestBase):
-    is_get_all_user: bool = False
-    nick_name: str
-    cookie: str
-    unknown_cmd_param: str
-    keys: list[str]
-
+class GetKeyRequest(shared.GetKeyRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "GetKeyRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -344,37 +263,21 @@ class GetKeyRequest(RequestBase):
         return data
 
 
-# region Channel
-
-
-class GetChannelKeyRequest(ChannelRequestBase):
-    """
-    sprintf(buffer, "GETCHANKEY %s %s 0 :", channel, cookie);
-    """
-
-    cookie: str
-    keys: list
+class GetChannelKeyRequest(shared.GetChannelKeyRequest, ChannelRequestBase):
+    __doc__ = shared.GetChannelKeyRequest.__doc__
 
     @staticmethod
     def gs_parse(raw_request: str) -> "GetChannelKeyRequest":
         data = ChannelRequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
         data_dict["cookie"] = data.irc.params[1]
-        data_dict["keys"] = data.irc.trailing.strip(
-            "\\").rstrip("\0").split("\\")
+        data_dict["keys"] = data.irc.trailing.strip("\\").rstrip("\0").split("\\")
         data = GetChannelKeyRequest(**data_dict)
         return data
 
 
-class GetCKeyRequest(ChannelRequestBase):
-    """
-    sprintf(buffer, "GETCKEY %s %s %s 0 :", channel, nick, cookie);
-    """
-
-    nick_name: str | None
-    cookie: str
-    keys: list
-    request_type: GetKeyRequestType
+class GetCKeyRequest(shared.GetCKeyRequest, ChannelRequestBase):
+    __doc__ = shared.GetCKeyRequest.__doc__
 
     @staticmethod
     def gs_parse(raw_request: str) -> "GetCKeyRequest":
@@ -389,20 +292,17 @@ class GetCKeyRequest(ChannelRequestBase):
             )
 
         data_dict["cookie"] = data.irc.params[2]
-        data_dict["keys"] = data.irc.trailing.strip(
-            "\\").rstrip("\0").split("\\")
+        data_dict["keys"] = data.irc.trailing.strip("\\").rstrip("\0").split("\\")
 
         data = GetCKeyRequest(**data_dict)
         return data
 
 
-class GetUdpRelayRequest(ChannelRequestBase):
+class GetUdpRelayRequest(shared.GetUdpRelayRequest, ChannelRequestBase):
     pass
 
 
-class JoinRequest(ChannelRequestBase):
-    password: str | None = None
-
+class JoinRequest(shared.JoinRequest, ChannelRequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "JoinRequest":
         data = ChannelRequestBase.gs_parse(raw_request)
@@ -413,10 +313,7 @@ class JoinRequest(ChannelRequestBase):
         return data
 
 
-class KickRequest(ChannelRequestBase):
-    kickee_nick_name: str
-    reason: str
-
+class KickRequest(shared.KickRequest, ChannelRequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "KickRequest":
         data = ChannelRequestBase.gs_parse(raw_request)
@@ -433,35 +330,7 @@ class KickRequest(ChannelRequestBase):
         return data
 
 
-class ModeRequest(ChannelRequestBase):
-    # request:
-    # "MODE <nick> +/-q"
-
-    # "MODE <channel name> +/-k <password>"
-
-    # "MODE <channel name> +l <limit number>"
-    # "MODE <channel name> -l"
-
-    # "MODE <channel name> +b *!*@<host name>" actually we do not care about this request
-    # "MODE <channel name> +/-b <nick name>"
-
-    # "MODE <channel name> +/-co <user name>"
-    # "MODE <channel name> +/-cv <user name>"
-
-    # "MODE <channel name> <mode flags>"
-    # "MODE <channel name> <mode flags> <limit number>"
-    request_type: ModeRequestType
-    mode_flags: list[tuple[ModeOperation, ModeName]]
-    """
-    <mode_name>,<operation>
-    o,+
-    i,+
-    """
-    nick_name: str | None = None
-    user_name: str | None = None
-    limit_number: int | None = None
-    password: str | None = None
-
+class ModeRequest(shared.ModeRequest, ChannelRequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "ModeRequest":
         data = ChannelRequestBase.gs_parse(raw_request)
@@ -483,8 +352,7 @@ class ModeRequest(ChannelRequestBase):
             ]
 
             for operation, flag_name in mode_flags_raw:
-                mode_flags.append(
-                    (ModeOperation(operation), ModeName(flag_name)))
+                mode_flags.append((ModeOperation(operation), ModeName(flag_name)))
 
             for operation, flag_name in mode_flags:
                 match flag_name:
@@ -501,7 +369,7 @@ class ModeRequest(ChannelRequestBase):
         return data
 
 
-class NamesRequest(ChannelRequestBase):
+class NamesRequest(shared.NamesRequest, ChannelRequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "NamesRequest":
         data = ChannelRequestBase.gs_parse(raw_request)
@@ -509,9 +377,7 @@ class NamesRequest(ChannelRequestBase):
         return data
 
 
-class PartRequest(ChannelRequestBase):
-    reason: str
-
+class PartRequest(shared.PartRequest, ChannelRequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "PartRequest":
         data = ChannelRequestBase.gs_parse(raw_request)
@@ -521,15 +387,8 @@ class PartRequest(ChannelRequestBase):
         return data
 
 
-class SetChannelKeyRequest(ChannelRequestBase):
-    """
-    sprintf(buffer, "SETCHANKEY %s :", channel);
-    BCAST is broadcast flag
-    """
-
-    key_values: dict[str, str]
-    is_broadcast: bool
-    cookie: str | None
+class SetChannelKeyRequest(shared.SetChannelKeyRequest, ChannelRequestBase):
+    __doc__ = shared.SetChannelKeyRequest.__doc__
 
     @staticmethod
     def gs_parse(raw_request: str) -> "SetChannelKeyRequest":
@@ -538,8 +397,7 @@ class SetChannelKeyRequest(ChannelRequestBase):
             raise ChatException("Channel keys and values are missing.")
         data_dict = data.model_dump()
         # skip first char \\
-        data_dict["key_values"] = convert_kvstring_to_dictionary(
-            data.irc.trailing[1:])
+        data_dict["key_values"] = convert_kvstring_to_dictionary(data.irc.trailing[1:])
         data_dict.update(is_broadcast=False, cookie=None)
         for key in data_dict["key_values"]:
             if "b_" in key:
@@ -551,32 +409,21 @@ class SetChannelKeyRequest(ChannelRequestBase):
         return data
 
 
-class SetCKeyRequest(ChannelRequestBase):
-    """
-    sprintf(buffer, "SETCKEY %s %s :", channel, user);
-    BCAST is broadcast flag
-    """
-
-    nick_name: str
-    cookie: str | None
-    is_broadcast: bool
-    key_values: dict[str, str]
+class SetCKeyRequest(shared.SetCKeyRequest, ChannelRequestBase):
+    __doc__ = shared.SetCKeyRequest.__doc__
 
     @staticmethod
     def gs_parse(raw_request: str) -> "SetCKeyRequest":
         data = ChannelRequestBase.gs_parse(raw_request)
         if data.irc.params is None:
-            raise ChatException(
-                "The cmdParams from SETCKEY request are missing.")
+            raise ChatException("The cmdParams from SETCKEY request are missing.")
 
         if data.irc.trailing is None:
-            raise ChatException(
-                "The longParam from SETCKEY request is missing.")
+            raise ChatException("The longParam from SETCKEY request is missing.")
         data_dict = data.model_dump()
 
         data_dict["nick_name"] = data.irc.params[1]
-        data_dict["key_values"] = convert_kvstring_to_dictionary(
-            data.irc.trailing[1:])
+        data_dict["key_values"] = convert_kvstring_to_dictionary(data.irc.trailing[1:])
         data_dict.update(is_broadcast=False, cookie=None)
 
         for key in data_dict["key_values"]:
@@ -588,9 +435,7 @@ class SetCKeyRequest(ChannelRequestBase):
         return data
 
 
-class SetGroupRequest(ChannelRequestBase):
-    group_name: str
-
+class SetGroupRequest(shared.SetGroupRequest, ChannelRequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "SetGroupRequest":
         data = ChannelRequestBase.gs_parse(raw_request)
@@ -600,10 +445,7 @@ class SetGroupRequest(ChannelRequestBase):
         return data
 
 
-class TopicRequest(ChannelRequestBase):
-    channel_topic: str | None
-    request_type: TopicRequestType
-
+class TopicRequest(shared.TopicRequest, ChannelRequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "TopicRequest":
         data = ChannelRequestBase.gs_parse(raw_request)
@@ -618,10 +460,7 @@ class TopicRequest(ChannelRequestBase):
         return data
 
 
-#  region Message
-
-
-class AtmRequest(ChannelMessageRequestBase):
+class AtmRequest(shared.AtmRequest, ChannelMessageRequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "AtmRequest":
         data = ChannelMessageRequestBase.gs_parse(raw_request)
@@ -629,7 +468,7 @@ class AtmRequest(ChannelMessageRequestBase):
         return data
 
 
-class NoticeRequest(ChannelMessageRequestBase):
+class NoticeRequest(shared.NoticeRequest, ChannelMessageRequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "NoticeRequest":
         data = ChannelMessageRequestBase.gs_parse(raw_request)
@@ -637,7 +476,7 @@ class NoticeRequest(ChannelMessageRequestBase):
         return data
 
 
-class PrivateRequest(ChannelMessageRequestBase):
+class PrivateRequest(shared.PrivateRequest, ChannelMessageRequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "PrivateRequest":
         data = ChannelMessageRequestBase.gs_parse(raw_request)
@@ -645,7 +484,7 @@ class PrivateRequest(ChannelMessageRequestBase):
         return data
 
 
-class UtmRequest(ChannelMessageRequestBase):
+class UtmRequest(shared.UtmRequest, ChannelMessageRequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "UtmRequest":
         data = ChannelMessageRequestBase.gs_parse(raw_request)

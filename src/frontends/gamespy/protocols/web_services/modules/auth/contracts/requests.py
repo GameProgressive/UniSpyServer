@@ -1,19 +1,13 @@
+import core.contracts.web_services.auth.requests as shared
 from frontends.gamespy.library.extentions.password_encoder import get_md5_hash
 from frontends.gamespy.library.network.http_data import HttpData
 from frontends.gamespy.protocols.web_services.modules.auth.abstractions.contracts import (
-    NAMESPACE,
-    decrypt_rsa,
     RequestBase,
-)
-from frontends.gamespy.protocols.web_services.modules.auth.aggregates.enums import (
-    CommandName,
-)
-from frontends.gamespy.protocols.web_services.modules.auth.aggregates.exceptions import (
-    ParseException,
+    decrypt_rsa,
 )
 
 
-class LoginProfileRequest(RequestBase):
+class LoginProfileRequest(shared.LoginProfileRequest, RequestBase):
     @staticmethod
     def _profile_password(data: RequestBase) -> str:
         # GP stores the digest of the original bytes, not the hex ciphertext.
@@ -22,12 +16,6 @@ class LoginProfileRequest(RequestBase):
             return get_md5_hash(raw.decode("utf-8")) if raw else ""
         except (ValueError, KeyError, TypeError):
             return ""
-
-    email: str
-    nick: str
-    password: str
-    cdkey: str | None
-    command_name: CommandName
 
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "LoginProfileRequest":
@@ -42,10 +30,7 @@ class LoginProfileRequest(RequestBase):
         return data
 
 
-class LoginPs3CertRequest(RequestBase):
-    ps3_cert: str
-    npticket: str
-
+class LoginPs3CertRequest(shared.LoginPs3CertRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "LoginPs3CertRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -56,10 +41,7 @@ class LoginPs3CertRequest(RequestBase):
         return data
 
 
-class LoginRemoteAuthRequest(RequestBase):
-    auth_token: str
-    challenge: str
-
+class LoginRemoteAuthRequest(shared.LoginRemoteAuthRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "LoginRemoteAuthRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -71,10 +53,7 @@ class LoginRemoteAuthRequest(RequestBase):
         return data
 
 
-class LoginUniqueNickRequest(RequestBase):
-    uniquenick: str
-    password: str
-
+class LoginUniqueNickRequest(shared.LoginUniqueNickRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "LoginUniqueNickRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -85,12 +64,7 @@ class LoginUniqueNickRequest(RequestBase):
         return data
 
 
-class CreateUserAccountRequest(RequestBase):
-    email: str
-    nick: str
-    uniquenick: str
-    password: str
-
+class CreateUserAccountRequest(shared.CreateUserAccountRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "CreateUserAccountRequest":
         data = RequestBase.gs_parse(raw_request)

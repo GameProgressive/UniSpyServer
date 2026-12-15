@@ -10,8 +10,8 @@ from backends.library.database.pg_orm import (
 )
 from backends.protocols.gamespy.chat import data
 from backends.protocols.gamespy.chat.requests import ModeRequest
-from frontends.gamespy.protocols.chat.aggregates.enums import ModeName, ModeOperation
-from frontends.gamespy.protocols.chat.aggregates.exceptions import (
+from core.contracts.chat.enums import ModeName, ModeOperation
+from core.contracts.chat.exceptions import (
     BadChannelKeyException,
     BannedFromChanException,
     InviteOnlyChanException,

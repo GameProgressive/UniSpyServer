@@ -107,6 +107,10 @@ class Switcher(SwitcherBase):
             case CommandName.SETKEY:
                 return SetKeyHandler(self._client, SetKeyRequest.gs_parse(raw_request))
             case CommandName.USER:
+                # chatConnectLogin sends an empty USER field without a fill-in callback.
+                profile_id = self._client.info.login_profile_id
+                if profile_id is not None and raw_request.startswith("USER  "):
+                    raw_request = f"USER profile{profile_id} {raw_request[6:]}"
                 return UserHandler(self._client, UserRequest.gs_parse(raw_request))
             case CommandName.USRIP:
                 return UserIPHandler(self._client, UserIPRequest.gs_parse(raw_request))

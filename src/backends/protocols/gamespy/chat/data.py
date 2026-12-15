@@ -15,29 +15,42 @@ from backends.library.database.pg_orm import (
     Users,
     get_engine,
 )
-from frontends.gamespy.protocols.chat.aggregates.exceptions import (
+from core.contracts.chat.exceptions import (
     ChatException,
+    LoginFailedException,
+    NoUniqueNickException,
     NoSuchNickException,
 )
-from frontends.gamespy.protocols.chat.contracts.results import WhoIsResult
+from core.contracts.chat.results import WhoIsResult
 
 
-def get_user_by_unique_and_namespaceid(unique_nick: str, namespace_id: int, session: Session) -> tuple[int, int]:
-    """
-    return: userid, profileid
-    """
-    result = (session.query(Users.id, Profiles.id)
-              .join(Profiles, (Users.id == Profiles.userid))
-              .join(SubProfiles, (Profiles.id == SubProfiles.profileid))
-              .where(SubProfiles.namespaceid == namespace_id,
-                     SubProfiles.uniquenick == unique_nick
-                     )
-              .first())
-    if result is None:
-        raise ChatException(
-            f"Can not find user with uniquenick:{unique_nick} in database.")
-    userid, profileid = result
-    return userid, profileid
+def resolve_chat_login(*, namespace_id: int, password_hash: str,
+                       unique_nick: str | None, nick: str | None,
+                       email: str | None, session: Session) -> tuple[int, int, str]:
+    """Resolve one authenticated identity before reserving a Chat nickname."""
+    query = (
+        session.query(Users.id, Profiles.id, Profiles.nick, SubProfiles.uniquenick)
+        .select_from(Users)
+        .join(Profiles, Users.id == Profiles.userid)
+        .join(SubProfiles, Profiles.id == SubProfiles.profileid)
+        .where(Users.password == password_hash, Users.banned.is_(False),
+               Users.deleted.is_(False), SubProfiles.namespaceid == namespace_id)
+    )
+    if unique_nick:
+        query = query.where(SubProfiles.uniquenick == unique_nick)
+    elif nick and email:
+        query = query.where(Profiles.nick == nick, Users.email == email)
+    else:
+        raise LoginFailedException("Invalid login")
+    rows = query.distinct().limit(2).all()
+    if len(rows) != 1 or not password_hash:
+        raise LoginFailedException("Invalid login")
+    user_id, profile_id, profile_nick, canonical = rows[0]
+    # ciSendNick uses the profile nick only for namespace-zero profile login.
+    name = profile_nick if not unique_nick and namespace_id == 0 else canonical
+    if not name or name == "*" or name.startswith(":") or any(c.isspace() for c in name):
+        raise NoUniqueNickException("No usable nickname")
+    return user_id, profile_id, name
 
 
 def is_nick_exist(nick_name: str, session: Session) -> bool:

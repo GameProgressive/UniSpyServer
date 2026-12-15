@@ -1,9 +1,9 @@
 import backends.library.abstractions.contracts as lib
-import frontends.gamespy.protocols.web_services.modules.auth.contracts.requests as fnt_auth
-import frontends.gamespy.protocols.web_services.modules.sake.contracts.requests as fnt_sake
-import frontends.gamespy.protocols.web_services.modules.direct2game.contracts.requests as fnt_d2g
+import core.contracts.web_services.auth.requests as fnt_auth
+import core.contracts.web_services.sake.requests as fnt_sake
+import core.contracts.web_services.direct2game.requests as fnt_d2g
 
-import frontends.gamespy.protocols.web_services.abstractions.contracts as fnt
+import core.contracts.web_services.base as fnt
 
 
 class WebRequestBase(lib.RequestBase):
@@ -98,4 +98,3 @@ class GetPurchaseHistoryRequest(Direct2GameRequestBase):
 
 class GetStoreAvailabilityRequest(Direct2GameRequestBase):
     data:fnt_d2g.GetStoreAvailabilityRequest
-

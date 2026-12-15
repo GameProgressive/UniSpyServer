@@ -1,0 +1,40 @@
+from uuid import UUID
+
+from core.contracts.query_report.game_server_info import (
+    GameServerInfo,
+)
+from core.contracts.query_report.peer_room_info import (
+    PeerRoomInfo,
+)
+from core.contracts.server_browser.v2.base import (
+    AdHocResultBase,
+    ResultBase,
+    ServerListUpdateOptionResultBase,
+)
+from core.contracts.server_browser.v2.enums import (
+    GameServerFlags,
+)
+
+
+class ServerInfoResult(AdHocResultBase):
+    pass
+
+
+class P2PGroupRoomListResult(ServerListUpdateOptionResultBase):
+    peer_room_info: list[PeerRoomInfo]
+
+
+class ServerMainListResult(ServerListUpdateOptionResultBase):
+    servers_info: list[GameServerInfo]
+    flag: GameServerFlags = GameServerFlags.HAS_KEYS_FLAG
+
+
+class ServerFullInfoListResult(ServerListUpdateOptionResultBase):
+    servers_info: list[GameServerInfo]
+    flag: GameServerFlags = GameServerFlags.HAS_FULL_RULES_FLAG
+
+
+class ClientMessage(ResultBase):
+    sb_sender_id: UUID
+    natneg_message: str
+    server_info: GameServerInfo
