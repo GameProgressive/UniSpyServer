@@ -81,19 +81,15 @@ ROUTES.update(
 
 SCE_MUIS = "/SCE/MUIS"
 
-ROUTES.update(dict.fromkeys(["MUIS", "MUISApi"], SCE_MUIS + "/FrameHandler"))
 
 SCE_MAS = "/SCE/MAS"
 
-ROUTES.update(dict.fromkeys(["MAS"], SCE_MAS + "/FrameHandler"))
 
 SCE_MLS = "/SCE/MLS"
 
-ROUTES.update(dict.fromkeys(["MLS"], SCE_MLS + "/FrameHandler"))
 
 SCE_DME = "/SCE/DME"
 
-ROUTES.update(dict.fromkeys(["DME", "DMEUDP", "DMENat"], SCE_DME + "/FrameHandler"))
 
 SCE_DNAS = "/SCE/DNAS"
 

@@ -1,10 +1,7 @@
 from fastapi import APIRouter
 
-from backends.library.abstractions.contracts import RESPONSES_DEF
-from backends.library.abstractions.rpc import protected_route
-from backends.protocols.sce.mls.handlers import MLSHandler
-from backends.protocols.sce.mls.requests import MLSRequest
-from backends.protocols.sce.mls.responses import MLSResponse
+from backends.library.abstractions.rpc import protected_route, register_commands
+from backends.protocols.sce.mls import handlers
 from backends.urls import SCE_MLS
 from core.contracts.listeners import ENDPOINTS, rpc_token
 
@@ -14,8 +11,48 @@ router = APIRouter(
 )
 
 
-@router.post(f"{SCE_MLS}/FrameHandler", responses=RESPONSES_DEF)
-def process(request: MLSRequest) -> MLSResponse:
-    handler = MLSHandler(request)
-    handler.handle()
-    return handler.response
+COMMANDS = (
+    handlers.ConnectHandler,
+    handlers.DisconnectHandler,
+    handlers.KeepAliveHandler,
+    handlers.AuthorizeHandler,
+    handlers.EchoHandler,
+    handlers.EndSessionHandler,
+    handlers.LogoutHandler,
+    handlers.ChatHandler,
+    handlers.ListChannelsHandler,
+    handlers.ListChannelsExtraHandler,
+    handlers.JoinChannelHandler,
+    handlers.ListPlayersHandler,
+    handlers.ListPlayersExtraHandler,
+    handlers.CreateGameHandler,
+    handlers.JoinGameHandler,
+    handlers.ReportGameHandler,
+    handlers.ListGamesHandler,
+    handlers.ListGamesExtraHandler,
+    handlers.CreateClanHandler,
+    handlers.GetMyClanHandler,
+    handlers.GetClanHandler,
+    handlers.GetPlayerHandler,
+    handlers.ServerVersionHandler,
+    handlers.LocationsHandler,
+    handlers.GetPolicyHandler,
+    handlers.FilterTextHandler,
+    handlers.Directory8E01Handler,
+    handlers.Directory9601Handler,
+    handlers.Directory1101Handler,
+    handlers.Directory0B04Handler,
+    handlers.Directory5001Handler,
+    handlers.Directory4E01Handler,
+    handlers.DirectoryD601Handler,
+    handlers.Directory0F04Handler,
+    handlers.Directory6401Handler,
+    handlers.Directory7A01Handler,
+    handlers.Directory7E01Handler,
+    handlers.Directory4C01Handler,
+    handlers.DirectoryD201Handler,
+    handlers.Directory0D04Handler,
+    handlers.DirectoryF101Handler,
+    handlers.Directory1204Handler,
+)
+register_commands(router, SCE_MLS, COMMANDS)

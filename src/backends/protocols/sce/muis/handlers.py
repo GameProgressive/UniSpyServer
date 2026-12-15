@@ -1,22 +1,25 @@
-"""Medius Universe Information Server."""
-
 import hmac
 import json
 import os
-import re
 from urllib.parse import parse_qsl, unquote
 
 from sqlalchemy.engine import Row
 from sqlalchemy.orm import Session
 
+from backends.library.abstractions.contracts import DataResponse
 from backends.library.abstractions.handler_base import HandlerBase
-from backends.protocols.sce.medius import process
+from backends.protocols.sce.medius import Channel, load
 from backends.protocols.sce.muis.catalog import announcements, handle_app, world_status
 from core.contracts.gateway import Request, Response
+from core.contracts.sce import muis_commands as api
+from core.contracts.sce.medius import frame
 
 from . import data as storage
-from .requests import MUISRequest
-from .responses import MUISResponse
+from . import requests as req
+from . import responses as res
+
+"""Medius Universe Information Server."""
+
 
 _COLUMNS = {10684: "uya_stats", 10724: "killzone_stats", 10444: "killzone_stats"}
 
@@ -100,64 +103,268 @@ def _ranking(db: Session, query: dict[str, str], around: str | None) -> Response
     )
 
 
-def _http(db: Session, request: Request) -> Response:
-    token = os.getenv("UNISPY_MUIS_HTTP_TOKEN", "").strip()
-    if not token:
-        return Response(status=503)
-    auth = request.headers.get("authorization", "")
-    if not hmac.compare_digest(auth.encode(), b"Bearer " + token.encode()):
-        return Response(status=401, headers={"www-authenticate": "Bearer"})
-    path = request.path
-    query = dict(parse_qsl(request.query, max_num_fields=24))
-    if match := re.fullmatch(r"/accounts/([0-9]+)/stats", path):
-        return _stats(db, request, _uint(match[1]), query)
-    if request.method not in ("GET", "HEAD"):
-        return Response(status=405)
-    if match := re.fullmatch(r"/accounts/([0-9]+)", path):
-        return _one(
-            storage.select_mas_accounts(db, {"id": _uint(match[1])}).one_or_none()
-        )
-    if match := re.fullmatch(r"/accounts/by-name/([^/]+)", path):
-        name = unquote(match[1])
-        if "\0" in name:
-            return Response(status=400)
-        return _one(storage.select_mas_accounts_http(db, {"name": name}).one_or_none())
-    if match := re.fullmatch(r"/leaderboards/players(?:/around/([0-9]+))?", path):
-        return _ranking(db, query, match[1])
-    if match := re.fullmatch(r"/clans/([0-9]+)(/members)?", path):
-        clan = _uint(match[1])
-        if match[2]:
-            rows = storage.select_muis_clan_members(db, {"clan": clan})
-            return _json([row._asdict() for row in rows])
-        return _one(
-            storage.select_muis_clan_members_http(db, {"clan": clan}).one_or_none()
-        )
-    if path == "/announcements":
-        return _json(
-            [row._asdict() for row in announcements(db, _uint(query["app_id"]))]
-        )
-    if path == "/universe/status":
-        return _json(world_status(db, _uint(query["app_id"])))
-    return Response(status=404)
-
-
-class MUISHandler(HandlerBase[MUISRequest]):
-    _request: MUISRequest
-    _result: Response
-    response: MUISResponse
+class ServiceHandler(HandlerBase[req.Packet]):
+    _request: req.Packet
+    _result: api.Reply
+    response: DataResponse
 
     def _request_check(self) -> None:
         self._request.check()
 
     def _data_operate(self) -> None:
-        self._result = self._process(self._session, self._request)
+        reply = self.run(self._session, self._request)
+        self._result = (
+            type(self)
+            .__annotations__["_result"]
+            .model_validate(reply, from_attributes=True)
+        )
 
-    def _process(self, db: Session, request: MUISRequest) -> Response:
-        if request.method in ("OPEN", "TCP", "CLOSE"):
-            return process(db, request, "muis", handle_app)
+    def run(self, db: Session, request: req.Packet) -> Response:
+        channel = load(db, request, "muis")
+        if not channel.established:
+            return Response(close=True)
+
+        try:
+            result = self.execute(db, request, channel, request.data.payload)
+        except ValueError:
+            channel.drop(db)
+            return Response(close=True)
+        channel.save(db)
+        return result
+
+    def execute(
+        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+    ) -> Response:
+        raise NotImplementedError
+
+
+class HttpHandler(ServiceHandler):
+    def run(self, db: Session, request: req.Packet) -> Response:
         if request.method not in ("GET", "HEAD", "POST"):
             return Response(status=405)
+        token = os.getenv("UNISPY_MUIS_HTTP_TOKEN", "").strip()
+        if not token:
+            return Response(status=503)
+        auth = request.headers.get("authorization", "")
+        if not hmac.compare_digest(auth.encode(), b"Bearer " + token.encode()):
+            return Response(status=401, headers={"www-authenticate": "Bearer"})
+        if request.method == "POST" and request.data.operation != "UpdateStats":
+            return Response(status=405)
         try:
-            return _http(db, request)
-        except (KeyError, ValueError, RecursionError):
+            query = dict(parse_qsl(request.query, max_num_fields=24))
+            return self.http(db, request, request.path.split("/"), query)
+        except (ValueError, KeyError, RecursionError):
             return Response(status=400)
+
+    def http(
+        self, db: Session, request: req.Packet, path: list[str], query: dict[str, str]
+    ) -> Response:
+        raise NotImplementedError
+
+
+class ConnectHandler(ServiceHandler):
+    _request: req.ConnectRequest
+    _result: api.ConnectResult
+    response: res.ConnectResponse
+
+    def run(self, db: Session, request: req.Packet) -> Response:
+        ch = load(db, request, "muis")
+        ch.save(db)
+        return api.Reply(client_index=ch.client_index, count=ch.count)
+
+
+class DisconnectHandler(ServiceHandler):
+    _request: req.DisconnectRequest
+    _result: api.DisconnectResult
+    response: res.DisconnectResponse
+
+    def run(self, db: Session, request: req.Packet) -> Response:
+        ch = load(db, request, "muis")
+        ch.drop(db)
+        return Response()
+
+
+class KeepAliveHandler(ServiceHandler):
+    _request: req.KeepAliveRequest
+    _result: api.KeepAliveResult
+    response: res.KeepAliveResponse
+
+    def run(self, db: Session, request: req.Packet) -> Response:
+        load(db, request, "muis")
+        return Response()
+
+
+class AuthorizeHandler(ServiceHandler):
+    _request: req.AuthorizeRequest
+    _result: api.AuthorizeResult
+    response: res.AuthorizeResponse
+
+    def run(self, db: Session, request: req.Packet) -> Response:
+        ch = load(db, request, "muis")
+        if ch.established:
+            return Response(close=True)
+        ch.established = True
+        ch.app_id = request.data.app_id
+        ch.version = request.data.version
+        result = Response()
+        ch.save(db)
+        return result
+
+
+class EchoHandler(ServiceHandler):
+    _request: req.EchoRequest
+    _result: api.EchoResult
+    response: res.EchoResponse
+
+    def execute(
+        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+    ) -> Response:
+        return Response(body=frame(5, payload))
+
+
+class GetUniverseInformationHandler(ServiceHandler):
+    _request: req.GetUniverseInformationRequest
+    _result: api.GetUniverseInformationResult
+    response: res.GetUniverseInformationResponse
+
+    def execute(
+        self, db: Session, request: req.Packet, ch: Channel, payload: bytes
+    ) -> Response:
+        return Response(
+            body=b"".join(
+                frame(10, item) for item in handle_app(db, ch, request, payload)
+            )
+        )
+
+
+class GetStatsHandler(HttpHandler):
+    _request: req.GetStatsRequest
+    _result: api.GetStatsResult
+    response: res.GetStatsResponse
+
+    def http(
+        self, db: Session, request: req.Packet, path: list[str], query: dict[str, str]
+    ) -> Response:
+        return _stats(db, request, _uint(path[2]), query)
+
+
+class UpdateStatsHandler(HttpHandler):
+    _request: req.UpdateStatsRequest
+    _result: api.UpdateStatsResult
+    response: res.UpdateStatsResponse
+
+    def http(
+        self, db: Session, request: req.Packet, path: list[str], query: dict[str, str]
+    ) -> Response:
+        return _stats(
+            db,
+            request.model_copy(update={"body": request.data.payload}),
+            _uint(path[2]),
+            query,
+        )
+
+
+class GetAccountHandler(HttpHandler):
+    _request: req.GetAccountRequest
+    _result: api.GetAccountResult
+    response: res.GetAccountResponse
+
+    def http(
+        self, db: Session, request: req.Packet, path: list[str], query: dict[str, str]
+    ) -> Response:
+        return _one(
+            storage.select_mas_accounts(db, {"id": _uint(path[2])}).one_or_none()
+        )
+
+
+class FindAccountHandler(HttpHandler):
+    _request: req.FindAccountRequest
+    _result: api.FindAccountResult
+    response: res.FindAccountResponse
+
+    def http(
+        self, db: Session, request: req.Packet, path: list[str], query: dict[str, str]
+    ) -> Response:
+        name = unquote(path[3])
+        if "\0" in name:
+            return Response(status=400)
+        return _one(storage.select_mas_accounts_http(db, {"name": name}).one_or_none())
+
+
+class GetLeaderboardHandler(HttpHandler):
+    _request: req.GetLeaderboardRequest
+    _result: api.GetLeaderboardResult
+    response: res.GetLeaderboardResponse
+
+    def http(
+        self, db: Session, request: req.Packet, path: list[str], query: dict[str, str]
+    ) -> Response:
+        return _ranking(db, query, path[4] if len(path) > 4 else None)
+
+
+class GetClanHandler(HttpHandler):
+    _request: req.GetClanRequest
+    _result: api.GetClanResult
+    response: res.GetClanResponse
+
+    def http(
+        self, db: Session, request: req.Packet, path: list[str], query: dict[str, str]
+    ) -> Response:
+        return _one(
+            storage.select_muis_clan_members_http(
+                db, {"clan": _uint(path[2])}
+            ).one_or_none()
+        )
+
+
+class GetClanMembersHandler(HttpHandler):
+    _request: req.GetClanMembersRequest
+    _result: api.GetClanMembersResult
+    response: res.GetClanMembersResponse
+
+    def http(
+        self, db: Session, request: req.Packet, path: list[str], query: dict[str, str]
+    ) -> Response:
+        return _json(
+            [
+                row._asdict()
+                for row in storage.select_muis_clan_members(
+                    db, {"clan": _uint(path[2])}
+                )
+            ]
+        )
+
+
+class AnnouncementsHandler(HttpHandler):
+    _request: req.AnnouncementsRequest
+    _result: api.AnnouncementsResult
+    response: res.AnnouncementsResponse
+
+    def http(
+        self, db: Session, request: req.Packet, path: list[str], query: dict[str, str]
+    ) -> Response:
+        return _json(
+            [row._asdict() for row in announcements(db, _uint(query["app_id"]))]
+        )
+
+
+class UniverseStatusHandler(HttpHandler):
+    _request: req.UniverseStatusRequest
+    _result: api.UniverseStatusResult
+    response: res.UniverseStatusResponse
+
+    def http(
+        self, db: Session, request: req.Packet, path: list[str], query: dict[str, str]
+    ) -> Response:
+        return _json(world_status(db, _uint(query["app_id"])))
+
+
+class UnknownResourceHandler(HttpHandler):
+    _request: req.UnknownResourceRequest
+    _result: api.UnknownResourceResult
+    response: res.UnknownResourceResponse
+
+    def http(
+        self, db: Session, request: req.Packet, path: list[str], query: dict[str, str]
+    ) -> Response:
+        return Response(status=404)

@@ -1,5 +1,3 @@
-"""DME connection admission, SCE-RT relay, MGCL and NAT address probes."""
-
 import os
 from ipaddress import IPv4Address
 from struct import pack, unpack_from
@@ -7,6 +5,7 @@ from struct import pack, unpack_from
 from sqlalchemy import RowMapping
 from sqlalchemy.orm import Session
 
+from backends.library.abstractions.contracts import DataResponse
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.sce.medius import (
     Channel,
@@ -16,12 +15,15 @@ from backends.protocols.sce.medius import (
     token_hash,
 )
 from core.contracts.gateway import Delivery, Request, Response
+from core.contracts.sce import dme_commands as api
 from core.contracts.sce.medius import cstr, fixed, frame
 from core.contracts.sce.mls import address, net_info
 
 from . import data as storage
-from .requests import DMERequest
-from .responses import DMEResponse
+from . import requests as req
+from . import responses as res
+
+"""DME connection admission, SCE-RT relay, MGCL and NAT address probes."""
 
 
 def _count(db: Session, world: int | None) -> int:
@@ -78,15 +80,11 @@ def _admit(
     channel.save(db)
     count = _count(db, world)
     accept = pack("<BBBHH", 1, 8, 16, slot, count) + fixed(request.client_ip, 16)
-    if channel.encrypted:
-        body = channel.encode(0x14, channel.game_key, peer=True)
-    else:
-        body = frame(0x14, bytes(64)) + frame(0x13, bytes(64))
-    body += channel.encode(7, accept, peer=True)
+    body = frame(7, accept)
     if world is not None:
-        body += channel.encode(0x18, address("DME_UDP", 10079), peer=True)
+        body += frame(0x18, address("DME_UDP", 10079))
     else:
-        body += channel.encode(0x1A, pack("<H", count), peer=True)
+        body += frame(0x1A, pack("<H", count))
     return Response(body=body, deliveries=deliveries)
 
 
@@ -123,7 +121,7 @@ def _deliver(
             deliveries.append(
                 Delivery(
                     connection_id=target.connection_id,
-                    body=target.encode(kind, payload),
+                    body=frame(kind, payload),
                 )
             )
     return deliveries
@@ -196,47 +194,46 @@ def _bind(db: Session, request: Request, data: bytes, ip: bytes) -> bytes:
     )
 
 
-def _udp(db: Session, request: Request) -> Response:
-    data = request.body
-    if ":" in request.client_ip:
-        return Response()
-    ip = IPv4Address(request.client_ip).packed
-    if request.path == "/nat":
-        if len(data) == 4 and data[-1] != 0xD4:
-            return Response(body=ip + pack(">H", request.client_port))
-        return Response()
+class ServiceHandler(HandlerBase[req.Packet]):
+    _request: req.Packet
+    _result: api.Reply
+    response: DataResponse
 
-    # Validate the complete datagram before permitting any binding or relay.
-    frames = []
-    pos = 0
-    while pos < len(data):
-        if len(data) - pos < 3 or data[pos] & 128 or len(frames) >= 64:
-            return Response()
-        size = unpack_from("<H", data, pos + 1)[0]
-        end = pos + 3 + size
-        if size > 8192 or end > len(data):
-            return Response()
-        frames.append((data[pos], data[pos + 3 : end]))
-        pos = end
-    result = Response()
-    for kind, payload in frames:
-        if kind == 5:
-            result.body += frame(5, payload)
-        elif kind == 0x16:
-            result.body += _bind(db, request, payload, ip)
-        elif kind in (2, 3, 4):
-            source = (
-                storage.select_dme_clients_udp(
-                    db, {"ip": request.client_ip, "port": request.client_port}
-                )
-                .mappings()
-                .first()
-            )
-            if source:
-                result.deliveries.extend(
-                    _relay(db, source, kind, payload, request.server_port)
-                )
-    return result
+    def _request_check(self) -> None:
+        self._request.check()
+
+    def _data_operate(self) -> None:
+        reply = self.run(self._session, self._request)
+        self._result = (
+            type(self)
+            .__annotations__["_result"]
+            .model_validate(reply, from_attributes=True)
+        )
+
+    def run(self, db: Session, request: req.Packet) -> Response:
+        channel = load(db, request, "dme")
+        if not channel.established:
+            return Response(close=True)
+        params = {"id": channel.connection_id}
+        client = storage.select_dme_clients_handle(db, params).mappings().first()
+        if (
+            not client
+            or authenticate(db, channel.app_id, channel.session_key, channel.access_key)
+            != client["accountid"]
+        ):
+            return _close(db, channel)
+
+        return self.execute(db, request, channel, client, request.data.payload)
+
+    def execute(
+        self,
+        db: Session,
+        request: req.Packet,
+        ch: Channel,
+        client: RowMapping,
+        payload: bytes,
+    ) -> Response:
+        raise NotImplementedError
 
 
 def _mgcl(db: Session, channel: Channel, payload: bytes) -> bytes:
@@ -252,16 +249,14 @@ def _mgcl(db: Session, channel: Channel, payload: bytes) -> bytes:
         if code == 0x0303:
             app = unpack_from("<i", payload, 30)[0]
             if app > 0 and app != channel.app_id:
-                return channel.encode(
+                return frame(
                     10, pack("<H", 0x0403) + payload[2:23] + pack("<i158x", -13)
                 )
             storage.update_dme_clients_2(db, params)
         else:
             storage.update_dme_clients_3(db, params)
         info = net_info("DME", 0, channel.session_key, channel.access_key)
-        return channel.encode(
-            10, pack("<H", code + 0x100) + payload[2:23] + bytes(6) + info
-        )
+        return frame(10, pack("<H", code + 0x100) + payload[2:23] + bytes(6) + info)
     return b""
 
 
@@ -278,71 +273,363 @@ def _close(db: Session, channel: Channel) -> Response:
     return result
 
 
-class DMEHandler(HandlerBase[DMERequest]):
-    _request: DMERequest
-    _result: Response
-    response: DMEResponse
+def _ready(
+    db: Session, channel: Channel, client: RowMapping, kind: int, data: bytes
+) -> Response:
+    params = {"id": channel.connection_id}
+    result = Response()
+    if (
+        kind in (0x17, 0x21, 0x23)
+        and client["world_id"] is not None
+        and not client["ready"]
+    ):
+        storage.update_dme_clients_handle(db, params)
+        result.deliveries = _notify(db, client, True)
+    if kind in (0x17, 0x23) and client["world_id"] is not None:
+        version = os.getenv("UNISPY_DME_SERVER_VERSION", "2.10.0009")
+        result.body = frame(0x1A, pack("<H", _count(db, client["world_id"]))) + frame(
+            10, bytes(2) + fixed(version, 16)
+        )
+    elif kind in (0x0D, 0x21):
+        offset = int(kind == 0x21)
+        flag = data[offset] if len(data) > offset else 0
+        storage.update_dme_clients_4(db, {**params, "flag": flag})
+        if kind == 0x21:
+            result.body = frame(0x26, pack("<BI", 4, 0)) + frame(
+                0x18, address("DME_UDP", 10079)
+            )
+    return result
 
-    def _request_check(self) -> None:
-        self._request.check()
 
-    def _data_operate(self) -> None:
-        self._result = self._process(self._session, self._request)
+class ConnectHandler(ServiceHandler):
+    _request: req.ConnectRequest
+    _result: api.ConnectResult
+    response: res.ConnectResponse
 
-    def _process(self, db: Session, request: DMERequest) -> Response:
-        if request.method == "UDP":
-            return _udp(db, request)
-        channel = load(db, request, "dme")
-        if request.method == "CLOSE":
-            return _close(db, channel)
-        if request.method == "OPEN":
-            channel.save(db)
+    def run(self, db: Session, request: req.Packet) -> Response:
+        ch = load(db, request, "dme")
+        ch.save(db)
+        return api.Reply(client_index=ch.client_index, count=ch.count)
+
+
+class DisconnectHandler(ServiceHandler):
+    _request: req.DisconnectRequest
+    _result: api.DisconnectResult
+    response: res.DisconnectResponse
+
+    def run(self, db: Session, request: req.Packet) -> Response:
+        ch = load(db, request, "dme")
+        return _close(db, ch)
+
+
+class KeepAliveHandler(ServiceHandler):
+    _request: req.KeepAliveRequest
+    _result: api.KeepAliveResult
+    response: res.KeepAliveResponse
+
+    def run(self, db: Session, request: req.Packet) -> Response:
+        load(db, request, "dme")
+        return Response()
+
+
+class EchoHandler(ServiceHandler):
+    _request: req.EchoRequest
+    _result: api.EchoResult
+    response: res.EchoResponse
+
+    def execute(
+        self,
+        db: Session,
+        request: req.Packet,
+        ch: Channel,
+        client: RowMapping,
+        payload: bytes,
+    ) -> Response:
+        return Response(body=frame(5, payload))
+
+
+class AdmitServerHandler(ServiceHandler):
+    _request: req.AdmitServerRequest
+    _result: api.AdmitServerResult
+    response: res.AdmitServerResponse
+
+    def run(self, db: Session, request: req.Packet) -> Response:
+        ch = load(db, request, "dme")
+        if ch.established:
+            return _close(db, ch)
+        return _admit(db, request, ch, request.data.tag, request.data.payload)
+
+
+class AdmitPlayerHandler(ServiceHandler):
+    _request: req.AdmitPlayerRequest
+    _result: api.AdmitPlayerResult
+    response: res.AdmitPlayerResponse
+
+    def run(self, db: Session, request: req.Packet) -> Response:
+        ch = load(db, request, "dme")
+        if ch.established:
+            return _close(db, ch)
+        return _admit(db, request, ch, request.data.tag, request.data.payload)
+
+
+class ReadyHandler(ServiceHandler):
+    _request: req.ReadyRequest
+    _result: api.ReadyResult
+    response: res.ReadyResponse
+
+    def execute(
+        self,
+        db: Session,
+        request: req.Packet,
+        ch: Channel,
+        client: RowMapping,
+        payload: bytes,
+    ) -> Response:
+        return _ready(db, ch, client, 23, payload)
+
+
+class ReadyRequireHandler(ServiceHandler):
+    _request: req.ReadyRequireRequest
+    _result: api.ReadyRequireResult
+    response: res.ReadyRequireResponse
+
+    def execute(
+        self,
+        db: Session,
+        request: req.Packet,
+        ch: Channel,
+        client: RowMapping,
+        payload: bytes,
+    ) -> Response:
+        return _ready(db, ch, client, 35, payload)
+
+
+class ReadyTcpHandler(ServiceHandler):
+    _request: req.ReadyTcpRequest
+    _result: api.ReadyTcpResult
+    response: res.ReadyTcpResponse
+
+    def execute(
+        self,
+        db: Session,
+        request: req.Packet,
+        ch: Channel,
+        client: RowMapping,
+        payload: bytes,
+    ) -> Response:
+        return _ready(db, ch, client, 33, payload)
+
+
+class SetReceiveFlagHandler(ServiceHandler):
+    _request: req.SetReceiveFlagRequest
+    _result: api.SetReceiveFlagResult
+    response: res.SetReceiveFlagResponse
+
+    def execute(
+        self,
+        db: Session,
+        request: req.Packet,
+        ch: Channel,
+        client: RowMapping,
+        payload: bytes,
+    ) -> Response:
+        return _ready(db, ch, client, 13, payload)
+
+
+class BroadcastHandler(ServiceHandler):
+    _request: req.BroadcastRequest
+    _result: api.BroadcastResult
+    response: res.BroadcastResponse
+
+    def execute(
+        self,
+        db: Session,
+        request: req.Packet,
+        ch: Channel,
+        client: RowMapping,
+        payload: bytes,
+    ) -> Response:
+        return Response(deliveries=_relay(db, client, 2, payload))
+
+
+class UnicastHandler(ServiceHandler):
+    _request: req.UnicastRequest
+    _result: api.UnicastResult
+    response: res.UnicastResponse
+
+    def execute(
+        self,
+        db: Session,
+        request: req.Packet,
+        ch: Channel,
+        client: RowMapping,
+        payload: bytes,
+    ) -> Response:
+        return Response(deliveries=_relay(db, client, 3, payload))
+
+
+class MulticastHandler(ServiceHandler):
+    _request: req.MulticastRequest
+    _result: api.MulticastResult
+    response: res.MulticastResponse
+
+    def execute(
+        self,
+        db: Session,
+        request: req.Packet,
+        ch: Channel,
+        client: RowMapping,
+        payload: bytes,
+    ) -> Response:
+        return Response(deliveries=_relay(db, client, 4, payload))
+
+
+class EndGameHandler(ServiceHandler):
+    _request: req.EndGameRequest
+    _result: api.EndGameResult
+    response: res.EndGameResponse
+
+    def execute(
+        self,
+        db: Session,
+        request: req.Packet,
+        ch: Channel,
+        client: RowMapping,
+        payload: bytes,
+    ) -> Response:
+        return Response(body=_mgcl(db, ch, payload))
+
+
+class StartGameHandler(ServiceHandler):
+    _request: req.StartGameRequest
+    _result: api.StartGameResult
+    response: res.StartGameResponse
+
+    def execute(
+        self,
+        db: Session,
+        request: req.Packet,
+        ch: Channel,
+        client: RowMapping,
+        payload: bytes,
+    ) -> Response:
+        return Response(body=_mgcl(db, ch, payload))
+
+
+class BeginGameSessionHandler(ServiceHandler):
+    _request: req.BeginGameSessionRequest
+    _result: api.BeginGameSessionResult
+    response: res.BeginGameSessionResponse
+
+    def execute(
+        self,
+        db: Session,
+        request: req.Packet,
+        ch: Channel,
+        client: RowMapping,
+        payload: bytes,
+    ) -> Response:
+        return Response(body=_mgcl(db, ch, payload))
+
+
+class AddressProbeHandler(ServiceHandler):
+    _request: req.AddressProbeRequest
+    _result: api.AddressProbeResult
+    response: res.AddressProbeResponse
+
+    def run(self, db: Session, request: req.Packet) -> Response:
+        if ":" in request.client_ip:
             return Response()
-        try:
-            answer = channel.handshake(request)
-            if answer is not None:
-                channel.save(db)
-                return Response(body=answer)
-            kind, data = channel.decode(request.body)
-        except ValueError:
-            return _close(db, channel)
-        if not channel.established:
-            return _admit(db, request, channel, kind, data)
-        if kind in (1, 0x20):
-            return _close(db, channel)
-        params = {"id": channel.connection_id}
-        client = storage.select_dme_clients_handle(db, params).mappings().first()
-        if (
-            not client
-            or authenticate(db, channel.app_id, channel.session_key, channel.access_key)
-            != client["accountid"]
-        ):
-            return _close(db, channel)
-        result = Response()
-        if (
-            kind in (0x17, 0x21, 0x23)
-            and client["world_id"] is not None
-            and not client["ready"]
-        ):
-            storage.update_dme_clients_handle(db, params)
-            result.deliveries = _notify(db, client, True)
-        if kind in (0x17, 0x23) and client["world_id"] is not None:
-            version = os.getenv("UNISPY_DME_SERVER_VERSION", "2.10.0009")
-            result.body = channel.encode(
-                0x1A, pack("<H", _count(db, client["world_id"]))
-            ) + channel.encode(10, bytes(2) + fixed(version, 16))
-        elif kind in (0x0D, 0x21):
-            offset = int(kind == 0x21)
-            flag = data[offset] if len(data) > offset else 0
-            storage.update_dme_clients_4(db, {**params, "flag": flag})
-            if kind == 0x21:
-                result.body = channel.encode(0x26, pack("<BI", 4, 0)) + channel.encode(
-                    0x18, address("DME_UDP", 10079)
-                )
-        elif kind == 5:
-            result.body = channel.encode(5, data)
-        elif kind == 0x0B:
-            result.body = _mgcl(db, channel, data)
-        elif kind in (2, 3, 4):
-            result.deliveries = _relay(db, client, kind, data)
-        return result
+        return Response(
+            body=IPv4Address(request.client_ip).packed + pack(">H", request.client_port)
+        )
+
+
+class BindAddressHandler(ServiceHandler):
+    _request: req.BindAddressRequest
+    _result: api.BindAddressResult
+    response: res.BindAddressResponse
+
+    def run(self, db: Session, request: req.Packet) -> Response:
+        if ":" in request.client_ip:
+            return Response()
+        return Response(
+            body=_bind(
+                db, request, request.data.payload, IPv4Address(request.client_ip).packed
+            )
+        )
+
+
+class EchoDatagramHandler(ServiceHandler):
+    _request: req.EchoDatagramRequest
+    _result: api.EchoDatagramResult
+    response: res.EchoDatagramResponse
+
+    def run(self, db: Session, request: req.Packet) -> Response:
+        return Response(body=frame(5, request.data.payload))
+
+
+class BroadcastDatagramHandler(ServiceHandler):
+    _request: req.BroadcastDatagramRequest
+    _result: api.BroadcastDatagramResult
+    response: res.BroadcastDatagramResponse
+
+    def run(self, db: Session, request: req.Packet) -> Response:
+        source = (
+            storage.select_dme_clients_udp(
+                db, {"ip": request.client_ip, "port": request.client_port}
+            )
+            .mappings()
+            .first()
+        )
+        if not source:
+            return Response()
+        return Response(
+            deliveries=_relay(
+                db, source, request.data.tag, request.data.payload, request.server_port
+            )
+        )
+
+
+class UnicastDatagramHandler(ServiceHandler):
+    _request: req.UnicastDatagramRequest
+    _result: api.UnicastDatagramResult
+    response: res.UnicastDatagramResponse
+
+    def run(self, db: Session, request: req.Packet) -> Response:
+        source = (
+            storage.select_dme_clients_udp(
+                db, {"ip": request.client_ip, "port": request.client_port}
+            )
+            .mappings()
+            .first()
+        )
+        if not source:
+            return Response()
+        return Response(
+            deliveries=_relay(
+                db, source, request.data.tag, request.data.payload, request.server_port
+            )
+        )
+
+
+class MulticastDatagramHandler(ServiceHandler):
+    _request: req.MulticastDatagramRequest
+    _result: api.MulticastDatagramResult
+    response: res.MulticastDatagramResponse
+
+    def run(self, db: Session, request: req.Packet) -> Response:
+        source = (
+            storage.select_dme_clients_udp(
+                db, {"ip": request.client_ip, "port": request.client_port}
+            )
+            .mappings()
+            .first()
+        )
+        if not source:
+            return Response()
+        return Response(
+            deliveries=_relay(
+                db, source, request.data.tag, request.data.payload, request.server_port
+            )
+        )

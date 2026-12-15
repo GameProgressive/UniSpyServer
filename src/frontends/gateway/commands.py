@@ -5,10 +5,28 @@ from core.contracts.ea.commands import Command
 from core.contracts.ea.frames import Frame, decode, encode
 from core.contracts.gateway import Delivery, Request, Response
 from core.contracts.listeners import ENDPOINTS
-from core.contracts.routes import EA_FESL, EA_THEATER, SCE_NP
-from core.contracts.sce import np_commands
+from core.contracts.routes import (
+    EA_FESL,
+    EA_THEATER,
+    SCE_DME,
+    SCE_MAS,
+    SCE_MLS,
+    SCE_MUIS,
+    SCE_NP,
+)
+from core.contracts.sce import (
+    dme_commands,
+    mas_commands,
+    mls_commands,
+    muis_commands,
+    np_commands,
+)
 
 SERVICES = {
+    "mas": (SCE_MAS, mas_commands),
+    "muis": (SCE_MUIS, muis_commands),
+    "mls": (SCE_MLS, mls_commands),
+    "dme": (SCE_DME, dme_commands),
     "np": (SCE_NP, np_commands),
     "fesl": (EA_FESL, fesl_commands),
     "theater": (EA_THEATER, theater_commands),
@@ -42,7 +60,11 @@ def ea_command(packet: Request) -> Command:
     )
 
 
-def dispatch(name: str, packet: Request, send) -> Response:
+def dispatch(name: str, packet: Request, send, *, channels=None) -> Response:
+    if ENDPOINTS[name].module in {"mas", "mls", "muis", "dme"}:
+        from .medius import exchange
+
+        return exchange(name, packet, send, channels)
     if name in {"NP", "NPUDP"}:
         return _np(name, packet, send)
     from core.contracts.ea.commands import Reply

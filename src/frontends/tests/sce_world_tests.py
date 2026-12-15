@@ -10,11 +10,9 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
-from backends.protocols.sce.dme.handlers import DMEHandler
-from backends.protocols.sce.dme.requests import DMERequest
-from backends.protocols.sce.medius import key_pair, token_hash
-from backends.protocols.sce.mls.handlers import MLSHandler
-from backends.protocols.sce.mls.requests import MLSRequest
+from backends.protocols.sce.medius import token_hash
+from backends.routers.sce.dme import COMMANDS as DME_COMMANDS
+from backends.routers.sce.mls import COMMANDS as MLS_COMMANDS
 from core.contracts.gateway import Request
 from core.contracts.sce.medius import (
     fixed,
@@ -25,10 +23,11 @@ from core.contracts.sce.medius import (
     seal,
     unseal,
 )
-from frontends.tests.protocol_helpers import in_session
+from frontends.gateway.medius import key_pair
+from frontends.tests.protocol_helpers import commands_in_session
 
-run_mls = in_session(MLSHandler, MLSRequest)
-run_dme = in_session(DMEHandler, DMERequest)
+run_mls = commands_in_session("MLS", MLS_COMMANDS)
+run_dme = commands_in_session("DME", DME_COMMANDS)
 
 
 def packets(raw: bytes):

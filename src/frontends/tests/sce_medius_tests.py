@@ -6,7 +6,6 @@ from struct import pack
 from tempfile import NamedTemporaryFile
 from unittest.mock import patch
 
-from backends.protocols.sce.medius import Channel, key_pair
 from core.contracts.gateway import Request
 from core.contracts.sce.medius import (
     connect,
@@ -17,6 +16,7 @@ from core.contracts.sce.medius import (
     seal,
     unseal,
 )
+from frontends.gateway.medius import Channel, key_pair
 
 
 class WireTests(unittest.TestCase):

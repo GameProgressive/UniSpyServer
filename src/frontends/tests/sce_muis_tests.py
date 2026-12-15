@@ -13,13 +13,12 @@ from sqlalchemy.orm import Session
 from backends.library.database.engine import get_engine
 from backends.protocols.sce import muis
 from backends.protocols.sce.medius import Channel
-from backends.protocols.sce.muis.handlers import MUISHandler
-from backends.protocols.sce.muis.requests import MUISRequest
+from backends.routers.sce.muis import COMMANDS as MUIS_COMMANDS
 from core.contracts.gateway import Request
 from core.contracts.sce.medius import fixed
-from frontends.tests.protocol_helpers import in_session
+from frontends.tests.protocol_helpers import commands_in_session
 
-run_muis = in_session(MUISHandler, MUISRequest)
+run_muis = commands_in_session("MUIS", MUIS_COMMANDS)
 
 
 @unittest.skipUnless(

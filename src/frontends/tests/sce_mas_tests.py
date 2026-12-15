@@ -11,10 +11,8 @@ from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
 from backends.protocols.sce import medius
-from backends.protocols.sce.mas.handlers import MASHandler
-from backends.protocols.sce.mas.requests import MASRequest
-from backends.protocols.sce.mls.handlers import MLSHandler
-from backends.protocols.sce.mls.requests import MLSRequest
+from backends.routers.sce.mas import COMMANDS as MAS_COMMANDS
+from backends.routers.sce.mls import COMMANDS as MLS_COMMANDS
 from core.contracts.gateway import Request
 from core.contracts.sce.medius import (
     cstr,
@@ -25,10 +23,11 @@ from core.contracts.sce.medius import (
     seal,
     unseal,
 )
-from frontends.tests.protocol_helpers import in_session
+from frontends.gateway.medius import key_pair
+from frontends.tests.protocol_helpers import commands_in_session
 
-run_mas = in_session(MASHandler, MASRequest)
-run_mls = in_session(MLSHandler, MLSRequest)
+run_mas = commands_in_session("MAS", MAS_COMMANDS)
+run_mls = commands_in_session("MLS", MLS_COMMANDS)
 
 
 @unittest.skipUnless(
@@ -41,8 +40,8 @@ class LoginTests(unittest.TestCase):
         self.cid = uuid4().hex
         self.name = self.cid[:12].encode()
         self.mid = b"request-id".ljust(21, b"\0")
-        server, d = medius.key_pair()
-        client, secret = medius.key_pair()
+        server, d = key_pair()
+        client, secret = key_pair()
         self.assertEqual(
             self.send(frame(0x24, pack("<2xH", 108))),
             frame(0x25, pack("<HH4x", 108, 1)),

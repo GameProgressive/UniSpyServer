@@ -1,10 +1,7 @@
 from fastapi import APIRouter
 
-from backends.library.abstractions.contracts import RESPONSES_DEF
-from backends.library.abstractions.rpc import protected_route
-from backends.protocols.sce.muis.handlers import MUISHandler
-from backends.protocols.sce.muis.requests import MUISRequest
-from backends.protocols.sce.muis.responses import MUISResponse
+from backends.library.abstractions.rpc import protected_route, register_commands
+from backends.protocols.sce.muis import handlers
 from backends.urls import SCE_MUIS
 from core.contracts.listeners import ENDPOINTS, rpc_token
 
@@ -16,8 +13,22 @@ router = APIRouter(
 )
 
 
-@router.post(f"{SCE_MUIS}/FrameHandler", responses=RESPONSES_DEF)
-def process(request: MUISRequest) -> MUISResponse:
-    handler = MUISHandler(request)
-    handler.handle()
-    return handler.response
+COMMANDS = (
+    handlers.ConnectHandler,
+    handlers.DisconnectHandler,
+    handlers.KeepAliveHandler,
+    handlers.AuthorizeHandler,
+    handlers.EchoHandler,
+    handlers.GetUniverseInformationHandler,
+    handlers.GetStatsHandler,
+    handlers.UpdateStatsHandler,
+    handlers.GetAccountHandler,
+    handlers.FindAccountHandler,
+    handlers.GetLeaderboardHandler,
+    handlers.GetClanHandler,
+    handlers.GetClanMembersHandler,
+    handlers.AnnouncementsHandler,
+    handlers.UniverseStatusHandler,
+    handlers.UnknownResourceHandler,
+)
+register_commands(router, SCE_MUIS, COMMANDS)

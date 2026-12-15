@@ -67,6 +67,11 @@ def commands_in_session(listener, handlers):
         packet = SimpleNamespace(**request.model_dump(), listener=listener)
         _metadata(packet, request)
         name = vars(packet).pop("listener")
-        return dispatch(name, Request.model_validate(vars(packet)), send)
+        return dispatch(
+            name,
+            Request.model_validate(vars(packet)),
+            send,
+            channels=db.info.setdefault("medius", {}),
+        )
 
     return run

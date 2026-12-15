@@ -1,10 +1,7 @@
 from fastapi import APIRouter
 
-from backends.library.abstractions.contracts import RESPONSES_DEF
-from backends.library.abstractions.rpc import protected_route
-from backends.protocols.sce.dme.handlers import DMEHandler
-from backends.protocols.sce.dme.requests import DMERequest
-from backends.protocols.sce.dme.responses import DMEResponse
+from backends.library.abstractions.rpc import protected_route, register_commands
+from backends.protocols.sce.dme import handlers
 from backends.urls import SCE_DME
 from core.contracts.listeners import ENDPOINTS, rpc_token
 
@@ -16,8 +13,28 @@ router = APIRouter(
 )
 
 
-@router.post(f"{SCE_DME}/FrameHandler", responses=RESPONSES_DEF)
-def process(request: DMERequest) -> DMEResponse:
-    handler = DMEHandler(request)
-    handler.handle()
-    return handler.response
+COMMANDS = (
+    handlers.ConnectHandler,
+    handlers.DisconnectHandler,
+    handlers.KeepAliveHandler,
+    handlers.EchoHandler,
+    handlers.AdmitServerHandler,
+    handlers.AdmitPlayerHandler,
+    handlers.ReadyHandler,
+    handlers.ReadyRequireHandler,
+    handlers.ReadyTcpHandler,
+    handlers.SetReceiveFlagHandler,
+    handlers.BroadcastHandler,
+    handlers.UnicastHandler,
+    handlers.MulticastHandler,
+    handlers.EndGameHandler,
+    handlers.StartGameHandler,
+    handlers.BeginGameSessionHandler,
+    handlers.AddressProbeHandler,
+    handlers.BindAddressHandler,
+    handlers.EchoDatagramHandler,
+    handlers.BroadcastDatagramHandler,
+    handlers.UnicastDatagramHandler,
+    handlers.MulticastDatagramHandler,
+)
+register_commands(router, SCE_DME, COMMANDS)
