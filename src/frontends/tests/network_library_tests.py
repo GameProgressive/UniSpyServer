@@ -264,14 +264,14 @@ class TransportTests(unittest.TestCase):
 
         def echo(ws):
             ws.send("ready")
-            ws.send(ws.recv(timeout=4))
+            ws.send("event")
             for _ in ws:
                 break
 
         def handle(message):
             if message == "ready":
                 connected.set()
-            if message == "echo":
+            if message == "event":
                 received.set()
 
         with serve(echo, "127.0.0.1", 0) as server:
@@ -285,7 +285,8 @@ class TransportTests(unittest.TestCase):
                 listener.subscribe()
                 try:
                     self.assertTrue(connected.wait(3))
-                    listener.publish_message("echo")
+                    with self.assertRaises(RuntimeError):
+                        listener.publish_message("business request")
                     self.assertTrue(received.wait(3))
                 finally:
                     listener.unsubscribe()

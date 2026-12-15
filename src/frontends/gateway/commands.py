@@ -82,7 +82,29 @@ def dispatch(name: str, packet: Request, send, *, channels=None) -> Response:
         and len(command.frame.tid.encode()) > 128
     ):
         return Response(close=packet.method != "UDP")
+    from . import fesl
+
+    credentials = None
+    if (
+        api is fesl_commands
+        and command.frame
+        and api.identify(packet.method, packet.path, command) == "Login"
+    ):
+        raw = command.frame
+        pair = fesl.read(raw)
+        fields = {"TXN": raw.get("TXN")}
+        if any(k.lower() == "tid" for k in raw.fields):
+            fields["TID"] = raw.tid
+        if pair:
+            fields.update(name=pair[0], password=pair[1])
+            if raw.get("returnEncryptedInfo").strip().lower() not in ("", "0", "false"):
+                credentials = pair
+        command.frame = raw.model_copy(update={"fields": fields})
     result = Reply.model_validate(invoke(name, packet, command, send))
+    if credentials and result.frames and result.frames[0].get("lkey"):
+        encrypted = fesl.encrypt(*credentials)
+        if encrypted:
+            result.frames[0].fields["encryptedLoginInfo"] = encrypted
     return Response(
         body=b"".join(map(_encode, result.frames)),
         close=result.close,

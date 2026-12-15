@@ -1,20 +1,14 @@
 import asyncio
 import logging
-from fastapi import WebSocket, WebSocketDisconnect
+
+from fastapi import WebSocket
+
 from core.contracts.websocket import WebsocketMessage
 
 
 class WebsocketManager:
-    """
-    ! Websocket is only for send message to client not receive any message from client
-    client1 -> frontend1 -> backend1 (rest api)
-    client2 <- |         <-
-    client3 <- |          
-                            -> (websocket) -> redis
-    client2 -> frontend2 <- backend2    <-   |
-    client3 -> frontend3 <- backend3    <-   |
-    client4 -> frontend4 <- backend4    <-   |
-    """
+    """Backend-to-frontend events only. HTTP carries application requests."""
+
     client_pool: dict[str, WebSocket]
     logger: logging.Logger
     loop: asyncio.AbstractEventLoop
@@ -38,10 +32,11 @@ class WebsocketManager:
         return ws
 
     def _broadcast(self, message: WebsocketMessage, wss: list[WebSocket]):
-        self.logger.info(f"[cast] [send] {message}")
+        self.logger.debug("Dispatching event to %d subscribers", len(wss))
         for ws in wss:
             asyncio.run_coroutine_threadsafe(
-                ws.send_json(message.model_dump(mode="json")), self.loop)
+                ws.send_json(message.model_dump(mode="json")), self.loop
+            )
 
     def broadcast(self, message: WebsocketMessage, server_ids: list[str] | None = None):
         """
@@ -63,14 +58,11 @@ class WebsocketManager:
         process websocket connection here
         """
         await ws.accept()
-        if isinstance(ws, WebSocket) and ws.client is not None:
-            self.connect(ws, key)
+        self.connect(ws, key)
         try:
-            while True:
-                _ = await ws.receive_json()
-        except WebSocketDisconnect:
-            if ws.client is not None:
-                # remove chat info by websocket
-                self.disconnect(ws, key)
-                print(
-                    f"websocket client: [{ws.client.host}:{ws.client.port} is disconnected")
+            # Ping and pong are handled by the transport. Any application data
+            # violates the one-way subscription contract.
+            if (await ws.receive())["type"] == "websocket.receive":
+                await ws.close(code=1008)
+        finally:
+            self.disconnect(ws, key)

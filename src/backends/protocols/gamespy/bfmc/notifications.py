@@ -90,5 +90,7 @@ async def listen(ws: WebSocket) -> None:
 
             tasks.start_soon(forward)
             # Subscribers only receive. End the task on disconnect or unsolicited data.
-            await ws.receive()
+            incoming = await ws.receive()
+            if incoming["type"] == "websocket.receive":
+                await ws.close(code=1008)
             tasks.cancel_scope.cancel()

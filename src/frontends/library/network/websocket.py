@@ -11,13 +11,12 @@ from core.contracts.websocket import WebsocketMessage as WebsocketMessage
 class WebSocketListener(BrockerBase):
     additional_headers: dict[str, str] | None = None
     _subscriber: Connection | None = None
-    _publisher: Connection | None = None
 
     def subscribe(self):
         if self.is_started:
             return
         self._stop = threading.Event()
-        self._publisher = self._subscriber = None
+        self._subscriber = None
         self._thread = threading.Thread(target=self._listen)
         self._thread.start()
         self.is_started = True
@@ -40,7 +39,7 @@ class WebSocketListener(BrockerBase):
                     close_timeout=2,
                     additional_headers=self.additional_headers,
                 ) as ws:
-                    self._publisher = self._subscriber = ws
+                    self._subscriber = ws
                     delay = 1
                     while not self._stop.is_set():
                         try:
@@ -58,7 +57,7 @@ class WebSocketListener(BrockerBase):
                 if not self._stop.is_set():
                     self._logger.warn(f"Websocket disconnected: {type(exc).__name__}")
             finally:
-                self._publisher = self._subscriber = None
+                self._subscriber = None
             self._stop.wait(delay)
             delay = min(delay * 2, 15)
 
@@ -74,8 +73,6 @@ class WebSocketListener(BrockerBase):
         self.is_started = False
 
     def publish_message(self, message: str):
-        super().publish_message(message)
-        publisher = self._publisher
-        if publisher is None:
-            raise ValueError("websocket connection is not established")
-        publisher.send(message)
+        raise RuntimeError(
+            "Event subscriptions are receive-only. Use HTTP for requests."
+        )

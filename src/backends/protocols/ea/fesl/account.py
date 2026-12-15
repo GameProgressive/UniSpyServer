@@ -23,10 +23,9 @@ _FAILED: Fields = {
 
 
 def login(db: Session, connection_id: str, frame: Frame) -> Fields:
-    pair = credentials.read(frame)
-    if not pair:
+    login, password = frame.get("name"), frame.get("password")
+    if not login or not password:
         return _FAILED
-    login, password = pair
     accounts = storage.select_fesl_personas(db, {"login": login}).mappings().all()
     if len(accounts) != 1 or not credentials.verify(
         password, accounts[0]["password_verifier"]
@@ -48,10 +47,6 @@ def login(db: Session, connection_id: str, frame: Frame) -> Fields:
         "profileId": account["account_profile_id"],
         "nuid": account["email"],
     }
-    if frame.get("returnEncryptedInfo").strip().lower() not in ("", "0", "false"):
-        encrypted = credentials.encrypt(login, password)
-        if encrypted:
-            fields["encryptedLoginInfo"] = encrypted
     features = storage.select_fesl_game_features(db, {"uid": uid}).mappings().all()
     fields["entitledGameFeatureWrappers.[]"] = len(features)
     for i, feature in enumerate(features):
