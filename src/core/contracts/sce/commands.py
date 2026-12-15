@@ -40,6 +40,9 @@ class Application(Message):
 
 class Command(Message):
     application: Application = Field(default_factory=Application)
+    parameters: dict[str, str] | None = {}
+    stats: dict | None = None
+    oversized: bool = False
     operation: str
     tag: int = Field(default=-1, ge=-1, le=127)
     payload: bytes = Field(default=b"", repr=False, max_length=65536)

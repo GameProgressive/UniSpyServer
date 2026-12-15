@@ -1,6 +1,7 @@
+from core.contracts.dwc.pokemon import Query
+
 """World Exchange state machine. Each call runs inside the DWC request transaction."""
 
-import struct
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -21,11 +22,11 @@ _RESERVATION_SECONDS = 30
 
 
 def _search(
-    db: Session, generation: int, pid: int, body: bytes, now: int
+    db: Session, generation: int, pid: int, data: Query, now: int
 ) -> bytes | Response:
-    if len(body) not in (7, 8):
+    if data.search is None:
         return plain("invalid worldexchange search body", 400)
-    species, gender, minimum, maximum, count = struct.unpack_from("<HBBBxB", body)
+    species, gender, minimum, maximum, count = data.search
     if not species:
         return plain("invalid gts search species", 400)
     prefix = _OK if generation == 5 else b""
@@ -58,7 +59,7 @@ def _search(
             "gender": gender,
             "minimum": minimum,
             "maximum": maximum or 255,
-            "country": body[7] if len(body) == 8 else 0,
+            "country": data.country,
             "offset": 0x11E if generation == 4 else 0x120,
             "limit": min(count, 7),
         },
@@ -104,15 +105,20 @@ def _save_pending(
 
 
 def _offer(
-    db: Session, generation: int, pid: int, body: bytes, now: int, exchange: bool
+    db: Session, generation: int, pid: int, data: Query, now: int, exchange: bool
 ) -> bytes | Response:
     size = 292 if generation == 4 else 296
     expected = (296 if exchange else 292) if generation == 4 else 432
-    if len(body) != expected:
+    if (
+        data.size != expected
+        or data.criteria is None
+        or data.payload is None
+        or len(data.payload) != size
+    ):
         action = "exchange" if exchange else "post"
         return plain(f"invalid worldexchange {action} body", 400)
-    record = body[:size]
-    offered = Criteria.from_record(record)
+    record = data.payload
+    offered = Criteria(*data.criteria)
     if not exchange:
         if db.scalar(
             text("""
@@ -128,7 +134,7 @@ def _offer(
         )
         return _OK
 
-    target_pid = int.from_bytes(body[size : size + 4], "little")
+    target_pid = data.target
     if target_pid == pid:
         return _UNAVAILABLE
     # Recheck the listing after waiting for other buyers. Rows created after
@@ -167,9 +173,9 @@ def _offer(
 
 
 def _finish(
-    db: Session, generation: int, pid: int, body: bytes, now: int, exchange: bool
+    db: Session, generation: int, pid: int, data: Query, now: int, exchange: bool
 ) -> bytes | Response:
-    if len(body) != 8:
+    if data.size != 8:
         op = "exchange_finish" if exchange else "post_finish"
         return plain(f"invalid worldexchange {op} body", 400)
     # Keep pending rows on a conflict so the client may retry before expiry.
@@ -314,7 +320,7 @@ def handle(
     generation: int,
     pid: int,
     action: str,
-    body: bytes,
+    data: Query,
     now: int,
     fled_after: int | None,
 ) -> bytes | Response:
@@ -324,9 +330,9 @@ def handle(
         {"lock": (0x4754 << 40) | (generation << 32) | pid},
     )
     if action == "search":
-        return _search(db, generation, pid, body, now)
+        return _search(db, generation, pid, data, now)
     if action in ("post", "exchange"):
-        return _offer(db, generation, pid, body, now, action == "exchange")
+        return _offer(db, generation, pid, data, now, action == "exchange")
     if action in ("post_finish", "exchange_finish"):
-        return _finish(db, generation, pid, body, now, action == "exchange_finish")
+        return _finish(db, generation, pid, data, now, action == "exchange_finish")
     return _listing(db, generation, pid, action, now, fled_after)

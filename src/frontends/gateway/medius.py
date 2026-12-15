@@ -314,7 +314,24 @@ def exchange(name: str, packet: Request, send, channels=None) -> Response:
     if packet.method == "UDP":
         return _udp(name, packet, send)
     if name == "MUISApi":
-        return finish(call(packet, Command(operation="", payload=packet.body)))
+        import json
+        from urllib.parse import parse_qsl
+
+        command = Command(operation="", oversized=len(packet.body) > 65536)
+        try:
+            command.parameters = dict(parse_qsl(packet.query, max_num_fields=24))
+        except ValueError:
+            command.parameters = None
+        if packet.method == "POST" and not command.oversized:
+            try:
+                value = json.loads(packet.body, parse_constant=lambda _: None)
+                if isinstance(value, dict):
+                    command.stats = value
+            except (ValueError, RecursionError):
+                pass
+        return finish(
+            call(packet.model_copy(update={"query": "", "body": b""}), command)
+        )
     if packet.method == "CLOSE":
         return close()
     ch = channels.get(key)

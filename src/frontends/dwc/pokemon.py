@@ -77,9 +77,36 @@ def parse(request: Request) -> Query | Response:
         return Query(pid=pid, error="data length")
     proof = params["hash"][0]
     try:
-        return Query(
-            pid=pid, proof=proof, payload=decode_payload(pid, params["data"][0])
-        )
+        body = decode_payload(pid, params["data"][0])
+        data = Query(pid=pid, proof=proof, payload=b"", size=len(body))
+        path = request.path
+        gen4 = path.startswith("/pokemondpds/")
+        if path.endswith("/search.asp") and len(body) in (7, 8):
+            data.search = struct.unpack_from("<HBBBxB", body)
+            if len(body) == 8:
+                data.country = body[7]
+        elif path.endswith(("/exchange.asp", "/post.asp")) and len(body) >= (
+            292 if gen4 else 296
+        ):
+            size = 292 if gen4 else 296
+            data.payload = body[:size]
+            data.criteria = struct.unpack_from("<HBBHBBB", body, 0xEC)
+            data.target = int.from_bytes(body[size : size + 4], "little")
+        elif path.endswith("/checkProfile.asp") and len(body) == 168:
+            data.payload = body[4:]
+            data.echo = body[16:]
+        elif path.endswith("/submitQuestionnaire.asp") and len(body) == 44:
+            data.questionnaire = struct.unpack("<i16siiiIiHH", body)
+        elif path.endswith("/download.asp") and len(body) == 2:
+            data.rank, data.room = body
+        elif path.endswith("/upload.asp") and len(body) == (239 if gen4 else 388):
+            size = 228 if gen4 else 240
+            data.rank, data.room, data.wins = body[size : size + 3]
+            data.payload = body[:size]
+        elif path.endswith("/setProfile.asp"):
+            data.payload = body
+            data.special_profile = gen4 and body[98:] == bytes([255, 255])
+        return data
     except ValueError as exc:
         return Query(pid=pid, proof=proof, error=str(exc))
 

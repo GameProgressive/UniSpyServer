@@ -59,7 +59,12 @@ def matches(path: str) -> bool:
 
 
 def _profile(
-    db: Session, generation: int, pid: int, body: bytes | None, now: int
+    db: Session,
+    generation: int,
+    pid: int,
+    body: bytes | None,
+    now: int,
+    special_profile: bool,
 ) -> bytes | Response:
     if body is None:
         mode = _INFO_MODE.get(
@@ -76,7 +81,7 @@ def _profile(
     )
     if body is None:
         return b"\x01\x00"
-    if generation == 4 and body[98:] == b"\xff\xff":
+    if special_profile:
         return b"\x00\x00\x00\x00\x02\x00\x00\x00"
     return bytes(8)
 
@@ -123,10 +128,15 @@ class PokemonGTSHandler(HandlerBase[PokemonGTSRequest]):
         now = int(time.time())
         if action in {"setProfile", "info"}:
             result = _profile(
-                db, generation, pid, body if action == "setProfile" else None, now
+                db,
+                generation,
+                pid,
+                body if action == "setProfile" else None,
+                now,
+                request.data.special_profile,
             )
         elif family == "battletower":
-            result = battle.handle(db, generation, pid, action, body)
+            result = battle.handle(db, generation, pid, action, request.data)
         else:
             mode = os.getenv("UNISPY_PKMN_GTS_RESULT_MODE", "normal").strip().lower()
             if action == "result" and mode in _ERRORS:
@@ -135,7 +145,7 @@ class PokemonGTSHandler(HandlerBase[PokemonGTSRequest]):
                 return plain("invalid result mode", 503)
             else:
                 result = world.handle(
-                    db, generation, pid, action, body, now, fled_after
+                    db, generation, pid, action, request.data, now, fled_after
                 )
         if isinstance(result, Response):
             return result

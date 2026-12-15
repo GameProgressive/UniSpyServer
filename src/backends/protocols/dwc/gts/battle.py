@@ -1,3 +1,5 @@
+from core.contracts.dwc.pokemon import Query
+
 """Battle Tower / Subway uploads, room positions and leader snapshots."""
 
 from sqlalchemy import text
@@ -101,20 +103,20 @@ def _upload(
 
 
 def handle(
-    db: Session, generation: int, pid: int, action: str, body: bytes
+    db: Session, generation: int, pid: int, action: str, data: Query
 ) -> bytes | Response:
     if action == "roomnum":
         return b"\x32\x00"
     size, upload_len = (228, 239) if generation == 4 else (240, 388)
     if action == "download":
-        if len(body) != 2 or body[0] > 9 or body[1] > 49:
+        if data.size != 2 or data.rank > 9 or data.room > 49:
             return plain("invalid battle tower/subway download body", 400)
-        return _download(db, generation, pid, body[0], body[1], size)
-    if len(body) != upload_len:
+        return _download(db, generation, pid, data.rank, data.room, size)
+    if data.size != upload_len:
         return plain("invalid battle tower/subway upload body", 400)
-    rank, room, wins = body[size : size + 3]
+    rank, room, wins = data.rank, data.room, data.wins
     if rank > 9 or room > 49 or wins > 7:
         return plain("invalid battle tower/subway upload body", 400)
-    if wins and not _upload(db, generation, pid, rank, room, wins, body[:size]):
+    if wins and not _upload(db, generation, pid, rank, room, wins, data.payload or b""):
         return plain("battle facility room full", 503)
     return b"\x01\x00"

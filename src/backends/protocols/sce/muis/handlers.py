@@ -3,7 +3,7 @@
 import hmac
 import json
 import os
-from urllib.parse import parse_qsl, unquote
+from urllib.parse import unquote
 
 from sqlalchemy.engine import Row
 from sqlalchemy.orm import Session
@@ -12,7 +12,6 @@ from backends.library.abstractions.contracts import DataResponse
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.sce.medius import Channel, load
 from backends.protocols.sce.muis.catalog import announcements, handle_app, world_status
-from core.contracts.gateway import Request
 from core.contracts.sce import muis_commands as api
 from core.contracts.sce.commands import Reply as Response
 from core.contracts.sce.commands import record
@@ -42,12 +41,12 @@ def _uint(value: str, limit: int = 2**31 - 1) -> int:
 
 
 def _stats(
-    db: Session, request: Request, account: int, query: dict[str, str]
+    db: Session, request: req.Packet, account: int, query: dict[str, str]
 ) -> Response:
     if request.method == "POST":
-        if len(request.body) > 64 * 1024:
+        if request.data.oversized:
             return Response(status=413)
-        data = json.loads(request.body)
+        data = request.data.stats
         if not isinstance(data, dict):
             return Response(status=400)
         app = data.get("app_id")
@@ -151,7 +150,9 @@ class HttpHandler(ServiceHandler):
         if request.method == "POST" and request.data.operation != "UpdateStats":
             return Response(status=405)
         try:
-            query = dict(parse_qsl(request.query, max_num_fields=24))
+            query = request.data.parameters
+            if query is None:
+                raise ValueError
             return self.http(db, request, request.path.split("/"), query)
         except (ValueError, KeyError, RecursionError):
             return Response(status=400)
@@ -259,7 +260,7 @@ class UpdateStatsHandler(HttpHandler):
     ) -> Response:
         return _stats(
             db,
-            request.model_copy(update={"body": request.data.payload}),
+            request,
             _uint(path[2]),
             query,
         )

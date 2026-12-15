@@ -8,6 +8,17 @@ def sign_token(key: str, token: str) -> str:
 
 
 class Query(Message):
+    size: int = 0
+    search: tuple[int, int, int, int, int] | None = None
+    criteria: tuple[int, int, int, int, int, int, int] | None = None
+    country: int = 0
+    target: int = 0
+    rank: int = 0
+    room: int = 0
+    wins: int = 0
+    questionnaire: tuple[int, bytes, int, int, int, int, int, int, int] | None = None
+    echo: bytes = b""
+    special_profile: bool = False
     pid: int = 0
     proof: str | None = None
     payload: bytes | None = None
