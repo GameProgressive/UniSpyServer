@@ -89,4 +89,9 @@ def prepare(name: str, request):
 def exchange(name, request, call):
     if name == "AccountWeb" and len(request.body) > 16384:
         return Response(status=413)
-    return call(*prepare(name, request))
+    reply = call(*prepare(name, request))
+    if name == "Crysis2":
+        from frontends.gateway.crysis import render
+
+        return render(reply)
+    return reply

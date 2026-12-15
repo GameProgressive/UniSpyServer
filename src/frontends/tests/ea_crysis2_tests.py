@@ -12,10 +12,12 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
-from backends.protocols.ea.crysis2 import codec, telemetry, webdata
+from backends.protocols.ea.crysis2 import telemetry, webdata
 from backends.protocols.ea.crysis2.handlers import Crysis2Handler
 from backends.protocols.ea.crysis2.requests import Crysis2Request
 from core.contracts.gateway import Request
+from frontends.gateway import crysis
+from frontends.gateway import crysis_codec as codec
 from frontends.tests.protocol_helpers import in_session
 
 handle = in_session(Crysis2Handler, Crysis2Request)
@@ -160,7 +162,7 @@ class CrysisDatabaseTests(unittest.TestCase):
             result = self.get(target)
             self.assertEqual(result.headers["Cache-Control"], "no-cache")
             self.assertEqual(
-                codec.unprotect(result.body, *webdata._material(target), 1 << 20),
+                codec.unprotect(result.body, *crysis._material(target), 1 << 20),
                 payload,
             )
         self.assertEqual(
@@ -171,7 +173,7 @@ class CrysisDatabaseTests(unittest.TestCase):
 
     def test_generated_and_packed_override(self):
         os.environ["UNISPY_CRYSIS2_DATAPATCH_CVARS"] = "x=2"
-        material = webdata._material("datapatch.szxml")
+        material = crysis._material("datapatch.szxml")
         self.assertEqual(
             self.get("datapatch.szxml").body,
             codec.protect(webdata._datapatch("x=2"), *material, level=0),
