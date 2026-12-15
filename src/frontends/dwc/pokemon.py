@@ -49,13 +49,15 @@ def parse(request: Request) -> Query | Response:
         params = parse_qs(request.query, keep_blank_values=True, max_num_fields=16)
     except ValueError:
         return Response(
-            body=b"invalid query", status=400, headers={"Content-Type": "text/plain"}
+            body=b"invalid query",
+            status=400,
+            headers={"Content-Type": "text/plain; charset=utf-8"},
         )
     if any(len(params.get(k, ())) > 1 for k in ("pid", "data", "hash")):
         return Response(
             body=b"duplicate parameter",
             status=400,
-            headers={"Content-Type": "text/plain"},
+            headers={"Content-Type": "text/plain; charset=utf-8"},
         )
     if "pid" not in params:
         return Query(error="pid")
@@ -67,7 +69,9 @@ def parse(request: Request) -> Query | Response:
         or int(value) > 0xFFFFFFFF
     ):
         return Response(
-            body=b"invalid pid", status=400, headers={"Content-Type": "text/plain"}
+            body=b"invalid pid",
+            status=400,
+            headers={"Content-Type": "text/plain; charset=utf-8"},
         )
     pid = int(value)
 

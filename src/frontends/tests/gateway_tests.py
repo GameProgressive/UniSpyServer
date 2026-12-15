@@ -254,3 +254,56 @@ class OperationRoutes(unittest.TestCase):
                     headers={"Authorization": "Bearer " + TOKEN},
                 )
                 self.assertEqual(reply.status_code, 400)
+
+
+class BoundaryTests(unittest.TestCase):
+    def test_event_channels_reject_client_data(self):
+        import asyncio
+        from unittest.mock import AsyncMock, Mock
+
+        from backends.library.networks.websocket_manager import WebsocketManager
+        from frontends.library.network.websocket import WebSocketListener
+
+        async def check():
+            manager = WebsocketManager()
+            for event in ({"text": "request"}, {"bytes": b"request"}):
+                socket = Mock(
+                    accept=AsyncMock(),
+                    receive=AsyncMock(
+                        return_value={"type": "websocket.receive", **event}
+                    ),
+                    close=AsyncMock(),
+                )
+                await manager.accept_websocket(socket, "test")
+                socket.close.assert_awaited_once_with(code=1008)
+                self.assertIsNone(manager.get_websocket("test"))
+
+        asyncio.run(check())
+        with self.assertRaises(RuntimeError):
+            WebSocketListener.__new__(WebSocketListener).publish_message("request")
+
+    def test_dwc_decodes_terminal_without_forwarding_frame(self):
+        import struct
+
+        from core.contracts.dwc.http import Request as ConsoleRequest
+        from core.contracts.dwc.http import Response as ConsoleResponse
+        from core.contracts.dwc.services import ServiceName
+        from frontends.dwc.terminal import crypt_gen4
+        from frontends.dwc.transport import dispatch
+
+        frame = struct.pack("<IBB2xI", 320, 0xF0, 77, 1234) + bytes(308)
+
+        def post(path, envelope):
+            self.assertNotIn("body", envelope)
+            self.assertEqual(envelope["data"]["pid"], 1234)
+            self.assertEqual(envelope["data"]["op"], 0xF0)
+            return ConsoleResponse(body=b"OK")
+
+        response = dispatch(
+            ServiceName.GEN4,
+            ConsoleRequest(method="TCP", path="/gen4", body=crypt_gen4(frame)),
+            post,
+        )
+        self.assertEqual(
+            crypt_gen4(response.body), struct.pack("<IBB", 8, 0xF0, 77) + b"OK"
+        )

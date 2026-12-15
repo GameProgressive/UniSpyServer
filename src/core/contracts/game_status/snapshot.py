@@ -1,7 +1,7 @@
 """GameStats fields used at ingress and for rebuilding historical rows."""
 
 
-def fields_for(raw: str) -> dict[str, str]:
+def fields_for(raw: object) -> dict[str, str]:
     if not isinstance(raw, str) or len(raw) > 1024 * 1024 or "\x00" in raw:
         raise ValueError("invalid snapshot")
     parts = raw.removeprefix("\x01").split("\x01")

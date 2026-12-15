@@ -13,7 +13,6 @@ SERVICES = {
     "Direct2Game",
     "Brigades",
 }
-RACE_PATH = "/RaceService/NintendoRacingService.asmx"
 
 
 def operation(name: str, body: bytes) -> list[tuple[int, str, str | None]]:

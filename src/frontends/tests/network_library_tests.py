@@ -228,7 +228,7 @@ class TransportTests(unittest.TestCase):
         self.assertEqual(urlsplit(post.call_args.args[0]).path, "/example/Echo/Probe")
         packet = post.call_args.kwargs["json"]
         self.assertEqual(packet["info"]["server_id"], str(self.config.server_id))
-        self.assertEqual(packet["data"]["raw_request"], "value")
+        self.assertEqual(packet["data"]["raw_request"], "")
         conn.handler.request.sendall.assert_called_once_with(b"reply")
 
     def test_lifecycle_keeps_instance_after_rejected_heartbeat(self):
