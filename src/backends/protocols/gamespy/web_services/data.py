@@ -118,7 +118,7 @@ def get_info_by_authtoken(
 
 
 def get_info_by_uniquenick(
-    uniquenick: str, namespace_id: int, session: Session
+    uniquenick: str, namespace_id: int, session: Session, password: str, partner_id: int
 ) -> tuple[int, int, str, str, str | None] | None:
     """
     return [user_id,profile_id,profile_nick,unique_nick,cdkey_hash]
@@ -130,6 +130,8 @@ def get_info_by_uniquenick(
         .join(SubProfiles, SubProfiles.profileid == Profiles.id)
         .where(
             SubProfiles.uniquenick == uniquenick,
+            SubProfiles.partnerid == partner_id,
+            Users.password == password,
             SubProfiles.namespaceid == namespace_id,
         )
         .first()
