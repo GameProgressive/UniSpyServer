@@ -10,8 +10,9 @@ from sqlalchemy.orm import Session
 
 from backends.library.database.atlas import AtlasStatistic as Stat
 from backends.library.database.gamespy import AtlasConnection, AtlasSession, Games
-from backends.protocols.gamespy.web_services.atlas_report import (
+from core.contracts.web_services.altas.report import (
     Report,
+    report_model,
     validate_snapshot,
 )
 
@@ -154,18 +155,38 @@ def save_report(
     match: AtlasSession,
     cid: UUID,
     profile: int,
-    payload: bytes,
+    report: Report,
+    digest: str,
     authoritative: bool | None,
 ) -> None:
     """Caller locks the parent session before admitting a player or report."""
     own = db.get(AtlasConnection, cid)
     if not own or own.session_id != match.id or own.profile_id != profile:
         raise ValueError("Invalid report intention")
-    report = validate_snapshot(payload, cid)
+    if (
+        cid not in report.players
+        or not 0 <= report.status <= 2
+        or len(report.players) > 65535
+    ):
+        raise ValueError("Invalid roster")
+    if report.relative and any(
+        not 0 <= result <= 5
+        for result in [
+            *(p.result for p in report.players.values()),
+            *(x[0] for x in report.teams.values()),
+        ]
+    ):
+        raise ValueError("Invalid result")
+    if report.teams and set(report.teams) != {p.team for p in report.players.values()}:
+        raise ValueError("Invalid teams")
+    payload = b"SCJ1" + bytes.fromhex(digest) + report_model.dump_json(report)
+
     if authoritative is not None and authoritative != report.authoritative:
         raise ValueError("Authority flag mismatch")
     if own.snapshot is not None:
-        if own.snapshot != payload:
+        from hashlib import sha256
+
+        if own.snapshot != payload and sha256(own.snapshot).hexdigest() != digest:
             raise ValueError("Conflicting resubmission")
         return
     owners = {
@@ -196,7 +217,12 @@ def save_report(
         for previous_id, snapshot in db.execute(previous):
             if snapshot is None:
                 continue
-            other = validate_snapshot(snapshot, previous_id)
+            # Existing matches may contain pre-migration binary history.
+            other = (
+                report_model.validate_json(snapshot[36:])
+                if snapshot.startswith(b"SCJ1")
+                else validate_snapshot(snapshot, previous_id)
+            )
             if is_host:
                 _check_results(report, other)
             else:

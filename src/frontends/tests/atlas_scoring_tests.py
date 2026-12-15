@@ -25,10 +25,10 @@ from backends.library.database.gamespy import (
     Users,
     WebSession,
 )
-from backends.protocols.gamespy.web_services.atlas_report import validate_snapshot
 from backends.protocols.gamespy.web_services.data import issue_session, token_digest
 from backends.routers.gamespy import atlas, web_services
 from core.configs import CONFIG
+from core.contracts.web_services.altas.report import validate_snapshot
 from frontends.gamespy.library.network.backend_client import backend
 from frontends.gamespy.library.network.http_data import HttpData
 from frontends.gamespy.protocols.web_services.applications.client import Client

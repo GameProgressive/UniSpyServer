@@ -14,10 +14,6 @@ from backends.library.database.pg_orm import (
     SakeStorage,
     get_engine,
 )
-from backends.protocols.gamespy.web_services.atlas_report import (
-    MAX_REPORT,
-    validate_snapshot,
-)
 from backends.protocols.gamespy.web_services.atlas_scoring import save_report
 from backends.protocols.gamespy.web_services.data import (
     allow_owner_update,
@@ -25,8 +21,9 @@ from backends.protocols.gamespy.web_services.data import (
     token_digest,
 )
 from backends.protocols.gamespy.web_services.requests import WebRequestBase
+from core.contracts.web_services.altas.report import report_model
 
-__all__ = ["submit", "validate_snapshot"]
+__all__ = ["submit"]
 
 
 def adapter(db, params, game, profile, digest):
@@ -122,9 +119,14 @@ def atlas(db, command, params, game, profile):
     if command != "SubmitReportData":
         raise ValueError("Invalid action")
     cid = UUID(params["ccid"])
-    encoded = params["snapshotData"]
-    if not isinstance(encoded, str) or len(encoded) > 2 * MAX_REPORT:
-        raise ValueError("Invalid snapshot")
+    digest = params["snapshotDigest"]
+    if (
+        not isinstance(digest, str)
+        or len(digest) != 64
+        or len(bytes.fromhex(digest)) != 32
+    ):
+        raise ValueError("Invalid digest")
+    report = report_model.validate_python(params["report"])
     declared = params.get("authoritative")
     if declared is not None and str(declared).lower() not in (
         "1",
@@ -134,7 +136,7 @@ def atlas(db, command, params, game, profile):
     ):
         raise ValueError("Invalid authority flag")
     authoritative = None if declared is None else str(declared).lower() in ("true", "1")
-    save_report(db, match, cid, profile, bytes.fromhex(encoded), authoritative)
+    save_report(db, match, cid, profile, report, digest, authoritative)
     return {"result": 0}
 
 

@@ -146,3 +146,14 @@ def validate_snapshot(payload: bytes, connection: UUID) -> Report:
     return Report(
         version, status, bool(flags & 1), relative, values, members, team_results
     )
+
+
+# This adapter represents already decoded statistics in REST and persistent storage.
+from pydantic import ConfigDict, TypeAdapter
+
+report_model = TypeAdapter(
+    Report,
+    config=ConfigDict(
+        ser_json_bytes="base64", val_json_bytes="base64", allow_inf_nan=False
+    ),
+)
