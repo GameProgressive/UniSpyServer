@@ -1,4 +1,4 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 
 from backends.library.abstractions.contracts import (
     RESPONSES_DEF,
@@ -32,8 +32,8 @@ def address_check(request: AddressCheckRequest) -> Response:
 
 
 @router.post(f"{NATNEG}/ConnectHandler", responses=RESPONSES_DEF)
-def connect(request: ConnectRequest) -> ConnectResponse:
-    handler = ConnectHandler(request)
+def connect(request: ConnectRequest, http: Request) -> ConnectResponse:
+    handler = ConnectHandler(request, direct_only=getattr(http.app.state, "relay_mode", None) == "direct")
     handler.handle()
     return handler.response
 
@@ -64,3 +64,4 @@ if __name__ == "__main__":
     app = FastAPI()
     app.include_router(router)
     uvicorn.run(app, host="0.0.0.0", port=8080)
+

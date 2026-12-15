@@ -1,16 +1,16 @@
 # Plan B — optional QUIC relay for NATNEG
 
-This implements the relay-only path of #56. The normal frontend and API still
+This implements local QUIC adapters for #56. The normal frontend and API still
 run on the server. Run one extra local adapter per player. No change is needed
 to the game's NATNEG wire format. Configure its NATNEG hosts to resolve to the
-local adapter. Other GameSpy services, including availability checks, still
-require their usual endpoints. Local DNS or launcher configuration is external.
+local adapter. The integrated launcher also tunnels the QR2 availability check on UDP 27900.
+Other GameSpy services still require their usual endpoints. Local DNS or launcher configuration is external.
 
 - Game ↔ local adapter: IPv4 loopback UDP 27901 for negotiation and a dynamically
   allocated loopback port per session for gameplay.
 - Adapter ↔ relay: one certificate-verified QUIC connection per player, UDP
-  4433 by default, ALPN `unispy-relay/1`. Both NATNEG and game packets use
-  DATAGRAM. No HTTP POST per game packet, WSS fallback or direct peer fallback.
+  4433 by default, ALPN `unispy-relay/1`. NATNEG and relayed game packets use
+  DATAGRAM. There is no plaintext fallback or WSS fallback.
 - Relay ↔ server-side NATNEG: UDP to 127.0.0.1:27901 on the relay host.
   Keep this listener private. The existing service calls the FastAPI backend.
   Only paired gameplay crosses directly between QUIC connections. Both TLS
@@ -21,6 +21,80 @@ require their usual endpoints. Local DNS or launcher configuration is external.
   a trusted group. The first authorized client to claim a cookie/role owns it
   until expiry. This version has no matchmaking-issued session authorization.
   Do not share a relay across untrusted groups or reuse active cookies.
+
+## Integrated launchers
+
+Install requirements-relay.txt alongside the usual dependencies. Set
+`UNISPY_RELAY_CONFIG` **per process** to a JSON file. Use absolute paths for
+key and certificate files. Leaving the variable unset preserves legacy behavior.
+An unreadable or invalid file fails startup.
+
+| Mode | Backend | Player |
+| --- | --- | --- |
+| direct | Original NATNEG, without GTR selection. No QUIC listener. | Original full frontend, no local tunnel. |
+| relay | QUIC relay only | Local adapter, no peer disclosure or direct probes |
+| auto | Permit encrypted IPv4 peer paths | Local adapter, opt in to peer probes |
+
+Backend example (backend-relay.json):
+
+```json
+{
+  "mode": "relay", "bind": "0.0.0.0", "port": 4433,
+  "cert": "/etc/unispy/server.crt", "key": "/etc/unispy/server.key",
+  "clients": ["/etc/unispy/a.key", "/etc/unispy/b.key"],
+  "nat_port": 27901, "qr_port": 27900
+}
+```
+
+Player example (player.json):
+
+```json
+{
+  "mode": "relay", "server": "relay.example.com", "port": 4433,
+  "client_key": "/etc/unispy/a.key", "ca": "/etc/unispy/ca.crt",
+  "bind": "127.0.0.1", "nat_port": 27901, "qr_port": 27900
+}
+```
+
+Run from the repository root with PYTHONPATH set to src. Start the first two
+commands on the server in separate terminals with the normal UNISPY_CONFIG.
+Keep the original GameSpy frontend's local NATNEG and QR listeners available
+to the backend. Use one Uvicorn worker per relay port. Do not also launch the
+standalone relay on that port.
+
+```bash
+UNISPY_RELAY_CONFIG=backend-relay.json python -m uvicorn backends.routers.home:app --port 8080
+env -u UNISPY_RELAY_CONFIG python -m frontends.app
+```
+
+Run on each player machine with its own transport key. The adapter needs
+no PostgreSQL, Redis or GameSpy auth configuration.
+
+```bash
+UNISPY_RELAY_CONFIG=player.json python -m frontends.app
+```
+
+For the two-adapter loopback SDK test below, set player bind addresses to
+127.0.0.2 and 127.0.0.3, use the test CA and server 127.0.0.1. With integrated
+launchers use both UNISPY_RELAY_PAIR=1 and UNISPY_RELAY_QR=1 when running the
+SDK suite. For standalone adapters, pass --qr-port 27900 to enable QR checks.
+
+### Automatic routing
+
+Change all three configs to auto to opt in. Game packets start on QUIC.
+Only after both roles opt in and NATNEG is ready does the server provide
+each side with the other validated IPv4 endpoint and two per-direction keys
+via QUIC. Peers use authenticated probes on the same UDP socket. A valid echo
+enables the direct path for three seconds, refreshed by probes. Missing echoes
+return traffic to QUIC. If either side requires relay, both stay on QUIC.
+IPv6 peers stay relayed. No player forwards game traffic without a live tunnel.
+
+The optional direct path uses application-level AES-256-GCM UDP, not QUIC.
+It authenticates the role and sequence, rejects duplicates and accepts
+reordering within a 256-packet window. The server knows the keys. Auto exposes
+peer IP addresses to each other. This experimental path has no independent
+congestion controller or external security review. Use relay for QUIC-only
+deployments. Neither mode encrypts unrelated legacy services.
 
 ## Local smoke test (Linux, Python 3.12)
 

@@ -12,6 +12,7 @@ from aioquic.quic.events import DatagramFrameReceived, HandshakeCompleted
 ALPN = "unispy-relay/1"
 MAGIC = bytes.fromhex("fdfc1e666ab2")
 HELLO, READY, NAT, GAME, FRAGMENT = range(5)
+AUTO, PATH, AVAILABLE = range(5, 8)
 HEADER = struct.Struct("!BIB")  # kind, NATNEG cookie, client index
 MAX_PAYLOAD = 1100  # stays below the 1200-byte QUIC path minimum
 IDLE = 120

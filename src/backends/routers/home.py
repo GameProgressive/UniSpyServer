@@ -32,6 +32,7 @@ from frontends.gamespy.library.exceptions.general import UniSpyException
 from frontends.gamespy.library.log.log_manager import LogManager
 
 from contextlib import asynccontextmanager
+from core.relay.settings import managed_relay
 
 
 @asynccontextmanager
@@ -40,7 +41,9 @@ async def lifespan(app: FastAPI):
     init_database()
     init_registry()
     try:
-        yield
+        async with managed_relay() as mode:
+            app.state.relay_mode = mode
+            yield
     finally:
         leases.close()
         get_engine().dispose()
@@ -145,3 +148,4 @@ def get_auth_token(request: RegisterRequest):
 
 if __name__ == "__main__":
     uvicorn.run("backends.routers.home:app", host="0.0.0.0", port=8080, reload=True)
+

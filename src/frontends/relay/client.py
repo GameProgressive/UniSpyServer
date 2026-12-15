@@ -12,7 +12,11 @@ from functools import partial
 from aioquic.asyncio import connect
 from aioquic.quic.events import ConnectionTerminated
 
+from frontends.relay.path import PeerPath, HEAD, PREFIX
 from core.relay.wire import (
+    AUTO,
+    PATH,
+    AVAILABLE,
     FRAGMENT,
     GAME,
     HELLO,
@@ -34,6 +38,8 @@ class Game(asyncio.DatagramProtocol):
     def __init__(self, adapter, role):
         self.adapter, self.role = adapter, role
         self.sources = {}
+        self.path = None
+        self.next_offer = 0
         self.inits = {}
         self.sequence = secrets.randbits(32)
         self.assembly = Reassembly()
@@ -50,7 +56,10 @@ class Game(asyncio.DatagramProtocol):
         if self.adapter.tunnel:
             self.sequence = (self.sequence + 1) & 0xFFFFFFFF
             for kind, payload in fragments(self.sequence, data):
-                self.adapter.tunnel.send(kind, self.role, payload)
+                if self.path and self.path.active():
+                    self.adapter.tunnel.send_peer(self.path, kind, payload)
+                else:
+                    self.adapter.tunnel.send(kind, self.role, payload)
 
     def deliver(self, kind, data):
         if not self.transport:
@@ -92,10 +101,39 @@ class Game(asyncio.DatagramProtocol):
             self.transport.close()
 
 
+class Availability(asyncio.DatagramProtocol):
+    def __init__(self, adapter):
+        self.adapter = adapter
+        self.pending = {}
+
+    def connection_made(self, transport):
+        self.transport = transport
+
+    def datagram_received(self, data, addr):
+        if not self.adapter.tunnel or not ipaddress.ip_address(addr[0]).is_loopback:
+            return
+        if not (7 <= len(data) <= 70 and data[0] == 9 and data[-1] == 0):
+            return
+        now = asyncio.get_running_loop().time()
+        self.pending = {k: v for k, v in self.pending.items() if v[1] > now}
+        if len(self.pending) >= 128:
+            return
+        role = (secrets.randbits(32), 0)
+        self.pending[role] = (addr, now + 2)
+        self.adapter.tunnel.send(AVAILABLE, role, data)
+
+    def reply(self, role, payload):
+        pending = self.pending.pop(role, None)
+        if pending and pending[1] > asyncio.get_running_loop().time():
+            self.transport.sendto(payload, pending[0])
+
+
 class Adapter(asyncio.DatagramProtocol):
     tunnel = None
 
-    def __init__(self, host):
+    def __init__(self, host, auto=False):
+        self.auto = auto
+        self.qr = Availability(self)
         self.host = host
         self.games = {}
         self.epoch = None
@@ -140,6 +178,29 @@ class Client(Tunnel):
         self.adapter = adapter
         self.ready = asyncio.Event()
 
+    def send_peer(self, path, kind, payload):
+        self._transport.sendto(path.packet(kind, payload), path.addr)
+
+    def datagram_received(self, data, addr):
+        if not data.startswith(PREFIX):
+            return super().datagram_received(data, addr)
+        if self.adapter.tunnel is self and self.adapter.auto and len(data) >= HEAD.size:
+            _, cookie, index, _ = HEAD.unpack_from(data)
+            game = self.adapter.games.get((cookie, 1 - index))
+            if game and game.path:
+                game.path.accept(data, addr, self._transport, game.deliver)
+
+    async def check_paths(self):
+        while self.established:
+            now = asyncio.get_running_loop().time()
+            for game in self.adapter.games.values():
+                if game.next_offer <= now and now - game.last < 115:
+                    self.send(AUTO, game.role, b"")
+                    game.next_offer = now + (10 if game.path else 0.25)
+                if game.path:
+                    game.path.probe(self._transport)
+            await asyncio.sleep(0.2)
+
     def quic_event_received(self, event):
         super().quic_event_received(event)
         if isinstance(event, ConnectionTerminated):
@@ -156,7 +217,14 @@ class Client(Tunnel):
             self.adapter.epoch = payload
             self.adapter.tunnel = self
             self.ready.set()
+        elif self.adapter.tunnel is self and kind == AVAILABLE:
+            self.adapter.qr.reply(role, payload)
         elif self.adapter.tunnel is self and role in self.adapter.games:
+            if kind == PATH and self.adapter.auto and len(payload) == 70:
+                game = self.adapter.games[role]
+                if not game.path or game.path.offer != payload:
+                    game.path = PeerPath(role, payload)
+                return
             self.adapter.games[role].deliver(kind, payload)
 
 
@@ -168,6 +236,7 @@ async def run(args, adapter):
     key = read_key(args.client_key)
     delay = 1
     while True:
+        probes = None
         try:
             async with connect(
                 args.server,
@@ -186,6 +255,8 @@ async def run(args, adapter):
                     raise ConnectionError("Relay did not accept registration")
                 delay = 1
                 logging.info("QUIC relay ready")
+                if adapter.auto:
+                    probes = asyncio.create_task(tunnel.check_paths())
                 while tunnel.established:
                     await asyncio.sleep(5)
                     # aioquic shields its ping future. Close before awaiting
@@ -199,6 +270,12 @@ async def run(args, adapter):
             logging.warning("Relay unavailable (%s)", type(exc).__name__)
         finally:
             adapter.tunnel = None
+            if probes:
+                probes.cancel()
+                await asyncio.gather(probes, return_exceptions=True)
+            for game in adapter.games.values():
+                game.path = None
+                game.next_offer = 0
         await asyncio.sleep(delay)
         delay = min(15, 2 * delay)
 
@@ -206,14 +283,20 @@ async def run(args, adapter):
 async def main(args):
     if not ipaddress.IPv4Address(args.bind).is_loopback:
         raise ValueError("The game-facing socket must use IPv4 loopback")
-    adapter = Adapter(args.bind)
+    adapter = Adapter(args.bind, args.mode == "auto")
     transport, _ = await asyncio.get_running_loop().create_datagram_endpoint(
         lambda: adapter, local_addr=(args.bind, args.nat_port)
     )
     try:
+        if args.qr_port:
+            await asyncio.get_running_loop().create_datagram_endpoint(
+                lambda: adapter.qr, local_addr=(args.bind, args.qr_port)
+            )
         await asyncio.gather(expire(adapter.games), run(args, adapter))
     finally:
         transport.close()
+        if hasattr(adapter.qr, "transport"):
+            adapter.qr.transport.close()
         for game in adapter.games.values():
             game.close()
 
@@ -225,6 +308,8 @@ if __name__ == "__main__":
     parser.add_argument("--port", type=int, default=4433)
     parser.add_argument("--bind", default="127.0.0.1")
     parser.add_argument("--nat-port", type=int, default=27901)
+    parser.add_argument("--mode", choices=["relay", "auto"], default="relay")
+    parser.add_argument("--qr-port", type=int, default=0)
     parser.add_argument("--ca")
     parser.add_argument("--client-key", required=True)
     asyncio.run(main(parser.parse_args()))

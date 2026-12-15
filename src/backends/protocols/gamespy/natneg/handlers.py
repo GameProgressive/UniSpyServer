@@ -64,7 +64,8 @@ class ConnectHandler(HandlerBase):
     _is_valid: bool
     response: ConnectResponse
 
-    def __init__(self, request: ConnectRequest) -> None:
+    def __init__(self, request: ConnectRequest, *, direct_only: bool = False) -> None:
+        self.direct_only = direct_only
         super().__init__(request)
         assert isinstance(request, ConnectRequest)
         self._strategy = None
@@ -101,7 +102,7 @@ class ConnectHandler(HandlerBase):
             init_infos_1[0].public_ip, self._session
         )
         self._strategy = NatStrategy.USE_GAME_TRAFFIC_RALEY
-        if any(not report.is_success for report in nat_fail_infos):
+        if not self.direct_only and any(not report.is_success for report in nat_fail_infos):
             self._strategy = NatStrategy.USE_GAME_TRAFFIC_RALEY
         else:
             self._helper1 = NatProtocolHelper(init_infos_1)
@@ -142,6 +143,13 @@ class ConnectHandler(HandlerBase):
             )
 
         elif self._strategy == NatStrategy.USE_GAME_TRAFFIC_RALEY:
+            if self.direct_only:
+                self._result = ConnectResult(
+                    is_both_client_ready=True, ip="0.0.0.0", port=0,
+                    status=ConnectPacketStatus.INIT_PACKET_TIMEOUT,
+                    version=self._request.data.version, cookie=self._request.data.cookie,
+                )
+                return
             # get a small number of players server from database
             relay_servers = data.get_game_traffic_relay_servers(
                 self._session, 5)
@@ -196,3 +204,4 @@ class ReportHandler(HandlerBase):
             game_name=self._request.data.game_name,
         )
         data.update_nat_result_info(report_cache, self._session)
+
