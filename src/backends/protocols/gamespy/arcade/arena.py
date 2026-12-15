@@ -1,25 +1,27 @@
+from .requests import ArcadeRequest
+
 """Read Arcade standings from Atlas player statistics or published team snapshots."""
 
 import os
-from urllib.parse import parse_qsl, urlencode
+from urllib.parse import urlencode
 
 from redis.exceptions import RedisError
 from sqlalchemy.orm import Session
 
 from backends.protocols.gamespy.partner import allows_title
 from backends.protocols.gamespy.presence_connection_manager.tickets import resolve
-from core.contracts.gateway import Request, Response
+from core.contracts.gateway import Response
 
 from . import data as storage
-from .common import content, number, query, redirect
+from .common import content, number, redirect
 
 
-def search_form(request: Request, host: str) -> Response:
+def search_form(request: ArcadeRequest, host: str) -> Response:
     if host != "arena.gamespy.com":
         return Response(status=404 if host else 400)
-    if len(request.body) > 65536:
+    if request.data.size > 65536:
         return Response(status=413)
-    fields = query(request.body.decode())
+    fields = request.data.search
     term = fields["googlesearchtext"].strip()
     if not term:
         return Response(status=400)
@@ -33,8 +35,10 @@ def search_form(request: Request, host: str) -> Response:
     return redirect("/search/search_result.aspx?" + encoded)
 
 
-def sdk(db: Session, request: Request, host: str) -> Response:
-    fields = parse_qsl(request.query, keep_blank_values=True, max_num_fields=2)
+def sdk(db: Session, request: ArcadeRequest, host: str) -> Response:
+    fields = request.data.pairs
+    if len(fields) > 2:
+        return Response(status=400)
     p = dict(fields)
     if len(p) != 2:
         return Response(status=400)
@@ -68,7 +72,7 @@ def sdk(db: Session, request: Request, host: str) -> Response:
     )
 
 
-def ratings(db: Session, request: Request, host: str, ticket: str) -> Response:
+def ratings(db: Session, request: ArcadeRequest, host: str, ticket: str) -> Response:
     """The private RA3 endpoint must never fall through to captured pages."""
     enabled = os.getenv("UNISPY_ARCADE_RA3_RATINGS", "").strip().lower() in {
         "true",

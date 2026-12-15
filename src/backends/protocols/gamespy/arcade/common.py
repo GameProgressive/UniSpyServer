@@ -3,7 +3,6 @@
 import hashlib
 import re
 from hmac import compare_digest
-from urllib.parse import parse_qsl
 
 from sqlalchemy.orm import Session
 
@@ -13,16 +12,6 @@ from . import data as storage
 
 TEXT = "text/plain; charset=Windows-1252"
 Params = dict[str, str]
-
-
-def query(raw: str) -> Params:
-    pairs = parse_qsl(raw, keep_blank_values=True, max_num_fields=128, errors="strict")
-    values: Params = {}
-    for key, value in pairs:
-        if "\0" in key or "\0" in value:
-            raise ValueError("Invalid query")
-        values.setdefault(key.lower(), value)
-    return values
 
 
 def number(value: str, *, signed: bool = False, bits: int = 32) -> int:

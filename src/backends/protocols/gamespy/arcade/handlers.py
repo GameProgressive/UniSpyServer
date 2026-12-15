@@ -6,11 +6,11 @@ from sqlalchemy.orm import Session
 
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.gamespy.pt import file_download
-from core.contracts.gateway import Request, Response
+from core.contracts.gateway import Response
 
 from . import arena, catalog, chatclub, documents, media
 from . import data as storage
-from .common import Params, authenticated, content, number, plain, query, redirect
+from .common import Params, authenticated, content, number, plain, redirect
 from .requests import ArcadeRequest
 from .responses import ArcadeResponse
 
@@ -32,12 +32,12 @@ def _features(db: Session, p: Params) -> Response:
     )
 
 
-def _dispatch(db: Session, request: Request) -> Response:
+def _dispatch(db: Session, request: ArcadeRequest) -> Response:
     path = request.path
     headers = {k.lower(): v for k, v in request.headers.items()}
     host = re.sub(r":\d+$", "", headers.get("host", "").strip().lower()).rstrip(".")
     mime = headers.get("content-type", "")
-    params = query(request.query)
+    params = request.data.params
     if path == "/GetPlayerLadderRatings.aspx":
         return arena.ratings(db, request, host, params.get("gp", ""))
     if path.startswith("/software/imglib/"):

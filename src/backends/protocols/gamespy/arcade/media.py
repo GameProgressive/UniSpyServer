@@ -1,55 +1,21 @@
+from .requests import ArcadeRequest
+
 """Authenticated binary uploads and limited crash storage."""
 
 import io
 import json
 import re
-from email.message import Message
-from email.parser import BytesHeaderParser
-from urllib.parse import unquote_to_bytes
 
 from PIL import Image
 from sqlalchemy.orm import Session
 
-from core.contracts.gateway import Request, Response
+from core.contracts.gateway import Response
 
 from . import data as storage
 from .common import Params, authenticated, content, number, plain
 
 _IMAGE_LIMIT = 2 * 1024 * 1024
 _INVALID = "GSIERR: invalid request"
-
-
-def _image_part(mime: str, body: bytes) -> bytes:
-    msg = Message()
-    msg["Content-Type"] = mime
-    boundary = msg.get_boundary()
-    if (
-        msg.get_content_type() != "multipart/form-data"
-        or not boundary
-        or len(boundary) > 70
-    ):
-        raise ValueError("invalid upload")
-    delimiter = b"\r\n--" + boundary.encode("ascii")
-    parts = (b"\r\n" + body).split(delimiter, 34)
-    if len(parts) > 34 or not parts[-1].startswith(b"--"):
-        raise ValueError("invalid upload")
-    found = None
-    for part in parts[1:-1]:
-        headers, separator, data = part.removeprefix(b"\r\n").partition(b"\r\n\r\n")
-        if not separator or len(headers) > 8192:
-            raise ValueError("invalid upload")
-        info = BytesHeaderParser().parsebytes(headers)
-        name = info.get_param("name", header="content-disposition")
-        if not isinstance(name, str) or name.lower() not in {"file1", "image"}:
-            continue
-        if found is not None:
-            raise ValueError("multiple images")
-        found = data
-    if found is None:
-        raise ValueError("missing image")
-    if not 0 < len(found) <= _IMAGE_LIMIT:
-        raise ValueError("invalid image size")
-    return found
 
 
 def _jpeg(data: bytes, expected: tuple[int, int]) -> bytes:
@@ -72,19 +38,10 @@ def _jpeg(data: bytes, expected: tuple[int, int]) -> bytes:
     return output.getvalue()
 
 
-def _user_data(body: bytes) -> bytes | None:
-    # Preserve non-UTF8 bytes supplied as percent-encoded form data.
-    for item in body.split(b"&", 64):
-        name, _, data = item.partition(b"=")
-        if unquote_to_bytes(name).lower() == b"data":
-            return unquote_to_bytes(data.replace(b"+", b" "))
-    return None
-
-
 def _upload(
-    db: Session, route: str, request: Request, p: Params, mime: str
+    db: Session, route: str, request: ArcadeRequest, p: Params, mime: str
 ) -> Response:
-    if len(request.body) > _IMAGE_LIMIT + 65536:
+    if request.data.size > _IMAGE_LIMIT + 65536:
         return Response(status=413)
     pid = authenticated(db, p)
     if pid is None:
@@ -96,7 +53,7 @@ def _upload(
             r"[a-zA-Z0-9_.-]{1,128}", filename
         ):
             return plain(_INVALID)
-        data = _user_data(request.body)
+        data = request.data.upload
         if data is None:
             return plain("GSIERR: missing data")
         if len(data) > 65536:
@@ -112,7 +69,9 @@ def _upload(
             ("portraits", (96, 96)) if route == "ppost.asp" else ("icons", (20, 16))
         )
         try:
-            image = _jpeg(_image_part(mime, request.body), dimensions)
+            if data_error := request.data.error:
+                raise ValueError(data_error)
+            image = _jpeg(request.data.upload or b"", dimensions)
         except ValueError as exc:
             message = str(exc)
             if message not in {
@@ -130,7 +89,7 @@ def _upload(
     return plain("GSIOK")
 
 
-def serve(db: Session, request: Request, p: Params, mime: str) -> Response:
+def serve(db: Session, request: ArcadeRequest, p: Params, mime: str) -> Response:
     route = request.path.removeprefix("/software/imglib/")
     if route in {"userfilepost.asp", "ppost.asp", "ippost.asp"}:
         if request.method != "POST":
@@ -154,7 +113,7 @@ def serve(db: Session, request: Request, p: Params, mime: str) -> Response:
     return Response(status=404)
 
 
-def crash(db: Session, request: Request, p: Params, mime: str) -> Response:
+def crash(db: Session, request: ArcadeRequest, p: Params, mime: str) -> Response:
     if len(request.body) > 8 * 1024 * 1024:
         return Response(status=413)
     limits = {

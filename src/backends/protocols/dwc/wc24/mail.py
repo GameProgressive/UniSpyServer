@@ -1,3 +1,7 @@
+from core.contracts.dwc.mail import Letter
+
+from .requests import WiiConnect24Request
+
 """WiiConnect24 mail protocol. Only local, registered Wii recipients are queued."""
 
 import hashlib
@@ -7,14 +11,11 @@ import os
 import re
 import secrets
 import string
-from email.message import Message
-from email.parser import BytesHeaderParser
-from urllib.parse import parse_qsl
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from core.contracts.dwc.http import Request, Response
+from core.contracts.dwc.http import Response
 
 MAX_MAIL = 203776
 MLID = re.compile(r"w[0-9]{16}")
@@ -90,112 +91,10 @@ def _check(
     return _response(res=signature, **{"mail.flag": flag}, interval=interval)
 
 
-def _multipart(request: Request) -> tuple[dict[str, str], list[tuple[int, bytes]]]:
-    content = Message()
-    content["Content-Type"] = request.headers.get("content-type", "")
-    boundary = content.get_boundary()
-    if (
-        content.get_content_type() != "multipart/form-data"
-        or not boundary
-        or len(boundary) > 70
-    ):
-        raise ValueError
-    divider = b"--" + boundary.encode("ascii")
-    # Split only on delimiter lines. Do not decode MIME transfer encodings in
-    # the opaque RFC 822 payload that will be returned to the receiver.
-    if not request.body.startswith(divider + b"\r\n"):
-        raise ValueError
-    parts = (b"\r\n" + request.body).split(b"\r\n" + divider, 66)
-    if len(parts) > 66 or parts[-1].rstrip(b"\r\n") != b"--":
-        raise ValueError
-    fields: dict[str, str] = {}
-    messages: list[tuple[int, bytes]] = []
-    for part in parts[1:-1]:
-        head, sep, data = part[2:].partition(b"\r\n\r\n")
-        if not sep or not part.startswith(b"\r\n") or len(head) > 8192:
-            raise ValueError
-        header = BytesHeaderParser().parsebytes(head)
-        name = header.get_param("name", header="Content-Disposition")
-        if not isinstance(name, str):
-            continue
-        if name == "mlid" and b"=" in data:
-            for line in data.decode().splitlines():
-                field, eq, value = line.partition("=")
-                if eq and field.strip() in ("mlid", "passwd"):
-                    fields[field.strip()] = value.strip()
-        elif name in ("mlid", "passwd"):
-            fields[name] = data.decode().strip()
-        elif re.fullmatch(r"m[0-9]{1,10}", name) and int(name[1:]) <= 0xFFFFFFFF:
-            messages.append((int(name[1:]), data))
-    if not {"mlid", "passwd"} <= fields.keys() or len(messages) > 16:
-        raise ValueError
-    return fields, messages
-
-
-def store(db: Session, sender: str, body: bytes, recipient: str | None = None) -> int:
-    """Return deliveries, or -1 on malformed public mail. Preserve opaque operator messages."""
-    head = re.split(rb"\r?\n\r?\n", body, 1)[0]
-    if not body or len(body) > MAX_MAIL:
+def store(db: Session, sender: str, letter: Letter) -> int:
+    if not letter.valid or not 0 < len(letter.body) <= MAX_MAIL:
         return -1
-    if recipient is None:
-        try:
-            body.decode()
-        except UnicodeDecodeError:
-            return -1
-        if (
-            b"\0" in head
-            or (len(body) - len(head) if len(body) != len(head) else len(body)) > 148912
-        ):
-            return -1
-    metadata: dict[str, str] = {}
-    recipients: list[str] = []
-    last = ""
-    for line in head.decode(errors="replace").replace("\0", "").splitlines():
-        if line.startswith((" ", "\t")):
-            if last == "from" and recipient is None:
-                return -1
-            continue
-        field, sep, value = line.partition(":")
-        if not sep:
-            continue
-        last = field.strip().lower()
-        value = value.strip()
-        if last == "from" and recipient is None:
-            expected = sender + "@wii.com"
-            if last in metadata or value.lower() not in (
-                expected,
-                "<" + expected + ">",
-            ):
-                return -1
-        if last in ("to", "cc", "bcc"):
-            for match in MLID.finditer(value):
-                address = match.group()
-                if (
-                    address != sender
-                    and address not in recipients
-                    and len(recipients) < 8
-                ):
-                    recipients.append(address)
-        if (
-            last
-            in (
-                "from",
-                "subject",
-                "to",
-                "cc",
-                "bcc",
-                "content-type",
-                "message-id",
-                "messageid",
-                "x-gamecd",
-            )
-            or last.startswith(("x-wii-", "x-nwc24-"))
-        ) and len(last) < 64:
-            metadata[last] = value[:256]
-    if recipient is not None:
-        recipients = [recipient]
-    elif "from" not in metadata:
-        return -1
+    metadata, recipients, body = letter.metadata, letter.recipients, letter.body
     if not recipients:
         return 0
     mid = metadata.get("message-id", metadata.get("messageid", "")).strip("<>")
@@ -265,22 +164,13 @@ def _receive(db: Session, mlid: str, limit: int) -> Response:
     )
 
 
-def dispatch(db: Session, request: Request, action: str) -> Response:
+def dispatch(db: Session, request: WiiConnect24Request, action: str) -> Response:
     key = os.getenv("UNISPY_WIICONNECT24_HASH_KEY", "").strip()
     if not key:
         return Response(status=503)
-    messages = []
-    try:
-        if action == "send":
-            fields, messages = _multipart(request)
-        else:
-            fields = {
-                k: v.strip()
-                for k, v in parse_qsl(
-                    request.body.decode(), keep_blank_values=True, max_num_fields=64
-                )
-            }
-    except ValueError:
+    fields = request.data.fields
+    messages = request.data.messages
+    if fields is None:
         return _response(CGI[action], "Unable to parse parameters.", 400)
     mlid = fields.get("mlid", "")
     if action == "account":
@@ -316,7 +206,8 @@ def dispatch(db: Session, request: Request, action: str) -> Response:
     if action == "send":
         stored = 0
         codes = {}
-        for ident, body in messages:
+        for body in messages:
+            ident = body.ident
             count = store(db, mlid, body)
             codes[f"cd{ident}"] = 330 if count < 0 else 100
             stored += max(0, count)

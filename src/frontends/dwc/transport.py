@@ -27,6 +27,10 @@ def dispatch(service: ServiceName, request: Request, post) -> Response:
         return Response(status=status)
     path = route_for(service, request)
     envelope = request.model_dump(mode="json")
+    if service == ServiceName.WC24:
+        from frontends.dwc.mail import prepare as prepare_mail
+
+        return post(path, prepare_mail(request))
     if service in (ServiceName.DLS1, ServiceName.GAMESYNC, ServiceName.MKW):
         from frontends.gateway.web import prepare
 

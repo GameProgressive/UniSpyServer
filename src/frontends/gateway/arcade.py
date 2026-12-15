@@ -1,0 +1,104 @@
+from email.message import Message
+from email.parser import BytesHeaderParser
+from urllib.parse import parse_qsl, unquote_to_bytes
+
+from core.contracts.arcade import ArcadeFields
+from core.contracts.gateway import Request, Response
+
+_IMAGE_LIMIT = 2 * 1024 * 1024
+Params = dict[str, str]
+
+
+def _image_part(mime: str, body: bytes) -> bytes:
+    msg = Message()
+    msg["Content-Type"] = mime
+    boundary = msg.get_boundary()
+    if (
+        msg.get_content_type() != "multipart/form-data"
+        or not boundary
+        or len(boundary) > 70
+    ):
+        raise ValueError("invalid upload")
+    delimiter = b"\r\n--" + boundary.encode("ascii")
+    parts = (b"\r\n" + body).split(delimiter, 34)
+    if len(parts) > 34 or not parts[-1].startswith(b"--"):
+        raise ValueError("invalid upload")
+    found = None
+    for part in parts[1:-1]:
+        headers, separator, data = part.removeprefix(b"\r\n").partition(b"\r\n\r\n")
+        if not separator or len(headers) > 8192:
+            raise ValueError("invalid upload")
+        info = BytesHeaderParser().parsebytes(headers)
+        name = info.get_param("name", header="content-disposition")
+        if not isinstance(name, str) or name.lower() not in {"file1", "image"}:
+            continue
+        if found is not None:
+            raise ValueError("multiple images")
+        found = data
+    if found is None:
+        raise ValueError("missing image")
+    if not 0 < len(found) <= _IMAGE_LIMIT:
+        raise ValueError("invalid image size")
+    return found
+
+
+def _user_data(body: bytes) -> bytes | None:
+    # Preserve non-UTF8 bytes supplied as percent-encoded form data.
+    for item in body.split(b"&", 64):
+        name, _, data = item.partition(b"=")
+        if unquote_to_bytes(name).lower() == b"data":
+            return unquote_to_bytes(data.replace(b"+", b" "))
+    return None
+
+
+def query(raw: str):
+    pairs = parse_qsl(raw, keep_blank_values=True, max_num_fields=128, errors="strict")
+    values: Params = {}
+    for key, value in pairs:
+        if "\0" in key or "\0" in value:
+            raise ValueError("Invalid query")
+        values.setdefault(key.lower(), value)
+    return pairs, values
+
+
+def exchange(request: Request, call) -> Response:
+    try:
+        pairs, params = query(request.query)
+        data = ArcadeFields(pairs=pairs, params=params, size=len(request.body))
+        if request.method == "POST" and request.path in (
+            "/search/",
+            "/search/search_result.aspx",
+        ):
+            if data.size <= 65536:
+                data.search = query(request.body.decode())[1]
+        elif (
+            request.path.startswith("/software/imglib/")
+            and request.method == "POST"
+            and data.size <= _IMAGE_LIMIT + 65536
+        ):
+            if request.path.endswith("/userfilepost.asp"):
+                data.upload = _user_data(request.body)
+            else:
+                mime = next(
+                    (
+                        v
+                        for k, v in request.headers.items()
+                        if k.lower() == "content-type"
+                    ),
+                    "",
+                )
+                try:
+                    data.upload = _image_part(mime, request.body)
+                except ValueError as exc:
+                    data.error = str(exc)
+    except ValueError:
+        return Response(status=400)
+    # Archived pages use the exact original query as a lookup key.
+    return call(
+        request.model_copy(
+            update={
+                "body": request.body if request.path == "/crashupload.aspx" else b""
+            }
+        ),
+        data,
+    )

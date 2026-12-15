@@ -104,7 +104,7 @@ def _list(db: Session, resource: str, request: Request) -> Response:
     )
 
 
-def _operator(db: Session, request: Request) -> Response:
+def _operator(db: Session, request: WiiConnect24Request) -> Response:
     resource = request.path.removeprefix(_OPERATOR)
     if request.method == "GET":
         return _list(db, resource, request)
@@ -172,7 +172,12 @@ def _operator(db: Session, request: Request) -> Response:
             raise ValueError
         if not storage.select_wc24_accounts_2(db, {"id": recipient}):
             return Response(status=404)
-        mail.store(db, sender, body, recipient)
+        if len(request.data.messages) != 1:
+            return Response(status=400)
+        item = request.data.messages[0]
+        if item.body != body or item.recipients != [recipient]:
+            return Response(status=400)
+        mail.store(db, sender, item)
     else:
         return Response(status=404)
     return Response(status=204)

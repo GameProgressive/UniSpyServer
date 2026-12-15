@@ -44,6 +44,10 @@ def adapted(name: str, request: Request, send) -> Response:
         from . import svo
 
         return svo.exchange(request, call)
+    if name == "Arcade":
+        from . import arcade
+
+        return arcade.exchange(request, call)
     if name in web.SERVICES:
         return web.exchange(name, request, call)
     if name in EA_PACKETS:
@@ -58,7 +62,7 @@ def adapted(name: str, request: Request, send) -> Response:
 
 
 EA_PACKETS = {"CNCLadder", "CNCOnline", "CNCMangler", "BlazeRedirector"}
-ADAPTERS = (
+ADAPTERS = {"Arcade"} | (
     web.SERVICES | EA_PACKETS | {"SVO", "SVOExtra", "NWMaster", "DNAS", "TonyHawk"}
 )
 
