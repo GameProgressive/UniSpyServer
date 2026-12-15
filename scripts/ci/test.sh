@@ -92,22 +92,34 @@ backend() {
 }
 wait_log() {
     for _ in {1..100}; do
-        if grep -q "$2" "$1"; then return; fi
+        if [[ -f $1 ]] && grep -q "$2" "$1"; then return; fi
         sleep 0.2
     done
     echo "Timed out waiting for $2" >&2
     return 1
 }
 backend
+expected_online=11
+if [[ $MODE == direct ]]; then
+    # An ephemeral certificate and a real upstream exercise the shared TLS listener.
+    openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost \
+        -addext subjectAltName=IP:127.0.0.1 -keyout "$CI_WORK/edge.key" \
+        -out "$CI_WORK/edge.pem" 2>"$CI_WORK/openssl.log"
+    export UNISPY_SSL_EDGE_ENABLED=1 UNISPY_SSL_EDGE_BIND_ADDR=127.0.0.1:18443
+    export UNISPY_SSL_EDGE_UPSTREAM_ADDR=127.0.0.1:18080
+    export UNISPY_SSL_EDGE_MODERN_CERT_FILE="$CI_WORK/edge.pem"
+    export UNISPY_SSL_EDGE_MODERN_KEY_FILE="$CI_WORK/edge.key"
+    expected_online=12
+fi
 PYTHONPATH="$CI_WORK/frontends" python -u src/frontends/app.py >"$CI_WORK/frontend.log" 2>&1 &
 children+=("$!")
 wait_log "$CI_WORK/frontend.log" 'Server successfully launched'
 for _ in {1..50}; do
     online=$(curl -fs http://127.0.0.1:8080/services | python -c 'import json,sys;print(sum(r["online"] for r in json.load(sys.stdin)))')
-    [[ $online == 11 ]] && break
+    [[ $online == "$expected_online" ]] && break
     sleep .2
 done
-[[ $online == 11 ]]
+[[ $online == "$expected_online" ]]
 players() {
     for i in 2 3; do
         UNISPY_RELAY_CONFIG="$CI_WORK/c$i.json" PYTHONPATH="$CI_WORK/frontends" python -u src/frontends/app.py >"$CI_WORK/player$i.log" 2>&1 &
@@ -161,3 +173,15 @@ for kind in unique profile zero; do
     timeout 10 "$bin/chat-login" "$kind"
     echo "PASS chat $kind" | tee -a "$report/sdk.txt"
 done
+
+if [[ $MODE == direct ]]; then
+    services='http://127.0.0.1:8080/services/common/SSLEdge?online=true'
+    curl -fsS "$services" | python -c 'import json,sys; assert [s["listening_port"] for s in json.load(sys.stdin)] == [18443]'
+    result=$(curl --max-time 10 -fsS --cacert "$CI_WORK/edge.pem" https://127.0.0.1:18443/st_highscore/top_1.txt)
+    [[ $result == 0 ]]
+    kill -TERM "${children[1]}"
+    wait "${children[1]}"
+    children[1]=''
+    [[ $(curl -fsS "$services") == '[]' ]]
+    echo 'PASS TLS edge registration, WebServices relay and shutdown' | tee -a "$report/sdk.txt"
+fi

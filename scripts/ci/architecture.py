@@ -42,6 +42,13 @@ def violations():
                     name = module.removeprefix("src.").split(".")[0]
                     if name in forbidden:
                         yield f"{path}:{getattr(node, 'lineno', 0)} imports {module}"
+                    if (
+                        path.is_relative_to(SRC / "frontends" / "library")
+                        and name == "frontends"
+                        and module.removeprefix("src.").split(".")[1:2] != ["library"]
+                    ):
+                        line = getattr(node, "lineno", 0)
+                        yield f"{path}:{line} shared networking imports {module}"
                 if (
                     layer == "core"
                     and isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))

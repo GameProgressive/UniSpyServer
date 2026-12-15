@@ -1,4 +1,5 @@
-from abc import abstractmethod
+from frontends.library.abstractions.encryption import EncryptBase as EncryptBase
+
 
 class Byte:
     value: int
@@ -96,12 +97,3 @@ class Byte:
         for d in data:
             temp.append(Byte(d))
         return temp
-
-class EncryptBase:
-    @abstractmethod
-    def encrypt(self, data: bytes) -> bytes:
-        assert isinstance(data, bytes)
-
-    @abstractmethod
-    def decrypt(self, data: bytes) -> bytes:
-        assert isinstance(data, bytes)

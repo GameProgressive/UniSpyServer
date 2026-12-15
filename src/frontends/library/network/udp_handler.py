@@ -1,0 +1,56 @@
+import socket
+import socketserver
+
+from frontends.library.abstractions.connections import (
+    NetworkServiceBase,
+    ServerParams,
+    UdpConnectionBase,
+    WorkerMixin,
+)
+
+
+class UdpConnection(UdpConnectionBase):
+    def send(self, data: object) -> None:
+        if not isinstance(data, bytes):
+            raise TypeError("UDP requires a byte buffer")
+        conn: socket.socket = self.handler.request[1]
+        conn.sendto(data, self.handler.client_address)
+
+
+class UdpHandler(socketserver.BaseRequestHandler):
+    request: tuple[bytes, socket.socket]
+    conn: UdpConnection
+
+    def handle(self) -> None:
+        data = self.request[0]
+        assert isinstance(self.server, _ThreadingUDPServer)
+        self.conn = UdpConnection(self, self.server.unispy_param)
+        self.conn.on_received(data)
+
+    def send(self, data: bytes) -> None:
+        conn: socket.socket = self.request[1]
+        conn.sendto(data, self.client_address)
+
+
+class _ThreadingUDPServer(WorkerMixin, socketserver.ThreadingUDPServer):
+    unispy_param: ServerParams
+
+    def __init__(self, unispy_param: ServerParams, RequestHandlerClass) -> None:
+        self.unispy_param = unispy_param
+        server_address = (
+            self.unispy_param.config.listening_address,
+            self.unispy_param.config.listening_port,
+        )
+        self.allow_reuse_address = True
+        super().__init__(server_address, RequestHandlerClass)
+
+
+class UdpService(NetworkServiceBase):
+    handler_cls: type[socketserver.BaseRequestHandler] = UdpHandler
+
+    def __init__(self, param: ServerParams) -> None:
+        super().__init__(param)
+        self._server = _ThreadingUDPServer(param, self.handler_cls)
+
+    def __exit__(self, *args):
+        self._server.__exit__(*args)

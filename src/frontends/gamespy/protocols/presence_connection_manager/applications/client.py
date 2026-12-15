@@ -1,4 +1,5 @@
-import typing
+import secrets
+import string
 
 from frontends.gamespy.library.abstractions.client import ClientBase, ClientInfoBase
 from frontends.gamespy.library.abstractions.switcher import SwitcherBase
@@ -8,9 +9,6 @@ from frontends.gamespy.library.network.tcp_handler import TcpConnection
 from frontends.gamespy.protocols.presence_connection_manager.aggregates.enums import (
     LoginStatus,
     SdkRevisionType,
-)
-from frontends.gamespy.protocols.presence_connection_manager.aggregates.login_challenge import (
-    SERVER_CHALLENGE,
 )
 
 LOGIN_TICKET = "0000000000000000000000__"
@@ -30,6 +28,9 @@ class ClientInfo(ClientInfoBase):
     def __init__(self) -> None:
         super().__init__()
         self.login_status = LoginStatus.CONNECTED
+        self.server_challenge = "".join(
+            secrets.choice(string.ascii_uppercase) for _ in range(10)
+        )
 
 
 class Client(ClientBase):
@@ -66,8 +67,10 @@ class Client(ClientBase):
                 "The server challenge has already been sent. Cannot send another login challenge."
             )
         self.info.login_status = LoginStatus.PROCESSING
-        buffer = f"\\lc\\1\\challenge\\{SERVER_CHALLENGE}\\id\\1\\final\\".encode(
-            "ascii"
+        buffer = (
+            f"\\lc\\1\\challenge\\{self.info.server_challenge}\\id\\1\\final\\".encode(
+                "ascii"
+            )
         )
         self.log_network_sending(buffer)
         self.connection.send(buffer)

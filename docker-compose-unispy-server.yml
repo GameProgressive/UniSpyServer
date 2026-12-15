@@ -7,6 +7,11 @@ services:
     environment:
       - PYTHONPATH=/unispy-server/src:${PYTHONPATH:-}
       - UNISPY_CONFIG=/unispy-server/common/config.json
+      - UNISPY_PARTNER_AUTH_RESOLVER_ISSUER
+      - UNISPY_PARTNER_AUTH_RESOLVER_REQUEST_KEY_ID
+      - UNISPY_PARTNER_AUTH_RESOLVER_REQUEST_PRIVATE_KEY
+      - UNISPY_PARTNER_AUTH_RESOLVER_RESPONSE_KEY_ID
+      - UNISPY_PARTNER_AUTH_RESOLVER_RESPONSE_PRIVATE_KEY
     volumes:
       - ./:/unispy-server/
       - ./log:/root/Downloads/unispy-server/log/
@@ -191,6 +196,33 @@ services:
     depends_on:
       backends:
         condition: service_healthy
+    networks:
+      - unispy
+
+  ssl-edge:
+    profiles: ["ssl-edge"]
+    image: unispy-python
+    restart: always
+    stop_grace_period: 40s
+    environment:
+      - PYTHONPATH=/unispy-server/src
+      - UNISPY_CONFIG=/unispy-server/common/config.json
+      - UNISPY_SSL_EDGE_BIND_ADDR=0.0.0.0:443
+      - UNISPY_SSL_EDGE_UPSTREAM_ADDR=web:80
+      - UNISPY_SSL_EDGE_MODERN_CERT_FILE=/run/ssl-edge/fullchain.pem
+      - UNISPY_SSL_EDGE_MODERN_KEY_FILE=/run/ssl-edge/privkey.pem
+    volumes:
+      - ./src:/unispy-server/src:ro
+      - ./common/config.json:/unispy-server/common/config.json:ro
+      - ${UNISPY_SSL_EDGE_CERT_DIR:-/etc/unispy/ssl-edge}:/run/ssl-edge:ro
+    ports:
+      - "443:443"
+    command: python -u -m frontends.ssl_edge.server_launcher
+    depends_on:
+      backends:
+        condition: service_healthy
+      web:
+        condition: service_started
     networks:
       - unispy
 

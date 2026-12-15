@@ -97,6 +97,7 @@ class LoginHandler(CmdHandlerBase):
 
     def __init__(self, client: Client, request: LoginRequest) -> None:
         assert isinstance(request, LoginRequest)
+        request.server_challenge = client.info.server_challenge
         super().__init__(client, request)
 
     def _response_send(self) -> None:

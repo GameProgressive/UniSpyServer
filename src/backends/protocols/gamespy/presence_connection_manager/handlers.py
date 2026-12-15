@@ -1,4 +1,6 @@
-from backends.library.abstractions.contracts import OKResponse, RequestBase
+import hashlib
+
+from backends.library.abstractions.contracts import OKResponse
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.gamespy.presence_connection_manager import data
 from backends.protocols.gamespy.presence_connection_manager.requests import (
@@ -8,9 +10,7 @@ from backends.protocols.gamespy.presence_connection_manager.requests import (
     BlockListRetriveRequest,
     BuddyListRetriveRequest,
     BuddyMessageFriendAddRequest,
-    DelBuddyRequest,
     GetProfileRequest,
-    InviteToRequest,
     KeepAliveRequest,
     LoginRequest,
     LogoutRequest,
@@ -19,10 +19,7 @@ from backends.protocols.gamespy.presence_connection_manager.requests import (
     RegisterCDKeyRequest,
     RegisterNickRequest,
     RemoveBlockRequest,
-    StatusInfoRequest,
     StatusRequest,
-    UpdateProfileRequest,
-    UpdateUserInfoRequest,
 )
 from backends.protocols.gamespy.presence_connection_manager.responses import (
     BlockListRetriveResponse,
@@ -36,18 +33,23 @@ from backends.protocols.gamespy.presence_connection_manager.responses import (
 from core.contracts.presence_connection_manager.enums import (
     LoginStatus,
     LoginType,
+    SdkRevisionType,
 )
+from core.contracts.presence_connection_manager.proof import generate_proof
 from core.contracts.presence_connection_manager.results import (
     BlockListResult,
     BuddyListResult,
     BuddyMessageFriendAddResult,
     GetProfileResult,
+    LoginData,
     LoginResult,
     RegisterCDKeyResult,
     RegisterNickResult,
 )
 from core.contracts.presence_search_player.exceptions import (
     GPLoginBadEmailException,
+    GPLoginBadPasswordException,
+    GPLoginBadPreAuthException,
     GPLoginException,
 )
 
@@ -66,6 +68,7 @@ class KeepAliveHandler(HandlerBase):
 
 class LoginHandler(HandlerBase):
     _request: LoginRequest
+    _data: LoginData | None
     response: LoginResponse
 
     def _data_operate(self) -> None:
@@ -99,9 +102,44 @@ class LoginHandler(HandlerBase):
         )
 
     def _auth_token_login(self) -> None:
-        assert self._request.data.auth_token is not None
-        self._data = data.get_user_infos_by_authtoken(
-            self._request.data.auth_token, self._session
+        from backends.protocols.gamespy.partner import provision
+        from backends.services.partner_auth import service
+
+        from .tickets import verify
+
+        req = self._request.data
+        assert req.auth_token is not None
+        resolved = service.resolve(
+            self._session, req.auth_token, req.partner_id, req.namespace_id
+        )
+        if resolved is None:
+            raise GPLoginBadPreAuthException()
+        proof_secret = hashlib.md5(resolved.partner_challenge.encode()).hexdigest()
+        if not verify(req, proof_secret):
+            raise GPLoginBadPreAuthException()
+        account = provision(self._session, resolved, req.game_name, req.product_id)
+        if account is None:
+            raise GPLoginBadPreAuthException()
+        user, profile, sub = account
+        # A resolver can replace the SDK's placeholder context.
+        req.partner_id = resolved.partnerid
+        if req.user_id not in (None, 0, user.id) or req.profile_id not in (
+            None,
+            0,
+            profile.id,
+        ):
+            raise GPLoginBadPreAuthException()
+        self._data = LoginData(
+            user_id=user.id,
+            profile_id=profile.id,
+            subprofile_id=sub.id,
+            nick=profile.nick,
+            email=user.email,
+            unique_nick=sub.unique_nick or profile.nick,
+            password_hash=proof_secret,
+            email_verified_flag=user.email_verified,
+            banned_flag=user.banned or user.deleted,
+            namespace_id=sub.namespace_id,
         )
 
     def _result_construct(self) -> None:
@@ -110,17 +148,32 @@ class LoginHandler(HandlerBase):
 
         from .tickets import issue
 
+        req = self._request.data
+        ticket = issue(req, self._data)
+        if ticket is None:
+            raise GPLoginBadPasswordException()
+        proof = generate_proof(
+            req.user_data,
+            req.type,
+            req.partner_id,
+            req.server_challenge,
+            req.user_challenge,
+            self._data.password_hash,
+        )
         self._result = LoginResult(
-            login_ticket=issue(self._request.data, self._data),
-            operation_id=self._request.data.operation_id,
-            data=self._data,
-            user_data=self._request.data.user_data,
-            type=self._request.data.type,
-            partner_id=self._request.data.partner_id,
-            user_challenge=self._request.data.user_challenge,
-            # !FIX ME: gamespy session key is 4 bytes int, not secure enough, so we just replace it with subprofileid for convience
-            # TODO in future we authenticate user with JWT token
+            login_ticket=ticket,
+            operation_id=req.operation_id,
+            data=self._data.model_copy(update={"password_hash": ""}),
+            user_data="",
+            type=req.type,
+            partner_id=req.partner_id,
+            user_challenge=req.user_challenge,
             subprofile_id=self._data.subprofile_id,
+            server_proof=proof,
+            remote_auth_ids=(
+                req.type == LoginType.AUTH_TOKEN
+                and SdkRevisionType.GPIREMOTE_AUTH_IDS_NOTIFICATION in req.sdk_revision
+            ),
         )
 
 

@@ -11,6 +11,7 @@ from core.contracts.presence_connection_manager.enums import (
     LoginType,
     SdkRevisionType,
 )
+from core.contracts.presence_connection_manager.proof import SERVER_CHALLENGE
 
 
 class ExtraInfo(BaseModel):
@@ -77,6 +78,8 @@ class SdkRevisionRequest(RequestBase):
 
 
 class LoginRequest(RequestBase):
+    # Filled by the frontend, never parsed from the client packet.
+    server_challenge: str = SERVER_CHALLENGE
     user_challenge: str
     response: str
     user_data: str
@@ -102,12 +105,9 @@ class LoginRequest(RequestBase):
     def model_post_init(self, context: Any) -> None:
         super().model_post_init(context)
         if self.type == LoginType.AUTH_TOKEN:
-            if (
-                self.auth_token is None
-                or self.user_id is None
-                or self.profile_id is None
-            ):
-                raise ValueError("auth token is missing")
+            # A new SDK client typically knows neither its user nor profile ID.
+            if not self.auth_token or self.user_data != self.auth_token:
+                raise ValueError("invalid authentication token")
         if self.type == LoginType.NICK_EMAIL:
             if self.nick is None or self.email is None or self.namespace_id is None:
                 raise ValueError("nick or email is missing")

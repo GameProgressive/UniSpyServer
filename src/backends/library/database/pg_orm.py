@@ -41,6 +41,14 @@ from backends.library.database.gamespy import (
     WebSession,
 )
 from backends.library.database.gcdkey import GCDKey, GCDKeySession
+from backends.library.database.partner_auth import (
+    Partner as PartnerIssuer,
+    PartnerAccount,
+    PartnerKey,
+    PartnerProfile,
+    PartnerRule,
+    PartnerToken,
+)
 from backends.library.database.sake import SakeRating, SakeTablePolicy
 from backends.library.database.sake_files import SakeFile
 from backends.library.database.statsmaster import StatsProcessor, StatsScore
@@ -77,6 +85,12 @@ __all__ = [
     "NatType",
     "PStorage",
     "Partner",
+    "PartnerAccount",
+    "PartnerIssuer",
+    "PartnerKey",
+    "PartnerProfile",
+    "PartnerRule",
+    "PartnerToken",
     "Profiles",
     "RelayServerCaches",
     "SakeFile",

@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.library.database.pg_orm import Profiles, SubProfiles, Users
+from backends.protocols.gamespy.partner import is_managed
 from backends.protocols.gamespy.presence_search_player import data
 from backends.protocols.gamespy.presence_search_player.requests import (
     CheckRequest,
@@ -90,6 +91,8 @@ class NewUserHandler(HandlerBase):
         self.user = data.get_user(self._request.data.email, self._session)
         if self.user is None:
             self._create_user()
+        elif is_managed(self._session, self.user.id):
+            raise GPException("Account managed by a partner")
 
         assert self.user
         assert isinstance(self.user.id, int)

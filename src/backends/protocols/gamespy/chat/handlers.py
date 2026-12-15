@@ -13,6 +13,7 @@ from backends.library.database.pg_orm import (
     ChatChannelUserCaches,
     ChatUserCaches,
 )
+from backends.protocols.gamespy import partner
 from backends.protocols.gamespy.chat import data
 from backends.protocols.gamespy.chat.brocker import get_brocker, get_manager
 from backends.protocols.gamespy.chat.helper import ChannelHelper
@@ -407,32 +408,54 @@ class LoginPreAuthHandler(HandlerBase):
 
         req = self._request.data
         profile_id = resolve(req.auth_token)
-        if not profile_id or not req.partner_challenge:
-            raise LoginFailedException("Invalid GP login ticket")
-        profile = (
-            self._session.query(Profiles)
-            .join(Users)
-            .filter(
-                Profiles.id == profile_id,
-                Users.deleted.is_(False),
-                Users.banned.is_(False),
+        if profile_id is not None:
+            # Preserve the GP ticket flow for clients already authenticated by GP.
+            profile = (
+                self._session.query(Profiles)
+                .join(Users)
+                .filter(
+                    Profiles.id == profile_id,
+                    Users.deleted.is_(False),
+                    Users.banned.is_(False),
+                )
+                .first()
             )
-            .first()
-        )
-        if not profile:
-            raise LoginFailedException("Invalid GP login ticket")
+            if (
+                not profile
+                or not req.partner_challenge
+                or not partner.allows_title(self._session, profile.id, req.game_name)
+            ):
+                raise LoginFailedException("Invalid login")
+            name = profile.nick
+        else:
+            if len(req.auth_token) == 24 and req.auth_token.endswith("__"):
+                raise LoginFailedException("Expired GP login ticket")
+            account = partner.with_challenge(
+                self._session, req.auth_token, req.partner_challenge, req.game_name
+            )
+            if account is None:
+                raise LoginFailedException("Invalid login")
+            _, profile, sub = account
+            name = sub.unique_nick or profile.nick
+        if (
+            not name
+            or name == "*"
+            or name.startswith(":")
+            or any(c.isspace() for c in name)
+        ):
+            raise LoginFailedException("No usable nickname")
         info = self._request.info
         self._user = ChatUserCaches(
             server_id=info.server_id,
             remote_ip=info.client_ip,
             remote_port=info.client_port,
-            nick_name=profile.nick,
+            nick_name=name,
             user_name=None,
-            game_name="",
+            game_name=req.game_name,
             update_time=datetime.now(),
         )
         self._session.add(self._user)
-        _flush_nick(self._session, "*", profile.nick)
+        _flush_nick(self._session, "*", name)
         self._result = LoginResult(profile_id=profile.id, user_id=profile.user_id)
 
 

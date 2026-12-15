@@ -18,6 +18,7 @@ from backends.library.database.pg_orm import (
     WebSession,
 )
 from backends.library.database.sake import SakeRating, SakeTablePolicy
+from backends.protocols.gamespy.partner import allows_title, local_accounts
 from backends.protocols.gamespy.presence_connection_manager.tickets import resolve
 from core.contracts.web_services.auth.exceptions import (
     AuthException,
@@ -80,6 +81,7 @@ def authenticate_profile(
         .join(SubProfiles, SubProfiles.profile_id == Profiles.id)
         .where(
             Profiles.nick == nick,
+            local_accounts(),
             Users.email == email,
             Users.banned.is_(False),
             Users.deleted.is_(False),
@@ -104,38 +106,6 @@ def authenticate_profile(
     )
 
 
-def get_info_by_authtoken(
-    auth_token: str, session: Session
-) -> tuple[int, int, str, str, str] | None:
-    """
-    return [user_id,profile_id,profile_nick,unique_nick,cdkey_hash]
-    """
-
-    result = (
-        session.query(
-            Users.id,
-            Profiles.id,
-            Profiles.nick,
-            SubProfiles.unique_nick,
-            SubProfiles.cd_key_enc,
-        )
-        .join(Profiles, Profiles.user_id == Users.id)
-        .join(SubProfiles, SubProfiles.profile_id == Profiles.id)
-        .where(SubProfiles.auth_token == auth_token)
-        .first()
-    )
-    if result is None:
-        return None
-
-    userid, profileid, nick, uniquenick, cd_key_enc = result
-    assert isinstance(userid, int)
-    assert isinstance(profileid, int)
-    assert isinstance(nick, str)
-    assert isinstance(uniquenick, str)
-    assert isinstance(cd_key_enc, str)
-    return (userid, profileid, nick, uniquenick, cd_key_enc)
-
-
 def get_info_by_uniquenick(
     uniquenick: str, namespace_id: int, session: Session, password: str, partner_id: int
 ) -> tuple[int, int, str, str, str | None] | None:
@@ -151,6 +121,9 @@ def get_info_by_uniquenick(
             SubProfiles.unique_nick == uniquenick,
             SubProfiles.partner_id == partner_id,
             Users.password == password,
+            local_accounts(),
+            Users.deleted.is_(False),
+            Users.banned.is_(False),
             SubProfiles.namespace_id == namespace_id,
         )
         .first()
@@ -193,8 +166,8 @@ def token_digest(token: str) -> str:
 
 
 def profile_for(session: Session, game_id: int, token: str) -> int | None:
-    return session.scalar(
-        select(WebSession.profile_id)
+    match = session.execute(
+        select(WebSession.profile_id, Games.game_name)
         .join(Profiles, Profiles.id == WebSession.profile_id)
         .join(Users, Users.id == Profiles.user_id)
         .join(Games, Games.game_id == WebSession.game_id)
@@ -206,7 +179,10 @@ def profile_for(session: Session, game_id: int, token: str) -> int | None:
             WebSession.game_id == game_id,
             WebSession.expires_at > func.now(),
         )
-    )
+    ).one_or_none()
+    if match is None or not allows_title(session, match[0], match[1]):
+        return None
+    return match[0]
 
 
 def _owner(session: Session, req) -> int:
@@ -243,7 +219,7 @@ def _owner(session: Session, req) -> int:
         owner = profile_for(session, req.game_id, req.login_ticket)
     else:
         owner = None
-    if owner is None:
+    if owner is None or (ticket and not allows_title(session, owner, game.game_name)):
         raise SakeException(SakeCode.LOGIN_TICKET_INVALID.value, req.command_name)
     return owner
 

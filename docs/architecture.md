@@ -31,3 +31,25 @@ includes function-local imports and literal dynamic imports. Integration
 tests may import both services. Live CI jobs expose only one service and
 core to each Python process via separate search paths. See [CI](ci-cd.md)
 for disposable service requirements.
+
+## Shared network library
+
+Import generic TCP, UDP, HTTP and WebSocket support from `frontends.library`.
+Use ServerParams to set worker limits and shutdown grace. Supply a connection
+subclass for framing or a socket handler for a raw transport. Each protocol
+keeps its parser, message boundaries and error mapping. The GameSpy imports
+remain available as adapters. The common library cannot import a protocol.
+
+ServiceBase accepts a ServerConfig or a configuration key. The frontend
+registers its protocol, stable server ID, service name, listening endpoint
+and process instance with the backend. It renews the 90-second Redis lease
+every 30 seconds. PostgreSQL stores the owner. A new registration supersedes
+the previous instance. Stale heartbeats return HTTP 409, including after a
+Redis restart. An explicit shutdown revokes only the owning instance.
+
+Use GET /services with optional protocol, name, server_id and online filters.
+GET /services/common/SSLEdge?online=true returns active SSL Edge instances.
+Keep discovery and backend RPC on a trusted network. The unused public
+/token placeholder has been removed. Per-protocol provider identities use
+[signed partner authentication](partner-auth.md). See [SSL Edge](ssl-edge.md)
+for certificate selection and deployment.

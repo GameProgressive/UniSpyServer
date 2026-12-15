@@ -36,17 +36,19 @@ class LoginRequest(shared.LoginRequest, RequestBase):
         other_data = LoginRequest.parse_other_data(data)
         data_dict["user_challenge"] = data.request_dict["challenge"]
         data_dict["response"] = data.request_dict["response"]
+        if "authtoken" in data.request_dict:
+            if any(key in data.request_dict for key in ("uniquenick", "user", "lt")):
+                raise GPParseException("Ambiguous login method")
+            data_dict["type"] = LoginType.AUTH_TOKEN
+            data_dict["auth_token"] = data.request_dict["authtoken"]
+            data_dict["user_data"] = data_dict["auth_token"]
+            data_dict["namespace_id"] = data.request_dict.get("namespaceid", 0)
+            return LoginRequest(**other_data, **data_dict)
         if "uniquenick" in data.request_dict and "namespaceid" in data.request_dict:
             data_dict["namespace_id"] = data.request_dict["namespaceid"]
             data_dict["type"] = LoginType.UNIQUENICK_NAMESPACE_ID
             data_dict["unique_nick"] = data.request_dict["uniquenick"]
             data_dict["user_data"] = data_dict["unique_nick"]
-            data = LoginRequest(**other_data, **data_dict)
-            return data
-        elif "authtoken" in data.request_dict:
-            data_dict["type"] = LoginType.AUTH_TOKEN
-            data_dict["auth_token"] = data.request_dict["authtoken"]
-            data_dict["user_data"] = data_dict["auth_token"]
             data = LoginRequest(**other_data, **data_dict)
             return data
         elif "user" in data.request_dict:

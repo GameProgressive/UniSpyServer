@@ -3,11 +3,12 @@
 import hashlib
 import hmac
 import secrets
+
 from redis import Redis
+
 from core.configs import CONFIG
 from core.contracts.presence_connection_manager.proof import (
     generate_proof,
-    SERVER_CHALLENGE,
 )
 from core.contracts.presence_connection_manager.requests import LoginRequest
 from core.contracts.presence_connection_manager.results import LoginData
@@ -19,16 +20,25 @@ def key(ticket: str) -> str:
     return "unispy:gp:ticket:" + hashlib.sha256(ticket.encode()).hexdigest()
 
 
-def issue(req: LoginRequest, player: LoginData) -> str | None:
+def verify(req: LoginRequest, password_hash: str) -> bool:
     expected = generate_proof(
         req.user_data,
         req.type,
         req.partner_id,
         req.user_challenge,
-        SERVER_CHALLENGE,
-        player.password_hash,
+        req.server_challenge,
+        password_hash,
     )
-    if player.banned_flag or not hmac.compare_digest(expected, req.response.lower()):
+    return bool(
+        req.user_challenge
+        and req.server_challenge
+        and req.response.isascii()
+        and hmac.compare_digest(expected, req.response.lower())
+    )
+
+
+def issue(req: LoginRequest, player: LoginData) -> str | None:
+    if player.banned_flag or not verify(req, player.password_hash):
         return None
     ticket = secrets.token_urlsafe(16) + "__"
     store.setex(key(ticket), 3600, str(player.profile_id))

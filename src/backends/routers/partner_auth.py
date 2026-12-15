@@ -1,0 +1,52 @@
+"""Authenticated partner resolver. This endpoint never issues credentials."""
+
+import os
+
+from fastapi import APIRouter, Request, Response
+from fastapi.concurrency import run_in_threadpool
+from redis.exceptions import RedisError
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
+
+from backends.library.database.engine import get_engine
+from backends.services.partner_auth import service, wire
+from backends.services.register import leases
+
+router = APIRouter()
+_NO_STORE = {"Cache-Control": "no-store"}
+
+
+def _claim(key: str, ttl: int) -> bool:
+    return bool(leases.set(key, "1", nx=True, ex=ttl))
+
+
+def _resolve(issuer: str, request: Request, body: bytes) -> Response:
+    try:
+        with Session(get_engine()) as db:
+            keys = service.public_keys(db, issuer, "request")
+            query = wire.verify_request(request.headers, body, keys, _claim)
+            # Only the designated authority's own grants may be exported.
+            identity = service.local_grant(db, query, issuer)
+            if identity is None:
+                return Response(status_code=404, headers=_NO_STORE)
+            payload, headers = wire.sign_response(
+                identity, wire.SigningKey.from_env("RESPONSE")
+            )
+            return Response(payload, headers={**headers, **_NO_STORE})
+    except wire.WireError as exc:
+        return Response(status_code=exc.status_code, headers=_NO_STORE)
+    except (RedisError, SQLAlchemyError, ValueError):
+        return Response(status_code=503, headers=_NO_STORE)
+
+
+@router.post("/internal/partner-auth/resolve", include_in_schema=False)
+async def resolve_partner(request: Request) -> Response:
+    issuer = os.environ.get("UNISPY_PARTNER_AUTH_RESOLVER_ISSUER")
+    if not issuer:
+        return Response(status_code=404, headers=_NO_STORE)
+    body = bytearray()
+    async for chunk in request.stream():
+        if len(body) + len(chunk) > wire.MAX_RESOLVER_BODY_BYTES:
+            return Response(status_code=413, headers=_NO_STORE)
+        body.extend(chunk)
+    return await run_in_threadpool(_resolve, issuer, request, bytes(body))

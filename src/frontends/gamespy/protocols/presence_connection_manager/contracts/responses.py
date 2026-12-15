@@ -65,7 +65,8 @@ class LoginResponse(ResponseBase):
         assert isinstance(result, LoginResult)
 
     def build(self):
-        response_proof = generate_proof(
+        # Archived SDK packet fixtures predate backend-generated proofs.
+        response_proof = self._result.server_proof or generate_proof(
             self._result.user_data,
             self._result.type,
             self._result.partner_id,
@@ -73,7 +74,10 @@ class LoginResponse(ResponseBase):
             self._result.user_challenge,
             self._result.data.password_hash,
         )
-        self.sending_buffer = f"\\lc\\2\\sesskey\\{self._result.subprofile_id}\\proof\\{response_proof}\\userid\\{self._result.data.user_id}\\profileid\\{self._result.data.profile_id}"
+        self.sending_buffer = ""
+        if self._result.remote_auth_ids:
+            self.sending_buffer = f"\\rar\\namespaceid\\{self._result.data.namespace_id}\\partnerid\\{self._result.partner_id}\\final\\"
+        self.sending_buffer += f"\\lc\\2\\sesskey\\{self._result.subprofile_id}\\proof\\{response_proof}\\userid\\{self._result.data.user_id}\\profileid\\{self._result.data.profile_id}"
 
         if self._result.data.unique_nick is not None:
             self.sending_buffer += "\\uniquenick\\" + self._result.data.unique_nick

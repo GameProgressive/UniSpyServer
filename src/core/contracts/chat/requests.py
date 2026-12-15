@@ -43,6 +43,7 @@ class ListLimitRequest(ListRequest):
 
 
 class LoginPreAuthRequest(RequestBase):
+    game_name: str = ""
     auth_token: str
     partner_challenge: str
 

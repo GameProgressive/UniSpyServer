@@ -39,13 +39,15 @@ Registration, heartbeat and unregister accept an optional protocol field
 includes protocol. Redis leases now include protocol. Existing processes
 appear offline until their next heartbeat. Old leases expire within 90 seconds.
 
-## Existing split schemas
+## Existing split schemas and GameSpy deployments
 
-If you applied the schema split before GameSpy services were added, run the
-updated protocol_schemas.sql command above once. It detects the existing
-split and adds the [GameSpy service tables](../../docs/gamespy-services.md)
-without renaming schemas again. Existing Docker volumes also need this upgrade.
-Databases upgraded from P1 with the current script already include these tables.
+Run the updated protocol_schemas.sql once on an existing split database, including
+a database that already has the GameSpy service tables. It recognizes the nine
+GameSpy service tables as a group and preserves existing registrations and
+scores. The migration adds instance ownership and the
+[partner registry](../../docs/partner-auth.md). Existing Docker volumes need
+this upgrade. A database with common.partner_issuers already has this version.
+Do not rerun it on such a database.
 
 ## New installation
 
@@ -56,5 +58,5 @@ psql -X -f common/init.sql
 ```
 
 The script loads the populated P1 baseline UniSpy_pg.sql and applies the
-schema split and GameSpy service tables. Docker Compose runs the same
+schema split, GameSpy services and the partner registry. Docker Compose runs the same
 files in order on first startup only. Do not rerun the catalog importer or migration on this database.

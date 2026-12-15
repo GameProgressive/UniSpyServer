@@ -10,13 +10,14 @@ For a new database use `common/init.sql`. Docker Compose loads the same scripts
 on first startup. For an existing database with the `gamespy` and `common`
 schemas, back up the database and stop writers. Run the following once from the
 repository root with the database owner and the usual PostgreSQL environment.
+Skip this step if common.partner_issuers already exists.
 
 ```sh
 psql -X -v ON_ERROR_STOP=1 -f common/migrations/protocol_schemas.sql
 ```
 
-This transaction adds nine tables in `gamespy`. It does not replace any game,
-account or registration data. A naming conflict rolls back the transaction.
+The transaction adds missing GameSpy services and the [partner registry](partner-auth.md).
+It preserves existing games, accounts and registrations. A naming conflict rolls back the transaction.
 Grant the runtime role access to the new tables and sequences if it differs
 from the database owner. Restart the backend before the frontends. For older
 databases see the [schema upgrade](../common/migrations/schema_p1.md). The same

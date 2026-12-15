@@ -41,6 +41,7 @@ class ChatNickTests(TestCase):
             db.exec_driver_sql(
                 "CREATE TABLE users(id, email, password, banned, deleted)"
             )
+            db.exec_driver_sql("CREATE TABLE partner_accounts(user_id)")
             db.exec_driver_sql("CREATE TABLE profiles(id, user_id, nick)")
             db.exec_driver_sql(
                 "CREATE TABLE subprofiles(profile_id, namespace_id, unique_nick)"

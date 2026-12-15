@@ -23,8 +23,17 @@ class SchemaTests(unittest.TestCase):
             },
             set(Base.metadata.tables),
         )
-        self.assertEqual(db.get_table_names(schema="common"), ["frontend_info"])
-        self.assertEqual(len(db.get_table_names(schema="gamespy")), 32)
+        self.assertEqual(
+            set(db.get_table_names(schema="common")),
+            {
+                "frontend_info",
+                "partner_issuers",
+                "partner_rules",
+                "partner_keys",
+                "partner_tokens",
+            },
+        )
+        self.assertEqual(len(db.get_table_names(schema="gamespy")), 34)
         for table in Base.metadata.sorted_tables:
             with self.subTest(table=table.fullname):
                 columns = {
@@ -61,7 +70,11 @@ class SchemaTests(unittest.TestCase):
                             tuple(fk["referred_columns"]),
                             fk.get("options", {}).get("ondelete"),
                         )
-                        for fk in db.get_foreign_keys(table.name, schema=table.schema)
+                        for fk in db.get_foreign_keys(
+                            table.name,
+                            schema=table.schema,
+                            postgresql_ignore_search_path=True,
+                        )
                     },
                     {
                         (

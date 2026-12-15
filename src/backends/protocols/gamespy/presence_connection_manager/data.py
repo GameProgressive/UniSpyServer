@@ -15,6 +15,7 @@ from backends.library.database.pg_orm import (
     SubProfiles,
     Users,
 )
+from backends.protocols.gamespy.partner import local_accounts
 from core.contracts.presence_connection_manager.enums import (
     GPStatusCode,
     LoginStatus,
@@ -195,6 +196,8 @@ def get_user_infos_by_uniquenick_namespace_id(
         .where(
             SubProfiles.unique_nick == unique_nick,
             SubProfiles.namespace_id == namespace_id,
+            Users.deleted.is_(False),
+            local_accounts(),
         )
         .first()
     )
@@ -224,7 +227,12 @@ def get_user_infos_by_nick_email(
         session.query(*_login_infos)
         .join(Users)
         .join(SubProfiles)
-        .where(Users.email == email, Profiles.nick == nick)
+        .where(
+            Users.email == email,
+            Profiles.nick == nick,
+            Users.deleted.is_(False),
+            local_accounts(),
+        )
         .first()
     )
     if result is None:
@@ -261,34 +269,6 @@ def update_online_status(subprofile_id: int, status: LoginStatus, session: Sessi
     if status == LoginStatus.DISCONNECTED:
         profile.status = GPStatusCode.OFFLINE
     session.flush()
-
-
-def get_user_infos_by_authtoken(auth_token: str, session: Session) -> LoginData | None:
-
-    result = (
-        session.query(*_login_infos)
-        .join(Users, Profiles.user_id == Users.id)
-        .join(SubProfiles, Profiles.id == SubProfiles.profile_id)
-        .where(SubProfiles.auth_token == auth_token)
-        .first()
-    )
-
-    if result is None:
-        return None
-
-    login = LoginData(
-        user_id=result[0],
-        profile_id=result[1],
-        subprofile_id=result[2],
-        nick=result[3],
-        email=result[4],
-        unique_nick=result[5],
-        password_hash=result[6],
-        email_verified_flag=result[7],
-        banned_flag=result[8],
-        namespace_id=result[9],
-    )
-    return login
 
 
 def get_block_list(profile_id: int, namespace_id: int, session: Session) -> list[int]:

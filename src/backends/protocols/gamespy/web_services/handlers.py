@@ -1,8 +1,10 @@
+import hashlib
 from datetime import datetime
 
 from backends.library.abstractions.contracts import RequestBase
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.library.database.pg_orm import Games, Profiles, SubProfiles, Users
+from backends.protocols.gamespy import partner
 from backends.protocols.gamespy.web_services import data
 from backends.protocols.gamespy.web_services.requests import (
     CreateRecordRequest,
@@ -39,10 +41,10 @@ from backends.protocols.gamespy.web_services.responses import (
     SearchForRecordsResponse,
     UpdateRecordResponse,
 )
+from core.contracts.web_services.auth.enums import CommandName as AuthCommand
 from core.contracts.web_services.auth.exceptions import (
     InvalidGameId,
     InvalidPasswordException,
-    UserNotFoundException,
 )
 from core.contracts.web_services.auth.results import (
     CreateUserAccountResult,
@@ -123,31 +125,43 @@ class LoginRemoteAuthHandler(HandlerBase):
     response: LoginRemoteAuthRepsonse
 
     def _data_operate(self) -> None:
-        self.data = data.get_info_by_authtoken(
-            auth_token=self._request.data.auth_token, session=self._session
-        )
-
-        if self.data is None:
-            raise UserNotFoundException(
-                "No account exists with the provided authtoken.",
-                self._request.data.command_name,
+        req = self._request.data
+        game_name = ""
+        if (
+            req.game_id
+            or req.command_name == AuthCommand.LOGIN_REMOTE_AUTH_WITH_GAME_ID
+        ):
+            game = (
+                self._session.get(Games, req.game_id)
+                if req.game_id is not None
+                else None
             )
-
-    def _result_construct(self) -> None:
-        assert self.data is not None
-        assert self._request.data.raw_request.headers is not None
+            if game is None or game.disabled:
+                raise InvalidGameId("Invalid game", req.command_name)
+            game_name = game.game_name
+        account = partner.with_challenge(
+            self._session,
+            req.auth_token,
+            req.challenge,
+            game_name,
+            req.partner_code,
+            req.namespace_id,
+        )
+        if account is None:
+            raise InvalidPasswordException("Invalid credentials", req.command_name)
+        user, profile, sub = account
         self._result = LoginRemoteAuthResult(
-            headers=self._request.data.raw_request.headers,
-            command_name=self._request.data.command_name,
-            session_token="example_token",
-            user_id=self.data[0],
-            profile_id=self.data[1],
-            profile_nick=self.data[2],
-            unique_nick=self.data[3],
-            cdkey_hash=self.data[4],
-            version=self._request.data.version,
-            namespace_id=self._request.data.namespace_id,
-            partner_code=self._request.data.partner_code,
+            headers={},
+            command_name=req.command_name,
+            session_token=data.issue_session(self._session, req.game_id, profile.id),
+            user_id=user.id,
+            profile_id=profile.id,
+            profile_nick=profile.nick,
+            unique_nick=sub.unique_nick or profile.nick,
+            cdkey_hash=hashlib.md5((sub.cd_key_enc or "").encode()).hexdigest(),
+            version=req.version,
+            namespace_id=sub.namespace_id,
+            partner_code=sub.partner_id,
         )
 
 

@@ -2,8 +2,8 @@ from frontends.gamespy.library.encryption.gs_encryption import ChatCrypt
 from frontends.gamespy.protocols.chat.abstractions.contract import IrcParam, RequestBase
 from frontends.gamespy.protocols.chat.abstractions.handler import (
     ChannelHandlerBase,
-    CmdHandlerBase,
     ChannelMessageHandlerBase,
+    CmdHandlerBase,
     PostLoginHandlerBase,
 )
 from frontends.gamespy.protocols.chat.aggregates.enums import (
@@ -27,8 +27,8 @@ from frontends.gamespy.protocols.chat.contracts.requests import (
     JoinRequest,
     KickRequest,
     ListRequest,
-    LoginRequest,
     LoginPreAuthRequest,
+    LoginRequest,
     ModeRequest,
     NamesRequest,
     NickRequest,
@@ -145,7 +145,8 @@ class GetKeyHandler(CmdHandlerBase):
 
 
 from core.contracts.chat.results import RelayResult
-from ..contracts.responses import RelayResponse, InvitationResponse
+
+from ..contracts.responses import InvitationResponse, RelayResponse
 
 
 class LoginPreAuthHandler(CmdHandlerBase):
@@ -154,6 +155,7 @@ class LoginPreAuthHandler(CmdHandlerBase):
     _response: LoginResponse
 
     def _data_operate(self) -> None:
+        self._request.game_name = self._client.info.gamename or ""
         super()._data_operate()
         self._client.info.login_profile_id = self._result.profile_id
 

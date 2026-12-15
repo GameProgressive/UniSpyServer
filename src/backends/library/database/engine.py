@@ -12,6 +12,7 @@ def get_engine() -> Engine:
             CONFIG.postgresql.url,
             native_inet_types=False,
             pool_pre_ping=True,
+            hide_parameters=True,
             pool_timeout=3,
             connect_args={"connect_timeout": 3},
         )

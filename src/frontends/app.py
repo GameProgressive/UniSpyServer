@@ -19,7 +19,6 @@ if __name__ == "__main__":
         raise SystemExit(0)
 
     from core.configs import CONFIG
-    from frontends.gamespy.library.abstractions.server_launcher import ServicesFactory
     from frontends.gamespy.protocols.chat.applications.server_launcher import (
         Service as chat,
     )
@@ -53,9 +52,29 @@ if __name__ == "__main__":
     from frontends.gamespy.protocols.web_services.applications.server_launcher import (
         Service as web,
     )
+    from frontends.library.abstractions.server_launcher import (
+        ServiceBase,
+        ServicesFactory,
+    )
+    from frontends.ssl_edge.server_launcher import Service as EdgeService
+    from frontends.ssl_edge.server_launcher import enabled as edge_enabled
 
-    launchers = [chat(), gs(), gtr(), nn(), pcm(), psp(), qr(), sb1(), sb2(), web()]
+    launchers: list[ServiceBase] = [
+        chat(),
+        gs(),
+        gtr(),
+        nn(),
+        pcm(),
+        psp(),
+        qr(),
+        sb1(),
+        sb2(),
+        web(),
+    ]
     if "GCDKey" in CONFIG.servers:
         launchers.append(gcdkey())
+
+    if edge_enabled():
+        launchers.append(EdgeService())
 
     ServicesFactory(launchers).start()

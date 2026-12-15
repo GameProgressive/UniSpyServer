@@ -1,4 +1,4 @@
--- One-time upgrade from the legacy or split schema. Stop backend writers first.
+-- One-time upgrade from the legacy, split or GameSpy services schema. Stop backend writers first.
 -- Keep this script self-contained for the PostgreSQL Compose init mount.
 BEGIN;
 SET LOCAL lock_timeout = '10s';
@@ -20,6 +20,21 @@ BEGIN
     END IF;
 END
 $migration$;
+
+-- Existing GameSpy deployments already have all nine service tables.
+DO $gamespy$
+BEGIN
+    IF to_regclass('gamespy.gcd_keys') IS NOT NULL THEN
+        IF EXISTS (
+            SELECT 1 FROM unnest(ARRAY['gcd_key_sessions', 'sake_table_policies',
+                'sake_ratings', 'sake_files', 'atlas_statistics', 'atlas_stat_queries',
+                'stats_processors', 'stats_scores']) AS existing(name)
+            WHERE to_regclass('gamespy.' || name) IS NULL
+        ) THEN
+            RAISE EXCEPTION 'Incomplete GameSpy service schema';
+        END IF;
+        RETURN;
+    END IF;
 
 -- Provision (product_id, cd_key) only in the
 -- private database. A product_id of -1 is an explicitly shared catalog entry.
@@ -123,5 +138,85 @@ CREATE TABLE gamespy.stats_scores (
 INSERT INTO gamespy.stats_processors(game_name, package) VALUES
     ('st_highscore','st_highscore'), ('st_rank','st_rank'),
     ('thugpc','thug'), ('thug2pc','thug2');
+
+END
+$gamespy$;
+
+-- Common service ownership and signed external identities.
+ALTER TABLE common.frontend_info ADD COLUMN instance_id uuid;
+
+CREATE TABLE common.partner_issuers (
+    issuer VARCHAR(96) NOT NULL,
+    enabled BOOLEAN DEFAULT true NOT NULL,
+    resolver_url TEXT,
+    PRIMARY KEY (issuer),
+    CONSTRAINT issuer_format CHECK (issuer ~ '^[a-z0-9][a-z0-9_.:-]{0,95}$')
+);
+
+CREATE TABLE common.partner_keys (
+    issuer VARCHAR(96) NOT NULL,
+    purpose VARCHAR(8) NOT NULL,
+    key_id VARCHAR(96) NOT NULL,
+    public_key TEXT NOT NULL,
+    enabled BOOLEAN DEFAULT true NOT NULL,
+    not_before TIMESTAMP WITH TIME ZONE,
+    not_after TIMESTAMP WITH TIME ZONE,
+    PRIMARY KEY (issuer, purpose, key_id),
+    CHECK (purpose IN ('request', 'response')),
+    CHECK (not_before < not_after),
+    FOREIGN KEY(issuer) REFERENCES common.partner_issuers (issuer)
+);
+
+CREATE TABLE common.partner_rules (
+    issuer VARCHAR(96) NOT NULL,
+    partner_id INTEGER NOT NULL,
+    namespace_id INTEGER NOT NULL,
+    enabled BOOLEAN DEFAULT true NOT NULL,
+    game_names TEXT[] DEFAULT '{}'::text[] NOT NULL,
+    PRIMARY KEY (issuer, partner_id, namespace_id),
+    CHECK (partner_id >= 0 AND namespace_id >= 0),
+    FOREIGN KEY(issuer) REFERENCES common.partner_issuers (issuer)
+);
+
+CREATE TABLE gamespy.partner_accounts (
+    issuer VARCHAR(96) NOT NULL,
+    partner_id INTEGER NOT NULL,
+    account_key VARCHAR(128) NOT NULL,
+    user_id INTEGER NOT NULL,
+    PRIMARY KEY (issuer, partner_id, account_key),
+    FOREIGN KEY(issuer) REFERENCES common.partner_issuers (issuer),
+    UNIQUE (user_id),
+    FOREIGN KEY(user_id) REFERENCES gamespy.users (id)
+);
+
+CREATE TABLE common.partner_tokens (
+    token_hash VARCHAR(64) NOT NULL,
+    issuer VARCHAR(96) NOT NULL,
+    partner_id INTEGER NOT NULL,
+    namespace_id INTEGER NOT NULL,
+    attributes JSONB NOT NULL,
+    challenge VARCHAR(255) NOT NULL,
+    expires_at BIGINT NOT NULL,
+    revoked BOOLEAN DEFAULT false NOT NULL,
+    PRIMARY KEY (token_hash),
+    FOREIGN KEY(issuer, partner_id, namespace_id) REFERENCES common.partner_rules (issuer, partner_id, namespace_id)
+);
+
+CREATE INDEX partner_token_expiry ON common.partner_tokens (expires_at);
+
+CREATE TABLE gamespy.partner_profiles (
+    issuer VARCHAR(96) NOT NULL,
+    partner_id INTEGER NOT NULL,
+    account_key VARCHAR(128) NOT NULL,
+    namespace_id INTEGER NOT NULL,
+    profile_key VARCHAR(96) NOT NULL,
+    profile_id INTEGER NOT NULL,
+    PRIMARY KEY (issuer, partner_id, account_key, namespace_id, profile_key),
+    FOREIGN KEY(issuer, partner_id, account_key) REFERENCES gamespy.partner_accounts (issuer, partner_id, account_key),
+    UNIQUE (profile_id),
+    FOREIGN KEY(profile_id) REFERENCES gamespy.profiles (id)
+);
+
+CREATE UNIQUE INDEX partner_persona_unique ON gamespy.partner_profiles (issuer, partner_id, namespace_id, profile_key) WHERE profile_key <> '';
 
 COMMIT;

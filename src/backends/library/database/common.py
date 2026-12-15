@@ -25,6 +25,7 @@ class FrontendInfo(Base):
     )
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     server_id: Mapped[UUIDValue] = mapped_column(UUID, nullable=False)
+    instance_id: Mapped[UUIDValue | None] = mapped_column(UUID)
     server_name: Mapped[str] = mapped_column(nullable=False)
     external_ip: Mapped[str] = mapped_column(nullable=False)
     listening_ip: Mapped[str] = mapped_column(INET, nullable=False)

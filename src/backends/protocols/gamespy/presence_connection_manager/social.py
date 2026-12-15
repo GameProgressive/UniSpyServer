@@ -1,19 +1,21 @@
-from sqlalchemy import or_, and_
-from backends.library.abstractions.contracts import RequestBase, DataResponse
+from sqlalchemy import and_, or_
+
+from backends.library.abstractions.contracts import DataResponse, RequestBase
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.library.database.pg_orm import (
+    Blacklist,
+    Friendlist,
     Profiles,
     SubProfiles,
     Users,
-    Friendlist,
-    Blacklist,
 )
+from backends.protocols.gamespy.partner import is_managed
+from core.contracts.presence_connection_manager.enums import CommandName, GPStatusCode
+from core.contracts.presence_connection_manager.requests import ExtraInfo
 from core.contracts.presence_connection_manager.social import (
     SocialCommand,
     SocialResult,
 )
-from core.contracts.presence_connection_manager.requests import ExtraInfo
-from core.contracts.presence_connection_manager.enums import GPStatusCode, CommandName
 
 
 class SocialRequest(RequestBase):
@@ -57,6 +59,11 @@ class SocialHandler(HandlerBase):
             )
             if cmd == CommandName.UPDATEUI:
                 email = f.get("email", user.email).strip()
+                if is_managed(db, user.id) and (
+                    email != user.email or req.password_hash
+                ):
+                    result.error = 0x501
+                    return
                 if (
                     not email
                     or "@" not in email

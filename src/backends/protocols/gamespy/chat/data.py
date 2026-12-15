@@ -15,6 +15,7 @@ from backends.library.database.pg_orm import (
     Users,
     get_engine,
 )
+from backends.protocols.gamespy.partner import local_accounts
 from core.contracts.chat.exceptions import (
     ChatException,
     LoginFailedException,
@@ -42,6 +43,7 @@ def resolve_chat_login(
         .join(SubProfiles, Profiles.id == SubProfiles.profile_id)
         .where(
             Users.password == password_hash,
+            local_accounts(),
             Users.banned.is_(False),
             Users.deleted.is_(False),
             SubProfiles.namespace_id == namespace_id,
