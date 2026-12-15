@@ -15,3 +15,12 @@ class PacketRequest(RequestBase):
     def ipv4_only(cls, info: ClientInfo) -> ClientInfo:
         IPv4Address(info.client_ip)
         return info
+
+
+from uuid import UUID
+
+from pydantic import BaseModel
+
+
+class ExpireRequest(BaseModel):
+    server_id: UUID

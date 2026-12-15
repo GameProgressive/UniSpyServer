@@ -539,3 +539,23 @@ def update_record(session, req):
 
 def delete_record(session, req):
     session.delete(_editable(session, req, deleting=True))
+
+
+def insert(session: Session, record: object) -> None:
+    session.add(record)
+    session.flush()
+
+
+def game_by_id(session: Session, game_id: int):
+    from backends.library.database.pg_orm import Games
+
+    return session.get(Games, game_id)
+
+
+def account_taken(session: Session, email, nick, namespace, partner) -> bool:
+    return bool(
+        session.query(Users).filter_by(email=email).first()
+        or session.query(SubProfiles)
+        .filter_by(unique_nick=nick, namespace_id=namespace, partner_id=partner)
+        .first()
+    )

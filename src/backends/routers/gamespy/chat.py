@@ -68,7 +68,7 @@ from backends.protocols.gamespy.chat.requests import (
     WhoIsRequest,
     WhoRequest,
 )
-from backends.protocols.gamespy.chat.response import (
+from backends.protocols.gamespy.chat.responses import (
     AtmResponse,
     CryptResponse,
     GetCkeyResponse,

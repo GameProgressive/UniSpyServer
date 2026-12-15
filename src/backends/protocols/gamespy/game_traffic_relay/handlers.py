@@ -1,15 +1,11 @@
-from datetime import datetime, timedelta
-import logging
-import socket
-from backends.library.abstractions.contracts import OKResponse
+import backends.protocols.gamespy.game_traffic_relay.data as data
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.library.database.pg_orm import RelayServerCaches
 from backends.protocols.gamespy.game_traffic_relay.requests import (
     GtrHeartBeatRequest,
 )
 
-import backends.protocols.gamespy.game_traffic_relay.data as data
-from core.exceptions.general import UniSpyException
+from .responses import OKResponse
 
 
 class GtrHeartBeatHandler(HandlerBase):
@@ -19,7 +15,9 @@ class GtrHeartBeatHandler(HandlerBase):
     def _data_operate(self) -> None:
         data.check_expired_server(self._session)
         info = data.search_relay_server(
-            self._request.data.server_id, self._request.data.public_ip_address, self._session
+            self._request.data.server_id,
+            self._request.data.public_ip_address,
+            self._session,
         )
         if info is None:
             info = RelayServerCaches(

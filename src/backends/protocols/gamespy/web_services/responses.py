@@ -93,3 +93,17 @@ class GetRecordLimitResponse(DataResponse):
 
 class RateRecordResponse(DataResponse):
     result: RateRecordResult
+
+
+from backends.library.abstractions.contracts import DataResponse
+from core.contracts.base import ResultBase
+from core.contracts.web_services.sake_files import FileResponse
+
+
+class TransferResult(ResultBase):
+    metadata: FileResponse
+    payload: bytes
+
+
+class TransferResponse(DataResponse):
+    result: TransferResult

@@ -3,11 +3,8 @@ import hmac
 import secrets
 from datetime import datetime, timezone
 
-from sqlalchemy import select
-
 from backends.library.abstractions.contracts import OKResponse
 from backends.library.abstractions.handler_base import HandlerBase
-from backends.library.database.gamespy import Games
 from backends.protocols.gamespy.game_status import data, statsmaster
 from backends.protocols.gamespy.game_status.requests import (
     AuthGameRequest,
@@ -18,7 +15,7 @@ from backends.protocols.gamespy.game_status.requests import (
     SetPlayerDataRequest,
     UpdateGameRequest,
 )
-from backends.protocols.gamespy.game_status.response import (
+from backends.protocols.gamespy.game_status.responses import (
     AuthGameResponse,
     AuthPlayerResponse,
     GetPlayerDataResponse,
@@ -43,11 +40,7 @@ class AuthGameHandler(HandlerBase):
     def _data_operate(self) -> None:
         req = self._request.data
         game = req.game_name.lower()
-        secret = self._session.scalar(
-            select(Games.secret_key).where(
-                Games.game_name == game, Games.disabled.is_(False)
-            )
-        )
+        secret = data.game_secret(self._session, game)
         challenge = req.service_challenge
         if not (
             secret
@@ -247,3 +240,24 @@ class UpdateGameHandler(HandlerBase):
 
     def _data_operate(self) -> None:
         data.save_snapshot(self._session, self._request.data)
+
+
+from .requests import StatisticsRequestEnvelope
+from .responses import StatisticsResponse, StatisticsResult
+from .statsmaster import render
+
+
+class StatisticsHandler(HandlerBase[StatisticsRequestEnvelope]):
+    _request: StatisticsRequestEnvelope
+    _result: StatisticsResult
+    response: StatisticsResponse
+
+    def _data_operate(self) -> None:
+        self._result = StatisticsResult(
+            text=render(
+                self._session,
+                self._request.page.game,
+                self._request.page.page,
+                self._request.page.pid,
+            )
+        )

@@ -414,3 +414,8 @@ def is_email_exist(email: str, session: Session) -> bool:
     result = session.query(Users.id).where(Users.email == email).count()
     # According to game <FSW> partnerid is not nessesary
     return result != 0
+
+
+def insert(session: Session, record: object) -> None:
+    session.add(record)
+    session.flush()

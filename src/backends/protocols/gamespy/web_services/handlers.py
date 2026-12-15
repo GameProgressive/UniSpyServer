@@ -3,7 +3,7 @@ from datetime import datetime
 
 from backends.library.abstractions.contracts import RequestBase
 from backends.library.abstractions.handler_base import HandlerBase
-from backends.library.database.pg_orm import Games, Profiles, SubProfiles, Users
+from backends.library.database.pg_orm import Profiles, SubProfiles, Users
 from backends.protocols.gamespy import partner
 from backends.protocols.gamespy.web_services import data
 from backends.protocols.gamespy.web_services.requests import (
@@ -132,7 +132,7 @@ class LoginRemoteAuthHandler(HandlerBase):
             or req.command_name == AuthCommand.LOGIN_REMOTE_AUTH_WITH_GAME_ID
         ):
             game = (
-                self._session.get(Games, req.game_id)
+                data.game_by_id(self._session, req.game_id)
                 if req.game_id is not None
                 else None
             )
@@ -215,17 +215,11 @@ class CreateUserAccountHandler(HandlerBase):
             int(value) if value.isascii() and value.isdigit() and len(value) <= 9 else 0
         )
         self.sub_game_id = game_id
-        game = self._session.get(Games, game_id)
+        game = data.game_by_id(self._session, game_id)
         if not game or game.disabled:
             raise InvalidGameId("Invalid game", req.command_name)
-        if self._session.query(Users).filter_by(email=req.email).first() or (
-            self._session.query(SubProfiles)
-            .filter_by(
-                unique_nick=req.uniquenick,
-                namespace_id=req.namespace_id,
-                partner_id=req.partner_code,
-            )
-            .first()
+        if data.account_taken(
+            self._session, req.email, req.uniquenick, req.namespace_id, req.partner_code
         ):
             raise InvalidPasswordException("Account unavailable", req.command_name)
         now = datetime.now()
@@ -236,12 +230,11 @@ class CreateUserAccountHandler(HandlerBase):
             last_online=now,
             created_date=now,
         )
-        self._session.add(self.user)
-        self._session.flush()
+        data.insert(self._session, self.user)
         self.profile = Profiles(user_id=self.user.id, nick=req.nick)
-        self._session.add(self.profile)
-        self._session.flush()
-        self._session.add(
+        data.insert(self._session, self.profile)
+        data.insert(
+            self._session,
             SubProfiles(
                 profile_id=self.profile.id,
                 unique_nick=req.uniquenick,
@@ -249,9 +242,8 @@ class CreateUserAccountHandler(HandlerBase):
                 partner_id=req.partner_code,
                 product_id=game_id,
                 game_name=game.game_name,
-            )
+            ),
         )
-        self._session.flush()
 
     def _result_construct(self) -> None:
         assert self._request.data.raw_request.headers
@@ -480,3 +472,20 @@ class RateRecordHandler(HandlerBase):
             num_ratings=count,
             average_rating=average,
         )
+
+
+from .requests import TransferRequest
+from .responses import TransferResponse, TransferResult
+from .sake_files import transfer
+
+
+class TransferHandler(HandlerBase[TransferRequest]):
+    _request: TransferRequest
+    _result: TransferResult
+    response: TransferResponse
+
+    def _data_operate(self) -> None:
+        metadata, body = transfer(
+            self._session, self._request.metadata, self._request.payload
+        )
+        self._result = TransferResult(metadata=metadata, payload=body)

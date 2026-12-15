@@ -118,3 +118,15 @@ def get_profile_id_by_cdkey(cdkey: str, nick_name: str, session: Session) -> int
         return 0
     pid: int = result[0]
     return pid
+
+
+def game_secret(session: Session, game: str):
+    from sqlalchemy import select
+
+    from backends.library.database.pg_orm import Games
+
+    return session.scalar(
+        select(Games.secret_key).where(
+            Games.game_name == game, Games.disabled.is_(False)
+        )
+    )

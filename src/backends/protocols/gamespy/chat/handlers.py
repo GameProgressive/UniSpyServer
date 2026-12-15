@@ -49,7 +49,7 @@ from backends.protocols.gamespy.chat.requests import (
     WhoIsRequest,
     WhoRequest,
 )
-from backends.protocols.gamespy.chat.response import (
+from backends.protocols.gamespy.chat.responses import (
     AtmResponse,
     CryptResponse,
     GetCkeyResponse,
@@ -123,6 +123,8 @@ from core.contracts.chat.results import (
     WhoResult,
 )
 from core.log_manager import GLOBAL_LOGGER
+
+from .responses import RelayResponse
 
 # abstraction
 
@@ -294,12 +296,7 @@ class GetKeyHandler(HandlerBase):
         )
 
 
-from backends.library.abstractions.contracts import DataResponse
 from core.contracts.chat.results import RelayResult
-
-
-class RelayResponse(DataResponse):
-    result: RelayResult
 
 
 class GetUdpRelayHandler(HandlerBase):
@@ -311,11 +308,9 @@ class GetUdpRelayHandler(HandlerBase):
         from secrets import randbelow
 
         from core.contracts.urs import CreateRelay
-        from ..urs import allocate
-
-        from backends.library.database.pg_orm import RelayServerCaches
 
         from ..presence_connection_manager.tickets import store
+        from ..urs import allocate
 
         info = self._request.info
         channel = self._request.data.channel_name
@@ -341,11 +336,7 @@ class GetUdpRelayHandler(HandlerBase):
             if allocation:
                 result.allocation = " ".join(map(str, allocation))
             return
-        relay = (
-            self._session.query(RelayServerCaches)
-            .order_by(RelayServerCaches.client_count, RelayServerCaches.server_id)
-            .first()
-        )
+        relay = data.least_loaded_relay(self._session)
         if not relay:
             return
         name = f"unispy:peerchat:relay:{channel}"
@@ -421,7 +412,6 @@ class LoginPreAuthHandler(HandlerBase):
             raise LoginFailedException("Already registered")
 
     def _data_operate(self) -> None:
-        from backends.library.database.pg_orm import Profiles, Users
 
         from ..presence_connection_manager.tickets import resolve
 
@@ -429,16 +419,7 @@ class LoginPreAuthHandler(HandlerBase):
         profile_id = resolve(req.auth_token)
         if profile_id is not None:
             # Preserve the GP ticket flow for clients already authenticated by GP.
-            profile = (
-                self._session.query(Profiles)
-                .join(Users)
-                .filter(
-                    Profiles.id == profile_id,
-                    Users.deleted.is_(False),
-                    Users.banned.is_(False),
-                )
-                .first()
-            )
+            profile = data.active_profile(self._session, profile_id)
             if (
                 not profile
                 or not req.partner_challenge
@@ -806,12 +787,7 @@ class KickHandler(ChannelHandlerBase):
         user = self._require_registered_user()
         name = self._request.data.channel_name
         # Serialize concurrent kicks before reading the old membership.
-        self._channel = (
-            self._session.query(ChatChannelCaches)
-            .filter_by(channel_name=name)
-            .with_for_update()
-            .one_or_none()
-        )
+        self._channel = data.lock_channel(self._session, name)
         self._check_channel()
         members = data.get_channel_user_caches_by_name(name, self._session)
         self._channel_user = next(

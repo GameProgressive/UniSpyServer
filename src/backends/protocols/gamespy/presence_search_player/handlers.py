@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime
 
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.library.database.pg_orm import Profiles, SubProfiles, Users
@@ -128,8 +128,7 @@ class NewUserHandler(HandlerBase):
             last_online=datetime.now(),
             created_date=datetime.now(),
         )
-        self._session.add(self.user)
-        self._session.flush()
+        data.insert(self._session, self.user)
 
     def _create_profile(self) -> None:
         assert self.user is not None
@@ -138,8 +137,7 @@ class NewUserHandler(HandlerBase):
             user_id=self.user.id,
             nick=self._request.data.nick,
         )
-        self._session.add(self.profile)
-        self._session.flush()
+        data.insert(self._session, self.profile)
 
     def _create_subprofile(self) -> None:
         assert self.profile
@@ -152,8 +150,7 @@ class NewUserHandler(HandlerBase):
             game_name=self._request.data.game_name,
             cd_key_enc=self._request.data.cd_key,
         )
-        self._session.add(self.subprofile)
-        self._session.flush()
+        data.insert(self._session, self.subprofile)
 
 
 class NicksHandler(HandlerBase):

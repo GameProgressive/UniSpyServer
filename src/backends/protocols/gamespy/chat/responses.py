@@ -1,5 +1,28 @@
 from backends.library.abstractions.contracts import DataResponse
-from core.contracts.chat.results import AtmResult, CryptResult, GetCKeyResult, GetChannelKeyResult, GetKeyResult, JoinResult, KickResult, ListResult, LoginResult, ModeResult, NamesResult, NickResult, NoticeResult, PartResult, PingResult, PrivateResult, SetCKeyResult, SetChannelKeyResult, TopicResult, UtmResult, WhoIsResult, WhoResult
+from core.contracts.chat.results import (
+    AtmResult,
+    CryptResult,
+    GetChannelKeyResult,
+    GetCKeyResult,
+    GetKeyResult,
+    JoinResult,
+    KickResult,
+    ListResult,
+    LoginResult,
+    ModeResult,
+    NamesResult,
+    NickResult,
+    NoticeResult,
+    PartResult,
+    PingResult,
+    PrivateResult,
+    SetChannelKeyResult,
+    SetCKeyResult,
+    TopicResult,
+    UtmResult,
+    WhoIsResult,
+    WhoResult,
+)
 
 
 class PingResponse(DataResponse):
@@ -88,3 +111,11 @@ class NoticeResponse(DataResponse):
 
 class PrivateResponse(DataResponse):
     result: PrivateResult
+
+
+from backends.library.abstractions.contracts import DataResponse
+from core.contracts.chat.results import RelayResult
+
+
+class RelayResponse(DataResponse):
+    result: RelayResult

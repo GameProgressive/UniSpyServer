@@ -1,7 +1,6 @@
 # region V1
 
 from backends.library.abstractions.handler_base import HandlerBase
-from backends.protocols.gamespy.query_report import data
 from backends.protocols.gamespy.server_browser.v1.requests import ServerListRequest
 from backends.protocols.gamespy.server_browser.v1.responses import (
     GroupListResponse,
@@ -13,6 +12,8 @@ from core.contracts.server_browser.v1.results import (
     ServerInfoResult,
     ServerListCompressResult,
 )
+
+from . import data
 
 
 # todo implement filter

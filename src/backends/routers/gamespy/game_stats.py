@@ -1,12 +1,7 @@
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import PlainTextResponse
-from sqlalchemy.orm import Session
 
-from backends.library.database.engine import get_engine
-from backends.protocols.gamespy.game_status.statsmaster import render
-from core.contracts.game_status.requests import StatisticsRequest
-
-from backends.library.abstractions.contracts import RESPONSES_DEF, OKResponse, Response
+from backends.library.abstractions.contracts import RESPONSES_DEF, OKResponse
 from backends.protocols.gamespy.game_status.handlers import (
     AuthGameHandler,
     AuthPlayerHandler,
@@ -14,6 +9,7 @@ from backends.protocols.gamespy.game_status.handlers import (
     GetProfileIdHandler,
     NewGameHandler,
     SetPlayerDataHandler,
+    StatisticsHandler,
     UpdateGameHandler,
 )
 from backends.protocols.gamespy.game_status.requests import (
@@ -23,9 +19,10 @@ from backends.protocols.gamespy.game_status.requests import (
     GetProfileIdRequest,
     NewGameRequest,
     SetPlayerDataRequest,
+    StatisticsRequestEnvelope,
     UpdateGameRequest,
 )
-from backends.protocols.gamespy.game_status.response import (
+from backends.protocols.gamespy.game_status.responses import (
     AuthGameResponse,
     AuthPlayerResponse,
     GetPlayerDataResponse,
@@ -33,6 +30,7 @@ from backends.protocols.gamespy.game_status.response import (
     SetPlayerDataResponse,
 )
 from backends.urls import GAMESTATUS
+from core.contracts.game_status.requests import StatisticsRequest
 
 router = APIRouter(tags=["Game status"])
 
@@ -88,11 +86,12 @@ def get_profileid(request: GetProfileIdRequest) -> GetProfileIdResponse:
 
 @router.post(f"{GAMESTATUS}/StatisticsHandler", response_class=PlainTextResponse)
 def statistics(request: StatisticsRequest) -> str:
-    with Session(get_engine()) as db:
-        output = render(db, request.game, request.page, request.pid)
-        if output is None:
-            raise HTTPException(404, "No such statistics page")
-        return output
+    handler = StatisticsHandler(StatisticsRequestEnvelope(page=request))
+    handler.handle()
+    output = handler.response.result.text
+    if output is None:
+        raise HTTPException(404, "No such statistics page")
+    return output
 
 
 if __name__ == "__main__":

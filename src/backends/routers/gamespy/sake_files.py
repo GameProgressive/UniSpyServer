@@ -1,11 +1,10 @@
 """Binary transport for the SAKE frontend."""
 
 from fastapi import APIRouter, Request, Response
-from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
-from backends.library.database.engine import get_engine
-from backends.protocols.gamespy.web_services.sake_files import transfer
+from backends.protocols.gamespy.web_services.handlers import TransferHandler
+from backends.protocols.gamespy.web_services.requests import TransferRequest
 from core.contracts.web_services.sake_files import (
     FILE_PATH,
     MAX_UPLOAD_BYTES,
@@ -27,9 +26,10 @@ def _response(result: FileResponse, body: bytes = b"") -> Response:
 
 
 def _transfer(metadata: FileRequest, payload: bytes) -> Response:
-    with Session(get_engine()) as db, db.begin():
-        result, data = transfer(db, metadata, payload)
-    return _response(result, data)
+    handler = TransferHandler(TransferRequest(metadata=metadata, payload=payload))
+    handler.handle()
+    result = handler.response.result
+    return _response(result.metadata, result.payload)
 
 
 @router.post(FILE_PATH)

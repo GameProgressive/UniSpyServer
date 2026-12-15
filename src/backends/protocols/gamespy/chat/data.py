@@ -615,3 +615,39 @@ if __name__ == "__main__":
     #     )
     #     result.nick_name = "changed"
     #     session.commit()
+
+
+def least_loaded_relay(session: Session):
+    from backends.library.database.pg_orm import RelayServerCaches
+
+    return (
+        session.query(RelayServerCaches)
+        .order_by(RelayServerCaches.client_count, RelayServerCaches.server_id)
+        .first()
+    )
+
+
+def active_profile(session: Session, profile_id):
+    from backends.library.database.pg_orm import Profiles, Users
+
+    return (
+        session.query(Profiles)
+        .join(Users)
+        .filter(
+            Profiles.id == profile_id,
+            Users.deleted.is_(False),
+            Users.banned.is_(False),
+        )
+        .first()
+    )
+
+
+def lock_channel(session: Session, name):
+    from backends.library.database.pg_orm import ChatChannelCaches
+
+    return (
+        session.query(ChatChannelCaches)
+        .filter_by(channel_name=name)
+        .with_for_update()
+        .one_or_none()
+    )

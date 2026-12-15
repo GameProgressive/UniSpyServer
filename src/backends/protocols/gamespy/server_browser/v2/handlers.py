@@ -2,10 +2,8 @@ from typing import TYPE_CHECKING, cast
 from uuid import UUID
 
 from backends.library.abstractions.contracts import OKResponse
-import backends.protocols.gamespy.query_report.data as data
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.gamespy.query_report.broker import get_broker
-from backends.protocols.gamespy.query_report.requests import ClientMessageRequest
 from backends.protocols.gamespy.server_browser.v2.requests import (
     AdHocRequestBase,
     ClientMessageRequest,
@@ -24,7 +22,6 @@ from core.contracts.query_report.game_server_info import (
 from core.contracts.query_report.peer_room_info import (
     PeerRoomInfo,
 )
-from core.contracts.query_report.v2.enums import CommndName
 from core.contracts.server_browser.v2.enums import (
     GameServerFlags,
 )
@@ -33,11 +30,12 @@ from core.contracts.server_browser.v2.exceptions import (
 )
 from core.contracts.server_browser.v2.results import (
     P2PGroupRoomListResult,
-    ClientMessage,
     ServerFullInfoListResult,
-    ServerMainListResult,
     ServerInfoResult,
+    ServerMainListResult,
 )
+
+from . import data
 
 # region Server list
 
@@ -87,7 +85,7 @@ class ServerMainListHandler(HandlerBase):
             self._request.data.game_name, self._session
         )
         if self._request.data.max_servers is not None:
-            self._caches = self._caches[:self._request.data.max_servers]
+            self._caches = self._caches[: self._request.data.max_servers]
         # we just need server data
         for cache in self._caches:
             filtered_data = {}
@@ -170,8 +168,9 @@ class ClientMessageHandler(HandlerBase):
             )
         assert isinstance(cache.instant_key, str)
         assert isinstance(cache.server_id, UUID)
-        import core.contracts.query_report.v2.requests as qr_v2_fnt
         import backends.protocols.gamespy.query_report.requests as qr_v2
+        import core.contracts.query_report.v2.requests as qr_v2_fnt
+
         qr_request = qr_v2.ClientMessageRequest(
             info=self._request.info,
             data=qr_v2_fnt.ClientMessageRequest.model_validate(
