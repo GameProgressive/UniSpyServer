@@ -2,7 +2,7 @@ import threading
 from uuid import UUID
 
 from pydantic import BaseModel
-from websockets import ConnectionClosed
+from websockets.exceptions import WebSocketException
 from websockets.sync.client import ClientConnection, connect
 
 from frontends.gamespy.library.abstractions.brocker import BrockerBase
@@ -18,32 +18,53 @@ class WebsocketMessage(BaseModel):
 
 
 class WebSocketListener(BrockerBase):
-    _subscriber: ClientConnection
-    _publisher: ClientConnection
+    _subscriber: ClientConnection | None
+    _publisher: ClientConnection | None
 
     def subscribe(self):
-        self._publisher = self._subscriber = connect(self.url)
-        th = threading.Thread(target=self._listen)
-        th.start()
+        self._stop = threading.Event()
+        self._publisher = self._subscriber = None
+        self._thread = threading.Thread(target=self._listen)
+        self._thread.start()
 
     @property
     def ip_port(self) -> str:
+        if self._subscriber is None:
+            raise ValueError("websocket disconnected")
         name = self._subscriber.socket.getsockname()
         return f"{name[0]}:{name[1]}"
 
     def _listen(self):
-        if self._call_back_func is None:
-            return
-        while True:
+        delay = 1
+        while not self._stop.is_set():
             try:
-                message = self._subscriber.recv()
-                self._call_back_func(message)
-            except ConnectionClosed:
-                self._logger.warn("websocket disconnected")
-                break
+                with connect(self.url, open_timeout=3, close_timeout=2) as ws:
+                    self._publisher = self._subscriber = ws
+                    delay = 1
+                    while not self._stop.is_set():
+                        try:
+                            message = ws.recv(timeout=1)
+                        except TimeoutError:
+                            continue
+                        try:
+                            self.receive_message(message)
+                        except Exception as exc:
+                            self._logger.warn(f"Websocket callback failed: {type(exc).__name__}")
+            except (OSError, WebSocketException, EOFError) as exc:
+                if not self._stop.is_set():
+                    self._logger.warn(f"Websocket disconnected: {type(exc).__name__}")
+            finally:
+                self._publisher = self._subscriber = None
+            self._stop.wait(delay)
+            delay = min(delay * 2, 15)
 
     def unsubscribe(self):
-        self._subscriber.close()
+        self._stop.set()
+        ws = self._subscriber
+        if ws is not None:
+            ws.close()
+        if self._thread is not threading.current_thread():
+            self._thread.join(timeout=5)
 
     def publish_message(self, message: str):
         super().publish_message(message)

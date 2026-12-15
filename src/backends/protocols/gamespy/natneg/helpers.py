@@ -1,4 +1,5 @@
 import enum
+from ipaddress import ip_address
 from backends.library.database.pg_orm import InitPacketCaches
 from frontends.gamespy.protocols.natneg.aggregations.enums import (
     NatClientIndex,
@@ -46,7 +47,10 @@ class NatProtocolHelper:
             assert isinstance(cache.port_type, NatPortType)
             self.address_infos[cache.port_type] = cache
 
-        last_address_info = list(self.address_infos.values())[-1]
+        # NN1 is sent before the SDK knows its private port. Query order is undefined.
+        last_address_info = self.address_infos.get(NatPortType.NN3) or self.address_infos.get(
+            NatPortType.NN2, init_caches[-1]
+        )
         assert isinstance(last_address_info.cookie, int)
         assert isinstance(last_address_info.version, int)
         assert isinstance(last_address_info.client_index, NatClientIndex)
@@ -62,6 +66,12 @@ class NatProtocolHelper:
         self.public_port = last_address_info.public_port
         self.private_ip = last_address_info.private_ip
         self.private_port = last_address_info.private_port
+        # A local SDK may advertise a non-routable host adapter. When both
+        # peers use loopback the observed game endpoint is authoritative.
+        if ip_address(self.public_ip).is_loopback:
+            game = self.address_infos.get(NatPortType.GP, last_address_info)
+            self.private_ip = game.public_ip
+            self.private_port = game.public_port
 
         if self.version not in NatNegVersion:
             raise NatNegException("Unknown natneg version")

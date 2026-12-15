@@ -5,6 +5,18 @@ from frontends.gamespy.library.extentions.debug_helper import DebugHelper
 if __name__ == "__main__":
     DebugHelper.watch_if_requested(Path(__file__).resolve().parent)
 
+    from core.relay.settings import Player, load
+
+    settings = load(Player)
+    if settings.mode != "direct":
+        import asyncio
+        import logging
+        from frontends.relay.client import main
+
+        logging.basicConfig(level=logging.INFO)
+        asyncio.run(main(settings))
+        raise SystemExit(0)
+
     from frontends.gamespy.library.abstractions.server_launcher import ServicesFactory
     from frontends.gamespy.protocols.chat.applications.server_launcher import (
         Service as chat,
@@ -38,3 +50,4 @@ if __name__ == "__main__":
     launchers = [chat(), gs(), gtr(), nn(), pcm(), psp(), qr(), sb1(), sb2(), web()]
 
     ServicesFactory(launchers).start()
+

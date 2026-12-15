@@ -1,4 +1,5 @@
 import abc
+import socket
 import socketserver
 import threading
 
@@ -92,15 +93,69 @@ class NetworkServiceBase:
         self.unispy_param = param
         self.connection_pool = {}
 
-    def start(self):
-        """
-        server non-blocking start
-        """
-        thread = threading.Thread(target=self._server.serve_forever)
-        thread.start()
+        self._thread = None
 
-    def __del__(self):
-        self._server.shutdown()
+    def start(self):
+        if self._thread is None:
+            self._thread = threading.Thread(
+                target=self._server.serve_forever, kwargs={"poll_interval": 0.1}
+            )
+            self._thread.start()
 
     def stop(self):
-        self.__del__()
+        if self._thread is not None:
+            self._server.shutdown()
+            self._thread.join()
+            self._thread = None
+        if isinstance(self._server, WorkerMixin):
+            self._server.disconnect_all()
+        self._server.server_close()
+
+
+class WorkerMixin:
+    """Bound workers per listener and wake blocked readers before joining."""
+    daemon_threads = False
+    idle_timeout = 300
+
+    def __init__(self, *args, **kwargs):
+        self._slots = threading.BoundedSemaphore(256)
+        self._active = set()
+        self._lock = threading.Lock()
+        super().__init__(*args, **kwargs)
+
+    def process_request(self, request, client_address):
+        if not self._slots.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        try:
+            if isinstance(request, socket.socket):
+                request.settimeout(self.idle_timeout)
+                with self._lock:
+                    self._active.add(request)
+            super().process_request(request, client_address)
+        except Exception:
+            self._release(request)
+            raise
+
+    def _release(self, request):
+        if isinstance(request, socket.socket):
+            with self._lock:
+                self._active.discard(request)
+        self._slots.release()
+
+    def process_request_thread(self, request, client_address):
+        from frontends.gamespy.library.network.backend_client import backend
+
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._release(request)
+            backend.close()
+
+    def disconnect_all(self):
+        with self._lock:
+            for sock in self._active:
+                try:
+                    sock.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass

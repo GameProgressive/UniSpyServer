@@ -127,7 +127,7 @@ class HandlerBase(hb.HandlerBase):
     def _request_check(self) -> None:
         self._get_user()
         self._check_user()
-        self._session.commit()
+        self._session.flush()
 
     def _get_user(self):
         self._user = data.get_user_cache_by_ip(
@@ -164,7 +164,7 @@ class ChannelHandlerBase(HandlerBase):
 
         self._get_channel_user()
         self._check_channel_user()
-        self._session.commit()
+        self._session.flush()
 
     def _get_channel(self):
         self._channel = data.get_channel_by_name(
@@ -379,7 +379,7 @@ class NickHandler(HandlerBase):
         else:
             self._user.nick_name = self._request.data.nick_name
         self._user.update_time = datetime.now()
-        data.db_commit(self._session)
+        data.db_flush(self._session)
 
     def _result_construct(self) -> None:
         self._result = NickResult(nick_name=self._request.data.nick_name)
@@ -398,7 +398,7 @@ class QuitHandler(HandlerBase):
             self._request.info.client_port,
             self._session
         )
-        data.db_commit(self._session)
+        data.db_flush(self._session)
 
 
 class RegisterNickHandler(HandlerBase):
@@ -422,7 +422,7 @@ class SetKeyHandler(HandlerBase):
                 "The ip and port is not find in database")
 
         user.key_value = self._request.data.key_values
-        self._session.commit()
+        self._session.flush()
 
 
 class UserHandler(HandlerBase):
@@ -465,7 +465,7 @@ class UserHandler(HandlerBase):
         else:
             if self._request.data.user_name:
                 self._user.user_name = self._request.data.user_name
-            data.db_commit(self._session)
+            data.db_flush(self._session)
 
 
 class WhoHandler(HandlerBase):
@@ -804,7 +804,7 @@ class SetCKeyHandler(ChannelHandlerBase):
     def _data_operate(self) -> None:
         assert self._channel_user is not None
         self._channel_user.key_values = self._request.data.key_values
-        self._session.commit()
+        self._session.flush()
 
     def _result_construct(self) -> None:
         assert self._channel_user
@@ -839,7 +839,7 @@ class TopicHandler(ChannelHandlerBase):
                 )
             assert self._request.data.channel_topic
             self._channel.topic = self._request.data.channel_topic
-            self._session.commit()
+            self._session.flush()
 
     def _result_construct(self) -> None:
         self._result = TopicResult(

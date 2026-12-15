@@ -61,6 +61,10 @@ class DebugHelper:
         changed = Event()
         observer = Observer()
         observer.schedule(FileChangeHandler(changed), str(root), recursive=True)
+        core = root.parent / "core"
+        if root.name == "frontends" and core.is_dir():
+            observer.schedule(FileChangeHandler(changed), str(core), recursive=True)
+            print(f"Watching {core} for Python changes", flush=True)
         observer.start()
         print(f"Watching {root} for Python changes", flush=True)
         try:

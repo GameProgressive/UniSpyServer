@@ -15,6 +15,7 @@ from backends.protocols.gamespy.chat.handlers import (
     ModeHandler,
     NamesHandler,
     NickHandler,
+    PingHandler,
     PartHandler,
     PrivateHandler,
     MessageBroadcastHandler,
@@ -42,6 +43,7 @@ from backends.protocols.gamespy.chat.requests import (
     ModeRequest,
     NamesRequest,
     NickRequest,
+    PingRequest,
     NoticeRequest,
     PartRequest,
     PrivateRequest,
@@ -69,6 +71,7 @@ from backends.protocols.gamespy.chat.response import (
     ModeResponse,
     NamesResponse,
     NicksResponse,
+    PingResponse,
     NoticeResponse,
     PartResponse,
     PrivateResponse,
@@ -158,6 +161,13 @@ def login(request: LoginRequest) -> LoginResponse:
 @router.post(f"{CHAT}/NickHandler", responses=RESPONSES_DEF)
 def nick(request: NickRequest) -> NicksResponse:
     handler = NickHandler(request)
+    handler.handle()
+    return handler.response
+
+
+@router.post(f"{CHAT}/PingHandler", responses=RESPONSES_DEF)
+def ping(request: PingRequest) -> PingResponse:
+    handler = PingHandler(request)
     handler.handle()
     return handler.response
 

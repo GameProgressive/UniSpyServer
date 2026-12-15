@@ -1,6 +1,6 @@
 import json
 from typing import final
-import requests
+from frontends.gamespy.library.network.backend_client import backend
 from frontends.gamespy.library.abstractions.client import ClientBase
 
 # if TYPE_CHECKING:
@@ -150,41 +150,15 @@ class CmdHandlerBase:
         self._url = self._get_url()
         self._client.log_network_upload(
             f"[{self._url}] {json.dumps(self._temp_data)}")
-        try:
-            response = requests.post(
-                self._url,
-                json=self._temp_data,
-            )
-        except requests.exceptions.ConnectionError:
-            if CONFIG.unittest.is_raise_except:
-                raise UniSpyException(
-                    f"backends api for {[self.__class__.__name__]} is not mocked"
-                )
-            else:
-                raise UniSpyException("backends is not avaliable")
-
-        if response.status_code in [200, 450, 500]:
-            self._http_result = response.json()
-            # immidiatly show the http response
-            self._client.log_network_fetch(
-                f"[{self._url}] {self._http_result}")
-
-        else:
-            raise UniSpyException(
-                f"failed to upload data to backends. reason: {response.text}"
-            )
-
-        match response.status_code:
-            case 200:
-                pass
-            case 450:
-                self._handle_unispy_error()
-            case 500:
-                self._handle_general_error()
-            case _:
-                raise UniSpyException(
-                    f"failed to upload data to backends. reason: {response.text}"
-                )
+        status, result = backend.post_json(self._url, json=self._temp_data)
+        if status not in (200, 450, 500):
+            raise UniSpyException(f"Unexpected backend status {status}")
+        self._http_result = result
+        self._client.log_network_fetch(f"[{self._url}] {self._http_result}")
+        if status == 450:
+            self._handle_unispy_error()
+        elif status == 500:
+            self._handle_general_error()
 
     def _handle_unispy_error(self):
         """

@@ -25,13 +25,13 @@ def create_player_data(profile_id: int, ptype, dindex, data: str, session: Sessi
         data=data
     )
     session.add(pd)
-    session.commit()
+    session.flush()
 
 
 def update_player_data(pd: PStorage, data: str, session: Session) -> None:
     pd.data = data  # type: ignore
     pd.update_time = datetime.now()  # type: ignore
-    session.commit()
+    session.flush()
 
 
 def get_profile_id_by_token(token: str, session: Session) -> int:

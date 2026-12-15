@@ -3,6 +3,7 @@ from frontends.gamespy.library.abstractions.client import ClientBase
 from frontends.gamespy.library.abstractions.connections import (
     ConnectionBase,
     NetworkServiceBase,
+    WorkerMixin,
     ServerParams,
 )
 from frontends.gamespy.library.configs import ServerConfig
@@ -33,9 +34,10 @@ class HttpHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         content_length = int(self.headers["Content-Length"])
-        data = self.rfile.read(content_length).decode()
-        self.conn = HttpConnection(self, self.conn.unispy_param)
-        self.conn.on_received(data.encode())
+        data = self.rfile.read(content_length)
+        assert isinstance(self.server, _ThreadingHTTPServer)
+        self.conn = HttpConnection(self, self.server.unispy_param)
+        self.conn.on_received(data)
 
     def log_message(self, format, *args):
         """
@@ -44,7 +46,7 @@ class HttpHandler(BaseHTTPRequestHandler):
         pass
 
 
-class _ThreadingHTTPServer(ThreadingHTTPServer):
+class _ThreadingHTTPServer(WorkerMixin, ThreadingHTTPServer):
     unispy_param: ServerParams
 
     def __init__(self, unispy_param: ServerParams,

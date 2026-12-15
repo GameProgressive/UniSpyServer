@@ -1,8 +1,12 @@
+from uuid import uuid4
+import signal
+import threading
 from types import MappingProxyType
 from typing import final
 
 import pyfiglet
-import requests
+from contextlib import ExitStack
+from frontends.gamespy.library.network.backend_client import backend
 import schedule
 from prettytable import PrettyTable
 
@@ -55,6 +59,8 @@ class ServiceBase:
         assert isinstance(config_name, str)
         assert config_name in CONFIG.servers
         self.config = CONFIG.servers[config_name]
+        self._instance = uuid4()
+        self._registered = False
         self._network_server_cls = network_server_cls
         self._client_cls = client_cls
         self._create_logger()
@@ -80,23 +86,33 @@ class ServiceBase:
 
     @final
     def stop(self):
-        self._network_server.stop()
+        job = getattr(self, "_heartbeat_job", None)
+        if job is not None:
+            schedule.cancel_job(job)
+        try:
+            if hasattr(self, "_broker"):
+                self._broker.unsubscribe()
+        finally:
+            self._network_server.stop()
+            if self._registered:
+                try:
+                    backend.post(self._service_url("unregister"),
+                                 json=self.config.model_dump(mode="json"), timeout=(0.3, 0.5))
+                except UniSpyException:
+                    self._logger.warn("Backend unavailable, lease will expire")
+                self._registered = False
+
+    def _service_url(self, action):
+        return f"{CONFIG.backend.http_url}/services/{action}?instance={self._instance}"
 
     @staticmethod
     def get_data_from_backends(url: str, json_str: str):
-        try:
-            # post our server config to backends to register
-            resp = requests.post(url=url, data=json_str)
-
-            data = resp.json()
-            if resp.status_code != 200:
-                raise UniSpyException(data["message"])
-            else:
-                return data
-        except requests.ConnectionError:
-            raise UniSpyException(
-                f"backend server: {CONFIG.backend.url} not available."
-            )
+        status, data = backend.post_json(
+            url, data=json_str, timeout=(1, 2), headers={"Content-Type": "application/json"}
+        )
+        if status != 200:
+            raise UniSpyException(f"Backend registration failed (HTTP {status})")
+        return data
 
     @final
     def _heartbeat_to_backend(self, url: str, json_str: str):
@@ -114,7 +130,9 @@ class ServiceBase:
         if CONFIG.unittest.is_collect_request:
             return
         self._heartbeat_to_backend(
-            CONFIG.backend.http_url, self.config.model_dump_json())
+            self._service_url("heartbeat" if self._registered else "register"),
+            self.config.model_dump_json())
+        self._registered = True
 
     def _start_websocket(self):
         from urllib.parse import urlencode
@@ -136,7 +154,14 @@ class ServiceBase:
             - set the schedular to send heartbeat info to backend to keep the infomation update
         """
         # launch schedular
-        schedule.every(30).seconds.do(self._post_task)
+        self._heartbeat_job = schedule.every(30).seconds.do(self._run_heartbeat)
+
+    def _run_heartbeat(self):
+        # Cover protocol-specific heartbeat calls too (e.g. GameTrafficRelay).
+        try:
+            self._post_task()
+        except UniSpyException as exc:
+            self._logger.warn(exc.message)
 
     def _post_task(self):
         """
@@ -153,12 +178,20 @@ class ServicesFactory:
         self._lauchers = launchers
 
     def start(self):
-        self.__show_unispy_logo()
-        self._launch_servers()
-        print("Server successfully launched.")
-        print("Press ctr+c to Quit\n")
-        self._run_post_tasks()
-        self._keep_running()
+        with ExitStack() as cleanup:
+            self._stopping = threading.Event()
+            if threading.current_thread() is threading.main_thread():
+                previous = signal.signal(signal.SIGTERM, lambda *_: self._stopping.set())
+                cleanup.callback(signal.signal, signal.SIGTERM, previous)
+            cleanup.callback(backend.close)
+            for launcher in self._lauchers:
+                cleanup.callback(launcher.stop)
+            self.__show_unispy_logo()
+            self._launch_servers()
+            print("Server successfully launched.")
+            print("Press ctr+c to Quit")
+            self._run_post_tasks()
+            self._keep_running()
 
     def _run_post_tasks(self):
         """
@@ -201,15 +234,9 @@ class ServicesFactory:
 
     @final
     def _keep_running(self):
-        from time import sleep
-
         try:
-            while True:
-                sleep(1)
-                # run schedule here
+            while not self._stopping.wait(1):
                 schedule.run_pending()
-                pass
         except KeyboardInterrupt:
-            for info in self._lauchers:
-                info.stop()
-            print("\nUniSpy shutdown.")
+            self._stopping.set()
+        print("UniSpy shutdown.")

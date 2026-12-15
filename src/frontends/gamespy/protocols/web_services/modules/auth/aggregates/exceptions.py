@@ -32,11 +32,11 @@ class AuthException(WebException):
     ) -> None:
         super().__init__(message)
         self.response_code = response_code
-        self.command_name = command_name
+        self.command_name = CommandName(command_name)
 
     @abc.abstractmethod
     def build(self) -> None:
-        xml = SoapEnvelop(self.command_name.value)
+        xml = SoapEnvelop(f"{self.command_name.value}Result")
         xml.add("responseCode", self.response_code.value)
         self.sending_buffer = HttpData(
             path=None, body=str(xml), headers={"Error": self.message}

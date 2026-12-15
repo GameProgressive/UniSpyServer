@@ -2,6 +2,8 @@
 
 # region auth
 
+import hashlib
+import hmac
 from typing import cast
 
 from sqlalchemy import ColumnExpressionArgument, Integer, and_
@@ -57,52 +59,30 @@ def is_user_exist(
         raise AuthException("No account exists with the provided email address.")
 
 
-def get_info_by_cdkey_email(
-    uniquenick: str, namespace_id: int, cdkey: str, email: str, session: Session
-) -> tuple[int, int, str, str, str] | None:
-    """
-    return [user_id,profile_id,profile_nick,unique_nick,cdkey_hash]
-    """
-    assert isinstance(uniquenick, str)
-    assert isinstance(namespace_id, int)
-    assert isinstance(cdkey, str)
-    assert isinstance(email, str)
+def authenticate_profile(nick: str, namespace_id: int, partner_id: int,
+                         email: str, password: str, cdkey: str | None, session: Session) -> tuple[int, int, str, str, str] | None:
 
-    result = (
-        session.query(Users, Profiles, SubProfiles)
-        .join(Users)
-        .join(
-            Profiles,
-        )
-        .join(SubProfiles)
-        .where(
-            SubProfiles.uniquenick == uniquenick,
-            SubProfiles.namespaceid == namespace_id,
-            SubProfiles.cdkeyenc == cdkey,
-            Users.email == email,
-        )
-        .first()
-    )
-
-    if result is None:
+    if not password:
         return None
-
-    user: Users = result[0]
-    profile: Profiles = result[1]
-    subprofile: SubProfiles = result[2]
-    assert isinstance(user.id, int)
-    assert isinstance(profile.id, int)
-    assert isinstance(profile.nick, str)
-    assert isinstance(subprofile.uniquenick, str)
-    assert isinstance(subprofile.cdkeyenc, str)
-
-    return (
-        user.id,
-        profile.id,
-        profile.nick,
-        subprofile.uniquenick,
-        subprofile.cdkeyenc,
+    row = (
+        session.query(Users, Profiles, SubProfiles)
+        .select_from(Users)
+        .join(Profiles, Profiles.userid == Users.id)
+        .join(SubProfiles, SubProfiles.profileid == Profiles.id)
+        .where(Profiles.nick == nick, Users.email == email, Users.banned.is_(False),
+               Users.deleted.is_(False), SubProfiles.namespaceid == namespace_id,
+               SubProfiles.partnerid == partner_id)
+        .one_or_none()
     )
+    if row is None:
+        return None
+    user, profile, sub = row
+    if not hmac.compare_digest(user.password, password):
+        return None
+    if (sub.cdkeyenc or cdkey) and sub.cdkeyenc != cdkey:
+        return None
+    return (user.id, profile.id, profile.nick, sub.uniquenick or profile.nick,
+            hashlib.md5((cdkey or "").encode()).hexdigest())
 
 
 def get_info_by_authtoken(
@@ -310,7 +290,7 @@ def create_records(
 
     sake = SakeStorage(tableid=table_id, record=records)
     session.add(sake)
-    session.commit()
+    session.flush()
     assert isinstance(sake.id, int)
     return sake.id
 
@@ -328,7 +308,7 @@ def update_record(
         raise SakeException("Records do not existed", command_name)
 
     result.record = records  # type: ignore
-    session.commit()
+    session.flush()
     record_id: int = cast(int, result.id)
     return record_id
 
@@ -340,7 +320,7 @@ def delete_record(table_id: str, command_name: CommandName, session: Session) ->
         raise SakeException("Records not existed", command_name)
 
     session.delete(result)
-    session.commit()
+    session.flush()
 
 
 if __name__ == "__main__":

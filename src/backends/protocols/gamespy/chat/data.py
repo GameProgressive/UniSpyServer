@@ -56,7 +56,7 @@ def get_secret_key_by_game_name(game_name: str, session: Session) -> str | None:
 
 def create_user_cache(cache: ChatUserCaches, session: Session) -> Session:
     session.add(cache)
-    session.commit()
+    session.flush()
     return session
 
 
@@ -145,7 +145,7 @@ def is_channel_exist(channel_name: str, game_name: str, session: Session) -> boo
 
 def add_channel(channel: ChatChannelCaches, session: Session):
     session.add(channel)
-    session.commit()
+    session.flush()
 
 def get_channel_by_name_and_game(
     channel_name: str, game_name: str, session: Session
@@ -210,7 +210,7 @@ def check_channel_user_trash_data(
     if exist_user is not None:
         if exist_user.update_time <= expire_time:  # type: ignore
             session.delete(exist_user)
-            session.commit()
+            session.flush()
         else:
             raise NoSuchNickException(
                 "There are two same channel user cache in database"
@@ -264,8 +264,8 @@ def get_channel_user_caches_by_name(
     return result
 
 
-def db_commit(session: Session):
-    session.commit()
+def db_flush(session: Session):
+    session.flush()
 
 
 def get_user_cache_by_nick_name(
@@ -345,32 +345,32 @@ def remove_channel_user_cache_by_ip(server_id:UUID,ip:str,port:int,session:Sessi
            ChatUserCaches.remote_port == port)
     .delete()
     )
-    session.commit()
+    session.flush()
 
 def remove_user_cache_by_ip(server_id:UUID,ip:str,port:int,session:Session):
     session.query(ChatUserCaches).where(ChatUserCaches.server_id == server_id,
                                         ChatUserCaches.remote_ip == ip,
                                         ChatUserCaches.remote_port == port).delete()
-    session.commit()
+    session.flush()
 
 
 def remove_user_cache(cache: ChatUserCaches, session: Session):
     session.delete(cache)
-    session.commit()
+    session.flush()
 
 
 def remove_channel(cache: ChatChannelCaches, session: Session) -> None:
     assert isinstance(cache, ChatChannelCaches)
 
     session.delete(cache)
-    session.commit()
+    session.flush()
 
 
 def remove_user(cache: ChatChannelUserCaches, session: Session):
     assert isinstance(cache, ChatChannelUserCaches)
 
     session.delete(cache)
-    session.commit()
+    session.flush()
 
 
 def is_user_exist(ip: str, port: int, session: Session) -> bool:
@@ -388,7 +388,7 @@ def is_user_exist(ip: str, port: int, session: Session) -> bool:
 def update_client(cache: ChatChannelUserCaches, session: Session):
     assert isinstance(cache, ChatChannelUserCaches)
 
-    session.commit()
+    session.flush()
 
 
 def add_invited(channel_name: str, client_ip: str, client_port: int, session: Session):
@@ -448,7 +448,7 @@ def find_user_by_substring(user_name: str, session: Session) -> list[dict]:
 
 def create_channel_user_caches(chan_user: ChatChannelUserCaches, session: Session):
     session.add(chan_user)
-    session.commit()
+    session.flush()
 
 
 def get_channel_user_caches(channel_name: str, session: Session) -> list[dict]:
@@ -508,21 +508,21 @@ def clean_expired_user_cache(session: Session):
     session.query(ChatUserCaches).where(
         ChatUserCaches.update_time < (datetime.now() - timedelta(minutes=5))
     ).delete()
-    session.commit()
+    session.flush()
 
 
 def clean_expired_channel_cache(session: Session):
     session.query(ChatChannelCaches).where(
         ChatChannelCaches.update_time < (datetime.now() - timedelta(minutes=5))
     ).delete()
-    session.commit()
+    session.flush()
 
 
 def clean_expired_channel_user_cache(session: Session):
     session.query(ChatChannelUserCaches).where(
         ChatChannelUserCaches.update_time < (datetime.now() - timedelta(minutes=5))
     ).delete()
-    session.commit()
+    session.flush()
 
 
 def _flush_chat_database():

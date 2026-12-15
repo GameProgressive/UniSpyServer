@@ -33,4 +33,7 @@ async def launch_brocker(_: APIRouter):
     _brocker = RedisBrocker("chat", CONFIG.redis.url,
                             GLOBAL_LOGGER, handle_client_message)
     _brocker.subscribe()
-    yield
+    try:
+        yield
+    finally:
+        _brocker.unsubscribe()

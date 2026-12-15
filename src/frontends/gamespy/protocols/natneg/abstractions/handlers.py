@@ -1,3 +1,4 @@
+from frontends.gamespy.protocols.natneg.aggregations.exceptions import EXCEPTIONS
 import frontends.gamespy.library.abstractions.handler as lib
 from frontends.gamespy.protocols.natneg.abstractions.contracts import (
     RequestBase,
@@ -8,6 +9,7 @@ from frontends.gamespy.protocols.natneg.applications.client import Client
 
 
 class CmdHandlerBase(lib.CmdHandlerBase):
+    _exceptions_mapping = EXCEPTIONS
     _request: RequestBase
     _result: ResultBase
     _response: ResponseBase

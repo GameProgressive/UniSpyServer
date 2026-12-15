@@ -42,7 +42,7 @@ class HandlerBase:
 
     def handle(self) -> None:
         engine = get_engine()
-        with Session(engine) as session:
+        with Session(engine) as session, session.begin():
             self._session = session
             self._request_check()
             self._data_operate()

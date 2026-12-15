@@ -1,0 +1,78 @@
+"""Install requirements-relay.txt before running this optional suite."""
+
+import unittest
+from unittest.mock import Mock, patch
+
+from backends.relay.server import Server
+from core.relay.wire import (
+    FRAGMENT,
+    GAME,
+    HELLO,
+    MAGIC,
+    NAT,
+    Reassembly,
+    fragments,
+    nat_role,
+)
+from frontends.relay.client import Adapter, Game
+
+
+class RelayTests(unittest.TestCase):
+    def test_report_port_type_is_not_role(self):
+        report = MAGIC + bytes.fromhex("030d0000029b000101") + bytes(58)
+        self.assertEqual(nat_role(report), (667, 1))
+        self.assertIsNone(nat_role(report[:12]))
+        self.assertIsNone(nat_role(bytes(len(report))))
+
+    def test_reordering_and_loss(self):
+        rx = Reassembly()
+        value = bytes(range(256)) * 8
+        (kind, first), (_, last) = list(fragments(8, value))
+        self.assertEqual(kind, FRAGMENT)
+        self.assertIsNone(rx.add(last))
+        self.assertIsNone(rx.add(last))
+        self.assertIsNone(rx.add(next(fragments(9, value))[1]))
+        self.assertEqual(rx.add(first), value)
+        self.assertEqual(list(fragments(10, b"x")), [(GAME, b"x")])
+
+    def test_large_packet_and_expiry(self):
+        rx = Reassembly()
+        packet = bytes(65507)
+        with patch("core.relay.wire.time.monotonic", return_value=0):
+            for _, part in fragments(1, packet):
+                result = rx.add(part)
+            self.assertEqual(result, packet)
+            rx.add(next(fragments(2, packet))[1])
+        with patch("core.relay.wire.time.monotonic", return_value=1):
+            self.assertIsNone(rx.add(list(fragments(2, packet))[-1][1]))
+            self.assertIsNone(rx.pending[2][1][0])
+        self.assertEqual(list(fragments(3, bytes(65508))), [])
+
+    def test_unregistered_peer_cannot_forward(self):
+        server = Mock(identity=None, keys=set())
+        Server.receive(server, HELLO, (0, 0), bytes(32))
+        server.close.assert_called_once()
+        Server.receive(server, GAME, (667, 0), b"abc")
+        server.send.assert_not_called()
+
+    def test_wrong_connection_cannot_send(self):
+        server = Mock(identity=b"client")
+        peer = Mock()
+        server.legs = {(12, 0): Mock(peer=Mock()), (12, 1): Mock(peer=peer)}
+        with patch("backends.relay.server.asyncio.get_running_loop"):
+            Server.receive(server, GAME, (12, 0), b"x")
+        peer.send.assert_not_called()
+
+    def test_connect_only_advertises_loopback(self):
+        adapter = Adapter("127.0.0.2")
+        adapter.transport = Mock()
+        with patch("frontends.relay.client.asyncio.get_running_loop"):
+            game = Game(adapter, (667, 1))
+            game.sources[1] = ("127.0.0.1", 4321)
+            game.transport = Mock()
+            game.transport.get_extra_info.return_value = ("127.0.0.2", 12345)
+            prefix = MAGIC + bytes.fromhex("03050000029b")
+            game.deliver(NAT, prefix + bytes.fromhex("c0000201abcd0100"))
+            adapter.transport.sendto.assert_called_once_with(
+                prefix + bytes.fromhex("7f00000230390100"), game.sources[1]
+            )

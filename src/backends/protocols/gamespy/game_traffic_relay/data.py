@@ -34,12 +34,12 @@ def get_available_relay_serves(session: Session) -> list[RelayServerCaches]:
 def update_relay_server(info: RelayServerCaches, session: Session):
     info.update_time = datetime.now()  # type: ignore
 
-    session.commit()
+    session.flush()
 
 
 def create_relay_server(info: RelayServerCaches, session: Session):
     session.add(info)
-    session.commit()
+    session.flush()
 
 
 def check_expired_server(session: Session):
@@ -49,7 +49,7 @@ def check_expired_server(session: Session):
     ).where(
         RelayServerCaches.update_time < expire_time
     ).delete()
-    session.commit()
+    session.flush()
 
 
 def delete_relay_server(server_id: UUID, ip_address: str, port: int, session: Session):
@@ -67,4 +67,4 @@ def delete_relay_server(server_id: UUID, ip_address: str, port: int, session: Se
         .first()
     )
     session.delete(info)
-    session.commit()
+    session.flush()

@@ -10,6 +10,7 @@ from backends.protocols.gamespy.natneg.responses import ConnectResponse
 from frontends.gamespy.protocols.natneg.aggregations.enums import (
     ConnectPacketStatus,
     NatClientIndex,
+    NatPortType,
 )
 from frontends.gamespy.protocols.natneg.aggregations.exceptions import NatNegException
 from frontends.gamespy.protocols.natneg.contracts.results import ConnectResult
@@ -48,6 +49,11 @@ class InitHandler(HandlerBase):
             )
             data.add_init_packet(info, self._session)
         else:
+            info.public_ip = self._request.info.client_ip
+            info.public_port = self._request.info.client_port
+            info.private_ip = self._request.data.private_ip
+            info.private_port = self._request.data.private_port
+            info.use_game_port = self._request.data.use_game_port
             info.update_time = datetime.now()  # type: ignore
             data.update_init_info(info, self._session)
 
@@ -58,7 +64,8 @@ class ConnectHandler(HandlerBase):
     _is_valid: bool
     response: ConnectResponse
 
-    def __init__(self, request: ConnectRequest) -> None:
+    def __init__(self, request: ConnectRequest, *, direct_only: bool = False) -> None:
+        self.direct_only = direct_only
         super().__init__(request)
         assert isinstance(request, ConnectRequest)
         self._strategy = None
@@ -95,7 +102,7 @@ class ConnectHandler(HandlerBase):
             init_infos_1[0].public_ip, self._session
         )
         self._strategy = NatStrategy.USE_GAME_TRAFFIC_RALEY
-        if len(nat_fail_infos) != 0:
+        if not self.direct_only and any(not report.is_success for report in nat_fail_infos):
             self._strategy = NatStrategy.USE_GAME_TRAFFIC_RALEY
         else:
             self._helper1 = NatProtocolHelper(init_infos_1)
@@ -136,6 +143,13 @@ class ConnectHandler(HandlerBase):
             )
 
         elif self._strategy == NatStrategy.USE_GAME_TRAFFIC_RALEY:
+            if self.direct_only:
+                self._result = ConnectResult(
+                    is_both_client_ready=True, ip="0.0.0.0", port=0,
+                    status=ConnectPacketStatus.INIT_PACKET_TIMEOUT,
+                    version=self._request.data.version, cookie=self._request.data.cookie,
+                )
+                return
             # get a small number of players server from database
             relay_servers = data.get_game_traffic_relay_servers(
                 self._session, 5)
@@ -167,6 +181,14 @@ class ReportHandler(HandlerBase):
             self._request.data.port_type,
             self._session
         )
+        # The SDK reports GP even when it only opened a negotiation socket.
+        if init_cache is None and self._request.data.port_type == NatPortType.GP:
+            init_cache = data.get_init_cache(
+                self._request.data.cookie, self._request.data.client_index,
+                NatPortType.NN1, self._session,
+            )
+            if init_cache is not None and init_cache.use_game_port:
+                init_cache = None
         if init_cache is None:
             raise NatNegException(
                 f"No init package found for report pacakge cookie: {self._request.data.cookie} client_index: {self._request.data.client_index}")
@@ -182,3 +204,4 @@ class ReportHandler(HandlerBase):
             game_name=self._request.data.game_name,
         )
         data.update_nat_result_info(report_cache, self._session)
+

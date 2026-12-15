@@ -101,7 +101,9 @@ class Switcher(SwitcherBase):
             case CommandName.PING:
                 return PingHandler(self._client, PingRequest.gs_parse(raw_request))
             case CommandName.QUIT:
-                return QuitHandler(self._client, QuitRequest.gs_parse(raw_request))
+                handler = QuitHandler(self._client, QuitRequest.gs_parse(raw_request))
+                self._client.quit_received = True
+                return handler
             case CommandName.SETKEY:
                 return SetKeyHandler(self._client, SetKeyRequest.gs_parse(raw_request))
             case CommandName.USER:

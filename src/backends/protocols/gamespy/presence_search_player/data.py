@@ -14,9 +14,6 @@ from frontends.gamespy.protocols.presence_search_player.contracts.results import
 )
 
 
-def db_commit(session: Session) -> None:
-    session.commit()
-
 
 def verify_email(email: str, session: Session):
     assert isinstance(email, str)
@@ -60,32 +57,32 @@ def get_profile_id(
 
 def add_user(user: Users, session: Session):
     session.add(user)
-    session.commit()
+    session.flush()
 
 
 def add_profile(profile: Profiles, session: Session):
     session.add(profile)
-    session.commit()
+    session.flush()
 
 
 def add_sub_profile(subprofile: SubProfiles, session: Session):
     session.add(subprofile)
-    session.commit()
+    session.flush()
 
 
 def update_user(user: Users, session: Session):
     session.merge(user)
-    session.commit()
+    session.flush()
 
 
 def update_profile(profile: Profiles, session: Session):
     session.merge(profile)
-    session.commit()
+    session.flush()
 
 
 def update_subprofile(subprofile: SubProfiles, session: Session):
     session.merge(subprofile)
-    session.commit()
+    session.flush()
 
 
 def get_user(email: str, session: Session) -> Users | None:
