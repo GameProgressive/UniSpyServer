@@ -137,4 +137,13 @@ def exchange(request: Request, path: str, post) -> Response:
                 envelope["ranking"] = list(command)
         except ValueError:
             pass  # The backend must consume even a failed challenge.
-    return post(path, envelope)
+    from core.contracts.dwc.rankings import GameStats2Result
+
+    result = post(path, envelope)
+    if isinstance(result, GameStats2Result) and result.proof is not None:
+        return Response(
+            status=result.status,
+            headers=result.headers,
+            body=result.body + result.proof.encode("ascii"),
+        )
+    return result

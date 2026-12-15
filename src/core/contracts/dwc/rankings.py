@@ -32,9 +32,9 @@ class TitleKey(NamedTuple):
     def challenge_hash(self, token: bytes) -> str:
         return hashlib.sha1(self.salt + token).hexdigest()
 
-    def sign(self, message: bytes) -> bytes:
+    def response_proof(self, message: bytes) -> str:
         payload = self.salt + base64.urlsafe_b64encode(message) + self.salt
-        return message + hashlib.sha1(payload).hexdigest().encode()
+        return hashlib.sha1(payload).hexdigest()
 
 
 class Mode(IntEnum):
@@ -77,3 +77,12 @@ class Codec(NamedTuple):
     increment: int
     modulus: int
     secret: int
+
+
+from pydantic import Field
+
+import core.contracts.dwc.http as http
+
+
+class GameStats2Result(http.Response):
+    proof: str | None = Field(default=None, pattern=r"^[0-9a-f]{40}$", repr=False)

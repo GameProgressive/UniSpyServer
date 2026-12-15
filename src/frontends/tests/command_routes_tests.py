@@ -12,8 +12,8 @@ from backends.routers.home import app
 from backends.routers.sce import dme, mas, mls, muis, np
 from core.contracts.ea.frames import encode
 from core.contracts.gateway import Request
-from core.contracts.sce.medius import frame
 from frontends.gateway.commands import SERVICES, dispatch
+from frontends.gateway.medius_wire import frame
 
 TOKEN = "command-route-test-" * 3
 AUTH = {"Authorization": "Bearer " + TOKEN}
@@ -50,7 +50,10 @@ class CommandRoutes(TestCase):
                     op = handler.__name__.removesuffix("Handler")
                     types = handler.__annotations__
                     self.assertIs(
-                        types["_request"].model_fields["data"].annotation,
+                        types["_request"]
+                        .model_fields["data"]
+                        .annotation.model_fields["command"]
+                        .annotation,
                         api.REQUESTS[op],
                     )
                     self.assertIs(
@@ -68,13 +71,20 @@ class CommandRoutes(TestCase):
             listener="FESL",
             method="TCP",
             path="/client",
-            client_port=41000,
             server_port=18270,
             connection_id="example",
-            data=dict(
+            command=dict(
                 operation="Login",
                 frame=dict(kind="fsys", identifier=1, fields={"TXN": "Hello"}),
             ),
+        )
+        envelope = dict(
+            info=dict(
+                server_id="00000000-0000-4000-8000-000000000001",
+                client_ip="127.0.0.1",
+                client_port=41000,
+            ),
+            data=envelope,
         )
         path = "/EA/FESL/LoginHandler"
         self.assertEqual(self.client.post(path, json=envelope).status_code, 403)

@@ -1,11 +1,9 @@
 import struct
 
-from core.contracts.dwc.rankings import UINT32_MAX, Mode, Ranking, TitleKey
+from core.contracts.dwc.rankings import UINT32_MAX, Mode, Ranking
 
 
-def rankings(
-    key: TitleKey, mode: Mode, rows: list[Ranking], total: int, now: int
-) -> bytes:
+def rankings(mode: Mode, rows: list[Ranking], total: int, now: int) -> bytes:
     message = bytearray(struct.pack("<III", mode, len(rows), min(total, UINT32_MAX)))
     for row in rows:
         padded = row.data + bytes(-len(row.data) % 4)
@@ -22,4 +20,4 @@ def rankings(
             )
         )
         message.extend(padded)
-    return key.sign(bytes(message))
+    return bytes(message)

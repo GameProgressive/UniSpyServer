@@ -1,5 +1,5 @@
 from backends.library.abstractions.contracts import DataResponse
-from core.contracts.dwc.http import Response as GameStats2Result
+from core.contracts.dwc.rankings import GameStats2Result
 
 
 class GameStats2Response(DataResponse):

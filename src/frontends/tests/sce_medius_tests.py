@@ -7,7 +7,8 @@ from tempfile import NamedTemporaryFile
 from unittest.mock import patch
 
 from core.contracts.gateway import Request
-from core.contracts.sce.medius import (
+from frontends.gateway.medius import Channel, key_pair
+from frontends.gateway.medius_wire import (
     connect,
     frame,
     parse,
@@ -16,7 +17,6 @@ from core.contracts.sce.medius import (
     seal,
     unseal,
 )
-from frontends.gateway.medius import Channel, key_pair
 
 
 class WireTests(unittest.TestCase):

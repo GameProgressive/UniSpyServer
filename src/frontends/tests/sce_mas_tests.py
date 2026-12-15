@@ -14,7 +14,8 @@ from backends.protocols.sce import medius
 from backends.routers.sce.mas import COMMANDS as MAS_COMMANDS
 from backends.routers.sce.mls import COMMANDS as MLS_COMMANDS
 from core.contracts.gateway import Request
-from core.contracts.sce.medius import (
+from frontends.gateway.medius import key_pair
+from frontends.gateway.medius_wire import (
     cstr,
     frame,
     parse,
@@ -23,7 +24,6 @@ from core.contracts.sce.medius import (
     seal,
     unseal,
 )
-from frontends.gateway.medius import key_pair
 from frontends.tests.protocol_helpers import commands_in_session
 
 run_mas = commands_in_session("MAS", MAS_COMMANDS)

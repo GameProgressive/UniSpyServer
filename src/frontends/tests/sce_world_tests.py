@@ -14,7 +14,8 @@ from backends.protocols.sce.medius import token_hash
 from backends.routers.sce.dme import COMMANDS as DME_COMMANDS
 from backends.routers.sce.mls import COMMANDS as MLS_COMMANDS
 from core.contracts.gateway import Request
-from core.contracts.sce.medius import (
+from frontends.gateway.medius import key_pair
+from frontends.gateway.medius_wire import (
     fixed,
     frame,
     parse,
@@ -23,7 +24,6 @@ from core.contracts.sce.medius import (
     seal,
     unseal,
 )
-from frontends.gateway.medius import key_pair
 from frontends.tests.protocol_helpers import commands_in_session
 
 run_mls = commands_in_session("MLS", MLS_COMMANDS)

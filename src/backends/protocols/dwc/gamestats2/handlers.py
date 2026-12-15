@@ -15,8 +15,8 @@ from sqlalchemy.orm import Session
 
 import core.contracts.dwc.gamestats2_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
-from core.contracts.dwc.http import Response
 from core.contracts.dwc.rankings import MAX_CATEGORY, UINT32_MAX, TitleKey, Upload
+from core.contracts.dwc.rankings import GameStats2Result as Response
 
 from . import data
 from .protocol import rankings
@@ -38,6 +38,13 @@ def _reply(body: bytes, status: int = 200, media: str = "text/html") -> Response
             "X-Powered-By": "ASP.NET",
         },
     )
+
+
+def _signed(key: TitleKey, body: bytes) -> Response:
+    # The reusable title salt stays with the challenge authority.
+    result = _reply(body)
+    result.proof = key.response_proof(body)
+    return result
 
 
 def _key(db: Session, title: str) -> TitleKey | None:
@@ -152,9 +159,9 @@ def _client(
         return _reply(b"Gamestats2 profile is banned", 403)
     if isinstance(command, Upload):
         data.upload(db, title, pid, command, now)
-        return _reply(key.sign(b"done"))
+        return _signed(key, b"done")
     total, rows = data.read(db, title, pid, command, now)
-    return _reply(rankings(key, command.mode, rows, total, now))
+    return _signed(key, rankings(command.mode, rows, total, now))
 
 
 class GameStats2Handler(HandlerBase[GameStats2Request]):

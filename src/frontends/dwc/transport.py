@@ -10,7 +10,7 @@ from uuid import UUID
 from core.configs import CONFIG
 from core.contracts.dwc.http import MAX_REPLY, Request, Response
 from core.contracts.dwc.services import GENERATIONS, ServiceName, body_limit, target
-from core.contracts.routes import route_for
+from core.contracts.routes import ROUTES, route_for
 from core.exceptions.general import UniSpyException
 from frontends.library.network.backend_client import backend
 from frontends.library.network.envelope import bind_sender
@@ -104,7 +104,12 @@ def _post(path: str, envelope: dict) -> Response:
         ) as reply:
             if reply.status_code != 200 or len(reply.content) > 2 * MAX_REPLY:
                 return Response(status=502)
-            return Response.model_validate(reply.json()["result"])
+            result = reply.json()["result"]
+            if path == ROUTES[ServiceName.STATS.value]:
+                from core.contracts.dwc.rankings import GameStats2Result
+
+                return GameStats2Result.model_validate(result)
+            return Response.model_validate(result)
     except (UniSpyException, ValueError, TypeError, KeyError):
         # A lost reply may follow a committed upload or trade. Never retry here.
         return Response(status=502)
