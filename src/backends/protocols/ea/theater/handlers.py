@@ -1,5 +1,3 @@
-"""EA Theater discovery, game state and host notification."""
-
 import os
 import secrets
 import time
@@ -7,13 +5,19 @@ from base64 import b64encode
 
 from sqlalchemy.orm import Session
 
+from backends.library.abstractions.contracts import DataResponse
 from backends.library.abstractions.handler_base import HandlerBase
-from core.contracts.ea.frames import Frame, decode, encode
-from core.contracts.gateway import Delivery, Request, Response
+from core.contracts.ea import theater_commands as api
+from core.contracts.ea.commands import Reply, message
+from core.contracts.ea.frames import Frame
+from core.contracts.gateway import Request
 
+from . import requests as req
+from . import responses as res
 from .data import Game, Store
-from .requests import TheaterRequest
-from .responses import TheaterResponse
+
+"""EA Theater discovery, game state and host notification."""
+
 
 _KEYS = {
     name.lower(): name
@@ -58,7 +62,7 @@ def _fields(frame: Frame) -> dict[str, str]:
     }
 
 
-def _create(store: Store, request: Request, frame: Frame) -> Response:
+def _create(store: Store, request: Request, frame: Frame) -> Reply:
     data = _fields(frame)
     data.pop("GID", None)
     data["IP"] = request.client_ip
@@ -71,35 +75,37 @@ def _create(store: Store, request: Request, frame: Frame) -> Response:
     data.setdefault("QUEUE-LENGTH", "0")
     game = store.create(data)
     join = data.get("JOIN", "O")
-    return Response(
-        body=encode(
-            "CGAM",
-            frame.identifier,
-            {
-                "TID": frame.tid,
-                "LID": "1",
-                "GID": game.gid,
-                "UGID": data.get("UGID", ""),
-                "MAX-PLAYERS": data.get("MAX-PLAYERS", "0"),
-                "EKEY": data["EKEY"],
-                "SECRET": data["SECRET"],
-                "JOIN": join,
-                "J": join,
-            },
-        )
+    return Reply(
+        frames=[
+            message(
+                "CGAM",
+                frame.identifier,
+                {
+                    "TID": frame.tid,
+                    "LID": "1",
+                    "GID": game.gid,
+                    "UGID": data.get("UGID", ""),
+                    "MAX-PLAYERS": data.get("MAX-PLAYERS", "0"),
+                    "EKEY": data["EKEY"],
+                    "SECRET": data["SECRET"],
+                    "JOIN": join,
+                    "J": join,
+                },
+            )
+        ]
     )
 
 
-def _enter(game: Game, frame: Frame, pid: str, player: dict[str, str]) -> Response:
+def _enter(game: Game, frame: Frame, pid: str, player: dict[str, str]) -> Reply:
     lobby = player.get("LID", "1")
     info = game.fields
     pl = info.get("PL", "PC")
     ip = info["IP"]
     port = info.get("PORT", "0")
-    first = encode(
+    first = message(
         "EGAM", frame.identifier, {"TID": frame.tid, "LID": lobby, "GID": game.gid}
     )
-    second = encode(
+    second = message(
         "EGEG",
         frame.identifier,
         {
@@ -126,37 +132,31 @@ def _enter(game: Game, frame: Frame, pid: str, player: dict[str, str]) -> Respon
         player.setdefault(key, pid)
     for key in ("IP", "PORT"):
         player["INT-" + key] = player.setdefault("R-INT-" + key, player[key])
-    notify = encode("EGRQ", frame.identifier, player)
-    return Response(
-        body=first + second,
-        deliveries=[Delivery(connection_id=game.owner, body=notify)],
+    notify = message("EGRQ", frame.identifier, player)
+    return Reply(
+        frames=[first, second],
+        notifications={game.owner: notify},
     )
 
 
-def _game(store: Store, request: Request, frame: Frame) -> Response:
-    if frame.kind == "CGAM":
-        return _create(store, request, frame)
+def _store(db: Session, request: req.Packet) -> Store:
+    timeout = int(os.getenv("UNISPY_THEATER_ACTIVITY_TIMEOUT_SECS", "3600"))
+    if not 1 <= timeout <= 86400:
+        raise ValueError("Invalid Theater timeout")
+    return Store(db, request.connection_id, timeout)
+
+
+def _reply(frame: Frame, **fields) -> Reply:
+    return Reply(
+        frames=[message(frame.kind, frame.identifier, {"TID": frame.tid, **fields})]
+    )
+
+
+def _player(store: Store, request: req.Packet, frame: Frame) -> Reply:
     if frame.kind in {"EGAM", "PENT", "UPLA"}:
         store.admission()
     data = _fields(frame)
     game = store.game(data.pop("GID", ""))
-    if frame.kind == "GDAT":
-        return Response(
-            body=encode(
-                "GDAT",
-                frame.identifier,
-                {
-                    "TID": frame.tid,
-                    "GID": game.gid,
-                    "LID": game.fields["LID"],
-                    **game.fields,
-                },
-            )
-        )
-    if frame.kind == "UGAM":
-        data.pop("IP", None)
-        store.update(game, data)
-        return Response()
     pid = next(
         (
             data[k]
@@ -172,72 +172,206 @@ def _game(store: Store, request: Request, frame: Frame) -> Response:
     if frame.kind == "EGAM":
         return _enter(game, frame, pid, data)
     if frame.kind == "UPLA":
-        return Response()
-    return Response(
-        body=encode(frame.kind, frame.identifier, {"TID": frame.tid, "PID": pid})
-    )
+        return Reply()
+    return _reply(frame, PID=pid)
 
 
-def _dispatch(db: Session, request: Request) -> Response:
-    if request.method == "OPEN":
-        return Response()
-    if request.method != "UDP" and not request.connection_id:
-        return Response(close=True)
-    timeout = int(os.getenv("UNISPY_THEATER_ACTIVITY_TIMEOUT_SECS", "3600"))
-    if not 1 <= timeout <= 86400:
-        raise ValueError("Invalid Theater timeout")
-    store = Store(db, request.connection_id, timeout)
-    if request.method == "CLOSE":
-        store.close()
-        return Response()
-    if request.method == "TICK":
-        store.renew()
-        return Response(body=encode("PING", 0, {"TID": 0}))
-    frame = decode(request.body)
-    if len(frame.tid.encode()) > 128:
-        raise ValueError("Invalid Theater TID")
-    fields: dict[str, object] = {"TID": frame.tid}
-    match (request.method, frame.kind):
-        case ("UDP", "ECHO"):
-            fields.update(
-                UGID=frame.get("UGID"),
-                TYPE=1,
-                ERR=0,
-                UID=frame.get("UID"),
-                IP=request.client_ip,
-                PORT=request.client_port,
-            )
-        case ("UDP" | "TCP", "PING"):
-            pass
-        case ("TCP", "CONN"):
-            fields.update(
-                TIME=int(time.time()),
-                activityTimeoutSecs=timeout,
-                PROT=frame.get("PROT", "2"),
-            )
-        case ("TCP", "USER"):
-            fields.update(CID=frame.get("CID"), NAME=frame.get("NAME"))
-        case ("TCP", "CGAM" | "GDAT" | "UGAM" | "EGAM" | "PENT" | "PLVT" | "UPLA"):
-            return _game(store, request, frame)
-        case _:
-            return Response()
-    return Response(body=encode(frame.kind, frame.identifier, fields))
-
-
-class TheaterHandler(HandlerBase[TheaterRequest]):
-    _request: TheaterRequest
-    _result: Response
-    response: TheaterResponse
+class ServiceHandler(HandlerBase[req.Packet]):
+    _request: req.Packet
+    _result: Reply
+    response: DataResponse
 
     def _request_check(self) -> None:
         self._request.check()
 
     def _data_operate(self) -> None:
-        self._result = self._process(self._session, self._request)
-
-    def _process(self, db: Session, request: TheaterRequest) -> Response:
         try:
-            with db.begin_nested():
-                return _dispatch(db, request)
+            with self._session.begin_nested():
+                result = self.run(self._session, self._request)
         except ValueError:
-            return Response(close=request.method != "UDP")
+            result = Reply(close=self._request.method != "UDP")
+        self._result = (
+            type(self)
+            .__annotations__["_result"]
+            .model_validate(result, from_attributes=True)
+        )
+
+    def run(self, db: Session, request: req.Packet) -> Reply:
+        raise NotImplementedError
+
+
+class ConnectHandler(ServiceHandler):
+    _request: req.ConnectRequest
+    _result: api.ConnectResult
+    response: res.ConnectResponse
+
+    def run(self, db: Session, request: req.Packet) -> Reply:
+        return Reply()
+
+
+class DisconnectHandler(ServiceHandler):
+    _request: req.DisconnectRequest
+    _result: api.DisconnectResult
+    response: res.DisconnectResponse
+
+    def run(self, db: Session, request: req.Packet) -> Reply:
+        _store(db, request).close()
+        return Reply()
+
+
+class KeepAliveHandler(ServiceHandler):
+    _request: req.KeepAliveRequest
+    _result: api.KeepAliveResult
+    response: res.KeepAliveResponse
+
+    def run(self, db: Session, request: req.Packet) -> Reply:
+        _store(db, request).renew()
+        return Reply(frames=[message("PING", 0, {"TID": 0})])
+
+
+class CreateGameHandler(ServiceHandler):
+    _request: req.CreateGameRequest
+    _result: api.CreateGameResult
+    response: res.CreateGameResponse
+
+    def run(self, db: Session, request: req.Packet) -> Reply:
+        frame = request.data.frame
+        assert frame is not None
+        store = _store(db, request)
+        return _create(store, request, frame)
+
+
+class GetGameDataHandler(ServiceHandler):
+    _request: req.GetGameDataRequest
+    _result: api.GetGameDataResult
+    response: res.GetGameDataResponse
+
+    def run(self, db: Session, request: req.Packet) -> Reply:
+        frame = request.data.frame
+        assert frame is not None
+        store = _store(db, request)
+        game = store.game(_fields(frame).get("GID", ""))
+        return _reply(frame, **{**game.fields, "GID": game.gid})
+
+
+class UpdateGameHandler(ServiceHandler):
+    _request: req.UpdateGameRequest
+    _result: api.UpdateGameResult
+    response: res.UpdateGameResponse
+
+    def run(self, db: Session, request: req.Packet) -> Reply:
+        frame = request.data.frame
+        assert frame is not None
+        store = _store(db, request)
+        data = _fields(frame)
+        game = store.game(data.pop("GID", ""))
+        data.pop("IP", None)
+        store.update(game, data)
+        return Reply()
+
+
+class EnterGameHandler(ServiceHandler):
+    _request: req.EnterGameRequest
+    _result: api.EnterGameResult
+    response: res.EnterGameResponse
+
+    def run(self, db: Session, request: req.Packet) -> Reply:
+        frame = request.data.frame
+        assert frame is not None
+        store = _store(db, request)
+        return _player(store, request, frame)
+
+
+class UpdatePlayerHandler(ServiceHandler):
+    _request: req.UpdatePlayerRequest
+    _result: api.UpdatePlayerResult
+    response: res.UpdatePlayerResponse
+
+    def run(self, db: Session, request: req.Packet) -> Reply:
+        frame = request.data.frame
+        assert frame is not None
+        store = _store(db, request)
+        return _player(store, request, frame)
+
+
+class PlayerEnterHandler(ServiceHandler):
+    _request: req.PlayerEnterRequest
+    _result: api.PlayerEnterResult
+    response: res.PlayerEnterResponse
+
+    def run(self, db: Session, request: req.Packet) -> Reply:
+        frame = request.data.frame
+        assert frame is not None
+        store = _store(db, request)
+        return _player(store, request, frame)
+
+
+class PlayerLeaveHandler(ServiceHandler):
+    _request: req.PlayerLeaveRequest
+    _result: api.PlayerLeaveResult
+    response: res.PlayerLeaveResponse
+
+    def run(self, db: Session, request: req.Packet) -> Reply:
+        frame = request.data.frame
+        assert frame is not None
+        store = _store(db, request)
+        return _player(store, request, frame)
+
+
+class EchoHandler(ServiceHandler):
+    _request: req.EchoRequest
+    _result: api.EchoResult
+    response: res.EchoResponse
+
+    def run(self, db: Session, request: req.Packet) -> Reply:
+        frame = request.data.frame
+        assert frame is not None
+        return _reply(
+            frame,
+            UGID=frame.get("UGID"),
+            TYPE=1,
+            ERR=0,
+            UID=frame.get("UID"),
+            IP=request.client_ip,
+            PORT=request.client_port,
+        )
+
+
+class PingHandler(ServiceHandler):
+    _request: req.PingRequest
+    _result: api.PingResult
+    response: res.PingResponse
+
+    def run(self, db: Session, request: req.Packet) -> Reply:
+        frame = request.data.frame
+        assert frame is not None
+        return _reply(frame)
+
+
+class HandshakeHandler(ServiceHandler):
+    _request: req.HandshakeRequest
+    _result: api.HandshakeResult
+    response: res.HandshakeResponse
+
+    def run(self, db: Session, request: req.Packet) -> Reply:
+        frame = request.data.frame
+        assert frame is not None
+        return _reply(
+            frame,
+            TIME=int(time.time()),
+            activityTimeoutSecs=int(
+                os.getenv("UNISPY_THEATER_ACTIVITY_TIMEOUT_SECS", "3600")
+            ),
+            PROT=frame.get("PROT", "2"),
+        )
+
+
+class UserHandler(ServiceHandler):
+    _request: req.UserRequest
+    _result: api.UserResult
+    response: res.UserResponse
+
+    def run(self, db: Session, request: req.Packet) -> Reply:
+        frame = request.data.frame
+        assert frame is not None
+        return _reply(frame, CID=frame.get("CID"), NAME=frame.get("NAME"))

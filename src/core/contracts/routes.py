@@ -2,7 +2,6 @@
 
 from .dwc.form import decode_dwc_form
 from .dwc.http import Request as ConsoleRequest
-from .ea.frames import decode
 from .gateway import Request
 
 ROUTES: dict[str, str] = {}
@@ -58,16 +57,9 @@ ROUTES.update(
 
 EA_FESL = "/EA/FESL"
 
-ROUTES.update(dict.fromkeys(["FESL", "FESLServer"], EA_FESL + "/FrameHandler"))
 
 EA_THEATER = "/EA/Theater"
 
-ROUTES.update(
-    dict.fromkeys(
-        ["Theater", "TheaterServer", "TheaterUDP", "TheaterServerUDP"],
-        EA_THEATER + "/FrameHandler",
-    )
-)
 
 EA_CNC = "/EA/CNCOnline"
 
@@ -160,35 +152,6 @@ NAS_ACTIONS = {
     "login": "Login",
     "svcloc": "LocateService",
 }
-FESL_ACTIONS = {
-    ("fsys", "Hello"): "Hello",
-    ("fsys", "Goodbye"): "Goodbye",
-    ("fsys", "GetPingSites"): "GetPingSites",
-    ("acct", "GetTelemetryToken"): "GetTelemetryToken",
-    ("acct", "Login"): "Login",
-    ("acct", "NuLogin"): "Login",
-    ("acct", "GameSpyPreAuth"): "GameSpyPreAuth",
-    ("acct", "GetSubAccounts"): "GetPersonas",
-    ("acct", "NuGetPersonas"): "GetPersonas",
-    ("acct", "LoginSubAccount"): "LoginPersona",
-    ("acct", "NuLoginPersona"): "LoginPersona",
-    ("acct", "GetAccount"): "GetAccount",
-    ("acct", "NuEntitleGame"): "EntitleGame",
-    ("acct", "NuEntitleUser"): "EntitleUser",
-}
-THEATER_ACTIONS = {
-    "CGAM": "CreateGame",
-    "GDAT": "GetGameData",
-    "UGAM": "UpdateGame",
-    "EGAM": "EnterGame",
-    "UPLA": "UpdatePlayer",
-    "PENT": "PlayerEnter",
-    "PLVT": "PlayerLeave",
-    "ECHO": "Echo",
-    "PING": "Ping",
-    "CONN": "Connect",
-    "USER": "User",
-}
 
 
 def route_for(listener: str, packet: Request | ConsoleRequest) -> str:
@@ -202,16 +165,6 @@ def route_for(listener: str, packet: Request | ConsoleRequest) -> str:
             elif packet.path == "/ac":
                 fields = decode_dwc_form(packet.body)
                 action = NAS_ACTIONS.get(fields.get("action", "").strip().lower())
-        elif listener in ("FESL", "FESLServer") and packet.method == "TCP":
-            frame = decode(packet.body)
-            action = FESL_ACTIONS.get((frame.kind, frame.get("TXN")))
-        elif listener in (
-            "Theater",
-            "TheaterServer",
-            "TheaterUDP",
-            "TheaterServerUDP",
-        ) and packet.method in {"UDP", "TCP"}:
-            action = THEATER_ACTIONS.get(decode(packet.body).kind)
     except ValueError:
         return default
     if action is None:

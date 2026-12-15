@@ -1,18 +1,19 @@
-"""FESL transactions over a persistent client or dedicated-server connection."""
-
 import os
 from datetime import UTC, datetime
 
 from sqlalchemy.orm import Session
 
+from backends.library.abstractions.contracts import DataResponse
 from backends.library.abstractions.handler_base import HandlerBase
-from core.contracts.ea.frames import decode, encode
-from core.contracts.gateway import Request, Response
+from core.contracts.ea import fesl_commands as api
+from core.contracts.ea.commands import Reply, message
 
 from . import account
 from . import data as storage
-from .requests import FESLRequest
-from .responses import FESLResponse
+from . import requests as req
+from . import responses as res
+
+"""FESL transactions over a persistent client or dedicated-server connection."""
 
 
 def _hello(server: bool, domain: str, timeout: int) -> dict[str, object]:
@@ -54,83 +55,238 @@ def _title(db: Session, domain: str, txn: str) -> dict[str, object]:
     return fields
 
 
-def _dispatch(db: Session, request: Request) -> Response:
-    cid = request.connection_id
-    if not cid:
-        return Response(close=True)
-    if request.method == "CLOSE":
-        storage.delete_fesl_sessions(db, {"cid": cid})
-        return Response()
-    if request.method == "TICK":
-        active = storage.select_fesl_sessions(db, {"cid": cid})
-        if not active:
-            return Response(close=True)
-        return Response(
-            body=encode(
-                "fsys",
-                0x80000000,
-                {
-                    "TXN": "MemCheck",
-                    "memcheck.[]": 0,
-                    "type": 0,
-                    "salt": 0,
-                    "result": "",
-                },
-            )
-        )
-    timeout = int(os.getenv("UNISPY_FESL_ACTIVITY_TIMEOUT_SECS", "240"))
-    if not 1 <= timeout <= 86400 or request.method not in {"OPEN", "TCP"}:
-        return Response(close=True)
-    if request.method == "OPEN":
-        storage.delete_fesl_sessions_dispatch(db)
-    # A TCP frame renews the lease, a server heartbeat does not. The upsert locks
-    # the connection so simultaneous requests cannot reuse a sequence number.
-    seq = storage.insert_fesl_sessions(db, {"cid": cid, "timeout": timeout})
+def _timeout() -> int:
+    value = int(os.getenv("UNISPY_FESL_ACTIVITY_TIMEOUT_SECS", "240"))
+    if not 1 <= value <= 86400:
+        raise ValueError("Invalid timeout")
+    return value
+
+
+def _lease(db: Session, request: req.Packet) -> int | None:
+    return storage.insert_fesl_sessions(
+        db, {"cid": request.connection_id, "timeout": _timeout()}
+    )
+
+
+def _transaction(
+    db: Session, request: req.Packet, operation, *, goodbye: bool = False
+) -> Reply:
+    seq = _lease(db, request)
     if seq is None:
-        return Response(close=True)
-    if request.method == "OPEN":
-        return Response()
-    frame = decode(request.body)
-    domain = os.getenv("UNISPY_FESL_DOMAIN", "eagames")
-    txn = frame.get("TXN")
-    fields: dict[str, object] = {"TXN": txn}
+        return Reply(close=True)
+    frame = request.data.frame
+    assert frame is not None
+    cid = request.connection_id
+    fields: dict[str, object] = {"TXN": frame.get("TXN")}
     if any(k.lower() == "tid" for k in frame.fields):
         fields["TID"] = frame.tid
-    match (frame.kind, txn):
-        case ("fsys", "Goodbye"):
-            fields.update(reason="GOODBYE_CLIENT_NORMAL", message="n/a")
-            storage.delete_fesl_sessions_2(db, {"cid": cid})
-            return Response(body=encode("fsys", frame.identifier, fields), close=True)
-        case ("fsys", "Hello"):
-            fields.update(_hello(request.path == "/server", domain, timeout))
-        case ("fsys", "GetPingSites") | ("acct", "GetTelemetryToken"):
-            fields.update(_title(db, domain, txn))
-        case ("acct", _):
-            reply = account.reply(db, cid, frame)
-            if reply is None:
-                return Response()
-            fields.update(reply)
-        case _:
-            return Response()
+    fields.update(operation(db, cid, frame))
+    if goodbye:
+        storage.delete_fesl_sessions_2(db, {"cid": cid})
+        return Reply(frames=[message("fsys", frame.identifier, fields)], close=True)
     seq = ((seq + 1) & 0xFFFFFFFF) or 1
     storage.update_fesl_sessions(db, {"seq": seq, "cid": cid})
-    return Response(body=encode(frame.kind, 0x80000000 | seq, fields))
+    return Reply(frames=[message(frame.kind, 0x80000000 | seq, fields)])
 
 
-class FESLHandler(HandlerBase[FESLRequest]):
-    _request: FESLRequest
-    _result: Response
-    response: FESLResponse
+def _domain() -> str:
+    return os.getenv("UNISPY_FESL_DOMAIN", "eagames")
+
+
+class ServiceHandler(HandlerBase[req.Packet]):
+    _request: req.Packet
+    _result: Reply
+    response: DataResponse
 
     def _request_check(self) -> None:
         self._request.check()
 
     def _data_operate(self) -> None:
-        self._result = self._process(self._session, self._request)
-
-    def _process(self, db: Session, request: FESLRequest) -> Response:
         try:
-            with db.begin_nested():
-                return _dispatch(db, request)
+            with self._session.begin_nested():
+                result = self.run(self._session, self._request)
         except ValueError:
-            return Response(close=True)
+            result = Reply(close=self._request.method != "UDP")
+        self._result = (
+            type(self)
+            .__annotations__["_result"]
+            .model_validate(result, from_attributes=True)
+        )
+
+    def run(self, db: Session, request: req.Packet) -> Reply:
+        raise NotImplementedError
+
+
+class ConnectHandler(ServiceHandler):
+    _request: req.ConnectRequest
+    _result: api.ConnectResult
+    response: res.ConnectResponse
+
+    def run(self, db: Session, request: req.Packet) -> Reply:
+        storage.delete_fesl_sessions_dispatch(db)
+        return Reply(close=_lease(db, request) is None)
+
+
+class DisconnectHandler(ServiceHandler):
+    _request: req.DisconnectRequest
+    _result: api.DisconnectResult
+    response: res.DisconnectResponse
+
+    def run(self, db: Session, request: req.Packet) -> Reply:
+        storage.delete_fesl_sessions(db, {"cid": request.connection_id})
+        return Reply()
+
+
+class KeepAliveHandler(ServiceHandler):
+    _request: req.KeepAliveRequest
+    _result: api.KeepAliveResult
+    response: res.KeepAliveResponse
+
+    def run(self, db: Session, request: req.Packet) -> Reply:
+        if not storage.select_fesl_sessions(db, {"cid": request.connection_id}):
+            return Reply(close=True)
+        return Reply(
+            frames=[
+                message(
+                    "fsys",
+                    0x80000000,
+                    {
+                        "TXN": "MemCheck",
+                        "memcheck.[]": 0,
+                        "type": 0,
+                        "salt": 0,
+                        "result": "",
+                    },
+                )
+            ]
+        )
+
+
+class GetEntitlementsHandler(ServiceHandler):
+    _request: req.GetEntitlementsRequest
+    _result: api.GetEntitlementsResult
+    response: res.GetEntitlementsResponse
+
+    def run(self, db: Session, request: req.Packet) -> Reply:
+        return _transaction(db, request, account.entitlements)
+
+
+class GetEntitlementCountHandler(ServiceHandler):
+    _request: req.GetEntitlementCountRequest
+    _result: api.GetEntitlementCountResult
+    response: res.GetEntitlementCountResponse
+
+    def run(self, db: Session, request: req.Packet) -> Reply:
+        return _transaction(db, request, account.entitlements)
+
+
+class HelloHandler(ServiceHandler):
+    _request: req.HelloRequest
+    _result: api.HelloResult
+    response: res.HelloResponse
+
+    def run(self, db: Session, request: req.Packet) -> Reply:
+        return _transaction(
+            db,
+            request,
+            lambda db, cid, f: _hello(request.path == "/server", _domain(), _timeout()),
+        )
+
+
+class GoodbyeHandler(ServiceHandler):
+    _request: req.GoodbyeRequest
+    _result: api.GoodbyeResult
+    response: res.GoodbyeResponse
+
+    def run(self, db: Session, request: req.Packet) -> Reply:
+        return _transaction(
+            db,
+            request,
+            lambda db, cid, f: dict(reason="GOODBYE_CLIENT_NORMAL", message="n/a"),
+            goodbye=True,
+        )
+
+
+class GetPingSitesHandler(ServiceHandler):
+    _request: req.GetPingSitesRequest
+    _result: api.GetPingSitesResult
+    response: res.GetPingSitesResponse
+
+    def run(self, db: Session, request: req.Packet) -> Reply:
+        return _transaction(
+            db, request, lambda db, cid, f: _title(db, _domain(), "GetPingSites")
+        )
+
+
+class GetTelemetryTokenHandler(ServiceHandler):
+    _request: req.GetTelemetryTokenRequest
+    _result: api.GetTelemetryTokenResult
+    response: res.GetTelemetryTokenResponse
+
+    def run(self, db: Session, request: req.Packet) -> Reply:
+        return _transaction(
+            db, request, lambda db, cid, f: _title(db, _domain(), "GetTelemetryToken")
+        )
+
+
+class LoginHandler(ServiceHandler):
+    _request: req.LoginRequest
+    _result: api.LoginResult
+    response: res.LoginResponse
+
+    def run(self, db: Session, request: req.Packet) -> Reply:
+        return _transaction(db, request, account.login)
+
+
+class GameSpyPreAuthHandler(ServiceHandler):
+    _request: req.GameSpyPreAuthRequest
+    _result: api.GameSpyPreAuthResult
+    response: res.GameSpyPreAuthResponse
+
+    def run(self, db: Session, request: req.Packet) -> Reply:
+        return _transaction(db, request, account.preauth)
+
+
+class GetPersonasHandler(ServiceHandler):
+    _request: req.GetPersonasRequest
+    _result: api.GetPersonasResult
+    response: res.GetPersonasResponse
+
+    def run(self, db: Session, request: req.Packet) -> Reply:
+        return _transaction(db, request, account.personas)
+
+
+class LoginPersonaHandler(ServiceHandler):
+    _request: req.LoginPersonaRequest
+    _result: api.LoginPersonaResult
+    response: res.LoginPersonaResponse
+
+    def run(self, db: Session, request: req.Packet) -> Reply:
+        return _transaction(db, request, account.persona)
+
+
+class GetAccountHandler(ServiceHandler):
+    _request: req.GetAccountRequest
+    _result: api.GetAccountResult
+    response: res.GetAccountResponse
+
+    def run(self, db: Session, request: req.Packet) -> Reply:
+        return _transaction(db, request, account.details)
+
+
+class EntitleGameHandler(ServiceHandler):
+    _request: req.EntitleGameRequest
+    _result: api.EntitleGameResult
+    response: res.EntitleGameResponse
+
+    def run(self, db: Session, request: req.Packet) -> Reply:
+        return _transaction(db, request, account.entitle)
+
+
+class EntitleUserHandler(ServiceHandler):
+    _request: req.EntitleUserRequest
+    _result: api.EntitleUserResult
+    response: res.EntitleUserResponse
+
+    def run(self, db: Session, request: req.Packet) -> Reply:
+        return _transaction(db, request, account.entitle)

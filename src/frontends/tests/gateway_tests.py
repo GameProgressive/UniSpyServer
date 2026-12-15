@@ -54,7 +54,15 @@ class GatewayTests(unittest.TestCase):
                 client.post(path, headers=auth, content=msg).status_code, 404
             )
         for name in ENDPOINTS:
-            self.assertIn(ROUTES[name], app.openapi()["paths"])
+            from frontends.gateway.commands import SERVICES
+
+            module = ENDPOINTS[name].module
+            if module in SERVICES:
+                prefix, api = SERVICES[module]
+                for op in api.REQUESTS:
+                    self.assertIn(f"{prefix}/{op}Handler", app.openapi()["paths"])
+            else:
+                self.assertIn(ROUTES[name], app.openapi()["paths"])
 
     def test_selection_and_limits(self):
         with patch.dict(
@@ -190,7 +198,15 @@ class OperationRoutes(unittest.TestCase):
                 "/EA/Theater/CreateGameHandler",
             ),
         ):
-            self.assertEqual(route_for(listener, packet), path)
+            if listener == "NAS":
+                self.assertEqual(route_for(listener, packet), path)
+            else:
+                from frontends.gateway.commands import SERVICES, ea_command
+
+                prefix, api = SERVICES[ENDPOINTS[listener].module]
+                assert isinstance(packet, Request)
+                action = api.identify(packet.method, packet.path, ea_command(packet))
+                self.assertEqual(f"{prefix}/{action}Handler", path)
             self.assertIn("post", paths[path])
         self.assertFalse(
             any(p.startswith(("/internal/protocols/", "/internal/dwc/")) for p in paths)
@@ -203,7 +219,7 @@ class OperationRoutes(unittest.TestCase):
         with patch.dict(os.environ, UNISPY_GATEWAY_RPC_TOKEN=TOKEN):
             client = TestClient(app)
             self.addCleanup(client.close)
-            for path in ["/EA/FESL/HelloHandler", ROUTES["FESL"]]:
+            for path in ["/EA/FESL/HelloHandler", "/EA/FESL/DisconnectHandler"]:
                 reply = client.post(
                     path,
                     json=packet.model_dump(mode="json"),

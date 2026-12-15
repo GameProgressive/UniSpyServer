@@ -20,21 +20,9 @@ _FAILED: Fields = {
     "errorContainer.[]": 0,
     "errorCode": 122,
 }
-_AUTHENTICATED = {
-    "NuGetPersonas",
-    "GetSubAccounts",
-    "NuLoginPersona",
-    "LoginSubAccount",
-    "GetAccount",
-    "NuEntitleGame",
-    "NuEntitleUser",
-    "NuGetEntitlementCount",
-    "NuGetEntitlements",
-    "GameSpyPreAuth",
-}
 
 
-def _login(db: Session, connection_id: str, frame: Frame) -> Fields:
+def login(db: Session, connection_id: str, frame: Frame) -> Fields:
     pair = credentials.read(frame)
     if not pair:
         return _FAILED
@@ -168,12 +156,8 @@ def _entitlements(db: Session, uid: int, frame: Frame) -> Fields:
     return fields
 
 
-def reply(db: Session, connection_id: str, frame: Frame) -> Fields | None:
+def preauth(db: Session, connection_id: str, frame: Frame) -> Fields:
     txn = frame.get("TXN")
-    if txn in {"Login", "NuLogin"}:
-        return _login(db, connection_id, frame)
-    if txn not in _AUTHENTICATED:
-        return None
     account = (
         storage.select_fesl_sessions_reply(db, {"cid": connection_id})
         .mappings()
@@ -182,44 +166,98 @@ def reply(db: Session, connection_id: str, frame: Frame) -> Fields | None:
     if account is None:
         return _FAILED
     uid = account["user_id"]
-    if txn == "GameSpyPreAuth":
-        return _preauth(db, account)
-    if txn in {"NuGetPersonas", "GetSubAccounts"}:
-        key = "personas" if txn == "NuGetPersonas" else "subAccounts"
-        names = storage.select_fesl_personas_2(db, {"uid": uid}).all()
-        return {
-            key + ".[]": len(names),
-            **{f"{key}.{i}": f'"{name}"' for i, name in enumerate(names)},
-        }
-    if txn in {"NuLoginPersona", "LoginSubAccount"}:
-        pid = storage.select_fesl_personas_reply(
-            db, {"uid": uid, "name": frame.get("name", frame.get("subAccount"))}
-        )
-        if pid is None:
-            return _FAILED
-        storage.update_fesl_sessions_reply(db, {"cid": connection_id, "pid": pid})
-        return {"lkey": account["lkey"], "profileId": pid, "userId": uid}
-    if txn == "GetAccount":
-        return {
-            "parentalEmail": account["parental_email"],
-            "countryCode": account["country"],
-            "countryDesc": f'"{account["country_description"]}"',
-            "thirdPartyMailFlag": account["third_party_mail_flag"],
-            "dobDay": account["dob_day"] or "",
-            "dobMonth": account["dob_month"] or "",
-            "dobYear": account["dob_year"] or "",
-            "name": account["display_name"],
-            "email": account["email"],
-            "profileID": account["account_profile_id"],
-            "userId": uid,
-            "zipCode": account["zip_code"],
-            "gender": account["gender"],
-            "eaMailFlag": account["ea_mail_flag"],
-        }
-    if txn in {"NuEntitleGame", "NuEntitleUser"}:
-        return {
-            "localizedMessage": '"The code is not valid for registering this game"',
-            "errorContainer.[]": 0,
-            "errorCode": 181,
-        }
+    return _preauth(db, account)
+
+
+def personas(db: Session, connection_id: str, frame: Frame) -> Fields:
+    txn = frame.get("TXN")
+    account = (
+        storage.select_fesl_sessions_reply(db, {"cid": connection_id})
+        .mappings()
+        .first()
+    )
+    if account is None:
+        return _FAILED
+    uid = account["user_id"]
+    key = "personas" if txn == "NuGetPersonas" else "subAccounts"
+    names = storage.select_fesl_personas_2(db, {"uid": uid}).all()
+    return {
+        key + ".[]": len(names),
+        **{f"{key}.{i}": f'"{name}"' for i, name in enumerate(names)},
+    }
+
+
+def persona(db: Session, connection_id: str, frame: Frame) -> Fields:
+    txn = frame.get("TXN")
+    account = (
+        storage.select_fesl_sessions_reply(db, {"cid": connection_id})
+        .mappings()
+        .first()
+    )
+    if account is None:
+        return _FAILED
+    uid = account["user_id"]
+    pid = storage.select_fesl_personas_reply(
+        db, {"uid": uid, "name": frame.get("name", frame.get("subAccount"))}
+    )
+    if pid is None:
+        return _FAILED
+    storage.update_fesl_sessions_reply(db, {"cid": connection_id, "pid": pid})
+    return {"lkey": account["lkey"], "profileId": pid, "userId": uid}
+
+
+def details(db: Session, connection_id: str, frame: Frame) -> Fields:
+    txn = frame.get("TXN")
+    account = (
+        storage.select_fesl_sessions_reply(db, {"cid": connection_id})
+        .mappings()
+        .first()
+    )
+    if account is None:
+        return _FAILED
+    uid = account["user_id"]
+    return {
+        "parentalEmail": account["parental_email"],
+        "countryCode": account["country"],
+        "countryDesc": f'"{account["country_description"]}"',
+        "thirdPartyMailFlag": account["third_party_mail_flag"],
+        "dobDay": account["dob_day"] or "",
+        "dobMonth": account["dob_month"] or "",
+        "dobYear": account["dob_year"] or "",
+        "name": account["display_name"],
+        "email": account["email"],
+        "profileID": account["account_profile_id"],
+        "userId": uid,
+        "zipCode": account["zip_code"],
+        "gender": account["gender"],
+        "eaMailFlag": account["ea_mail_flag"],
+    }
+
+
+def entitle(db: Session, connection_id: str, frame: Frame) -> Fields:
+    txn = frame.get("TXN")
+    account = (
+        storage.select_fesl_sessions_reply(db, {"cid": connection_id})
+        .mappings()
+        .first()
+    )
+    if account is None:
+        return _FAILED
+    uid = account["user_id"]
+    return {
+        "localizedMessage": '"The code is not valid for registering this game"',
+        "errorContainer.[]": 0,
+        "errorCode": 181,
+    }
+
+
+def entitlements(db: Session, connection_id: str, frame: Frame) -> Fields:
+    account = (
+        storage.select_fesl_sessions_reply(db, {"cid": connection_id})
+        .mappings()
+        .first()
+    )
+    if account is None:
+        return _FAILED
+    uid = account["user_id"]
     return _entitlements(db, uid, frame)

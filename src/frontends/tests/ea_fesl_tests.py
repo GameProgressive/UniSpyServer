@@ -10,15 +10,14 @@ from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
 from backends.protocols.ea.fesl.credentials import verify
-from backends.protocols.ea.fesl.handlers import FESLHandler
 from backends.protocols.ea.fesl.provision import Account, seed
-from backends.protocols.ea.fesl.requests import FESLRequest
+from backends.routers.ea.fesl import COMMANDS as FESL_COMMANDS
 from backends.services.partner_auth.service import resolve
 from core.contracts.ea.frames import decode, encode
 from core.contracts.gateway import Request
-from frontends.tests.protocol_helpers import in_session
+from frontends.tests.protocol_helpers import commands_in_session
 
-handle = in_session(FESLHandler, FESLRequest)
+handle = commands_in_session("FESL", FESL_COMMANDS)
 
 
 class FrameTests(unittest.TestCase):

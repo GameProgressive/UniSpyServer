@@ -84,3 +84,30 @@ def validate_packet(listener: str, packet: Packet) -> None:
         or not packet.connection_id
     ):
         raise HTTPException(400, "Invalid TCP connection")
+
+
+def register_commands(router, prefix: str, handlers: tuple[type, ...]) -> None:
+    """Bind static FastAPI endpoints to the same typed classes as HandlerBase."""
+    from .contracts import RESPONSES_DEF
+
+    def endpoint(handler_type):
+        def execute(request):
+            handler = handler_type(request)
+            handler.handle()
+            return handler.response
+
+        annotations = handler_type.__annotations__
+        execute.__annotations__ = {
+            "request": annotations["_request"],
+            "return": annotations["response"],
+        }
+        execute.__name__ = handler_type.__name__
+        return execute
+
+    for handler in handlers:
+        router.add_api_route(
+            f"{prefix}/{handler.__name__}",
+            endpoint(handler),
+            methods=["POST"],
+            responses=RESPONSES_DEF,
+        )
