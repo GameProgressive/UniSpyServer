@@ -5,6 +5,7 @@
   "typeCheckingMode": "standard",
   "extraPaths": ["./src"],
   "reportMissingImports": "error",
+  "reportIncompatibleVariableOverride": "warning",
   "reportMissingTypeStubs": "none",
   "reportUnusedImport": "warning",
   "reportUnusedVariable": "warning",
