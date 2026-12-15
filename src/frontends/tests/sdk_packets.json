@@ -1,0 +1,182 @@
+{
+  "Chat": {
+    "request": "USER sdk 127.0.0.1 127.0.0.1 :Test\r\nNICK sdkguest\r\n",
+    "response": ":unispy.net 001 sdkguest :Welcome to UniSpy!\r\n",
+    "result": {
+      "nick_name": "sdkguest"
+    }
+  },
+  "GS": {
+    "request": "\\auth\\\\gamename\\gmtest\\response\\b7f8b7f83dcc4427c35864c5d53c5fe5\\port\\25000\\id\\1\\final\\",
+    "response": "\\sesskey\\11111\\lid\\1\\final\\",
+    "result": {
+      "local_id": 1,
+      "session_key": "11111",
+      "game_name": "gmtest"
+    }
+  },
+  "PSP": {
+    "request": "\\valid\\\\email\\sdk@example.com\\partnerid\\0\\gamename\\gmtest\\final\\",
+    "response": "\\vr\\0\\final\\",
+    "result": {
+      "is_account_valid": false
+    }
+  },
+  "QR": {
+    "request": "032b9534836c6f63616c69703000302e302e302e30006c6f63616c706f7274003131313131006e61746e656700310073746174656368616e67656400330067616d656e616d6500676d7465737400686f73746e616d650047616d65537079205152322053616d706c650067616d6576657200322e303000686f7374706f7274003235303030006d61706e616d6500676d746d6170310067616d6574797065006172656e61006e756d706c6179657273003134006e756d7465616d730032006d6178706c61796572730033320067616d656d6f6465006f70656e706c6179696e67007465616d706c6179003100667261676c696d697400300074696d656c696d69740034300067726176697479003830300072616e6b696e676f6e00310000000e706c617965725f0073636f72655f006465617468735f0070696e675f007465616d5f0074696d655f00004a6f6520506c61796572003232003239003532003100353931004c33337420306e33003000390032393000310032313400526170746f7200310031350032373300300034363000477238310031370031370034363400300032393200466c75626265720032380032350034383500300031393000536172676500313800360033353300300031353800566f6964003132003331003235390031003931310072756e6177617900323800323700323739003100393332005068336172003133003230003430390031003435360077683030740031300033003237350031003334006772316e6465720033003237003234310030003834004d6163650032300031310032360030003531350073746163790032390037003532003000333233006c616d6279003232003137003437380030003531380000027465616d5f740073636f72655f740061766770696e675f740000526564003337310032373900426c7565003335360031383000",
+    "response": "fefd032b95348354545400007f00000100000000672b"
+  },
+  "SBv2": {
+    "request": "003900010300000000676d7465737400676d74657374003b2e212e6f59684f005c686f73746e616d655c6e756d706c61796572730000000000",
+    "response": "ee0000e0303030303030303030307f00000119640200686f73746e616d6500006e756d706c61796572730000507f0000012b67ff47616d65537079205152322053616d706c6500ff31340000ffffffff",
+    "result": {
+      "client_remote_ip": "127.0.0.1",
+      "flag": 64,
+      "game_secret_key": "HA6zkS",
+      "keys": [
+        "hostname",
+        "numplayers"
+      ],
+      "servers_info": [
+        {
+          "server_id": "950b7638-a90d-469b-ac1f-861e63c8c613",
+          "host_ip_address": "127.0.0.1",
+          "instant_key": "731198595",
+          "game_name": "gmtest",
+          "query_report_port": 11111,
+          "update_time": "2026-12-15T12:07:41.152939",
+          "status": 3,
+          "data": {
+            "hostname": "GameSpy QR2 Sample",
+            "numplayers": "14"
+          }
+        }
+      ]
+    }
+  },
+  "Ping": {
+    "request": "PING :sdk\r\n",
+    "response": ":sdkguest!sdk@unispy.net PONG\r\n",
+    "result": {
+      "nick_name": "sdkguest",
+      "user_name": "sdk"
+    }
+  },
+  "NewUser": {
+    "request": "\\newuser\\\\nick\\sdkuser\\email\\probe@example.com\\passenc\\YpeHhhrp\\productID\\0\\namespaceid\\0\\uniquenick\\sdkuser\\partnerid\\0\\gamename\\gmtest\\final\\",
+    "response": "\\nur\\\\pid\\3\\final\\",
+    "result": {
+      "user_id": 6,
+      "profile_id": 3
+    }
+  },
+  "Login": {
+    "request": "\\login\\\\challenge\\pUt7arq5aGBWhLaBcL12hd1eFMEp38lg\\user\\sdkuser@probe@example.com\\partnerid\\0\\response\\644f1fc8f014f641bba4642040da68a3\\firewall\\1\\port\\0\\productid\\0\\gamename\\gmtest\\namespaceid\\0\\sdkrevision\\59\\quiet\\0\\id\\1\\final\\",
+    "response": "\\lc\\2\\sesskey\\1\\proof\\61341c61345567f8bf604e0692d5a270\\userid\\6\\profileid\\3\\uniquenick\\sdkuser\\lt\\0000000000000000000000__\\id\\1\\final\\",
+    "result": {
+      "operation_id": 1,
+      "data": {
+        "user_id": 6,
+        "profile_id": 3,
+        "subprofile_id": 1,
+        "nick": "sdkuser",
+        "email": "probe@example.com",
+        "unique_nick": "sdkuser",
+        "email_verified_flag": true,
+        "banned_flag": false,
+        "namespace_id": 0
+      },
+      "user_data": "sdkuser@probe@example.com",
+      "type": 0,
+      "partner_id": 0,
+      "user_challenge": "pUt7arq5aGBWhLaBcL12hd1eFMEp38lg",
+      "subprofile_id": 1
+    }
+  },
+  "Buddy": {
+    "response": "\\bdy\\0\\list\\\\final\\",
+    "result": {
+      "operation_id": 1,
+      "profile_ids": []
+    }
+  },
+  "Block": {
+    "response": "\\blk\\0\\list\\\\final\\",
+    "result": {
+      "operation_id": 1,
+      "profile_ids": []
+    }
+  },
+  "SAKE": {
+    "request": {
+      "path": "/SakeStorageServer/StorageServer.asmx",
+      "headers": {
+        "Host": "127.0.0.1:18080",
+        "User-Agent": "GameSpyHTTP/1.0",
+        "Connection": "close",
+        "Content-Length": "621",
+        "Content-Type": "text/xml",
+        "SOAPAction": "\"http://gamespy.net/sake/GetMyRecords\""
+      },
+      "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><SOAP-ENV:Envelope xmlns:SOAP-ENV=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:SOAP-ENC=\"http://schemas.xmlsoap.org/soap/encoding/\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\" xmlns:ns1=\"http://gamespy.net/sake\"><SOAP-ENV:Body><ns1:GetMyRecords><ns1:gameid>1</ns1:gameid><ns1:secretKey>HA6zkS</ns1:secretKey><ns1:loginTicket>test</ns1:loginTicket><ns1:tableid>test</ns1:tableid><ns1:fields><ns1:string>recordid</ns1:string><ns1:string>ownerid</ns1:string></ns1:fields></ns1:GetMyRecords></SOAP-ENV:Body></SOAP-ENV:Envelope>"
+    },
+    "response": "<?xml version=\"1.0\" encoding=\"utf-8\"?><GetMyRecordsResponse><GetMyRecordsResult>Success</GetMyRecordsResult><values></values></GetMyRecordsResponse>",
+    "result": {
+      "headers": {
+        "Host": "127.0.0.1:18080",
+        "User-Agent": "GameSpyHTTP/1.0",
+        "Connection": "close",
+        "Content-Length": "621",
+        "Content-Type": "text/xml",
+        "SOAPAction": "\"http://gamespy.net/sake/GetMyRecords\""
+      },
+      "command_name": "GetMyRecords",
+      "login_ticket": "test",
+      "records": {},
+      "fields": [
+        "recordid",
+        "ownerid"
+      ]
+    }
+  },
+  "Crypt": {
+    "request": "CRYPT des 1 gmtest\r\n",
+    "response": ":unispy.net 705 * 0000000000000000 0000000000000000\r\n"
+  },
+  "UserIP": {
+    "request": "USRIP\r\n",
+    "response": ":unispy.net 302 :@127.0.0.1\r\n"
+  },
+  "Peer": {
+    "request": "USER X1lsaFvqsX|0 127.0.0.1 127.0.0.1 :a0cc2dfff9149332c494adfaa384a134\r\nNICK peerprobe\r\n",
+    "response": ":unispy.net 001 peerprobe :Welcome to UniSpy!\r\n"
+  },
+  "NAT0": {
+    "request": "fdfc1e666ab204000000029a0100017f0000020000676d7465737400",
+    "response": "fdfc1e666ab204050000029a7f0000029c7c0100",
+    "result": {
+      "packet_type": 5,
+      "version": 4,
+      "cookie": 666,
+      "is_both_client_ready": true,
+      "status": 0,
+      "ip": "127.0.0.2",
+      "port": 40060
+    },
+    "report": "fdfc1e666ab2040d0000029a0000010600000000000000676d7465737400"
+  },
+  "NAT1": {
+    "request": "fdfc1e666ab204000000029a0101017f0000020000676d7465737400",
+    "response": "fdfc1e666ab204050000029a7f000002aed40100",
+    "result": {
+      "packet_type": 5,
+      "version": 4,
+      "cookie": 666,
+      "is_both_client_ready": true,
+      "status": 0,
+      "ip": "127.0.0.2",
+      "port": 44756
+    },
+    "report": "fdfc1e666ab2040d0000029a0001010600000000000000676d7465737400"
+  }
+}

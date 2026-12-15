@@ -86,7 +86,7 @@ class ServiceBase:
     def get_data_from_backends(url: str, json_str: str):
         try:
             # post our server config to backends to register
-            resp = requests.post(url=url, data=json_str)
+            resp = requests.post(url=url, data=json_str, headers={"Content-Type": "application/json"})
 
             data = resp.json()
             if resp.status_code != 200:

@@ -33,9 +33,10 @@ class HttpHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         content_length = int(self.headers["Content-Length"])
-        data = self.rfile.read(content_length).decode()
-        self.conn = HttpConnection(self, self.conn.unispy_param)
-        self.conn.on_received(data.encode())
+        data = self.rfile.read(content_length)
+        assert isinstance(self.server, _ThreadingHTTPServer)
+        self.conn = HttpConnection(self, self.server.unispy_param)
+        self.conn.on_received(data)
 
     def log_message(self, format, *args):
         """

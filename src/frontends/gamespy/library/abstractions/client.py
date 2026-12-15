@@ -32,9 +32,11 @@ class ClientBase:
     pool: dict[str, "ClientBase"]
     _lock = threading.Lock()
 
-    """
-    Note: initialize in child class as class static member 
-    """
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        # Older protocol clients still expose their connection pool as client_pool.
+        if "pool" not in vars(cls):
+            cls.pool = vars(cls).get("client_pool", {})
 
     def __init__(
         self,
@@ -63,7 +65,7 @@ class ClientBase:
     def on_disconnected(self) -> None:
         if self.__class__.pool is not None:
             with self._lock:
-                del self.__class__.pool[self.connection.ip_endpoint]
+                self.__class__.pool.pop(self.connection.ip_endpoint, None)
         self.log_debug("client disconnected")
 
     def _create_switcher(self, buffer: bytes) -> "SwitcherBase":  # type: ignore

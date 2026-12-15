@@ -43,6 +43,7 @@ class Client(ClientBase):
     ):
         super().__init__(connection, server_config, logger)
         self.info = ClientInfo()
+        self.quit_received = False
 
     def _create_switcher(self, buffer: bytes) -> SwitcherBase:
         from frontends.gamespy.protocols.chat.applications.switcher import Switcher
@@ -53,6 +54,8 @@ class Client(ClientBase):
     def on_disconnected(self) -> None:
         with self._lock:
             Client.pool.pop(self.connection.ip_endpoint, None)
+        if self.quit_received:
+            return
         from frontends.gamespy.protocols.chat.contracts.requests import QuitRequest
         from frontends.gamespy.protocols.chat.applications.handlers import QuitHandler
         req = QuitRequest.gs_parse("QUIT :disconnected\r\n")
