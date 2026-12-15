@@ -1,0 +1,101 @@
+name: UniSpy CI
+
+on:
+  push:
+    branches: ['develop', 'main', 'master', 'feature/**', 'fix/**', 'test/**', 'ci/**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Pyright and format regression checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            scripts/ci/requirements.txt
+            requirements-relay.txt
+      - run: python -m pip install -r scripts/ci/requirements.txt
+      - run: python -m compileall -q src scripts/ci
+      - name: Block new errors and formatting regressions
+        env:
+          BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          base="$BEFORE"
+          if [[ -z "$base" || "$base" =~ ^0+$ ]] || ! git cat-file -e "$base^{commit}"; then
+            base=$(git merge-base HEAD origin/develop)
+            if [[ "$base" == "$(git rev-parse HEAD)" ]]; then base=$(git rev-parse HEAD^); fi
+          fi
+          python scripts/ci/quality.py "$base"
+
+  tests:
+    name: ${{ matrix.mode }} / PostgreSQL 16 and Redis 7
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [unit, direct, relay, auto, mixed, restart]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: unispy_ci
+          POSTGRES_USER: unispy
+          POSTGRES_PASSWORD: disposable_ci
+        ports: ['127.0.0.1:5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U unispy -d unispy_ci"
+          --health-interval 2s --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:7
+        ports: ['127.0.0.1:6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        if: matrix.mode != 'unit'
+        with:
+          repository: GameProgressive/UniSpySDK
+          ref: f1b5b2673720e7b994277996632c2338579be0db
+          path: sdk
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            scripts/ci/requirements.txt
+            requirements-relay.txt
+      - run: python -m pip install -r scripts/ci/requirements.txt
+      - name: Run isolated tests
+        env:
+          PGPASSWORD: disposable_ci
+        run: bash scripts/ci/test.sh "${{ matrix.mode }}" sdk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: unispy-${{ matrix.mode }}-${{ github.run_attempt }}
+          path: reports/${{ matrix.mode }}/
+          retention-days: 14
+          if-no-files-found: warn

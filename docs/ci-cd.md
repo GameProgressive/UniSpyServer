@@ -1,0 +1,26 @@
+# UniSpy CI
+
+The workflow runs on pull requests, selected branch pushes (including develop and ci/**), version tags and manual dispatch. It does not publish images or deploy services.
+
+## Python checks
+
+Select the Python 3.12 environment with the CI dependencies in VS Code. Pylance and the Pyright CLI use the repository pyrightconfig.json. CI compares errors against the PR base or previous push using the same interpreter and settings. Moving a line alone does not count as a new error. Changing a line with an existing error can require fixing it. Ruff runs only as a formatter and blocks newly unformatted files. Existing unformatted files remain exempt until formatted.
+
+    python -m pip install -r scripts/ci/requirements.txt
+    python -m compileall -q src scripts/ci
+    python scripts/ci/quality.py origin/develop
+
+## Isolated tests
+
+Use a fresh Linux environment per mode, with PostgreSQL 16 (empty unispy_ci database owned by unispy), Redis 7 on loopback, psql, curl, OpenSSL and GCC. Set PGPASSWORD for the disposable database. Never use a shared database or Redis instance. The bootstrap strips COPY data and creates a synthetic game. The test runner creates temporary credentials and removes them on exit.
+
+    bash scripts/ci/test.sh unit
+    git clone https://github.com/GameProgressive/UniSpySDK.git sdk
+    git -C sdk checkout f1b5b2673720e7b994277996632c2338579be0db
+    bash scripts/ci/test.sh relay sdk
+
+Reset both services between commands. The unit job collects the top-level frontend test modules and server browser contract suite. The direct, relay, auto and mixed jobs start the backend and frontend, run the headless SDK and check three Chat nickname cases. Auto requires an encrypted peer path on both players. Mixed checks relay fallback.
+
+Download reports from the Actions run within 14 days. Unit artifacts include JUnit XML and HTML/XML coverage. Live artifacts include test markers. Raw traffic and temporary keys are excluded.
+
+The isolated restart job simulates an abrupt backend failure after both SDK peers exchange small and large datagrams. It starts a new backend with the same keys and requires both peers to repeat the exchange on their existing sockets. This checks recovery after process loss, not graceful shutdown.

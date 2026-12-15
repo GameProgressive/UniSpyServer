@@ -1,0 +1,21 @@
+-r ../../requirements-relay.txt
+coverage==7.18.0
+unittest-xml-reporting==4.0.0
+pyright==1.1.414
+ruff==0.17.7
+fastapi==0.141.1
+pydantic==2.13.4
+uvicorn==0.52.1
+SQLAlchemy==2.1.10
+psycopg[binary]==3.3.10
+redis==8.2.1
+websockets==16.0
+requests==2.34.2
+pyfiglet==1.0.4
+prettytable==3.19.0
+schedule==1.2.2
+watchdog==7.1.1
+responses==0.26.3
+xmltodict==1.1.1
+email-validator==2.4.0
+httpx==0.28.1

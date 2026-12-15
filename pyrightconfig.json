@@ -1,0 +1,13 @@
+{
+  "include": ["src", "scripts/ci"],
+  "exclude": ["**/__pycache__", "**/.venv"],
+  "pythonVersion": "3.12",
+  "typeCheckingMode": "standard",
+  "extraPaths": ["./src"],
+  "reportMissingImports": "error",
+  "reportMissingTypeStubs": "none",
+  "reportUnusedImport": "warning",
+  "reportUnusedVariable": "warning",
+  "reportOptionalMemberAccess": "error",
+  "reportOptionalSubscript": "error"
+}

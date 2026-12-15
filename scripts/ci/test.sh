@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+export MODE=$1
+case "$MODE" in unit|direct|relay|auto|mixed|restart) ;; *) exit 2;; esac
+export PGHOST=127.0.0.1 PGPORT=5432 PGUSER=unispy PGDATABASE=unispy_ci
+export PGOPTIONS="-c search_path=unispy,public" PYTHONPATH="$PWD/src"
+: "${PGPASSWORD:?Set the disposable PostgreSQL password}"
+unset UNISPY_RELAY_CONFIG UNISPY_RELAY_PAIR UNISPY_RELAY_QR UNISPY_RELAY_RESTART
+CI_WORK=$(mktemp -d)
+export CI_WORK UNISPY_CONFIG="$CI_WORK/config.json"
+report="$PWD/reports/$MODE"
+mkdir -p "$report"
+children=()
+cleanup() {
+    rc=$?
+    trap - EXIT
+    set +e
+    for ((i=${#children[@]}-1;i>=0;i--)); do
+        kill "${children[i]}" 2>/dev/null
+        wait "${children[i]}" 2>/dev/null
+    done
+    if ((rc)); then
+        # Only expose exception classes and test markers, never request bodies.
+        grep -hoE '^([a-zA-Z.]+(Error|Exception):|FAIL [[:alnum:]_ ]+)' "$CI_WORK"/*.log | sort | uniq -c >"$report/errors.txt"
+    fi
+    echo "$MODE exit code $rc" | tee -a "$report/status.txt" >>"${GITHUB_STEP_SUMMARY:-/dev/stdout}"
+    if [[ -n ${GITHUB_STEP_SUMMARY:-} ]]; then
+        if [[ -s $report/sdk.txt ]]; then sed 's/^/- /' "$report/sdk.txt" >>"$GITHUB_STEP_SUMMARY"; fi
+        if [[ -s $report/coverage.txt ]]; then echo "Line coverage $(cat "$report/coverage.txt")%" >>"$GITHUB_STEP_SUMMARY"; fi
+    fi
+    rm -rf "$CI_WORK"
+    exit "$rc"
+}
+trap cleanup EXIT
+python scripts/ci/prepare.py
+if [[ $MODE == unit ]]; then
+    export UNISPY_TEST_POSTGRES=1
+    suites=()
+    for file in src/frontends/tests/*_tests.py src/frontends/tests/gamespy/server_browser/contract_tests.py; do
+        module=${file#src/}
+        module=${module%.py}
+        suites+=("${module//\//.}")
+    done
+    python -m coverage run --source=src -m xmlrunner -o "$report" "${suites[@]}"
+    python -m coverage html -d "$report/html"
+    python -m coverage xml -o "$report/coverage.xml"
+    python -m coverage report --format=total | tee "$report/coverage.txt"
+    exit
+fi
+sdk=$(realpath "$2")
+root=$PWD
+export TMPDIR=$CI_WORK
+bash "$sdk/Samples/headless/build.sh" >"$CI_WORK/build.log"
+bin=$(sed -n 's/^SDK binaries: //p' "$CI_WORK/build.log")
+test -s "$bin/auth.pem"
+export UNISPY_AUTH_KEY="$bin/auth.pem"
+(
+    cd "$sdk"
+    gcc -I. -ffunction-sections -fdata-sections -Wl,--gc-sections "$root/scripts/ci/chat.c" \
+        common/{gsAvailable,gsPlatformSocket,gsPlatformUtil,gsStringUtil,darray,hashtable,gsMemory,gsDebug,gsAssert,md5c}.c \
+        Chat/{chatCallbacks,chatChannel,chatCrypt,chatHandlers,chatMain,chatSocket}.c -o "$bin/chat-login" -lm
+)
+backend() {
+    UNISPY_RELAY_CONFIG="$CI_WORK/server.json" python -m uvicorn backends.routers.home:app --port 8080 >>"$CI_WORK/backend.log" 2>&1 &
+    children+=("$!")
+    curl --retry 20 --retry-connrefused --retry-delay 1 -fs http://127.0.0.1:8080/health/ready >/dev/null
+}
+wait_log() {
+    for _ in {1..100}; do
+        if grep -q "$2" "$1"; then return; fi
+        sleep 0.2
+    done
+    echo "Timed out waiting for $2" >&2
+    return 1
+}
+backend
+python -u src/frontends/app.py >"$CI_WORK/frontend.log" 2>&1 &
+children+=("$!")
+wait_log "$CI_WORK/frontend.log" 'Server successfully launched'
+for _ in {1..50}; do
+    online=$(curl -fs http://127.0.0.1:8080/services | python -c 'import json,sys;print(sum(r["online"] for r in json.load(sys.stdin)))')
+    [[ $online == 10 ]] && break
+    sleep .2
+done
+[[ $online == 10 ]]
+players() {
+    for i in 2 3; do
+        UNISPY_RELAY_CONFIG="$CI_WORK/c$i.json" python -u src/frontends/app.py >"$CI_WORK/player$i.log" 2>&1 &
+        children+=("$!")
+        wait_log "$CI_WORK/player$i.log" 'QUIC relay ready'
+    done
+}
+if [[ $MODE != direct ]]; then
+    players
+    export UNISPY_RELAY_PAIR=1 UNISPY_RELAY_QR=1
+fi
+if [[ $MODE == restart ]]; then
+    for role in 0 1; do
+        UNISPY_RELAY_RESTART=1 timeout 55 "$bin/pair" gmtest "$role" >"$CI_WORK/pair$role.log" 2>&1 &
+        pair[$role]=$!
+        children+=("$!")
+    done
+    for role in 0 1; do wait_log "$CI_WORK/pair$role.log" 'large datagrams'; done
+    kill -KILL "${children[0]}"
+    wait "${children[0]}" || true
+    children[0]=''
+    backend
+    for role in 0 1; do
+        wait "${pair[role]}"
+        [[ $(grep -c 'large datagrams' "$CI_WORK/pair$role.log") == 2 ]]
+    done
+    echo 'PASS relay backend restart' | tee -a "$report/sdk.txt"
+    exit 0
+fi
+bash "$sdk/Samples/headless/run-live.sh" "$bin" >"$CI_WORK/sdk.log" 2>&1
+grep '^PASS ' "$CI_WORK/sdk.log" | tee "$report/sdk.txt"
+[[ $(wc -l <"$report/sdk.txt") -eq 11 ]]
+[[ $(psql -XAtc "select count(distinct (cookie,client_index)) from unispy.nat_result_caches where cookie in (666,667) and is_success") == 4 ]]
+if [[ $MODE == auto ]]; then
+    for i in 2 3; do grep -q 'Encrypted peer path active' "$CI_WORK/player$i.log"; done
+elif [[ $MODE != direct ]]; then
+    if grep -q 'Encrypted peer path active' "$CI_WORK"/player*.log; then exit 1; fi
+fi
+psql -X -v ON_ERROR_STOP=1 -c "insert into unispy.subprofiles(profileid,uniquenick,namespaceid,partnerid,productid) select id,'UniqueSeven',7,0,0 from unispy.profiles where nick='sdkuser'"
+for kind in unique profile zero; do
+    timeout 10 "$bin/chat-login" "$kind"
+    echo "PASS chat $kind" | tee -a "$report/sdk.txt"
+done
