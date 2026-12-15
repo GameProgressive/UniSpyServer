@@ -17,6 +17,7 @@ def in_session(handler_type, request_type):
             if request.path == "/gen4"
             else ServiceName.GEN5,
             "gts": ServiceName.GTS,
+            "gamestats2": ServiceName.STATS,
             "plaza": ServiceName.PLAZA,
             "vldt": ServiceName.VLDT,
         }.get(request_type.__module__.split(".")[-2])

@@ -27,6 +27,10 @@ def dispatch(service: ServiceName, request: Request, post) -> Response:
         return Response(status=status)
     path = route_for(service, request)
     envelope = request.model_dump(mode="json")
+    if service == ServiceName.STATS:
+        from frontends.dwc import rankings
+
+        return rankings.exchange(request, path, post)
     if service in GENERATIONS:
         del envelope["body"]
         return terminal.exchange(

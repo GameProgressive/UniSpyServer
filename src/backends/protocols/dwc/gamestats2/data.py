@@ -6,7 +6,14 @@ from collections.abc import Iterator
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from .protocol import UINT32_MAX, Mode, Query, Ranking, TitleKey, Upload
+from core.contracts.dwc.rankings import (
+    UINT32_MAX,
+    Mode,
+    Query,
+    Ranking,
+    TitleKey,
+    Upload,
+)
 
 
 def lookup(db: Session, title: str) -> TitleKey | None:

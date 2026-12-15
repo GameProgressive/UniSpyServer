@@ -5,19 +5,20 @@ import os
 import re
 import secrets
 import string
+import struct
 import time
 from datetime import UTC, datetime
 from ipaddress import ip_address
-from urllib.parse import parse_qsl
 
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from backends.library.abstractions.handler_base import HandlerBase
 from core.contracts.dwc.http import Response
+from core.contracts.dwc.rankings import MAX_CATEGORY, UINT32_MAX, TitleKey, Upload
 
 from . import data
-from .protocol import MAX_CATEGORY, UINT32_MAX, TitleKey, Upload, decode, rankings
+from .protocol import rankings
 from .requests import GameStats2Request
 from .responses import GameStats2Response
 
@@ -112,8 +113,9 @@ def _csv(db: Session, title: str, query: dict[str, str]) -> Response:
 
 
 def _client(
-    db: Session, title: str, key: TitleKey, endpoint: str, query: dict[str, str]
+    db: Session, title: str, key: TitleKey, endpoint: str, request: GameStats2Request
 ) -> Response:
+    query = request.fields
     try:
         pid = _uint(query.get("pid", ""), "Gamestats2 profile ID")
     except ValueError:
@@ -134,13 +136,12 @@ def _client(
         ):
             return _reply(b"Gamestats2 storage unavailable", 500)
         return _reply(token)
-    if "data" not in query:
+    if not request.has_data:
         return _reply(b"missing Gamestats2 data", 400)
     if not data.consume(db, title, endpoint, pid, query["hash"], now):
         return _reply(b"invalid Gamestats2 challenge", 403)
-    try:
-        command = decode(key, endpoint, pid, query["data"])
-    except ValueError:
+    command = request.upload if endpoint.startswith("put") else request.ranking
+    if command is None:
         return _reply(b"invalid Gamestats2 data", 400)
     if data.banned(db, title, pid, command.region):
         return _reply(b"Gamestats2 profile is banned", 403)
@@ -172,14 +173,7 @@ class GameStats2Handler(HandlerBase[GameStats2Request]):
         if request.method != "GET":
             return _reply(b"method not allowed", 405)
         title = route[1].lower()
-        try:
-            query: dict[str, str] = {}
-            for name, value in parse_qsl(
-                request.query, keep_blank_values=True, max_num_fields=32
-            ):
-                query.setdefault(name, value)
-        except ValueError:
-            return _reply(b"invalid Gamestats2 query", 400)
+        query = request.fields
         try:
             with db.begin_nested():
                 try:
@@ -188,10 +182,18 @@ class GameStats2Handler(HandlerBase[GameStats2Request]):
                     return _reply(b"Gamestats2 configuration unavailable", 500)
                 if key is None:
                     return _reply(b"unknown Gamestats2 title", 404)
+                if request.prepare:
+                    if not route[2].startswith("client/"):
+                        return Response(status=400)
+                    # Only the stream parameters, never the challenge/signature salt.
+                    return Response(
+                        body=struct.pack(">4I", *key[1:]),
+                        headers={"Cache-Control": "no-store"},
+                    )
                 if route[2] == "admin/getcsv":
                     if not _admin_allowed(request.client_ip):
                         return _reply(b"forbidden", 403)
                     return _csv(db, title, query)
-                return _client(db, title, key, request.path.rsplit("/", 1)[1], query)
+                return _client(db, title, key, request.path.rsplit("/", 1)[1], request)
         except SQLAlchemyError:
             return _reply(b"Gamestats2 storage unavailable", 500)

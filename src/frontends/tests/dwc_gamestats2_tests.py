@@ -15,15 +15,15 @@ from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
 from backends.protocols.dwc.gamestats2.handlers import GameStats2Handler
-from backends.protocols.dwc.gamestats2.protocol import (
+from backends.protocols.dwc.gamestats2.requests import GameStats2Request
+from core.contracts.dwc.http import Request, Response
+from core.contracts.dwc.rankings import (
     Mode,
     Query,
     TitleKey,
     Upload,
-    decode,
 )
-from backends.protocols.dwc.gamestats2.requests import GameStats2Request
-from core.contracts.dwc.http import Request, Response
+from frontends.dwc.rankings import decode
 from frontends.tests.protocol_helpers import in_session
 
 handle = in_session(GameStats2Handler, GameStats2Request)
