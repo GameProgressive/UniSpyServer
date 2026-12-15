@@ -1,0 +1,247 @@
+from sqlalchemy import or_, and_
+from backends.library.abstractions.contracts import RequestBase, DataResponse
+from backends.library.abstractions.handler_base import HandlerBase
+from backends.library.database.pg_orm import (
+    Profiles,
+    SubProfiles,
+    Users,
+    Friendlist,
+    Blacklist,
+)
+from core.contracts.presence_connection_manager.social import (
+    SocialCommand,
+    SocialResult,
+)
+from core.contracts.presence_connection_manager.requests import ExtraInfo
+from core.contracts.presence_connection_manager.enums import GPStatusCode, CommandName
+
+
+class SocialRequest(RequestBase):
+    data: SocialCommand
+
+
+class SocialResponse(DataResponse):
+    result: SocialResult
+
+
+class SocialHandler(HandlerBase):
+    _request: SocialRequest
+    command: CommandName
+
+    def _data_operate(self) -> None:
+        db = self._session
+        req = self._request.data
+        f = req.request_dict
+        cmd = req.command_name
+        if cmd != self.command:
+            raise ValueError("Mismatched GP command")
+        result = SocialResult(operation_id=req.operation_id)
+        self._result = result
+        sub = db.get(SubProfiles, req.actor)
+        from .tickets import resolve
+
+        if (
+            not sub
+            or sub.profileid != req.profile
+            or resolve(req.ticket) != req.profile
+        ):
+            result.error = 4
+            return
+        p = db.query(Profiles).filter_by(id=req.profile).with_for_update().one()
+        extra = dict(p.extra_info or {})
+        if cmd in (CommandName.UPDATEPRO, CommandName.UPDATEUI):
+            user = db.query(Users).filter_by(id=p.userid).with_for_update().one()
+            allowed = ExtraInfo.model_fields.keys() - {"adminrights", "subscription"}
+            changes = ExtraInfo.model_validate(
+                {k: v for k, v in f.items() if k in allowed and v != ""}
+            )
+            if cmd == CommandName.UPDATEUI:
+                email = f.get("email", user.email).strip()
+                if (
+                    not email
+                    or "@" not in email
+                    or db.query(Users)
+                    .filter(Users.email == email, Users.id != user.id)
+                    .first()
+                ):
+                    result.error = 0x501
+                    return
+                if user.email != email:
+                    user.email = email
+                    user.emailverified = False
+                if req.password_hash:
+                    user.password = req.password_hash
+                for key in (
+                    "cpuspeed",
+                    "connectionid",
+                    "connectionspeed",
+                    "hasnetwork",
+                ):
+                    if key in f:
+                        extra[key] = int(f[key])
+            else:
+                nick = f.get("nick", p.nick).strip()
+                unique = f.get("uniquenick")
+                if (
+                    not nick
+                    or db.query(Profiles)
+                    .filter(
+                        Profiles.userid == p.userid,
+                        Profiles.nick == nick,
+                        Profiles.id != p.id,
+                    )
+                    .first()
+                ):
+                    result.error = 0x401
+                    return
+                if unique:
+                    if (
+                        db.query(SubProfiles)
+                        .filter(
+                            SubProfiles.namespaceid == sub.namespaceid,
+                            SubProfiles.uniquenick == unique,
+                            SubProfiles.id != sub.id,
+                        )
+                        .first()
+                    ):
+                        result.error = 0x401
+                        return
+                    sub.uniquenick = unique
+                p.nick = nick
+            p.extra_info = {**extra, **changes.model_dump(exclude_unset=True)}
+            return
+        if cmd == CommandName.INVITETO:
+            products = f.get("products", f.get("productid", ""))
+            p.extra_info = {
+                **extra,
+                "invitable_products": [
+                    int(i)
+                    for i in products.split(",")
+                    if i.strip().isascii() and i.strip().isdigit()
+                ],
+            }
+            return
+        roster = db.query(Friendlist).filter_by(
+            profileid=p.id, namespaceid=sub.namespaceid
+        )
+        if cmd == CommandName.DELBUDDY:
+            target = int(
+                f.get("delprofileid") or f.get("profileid") or f.get("buddyid") or 0
+            )
+            if not target and (
+                nick := f.get("uniquenick") or f.get("nick") or f.get("user")
+            ):
+                target = (
+                    db.query(SubProfiles.profileid)
+                    .join(Profiles)
+                    .filter(
+                        SubProfiles.namespaceid == sub.namespaceid,
+                        or_(SubProfiles.uniquenick == nick, Profiles.nick == nick),
+                    )
+                    .scalar()
+                )
+            if not target or not roster.filter_by(targetid=target).first():
+                result.error = 0xB01
+                return
+            db.query(Friendlist).filter(
+                Friendlist.namespaceid == sub.namespaceid,
+                or_(
+                    and_(Friendlist.profileid == p.id, Friendlist.targetid == target),
+                    and_(Friendlist.profileid == target, Friendlist.targetid == p.id),
+                ),
+            ).delete(synchronize_session=False)
+            return
+        blocked = db.query(Blacklist).filter(
+            Blacklist.namespaceid == sub.namespaceid,
+            or_(Blacklist.profileid == p.id, Blacklist.targetid == p.id),
+        )
+        deny = {b.targetid if b.profileid == p.id else b.profileid for b in blocked}
+        friends = {b.targetid for b in roster} - deny
+        if cmd == CommandName.STATUSINFO:
+            state = GPStatusCode(int(f.get("state", 1)))
+            p.status = state
+            p.statstring = f.get("richstatus", f.get("rechstatus", p.statstring))
+            fields = {
+                k: f.get(k, "0")
+                for k in (
+                    "state",
+                    "bip",
+                    "bport",
+                    "hostip",
+                    "hprivip",
+                    "qport",
+                    "hport",
+                    "sessflags",
+                    "qmodeflags",
+                )
+            }
+            fields.update(
+                state=str(state.value),
+                rstatus=p.statstring,
+                gameType=f.get("gametype", ""),
+                gameVnt=f.get("gamevariant", ""),
+                gameMn=f.get("gamemapname", ""),
+                product=f.get("productid", f.get("gameid", "0")),
+            )
+            p.extra_info = {**extra, "statusinfo": fields}
+            result.status = fields
+            result.recipients = sorted(friends)
+            return
+        target = int(f.get("t") or f.get("profileid") or 0)
+        if target not in friends:
+            result.error = 0x901
+            return
+        if cmd == CommandName.PINVITE:
+            product = int(f.get("productid", 0))
+            location = (
+                f.get("location")
+                or extra.get("locstring")
+                or extra.get("location")
+                or ""
+            )
+            result.kind = 101
+            result.message = f"|p|{product}|l|{location}"
+        elif cmd == CommandName.BM:
+            result.kind = int(f.get("bm") or 1)
+            if result.kind not in (1, 5, 102, 103):
+                result.error = 0x900
+                return
+            result.message = f.get("msg", "")
+        else:
+            raise ValueError("Invalid social command")
+        result.recipients = [target]
+
+
+class UpdateProfileHandler(SocialHandler):
+    command = CommandName.UPDATEPRO
+    response: SocialResponse
+
+
+class UpdateUserInfoHandler(SocialHandler):
+    command = CommandName.UPDATEUI
+    response: SocialResponse
+
+
+class DelBuddyHandler(SocialHandler):
+    command = CommandName.DELBUDDY
+    response: SocialResponse
+
+
+class BuddyMessageHandler(SocialHandler):
+    command = CommandName.BM
+    response: SocialResponse
+
+
+class StatusInfoHandler(SocialHandler):
+    command = CommandName.STATUSINFO
+    response: SocialResponse
+
+
+class InviteToHandler(SocialHandler):
+    command = CommandName.INVITETO
+    response: SocialResponse
+
+
+class PlayerInviteHandler(SocialHandler):
+    command = CommandName.PINVITE
+    response: SocialResponse

@@ -108,7 +108,10 @@ class LoginHandler(HandlerBase):
         if self._data is None:
             raise GPLoginException("login information is incorrect.")
 
+        from .tickets import issue
+
         self._result = LoginResult(
+            login_ticket=issue(self._request.data, self._data),
             operation_id=self._request.data.operation_id,
             data=self._data,
             user_data=self._request.data.user_data,
@@ -178,32 +181,6 @@ class BlockListRetriveHandler(HandlerBase):
         )
 
 
-class BuddyStatusInfoHandler(HandlerBase):
-    """
-    This is what the message should look like.  Its broken up for easy viewing.
-
-    "\\bsi\\\\state\\\\profile\\\\bip\\\\bport\\\\hostip\\\\hprivip\\"
-    "\\qport\\\\hport\\\\sessflags\\\\rstatus\\\\gameType\\"
-    "\\gameVnt\\\\gameMn\\\\product\\\\qmodeflags\\"
-    """
-
-    def __init__(self, request: RequestBase) -> None:
-        super().__init__(request)
-        raise NotImplementedError()
-
-
-class DelBuddyHandler(HandlerBase):
-    _request: DelBuddyRequest
-    response: OKResponse
-
-    def _data_operate(self) -> None:
-        self.data = data.del_buddy(
-            self._request.data.target_profile_id,
-            self._request.data.subprofile_id,
-            self._session,
-        )
-
-
 class AddBuddyHandler(HandlerBase):
     _request: AddBuddyRequest
     response: OKResponse
@@ -262,29 +239,6 @@ class AddBlockHandler(HandlerBase):
         )
 
 
-class InviteToHandler(HandlerBase):
-    _request: InviteToRequest
-
-    def _data_operate(self) -> None:
-        """
-        todo
-        tell service which product IDs the current session can invite other players to
-        """
-        print("invite to handler is not implemented yet")
-        # user is offline
-        # if (client is null)
-        # {
-        #     return;
-        # }
-        # else
-        # {
-
-        # }
-        # TODO
-        # parse user to buddy message system
-        # raise NotImplementedError("whether need chat server to interact?")
-
-
 class StatusHandler(HandlerBase):
     _request: StatusRequest
     response: OKResponse
@@ -297,14 +251,6 @@ class StatusHandler(HandlerBase):
             self._request.data.status_string,
             self._session,
         )
-
-
-class StatusInfoHandler(HandlerBase):
-    _request: StatusInfoRequest
-    response: OKResponse
-
-    def _data_operate(self) -> None:
-        raise NotImplementedError()
 
 
 # region Profile
@@ -359,8 +305,7 @@ class RegisterCDKeyHandler(HandlerBase):
         )
 
     def _result_construct(self) -> None:
-        self._result = RegisterCDKeyResult(
-            operation_id=self._request.data.operation_id)
+        self._result = RegisterCDKeyResult(operation_id=self._request.data.operation_id)
 
 
 class RegisterNickHandler(HandlerBase):
@@ -379,8 +324,7 @@ class RegisterNickHandler(HandlerBase):
         )
 
     def _result_construct(self) -> None:
-        self._result = RegisterNickResult(
-            operation_id=self._request.data.operation_id)
+        self._result = RegisterNickResult(operation_id=self._request.data.operation_id)
 
 
 class RemoveBlockHandler(HandlerBase):
@@ -390,31 +334,5 @@ class RemoveBlockHandler(HandlerBase):
         data.remove_block(
             self._request.data.subprofile_id,
             self._request.data.target_profile_id,
-            self._session,
-        )
-
-
-class UpdateProfileHandler(HandlerBase):
-    _request: UpdateProfileRequest
-    response: OKResponse
-
-    def _data_operate(self):
-        data.update_profiles(
-            self._request.data.subprofile_id,
-            self._request.data.extra_infos,
-            self._session,
-        )
-
-
-class UpdateUserInfoHandler(HandlerBase):
-    _request: UpdateUserInfoRequest
-    response: OKResponse
-
-    def _data_operate(self):
-
-        data.update_profiles(
-            self._request.data.subprofile_id,
-            # TODO confirm param type ExtraInfo?
-            self._request.data.extra_infos,
             self._session,
         )

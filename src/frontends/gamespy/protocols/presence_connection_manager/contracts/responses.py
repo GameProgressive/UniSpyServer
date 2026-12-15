@@ -78,7 +78,7 @@ class LoginResponse(ResponseBase):
         if self._result.data.unique_nick is not None:
             self.sending_buffer += "\\uniquenick\\" + self._result.data.unique_nick
 
-        self.sending_buffer += f"\\lt\\{LOGIN_TICKET}"
+        self.sending_buffer += f"\\lt\\{self._result.login_ticket or LOGIN_TICKET}"
         self.sending_buffer += f"\\id\\{self._result.operation_id}\\final\\"
 
 

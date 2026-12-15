@@ -52,7 +52,9 @@ class Client(ClientBase):
         super().log_network_receving(data)
 
     def log_network_upload(self, data: object) -> None:
-        if "/Chat/LoginHandler]" in str(data):
+        if "/Chat/LoginHandler]" in str(data) or "/Chat/LoginPreAuthHandler]" in str(
+            data
+        ):
             data = "LOGIN [redacted]"
         super().log_network_upload(data)
 
@@ -69,6 +71,7 @@ class Client(ClientBase):
             return
         from frontends.gamespy.protocols.chat.contracts.requests import QuitRequest
         from frontends.gamespy.protocols.chat.applications.handlers import QuitHandler
+
         req = QuitRequest.gs_parse("QUIT :disconnected\r\n")
         h = QuitHandler(self, req)
         h.handle()

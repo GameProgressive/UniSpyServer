@@ -1,0 +1,101 @@
+"""Wire regression tests for GP, chat, NAT negotiation and statistics."""
+
+import unittest
+from unittest.mock import Mock
+from core.contracts.natneg.base import MAGIC_DATA
+from core.contracts.presence_search_player.directory import DirectoryResult, Match
+from frontends.gamespy.protocols.natneg.applications.preinit import Pending
+from frontends.gamespy.protocols.presence_search_player.applications.directory import (
+    PMatchResponse,
+    ProfileListResponse,
+)
+from frontends.gamespy.protocols.presence_connection_manager.abstractions.contracts import (
+    RequestBase,
+)
+from frontends.gamespy.protocols.game_status.contracts.requests import (
+    NewGameRequest,
+    UpdateGameRequest,
+)
+from frontends.gamespy.protocols.chat.contracts.requests import (
+    InviteRequest,
+    LoginPreAuthRequest,
+    GetUdpRelayRequest,
+)
+
+
+class GameSpyWireTests(unittest.TestCase):
+    def test_preinit_pair_and_expiry(self):
+        state = Pending()
+        first, second = Mock(), Mock()
+        first.connection.remote_ip = "127.0.0.1"
+        second.connection.remote_ip = "127.0.0.2"
+        header = MAGIC_DATA + bytes([3, 15, 0, 0, 0, 8])
+        left = header + bytes([0, 0, 1, 0, 0, 0])
+        right = header + bytes([1, 0, 2, 0, 0, 0])
+        self.assertFalse(state.receive(left[:-1], first, 0))
+        self.assertEqual(state.receive(left, first, 0)[0][1][13], 0)
+        same = right[:14] + left[14:]
+        self.assertEqual(state.receive(same, second, 1)[0][1][13], 1)
+        ready = state.receive(right, second, 2)
+        self.assertEqual(len(ready), 2)
+        for client, ack in ready:
+            source = left if client is first else right
+            self.assertEqual(
+                ack, source[:7] + bytes([16]) + source[8:13] + bytes([2]) + source[14:]
+            )
+        self.assertEqual(state.receive(right, second, 34)[0][1][13], 0)
+
+    def test_directory(self):
+        response = ProfileListResponse(DirectoryResult(buddies=[2, 8]))
+        response.build()
+        self.assertEqual(
+            response.sending_buffer,
+            "\\profilelist\\\\count\\2\\o\\2\\o\\8\\pldone\\final\\",
+        )
+        hidden = ProfileListResponse(DirectoryResult(hidden=True))
+        hidden.build()
+        self.assertEqual(hidden.sending_buffer, "\\profilelist\\\\hidden\\1\\final\\")
+        pm = PMatchResponse(
+            DirectoryResult(
+                matches=[Match(profile_id=7, nick="Test", status="Playing", code=2)]
+            )
+        )
+        pm.build()
+        self.assertEqual(
+            pm.sending_buffer,
+            "\\psr\\7\\nick\\Test\\status\\Playing\\statuscode\\2\\psrdone\\final\\",
+        )
+
+    def test_social_commands(self):
+        for name in (
+            "bm",
+            "updateui",
+            "updatepro",
+            "statusinfo",
+            "delbuddy",
+            "inviteto",
+            "pinvite",
+        ):
+            req = RequestBase.gs_parse(f"\\{name}\\1\\id\\5\\final\\")
+            self.assertEqual(req.command_name.value, name)
+            self.assertEqual(req.operation_id, 5)
+
+    def test_chat(self):
+        invite = InviteRequest.gs_parse("INVITE test :#room")
+        self.assertEqual((invite.nick_name, invite.channel_name), ("test", "#room"))
+        self.assertEqual(
+            GetUdpRelayRequest.gs_parse("GETUDPRELAY #room").channel_name, "#room"
+        )
+        self.assertEqual(
+            LoginPreAuthRequest.gs_parse("LOGINPREAUTH abc challenge").auth_token, "abc"
+        )
+
+    def test_game_frames(self):
+        start = NewGameRequest.gs_parse("\\newgame\\\\sesskey\\123\\connid\\4\\final\\")
+        update = UpdateGameRequest.gs_parse(
+            "\\updgame\\\\sesskey\\123\\done\\1\\gamedata\\score\x011\\final\\"
+        )
+        self.assertEqual(start.session_key, update.session_key)
+        self.assertIsNone(update.connection_id)
+        self.assertTrue(update.is_done)
+        self.assertEqual(update.game_data, "score\x011")

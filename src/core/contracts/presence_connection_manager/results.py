@@ -28,6 +28,7 @@ class LoginData(BaseModel):
 
 
 class LoginResult(ResultBase):
+    login_ticket: str | None = None
     data: LoginData
     user_data: str
     type: LoginType

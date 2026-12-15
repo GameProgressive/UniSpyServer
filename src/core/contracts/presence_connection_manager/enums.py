@@ -241,6 +241,9 @@ class PublicMasks(IntEnum):
 
 
 class CommandName(Enum):
+    BM = "bm"
+    PINVITE = "pinvite"
+    UPDATEUI = "updateui"
     KA = "ka"
     LOGIN = "login"
     LOGOUT = "logout"

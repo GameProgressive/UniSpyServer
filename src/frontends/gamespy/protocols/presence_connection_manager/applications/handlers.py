@@ -101,6 +101,8 @@ class LoginHandler(CmdHandlerBase):
 
     def _response_send(self) -> None:
         super()._response_send()
+        self._client.info.login_ticket = self._result.login_ticket or ""
+        self._client.info.proof_verified = bool(self._result.login_ticket)
         self._client.info.profile_id = self._result.data.profile_id
         self._client.info.namespace_id = self._result.data.namespace_id
         self._client.info.sdk_revision = self._request.sdk_revision
@@ -126,6 +128,10 @@ class LoginHandler(CmdHandlerBase):
 @final
 class LogoutHandler(LoginedHandlerBase):
     _request: LogoutRequest
+
+    def _data_operate(self) -> None:
+        self._client.info.proof_verified = False
+        super()._data_operate()
 
     def __init__(self, client: Client, request: LogoutRequest) -> None:
         assert isinstance(request, LogoutRequest)
@@ -263,46 +269,6 @@ class BuddyMessageFriendAddHandler(LoginedHandlerBase):
 
 
 @final
-class BuddyMessageHandler(LoginedHandlerBase):
-    _request: BuddyMessageRequest
-    _result: BuddyMessageResult
-    _response: BuddyMessageResponse
-
-
-@final
-class BuddyStatusInfoHandler(CmdHandlerBase):
-    """
-    This is what the message should look like.  Its broken up for easy viewing.
-
-    \\bsi\\state\\profile\\bip\\bport\\hostip\\hprivip\\qport\\hport\\sessflags\\rstatus\\gameType\\gameVnt\\gameMn\\product\\qmodeflags\
-    """
-
-    def __init__(self, client: Client, request: RequestBase) -> None:
-        raise NotImplementedError()
-        super().__init__(client, request)
-
-
-@final
-class DelBuddyHandler(LoginedHandlerBase):
-    _request: DelBuddyRequest
-
-    def __init__(self, client: Client, request: DelBuddyRequest) -> None:
-        assert isinstance(request, DelBuddyRequest)
-        super().__init__(client, request)
-        self._is_uploading = False
-
-
-@final
-class InviteToHandler(LoginedHandlerBase):
-    _request: InviteToRequest
-
-    def __init__(self, client: Client, request: RequestBase) -> None:
-        assert isinstance(request, InviteToRequest)
-        super().__init__(client, request)
-        self._is_fetching = False
-
-
-@final
 class StatusHandler(CmdHandlerBase):
     _request: StatusRequest
     _result: StatusResult
@@ -316,22 +282,6 @@ class StatusHandler(CmdHandlerBase):
 @final
 class BuddyStatusRetrieveHandler(LoginedHandlerBase):
     pass
-
-
-@final
-class StatusInfoHandler(LoginedHandlerBase):
-    _request: StatusInfoRequest
-    _result: StatusInfoResult
-    _response: StatusInfoResponse
-    # TODO: check if this implement is correct
-
-    def __init__(self, client: Client, request: StatusInfoRequest) -> None:
-        assert isinstance(request, StatusInfoRequest)
-        super().__init__(client, request)
-
-    def _response_send(self) -> None:
-        # todo: check if response is needed
-        super()._response_send()
 
 
 # region Profile
@@ -398,20 +348,3 @@ class RegisterNickHandler(CmdHandlerBase):
     def __init__(self, client: Client, request: RegisterNickRequest) -> None:
         assert isinstance(request, RegisterNickRequest)
         super().__init__(client, request)
-
-
-@final
-class UpdateProfileHandler(CmdHandlerBase):
-    _request: UpdateProfileRequest
-
-    def __init__(self, client: Client, request: UpdateProfileRequest) -> None:
-        assert isinstance(request, UpdateProfileRequest)
-        super().__init__(client, request)
-        raise NotImplementedError()
-
-
-@final
-class UpdateUserInfoHandler(CmdHandlerBase):
-    def __init__(self, client: Client, request: RequestBase) -> None:
-        super().__init__(client, request)
-        raise NotImplementedError()

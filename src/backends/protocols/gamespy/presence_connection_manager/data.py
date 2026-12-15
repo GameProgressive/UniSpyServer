@@ -48,24 +48,6 @@ def update_online_time(ip: str, port: int, session: Session):
     session.flush()
 
 
-def del_buddy(target_profile_id: int, subprofile_id: int, session: Session):
-    friend = (
-        session.query(Friendlist)
-        .where(
-            Friendlist.targetid == target_profile_id,
-            SubProfiles.id == subprofile_id,
-        )
-        .first()
-    )
-    if friend is None:
-        raise GPDatabaseException(
-            f"friend deletion have errors on profile id:{target_profile_id}"
-        )
-    else:
-        session.delete(friend)
-        session.flush()
-
-
 def get_blocked_profile_id_list(
     profile_id: int, namespace_id: int, session: Session
 ) -> list[int]:
@@ -601,7 +583,7 @@ def update_status(
     result.statstring = status_string
     result.status = current_status
     assert isinstance(result.extra_info, dict)
-    result.extra_info["locstring"] = location_string
+    result.extra_info = {**result.extra_info, "locstring": location_string}
 
     session.flush()
 
@@ -635,27 +617,6 @@ def update_uniquenick(subprofile_id: int, uniquenick: str, session: Session):
     subprofile = get_subprofile_by_id(subprofile_id, session)
     subprofile.uniquenick = uniquenick
     session.flush()
-
-
-def update_profiles(subprofile_id: int, extra_info: ExtraInfo, session: Session):
-    profile = (
-        session.query(Profiles)
-        .join(SubProfiles)
-        .where(SubProfiles.id == subprofile_id)
-        .first()
-    )
-    if profile is None:
-        raise GPDatabaseException(
-            f"no profile found with subprofile id:{subprofile_id}"
-        )
-    for key, value in extra_info.model_dump(mode="json").items():
-        profile.extra_info[key] = value
-
-    session.flush()
-
-
-def update_user(session_key):
-    raise NotImplementedError()
 
 
 # if __name__ == "__main__":

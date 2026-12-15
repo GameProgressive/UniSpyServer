@@ -1,7 +1,11 @@
 from fastapi import APIRouter, FastAPI, Query, WebSocket
 
 from backends.library.abstractions.contracts import RESPONSES_DEF, OKResponse, Response
-from backends.protocols.gamespy.chat.brocker import get_brocker, get_manager, launch_brocker
+from backends.protocols.gamespy.chat.brocker import (
+    get_brocker,
+    get_manager,
+    launch_brocker,
+)
 from backends.protocols.gamespy.chat.handlers import (
     CdKeyHandler,
     CryptHandler,
@@ -12,6 +16,8 @@ from backends.protocols.gamespy.chat.handlers import (
     InviteHandler,
     JoinHandler,
     LoginHandler,
+    LoginPreAuthHandler,
+    RelayResponse,
     ModeHandler,
     NamesHandler,
     NickHandler,
@@ -40,6 +46,7 @@ from backends.protocols.gamespy.chat.requests import (
     KickRequest,
     ListRequest,
     LoginRequest,
+    LoginPreAuthRequest,
     ModeRequest,
     NamesRequest,
     NickRequest,
@@ -101,7 +108,7 @@ def publish_message(request: WebsocketMessage) -> OKResponse:
 @router.websocket(f"{CHAT}/ws")
 async def websocket_endpoint(ws: WebSocket, server_id: str = Query(...)):
     """
-    websocket is only for sennd message to frontend client, 
+    websocket is only for sennd message to frontend client,
     it will not receive any message from frontend
     """
     await get_manager().accept_websocket(ws, server_id)
@@ -113,6 +120,7 @@ def client_ip_bind(request: WebsocketIpBindRequest):
         client = get_manager().client_pool[request.client_ws_address]
         del get_manager().client_pool[request.client_ws_address]
         get_manager().client_pool[request.client_ip_address] = client
+
 
 # region General
 
@@ -132,7 +140,7 @@ def getkey(request: GetKeyRequest) -> GetKeyResponse:
 
 
 @router.post(f"{CHAT}/GetUdpRelayHandler", responses=RESPONSES_DEF)
-def get_udp_relay(request: GetUdpRelayRequest) -> Response:
+def get_udp_relay(request: GetUdpRelayRequest) -> RelayResponse:
     handler = GetUdpRelayHandler(request)
     handler.handle()
     return handler.response
@@ -149,6 +157,13 @@ def invite(request: InviteRequest) -> Response:
 def list_data(request: ListRequest) -> ListResponse:
     # handler = ListHandler
     raise NotImplementedError()
+
+
+@router.post(f"{CHAT}/LoginPreAuthHandler", responses=RESPONSES_DEF)
+def login_pre_auth(request: LoginPreAuthRequest) -> LoginResponse:
+    handler = LoginPreAuthHandler(request)
+    handler.handle()
+    return handler.response
 
 
 @router.post(f"{CHAT}/LoginHandler", responses=RESPONSES_DEF)

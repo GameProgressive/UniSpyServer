@@ -65,17 +65,25 @@ class Switcher(SwitcherBase):
             case CommandName.CHECK:
                 return CheckHandler(self._client, CheckRequest.gs_parse(raw_request))
             case CommandName.NEWUSER:
-                return NewUserHandler(self._client, NewUserRequest.gs_parse(raw_request))
+                return NewUserHandler(
+                    self._client, NewUserRequest.gs_parse(raw_request)
+                )
             case CommandName.NICKS:
                 return NicksHandler(self._client, NicksRequest.gs_parse(raw_request))
             case CommandName.OTHERS:
                 return OthersHandler(self._client, OthersRequest.gs_parse(raw_request))
             case CommandName.OTHERSLIST:
-                return OthersListHandler(self._client, OthersListRequest.gs_parse(raw_request))
-            case CommandName.PMATCH:
-                # Uncomment the line below when PMatchHandler is implemented
-                # return PMatchHandler(self._client, PMatchRequest.gs_parse(raw_request))
-                raise NotImplementedError("PMatchHandler is not implemented.")
+                return OthersListHandler(
+                    self._client, OthersListRequest.gs_parse(raw_request)
+                )
+            case CommandName.PMATCH | CommandName.PROFILELIST:
+                from .directory import PMatchHandler, ProfileListHandler
+                from ..abstractions.contracts import RequestBase
+
+                cls = (
+                    PMatchHandler if name == CommandName.PMATCH else ProfileListHandler
+                )
+                return cls(self._client, RequestBase.gs_parse(raw_request))
             case CommandName.SEARCH:
                 return SearchHandler(self._client, SearchRequest.gs_parse(raw_request))
             case CommandName.SEARCHUNIQUE:

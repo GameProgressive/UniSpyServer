@@ -17,8 +17,6 @@ from backends.protocols.gamespy.presence_connection_manager.handlers import (
     RegisterCDKeyHandler,
     RegisterNickHandler,
     StatusHandler,
-    StatusInfoHandler,
-    UpdateProfileHandler,
 )
 from backends.protocols.gamespy.presence_connection_manager.requests import (
     AddBlockRequest,
@@ -34,10 +32,8 @@ from backends.protocols.gamespy.presence_connection_manager.requests import (
     NewProfileRequest,
     NewUserRequest,
     RegisterCDKeyRequest,
-    StatusInfoRequest,
     StatusRequest,
-    UpdateProfileRequest,
-    RegisterNickRequest
+    RegisterNickRequest,
 )
 from backends.protocols.gamespy.presence_connection_manager.responses import (
     BlockListRetriveResponse,
@@ -152,27 +148,9 @@ def register_nick(request: RegisterNickRequest) -> RegisterNickResponse:
     return handler.response
 
 
-@router.post(
-    f"{PRESENCE_CONNECTION_MANAGER}/UpdateProfileHandler", responses=RESPONSES_DEF
-)
-def update_profile(request: UpdateProfileRequest) -> OKResponse:
-    handler = UpdateProfileHandler(request)
-    handler.handle()
-    return handler.response
-
-
 @router.post(f"{PRESENCE_CONNECTION_MANAGER}/StatusHandler", responses=RESPONSES_DEF)
 def status(request: StatusRequest) -> OKResponse:
     handler = StatusHandler(request)
-    handler.handle()
-    return handler.response
-
-
-@router.post(
-    f"{PRESENCE_CONNECTION_MANAGER}/StatusInfoHandler", responses=RESPONSES_DEF
-)
-def status_info(request: StatusInfoRequest) -> OKResponse:
-    handler = StatusInfoHandler(request)
     handler.handle()
     return handler.response
 
@@ -195,24 +173,6 @@ def block_list(request: BlockListRetriveRequest) -> BlockListRetriveResponse:
     return handler.response
 
 
-# region Buddy Message
-
-
-@router.post(
-    f"{PRESENCE_CONNECTION_MANAGER}/BuddyMessageFriendAddHandler",
-    responses=RESPONSES_DEF,
-)
-def buddy_add_request_message(request) -> None:
-    raise NotImplementedError()
-
-
-@router.post(
-    f"{PRESENCE_CONNECTION_MANAGER}/BuddyMessageHandler", responses=RESPONSES_DEF
-)
-def buddy_message(request):
-    raise NotImplementedError()
-
-
 if __name__ == "__main__":
     import uvicorn
     from fastapi import FastAPI
@@ -220,3 +180,63 @@ if __name__ == "__main__":
     app = FastAPI()
     app.include_router(router)
     uvicorn.run(app, host="0.0.0.0", port=8080)
+from backends.protocols.gamespy.presence_connection_manager import social
+
+
+@router.post(
+    f"{PRESENCE_CONNECTION_MANAGER}/UpdateProfileHandler", responses=RESPONSES_DEF
+)
+def updatepro(request: social.SocialRequest) -> social.SocialResponse:
+    handler = social.UpdateProfileHandler(request)
+    handler.handle()
+    return handler.response
+
+
+@router.post(
+    f"{PRESENCE_CONNECTION_MANAGER}/UpdateUserInfoHandler", responses=RESPONSES_DEF
+)
+def updateui(request: social.SocialRequest) -> social.SocialResponse:
+    handler = social.UpdateUserInfoHandler(request)
+    handler.handle()
+    return handler.response
+
+
+@router.post(f"{PRESENCE_CONNECTION_MANAGER}/DelBuddyHandler", responses=RESPONSES_DEF)
+def delbuddy(request: social.SocialRequest) -> social.SocialResponse:
+    handler = social.DelBuddyHandler(request)
+    handler.handle()
+    return handler.response
+
+
+@router.post(
+    f"{PRESENCE_CONNECTION_MANAGER}/BuddyMessageHandler", responses=RESPONSES_DEF
+)
+def bm(request: social.SocialRequest) -> social.SocialResponse:
+    handler = social.BuddyMessageHandler(request)
+    handler.handle()
+    return handler.response
+
+
+@router.post(
+    f"{PRESENCE_CONNECTION_MANAGER}/StatusInfoHandler", responses=RESPONSES_DEF
+)
+def statusinfo(request: social.SocialRequest) -> social.SocialResponse:
+    handler = social.StatusInfoHandler(request)
+    handler.handle()
+    return handler.response
+
+
+@router.post(f"{PRESENCE_CONNECTION_MANAGER}/InviteToHandler", responses=RESPONSES_DEF)
+def inviteto(request: social.SocialRequest) -> social.SocialResponse:
+    handler = social.InviteToHandler(request)
+    handler.handle()
+    return handler.response
+
+
+@router.post(
+    f"{PRESENCE_CONNECTION_MANAGER}/PlayerInviteHandler", responses=RESPONSES_DEF
+)
+def pinvite(request: social.SocialRequest) -> social.SocialResponse:
+    handler = social.PlayerInviteHandler(request)
+    handler.handle()
+    return handler.response

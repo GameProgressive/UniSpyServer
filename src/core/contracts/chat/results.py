@@ -198,3 +198,9 @@ class UtmResult(ChannelMessageResultBase):
 # class NickNameInUseExceptionResult(ExceptionResult):
 #     new_nick: str
 #     old_nick: str
+
+
+class RelayResult(ResultBase):
+    channel: str
+    nick: str
+    allocation: str | None = None

@@ -69,7 +69,18 @@ class GetProfileIdHandler(CmdHandlerBase):
         super().__init__(client, request)
 
 
-class NewGameHandler(CmdHandlerBase):
+class SnapshotHandler(CmdHandlerBase):
+    def _prepare_data(self) -> None:
+        info = self._client.info
+        if not info.is_game_authenticated or not info.game_name:
+            raise ValueError("Game authentication required")
+        super()._prepare_data()
+        self._temp_data["data"].update(
+            stream_id=info.stream_id, game_name=info.game_name
+        )
+
+
+class NewGameHandler(SnapshotHandler):
     _request: NewGameRequest
 
     def __init__(self, client: Client, request: NewGameRequest) -> None:
@@ -87,7 +98,7 @@ class SetPlayerDataHandler(CmdHandlerBase):
         super().__init__(client, request)
 
 
-class UpdateGameHandler(CmdHandlerBase):
+class UpdateGameHandler(SnapshotHandler):
     """
     old request "\\updgame\\\\sesskey\\%d\\done\\%d\\gamedata\\%s"
 

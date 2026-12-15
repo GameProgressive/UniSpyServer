@@ -66,7 +66,7 @@ from backends.protocols.gamespy.chat.response import (
     WhoIsResponse,
     WhoResponse,
     LoginResponse,
-    NoticeResponse
+    NoticeResponse,
 )
 from core.log_manager import GLOBAL_LOGGER
 from core.contracts.chat.enums import (
@@ -136,7 +136,7 @@ class HandlerBase(hb.HandlerBase):
             self._request.info.server_id,
             self._request.info.client_ip,
             self._request.info.client_port,
-            self._session
+            self._session,
         )
 
     def _check_user(self):
@@ -272,12 +272,52 @@ class GetKeyHandler(HandlerBase):
         )
 
 
+from backends.library.abstractions.contracts import DataResponse
+from core.contracts.chat.results import RelayResult
+
+
+class RelayResponse(DataResponse):
+    result: RelayResult
+
+
 class GetUdpRelayHandler(HandlerBase):
     _request: GetUdpRelayRequest
+    response: RelayResponse
 
-    def __init__(self, request: RequestBase) -> None:
-        super().__init__(request)
-        raise NotImplementedError()
+    def _data_operate(self) -> None:
+        from secrets import randbelow
+        from backends.library.database.pg_orm import RelayServerCaches
+        from ..presence_connection_manager.tickets import store
+
+        info = self._request.info
+        channel = self._request.data.channel_name
+        member = data.get_channel_user_cache_by_name_and_ip_port(
+            channel, info.client_ip, info.client_port, self._session
+        )
+        if (
+            not self._user
+            or not self._user.nick_name
+            or not member
+            or member.nick_name != self._user.nick_name
+        ):
+            raise NoSuchChannelException("Channel membership required", channel)
+        result = RelayResult(channel=channel, nick=self._user.nick_name)
+        self._result = result
+        relay = (
+            self._session.query(RelayServerCaches)
+            .order_by(RelayServerCaches.client_count, RelayServerCaches.server_id)
+            .first()
+        )
+        if not relay:
+            return
+        name = f"unispy:peerchat:relay:{channel}"
+        allocation = (
+            f"{1 + randbelow(2147483646)} {relay.public_ip} {relay.public_port}"
+        )
+        store.set(name, allocation, nx=True, ex=60)
+        reply = store.get(name)
+        if reply:
+            result.allocation = str(reply)
 
 
 class InviteHandler(HandlerBase):
@@ -296,8 +336,11 @@ class InviteHandler(HandlerBase):
                 self._request.data.channel_name,
             )
 
-        assert isinstance(chann.invited_nicks, list)
-        chann.invited_nicks.append(self._request.data.nick_name)
+        nick = self._request.data.nick_name
+        if data.get_user_cache_by_nick_name(nick, self._session) is None:
+            raise NoSuchNickException("Invite target is offline")
+        if nick not in chann.invited_nicks:
+            chann.invited_nicks = [*chann.invited_nicks, nick]
 
 
 class ListHandler(HandlerBase):
@@ -334,9 +377,46 @@ class ListHandler(HandlerBase):
 
 class LoginPreAuthHandler(HandlerBase):
     _request: LoginPreAuthRequest
+    response: LoginResponse
+
+    def _request_check(self) -> None:
+        self._get_user()
+        if self._user is not None:
+            raise LoginFailedException("Already registered")
 
     def _data_operate(self) -> None:
-        raise NotImplementedError("should this access to PCM's api?")
+        from ..presence_connection_manager.tickets import resolve
+        from backends.library.database.pg_orm import Users, Profiles
+
+        req = self._request.data
+        profile_id = resolve(req.auth_token)
+        if not profile_id or not req.partner_challenge:
+            raise LoginFailedException("Invalid GP login ticket")
+        profile = (
+            self._session.query(Profiles)
+            .join(Users)
+            .filter(
+                Profiles.id == profile_id,
+                Users.deleted.is_(False),
+                Users.banned.is_(False),
+            )
+            .first()
+        )
+        if not profile:
+            raise LoginFailedException("Invalid GP login ticket")
+        info = self._request.info
+        self._user = ChatUserCaches(
+            server_id=info.server_id,
+            remote_ip=info.client_ip,
+            remote_port=info.client_port,
+            nick_name=profile.nick,
+            user_name=None,
+            game_name="",
+            update_time=datetime.now(),
+        )
+        self._session.add(self._user)
+        _flush_nick(self._session, "*", profile.nick)
+        self._result = LoginResult(profile_id=profile.id, user_id=profile.userid)
 
 
 class LoginHandler(HandlerBase):
@@ -356,15 +436,21 @@ class LoginHandler(HandlerBase):
         info = self._request.info
         by_unique = req.request_type == LoginRequestType.UNIQUE_NICK_LOGIN
         user_id, profile_id, name = data.resolve_chat_login(
-            namespace_id=req.namespace_id, password_hash=req.password_hash,
+            namespace_id=req.namespace_id,
+            password_hash=req.password_hash,
             unique_nick=req.unique_nick if by_unique else None,
             nick=None if by_unique else req.nick_name,
-            email=None if by_unique else req.email, session=self._session,
+            email=None if by_unique else req.email,
+            session=self._session,
         )
         self._user = ChatUserCaches(
-            server_id=info.server_id, remote_ip=info.client_ip,
-            remote_port=info.client_port, nick_name=name,
-            user_name=None, game_name="", update_time=datetime.now(),
+            server_id=info.server_id,
+            remote_ip=info.client_ip,
+            remote_port=info.client_port,
+            nick_name=name,
+            user_name=None,
+            game_name="",
+            update_time=datetime.now(),
         )
         self._session.add(self._user)
         _flush_nick(self._session, "*", name)
@@ -416,15 +502,14 @@ class QuitHandler(HandlerBase):
             self._request.info.server_id,
             self._request.info.client_ip,
             self._request.info.client_port,
-            self._session
+            self._session,
         )
         data.db_flush(self._session)
 
 
 class RegisterNickHandler(HandlerBase):
     def _data_operate(self) -> None:
-        raise NotImplementedError(
-            "we do not know which unique nick should be updated")
+        raise NotImplementedError("we do not know which unique nick should be updated")
 
 
 class SetKeyHandler(HandlerBase):
@@ -434,12 +519,9 @@ class SetKeyHandler(HandlerBase):
     def _data_operate(self) -> None:
         assert self._user
         assert self._user.nick_name
-        user = data.get_user_cache_by_nick_name(
-            self._user.nick_name, self._session
-        )
+        user = data.get_user_cache_by_nick_name(self._user.nick_name, self._session)
         if user is None:
-            raise NoSuchNickException(
-                "The ip and port is not find in database")
+            raise NoSuchNickException("The ip and port is not find in database")
 
         user.key_value = self._request.data.key_values
         self._session.flush()
@@ -457,12 +539,14 @@ class UserHandler(HandlerBase):
 
     def _validate_user_name(self) -> None:
         user = data.get_user_cache_by_user_name(
-            self._request.data.user_name, self._session)
+            self._request.data.user_name, self._session
+        )
         if user is not None:
-            if (user.remote_ip != self._request.info.client_ip
-                    and user.remote_port != self._request.info.client_port
-                    and (datetime.now() - user.update_time).seconds > 120
-                    ):
+            if (
+                user.remote_ip != self._request.info.client_ip
+                and user.remote_port != self._request.info.client_port
+                and (datetime.now() - user.update_time).seconds > 120
+            ):
                 data.remove_user_cache(user, self._session)
             else:
                 raise NickNameInUseException(
@@ -942,11 +1026,13 @@ class PrivateHandler(MessageHandlerBase):
 class MessageBroadcastHandler:
     @staticmethod
     def broadcast_local(request: WebsocketMessage) -> None:
-        users = data.get_channel_user_list_by_channel_name(
-            request.message.target_name)
+        users = data.get_channel_user_list_by_channel_name(request.message.target_name)
         ws_mannager = get_manager()
         ids = [
-            str(user.server_id) for user in users if str(user.server_id) in ws_mannager.client_pool]
+            str(user.server_id)
+            for user in users
+            if str(user.server_id) in ws_mannager.client_pool
+        ]
         get_manager().broadcast(request, ids)
 
     @staticmethod

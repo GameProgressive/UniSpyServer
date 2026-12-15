@@ -56,9 +56,13 @@ class Switcher(SwitcherBase):
             case CommandName.ERT_ACK:
                 return ErtAckHandler(self._client, ErtAckRequest.gs_parse(raw_request))
             case CommandName.CONNECT:
-                return ConnectHandler(self._client, ConnectRequest.gs_parse(raw_request))
+                return ConnectHandler(
+                    self._client, ConnectRequest.gs_parse(raw_request)
+                )
             case CommandName.CONNECT_ACK:
-                return ConnectAckHandler(self._client, ConnectAckRequest.gs_parse(raw_request))
+                return ConnectAckHandler(
+                    self._client, ConnectAckRequest.gs_parse(raw_request)
+                )
             case CommandName.ADDRESS_CHECK:
                 return AddressCheckHandler(
                     self._client, AddressCheckRequest.gs_parse(raw_request)
@@ -66,6 +70,11 @@ class Switcher(SwitcherBase):
             case CommandName.REPORT:
                 return ReportHandler(self._client, ReportRequest.gs_parse(raw_request))
             case CommandName.PRE_INIT:
-                return None
+                from .preinit import PreInitHandler
+                from ..abstractions.contracts import RequestBase
+
+                if len(raw_request) < 18:
+                    return None
+                return PreInitHandler(self._client, RequestBase.gs_parse(raw_request))
             case _:
                 return None

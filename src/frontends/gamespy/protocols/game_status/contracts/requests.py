@@ -90,7 +90,7 @@ class NewGameRequest(shared.NewGameRequest, RequestBase):
         data_dict.update(is_client_local_storage_available=True)
         data_dict["session_key"] = data.request_dict.get("sesskey")
         data_dict["challenge"] = data.request_dict.get("challenge")
-        data_dict["connection_id"] = int(data.request_dict["connid"])
+        data_dict["connection_id"] = int(data.request_dict.get("connid", 0))
         data = NewGameRequest(**data_dict)
         return data
 
@@ -121,6 +121,6 @@ class UpdateGameRequest(shared.UpdateGameRequest, RequestBase):
         data_dict["is_done"] = data.request_dict["done"]
         data_dict["session_key"] = data.request_dict["sesskey"]
         data_dict["connection_id"] = data.request_dict.get("connid")
-        data_dict["is_local_straoge"] = data.request_dict.get("dl")
+        data_dict["is_local_storage"] = data.request_dict.get("dl", "0")
         data = UpdateGameRequest(**data_dict)
         return data

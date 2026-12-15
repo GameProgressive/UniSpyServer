@@ -110,6 +110,23 @@ def valid(request: ValidRequest) -> ValidResponse:
 if __name__ == "__main__":
     import uvicorn
     from fastapi import FastAPI
+
     app = FastAPI()
     app.include_router(router)
     uvicorn.run(app, host="0.0.0.0", port=8080)
+
+from backends.protocols.gamespy.presence_search_player import directory
+
+
+@router.post(f"{PRESENCE_SEARCH_PLAYER}/PMatchHandler", responses=RESPONSES_DEF)
+def pmatch(request: directory.DirectoryRequest) -> directory.DirectoryResponse:
+    handler = directory.PMatchHandler(request)
+    handler.handle()
+    return handler.response
+
+
+@router.post(f"{PRESENCE_SEARCH_PLAYER}/ProfileListHandler", responses=RESPONSES_DEF)
+def profile_list(request: directory.DirectoryRequest) -> directory.DirectoryResponse:
+    handler = directory.ProfileListHandler(request)
+    handler.handle()
+    return handler.response

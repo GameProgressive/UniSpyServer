@@ -56,7 +56,6 @@ class CryptResponse(ResponseBase):
 
 
 class GetKeyResponse(ResponseBase):
-
     _result: GetKeyResult
 
     def __init__(self, result: GetKeyResult) -> None:
@@ -75,8 +74,7 @@ class GetKeyResponse(ResponseBase):
 class ListResponse(ResponseBase):
     _result: ListResult
 
-    def __init__(
-            self, result: ListResult) -> None:
+    def __init__(self, result: ListResult) -> None:
         assert isinstance(result, ListResult)
         self._result = result
 
@@ -93,8 +91,7 @@ class ListResponse(ResponseBase):
 class LoginResponse(ResponseBase):
     _result: LoginResult
 
-    def __init__(
-            self, result: LoginResult) -> None:
+    def __init__(self, result: LoginResult) -> None:
         assert isinstance(result, LoginResult)
         self._result = result
 
@@ -105,8 +102,7 @@ class LoginResponse(ResponseBase):
 class NickResponse(ResponseBase):
     _result: NickResult
 
-    def __init__(
-            self, result: NickResult) -> None:
+    def __init__(self, result: NickResult) -> None:
         assert isinstance(result, NickResult)
         self._result = result
 
@@ -117,8 +113,7 @@ class NickResponse(ResponseBase):
 class PingResponse(ResponseBase):
     _result: PingResult
 
-    def __init__(
-            self, result: PingResult) -> None:
+    def __init__(self, result: PingResult) -> None:
         assert isinstance(result, PingResult)
         self._result = result
 
@@ -132,8 +127,7 @@ class PingResponse(ResponseBase):
 class UserIPResponse(ResponseBase):
     _result: UserIPResult
 
-    def __init__(
-            self, result: UserIPResult) -> None:
+    def __init__(self, result: UserIPResult) -> None:
         assert isinstance(result, UserIPResult)
         self._result = result
 
@@ -144,8 +138,7 @@ class UserIPResponse(ResponseBase):
 class WhoIsResponse(ResponseBase):
     _result: WhoIsResult
 
-    def __init__(
-            self, result: WhoIsResult) -> None:
+    def __init__(self, result: WhoIsResult) -> None:
         assert isinstance(result, WhoIsResult)
         self._result = result
 
@@ -198,8 +191,7 @@ class GetChannelKeyResponse(ChannelResponseBase):
 class GetCKeyResponse(ResponseBase):
     _result: GetCKeyResult
 
-    def __init__(
-            self, result: GetCKeyResult) -> None:
+    def __init__(self, result: GetCKeyResult) -> None:
         assert isinstance(result, GetCKeyResult)
         super().__init__(result)
 
@@ -207,14 +199,14 @@ class GetCKeyResponse(ResponseBase):
         self.sending_buffer = ""
         for info in self._result.infos:
             value_str = ChannelResponseBase.build_value_str(
-                self._result.keys, info.key_values)
+                self._result.keys, info.key_values
+            )
             self.sending_buffer += f":{SERVER_DOMAIN} {ResponseCode.GETCKEY.value} * {self._result.channel_name} {info.nick_name} {self._result.cookie} {value_str}\r\n"  # noqa
 
         self.sending_buffer += f"{SERVER_DOMAIN} {ResponseCode.ENDGETCKEY.value} * {self._result.channel_name} {self._result.cookie} :End Of GETCKEY.\r\n"  # noqa
 
 
 class JoinResponse(ResponseBase):
-
     _result: JoinResult
 
     def __init__(self, result: JoinResult) -> None:
@@ -229,7 +221,6 @@ class JoinResponse(ResponseBase):
 
 
 class KickResponse(ResponseBase):
-
     _result: KickResult
 
     def __init__(self, result: KickResult) -> None:
@@ -244,7 +235,6 @@ class KickResponse(ResponseBase):
 
 
 class ModeResponse(ResponseBase):
-
     _result: ModeResult
 
     def __init__(self, result: ModeResult) -> None:
@@ -266,7 +256,6 @@ class ModeResponse(ResponseBase):
 
 
 class NamesResponse(ChannelResponseBase):
-
     _result: NamesResult
 
     def __init__(self, result: NamesResult) -> None:
@@ -296,7 +285,6 @@ class NamesResponse(ChannelResponseBase):
 
 
 class PartResponse(ResponseBase):
-
     _result: PartResult
 
     def __init__(self, result: PartResult) -> None:
@@ -321,8 +309,7 @@ class SetChannelKeyResponse(ChannelResponseBase):
         setter_irc_prefix = ResponseBase.build_irc_user_prefix(
             self._result.setter_nick_name, self._result.setter_user_name
         )
-        key_value_str = ChannelResponseBase.build_key_value_str(
-            self._result.key_value)
+        key_value_str = ChannelResponseBase.build_key_value_str(self._result.key_value)
         self.sending_buffer = f":{setter_irc_prefix} {ResponseCode.GETCHANKEY.value} * {self._result.channel_name} BCAST {key_value_str}\r\n"
 
 
@@ -333,15 +320,13 @@ class SetCKeyResponse(ResponseBase):
         super().__init__(result)
 
     def build(self) -> None:
-        kv_str = ChannelResponseBase.build_key_value_str(
-            self._result.key_value)
+        kv_str = ChannelResponseBase.build_key_value_str(self._result.key_value)
         self.sending_buffer = f":{SERVER_DOMAIN} {ResponseCode.GETCKEY.value} * {self._result.channel_name} {self._result.setter_nick_name} {self._result.cookie} {kv_str}\r\n"
 
         self.sending_buffer += f":{SERVER_DOMAIN} {ResponseCode.ENDGETCKEY.value} * {self._result.channel_name} {self._result.setter_nick_name} {self._result.cookie} :End Of SETCKEY.\r\n"
 
 
 class TopicResponse(ResponseBase):
-
     _result: TopicResult
 
     def __init__(self, result: TopicResult) -> None:
@@ -359,7 +344,6 @@ class TopicResponse(ResponseBase):
 
 
 class AtmResponse(ResponseBase):
-
     _result: AtmResult
 
     def __init__(self, result: AtmResult) -> None:
@@ -374,11 +358,9 @@ class AtmResponse(ResponseBase):
 
 
 class NoticeResponse(ResponseBase):
-
     _result: NoticeResult
 
-    def __init__(
-            self, result: NoticeResult) -> None:
+    def __init__(self, result: NoticeResult) -> None:
         assert isinstance(result, NoticeResult)
         super().__init__(result)
 
@@ -391,7 +373,6 @@ class NoticeResponse(ResponseBase):
 
 
 class PrivateResponse(ResponseBase):
-
     _result: PrivateResult
 
     def __init__(self, result: PrivateResult) -> None:
@@ -406,7 +387,6 @@ class PrivateResponse(ResponseBase):
 
 
 class UtmResponse(ResponseBase):
-
     _result: UtmResult
 
     def __init__(self, result: UtmResult) -> None:
@@ -419,3 +399,29 @@ class UtmResponse(ResponseBase):
         )
 
         self.sending_buffer = f":{irc_prefix} {ResponseCode.UTM.value} {self._result.target_name} :{self._result.message}\r\n"
+
+
+from core.contracts.chat.results import RelayResult
+
+
+class RelayResponse(ResponseBase):
+    _result: RelayResult
+
+    def build(self) -> None:
+        r = self._result
+        if r.allocation:
+            self.sending_buffer = (
+                f":{SERVER_DOMAIN} 712 {r.nick} {r.channel} {r.allocation}\r\n"
+            )
+        else:
+            self.sending_buffer = (
+                f":{SERVER_DOMAIN} 404 {r.nick} {r.channel} :Cannot send to channel\r\n"
+            )
+
+
+class InvitationResponse(ResponseBase):
+    def __init__(self, prefix: str, nick: str, channel: str):
+        self.sending_buffer = f":{prefix} INVITE {nick} :{channel}\r\n"
+
+    def build(self) -> None:
+        pass

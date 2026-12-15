@@ -41,6 +41,8 @@ class GetProfileIdRequest(RequestBase):
 
 
 class NewGameRequest(RequestBase):
+    stream_id: str = ""
+    game_name: str = ""
     is_client_local_storage_available: bool
     challenge: str | None
     connection_id: int
@@ -75,6 +77,8 @@ class SetPlayerDataRequest(RequestBase):
 
 
 class UpdateGameRequest(RequestBase):
+    stream_id: str = ""
+    game_name: str = ""
     session_key: str
     connection_id: int | None
     is_done: bool

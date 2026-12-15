@@ -1,4 +1,3 @@
-
 from frontends.gamespy.library.abstractions.client import ClientBase
 from frontends.gamespy.library.abstractions.handler import CmdHandlerBase
 from frontends.gamespy.library.abstractions.switcher import SwitcherBase
@@ -15,6 +14,9 @@ from frontends.gamespy.protocols.chat.applications.handlers import (
     KickHandler,
     ListHandler,
     LoginHandler,
+    GetUdpRelayHandler,
+    InviteHandler,
+    LoginPreAuthHandler,
     ModeHandler,
     NamesHandler,
     NickHandler,
@@ -44,6 +46,9 @@ from frontends.gamespy.protocols.chat.contracts.requests import (
     KickRequest,
     ListRequest,
     LoginRequest,
+    GetUdpRelayRequest,
+    InviteRequest,
+    LoginPreAuthRequest,
     ModeRequest,
     NamesRequest,
     NickRequest,
@@ -74,16 +79,18 @@ class Switcher(SwitcherBase):
 
     def _process_raw_request(self) -> None:
         splited_raw_requests = [
-            req for req in self._raw_request.replace("\r", "").split("\n") if req]
+            req for req in self._raw_request.replace("\r", "").split("\n") if req
+        ]
         for raw_request in splited_raw_requests:
             name = raw_request.strip(" ").split(" ")[0]
             if name not in CommandName:
-                self._client.log_debug(
-                    f"Request: {name} is not a valid request.")
+                self._client.log_debug(f"Request: {name} is not a valid request.")
                 continue
             self._requests.append((CommandName(name), raw_request))
 
-    def _create_cmd_handlers(self, name: CommandName, raw_request: str) -> CmdHandlerBase | None:
+    def _create_cmd_handlers(
+        self, name: CommandName, raw_request: str
+    ) -> CmdHandlerBase | None:
         match name:
             # region General
             case CommandName.CRYPT:
@@ -94,6 +101,16 @@ class Switcher(SwitcherBase):
                 return GetKeyHandler(self._client, GetKeyRequest.gs_parse(raw_request))
             case CommandName.LIST:
                 return ListHandler(self._client, ListRequest.gs_parse(raw_request))
+            case CommandName.LOGINPREAUTH:
+                return LoginPreAuthHandler(
+                    self._client, LoginPreAuthRequest.gs_parse(raw_request)
+                )
+            case CommandName.INVITE:
+                return InviteHandler(self._client, InviteRequest.gs_parse(raw_request))
+            case CommandName.GETUDPRELAY:
+                return GetUdpRelayHandler(
+                    self._client, GetUdpRelayRequest.gs_parse(raw_request)
+                )
             case CommandName.LOGIN:
                 return LoginHandler(self._client, LoginRequest.gs_parse(raw_request))
             case CommandName.NICK:
@@ -121,9 +138,13 @@ class Switcher(SwitcherBase):
 
             # Channel commands
             case CommandName.GETCHANKEY:
-                return GetChannelKeyHandler(self._client, GetChannelKeyRequest.gs_parse(raw_request))
+                return GetChannelKeyHandler(
+                    self._client, GetChannelKeyRequest.gs_parse(raw_request)
+                )
             case CommandName.GETCKEY:
-                return GetCKeyHandler(self._client, GetCKeyRequest.gs_parse(raw_request))
+                return GetCKeyHandler(
+                    self._client, GetCKeyRequest.gs_parse(raw_request)
+                )
             case CommandName.JOIN:
                 return JoinHandler(self._client, JoinRequest.gs_parse(raw_request))
             case CommandName.KICK:
@@ -135,9 +156,13 @@ class Switcher(SwitcherBase):
             case CommandName.PART:
                 return PartHandler(self._client, PartRequest.gs_parse(raw_request))
             case CommandName.SETCHANKEY:
-                return SetChannelKeyHandler(self._client, SetChannelKeyRequest.gs_parse(raw_request))
+                return SetChannelKeyHandler(
+                    self._client, SetChannelKeyRequest.gs_parse(raw_request)
+                )
             case CommandName.SETCKEY:
-                return SetCKeyHandler(self._client, SetCKeyRequest.gs_parse(raw_request))
+                return SetCKeyHandler(
+                    self._client, SetCKeyRequest.gs_parse(raw_request)
+                )
             case CommandName.TOPIC:
                 return TopicHandler(self._client, TopicRequest.gs_parse(raw_request))
 
@@ -147,7 +172,9 @@ class Switcher(SwitcherBase):
             case CommandName.NOTICE:
                 return NoticeHandler(self._client, NoticeRequest.gs_parse(raw_request))
             case CommandName.PRIVMSG:
-                return PrivateHandler(self._client, PrivateRequest.gs_parse(raw_request))
+                return PrivateHandler(
+                    self._client, PrivateRequest.gs_parse(raw_request)
+                )
             case CommandName.UTM:
                 return UTMHandler(self._client, UtmRequest.gs_parse(raw_request))
             case _:

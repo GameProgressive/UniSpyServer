@@ -25,6 +25,7 @@ from frontends.gamespy.protocols.chat.contracts.requests import (
     KickRequest,
     ListRequest,
     LoginRequest,
+    LoginPreAuthRequest,
     ModeRequest,
     NamesRequest,
     NickRequest,
@@ -140,7 +141,23 @@ class GetKeyHandler(CmdHandlerBase):
         super().__init__(client, request)
 
 
+from core.contracts.chat.results import RelayResult
+from ..contracts.responses import RelayResponse, InvitationResponse
+
+
+class LoginPreAuthHandler(CmdHandlerBase):
+    _request: LoginPreAuthRequest
+    _result: LoginResult
+    _response: LoginResponse
+
+    def _data_operate(self) -> None:
+        super()._data_operate()
+        self._client.info.login_profile_id = self._result.profile_id
+
+
 class GetUdpRelayHandler(CmdHandlerBase):
+    _result: RelayResult
+    _response: RelayResponse
     _request: GetUdpRelayRequest
 
     def __init__(self, client: Client, request: GetUdpRelayRequest):
@@ -154,6 +171,19 @@ class InviteHandler(CmdHandlerBase):
     def __init__(self, client: Client, request: InviteRequest):
         assert isinstance(request, InviteRequest)
         super().__init__(client, request)
+
+    def _response_construct(self) -> None:
+        info = self._client.info
+        for peer in list(Client.pool.values()):
+            if peer.info.nick_name == self._request.nick_name:
+                peer.send(
+                    InvitationResponse(
+                        info.irc_prefix,
+                        self._request.nick_name,
+                        self._request.channel_name,
+                    )
+                )
+                break
 
 
 class ListHandler(PostLoginHandlerBase):
@@ -190,7 +220,10 @@ class NickHandler(CmdHandlerBase):
         super().__init__(client, request)
 
     def _request_check(self) -> None:
-        if self._request.nick_name == "*" and self._client.info.login_profile_id is None:
+        if (
+            self._request.nick_name == "*"
+            and self._client.info.login_profile_id is None
+        ):
             raise NoUniqueNickException("Login required for NICK *")
 
     def _data_operate(self) -> None:
@@ -218,8 +251,13 @@ class QuitHandler(CmdHandlerBase):
     def _response_send(self) -> None:
         for channel_name in self._client.info.joined_channels:
             self._client.leave_channel(channel_name)
-            req = PartRequest(command_name=CommandName.PART, raw_request="", irc=IrcParam(
-                prefix="", command="", params=[], trailing=""), channel_name=channel_name, reason=self._request.reason)
+            req = PartRequest(
+                command_name=CommandName.PART,
+                raw_request="",
+                irc=IrcParam(prefix="", command="", params=[], trailing=""),
+                channel_name=channel_name,
+                reason=self._request.reason,
+            )
             handler = PartHandler(self._client, req)
             handler.handle()
 
@@ -254,8 +292,7 @@ class UserIPHandler(CmdHandlerBase):
 
     def _data_operate(self) -> None:
         super()._data_operate()
-        self._result = UserIPResult(
-            remote_ip=self._client.connection.remote_ip)
+        self._result = UserIPResult(remote_ip=self._client.connection.remote_ip)
 
 
 class WhoHandler(CmdHandlerBase):

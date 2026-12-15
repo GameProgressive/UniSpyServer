@@ -16,8 +16,9 @@ from frontends.gamespy.protocols.presence_connection_manager.aggregates.login_ch
 LOGIN_TICKET = "0000000000000000000000__"
 
 
-
 class ClientInfo(ClientInfoBase):
+    proof_verified: bool = False
+    login_ticket: str = ""
     user_id: int
     profile_id: int
     subprofile_id: int
@@ -45,6 +46,18 @@ class Client(ClientBase):
         super().__init__(connection, server_config, logger)
         self.info = ClientInfo()
 
+    def log_network_upload(self, data: object) -> None:
+        super().log_network_upload("[GP request redacted]")
+
+    def log_network_fetch(self, data: object) -> None:
+        super().log_network_fetch("[GP result redacted]")
+
+    def log_network_sending(self, data: object) -> None:
+        super().log_network_sending("[GP packet redacted]")
+
+    def log_network_receving(self, data: object) -> None:
+        super().log_network_receving("[GP packet redacted]")
+
     def on_connected(self) -> None:
         super().on_connected()
         if self.info.login_status != LoginStatus.CONNECTED:
@@ -63,4 +76,5 @@ class Client(ClientBase):
         from frontends.gamespy.protocols.presence_connection_manager.applications.switcher import (
             Switcher,
         )
+
         return Switcher(self, buffer.decode())

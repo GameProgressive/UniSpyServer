@@ -156,6 +156,9 @@ class SearchOption(Enum):
 
 
 class CommandName(Enum):
+    LOGINPREAUTH = "LOGINPREAUTH"
+    INVITE = "INVITE"
+    GETUDPRELAY = "GETUDPRELAY"
     CRYPT = "CRYPT"
     CDKEY = "CDKEY"
     GETKEY = "GETKEY"

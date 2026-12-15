@@ -22,7 +22,6 @@ from frontends.gamespy.protocols.presence_connection_manager.applications.handle
     AddBuddyHandler,
     AuthAddBuddyHandler,
     GetProfileHandler,
-    InviteToHandler,
     KeepAliveHandler,
     LoginHandler,
     LogoutHandler,
@@ -32,15 +31,12 @@ from frontends.gamespy.protocols.presence_connection_manager.applications.handle
     RegisterNickHandler,
     RemoveBlockHandler,
     StatusHandler,
-    StatusInfoHandler,
-    UpdateProfileHandler,
 )
 from frontends.gamespy.protocols.presence_connection_manager.contracts.requests import (
     AddBlockRequest,
     AddBuddyRequest,
     AuthAddBuddyRequest,
     GetProfileRequest,
-    InviteToRequest,
     KeepAliveRequest,
     LoginRequest,
     LogoutRequest,
@@ -49,9 +45,7 @@ from frontends.gamespy.protocols.presence_connection_manager.contracts.requests 
     RegisterCDKeyRequest,
     RegisterNickRequest,
     RemoveBlockRequest,
-    StatusInfoRequest,
     StatusRequest,
-    UpdateProfileRequest,
 )
 from frontends.gamespy.protocols.presence_search_player.aggregates.exceptions import (
     GPParseException,
@@ -81,7 +75,38 @@ class Switcher(SwitcherBase):
     ) -> CmdHandlerBase | None:
         assert isinstance(name, CommandName)
         assert isinstance(raw_request, str)
+        from . import social
+
         match name:
+            case CommandName.UPDATEPRO:
+                return social.UpdateProfileHandler(
+                    self._client, RequestBase.gs_parse(raw_request)
+                )
+            case CommandName.UPDATEUI:
+                return social.UpdateUserInfoHandler(
+                    self._client, RequestBase.gs_parse(raw_request)
+                )
+            case CommandName.DELBUDDY:
+                return social.DelBuddyHandler(
+                    self._client, RequestBase.gs_parse(raw_request)
+                )
+            case CommandName.BM:
+                return social.BuddyMessageHandler(
+                    self._client, RequestBase.gs_parse(raw_request)
+                )
+            case CommandName.STATUSINFO:
+                return social.StatusInfoHandler(
+                    self._client, RequestBase.gs_parse(raw_request)
+                )
+            case CommandName.INVITETO:
+                return social.InviteToHandler(
+                    self._client, RequestBase.gs_parse(raw_request)
+                )
+            case CommandName.PINVITE:
+                return social.PlayerInviteHandler(
+                    self._client, RequestBase.gs_parse(raw_request)
+                )
+
             case CommandName.KA:
                 return KeepAliveHandler(
                     self._client, KeepAliveRequest.gs_parse(raw_request)
@@ -114,18 +139,8 @@ class Switcher(SwitcherBase):
                 return RegisterNickHandler(
                     self._client, RegisterNickRequest.gs_parse(raw_request)
                 )
-            case CommandName.UPDATEPRO:
-                return UpdateProfileHandler(
-                    self._client, UpdateProfileRequest.gs_parse(raw_request)
-                )
             case CommandName.STATUS:
                 return StatusHandler(self._client, StatusRequest.gs_parse(raw_request))
-            case CommandName.STATUSINFO:
-                return StatusInfoHandler(
-                    self._client, StatusInfoRequest.gs_parse(raw_request)
-                )
-            case CommandName.INVITETO:
-                return InviteToHandler(self._client, InviteToRequest.gs_parse(raw_request))
             case CommandName.PEER_AUTH:
                 raise NotImplementedError("peer auth is not implemented")
             case CommandName.ADDBUDDY:

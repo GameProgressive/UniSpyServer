@@ -55,17 +55,16 @@ class CryptRequest(shared.CryptRequest, RequestBase):
 class InviteRequest(shared.InviteRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "InviteRequest":
-        data = RequestBase.gs_parse(raw_request)
-        if len(data.irc.params) > 2:
-            raise ChatException(
-                "The number of IRC cmd params in Invite request is incorrect."
-            )
-        data_dict = data.model_dump()
-        data_dict["channel_name"] = data.irc.params[0]
-        data_dict["nick_name"] = data.irc.params[1]
-
-        data = InviteRequest(**data_dict)
-        return data
+        base = RequestBase.gs_parse(raw_request)
+        args = base.irc.params.copy()
+        if base.irc.trailing:
+            args.append(base.irc.trailing)
+        if len(args) != 2:
+            raise ChatException("INVITE requires a nick and a channel")
+        nick, channel = args
+        if nick.startswith("#"):
+            channel, nick = nick, channel
+        return InviteRequest(**base.model_dump(), channel_name=channel, nick_name=nick)
 
 
 class ListLimitRequest(shared.ListLimitRequest, RequestBase):
@@ -96,13 +95,15 @@ class ListRequest(shared.ListRequest, RequestBase):
 
 class LoginPreAuthRequest(shared.LoginPreAuthRequest, RequestBase):
     @staticmethod
-    def gs_parse(raw_request: str) -> RequestBase:
-        data = RequestBase.gs_parse(raw_request)
-        data_dict = data.model_dump()
-        data_dict["auth_token"] = data.irc.params[0]
-        data_dict["partner_challenge"] = data.irc.params[1]
-        data = LoginPreAuthRequest(**data_dict)
-        return data
+    def gs_parse(raw_request: str) -> "LoginPreAuthRequest":
+        base = RequestBase.gs_parse(raw_request)
+        if len(base.irc.params) < 2:
+            raise ChatException("Missing LOGINPREAUTH parameters")
+        return LoginPreAuthRequest(
+            **base.model_dump(),
+            auth_token=base.irc.params[0],
+            partner_challenge=base.irc.params[1],
+        )
 
 
 class LoginRequest(shared.LoginRequest, RequestBase):
@@ -299,7 +300,11 @@ class GetCKeyRequest(shared.GetCKeyRequest, ChannelRequestBase):
 
 
 class GetUdpRelayRequest(shared.GetUdpRelayRequest, ChannelRequestBase):
-    pass
+    @staticmethod
+    def gs_parse(raw_request: str) -> "GetUdpRelayRequest":
+        return GetUdpRelayRequest(
+            **ChannelRequestBase.gs_parse(raw_request).model_dump()
+        )
 
 
 class JoinRequest(shared.JoinRequest, ChannelRequestBase):

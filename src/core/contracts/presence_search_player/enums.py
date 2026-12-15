@@ -127,6 +127,7 @@ class GPErrorCode(IntEnum):
 
 
 class CommandName(Enum):
+    PROFILELIST = "profilelist"
     CHECK = "check"
     NEWUSER = "newuser"
     NICKS = "nicks"
