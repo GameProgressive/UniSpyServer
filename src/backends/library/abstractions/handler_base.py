@@ -1,26 +1,29 @@
-from typing import final
+import logging
+from typing import Generic, final
+
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+from typing_extensions import TypeVar
+
 from backends.library.abstractions.contracts import (
     DataResponse,
     OKResponse,
+    RequestBase,
     Response,
-    RequestBase as RequestBase,
 )
 from backends.library.database.pg_orm import get_engine
 from core.contracts.base import ResultBase
-
-import logging
-from sqlalchemy.orm import Session
-
 from core.exceptions.general import UniSpyException
-import core.contracts.base as fnt
+
+RequestT = TypeVar("RequestT", bound=BaseModel, default=RequestBase)
 
 
-class HandlerBase:
+class HandlerBase(Generic[RequestT]):
     """
     The ultimate handler base of backend service
     """
 
-    _request: RequestBase
+    _request: RequestT
     _result: ResultBase | None
     response: Response
     """
@@ -32,8 +35,8 @@ class HandlerBase:
     the data get from database, can be any type
     """
 
-    def __init__(self, request: RequestBase) -> None:
-        assert issubclass(type(request), RequestBase)
+    def __init__(self, request: RequestT) -> None:
+        assert isinstance(request, BaseModel)
         self._request = request
         # decoupling the logging in home.py
         self.logger = logging.getLogger("backend")
@@ -43,11 +46,15 @@ class HandlerBase:
     def handle(self) -> None:
         engine = get_engine()
         with Session(engine) as session, session.begin():
-            self._session = session
-            self._request_check()
-            self._data_operate()
-            self._result_construct()
-            self._response_construct()
+            self.handle_in_session(session)
+
+    def handle_in_session(self, session: Session) -> None:
+        """Run in an existing transaction when composing operations."""
+        self._session = session
+        self._request_check()
+        self._data_operate()
+        self._result_construct()
+        self._response_construct()
 
     def _request_check(self) -> None:
         """virtual method"""

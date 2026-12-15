@@ -5,6 +5,7 @@ from typing import Literal
 
 from pydantic import Field, field_validator
 
+from core.contracts.base import ResultBase
 from core.contracts.gateway import Message
 
 MAX_BODY = 16 * 1024**2
@@ -24,6 +25,6 @@ class Request(Message):
         return str(ip_address(value))
 
 
-class Response(Message):
+class Response(Message, ResultBase):
     status: int = Field(default=200, ge=200, le=599)
     body: bytes = Field(default=b"", max_length=MAX_REPLY, repr=False)

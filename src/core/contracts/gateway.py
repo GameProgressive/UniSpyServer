@@ -5,6 +5,8 @@ from ipaddress import ip_address
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from core.contracts.base import ResultBase
+
 MAX_BYTES = 64 * 1024**2
 _HEADER_NAME = re.compile(r"[!#$%&'*+\-.^_\x60|~0-9A-Za-z]+")
 
@@ -64,7 +66,7 @@ class Delivery(BaseModel):
         return str(ip_address(value)) if value else ""
 
 
-class Response(Message):
+class Response(Message, ResultBase):
     status: int = Field(default=200, ge=200, le=599)
     body: bytes = Field(default=b"", max_length=MAX_BYTES, repr=False)
     close: bool = False

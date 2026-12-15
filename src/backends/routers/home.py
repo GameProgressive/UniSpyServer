@@ -10,7 +10,8 @@ from sqlalchemy.exc import SQLAlchemyError
 from backends.library.abstractions.contracts import ErrorResponse
 from backends.library.database.pg_orm import get_engine, init_database
 from backends.relay.lifecycle import managed_relay
-from backends.routers import dwc, gateway, partner_auth, services
+from backends.routers import dwc, gateway
+from backends.routers.common import partner_auth, services
 from backends.routers.gamespy import (
     atlas,
     chat,

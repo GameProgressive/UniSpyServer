@@ -23,7 +23,7 @@ from backends.library.database.partner_auth import (
     PartnerToken,
 )
 from backends.protocols.gamespy.partner import provision
-from backends.routers import partner_auth
+from backends.routers.common import partner_auth
 from backends.routers.home import app
 from backends.services.partner_auth import service, wire
 from core.contracts.partner_auth import ResolveRequest
