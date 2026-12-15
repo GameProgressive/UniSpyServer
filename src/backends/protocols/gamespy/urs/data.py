@@ -26,7 +26,7 @@ def _private_server(host: str) -> IPv4Address:
     return address
 
 
-def allocate(request: CreateRelay) -> tuple[int, str, int] | None:
+def post_allocation(request: CreateRelay) -> tuple[int, str, int] | None:
     base = os.getenv("UNISPY_URS_API_URL", "").rstrip("/")
     if not base:
         return None

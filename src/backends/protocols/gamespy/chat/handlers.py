@@ -3,7 +3,6 @@ from typing import TYPE_CHECKING, cast
 from uuid import UUID
 
 from redis.exceptions import RedisError
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 import backends.library.abstractions.handler_base as hb
@@ -115,6 +114,7 @@ from core.contracts.chat.results import (
     PartResult,
     PingResult,
     PrivateResult,
+    RelayResult,
     SetChannelKeyResult,
     SetCKeyResult,
     TopicResult,
@@ -141,7 +141,7 @@ class HandlerBase(hb.HandlerBase):
     def _request_check(self) -> None:
         self._get_user()
         self._check_user()
-        self._session.flush()
+        data.flush_changes(self._session)
 
     def _require_registered_user(self) -> ChatUserCaches:
         self._get_user()
@@ -190,7 +190,7 @@ class ChannelHandlerBase(HandlerBase):
 
         self._get_channel_user()
         self._check_channel_user()
-        self._session.flush()
+        data.flush_changes(self._session)
 
     def _get_channel(self):
         self._channel = data.get_channel_by_name(
@@ -296,9 +296,6 @@ class GetKeyHandler(HandlerBase):
         )
 
 
-from core.contracts.chat.results import RelayResult
-
-
 class GetUdpRelayHandler(HandlerBase):
     _request: GetUdpRelayRequest
     response: RelayResponse
@@ -331,7 +328,8 @@ class GetUdpRelayHandler(HandlerBase):
             allocation = allocate(
                 CreateRelay(
                     kind="peerchat", label=f"peerchat:{channel}", reuse_label=True
-                )
+                ),
+                self._session,
             )
             if allocation:
                 result.allocation = " ".join(map(str, allocation))
@@ -454,8 +452,8 @@ class LoginPreAuthHandler(HandlerBase):
             game_name=req.game_name,
             update_time=datetime.now(),
         )
-        self._session.add(self._user)
-        _flush_nick(self._session, "*", name)
+        data.stage_user(self._session, self._user)
+        data.flush_nick(self._session, "*", name)
         self._result = LoginResult(profile_id=profile.id, user_id=profile.user_id)
 
 
@@ -492,19 +490,9 @@ class LoginHandler(HandlerBase):
             game_name="",
             update_time=datetime.now(),
         )
-        self._session.add(self._user)
-        _flush_nick(self._session, "*", name)
+        data.stage_user(self._session, self._user)
+        data.flush_nick(self._session, "*", name)
         self._result = LoginResult(profile_id=profile_id, user_id=user_id)
-
-
-def _flush_nick(session: Session, old: str, new: str) -> None:
-    # The primary key arbitrates concurrent reservations.
-    try:
-        session.flush()
-    except IntegrityError as exc:
-        if getattr(exc.orig, "sqlstate", getattr(exc.orig, "pgcode", None)) != "23505":
-            raise
-        raise NickNameInUseException(old, new, "Nickname in use") from exc
 
 
 class NickHandler(HandlerBase):
@@ -520,7 +508,7 @@ class NickHandler(HandlerBase):
                 raise NoUniqueNickException("Login required for NICK *")
             return
         self._user.nick_name = name
-        _flush_nick(self._session, old or "*", name)
+        data.flush_nick(self._session, old or "*", name)
 
     def _result_construct(self) -> None:
         assert self._user is not None and self._user.nick_name
@@ -564,7 +552,7 @@ class SetKeyHandler(HandlerBase):
             raise NoSuchNickException("The ip and port is not find in database")
 
         user.key_value = self._request.data.key_values
-        self._session.flush()
+        data.flush_changes(self._session)
 
 
 class UserHandler(HandlerBase):
@@ -968,7 +956,7 @@ class SetCKeyHandler(ChannelHandlerBase):
     def _data_operate(self) -> None:
         assert self._channel_user is not None
         self._channel_user.key_values = self._request.data.key_values
-        self._session.flush()
+        data.flush_changes(self._session)
 
     def _result_construct(self) -> None:
         assert self._channel_user
@@ -1003,7 +991,7 @@ class TopicHandler(ChannelHandlerBase):
                 )
             assert self._request.data.channel_topic
             self._channel.topic = self._request.data.channel_topic
-            self._session.flush()
+            data.flush_changes(self._session)
 
     def _result_construct(self) -> None:
         self._result = TopicResult(

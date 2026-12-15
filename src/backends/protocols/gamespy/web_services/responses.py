@@ -1,4 +1,6 @@
 from backends.library.abstractions.contracts import DataResponse
+from core.contracts.base import ResultBase
+from core.contracts.web_services.altas.statistics import StatisticsResult
 from core.contracts.web_services.auth.results import (
     CreateUserAccountResult,
     LoginProfileResult,
@@ -21,6 +23,7 @@ from core.contracts.web_services.sake.results import (
     SearchForRecordsResult,
     UpdateRecordResult,
 )
+from core.contracts.web_services.sake_files import FileResponse
 
 # region Auth
 
@@ -95,11 +98,6 @@ class RateRecordResponse(DataResponse):
     result: RateRecordResult
 
 
-from backends.library.abstractions.contracts import DataResponse
-from core.contracts.base import ResultBase
-from core.contracts.web_services.sake_files import FileResponse
-
-
 class TransferResult(ResultBase):
     metadata: FileResponse
     payload: bytes
@@ -107,3 +105,7 @@ class TransferResult(ResultBase):
 
 class TransferResponse(DataResponse):
     result: TransferResult
+
+
+class StatisticsResponse(DataResponse):
+    result: StatisticsResult

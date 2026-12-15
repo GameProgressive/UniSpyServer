@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING, cast
 from uuid import UUID
 
 from sqlalchemy import func, or_
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from backends.library.database.pg_orm import (
@@ -19,6 +20,7 @@ from backends.protocols.gamespy.partner import local_accounts
 from core.contracts.chat.exceptions import (
     ChatException,
     LoginFailedException,
+    NickNameInUseException,
     NoSuchNickException,
     NoUniqueNickException,
 )
@@ -651,3 +653,21 @@ def lock_channel(session: Session, name):
         .with_for_update()
         .one_or_none()
     )
+
+
+def stage_user(session: Session, user: ChatUserCaches) -> None:
+    session.add(user)
+
+
+def flush_changes(session: Session) -> None:
+    session.flush()
+
+
+def flush_nick(session: Session, old: str, new: str) -> None:
+    # The primary key arbitrates concurrent reservations.
+    try:
+        session.flush()
+    except IntegrityError as exc:
+        if getattr(exc.orig, "sqlstate", getattr(exc.orig, "pgcode", None)) != "23505":
+            raise
+        raise NickNameInUseException(old, new, "Nickname in use") from exc

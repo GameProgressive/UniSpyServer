@@ -94,7 +94,9 @@ def standings(
     return StatisticsResult(action=action, category=category, rows=rows)
 
 
-def statistics(request: StatisticsRequest) -> StatisticsResult:
+def statistics(
+    request: StatisticsRequest, session: Session | None = None
+) -> StatisticsResult:
     query = request.request_dict
     try:
         if "queryid" in query and not query["queryid"]:
@@ -104,6 +106,8 @@ def statistics(request: StatisticsRequest) -> StatisticsResult:
         token = {k.lower(): v for k, v in headers.items()}.get("sessiontoken")
         if not isinstance(token, str):
             return StatisticsResult(action=request.command_name, status=90)
+        if session is not None:
+            return standings(session, request, parsed, token)
         with Session(get_engine()) as db:
             return standings(db, request, parsed, token)
     except (TypeError, ValueError):

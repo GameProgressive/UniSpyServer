@@ -76,6 +76,13 @@ class HandlerBase(Generic[RequestT]):
         """
         # if there are no result, we send ok response
         if self._result is None:
+            ack = self.__class__.__annotations__.get("response")
+            if (
+                isinstance(ack, type)
+                and issubclass(ack, OKResponse)
+                and not issubclass(ack, DataResponse)
+            ):
+                self.response = ack()
             return
         if "response" not in self.__class__.__annotations__:
             raise UniSpyException(

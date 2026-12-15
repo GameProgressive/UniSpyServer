@@ -1,10 +1,11 @@
 import os
-from datetime import datetime, timezone
+from datetime import datetime
 from time import sleep
+
+import backends.protocols.gamespy.natneg.data as data
 from backends.library.abstractions.contracts import OKResponse
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.library.database.pg_orm import InitPacketCaches, NatResultCaches
-import backends.protocols.gamespy.natneg.data as data
 from backends.protocols.gamespy.natneg.helpers import NatProtocolHelper, NatStrategy
 from backends.protocols.gamespy.natneg.requests import (
     ConnectRequest,
@@ -186,7 +187,8 @@ class ConnectHandler(HandlerBase):
                         reuse_label=True,
                         participants=self._relay_peers,
                         max_participants=2,
-                    )
+                    ),
+                    self._session,
                 )
                 self._result = ConnectResult(
                     is_both_client_ready=True,

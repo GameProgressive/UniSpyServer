@@ -41,6 +41,7 @@ from backends.protocols.gamespy.web_services.responses import (
     SearchForRecordsResponse,
     UpdateRecordResponse,
 )
+from core.contracts.web_services.altas.statistics import StatisticsResult
 from core.contracts.web_services.auth.enums import CommandName as AuthCommand
 from core.contracts.web_services.auth.exceptions import (
     InvalidGameId,
@@ -68,6 +69,11 @@ from core.contracts.web_services.sake.results import (
     SearchForRecordsResult,
     UpdateRecordResult,
 )
+
+from .atlas_statistics import statistics
+from .requests import StatisticsEnvelope, TransferRequest
+from .responses import StatisticsResponse, TransferResponse, TransferResult
+from .sake_files import transfer
 
 # region altas
 
@@ -474,11 +480,6 @@ class RateRecordHandler(HandlerBase):
         )
 
 
-from .requests import TransferRequest
-from .responses import TransferResponse, TransferResult
-from .sake_files import transfer
-
-
 class TransferHandler(HandlerBase[TransferRequest]):
     _request: TransferRequest
     _result: TransferResult
@@ -489,3 +490,12 @@ class TransferHandler(HandlerBase[TransferRequest]):
             self._session, self._request.metadata, self._request.payload
         )
         self._result = TransferResult(metadata=metadata, payload=body)
+
+
+class StatisticsHandler(HandlerBase[StatisticsEnvelope]):
+    _request: StatisticsEnvelope
+    _result: StatisticsResult
+    response: StatisticsResponse
+
+    def _data_operate(self) -> None:
+        self._result = statistics(self._request.data, self._session)

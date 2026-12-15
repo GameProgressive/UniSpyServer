@@ -5,12 +5,12 @@ from backends.protocols.gamespy.game_traffic_relay.requests import (
     GtrHeartBeatRequest,
 )
 
-from .responses import OKResponse
+from .responses import GtrHeartBeatResponse
 
 
 class GtrHeartBeatHandler(HandlerBase):
     _request: GtrHeartBeatRequest
-    response: OKResponse
+    response: GtrHeartBeatResponse
 
     def _data_operate(self) -> None:
         data.check_expired_server(self._session)

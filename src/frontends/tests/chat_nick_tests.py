@@ -137,4 +137,4 @@ class ChatNickTests(TestCase):
         session = Mock()
         session.flush.side_effect = IntegrityError(None, None, Mock(sqlstate="23505"))
         with self.assertRaises(NickNameInUseException):
-            handlers._flush_nick(session, "*", "UniqueSeven")
+            handlers.data.flush_nick(session, "*", "UniqueSeven")
