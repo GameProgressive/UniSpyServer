@@ -8,7 +8,7 @@ forwarding and delivery between ready sessions. Neither layer parses NATNEG.
 `core.contracts.gamespy.relay` defines the v1 wire layout and settings.
 `frontends.gamespy.protocols.relay` owns parsing, player pairing, QR2,
 peer path negotiation and the server and player launchers. Existing JSON
-settings, ports and the v1 wire format remain unchanged. Update custom
+settings, ports and relay-only v1 framing are unchanged. Automatic path negotiation requires upgraded adapters and a relay supporting Q1. Update custom
 Python launch commands to the module paths below.
 
 This implements local QUIC adapters for #56. The normal frontend and API still
@@ -24,8 +24,7 @@ Other GameSpy services still require their usual endpoints. Local DNS or launche
   DATAGRAM. There is no plaintext fallback or WSS fallback.
 - Relay ↔ server-side NATNEG: UDP to 127.0.0.1:27901 on the relay host.
   Keep this listener private. The existing service calls the FastAPI backend.
-  Only paired gameplay crosses directly between QUIC connections. Both TLS
-  connections terminate at the relay. This is hop-by-hop encryption.
+  Relayed gameplay uses hop-by-hop encryption. Authorized direct gameplay uses a separate end-to-end QUIC connection.
 - Each player needs a distinct random 32-byte transport key. Send it privately
   to that player only. Never distribute the server private key. These keys are
   independent of GameSpy credentials. Use a dedicated relay and allowlist for
@@ -94,20 +93,36 @@ SDK suite. For standalone adapters, pass --qr-port 27900 to enable QR checks.
 
 ### Automatic routing
 
-Change all three configs to auto to opt in. Game packets start on QUIC.
-Only after both roles opt in and NATNEG is ready does the server provide
-each side with the other validated IPv4 endpoint and two per-direction keys
-via QUIC. Peers use authenticated probes on the same UDP socket. A valid echo
-enables the direct path for three seconds, refreshed by probes. Missing echoes
-return traffic to QUIC. If either side requires relay, both stay on QUIC.
-IPv6 peers stay relayed. No player forwards game traffic without a live tunnel.
+Set both player configurations and the relay to `auto`. Set
+`UNISPY_NATNEG_MODE=auto` on the API and share a random, 32+ character
+`UNISPY_GATEWAY_RPC_TOKEN` between that API and the relay listener only.
+Keep the token out of player configurations. The listener uses the existing
+private POST channel at `UNISPY_RELAY_API_URL` (default
+`http://127.0.0.1:8080`, Compose `http://backends:8080`). Use HTTPS across
+untrusted networks. Missing authorization leaves gameplay on the relay.
+The default installation still starts in direct mode without local adapters.
 
-The optional direct path uses application-level AES-256-GCM UDP, not QUIC.
-It authenticates the role and sequence, rejects duplicates and accepts
-reordering within a 256-packet window. The server knows the keys. Auto exposes
-peer IP addresses to each other. This experimental path has no independent
-congestion controller or external security review. Use relay for QUIC-only
-deployments. Neither mode encrypts unrelated legacy services.
+After NATNEG completes, the relay sends both verified IPv4 observations,
+connection generations, consent, hashed player identities and the accepting
+adapter's certificate digest to `/GameSpy/Relay/AuthorizePath`. The API trusts
+the authenticated listener to verify endpoint ownership. Both players must
+opt in. Enabling auto discloses their observed addresses to each other.
+The relay distributes grants over the authenticated player tunnels.
+
+The adapters reuse the UDP sockets that established those tunnels. Role 1
+opens the reverse NAT mapping and accepts QUIC. Role 0 checks its ephemeral
+certificate and hostname. Both sides prove possession of the session grant
+inside QUIC and carry game data in DATAGRAM frames with ALPN
+`unispy-peer/1`. The old AES-GCM UDP format is no longer accepted.
+The relay tunnel stays connected for NATNEG, QR2, renewals and fallback.
+
+A missing probe response for three seconds or an authorization lease older
+than 25 seconds sends subsequent packets through the existing relay. Lost
+datagrams are not replayed. Probes continue while authorized, allowing
+recovery. IPv6, mixed modes and failed hole punching stay relayed.
+Look for `QUIC peer gameplay received` on each player to confirm direct data.
+This optimization only applies to GameSpy player adapters. It does not
+redirect ordinary game clients or DME sessions.
 
 ## Local smoke test (Linux, Python 3.12)
 

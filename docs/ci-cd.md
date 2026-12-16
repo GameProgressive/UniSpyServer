@@ -19,7 +19,7 @@ Use a fresh Linux environment per mode, with PostgreSQL 16 (empty unispy_ci data
     git -C sdk checkout f1b5b2673720e7b994277996632c2338579be0db
     bash scripts/ci/test.sh relay sdk
 
-Reset both services between commands. The unit job collects the top-level frontend test modules, server browser contracts and the Chat, GameStats, GPSP and WebServices regression suites. The direct, relay, auto and mixed jobs start the backend and frontend, run the headless SDK and check three Chat nickname cases. Auto requires an encrypted peer path on both players. Mixed checks relay fallback.
+Reset both services between commands. The unit job collects the top-level frontend test modules, server browser contracts and the Chat, GameStats, GPSP and WebServices regression suites. The direct, relay, auto and mixed jobs start the backend and frontend, run the headless SDK and check three Chat nickname cases. Auto requires both players to receive game data over a direct QUIC path. Mixed checks relay fallback.
 
 Download reports from the Actions run within 14 days. Unit artifacts include JUnit XML and HTML/XML coverage. Live artifacts include test markers. Raw traffic and temporary keys are excluded.
 

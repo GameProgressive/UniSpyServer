@@ -160,7 +160,7 @@ done
 [[ $online == "$expected_online" ]]
 players() {
     for i in 2 3; do
-        UNISPY_RELAY_CONFIG="$CI_WORK/c$i.json" PYTHONPATH="$CI_WORK/frontends" python -u src/frontends/app.py >"$CI_WORK/player$i.log" 2>&1 &
+        env -u UNISPY_GATEWAY_RPC_TOKEN UNISPY_RELAY_CONFIG="$CI_WORK/c$i.json" PYTHONPATH="$CI_WORK/frontends" python -u src/frontends/app.py >"$CI_WORK/player$i.log" 2>&1 &
         children+=("$!")
         wait_log "$CI_WORK/player$i.log" 'QUIC relay ready'
     done
@@ -207,9 +207,12 @@ if [[ $count != 4 ]]; then
     exit 1
 fi
 if [[ $MODE == auto ]]; then
-    for i in 2 3; do grep -q 'QUIC peer path active' "$CI_WORK/player$i.log"; done
+    for i in 2 3; do
+        grep -q 'QUIC peer path active' "$CI_WORK/player$i.log"
+        grep -q 'QUIC peer gameplay received' "$CI_WORK/player$i.log"
+    done
 elif [[ $MODE != direct ]]; then
-    if grep -q 'QUIC peer path active' "$CI_WORK"/player*.log; then exit 1; fi
+    if grep -qE 'QUIC peer path active|QUIC peer gameplay received'  "$CI_WORK"/player*.log; then exit 1; fi
 fi
 psql -X -v ON_ERROR_STOP=1 -c "insert into gamespy.subprofiles(profile_id,unique_nick,namespace_id,partner_id,product_id) select id,'UniqueSeven',7,0,0 from gamespy.profiles where nick='sdkuser'"
 for kind in unique profile zero; do

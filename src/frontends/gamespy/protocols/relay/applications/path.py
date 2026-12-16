@@ -81,6 +81,7 @@ class PeerPath:
     def reset(self):
         self.connection = None
         self.established = False
+        self.received_game = False
         self.valid_until = 0.0
         self.next_probe = 0.0
         self.challenge = None
@@ -215,4 +216,7 @@ class PeerPath:
                 and deliver
                 and len(payload) <= MAX_PAYLOAD
             ):
+                if not self.received_game:
+                    self.received_game = True
+                    logging.info("QUIC peer gameplay received")
                 deliver(kind, payload)
