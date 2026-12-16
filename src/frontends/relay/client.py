@@ -156,6 +156,32 @@ class Game(asyncio.DatagramProtocol):
             self.transport.close()
 
 
+class QueryHandler(LocalHandler):
+    def execute(self, listener, data):
+        if not (7 <= len(data) <= 70 and data[0] == 9 and data[-1] == 0):
+            return
+        now = asyncio.get_running_loop().time()
+        listener.pending = {k: v for k, v in listener.pending.items() if v[1] > now}
+        if len(listener.pending) >= 128:
+            return
+        role = (secrets.randbits(32), 0)
+        listener.pending[role] = (self._client, now + 2)
+        listener.adapter.tunnel.send(AVAILABLE, role, data)
+
+
+class QuerySwitcher(LocalSwitcher):
+    def handle(self):
+        assert isinstance(self._client, QueryClient)
+        self.run(QueryHandler, self._client.listener, self._raw_request)
+
+
+class QueryClient(ClientBase):
+    listener: "Availability"
+
+    def _create_switcher(self, buffer: bytes):
+        return QuerySwitcher(self, buffer)
+
+
 class Availability(asyncio.DatagramProtocol):
     def __init__(self, adapter):
         self.adapter = adapter
@@ -167,20 +193,19 @@ class Availability(asyncio.DatagramProtocol):
     def datagram_received(self, data, addr):
         if not self.adapter.tunnel or not ipaddress.ip_address(addr[0]).is_loopback:
             return
-        if not (7 <= len(data) <= 70 and data[0] == 9 and data[-1] == 0):
-            return
-        now = asyncio.get_running_loop().time()
-        self.pending = {k: v for k, v in self.pending.items() if v[1] > now}
-        if len(self.pending) >= 128:
-            return
-        role = (secrets.randbits(32), 0)
-        self.pending[role] = (addr, now + 2)
-        self.adapter.tunnel.send(AVAILABLE, role, data)
+        client = open_client(
+            QueryClient,
+            "QueryReport",
+            addr,
+            lambda reply: self.transport.sendto(reply, addr),
+        )
+        client.listener = self
+        client.on_received(data)
 
     def reply(self, role, payload):
         pending = self.pending.pop(role, None)
         if pending and pending[1] > asyncio.get_running_loop().time():
-            self.transport.sendto(payload, pending[0])
+            pending[0].connection.send(payload)
 
 
 class Adapter(asyncio.DatagramProtocol):

@@ -38,6 +38,7 @@ class RelayTests(unittest.TestCase):
     def test_large_packet_and_expiry(self):
         rx = Reassembly()
         packet = bytes(65507)
+        result = None
         with patch("core.relay.wire.time.monotonic", return_value=0):
             for _, part in fragments(1, packet):
                 result = rx.add(part)
@@ -54,6 +55,35 @@ class RelayTests(unittest.TestCase):
         server.close.assert_called_once()
         Server.receive(server, GAME, (667, 0), b"abc")
         server.send.assert_not_called()
+
+    def test_authenticated_client_lifetime(self):
+        from aioquic.quic.events import ConnectionTerminated
+
+        from core.relay.wire import READY
+        from frontends.relay.server import RelayClient
+
+        peer = Mock(
+            identity=None,
+            client=None,
+            keys={b"x" * 32},
+            legs={},
+            queries=set(),
+            epoch=b"epoch",
+        )
+        peer._quic._network_paths = [Mock(addr=("127.0.0.1", 43001))]
+        Server.receive(peer, HELLO, (0, 0), b"x" * 32)
+        self.assertIsInstance(peer.client, RelayClient)
+        self.assertIs(RelayClient.pool["127.0.0.1:43001"], peer.client)
+        peer.send.assert_called_once_with(READY, (0, 0), b"epoch")
+        with patch("core.relay.wire.Tunnel.quic_event_received"):
+            server = object.__new__(Server)
+            server.client = peer.client
+            server.legs = {}
+            server.queries = set()
+            server.quic_event_received(
+                ConnectionTerminated(error_code=0, frame_type=None, reason_phrase="")
+            )
+        self.assertNotIn("127.0.0.1:43001", RelayClient.pool)
 
     def test_wrong_connection_cannot_send(self):
         server = Mock(identity=b"client")

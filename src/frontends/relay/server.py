@@ -30,7 +30,7 @@ from core.relay.wire import (
 )
 from frontends.library.abstractions.client import ClientBase
 from frontends.library.transport.local import LocalHandler, LocalSwitcher
-from frontends.relay.sessions import open_client
+from frontends.relay.sessions import TunnelConnection, open_client
 
 
 class Leg(asyncio.DatagramProtocol):
@@ -75,6 +75,15 @@ class Leg(asyncio.DatagramProtocol):
         self.task.cancel()
         if self.transport:
             self.transport.close()
+
+
+class HelloHandler(LocalHandler):
+    def execute(self, server, identity):
+        server.identity = identity
+        for leg in server.legs.values():
+            if leg.owner == identity:
+                leg.peer = server
+        self._client.connection.send((READY, (0, 0), server.epoch))
 
 
 class AvailabilityHandler(LocalHandler):
@@ -138,7 +147,9 @@ class RelaySwitcher(LocalSwitcher):
     def handle(self):
         assert isinstance(self._client, RelayClient)
         server = self._client.server
-        if self.kind == AVAILABLE:
+        if self.kind == HELLO:
+            self.run(HelloHandler, server, self._raw_request)
+        elif self.kind == AVAILABLE:
             self.run(AvailabilityHandler, server, self.role, self._raw_request)
         elif self.kind in (NAT, AUTO, GAME, FRAGMENT):
             self.run(RouteHandler, server, self.kind, self.role, self._raw_request)
@@ -231,16 +242,16 @@ class Server(Tunnel):
                 return
             if self.client is None:
                 remote = self._quic._network_paths[0].addr
-                self.client = open_client(RelayClient, "Relay", remote, self.send)
+                self.client = open_client(
+                    RelayClient,
+                    "Relay",
+                    remote,
+                    self.send,
+                    connection_type=TunnelConnection,
+                )
                 self.client.server = self
                 self.client.on_connected()
-            self.identity = payload
-            for leg in self.legs.values():
-                if leg.owner == payload:
-                    leg.peer = self
-            self.send(READY, (0, 0), self.epoch)
-            return
-        if self.identity is None:
+        elif self.identity is None:
             return
         if self.client is not None:
             self.client.receive(kind, role, payload)

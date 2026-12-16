@@ -92,8 +92,6 @@ class Service(ServiceBase):
         if name in GENERATIONS:
 
             class Handler(TerminalHandler):
-                service = name
-                server_id = config.server_id
                 limiter = rate
 
             class Terminal(TcpService):

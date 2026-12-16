@@ -4,7 +4,7 @@ import os
 import socketserver
 from contextlib import suppress
 from time import monotonic
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 from pydantic import TypeAdapter
 
@@ -170,7 +170,6 @@ class SocketClient(GatewayClient):
 
 class Datagram(socketserver.BaseRequestHandler):
     name: str
-    server_id: UUID
     peers: Peers
     rate: RateLimit
 
@@ -178,7 +177,7 @@ class Datagram(socketserver.BaseRequestHandler):
         data, sock = self.request
         spec = ENDPOINTS[self.name]
         host, port = sock.getsockname()[:2]
-        ip, source = self.client_address[:2]
+        ip = self.client_address[0]
         if not data or len(data) > spec.limit or not self.rate.accept(ip):
             return
         assert isinstance(self.server, _ThreadingUDPServer)
@@ -190,7 +189,6 @@ class Datagram(socketserver.BaseRequestHandler):
 
 class Connection(socketserver.BaseRequestHandler):
     name: str
-    server_id: UUID
     peers: Peers
     rate: RateLimit
     tls: TlsAcceptor | None

@@ -232,8 +232,23 @@ class Node:
                     raise ValueError("Participant limit reached")
                 s.pending.discard(member)
                 s.confirmed.add(member)
+                self._participant(s, member)
                 s.expires = monotonic() + s.ttl
             return self._record(s)
+
+    def _participant(self, session: Session, source: Address) -> Client:
+        client = session.clients.get(source)
+        if client is None:
+            connection = EndpointConnection(
+                source,
+                self.params,
+                lambda data, sock=session.sock, addr=source: sock.sendto(data, addr),
+            )
+            client = connection._client
+            assert isinstance(client, Client)
+            client.join(session, source)
+            session.clients[source] = client
+        return client
 
     def run(self):
         cleanup = monotonic() + 1
@@ -252,19 +267,7 @@ class Node:
                         or not session.confirm(source, packet)
                     ):
                         continue
-                    client = session.clients.get(source)
-                    if client is None:
-                        connection = EndpointConnection(
-                            source,
-                            self.params,
-                            lambda data, sock=session.sock, addr=source: sock.sendto(
-                                data, addr
-                            ),
-                        )
-                        client = connection._client
-                        assert isinstance(client, Client)
-                        client.join(session, source)
-                        session.clients[source] = client
+                    client = self._participant(session, source)
                     copies = max(1, len(session.confirmed) - 1)
                     if not session.budget.admit(
                         now, len(packet), copies

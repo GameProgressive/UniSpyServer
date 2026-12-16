@@ -96,7 +96,12 @@ class RelayTests(unittest.TestCase):
         self.a.sendto(b"*" * 21, dest)
         self.a.sendto(b"hello", dest)
         self.assertEqual(self.b.recvfrom(64), (b"hello", dest))
+        from frontends.gamespy.protocols.urs.applications.participant import Client
+
+        session_prefix = data["session_id"] + "/"
+        self.assertEqual(sum(key.startswith(session_prefix) for key in Client.pool), 2)
         self.assertEqual(self.http.delete(uri).status_code, 204)
+        self.assertFalse(any(key.startswith(session_prefix) for key in Client.pool))
         self.assertEqual(self.http.get(uri).status_code, 404)
 
     def test_nat_admission_remap_conflict_and_timeout(self):

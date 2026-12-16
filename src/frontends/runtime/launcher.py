@@ -160,7 +160,6 @@ class Service(ServiceBase):
 
             class Packet(Datagram):
                 name = service
-                server_id = config.server_id
                 peers = routing
                 rate = limit
 
@@ -173,7 +172,6 @@ class Service(ServiceBase):
 
             class SocketHandler(Connection):
                 name = service
-                server_id = config.server_id
                 peers = routing
                 rate = limit
                 tls = acceptor

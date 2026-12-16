@@ -12,7 +12,18 @@ from frontends.library.network.endpoint import EndpointConnection
 C = TypeVar("C", bound=ClientBase)
 
 
-def open_client(cls: type[C], name, remote, write) -> C:
+class TunnelConnection(EndpointConnection):
+    """QUIC DATAGRAM frames carry the message kind and player role."""
+
+    def send(self, data: object) -> None:
+        if not isinstance(data, tuple) or len(data) != 3:
+            raise TypeError("Expected kind, role and payload")
+        self.write(*data)
+
+
+def open_client(
+    cls: type[C], name, remote, write, *, connection_type=EndpointConnection
+) -> C:
     config = ServerConfig(
         protocol="relay",
         server_name=name,
@@ -21,6 +32,6 @@ def open_client(cls: type[C], name, remote, write) -> C:
         listening_port=0,
     )
     params = ServerParams(config, cls, LogWriter(logging.getLogger(name)))
-    client = EndpointConnection(remote, params, write)._client
+    client = connection_type(remote, params, write)._client
     assert isinstance(client, cls)
     return client
