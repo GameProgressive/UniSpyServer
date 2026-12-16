@@ -1,4 +1,4 @@
-"""Regression tests for backend transactions and frontend lifecycle."""
+"""Regression tests for backend transactions and service registration."""
 
 import asyncio
 import os
@@ -15,8 +15,6 @@ from backends.library.abstractions.handler_base import HandlerBase
 from backends.library.networks.websocket_manager import WebsocketManager
 from backends.routers import home
 from backends.services import register
-from frontends.gamespy.library.abstractions.server_launcher import ServiceBase
-from frontends.gamespy.library.exceptions.general import UniSpyException
 
 
 class WriteHandler(HandlerBase):
@@ -56,14 +54,6 @@ class LifecycleTests(unittest.TestCase):
             register.lease_key(server, "Chat"),
             register.lease_key(server, "QueryReport"),
         )
-
-    def test_heartbeat_failure_does_not_stop_scheduler(self):
-        service = Mock()
-        service._post_task.side_effect = [UniSpyException("offline"), None]
-        ServiceBase._run_heartbeat(service)
-        ServiceBase._run_heartbeat(service)
-        self.assertEqual(service._post_task.call_count, 2)
-        service._logger.warn.assert_called_once_with("offline")
 
     def test_old_websocket_disconnect(self):
         async def check():

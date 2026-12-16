@@ -4,7 +4,7 @@ On test/sdk-headless-replay, run from the UniSpyServer root with the Python proj
 
 ```bash
 export PYTHONPATH="$PWD/src" UNISPY_CONFIG="$PWD/common/config.json"
-python -m unittest -v frontends.tests.gamespy.sdk.sdk_fixes_tests frontends.tests.gamespy.sdk.sdk_live_tests frontends.tests.gamespy.sdk.sdk_contract_tests frontends.tests.gamespy.server_browser.contract_tests
+python -m unittest -v frontends.tests.gamespy.sdk.sdk_fixes_tests tests.integration.gamespy.sdk.sdk_fixes_tests frontends.tests.gamespy.sdk.sdk_live_tests frontends.tests.gamespy.sdk.sdk_contract_tests frontends.tests.gamespy.server_browser.contract_tests
 ```
 
 The original 11 live capture tests read 16 entries from sdk_packets.json. Text packets are strings. QR, Server Browser and NAT packets are hex. The server browser fixture is the frontend buffer before transport encryption. Backend results are captured inputs to response builders. Replay uses no sockets, SDK, Redis or SQL queries. All accounts are synthetic. The registration fixture supplies the password hash for login replay. Buddy and Block are additional login responses. NAT reports omit unused padding after the game name.

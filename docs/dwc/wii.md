@@ -99,5 +99,5 @@ WiiConnect24 mail route. Building a message alone never queues it.
 Run the backend tests in a disposable CI database with UNISPY_TEST_POSTGRES=1.
 
 ~~~sh
-python -m unittest frontends.tests.dwc.wc24.dwc_wc24_tests frontends.tests.dwc.mkw.dwc_mkw_tests
+python -m unittest tests.integration.dwc.wc24.dwc_wc24_tests tests.integration.dwc.mkw.dwc_mkw_tests
 ~~~

@@ -89,5 +89,5 @@ Use an isolated PostgreSQL database prepared with the migrations.
 
 ```sh
 UNISPY_TEST_POSTGRES=1 PYTHONPATH=src python -m unittest \
-  frontends.tests.sce.np.sce_np_tests frontends.tests.sce.svo.sce_svo_tests frontends.tests.sce.dnas.sce_dnas_tests
+  tests.integration.sce.np.sce_np_tests tests.integration.sce.svo.sce_svo_tests tests.integration.sce.dnas.sce_dnas_tests
 ```

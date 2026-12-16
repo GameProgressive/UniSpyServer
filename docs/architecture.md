@@ -13,12 +13,19 @@ package name. Versioned protocols and individual Web Services modules
 have separate boundaries. Run `python scripts/ci/import_style.py` from
 the repository root to check static imports.
 
-Place tests under `src/{frontends,backends}/tests/<platform>/<service>/`.
-Keep fixtures with their service and reusable test helpers in `tests/support/`.
-The unit job recursively discovers frontend `*_tests.py` files, except for
-the legacy manual suites listed in `test_runner.py`. To inspect that list
-of automated suites, run `PYTHONPATH=src python -m frontends.tests.test_runner --list`.
-Backend HTTP examples live alongside the tests for the same service.
+Keep packet parsing, serialization, encryption, transport and mock boundary
+tests under `src/frontends/tests/<platform>/<service>/`. They run with only
+the frontend and Core packages on the project import path. Use
+`PYTHONPATH=src python -m frontends.tests.test_runner` to run them locally.
+Pass `--list` to inspect discovered modules.
+
+Keep backend-only tests under `src/backends/tests/<platform>/<service>/`.
+Place tests exercising both sides under `src/tests/integration/<platform>/<service>/`.
+Integration tests can reuse frontend packet fixtures. Transaction helpers live
+in `tests.integration.support`. Run `PYTHONPATH=src python -m tests.test_runner`
+to list both groups. CI runs these suites with disposable database services
+in a second process and combines coverage. Both runners discover
+`*_tests.py` recursively and list legacy manual exceptions explicitly.
 
 ## Business requests and events
 

@@ -37,4 +37,4 @@ The bot negotiates CRYPT, registers, joins and waits for the end of the names li
 
 The PeerChat backend resolves a direct message to a registered server and TCP endpoint. The recipient frontend checks the current nickname and serializes channel and direct replies through the connection's stream cipher.
 
-Run `python -m unittest frontends.tests.ea.cnc.ea_cnc_tests frontends.tests.gamespy.chat.chat_directory_tests`. Use the disposable CI PostgreSQL setup for storage and chat integration cases.
+Run `python -m unittest frontends.tests.ea.cnc.ea_cnc_tests tests.integration.ea.cnc.ea_cnc_tests frontends.tests.gamespy.chat.chat_directory_tests tests.integration.gamespy.chat.chat_directory_tests`. Use the disposable CI PostgreSQL setup for storage and chat integration cases.

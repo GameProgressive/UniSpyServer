@@ -90,5 +90,5 @@ Run the synthetic signer, store and fulfillment tests against an isolated
 database prepared with the migrations.
 
 ```sh
-UNISPY_TEST_POSTGRES=1 PYTHONPATH=src python -m unittest frontends.tests.gamespy.direct2game.publisher_direct2game_tests
+UNISPY_TEST_POSTGRES=1 PYTHONPATH=src python -m unittest tests.integration.gamespy.direct2game.publisher_direct2game_tests
 ```

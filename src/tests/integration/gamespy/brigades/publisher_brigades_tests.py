@@ -1,5 +1,3 @@
-from importlib.resources import files
-
 """Brigades SOAP, login proofs, authorization and authenticated match ingestion."""
 
 import hashlib
@@ -7,6 +5,7 @@ import json
 import os
 import tempfile
 import unittest
+from importlib.resources import files
 from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
