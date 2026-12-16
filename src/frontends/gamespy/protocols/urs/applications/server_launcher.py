@@ -6,7 +6,7 @@ from ipaddress import IPv4Address
 from uuid import NAMESPACE_URL, uuid5
 
 from core.configs import ServerConfig
-from core.contracts.urs import token
+from core.contracts.relay import token
 from frontends.library.abstractions.server_launcher import ServiceBase, ServicesFactory
 from frontends.library.network.http_handler import HttpService
 from frontends.library.network.http_wire import RateLimit

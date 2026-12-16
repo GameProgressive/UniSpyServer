@@ -1,4 +1,4 @@
-from core.settings import runtime_options
+from backends.services.relay.allocation import ObservedPeer, allocate_pair
 from datetime import datetime
 from time import sleep
 
@@ -116,7 +116,6 @@ class ConnectHandler(HandlerBase):
                     init_infos_2[0].public_ip, self._session
                 )
             self._relay_peers = []
-            self._local_peers = []
             for infos in (init_infos_1, init_infos_2):
                 ports = {entry.port_type: entry for entry in infos}
                 peer = (
@@ -125,9 +124,9 @@ class ConnectHandler(HandlerBase):
                 if peer.use_game_port and NatPortType.GP not in ports:
                     self._is_valid = False
                     return
-                if peer.server_id == self._request.info.server_id:
-                    self._local_peers.append((peer.public_ip, peer.public_port))
-                self._relay_peers.append(f"{peer.public_ip}:{peer.public_port}")
+                self._relay_peers.append(
+                    ObservedPeer(peer.server_id, (peer.public_ip, peer.public_port))
+                )
         self._strategy = NatStrategy.USE_GAME_TRAFFIC_RALEY
         if not self.direct_only and any(
             not report.is_success for report in nat_fail_infos
@@ -172,53 +171,23 @@ class ConnectHandler(HandlerBase):
             )
 
         elif self._strategy == NatStrategy.USE_GAME_TRAFFIC_RALEY:
-            if self.direct_only:
-                self._result = ConnectResult(
-                    is_both_client_ready=True,
-                    ip="0.0.0.0",
-                    port=0,
-                    status=ConnectPacketStatus.INIT_PACKET_TIMEOUT,
-                    version=self._request.data.version,
-                    cookie=self._request.data.cookie,
-                )
-                return
-            if runtime_options.get("UNISPY_URS_API_URL"):
-                from backends.protocols.gamespy.urs import allocate
-                from core.contracts.urs import CreateRelay
-
-                cookie = self._request.data.cookie
-                allocated = allocate(
+            route = (
+                None
+                if self.direct_only
+                else allocate_pair(
                     self._request.info,
-                    CreateRelay(
-                        kind="natneg",
-                        label=f"natneg:{cookie & 0xFFFFFFFF:08x}",
-                        reuse_label=True,
-                        participants=self._relay_peers,
-                        max_participants=2,
-                    ),
+                    self._request.data.cookie,
+                    self._relay_peers,
                     self._session,
                 )
-                self._result = ConnectResult(
-                    is_both_client_ready=True,
-                    ip=allocated[1] if allocated else "0.0.0.0",
-                    port=allocated[2] if allocated else 0,
-                    status=ConnectPacketStatus.NO_ERROR
-                    if allocated
-                    else ConnectPacketStatus.INIT_PACKET_TIMEOUT,
-                    version=self._request.data.version,
-                    cookie=cookie,
-                )
-                return
-            # Only the listener which observed both game sockets can reserve them.
-            # The frontend fills in the bound address before encoding CONNECT.
-            ready = len(set(self._local_peers)) == 2
+            )
             self._result = ConnectResult(
                 is_both_client_ready=True,
-                ip="0.0.0.0",
-                port=0,
-                relay_peers=tuple(self._local_peers) if ready else None,
+                ip=route.ip if route else "0.0.0.0",
+                port=route.port if route else 0,
+                relay_peers=route.local_peers if route else None,
                 status=ConnectPacketStatus.NO_ERROR
-                if ready
+                if route
                 else ConnectPacketStatus.INIT_PACKET_TIMEOUT,
                 version=self._request.data.version,
                 cookie=self._request.data.cookie,

@@ -7,8 +7,8 @@ from unittest.mock import patch
 import httpx
 
 import core.contracts.base as core
-from backends.protocols.gamespy.urs import allocate
-from core.contracts.urs import CreateRelay, address
+from backends.services.relay import allocate
+from core.contracts.relay import CreateRelay, address
 from frontends.gamespy.protocols.urs.applications.server_launcher import Service
 
 

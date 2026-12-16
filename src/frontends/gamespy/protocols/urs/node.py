@@ -10,7 +10,7 @@ from selectors import EVENT_READ, DefaultSelector
 from time import monotonic
 from uuid import uuid4
 
-from core.contracts.urs import Address, CreateRelay, address
+from core.contracts.relay import Address, CreateRelay, address
 from core.log_manager import GLOBAL_LOGGER
 from frontends.library.abstractions.connections import ServerParams
 from frontends.library.network.endpoint import EndpointConnection

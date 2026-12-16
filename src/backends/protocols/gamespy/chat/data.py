@@ -619,16 +619,6 @@ if __name__ == "__main__":
     #     session.commit()
 
 
-def least_loaded_relay(session: Session):
-    from backends.library.database.pg_orm import RelayServerCaches
-
-    return (
-        session.query(RelayServerCaches)
-        .order_by(RelayServerCaches.client_count, RelayServerCaches.server_id)
-        .first()
-    )
-
-
 def active_profile(session: Session, profile_id):
     from backends.library.database.pg_orm import Profiles, Users
 

@@ -1,4 +1,4 @@
-from core.settings import runtime_options
+from backends.services.relay.allocation import allocate_room
 from datetime import datetime
 from typing import TYPE_CHECKING, cast
 from uuid import UUID
@@ -302,11 +302,7 @@ class GetUdpRelayHandler(HandlerBase):
     response: RelayResponse
 
     def _data_operate(self) -> None:
-        from secrets import randbelow
-
         from backends.protocols.gamespy.presence_connection_manager.tickets import store
-        from backends.protocols.gamespy.urs import allocate
-        from core.contracts.urs import CreateRelay
 
         info = self._request.info
         channel = self._request.data.channel_name
@@ -323,28 +319,9 @@ class GetUdpRelayHandler(HandlerBase):
             raise NoSuchChannelException("Channel membership required", channel)
         result = RelayResult(channel=channel, nick=self._user.nick_name)
         self._result = result
-        if runtime_options.get("UNISPY_URS_API_URL"):
-            allocation = allocate(
-                self._request.info,
-                CreateRelay(
-                    kind="peerchat", label=f"peerchat:{channel}", reuse_label=True
-                ),
-                self._session,
-            )
-            if allocation:
-                result.allocation = " ".join(map(str, allocation))
-            return
-        relay = data.least_loaded_relay(self._session)
-        if not relay:
-            return
-        name = f"unispy:peerchat:relay:{channel}"
-        allocation = (
-            f"{1 + randbelow(2147483646)} {relay.public_ip} {relay.public_port}"
-        )
-        store.set(name, allocation, nx=True, ex=60)
-        reply = store.get(name)
-        if reply:
-            result.allocation = str(reply)
+        allocation = allocate_room(info, channel, self._session, store)
+        if allocation:
+            result.allocation = allocation
 
 
 class InviteHandler(HandlerBase):

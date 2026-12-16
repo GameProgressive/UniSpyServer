@@ -1,4 +1,4 @@
-from core.contracts.urs import AddParticipant, CreateRelay
+from core.contracts.relay import AddParticipant, CreateRelay
 
 from ..abstractions.contracts import parse
 

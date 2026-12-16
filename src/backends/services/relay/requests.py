@@ -1,5 +1,5 @@
 import backends.library.abstractions.contracts as lib
-import core.contracts.urs as fnt
+import core.contracts.relay as fnt
 
 
 class RequestBase(lib.RequestBase):

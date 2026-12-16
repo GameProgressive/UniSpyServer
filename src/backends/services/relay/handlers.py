@@ -1,7 +1,7 @@
 from sqlalchemy.orm import Session
 
 import core.contracts.base as core
-import core.contracts.urs as fnt
+import core.contracts.relay as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 
 from .data import post_allocation
