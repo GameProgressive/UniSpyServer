@@ -36,6 +36,9 @@ class Service(ServiceBase):
 
         class Server(HttpService):
             def start(self):
+                relay.leases.info["client_port"] = (
+                    self.unispy_param.config.listening_port
+                )
                 relay.thread.start()
                 super().start()
 

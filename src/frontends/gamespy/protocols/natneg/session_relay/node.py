@@ -19,6 +19,8 @@ from frontends.library.network.relay.registry import Registry
 from frontends.library.network.relay.session import Session as RelaySession
 
 from .applications.participant import Client
+from .leases import LeaseClient
+import core.contracts.relay_requests as fnt
 
 
 def _number(name: str, default: int, maximum: int = 2**40) -> int:
@@ -45,6 +47,8 @@ class Session(RelaySession[Address, Client]):
         self, request: CreateRelay, initial: set[Address], limit: int, ttl: int
     ):
         self.id = uuid4().hex
+        self.active = False
+        self.refresh_at = 0.0
         self.kind = request.kind
         self.label = request.label
         self.initial = initial
@@ -110,6 +114,56 @@ class Node:
         self.selector = DefaultSelector()
         self.stop = threading.Event()
         self.thread = threading.Thread(target=self.run, name="URS")
+        self.control = threading.Lock()
+        self.leases = LeaseClient(config)
+        self.renewals = threading.Thread(target=self._renew, name="relay-leases")
+
+    def _extend(self, session: Session, start: float, duration: int):
+        session.expires = start + duration
+        session.refresh_at = start + min(10, duration / 3)
+        session.active = False
+
+    def _renew(self):
+        while not self.stop.wait(0.15):
+            with self.lock:
+                now = monotonic()
+                ids = [
+                    s.id
+                    for s in self.sessions.values()
+                    if s.active and s.refresh_at <= now < s.expires
+                ]
+            for offset in range(0, len(ids), 128):
+                if self.stop.is_set():
+                    return
+                batch = ids[offset : offset + 128]
+                start = monotonic()
+                try:
+                    result = self.leases.send(
+                        fnt.LeaseCommand(action="renew", sessions=batch)
+                    )
+                except OSError:
+                    break
+                with self.lock:
+                    for sid in batch:
+                        session = self.sessions.get(sid)
+                        if not session or session.refresh_at > start:
+                            continue
+                        duration = result.durations.get(sid)
+                        if duration and session.expires > monotonic():
+                            self._extend(session, start, duration)
+                        else:
+                            self._drop(session)
+
+    def _release(self, ids: list[str]):
+        for offset in range(0, len(ids), 128):
+            try:
+                self.leases.send(
+                    fnt.LeaseCommand(
+                        action="close", sessions=ids[offset : offset + 128]
+                    )
+                )
+            except OSError:
+                break  # Backend TTL also reclaims abandoned leases.
 
     def _bind(self) -> socket.socket:
         for _ in range(self.end - self.start + 1):
@@ -188,47 +242,96 @@ class Node:
             or (request.reuse_label and not request.label)
         ):
             raise ValueError("Invalid relay allocation")
-        with self.lock:
-            self._expire()
-            if request.reuse_label:
-                for old in self.sessions.values():
-                    if old.kind == request.kind and old.label == request.label:
-                        if old.limit != limit:
-                            raise ValueError("Conflicting relay capacity")
-                        if old.kind == "natneg" and old.initial != initial:
-                            raise ValueError("Conflicting NATNEG membership")
-                        old.touch(monotonic())
-                        return self._record(old)
-            if self.stop.is_set() or len(self.sessions) >= self.max_sessions:
-                raise OSError("URS unavailable")
+        # Serialize control operations, but never hold the UDP lock over HTTP.
+        with self.control:
+            with self.lock:
+                self._expire()
+                old = None
+                if request.reuse_label:
+                    old = next(
+                        (
+                            s
+                            for s in self.sessions.values()
+                            if s.kind == request.kind and s.label == request.label
+                        ),
+                        None,
+                    )
+                if old:
+                    if old.limit != limit or old.initial != initial:
+                        raise ValueError("Conflicting relay reservation")
+                elif self.stop.is_set() or len(self.sessions) >= self.max_sessions:
+                    raise OSError("Relay unavailable")
+            if old:
+                return self._change(old, None)
             session = Session(request, initial, limit, request.ttl_secs or self.ttl)
             session.sock = self._bind()
             try:
-                self.selector.register(session.sock, EVENT_READ, session)
+                start = monotonic()
+                result = self.leases.send(
+                    fnt.LeaseCommand(
+                        action="open",
+                        sessions=[session.id],
+                        allocation=request.model_copy(
+                            update={
+                                "max_participants": limit,
+                                "ttl_secs": int(session.ttl),
+                            }
+                        ),
+                    )
+                )
+                duration = result.durations.get(session.id)
+                if (
+                    not duration
+                    or result.capacity != limit
+                    or start + duration <= monotonic()
+                ):
+                    raise ValueError("Relay reservation rejected")
+                self._extend(session, start, duration)
+                with self.lock:
+                    self.selector.register(session.sock, EVENT_READ, session)
+                    self.sessions[session.id] = session
+                    return self._record(session)
             except Exception:
                 session.sock.close()
+                self._release([session.id])
                 raise
-            self.sessions[session.id] = session
-            return self._record(session)
 
-    def update(self, key: str, *, remove=False, add: str | None = None):
+    def _change(self, s: Session, add: str | None):
+        member = address(add) if add is not None else None
+        start = monotonic()
+        result = self.leases.send(
+            fnt.LeaseCommand(
+                action="join" if member else "renew", sessions=[s.id], participant=add
+            )
+        )
+        duration = result.durations.get(s.id)
+        if not duration:
+            raise ValueError("Relay membership or renewal rejected")
         with self.lock:
             self._expire()
-            s = self.sessions[key]
-            if remove:
-                self._drop(s)
-                return None
-            if add is not None:
-                if s.kind == "natneg":
-                    raise ValueError("Negotiated peers require a matching ping")
-                member = address(add)
-                if len(s.pending | s.confirmed | {member}) > s.limit:
-                    raise ValueError("Participant limit reached")
+            if s.id not in self.sessions or start + duration <= monotonic():
+                raise KeyError(s.id)
+            if member:
                 s.pending.discard(member)
                 s.confirmed.add(member)
                 self._participant(s, member)
-                s.touch(monotonic())
+            if start + duration > s.expires:
+                self._extend(s, start, duration)
             return self._record(s)
+
+    def update(self, key: str, *, remove=False, add: str | None = None):
+        with self.control:
+            with self.lock:
+                self._expire()
+                s = self.sessions[key]
+                if remove:
+                    self._drop(s)
+                elif add is None:
+                    return self._record(s)
+            if remove:
+                self._release([s.id])
+                return None
+            return self._change(s, add)
 
     def _participant(self, session: Session, source: Address) -> Client:
         client = session.clients.get(source)
@@ -245,6 +348,7 @@ class Node:
         return client
 
     def run(self):
+        self.renewals.start()
         cleanup = monotonic() + 1
         while not self.stop.is_set():
             for key, _ in self.selector.select(0.1):
@@ -267,7 +371,7 @@ class Node:
                         now, len(packet), copies
                     ) or not self.budget.admit(now, len(packet), copies):
                         continue
-                    session.touch(now)
+                    session.active = True
                     client.on_received(packet)
             if monotonic() >= cleanup:
                 with self.lock:
@@ -278,7 +382,13 @@ class Node:
         self.stop.set()
         if self.thread.is_alive():
             self.thread.join()
-        with self.lock:
-            for session in list(self.sessions.values()):
-                self._drop(session)
-            self.selector.close()
+        if self.renewals.is_alive():
+            self.renewals.join()
+        with self.control:
+            with self.lock:
+                ids = list(self.sessions)
+                for session in list(self.sessions.values()):
+                    self._drop(session)
+                self.selector.close()
+            self._release(ids)
+            self.leases.http.close()

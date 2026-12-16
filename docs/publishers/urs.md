@@ -25,3 +25,11 @@ Use `POST /v1/sessions` with JSON fields `kind` (natneg or peerchat), optional `
 NATNEG keeps direct negotiation where possible. On fallback it allocates both observed endpoints with a cookie-bound label. Reuse requires identical initial membership. A matching SDK CONNECT_PING confirms a pending address. If the NAT changed its port, only an unambiguous pending IP can be remapped. Forwarding targets confirmed peers only.
 
 PeerChat checks current room membership before returning a reusable relay allocation. TCP membership cannot identify a UDP socket. A trusted coordinator must register the participants separately. The relay key alone grants no forwarding rights. Without a URS URL, NATNEG handles fallback on its own listener. PeerChat can still use separately registered legacy relay records.
+
+## Session leases
+
+Upgrade the backend before starting the updated listener. Set the backend URL in frontend.json and keep the backend port on a private network. The session relay requires the backend and Redis for creation, membership changes and renewal. The listener sends ClientInfo and data to `POST /GameSpy/Relay/Lease`. The public game packet format and the existing control API remain unchanged.
+
+Redis scopes each lease to the listener and session ID. The backend checks the participant limit atomically. Only PeerChat permits explicit additions. For NAT negotiation the backend records the original pair and the frontend verifies the game ping and any source port remapping.
+
+The UDP loop never waits for HTTP. Active rooms renew in batches of up to 128. During an outage the listener continues forwarding only until its last confirmed deadline. Recovery before that deadline can renew the same Redis lease. After expiry or Redis data loss, renewal cannot recreate it. Request a new allocation. Closing the listener releases its leases, with Redis expiry as the fallback after a crash. This applies to optional session relay rooms, not the local two-peer NAT negotiation fallback.

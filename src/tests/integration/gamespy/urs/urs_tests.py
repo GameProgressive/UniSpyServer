@@ -26,6 +26,13 @@ class RelayTests(unittest.TestCase):
                 UNISPY_URS_MAX_PACKET_SIZE="20",
             )
         )
+        from fastapi.testclient import TestClient
+        from backends.routers.home import app
+        from frontends.gamespy.protocols.natneg.session_relay import leases
+
+        self.enterContext(
+            patch.object(leases, "control_client", return_value=TestClient(app))
+        )
         service = Service()
         self.addCleanup(service.stop)
         service.start()
@@ -168,3 +175,62 @@ class RelayTests(unittest.TestCase):
             self.assertEqual(
                 post.call_args.args[1], "http://172.18.1.3:30720/v1/sessions"
             )
+
+    def test_active_room_renews_then_expires_on_backend_outage(self):
+        from time import monotonic, sleep
+        from frontends.gamespy.protocols.natneg.session_relay.leases import LeaseClient
+
+        data = self.http.post(
+            "/v1/sessions", json={"kind": "peerchat", "ttl_secs": 1}
+        ).json()
+        uri = "/v1/sessions/" + data["session_id"]
+        for member in self.members:
+            self.assertEqual(
+                self.http.post(
+                    uri + "/participants", json={"participant": member}
+                ).status_code,
+                200,
+            )
+        dest = address(data["relay_addr"])
+        deadline = monotonic() + 1.35
+        while monotonic() < deadline:
+            self.a.sendto(b"active", dest)
+            self.assertEqual(self.b.recv(64), b"active")
+            sleep(0.1)
+        with patch.object(LeaseClient, "send", side_effect=OSError("offline")):
+            deadline = monotonic() + 1.25
+            while monotonic() < deadline:
+                self.a.sendto(b"active", dest)
+                sleep(0.1)
+            self.assertEqual(self.http.get(uri).status_code, 404)
+
+    def test_owner_isolation_and_no_late_renewal(self):
+        from uuid import uuid4
+        from backends.services.relay.leases import execute
+        from core.contracts.relay_requests import LeaseCommand
+
+        sid = uuid4().hex
+        owner = uuid4()
+        other = uuid4()
+        command = LeaseCommand(
+            action="open",
+            sessions=[sid],
+            allocation=CreateRelay(kind="peerchat", max_participants=1),
+        )
+        self.assertEqual(execute(owner, command).capacity, 1)
+        renew = LeaseCommand(action="renew", sessions=[sid])
+        close = LeaseCommand(action="close", sessions=[sid])
+        self.addCleanup(execute, owner, close)
+        execute(other, close)
+        self.assertFalse(execute(other, renew).durations)
+        self.assertIn(sid, execute(owner, renew).durations)
+        join = LeaseCommand(action="join", sessions=[sid], participant=self.members[0])
+        for _ in range(2):
+            self.assertIn(sid, execute(owner, join).durations)
+        self.assertFalse(
+            execute(
+                owner, join.model_copy(update={"participant": self.members[1]})
+            ).durations
+        )
+        execute(owner, close)
+        self.assertFalse(execute(owner, renew).durations)

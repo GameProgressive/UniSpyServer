@@ -1,9 +1,10 @@
+import asyncio
 from fastapi import APIRouter
 
 from backends.library.abstractions.rest import limited_route
-from backends.protocols.gamespy.relay.handlers import AuthorizeHandler
-from backends.protocols.gamespy.relay.requests import AuthorizeRequest
-from backends.protocols.gamespy.relay.responses import AuthorizeResponse
+from backends.protocols.gamespy.relay.handlers import AuthorizeHandler, LeaseHandler
+from backends.protocols.gamespy.relay.requests import AuthorizeRequest, LeaseRequest
+from backends.protocols.gamespy.relay.responses import AuthorizeResponse, LeaseResponse
 
 router = APIRouter(tags=["Relay"], route_class=limited_route(4096))
 
@@ -12,4 +13,12 @@ router = APIRouter(tags=["Relay"], route_class=limited_route(4096))
 def authorize(request: AuthorizeRequest) -> AuthorizeResponse:
     handler = AuthorizeHandler(request)
     handler.handle()
+    return handler.response
+
+
+@router.post("/GameSpy/Relay/Lease")
+async def lease(request: LeaseRequest) -> LeaseResponse:
+    # Allocations can call back while the originating synchronous route waits.
+    handler = LeaseHandler(request)
+    await asyncio.to_thread(handler.handle)
     return handler.response

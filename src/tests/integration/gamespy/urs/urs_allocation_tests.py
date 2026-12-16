@@ -69,6 +69,13 @@ class AllocationTests(TestCase):
                 UNISPY_URS_MAX_SESSIONS="4",
             )
         )
+        from fastapi.testclient import TestClient
+        from backends.routers.home import app
+        from frontends.gamespy.protocols.natneg.session_relay import leases
+
+        self.enterContext(
+            patch.object(leases, "control_client", return_value=TestClient(app))
+        )
         service = Service()
         self.addCleanup(service.stop)
         service.start()
