@@ -43,7 +43,8 @@ class HandlerTests(unittest.TestCase):
         handler = InitHandler(request)
         handler.handle()
         from sqlalchemy.orm import Session
-        from backends.library.database.pg_orm import get_engine, InitPacketCaches
+
+        from backends.library.database.pg_orm import InitPacketCaches, get_engine
         from core.contracts.natneg.enums import NatClientIndex
 
         with Session(get_engine()) as session:

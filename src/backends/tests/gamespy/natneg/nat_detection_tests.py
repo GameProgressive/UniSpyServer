@@ -2,7 +2,7 @@ import unittest
 
 from backends.library.database.pg_orm import InitPacketCaches
 from backends.protocols.gamespy.natneg.helpers import NatProtocolHelper
-from frontends.gamespy.protocols.natneg.aggregates.enums import (
+from core.contracts.natneg.enums import (
     NatClientIndex,
     NatPortType,
     NatType,

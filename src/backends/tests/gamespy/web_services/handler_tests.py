@@ -3,7 +3,7 @@ import unittest
 from backends.protocols.gamespy.web_services.handlers import LoginRemoteAuthHandler
 from backends.protocols.gamespy.web_services.requests import LoginRemoteAuthRequest
 from backends.tests.support.utils import add_headers
-from frontends.gamespy.protocols.web_services.modules.auth.aggregates.exceptions import (
+from core.contracts.web_services.auth.exceptions import (
     AuthException,
 )
 

@@ -46,19 +46,22 @@ done
 python scripts/ci/prepare.py
 if [[ $MODE == unit ]]; then
     python scripts/ci/import_style.py
-    (
-        export PYTHONPATH="$CI_WORK/frontends"
-        unset UNISPY_TEST_POSTGRES
-        python -m frontends.tests.test_runner --list > "$CI_WORK/frontend-suites"
-        mapfile -t suites < "$CI_WORK/frontend-suites"
+    run_suites() {
+        local runner=$1 selection=$2
+        shift 2
+        local -a suites
+        python -m "$runner" "$selection" > "$CI_WORK/suites"
+        mapfile -t suites < "$CI_WORK/suites"
         (( ${#suites[@]} > 0 ))
-        python -m coverage run --source=src -m xmlrunner -o "$report" "${suites[@]}"
+        python -m coverage run "$@" --source=src -m xmlrunner -o "$report" "${suites[@]}"
+    }
+    (
+        unset UNISPY_TEST_POSTGRES
+        PYTHONPATH="$CI_WORK/frontends" run_suites frontends.tests.test_runner --list
     )
     export UNISPY_TEST_POSTGRES=1
-    python -m tests.test_runner > "$CI_WORK/server-suites"
-    mapfile -t suites < "$CI_WORK/server-suites"
-    (( ${#suites[@]} > 0 ))
-    python -m coverage run --append --source=src -m xmlrunner -o "$report" "${suites[@]}"
+    PYTHONPATH="$CI_WORK/backends" run_suites backends.tests.test_runner --list --append
+    run_suites tests.test_runner --integration-only --append
     python -m coverage html -d "$report/html"
     python -m coverage xml -o "$report/coverage.xml"
     python -m coverage report --format=total | tee "$report/coverage.txt"

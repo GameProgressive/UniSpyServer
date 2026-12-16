@@ -1,10 +1,10 @@
 # the total requests tests
 import unittest
 
-from backends.library.database.pg_orm import get_engine
 import backends.protocols.gamespy.presence_search_player.handlers as bkh
 import backends.protocols.gamespy.presence_search_player.requests as bkr
 import frontends.gamespy.protocols.presence_search_player.contracts.requests as psp
+from backends.library.database.pg_orm import get_engine
 from backends.tests.support.utils import add_headers
 from frontends.tests.gamespy.presence_search_player.handler_tests import (
     CHECK1,
@@ -52,7 +52,8 @@ class HandlerTest(unittest.TestCase):
         handler.handle()
         engine = get_engine()
         from sqlalchemy.orm.session import Session
-        from backends.library.database.pg_orm import Users, Profiles, SubProfiles
+
+        from backends.library.database.pg_orm import Profiles, SubProfiles, Users
 
         with Session(engine) as session:
             user = session.query(Users).where(Users.email == "xiaojiuwo@gamespy.com")

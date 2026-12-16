@@ -33,18 +33,15 @@ def imports(node: ast.AST):
 def violations():
     for layer, forbidden in FORBIDDEN.items():
         for path in sorted((SRC / layer).rglob("*.py")):
-            if path.is_relative_to(SRC / "frontends/tests"):
+            if path.is_relative_to(SRC / layer / "tests"):
+                blocked = forbidden | {"tests"}
+                if layer == "frontends":
+                    blocked |= {"sqlalchemy", "psycopg", "fastapi"}
                 for node in ast.walk(ast.parse(path.read_bytes())):
                     for module in imports(node):
                         root = module.removeprefix("src.").split(".")[0]
-                        if root in {
-                            "backends",
-                            "tests",
-                            "sqlalchemy",
-                            "psycopg",
-                            "fastapi",
-                        }:
-                            yield f"{path}:{getattr(node, 'lineno', 0)} frontend tests cannot import {module}"
+                        if root in blocked:
+                            yield f"{path}:{getattr(node, 'lineno', 0)} {layer} tests cannot import {module}"
                 continue
             if "tests" in path.parts or "__pycache__" in path.parts:
                 continue

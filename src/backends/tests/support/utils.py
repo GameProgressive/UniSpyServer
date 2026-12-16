@@ -1,7 +1,3 @@
-from uuid import UUID
-from frontends.gamespy.library.abstractions.contracts import RequestBase
-
-
 def add_headers(data: dict) -> dict:
     info = {}
     info["client_ip"] = "192.168.0.1"

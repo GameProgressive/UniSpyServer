@@ -4,11 +4,11 @@ import responses
 
 import backends.protocols.gamespy.presence_connection_manager.handlers as bkh
 import backends.protocols.gamespy.presence_connection_manager.requests as bkr
+import frontends.gamespy.protocols.presence_connection_manager.contracts.requests as pcm
+from backends.tests.support.utils import add_headers
 from frontends.gamespy.protocols.presence_connection_manager.aggregates.enums import (
     CommandName,
 )
-import frontends.gamespy.protocols.presence_connection_manager.contracts.requests as pcm
-from backends.tests.support.utils import add_headers
 from frontends.tests.gamespy.presence_connection_manager.request_tests import (
     LOGIN_AUTH_TOKEN,
     LOGIN_UNIQUE_NICK,
