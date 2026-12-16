@@ -10,6 +10,8 @@ import httpx
 
 from core.contracts.relay import CreateRelay, address, token
 
+from .sessions import matches, plan
+
 _PRIVATE = tuple(
     IPv4Network(cidr) for cidr in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")
 )
@@ -31,6 +33,7 @@ def post_allocation(request: CreateRelay) -> tuple[int, str, int] | None:
     if not base:
         return None
     try:
+        request = plan(request)
         url = urlsplit(base)
         if (
             not url.hostname
@@ -62,11 +65,7 @@ def post_allocation(request: CreateRelay) -> tuple[int, str, int] | None:
         result = json.loads(payload)
         key = int(result["relay_key"])
         ip, port = address(result["relay_addr"])
-        if (
-            0 < key <= 0xFFFFFFFF
-            and result["kind"] == request.kind
-            and result["label"] == request.label
-        ):
+        if 0 < key <= 0xFFFFFFFF and matches(request, result):
             return key, ip, port
     except (
         httpx.HTTPError,

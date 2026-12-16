@@ -43,9 +43,24 @@ class Service(ServiceBase):
         )
 
 
+def services():
+    """Keep optional multi-party relay sockets with the negotiation listener."""
+    from core.settings import runtime_options
+
+    negotiation = Service()
+    if runtime_options.get("UNISPY_URS_ENABLED") != "1":
+        return [negotiation]
+    from ..session_relay.applications.server_launcher import Service as SessionRelay
+
+    try:
+        return [negotiation, SessionRelay()]
+    except Exception:
+        negotiation.stop()
+        raise
+
+
 if __name__ == "__main__":
     from frontends.gamespy.library.extentions.debug_helper import DebugHelper
 
-    nn = Service()
-    helper = DebugHelper("./frontends/", ServicesFactory([nn]))
+    helper = DebugHelper("./frontends/", ServicesFactory(services()))
     helper.start()

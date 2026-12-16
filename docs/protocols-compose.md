@@ -38,7 +38,7 @@ EA and SCE accept comma-separated listener names or `all`. Selecting a bundled l
 | sce | `sce.json → options.sce.services` | MUIS, MAS, MLS, DME, SVO, DNAS |
 | publishers | Compose service names | PT, Arcade, BFMC, AccountWeb, Brigades, Direct2Game, NWMaster, TonyHawk, Team17, PublicAPI |
 | matchbot | `ea.json → options.cnc_matchbot` | One outbound client using the chat service |
-| urs | `relay.json → options.urs` | One UDP relay node with a separate control API |
+| gamespy-natneg (optional relay) | `relay.json → options.urs` | One UDP relay node with a separate control API |
 
 EA and SCE reserve their full port lists even when a subset of listeners is selected. Individual publisher containers publish only their own ports. These modules bind host ports to 127.0.0.1 by default. Set `UNISPY_PROTOCOLS_HOST_IP` to an assigned IPv4 address for a controlled deployment. MUIS administration (8171), DNAS (18111), PublicAPI (8114) and URS administration (30720) stay on host loopback. Other containers on the shared network can reach those listeners directly, so limit network membership to trusted services. Keep legacy authentication and unverified uploads away from public networks.
 
@@ -48,7 +48,7 @@ EA and SCE reserve their full port lists even when a subset of listeners is sele
 | sce | 8171, 10058, 10060, 10071, 10075, 10078, 10079, 18111, 31313 | 3657, 10070, 10079 |
 | publishers | 8083–8085, 8101, 8102, 8110, 8112–8114 | 5121 |
 | matchbot | None | None |
-| urs | 30720 | 31000–31031 |
+| gamespy-natneg (optional relay) | 30720 | 31000–31031 |
 
 The `sce` service now reads `sce.json → options.medius.rsa_n`, `sce.json → options.medius.rsa_d` and
 `sce.json → options.mas.ps3_hello_file`. For PS3, put the template in the SCE mount
@@ -61,9 +61,9 @@ For additional NWMaster addresses or custom listener ports, adjust the correspon
 
 ## Optional relay and presence notifications
 
-The `urs` profile needs a separate `relay.json → options.urs.api_token` of at least 32 printable ASCII characters without spaces on the backend and relay. Set `relay.json → options.urs.advertise_ip` to an IPv4 address reachable by clients. Compose reserves 32 UDP ports by default. The `relay.json → options.urs.port_start` and `relay.json → options.urs.port_end` settings control both the published range and the node allocation pool.
+Set `relay.json → options.urs.enabled=true` on gamespy-natneg. This requires a separate `relay.json → options.urs.api_token` of at least 32 printable ASCII characters without spaces on the backend and relay. Set `relay.json → options.urs.advertise_ip` to an IPv4 address reachable by clients. Compose reserves 32 UDP ports by default. The `relay.json → options.urs.port_start` and `relay.json → options.urs.port_end` settings control both the published range and the node allocation pool.
 
-Set `relay.json → options.urs.api_url` on the backend to enable relay allocation. The backend requires HTTPS for a remote control API except on loopback. For an isolated Compose network with trusted containers only, explicitly set `relay.json → options.urs.allow_private_http=1` and `relay.json → options.urs.api_url=http://urs:30720`. Keep that HTTP exception disabled on other networks. Leave the URL unset to keep the normal direct path.
+Set `relay.json → options.urs.api_url` on the backend to enable relay allocation. The backend requires HTTPS for a remote control API except on loopback. For an isolated Compose network with trusted containers only, explicitly set `relay.json → options.urs.allow_private_http=1` and `relay.json → options.urs.api_url=http://gamespy-natneg:30720`. Keep that HTTP exception disabled on other networks. Leave the URL unset to keep the normal direct path.
 
 For optional BFMC clan notifications, set `gamespy.json → options.bfmc.notifications=1` and start the `gamespy-pcm` service. Both the backend and presence service receive the shared `bfmc.json → options.bfmc.signing_key`.
 

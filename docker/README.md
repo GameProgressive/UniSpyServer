@@ -40,7 +40,7 @@ PostgreSQL and Redis. Readiness uses POST /health/ready and checks both.
 | publishers | All ten services from the previous two rows |
 | ea, sce, dwc | One launcher per family |
 | ssl-edge, matchbot | SSL Edge with GameSpy Web, or MatchBot with GameSpy Chat |
-| urs, dnsmasq | URS or local DNS |
+| dnsmasq | Local DNS |
 | relay | QUIC server frontend, GameSpy QR and NATNEG |
 | relay-player | Local player adapter on a separate Linux host |
 

@@ -106,9 +106,13 @@ services:
     - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
     - ../../../common/config/gamespy.json:/unispy-server/common/config/gamespy.json:ro
     - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
+    - ../../../common/config/relay.json:/unispy-server/common/config/relay.json:ro
+    - ../../../common/config/docker/game_session_relay.json:/unispy-server/common/config/defaults.json:ro
     ports:
     - 27901:27901/udp
     - "30001-30064:30001-30064/udp"
+    - 127.0.0.1:30720:30720
+    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:${UNISPY_URS_PORT_START:-31000}-${UNISPY_URS_PORT_END:-31031}:${UNISPY_URS_PORT_START:-31000}-${UNISPY_URS_PORT_END:-31031}/udp
     command: python -u -m frontends.gamespy.protocols.natneg.applications.server_launcher
     pull_policy: never
     profiles:
@@ -133,23 +137,6 @@ services:
       default:
         aliases:
         - web
-  urs:
-    image: unispy-python
-    restart: unless-stopped
-    stop_grace_period: 40s
-    profiles:
-    - urs
-    volumes:
-    - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
-    - ../../../common/config/gamespy.json:/unispy-server/common/config/gamespy.json:ro
-    - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
-    - ../../../common/config/relay.json:/unispy-server/common/config/relay.json:ro
-    - ../../../common/config/docker/urs.json:/unispy-server/common/config/defaults.json:ro
-    ports:
-    - 127.0.0.1:30720:30720
-    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:${UNISPY_URS_PORT_START:-31000}-${UNISPY_URS_PORT_END:-31031}:${UNISPY_URS_PORT_START:-31000}-${UNISPY_URS_PORT_END:-31031}/udp
-    command: python -u -m frontends.gamespy.protocols.urs.applications.server_launcher
-    pull_policy: never
   gamespy-pt:
     image: unispy-python
     restart: unless-stopped

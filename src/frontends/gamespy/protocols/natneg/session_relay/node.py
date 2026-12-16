@@ -178,6 +178,10 @@ class Node:
     def allocate(self, request: CreateRelay):
         initial = {address(p) for p in request.participants}
         limit = request.max_participants or self.limit
+        if request.kind == "natneg":
+            if len(initial) != 2 or len(request.participants) != 2:
+                raise ValueError("Expected a pair")
+            limit = min(limit, 2)
         if (
             len(initial) > limit
             or limit > self.limit
@@ -189,6 +193,8 @@ class Node:
             if request.reuse_label:
                 for old in self.sessions.values():
                     if old.kind == request.kind and old.label == request.label:
+                        if old.limit != limit:
+                            raise ValueError("Conflicting relay capacity")
                         if old.kind == "natneg" and old.initial != initial:
                             raise ValueError("Conflicting NATNEG membership")
                         old.touch(monotonic())
@@ -213,6 +219,8 @@ class Node:
                 self._drop(s)
                 return None
             if add is not None:
+                if s.kind == "natneg":
+                    raise ValueError("Negotiated peers require a matching ping")
                 member = address(add)
                 if len(s.pending | s.confirmed | {member}) > s.limit:
                     raise ValueError("Participant limit reached")

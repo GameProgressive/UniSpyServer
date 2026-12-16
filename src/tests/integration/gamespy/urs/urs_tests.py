@@ -9,7 +9,9 @@ import httpx
 import core.contracts.base as core
 from backends.services.relay import allocate
 from core.contracts.relay import CreateRelay, address
-from frontends.gamespy.protocols.urs.applications.server_launcher import Service
+from frontends.gamespy.protocols.natneg.session_relay.applications.server_launcher import (
+    Service,
+)
 
 
 class RelayTests(unittest.TestCase):
@@ -96,7 +98,9 @@ class RelayTests(unittest.TestCase):
         self.a.sendto(b"*" * 21, dest)
         self.a.sendto(b"hello", dest)
         self.assertEqual(self.b.recvfrom(64), (b"hello", dest))
-        from frontends.gamespy.protocols.urs.applications.participant import Client
+        from frontends.gamespy.protocols.natneg.session_relay.applications.participant import (
+            Client,
+        )
 
         session_prefix = data["session_id"] + "/"
         self.assertEqual(sum(key.startswith(session_prefix) for key in Client.pool), 2)
@@ -132,7 +136,8 @@ class RelayTests(unittest.TestCase):
         self.a.sendto(b"reply", dest)
         self.assertEqual(self.c.recv(64), b"reply")
         with patch(
-            "frontends.gamespy.protocols.urs.node.monotonic", return_value=float("inf")
+            "frontends.gamespy.protocols.natneg.session_relay.node.monotonic",
+            return_value=float("inf"),
         ):
             self.assertEqual(self.http.get(uri).status_code, 404)
 
@@ -152,7 +157,7 @@ class RelayTests(unittest.TestCase):
             patch.dict(
                 runtime_options,
                 UNISPY_URS_ALLOW_PRIVATE_HTTP="1",
-                UNISPY_URS_API_URL="http://urs:30720",
+                UNISPY_URS_API_URL="http://gamespy-natneg:30720",
             ),
             patch("socket.gethostbyname", return_value="172.18.1.3"),
             patch(

@@ -1,4 +1,3 @@
-from core.settings import runtime_options
 from pathlib import Path
 
 from frontends.gamespy.library.extentions.debug_helper import DebugHelper
@@ -34,7 +33,7 @@ if __name__ == "__main__":
         Service as gcdkey,
     )
     from frontends.gamespy.protocols.natneg.applications.server_launcher import (
-        Service as nn,
+        services as negotiation_services,
     )
     from frontends.gamespy.protocols.presence_connection_manager.applications.server_launcher import (
         Service as pcm,
@@ -62,7 +61,7 @@ if __name__ == "__main__":
     launchers: list[ServiceBase] = [
         chat(),
         gs(),
-        nn(),
+        *negotiation_services(),
         pcm(),
         psp(),
         qr(),
@@ -76,13 +75,6 @@ if __name__ == "__main__":
     launchers.extend(dwc_services())
     for group in ("ea", "sce", "publishers"):
         launchers.extend(protocol_services(group))
-
-    if runtime_options.get("UNISPY_URS_ENABLED") == "1":
-        from frontends.gamespy.protocols.urs.applications.server_launcher import (
-            Service as UrsService,
-        )
-
-        launchers.append(UrsService())
 
     if edge_enabled():
         launchers.append(EdgeService())

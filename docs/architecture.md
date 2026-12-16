@@ -138,7 +138,7 @@ The backend handles each business command in a database transaction.
 It returns a typed response with optional deliveries. TCP destinations
 must be live handles in the same frontend group. UDP replies use sockets
 already bound for that protocol. Run cooperating listeners together.
-The separate [URS](publishers/urs.md) reactor forwards admitted datagrams
+The NATNEG-hosted [session relay](publishers/urs.md) reactor forwards admitted datagrams
 locally after a trusted allocation.
 
 The runtime resolves service classes from the listener registry. The

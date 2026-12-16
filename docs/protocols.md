@@ -49,7 +49,7 @@ Listener names and overrides are defined in [listeners.py](../src/core/contracts
 | [PT, Arcade](publishers/arcade.md) | Versioning, patch tracking, subscriptions, community assets, Arena and RA3. Supply historical assets separately. |
 | [AccountWeb, BFMC](publishers/accounts.md) | Local recovery queue, stats, clan administration and optional GPCM notifications. |
 | [Brigades](publishers/brigades.md), [Direct2Game](publishers/direct2game.md) | SOAP group membership, messages, history, store and entitled downloads. No external mail or payment processing. |
-| [URS](publishers/urs.md) | Optional, separate authenticated UDP relay for NATNEG and PeerChat. Single node. |
+| [URS](publishers/urs.md) | Optional NATNEG-hosted UDP relay for NATNEG and PeerChat. Single node. |
 | [NWMaster](publishers/bioware.md) | BioWare UDP discovery, account, presence and game server operations. |
 | [TonyHawk, Team17](publishers/content.md) | Content catalogues, downloads and moderated Tony Hawk uploads. |
 | [PublicAPI](publishers/public-api.md) | Game catalogue, server browser, rankings, statistics, events and private profile claims. |

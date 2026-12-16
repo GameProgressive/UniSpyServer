@@ -110,12 +110,6 @@ services:
       backends: *healthy
       gamespy-chat:
         condition: service_started
-  urs:
-    extends:
-      file: frontends/gamespy.yml
-      service: urs
-    depends_on:
-      backends: *healthy
   gamespy-pt:
     extends:
       file: frontends/gamespy.yml

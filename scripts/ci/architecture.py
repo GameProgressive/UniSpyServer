@@ -192,7 +192,12 @@ def frontend_violations():
     for backend in (SRC / "backends/protocols").glob("*/*/requests.py"):
         family, module = backend.parts[-3:-1]
         services.add(root / family / "protocols" / module / "applications")
-    for sub in ("query_report/v?", "server_browser/v?", "web_services/modules/*"):
+    for sub in (
+        "query_report/v?",
+        "server_browser/v?",
+        "web_services/modules/*",
+        "natneg/session_relay",
+    ):
         services.update(
             p / "applications"
             for p in (root / "gamespy/protocols").glob(sub)
