@@ -20,7 +20,10 @@ if __name__ == "__main__":
         raise SystemExit(0)
 
     from core.configs import CONFIG
+
     from frontends.deployments.launcher import services as protocol_services
+    from frontends.deployments.ssl_edge.server_launcher import Service as EdgeService
+    from frontends.deployments.ssl_edge.server_launcher import enabled as edge_enabled
     from frontends.dwc.server_launcher import services as dwc_services
     from frontends.gamespy.protocols.chat.applications.server_launcher import (
         Service as chat,
@@ -59,8 +62,6 @@ if __name__ == "__main__":
         ServiceBase,
         ServicesFactory,
     )
-    from frontends.ssl_edge.server_launcher import Service as EdgeService
-    from frontends.ssl_edge.server_launcher import enabled as edge_enabled
 
     launchers: list[ServiceBase] = [
         chat(),

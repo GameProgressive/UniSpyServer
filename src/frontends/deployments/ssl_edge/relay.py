@@ -8,10 +8,10 @@ import ssl
 from time import monotonic
 from typing import TYPE_CHECKING
 
-from .config import EdgeConfig
+from frontends.library.network.tls.config import EdgeConfig
 
 if TYPE_CHECKING:
-    from .legacy import LegacySocket
+    from frontends.library.network.tls.legacy import LegacySocket
 
 
 class _Direction:

@@ -11,7 +11,7 @@ services:
     - ${UNISPY_SSL_EDGE_CERT_DIR:-/etc/unispy/ssl-edge}:/run/ssl-edge:ro
     ports:
     - 443:443
-    command: python -u -m frontends.ssl_edge.server_launcher
+    command: python -u -m frontends.deployments.ssl_edge.server_launcher
     environment:
       UNISPY_SSL_EDGE_BIND_ADDR: 0.0.0.0:443
       UNISPY_SSL_EDGE_UPSTREAM_ADDR: web:80

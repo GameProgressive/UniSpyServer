@@ -12,9 +12,9 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-from frontends.ssl_edge.config import EdgeConfig
-from frontends.ssl_edge.edge import Edge
-from frontends.ssl_edge.legacy import Identity
+from frontends.deployments.ssl_edge.edge import Edge
+from frontends.library.network.tls.config import EdgeConfig
+from frontends.library.network.tls.legacy import Identity
 from frontends.tests.legacy_ssl_tests import console_client
 
 

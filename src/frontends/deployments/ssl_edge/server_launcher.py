@@ -5,9 +5,8 @@ import socket
 import socketserver
 from uuid import NAMESPACE_URL, uuid5
 
-from pydantic import TypeAdapter
-
 from core.configs import CONFIG, ServerConfig
+from frontends.deployments.ssl_edge.edge import Edge
 from frontends.library.abstractions.client import ClientBase
 from frontends.library.abstractions.connections import ServerParams
 from frontends.library.abstractions.server_launcher import ServiceBase, ServicesFactory
@@ -16,9 +15,9 @@ from frontends.library.network.tcp_handler import (
     TcpService,
     _ThreadingTcpServer,
 )
+from frontends.library.network.tls.config import EdgeConfig
 from frontends.library.transport.local import LocalHandler, LocalSwitcher
-from frontends.ssl_edge.config import EdgeConfig
-from frontends.ssl_edge.edge import Edge
+from pydantic import TypeAdapter
 
 
 def enabled() -> bool:

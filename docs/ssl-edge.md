@@ -25,7 +25,7 @@ python -m frontends.app
 
 Replace 80 with the WebServices port in your deployment. To run just this
 listener alongside an existing frontend, use
-`python -m frontends.ssl_edge.server_launcher`. This command starts the
+`python -m frontends.deployments.ssl_edge.server_launcher`. This command starts the
 listener explicitly. Provide a running backend for registration. Do not
 run two listeners on the same address and port.
 

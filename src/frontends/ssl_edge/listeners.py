@@ -5,9 +5,8 @@ import os
 from pydantic import TypeAdapter
 
 from core.contracts.listeners import Endpoint
-
-from .config import EdgeConfig
-from .edge import TlsAcceptor
+from frontends.library.network.tls.acceptor import TlsAcceptor
+from frontends.library.network.tls.config import EdgeConfig
 
 
 def tls_for(endpoint: Endpoint) -> TlsAcceptor | None:

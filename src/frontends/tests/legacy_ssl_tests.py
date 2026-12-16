@@ -16,9 +16,9 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
-from frontends.ssl_edge import legacy
-from frontends.ssl_edge.legacy_hello import SSL3, TLS10
-from frontends.ssl_edge.legacy_records import (
+from frontends.library.network.tls import legacy
+from frontends.library.network.tls.legacy_hello import SSL3, TLS10
+from frontends.library.network.tls.legacy_records import (
     ALERT,
     APPLICATION,
     HANDSHAKE,
