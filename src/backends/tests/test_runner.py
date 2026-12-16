@@ -10,7 +10,6 @@ MANUAL = {
     "gamespy/chat/lib_tests.py",
     "gamespy/chat/room_tests.py",
     "gamespy/game_status/handler_tests.py",
-    "gamespy/natneg/nat_detection_tests.py",
     "gamespy/presence_search_player/data_fetch_tests.py",
     "gamespy/query_report/data_fetch_tests.py",
     "gamespy/query_report/handler_tests.py",

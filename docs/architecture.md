@@ -19,13 +19,24 @@ the frontend and Core packages on the project import path. Use
 `PYTHONPATH=src python -m frontends.tests.test_runner` to run them locally.
 Pass `--list` to inspect discovered modules.
 
-Keep backend-only tests under `src/backends/tests/<platform>/<service>/`.
+Keep business rules, persistence and backend API tests under
+`src/backends/tests/<platform>/<service>/`. Use shared Core types for
+request data, enums and exceptions. Run `PYTHONPATH=src python -m backends.tests.test_runner`
+locally or add `--list` to inspect discovery. Tests requiring disposable
+PostgreSQL are opt-in outside CI.
+
 Place tests exercising both sides under `src/tests/integration/<platform>/<service>/`.
-Integration tests can reuse frontend packet fixtures. Transaction helpers live
-in `tests.integration.support`. Run `PYTHONPATH=src python -m tests.test_runner`
-to list both groups. CI runs these suites with disposable database services
-in a second process and combines coverage. Both runners discover
-`*_tests.py` recursively and list legacy manual exceptions explicitly.
+This includes parsing client packets before calling a backend handler.
+Integration tests can reuse frontend packet fixtures and backend helpers.
+Transaction helpers live in `tests.integration.support`.
+Use `PYTHONPATH=src python -m tests.test_runner --integration-only` to list
+integration suites. Omitting the flag lists backend and integration suites.
+
+CI runs the frontend, backend and integration suites in separate processes
+and combines coverage. Only integration tests have both application packages
+on the project import path. Each runner discovers `*_tests.py` recursively
+and lists manual exceptions explicitly. Run legacy replays that write data
+only against disposable databases with the required fixtures.
 
 ## Business requests and events
 
