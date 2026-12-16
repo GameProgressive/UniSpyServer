@@ -2,31 +2,15 @@
 
 from uuid import UUID
 
-from core.configs import CONFIG
-from core.contracts.gateway import MAX_BYTES, Request, Response
-from core.contracts.listeners import ENDPOINTS, rpc_token
+from core.contracts.gateway import Request, Response
+from core.contracts.listeners import ENDPOINTS
 from core.contracts.routes import route_for
 from core.exceptions.general import UniSpyException
-from frontends.library.network.backend_client import backend
 from frontends.library.network.envelope import bind_sender
+from frontends.library.transport.rest import send as _send
 
 from . import web
 from .commands import SERVICES, dispatch
-
-
-def _send(path: str, envelope: dict) -> dict:
-    with backend.post(
-        f"{CONFIG.backend.http_url}{path}",
-        json=envelope,
-        headers={
-            "Content-Type": "application/json",
-            "Authorization": "Bearer " + rpc_token(),
-        },
-        timeout=(2, 30),
-    ) as reply:
-        if reply.status_code != 200 or len(reply.content) > 2 * MAX_BYTES:
-            raise ValueError("Failed RPC")
-        return reply.json()["result"]
 
 
 def adapted(name: str, request: Request, send) -> Response:
