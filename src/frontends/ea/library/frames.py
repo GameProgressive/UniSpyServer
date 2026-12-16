@@ -20,7 +20,7 @@ def ea_command(packet: Request) -> Command:
 
 def dispatch(name, packet, send):
     from core.contracts.ea.commands import Reply
-    from frontends.gateway.commands import SERVICES, invoke
+    from frontends.runtime.commands import SERVICES, invoke
 
     try:
         command = ea_command(packet)

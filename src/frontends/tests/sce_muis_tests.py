@@ -113,7 +113,7 @@ class UniverseTests(unittest.TestCase):
         mid = bytes(range(21))
         data = pack("<H21s3xI8x", 0xC801, mid, 512 + 8 + 4 + 2)
         from core.contracts.sce.commands import Command
-        from frontends.gateway.application import decode
+        from frontends.sce.library.medius.application import decode
 
         data = decode(
             Command(operation="", tag=11, payload=data), "GetUniverseInformation"

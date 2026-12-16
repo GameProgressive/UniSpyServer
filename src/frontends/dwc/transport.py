@@ -34,7 +34,7 @@ def dispatch(service: ServiceName, request: Request, post) -> Response:
 
         return post(path, prepare_mail(request))
     if service in (ServiceName.DLS1, ServiceName.GAMESYNC, ServiceName.MKW):
-        from frontends.gateway.web import prepare
+        from frontends.dwc.web import prepare
 
         clean, data = prepare(service.value, request)
         return post(

@@ -7,8 +7,8 @@ from tempfile import NamedTemporaryFile
 from unittest.mock import patch
 
 from core.contracts.gateway import Request
-from frontends.gateway.medius import Channel, key_pair
-from frontends.gateway.medius_wire import (
+from frontends.sce.library.medius.session import Channel, key_pair
+from frontends.sce.library.medius.wire import (
     connect,
     frame,
     parse,

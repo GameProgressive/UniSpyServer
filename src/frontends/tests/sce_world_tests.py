@@ -14,8 +14,8 @@ from backends.protocols.sce.medius import token_hash
 from backends.routers.sce.dme import COMMANDS as DME_COMMANDS
 from backends.routers.sce.mls import COMMANDS as MLS_COMMANDS
 from core.contracts.gateway import Request
-from frontends.gateway.medius import key_pair
-from frontends.gateway.medius_wire import (
+from frontends.sce.library.medius.session import key_pair
+from frontends.sce.library.medius.wire import (
     fixed,
     frame,
     parse,

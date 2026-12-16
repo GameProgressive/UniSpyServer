@@ -12,8 +12,8 @@ from backends.routers.home import app
 from backends.routers.sce import dme, mas, mls, muis, np
 from core.contracts.ea.frames import encode
 from core.contracts.gateway import Request
-from frontends.gateway.commands import SERVICES, dispatch
-from frontends.gateway.medius_wire import frame
+from frontends.runtime.commands import SERVICES, dispatch
+from frontends.sce.library.medius.wire import frame
 
 TOKEN = "command-route-test-" * 3
 AUTH = {"Authorization": "Bearer " + TOKEN}

@@ -13,9 +13,9 @@ from backends.routers.home import app
 from core.contracts.gateway import Delivery, Request, Response
 from core.contracts.listeners import ENDPOINTS
 from core.contracts.routes import ROUTES
-from frontends.gateway import launcher, rpc
-from frontends.gateway.stream import Channel, Peers, packet_size
 from frontends.library.network.envelope import bind_sender
+from frontends.runtime import launcher, rpc
+from frontends.runtime.stream import Channel, Peers, packet_size
 
 TOKEN = "t" * 48
 HOST = "127.0.0.1"
@@ -90,7 +90,7 @@ class GatewayTests(unittest.TestCase):
                 client.post(path, headers=auth, content=msg).status_code, 404
             )
         for name in ENDPOINTS:
-            from frontends.gateway.commands import SERVICES
+            from frontends.runtime.commands import SERVICES
 
             module = ENDPOINTS[name].module
             if module in SERVICES:
@@ -237,7 +237,7 @@ class OperationRoutes(unittest.TestCase):
             if listener == "NAS":
                 self.assertEqual(route_for(listener, packet), path)
             else:
-                from frontends.gateway.commands import SERVICES, ea_command
+                from frontends.runtime.commands import SERVICES, ea_command
 
                 prefix, api = SERVICES[ENDPOINTS[listener].module]
                 assert isinstance(packet, Request)

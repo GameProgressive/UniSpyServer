@@ -1,5 +1,5 @@
-from frontends.gateway.launcher import Service as ListenerService
-from frontends.gateway.launcher import launch
+from frontends.runtime.launcher import Service as ListenerService
+from frontends.runtime.launcher import launch
 
 from ..aggregates.enums import Listener
 from .client import Client

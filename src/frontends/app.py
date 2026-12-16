@@ -54,11 +54,11 @@ if __name__ == "__main__":
     from frontends.gamespy.protocols.web_services.applications.server_launcher import (
         Service as web,
     )
-    from frontends.gateway.launcher import services as gateway_services
     from frontends.library.abstractions.server_launcher import (
         ServiceBase,
         ServicesFactory,
     )
+    from frontends.runtime.launcher import services as protocol_services
     from frontends.ssl_edge.server_launcher import Service as EdgeService
     from frontends.ssl_edge.server_launcher import enabled as edge_enabled
 
@@ -79,7 +79,7 @@ if __name__ == "__main__":
 
     launchers.extend(dwc_services())
     for group in ("ea", "sce", "publishers"):
-        launchers.extend(gateway_services(group))
+        launchers.extend(protocol_services(group))
 
     if os.getenv("UNISPY_URS_ENABLED") == "1":
         from frontends.gamespy.protocols.urs.applications.server_launcher import (
