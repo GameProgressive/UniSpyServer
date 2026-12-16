@@ -12,7 +12,7 @@ class Switcher(LocalSwitcher):
         super().__init__(client, request.command)
         self.request = request
 
-    def handle(self):
+    def _process_raw_request(self):
         h = self.request
         if h.command == "GET" and h.path in (Route.NODE, Route.CLUSTER):
             return self.run(handlers.InfoHandler, h.path == Route.CLUSTER)

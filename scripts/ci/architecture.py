@@ -147,6 +147,8 @@ def protocol_violations():
 
 def frontend_violations():
     root = SRC / "frontends"
+    for path in (root / "runtime").rglob("*.py"):
+        yield f"{path} keep transport in library and service wiring in deployments"
     for legacy in ("gateway", "publishers"):
         if any((root / legacy).rglob("*.py")):
             yield f"{legacy} must not own protocol implementations"
@@ -184,6 +186,14 @@ def frontend_violations():
                 tree = ast.parse(path.read_bytes())
                 if not any(not isinstance(n, ast.Expr) for n in tree.body):
                     yield f"{path} empty frontend layer"
+                if name == Path("applications/client.py"):
+                    for cls in tree.body:
+                        if (
+                            isinstance(cls, ast.ClassDef)
+                            and cls.name == "Client"
+                            and not cls.bases
+                        ):
+                            yield f"{path} use a concrete client derived from ClientBase"
                 if any(
                     isinstance(n, ast.ClassDef) and n.name == "FrameHandler"
                     for n in ast.walk(tree)

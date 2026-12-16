@@ -92,6 +92,8 @@ class StructureTests(TestCase):
             self.assertTrue(issubclass(client, ClientBase))
             self.assertEqual(client.__module__, package + ".client")
             self.assertTrue(issubclass(client.switcher_type, SwitcherBase))
+            self.assertIs(client.dispatch_frame, ClientBase.dispatch_frame)
+            self.assertIs(client.switcher_type.handle, SwitcherBase.handle)
             self.assertEqual(client.switcher_type.__module__, package + ".switcher")
             self.assertIs(modules.setdefault(package, client), client)
             handlers = vars(import_module(package + ".handlers"))
@@ -105,6 +107,7 @@ class StructureTests(TestCase):
             self.assertTrue(concrete, package)
             for handler in concrete:
                 self.assertTrue(issubclass(handler, CmdHandlerBase), handler)
+                self.assertIs(handler.handle, CmdHandlerBase.handle)
         self.assertEqual(len(modules), len(set(modules.values())))
 
     def test_typed_command_handlers(self):
@@ -113,11 +116,13 @@ class StructureTests(TestCase):
         from core.contracts.listeners import ENDPOINTS
         from frontends.tests.command_contracts import SERVICES
 
-        for module, (_, api) in SERVICES.items():
+        for module, (prefix, api) in SERVICES.items():
             family = next(x.family for x in ENDPOINTS.values() if x.module == module)
             switcher = import_module(
                 f"frontends.{family}.protocols.{module}.applications.switcher"
             ).Switcher
+            self.assertEqual(switcher.prefix, prefix)
+            self.assertIs(switcher.api, api)
             self.assertEqual(set(switcher.handlers), set(api.REQUESTS))
             for op, model in api.REQUESTS.items():
                 with self.subTest(module=module, operation=op):

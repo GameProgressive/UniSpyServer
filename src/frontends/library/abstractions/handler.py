@@ -62,17 +62,20 @@ class CmdHandlerBase:
 
     def handle(self) -> None:
         try:
-            self._log_current_class()
-            self._request_check()
-            if self._collect_only():
-                return
-            self._data_operate()
-            self._response_construct()
-            if self._response is None:
-                return
-            self._response_send()
+            self._run_command()
         except Exception as ex:
             self._handle_exception(ex)
+
+    def _run_command(self) -> None:
+        self._log_current_class()
+        self._request_check()
+        if self._collect_only():
+            return
+        self._data_operate()
+        self._response_construct()
+        if self._response is None:
+            return
+        self._response_send()
 
     def _collect_only(self) -> bool:
         from core.configs import CONFIG

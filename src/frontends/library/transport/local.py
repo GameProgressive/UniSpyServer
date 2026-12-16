@@ -11,7 +11,10 @@ class LocalHandler(CmdHandlerBase):
         self._client = client
         self.args = args
 
-    def handle(self) -> None:
+    def _handle_exception(self, ex: Exception):
+        raise ex
+
+    def _run_command(self) -> None:
         self.result = self.execute(*self.args)
 
     def execute(self, *args: Any, **kwargs: Any) -> object:
@@ -19,6 +22,9 @@ class LocalHandler(CmdHandlerBase):
 
 
 class LocalSwitcher(SwitcherBase):
+    def _handle_exception(self, error: Exception):
+        raise error
+
     def run(self, handler_type, *args):
         handler = handler_type(self._client, *args)
         self._handlers.append(handler)

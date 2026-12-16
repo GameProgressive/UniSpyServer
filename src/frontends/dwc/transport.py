@@ -15,14 +15,22 @@ from core.contracts.dwc.services import (
     check_packet,
     target,
 )
-from core.contracts.routes import ROUTES
+from core.contracts.routes import ROUTES, route_for
 from core.exceptions.general import UniSpyException
 from frontends.library.network.backend_client import backend
 from frontends.library.network.envelope import bind_sender
 from frontends.library.network.http_handler import HttpClient, HttpHandler
 from frontends.library.network.http_wire import RateLimit, request_headers, send_reply
 from frontends.library.network.tcp_handler import TcpConnection, _ThreadingTcpServer
-from frontends.library.transport.dispatch import PacketClient
+from frontends.library.transport.dispatch import PacketClient, RoutedSwitcher
+
+
+class ConsoleSwitcher(RoutedSwitcher):
+    def _process_raw_request(self):
+        name = self.listener(self.name).value
+        path = route_for(name, self.packet)
+        handler = self._create_cmd_handlers(self.handler_type, self.packet)
+        return self.codec(name, self.packet, path, handler.dispatch)
 
 
 class ConsoleClient(PacketClient):

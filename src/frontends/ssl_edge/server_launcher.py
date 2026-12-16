@@ -47,7 +47,7 @@ class HandshakeHandler(LocalHandler):
 
 
 class Switcher(LocalSwitcher):
-    def handle(self):
+    def _process_raw_request(self):
         assert isinstance(self._client, Client)
         self.run(HandshakeHandler, self._client.edge)
 

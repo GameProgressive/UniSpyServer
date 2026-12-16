@@ -144,7 +144,7 @@ class RelaySwitcher(LocalSwitcher):
         self.kind = kind
         self.role = role
 
-    def handle(self):
+    def _process_raw_request(self):
         assert isinstance(self._client, RelayClient)
         server = self._client.server
         if self.kind == HELLO:

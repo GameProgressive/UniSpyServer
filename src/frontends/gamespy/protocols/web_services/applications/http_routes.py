@@ -21,7 +21,7 @@ class HttpSwitcher(LocalSwitcher):
         super().__init__(client, request.command)
         self.request = request
 
-    def handle(self) -> bool:
+    def _process_raw_request(self) -> bool:
         return bool(
             self.run(StatisticsHandler, self.request)
             or self.run(FileHandler, self.request)

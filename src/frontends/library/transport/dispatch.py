@@ -1,8 +1,12 @@
 """A single command context per packet, tied to the live protocol client."""
 
 from typing import Any, ClassVar
+
+from core.contracts.routes import route_for
 from frontends.library.abstractions.client import ClientBase
 from frontends.library.abstractions.switcher import SwitcherBase
+
+from .commands import OperationHandler, PacketHandler
 
 
 class PacketClient(ClientBase):
@@ -25,14 +29,37 @@ class PacketSwitcher(SwitcherBase):
         self.post = post
         self.channels = channels
 
-    def command(self, cls):
-        handler = cls(self._client, self.post)
+    def _create_cmd_handlers(self, name: object, raw_request: object) -> PacketHandler:
+        if not isinstance(name, type) or not issubclass(name, PacketHandler):
+            raise TypeError("Expected a concrete packet handler")
+        handler = name(self._client, self.post)
         self._handlers.append(handler)
         return handler
 
     def _handle_exception(self, error: Exception):
         # The owning transport maps failures to HTTP errors or stream closure.
         raise error
+
+
+class RoutedSwitcher(PacketSwitcher):
+    """The protocol codec calls back with each validated request in wire order."""
+
+    handler_type: ClassVar[type[PacketHandler]]
+    codec: ClassVar[Any]
+    listener: ClassVar[Any]
+
+    def _process_raw_request(self):
+        name = self.listener(self.name).value
+
+        def call(clean, command=None):
+            fields = clean.model_dump(mode="json")
+            fields["listener"] = name
+            if command is not None:
+                fields["command"] = command.model_dump(mode="json")
+            handler = self._create_cmd_handlers(self.handler_type, clean)
+            return handler.dispatch(route_for(name, clean), fields)
+
+        return self.codec(name, self.packet, call)
 
 
 class OperationSwitcher(PacketSwitcher):
@@ -61,6 +88,9 @@ class OperationSwitcher(PacketSwitcher):
             # A protocol close can carry deliveries. Never send it again on EOF.
             assert isinstance(self._client, PacketClient)
             self._client.disconnect_sent = True
-        return self.command(handler).dispatch_operation(
+
+        instance = self._create_cmd_handlers(handler, decoded)
+        assert isinstance(instance, OperationHandler)
+        return instance.dispatch_operation(
             operation, name, packet, decoded, self.prefix
         )

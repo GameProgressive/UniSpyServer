@@ -60,7 +60,7 @@ class GameSwitcher(LocalSwitcher):
         super().__init__(client, data)
         self.kind = kind
 
-    def handle(self):
+    def _process_raw_request(self):
         assert isinstance(self._client, GameClient)
         handler = NegotiationHandler if self.kind == NAT else GameHandler
         self.run(handler, self._client.game, self._raw_request)
@@ -175,7 +175,7 @@ class QueryHandler(LocalHandler):
 
 
 class QuerySwitcher(LocalSwitcher):
-    def handle(self):
+    def _process_raw_request(self):
         assert isinstance(self._client, QueryClient)
         self.run(QueryHandler, self._client.listener, self._raw_request)
 

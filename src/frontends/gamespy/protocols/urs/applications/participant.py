@@ -15,7 +15,7 @@ class ForwardHandler(LocalHandler):
 
 
 class Switcher(LocalSwitcher):
-    def handle(self):
+    def _process_raw_request(self):
         client = self._client
         assert isinstance(client, Client)
         self.run(ForwardHandler, client.session, client.address, self._raw_request)
