@@ -6,7 +6,7 @@ from uuid import uuid4
 
 import httpx
 
-import core.contracts.gamespy.relay.requests as fnt
+import core.contracts.relay_requests as fnt
 
 
 class Policy:

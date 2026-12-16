@@ -1,10 +1,10 @@
-"""Verified observations supplied by the authenticated relay listener."""
+"""Verified observations supplied by the trusted relay listener."""
 
 from ipaddress import IPv4Address
 
 from pydantic import BaseModel, ConfigDict, Field
 
-import core.contracts.base as core
+from . import base as core
 
 
 class Endpoint(BaseModel):

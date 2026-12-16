@@ -17,6 +17,7 @@ from backends.protocols.sce.medius import (
     load_by_id,
     token_hash,
 )
+from backends.services.relay.routing import recipients
 from core.contracts.gateway import Request
 from core.contracts.sce import dme_commands as api
 from core.contracts.sce.commands import Application, Record, RelaySource, record
@@ -110,9 +111,9 @@ def _deliver(
         peer_ip=client["peer_ip"] if kind in (8, 9) else "",
     )
     deliveries = []
-    for peer in peers:
-        if not (1 << peer["player_id"]) & mask:
-            continue
+    for peer in recipients(
+        peers, client["player_id"], lambda row: row["player_id"], mask
+    ):
         if udp_port is not None:
             if peer["udp_ip"]:
                 deliveries.append(

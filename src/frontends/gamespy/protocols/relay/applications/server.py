@@ -5,7 +5,7 @@ import socket
 
 from aioquic.quic.events import ConnectionTerminated
 
-import core.contracts.gamespy.relay.requests as fnt
+import core.contracts.relay_requests as fnt
 import core.contracts.gamespy.relay.wire as wire
 from frontends.library.network.relay.session import (
     TunnelConnection,

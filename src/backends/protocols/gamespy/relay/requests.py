@@ -1,5 +1,5 @@
 import backends.library.abstractions.contracts as lib
-import core.contracts.gamespy.relay.requests as fnt
+import core.contracts.relay_requests as fnt
 
 
 class RequestBase(lib.RequestBase):

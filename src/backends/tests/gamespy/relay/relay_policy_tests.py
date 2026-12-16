@@ -3,7 +3,7 @@ from ipaddress import IPv4Address
 from unittest import TestCase
 from unittest.mock import patch
 
-import core.contracts.gamespy.relay.requests as fnt
+import core.contracts.relay_requests as fnt
 from backends.protocols.gamespy.relay.data import authorize
 
 
