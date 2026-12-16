@@ -115,7 +115,7 @@ class Node:
         self.stop = threading.Event()
         self.thread = threading.Thread(target=self.run, name="URS")
         self.control = threading.Lock()
-        self.leases = LeaseClient(config)
+        self.leases = LeaseClient()
         self.renewals = threading.Thread(target=self._renew, name="relay-leases")
 
     def _extend(self, session: Session, start: float, duration: int):
