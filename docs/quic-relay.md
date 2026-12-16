@@ -1,4 +1,15 @@
-# Plan B — optional QUIC relay for NATNEG
+# GameSpy QUIC relay for NATNEG
+
+The shared QUIC transport in `frontends.library.network.quic` negotiates
+the caller's ALPN and bounds queued datagrams and fragment reassembly.
+`frontends.library.network.relay` owns endpoint lifetimes, connected UDP
+forwarding and delivery between ready sessions. Neither layer parses NATNEG.
+
+`core.contracts.gamespy.relay` defines the v1 wire layout and settings.
+`frontends.gamespy.protocols.relay` owns parsing, player pairing, QR2,
+peer path negotiation and the server and player launchers. Existing JSON
+settings, ports and the v1 wire format remain unchanged. Update custom
+Python launch commands to the module paths below.
 
 This implements local QUIC adapters for #56. The normal frontend and API still
 run on the server. Run one extra local adapter per player. No change is needed

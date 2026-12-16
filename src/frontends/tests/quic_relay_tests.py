@@ -123,3 +123,84 @@ class RelayTests(unittest.TestCase):
             adapter.transport.sendto.assert_called_once_with(
                 prefix + bytes.fromhex("7f00000230390100"), game.sources[1]
             )
+
+
+class TransportTests(unittest.TestCase):
+    def test_v1_wire_layout(self):
+        from frontends.gamespy.protocols.relay.contracts.requests import parse
+        from frontends.gamespy.protocols.relay.contracts.responses import encode
+
+        packet = bytes.fromhex("030102030401") + b"data"
+        command = (GAME, (0x01020304, 1), b"data")
+        self.assertEqual(encode(*command), packet)
+        self.assertEqual(parse(packet), command)
+        for bad in (packet[:5], packet[:5] + bytes([2]), packet[:6] + bytes(1101)):
+            self.assertIsNone(parse(bad))
+
+    def test_generic_tunnel_negotiation_and_congestion(self):
+        from aioquic.quic.events import DatagramFrameReceived, HandshakeCompleted
+
+        from frontends.library.network.quic.tunnel import DatagramTunnel
+
+        tunnel = Mock(alpn="sample/1", established=False)
+
+        def negotiate(name):
+            DatagramTunnel.quic_event_received(
+                tunnel,
+                Mock(spec=HandshakeCompleted, alpn_protocol=name),
+            )
+            DatagramTunnel.quic_event_received(
+                tunnel, DatagramFrameReceived(data=b"raw")
+            )
+
+        negotiate("other/1")
+        tunnel.receive_frame.assert_not_called()
+        negotiate("sample/1")
+        tunnel.receive_frame.assert_called_once_with(b"raw")
+        tunnel._quic.get_datagram_frame_capacity.return_value = 3
+        tunnel._quic._datagrams_pending = [None] * 256
+        DatagramTunnel.send_frame(tunnel, b"raw")
+        tunnel._quic._datagrams_pending = []
+        DatagramTunnel.send_frame(tunnel, b"long")
+        tunnel._quic.send_datagram_frame.assert_not_called()
+        DatagramTunnel.send_frame(tunnel, b"raw")
+        tunnel._quic.send_datagram_frame.assert_called_once_with(b"raw")
+        tunnel.transmit.assert_called_once()
+
+    def test_udp_queue_limit_and_order(self):
+        from frontends.library.network.relay.forwarder import UdpForwarder
+
+        forwarder = UdpForwarder()
+        packets = [bytes([i]) for i in range(10)]
+        for packet in packets:
+            forwarder.control(packet)
+        transport = Mock()
+        forwarder.connection_made(transport)
+        forwarder.control(b"next")
+        self.assertEqual(
+            [call.args[0] for call in transport.sendto.call_args_list],
+            packets[:8] + [b"next"],
+        )
+        self.assertFalse(forwarder.pending)
+
+    def test_forward_only_to_attached_pair(self):
+        from frontends.gamespy.protocols.relay.applications.client import RelayClient
+        from frontends.library.network.relay.session import open_client
+
+        server = Mock()
+        client = open_client(RelayClient, "Relay", ("127.0.0.1", 4321), Mock())
+        client.server = server
+        source = Mock(peer=server, ready=True)
+        target = Mock(role=(12, 1), ready=False)
+        server.legs = {(12, 0): source, (12, 1): target}
+        with patch(
+            "frontends.gamespy.protocols.relay.abstractions.handler.asyncio.get_running_loop"
+        ) as loop:
+            loop.return_value.time.return_value = 42
+            client.receive(GAME, (12, 0), b"early")
+            target.ready = True
+            client.receive(FRAGMENT, (12, 0), b"part")
+            source.peer = None
+            client.receive(GAME, (12, 0), b"stale")
+        target.peer.send.assert_called_once_with(FRAGMENT, (12, 1), b"part")
+        self.assertEqual(target.last, 42)
