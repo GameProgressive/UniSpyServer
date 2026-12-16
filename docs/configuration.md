@@ -291,6 +291,9 @@ The identifiers below are retained internally for protocol parsers. Set their JS
 | `UNISPY_WAPP_BIND` | `dwc.json → options.wapp.bind` |
 | `UNISPY_WAPP_INTERNAL_TOKEN` | `dwc.json → options.wapp.internal_token` |
 | `UNISPY_WAPP_MAX_REQUESTS_PER_SEC_PER_IP` | `dwc.json → options.wapp.max_requests_per_sec_per_ip` |
+| `UNISPY_WEBSERVICES_ALLOW_LEGACY` | `gamespy.json → options.webservices.allow_legacy` |
+| `UNISPY_WEBSERVICES_TLS_CERT_FILE` | `gamespy.json → options.webservices.tls_cert_file` |
+| `UNISPY_WEBSERVICES_TLS_KEY_FILE` | `gamespy.json → options.webservices.tls_key_file` |
 | `UNISPY_WEBSERVICES_TLS` | `gamespy.json → options.webservices.tls` |
 | `UNISPY_WIICONNECT24_BIND` | `dwc.json → options.wiiconnect24.bind` |
 | `UNISPY_WIICONNECT24_HASH_KEY` | `dwc.json → options.wiiconnect24.hash_key` |

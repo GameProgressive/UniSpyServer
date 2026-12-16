@@ -37,8 +37,8 @@ EA and SCE accept comma-separated listener names or `all`. Selecting a bundled l
 | ea | `ea.json → options.ea.services` | Theater, CNCOnline, CNCLadder, CNCMangler, Crysis2 |
 | sce | `sce.json → options.sce.services` | MUIS, MAS, MLS, DME, SVO, DNAS |
 | publishers | Compose service names | PT, Arcade, BFMC, AccountWeb, Brigades, Direct2Game, NWMaster, TonyHawk, Team17, PublicAPI |
-| matchbot | `UNISPY_CNC_MATCHBOT_*` | One outbound client using the chat service |
-| urs | `UNISPY_URS_*` | One UDP relay node with a separate control API |
+| matchbot | `ea.json → options.cnc_matchbot` | One outbound client using the chat service |
+| urs | `relay.json → options.urs` | One UDP relay node with a separate control API |
 
 EA and SCE reserve their full port lists even when a subset of listeners is selected. Individual publisher containers publish only their own ports. These modules bind host ports to 127.0.0.1 by default. Set `UNISPY_PROTOCOLS_HOST_IP` to an assigned IPv4 address for a controlled deployment. MUIS administration (8171), DNAS (18111), PublicAPI (8114) and URS administration (30720) stay on host loopback. Other containers on the shared network can reach those listeners directly, so limit network membership to trusted services. Keep legacy authentication and unverified uploads away from public networks.
 

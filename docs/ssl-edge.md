@@ -13,13 +13,13 @@ The handshake, certificate selection and record processing live in
 | Listener | TLS policy |
 | --- | --- |
 | FESL and FESLServer | Set `ea.json → options.fesl.tls=1` to enable TLS. |
-| BlazeRedirector | Requires TLS with the `UNISPY_BLAZE_REDIRECTOR_` prefix. |
+| BlazeRedirector | Requires TLS under `ea.json → options.blaze_redirector`. |
 | NP | Requires `sce.json → options.np.tls_cert` and `sce.json → options.np.tls_key`. NPUDP is unchanged. |
 | GameSpy WebServices | Set `gamespy.json → options.webservices.tls=1` for direct HTTPS. |
 
 For FESL, BlazeRedirector and WebServices, append `TLS_CERT_FILE` and
 `TLS_KEY_FILE` to the service prefix, for example
-`UNISPY_WEBSERVICES_TLS_CERT_FILE` and `UNISPY_WEBSERVICES_TLS_KEY_FILE`.
+`gamespy.json → options.webservices.tls_cert_file` and `gamespy.json → options.webservices.tls_key_file`.
 Legacy handshakes require explicit opt-in via the same prefix and
 `ALLOW_LEGACY=1`. NP uses modern TLS only.
 
@@ -54,7 +54,7 @@ run two listeners on the same address and port.
 
 ## Routing and limits
 
-All variables in the tables use the prefix `UNISPY_SSL_EDGE_`. The upstream
+Use lowercase fields under `ssl_edge.json → options.ssl_edge` for the tables below. The upstream
 accepts a DNS hostname or literal IP and a port. Enclose IPv6 literals in
 brackets. The configured destination is resolved at startup. Client SNI
 and HTTP headers never supply the destination.
@@ -84,10 +84,10 @@ Supply PEM certificate chains in leaf-first order, with a matching private key
 readable only by the service. Mount files read-only and restart after rotation.
 Use a modern certificate trusted by your intended clients. Modern TLS uses
 the Python standard library with a TLS 1.2 minimum. Each certificate prefix
-in the table denotes a pair of environment variables ending in
-`CERT_FILE` and `KEY_FILE`.
+in the table denotes a pair of JSON fields ending in
+`cert_file` and `key_file`.
 
-| Prefix after UNISPY_SSL_EDGE_ | Use |
+| Field prefix (lowercase) | Use |
 | --- | --- |
 | MODERN_ | Modern default, including clients without SNI |
 | Empty | Legacy default, also the modern fallback when usable |

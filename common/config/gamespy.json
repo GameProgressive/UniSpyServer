@@ -101,7 +101,10 @@
       "file_require_session": null
     },
     "webservices": {
-      "tls": null
+      "tls": null,
+      "tls_cert_file": null,
+      "tls_key_file": null,
+      "allow_legacy": null
     }
   }
 }

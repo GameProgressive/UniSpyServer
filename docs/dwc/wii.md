@@ -2,7 +2,7 @@
 
 Run the common DWC migration and configure the private frontend-to-backend
 RPC token as described in the DWC setup. Select the two HTTP listeners with
-the following environment variables on the frontend.
+the following fields in `common/config/dwc.json` on the frontend.
 
 ~~~sh
 # dwc.json → options.dwc.services = WiiConnect24,MKWRace

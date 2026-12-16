@@ -151,7 +151,7 @@ DWC has its own listener registry and shared Pokémon codecs.
 The publishers Compose profile runs `python -m frontends.deployments.publishers`.
 This group starts GameSpy, BioWare, Activision, Team17 and Public API
 listeners without owning their protocol code. The combined launcher and
-the existing service selection environment variables remain available.
+service selection is configured in the JSON files under `common/config/`.
 For a standalone module use, for example,
 `python -m frontends.ea.protocols.fesl.applications.server_launcher`.
 This starts all listeners belonging to that module.

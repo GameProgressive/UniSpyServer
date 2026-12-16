@@ -26,7 +26,7 @@ The primary port defaults to 5121. Additional binds accept comma-separated addre
 | BMBA, BMBC, BMBE | Adds, removes or lists buddies. Presence follows the registered port and offline buddies use zero address and port. Each entire list must fit one 65,507-byte datagram |
 | BMFG, BMBI | Stores and reads an expiring availability value |
 
-Use the prefix `UNISPY_NWMASTER_`. Set `CREATION_KEY_FILE` on the publisher frontend and the remaining settings in this table on the backend.
+Use lowercase fields under `bioware.json → options.nwmaster` or `backend.json → options.nwmaster` as listed in the configuration index. Set `CREATION_KEY_FILE` on the publisher frontend and the remaining settings in this table on the backend.
 
 | Suffix | Default or behavior |
 | --- | --- |

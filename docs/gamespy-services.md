@@ -48,7 +48,7 @@ The WebServices listener accepts POST to `/SakeFileServer/Upload.aspx` and
 Supply gameid and pid, plus fileid for a download. Files use generated IDs.
 Files in the same game are shared, independently of record permissions.
 
-| Environment variable | Where to set | Default |
+| JSON field | Where to set | Default |
 | --- | --- | --- |
 | gamespy.json → options.sake.file_max_upload_bytes | Frontend and backend | 33554432 |
 | gamespy.json → options.sake.file_owner_quota_bytes | Backend, per game and owner | 268435456 |

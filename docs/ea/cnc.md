@@ -23,7 +23,7 @@ Set `ea.json → options.cnc_online.ladder_game` on the backend to `ccgenerals` 
 
 ## MatchBot
 
-Run `python -m frontends.ea.matchbot` as a separate process for each quickmatch room. Set the following environment variables with the prefix `UNISPY_CNC_MATCHBOT_`.
+Run `python -m frontends.ea.matchbot` as a separate process for each quickmatch room. Set these fields in lowercase under `ea.json → options.cnc_matchbot`.
 
 | Suffix | Value |
 | --- | --- |

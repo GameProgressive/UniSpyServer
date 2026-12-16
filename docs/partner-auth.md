@@ -67,7 +67,7 @@ enabled and optionally not_before and not_after for rotation. Use lowercase
 key IDs with up to 32 ASCII letters, digits, underscores or hyphens. Keys
 accept unpadded base64url or hex. Keep private keys in the runtime secret store.
 
-| Process | Environment variables | Trusted public key rows |
+| Process | JSON fields | Trusted public key rows |
 | --- | --- | --- |
 | GameSpy caller | backend.json → options.partner_auth.resolver_request_key_id and backend.json → options.partner_auth.resolver_request_private_key | purpose = response |
 | Provider | backend.json → options.partner_auth.resolver_issuer, backend.json → options.partner_auth.resolver_response_key_id and backend.json → options.partner_auth.resolver_response_private_key | purpose = request |

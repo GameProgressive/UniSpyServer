@@ -124,8 +124,7 @@ New volumes run common/init.sql including DWC. Existing volumes require the psql
 docker compose -f docker/compose/env.yml up -d
 ```
 
-After setting the shared RPC token and service-specific variables in the
-runtime environment, start the optional profile.
+After setting the RPC token in shared.json and service options in dwc.json, start the optional profile.
 
 ```sh
 docker compose -f docker/compose/compose.yml --profile dwc up -d --build

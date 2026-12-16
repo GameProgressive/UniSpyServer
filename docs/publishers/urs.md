@@ -4,7 +4,7 @@ Run `PYTHONPATH=src python -m frontends.gamespy.protocols.urs.applications.serve
 
 Set a dedicated random `relay.json → options.urs.api_token` of at least 32 printable ASCII characters without spaces on the node and backend. Every control request needs this Bearer token. The default control bind is `127.0.0.1:30720`. Set `relay.json → options.urs.api_url=http://127.0.0.1:30720` on the backend to enable allocation. For a remote API use a trusted HTTPS reverse proxy. Setting `relay.json → options.urs.allow_private_http=1` also allows an IPv4 destination in 10/8, 172.16/12 or 192.168/16 on an isolated network. The backend resolves and pins the destination for each POST. An invalid URL, bad token or unavailable configured node fails allocation.
 
-| Setting after UNISPY_URS_ | Default | Meaning |
+| Lowercase field in relay.json → options.urs | Default | Meaning |
 | --- | --- | --- |
 | API_BIND | 127.0.0.1:30720 | Private HTTP control endpoint |
 | BIND_IP, ADVERTISE_IP | 0.0.0.0, 127.0.0.1 | UDP bind and address sent to players |

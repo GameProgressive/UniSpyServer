@@ -124,7 +124,7 @@ An operator can set `download_payload`, `memory_link_payload` and the
 128-byte `sleepy_bitlist` on the corresponding `dwc.pkmn_gamesync_players`
 row. An absent list returns HTTP 503 unless a fallback is configured.
 
-| Variable after `UNISPY_PKMN_GAMESYNC_` | Default | Effect |
+| Lowercase field in `dwc.json → options.pkmn_gamesync` | Default | Effect |
 | --- | --- | --- |
 | CLEAR_DOWNLOAD_PAYLOAD_ON_WAKE | true | Clear pending downloads when the client confirms waking |
 | ALLOW_OVERWRITE_UPLOADED_SAVE | false | Permit replacement while sleeping |
