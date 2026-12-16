@@ -17,18 +17,15 @@ from core.contracts.dwc.services import (
 )
 from core.contracts.routes import ROUTES
 from core.exceptions.general import UniSpyException
-from frontends.library.abstractions.client import ClientBase
 from frontends.library.network.backend_client import backend
 from frontends.library.network.envelope import bind_sender
 from frontends.library.network.http_handler import HttpClient, HttpHandler
 from frontends.library.network.http_wire import RateLimit, request_headers, send_reply
 from frontends.library.network.tcp_handler import TcpConnection, _ThreadingTcpServer
-from frontends.library.transport.dispatch import PacketSwitcher
+from frontends.library.transport.dispatch import PacketClient
 
 
-class ConsoleClient(ClientBase):
-    switcher_type: type[PacketSwitcher]
-
+class ConsoleClient(PacketClient):
     def exchange(self, service: ServiceName, packet: Request, post):
         from frontends.dwc.registry import service_type
 
@@ -38,8 +35,8 @@ class ConsoleClient(ClientBase):
             return Response(status=status)
         # Shared ranking host can route to GTS or Plaza on this same connection.
         switcher = service_type(service).protocol_client.switcher_type
-        response = self.dispatch_frame(
-            packet.body, switcher=switcher(self, service.value, packet, post)
+        response = self.process_packet(
+            service.value, packet, post, switcher_type=switcher
         )
         if not isinstance(response, Response):
             raise TypeError("Expected a DWC response")

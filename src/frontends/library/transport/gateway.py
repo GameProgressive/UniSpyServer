@@ -3,15 +3,13 @@
 from core.contracts.gateway import Request, Response
 from core.contracts.listeners import ENDPOINTS
 from core.exceptions.general import UniSpyException
-from frontends.library.abstractions.client import ClientBase
 from frontends.library.network.envelope import bind_sender
-from frontends.library.transport.dispatch import PacketSwitcher
+from frontends.library.transport.dispatch import PacketClient
 from frontends.library.transport.rest import send
 
 
-class GatewayClient(ClientBase):
+class GatewayClient(PacketClient):
     codecs: dict[tuple[str, str], object] | None = None
-    switcher_type: type[PacketSwitcher]
 
     def exchange(self, packet: Request) -> Response:
         post = bind_sender(
@@ -27,10 +25,7 @@ class GatewayClient(ClientBase):
         if len(packet.body) > ENDPOINTS[name].limit:
             return Response(status=413)
         try:
-            reply = self.dispatch_frame(
-                packet.body,
-                switcher=self.switcher_type(self, name, packet, post, channels),
-            )
+            reply = self.process_packet(name, packet, post, channels=channels)
             if not isinstance(reply, Response):
                 raise TypeError("Expected a protocol response")
             return reply

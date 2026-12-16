@@ -5,8 +5,20 @@ from frontends.library.abstractions.client import ClientBase
 from frontends.library.abstractions.switcher import SwitcherBase
 
 
+class PacketClient(ClientBase):
+    """One request context at a time for each socket or datagram."""
+
+    switcher_type: type["PacketSwitcher"]
+    disconnect_sent = False
+
+    def process_packet(self, name, packet, post, *, channels=None, switcher_type=None):
+        factory = switcher_type or self.switcher_type
+        switcher = factory(self, name, packet, post, channels)
+        return self.dispatch_frame(packet.body, switcher=switcher)
+
+
 class PacketSwitcher(SwitcherBase):
-    def __init__(self, client: ClientBase, name, packet, post, channels=None):
+    def __init__(self, client: PacketClient, name, packet, post, channels=None):
         super().__init__(client, packet.body)
         self.name = name
         self.packet = packet
@@ -45,6 +57,10 @@ class OperationSwitcher(PacketSwitcher):
         if handler is None:
             raise self.protocol_error("Unknown command")
         decoded = self.decode_command(operation, command)
+        if packet.method == "CLOSE":
+            # A protocol close can carry deliveries. Never send it again on EOF.
+            assert isinstance(self._client, PacketClient)
+            self._client.disconnect_sent = True
         return self.command(handler).dispatch_operation(
             operation, name, packet, decoded, self.prefix
         )

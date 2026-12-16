@@ -61,7 +61,10 @@ class SocketClient(GatewayClient):
         finally:
             self.peers.track(spec.family, key, None)
             try:
-                if spec.transport not in ("ladder", "blaze"):
+                if not self.disconnect_sent and spec.transport not in (
+                    "ladder",
+                    "blaze",
+                ):
                     self._process("CLOSE")
             finally:
                 peers.codecs.pop((spec.module, key), None)

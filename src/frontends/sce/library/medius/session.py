@@ -276,9 +276,6 @@ def exchange(name: str, packet: Request, switcher, channels=None) -> Response:
 
     def close():
         channels.pop(key, None)
-        if packet.method != "CLOSE":
-            # SocketClient always sends the final disconnect, including on parse errors.
-            return Response(close=True)
         reply = call(
             packet.model_copy(update={"method": "CLOSE"}),
             Command(
