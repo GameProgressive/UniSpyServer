@@ -3,13 +3,15 @@ set -euo pipefail
 [[ "${GITHUB_ACTIONS:-}" == true ]] || { echo "Requires an isolated Actions runner"; exit 1; }
 python3 docker/configure.py
 cd docker/compose
-diff -u <(printf '%s\n' backends postgresql) <(docker compose config --services | sort)
+diff -u <(printf '%s\n' backends migrate postgresql) <(docker compose config --services | sort)
 for file in *.yml frontends/*.yml; do
     docker compose -f "$file" --profile '*' config --quiet
 done
 docker compose --profile '*' config --format json | python -c '
 import json, pathlib, re, sys
 services = json.load(sys.stdin)["services"]
+assert services["backends"]["depends_on"]["migrate"]["condition"] == "service_completed_successfully"
+assert services["migrate"]["depends_on"]["postgresql"]["condition"] == "service_healthy"
 for name, service in services.items():
     for module in re.findall(r"python -u -m ([a-z0-9_.]+)", str(service.get("command"))):
         path = pathlib.Path("../../src", *module.split("."))
@@ -18,7 +20,7 @@ for name, service in services.items():
         if volume["target"].startswith("/unispy-server/common/config/"):
             source = pathlib.Path(volume["source"]).resolve()
             assert source.is_file() and source.is_relative_to(pathlib.Path("../../common/config").resolve()), name
-            if name != "backends":
+            if name not in ("backends", "migrate"):
                 assert source.name != "backend.json", name
             if source.name == "bfmc.json":
                 assert name in ("backends", "gamespy-pcm"), name
@@ -28,6 +30,7 @@ for name, service in services.items():
 trap 'docker compose --profile "*" logs --tail 40; docker compose --profile "*" down' EXIT
 docker compose -f env.yml up -d --wait --wait-timeout 150
 docker compose -f backend.yml up -d --build --wait --wait-timeout 120
+docker compose exec -T backends python -m backends.library.database.migrate check
 docker compose up -d --wait --wait-timeout 120 gamespy-psp
 curl --retry 10 --retry-connrefused --retry-delay 1 --fail --silent --show-error \
     -H 'Content-Type: application/json' \

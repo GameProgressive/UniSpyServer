@@ -25,4 +25,4 @@ Configure the credentials and game data needed for your protocols first.
 The SQL bootstrap creates the schema without account rows or game keys.
 See docs/protocols-compose.md and docs/quic-relay.md for protocol settings.
 
-For upgrades preserve backend.json, bfmc.json and .env. Stop all workers, run `python3 configure.py --upgrade` and apply `common/migrations/temporary_state.sql` to the existing application database before recreating services. Restrict the backend REST API to trusted frontends.
+For upgrades preserve backend.json, bfmc.json and .env. Stop all workers, run `python3 configure.py --upgrade` and start the matching images. The one-shot migrate service upgrades the database before the backend starts. See [database upgrades](docs/database-migrations.md). Restrict the backend REST API to trusted frontends.

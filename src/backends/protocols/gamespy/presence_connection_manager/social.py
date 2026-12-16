@@ -11,6 +11,7 @@ from backends.library.database.pg_orm import (
     Users,
 )
 from backends.protocols.gamespy.partner import is_managed
+from backends.services.chat.service import ChatService
 from core.contracts.presence_connection_manager.enums import CommandName, GPStatusCode
 from core.contracts.presence_connection_manager.social import (
     SocialCommand,
@@ -164,8 +165,11 @@ class SocialHandler(HandlerBase):
             Blacklist.namespace_id == sub.namespace_id,
             or_(Blacklist.profile_id == p.id, Blacklist.target_id == p.id),
         )
-        deny = {b.target_id if b.profile_id == p.id else b.profile_id for b in blocked}
-        friends = {b.target_id for b in roster} - deny
+        routes = ChatService.contact_routes(
+            p.id,
+            (friend.target_id for friend in roster),
+            ((edge.profile_id, edge.target_id) for edge in blocked),
+        )
         if cmd == CommandName.STATUSINFO:
             state = GPStatusCode(int(f.get("state", 1)))
             p.status = state
@@ -196,10 +200,11 @@ class SocialHandler(HandlerBase):
             )
             p.extra_info = {**extra, "statusinfo": fields}
             result.status = fields
-            result.recipients = sorted(friends)
+            result.recipients = sorted(ChatService.broadcast(routes))
             return
         target = int(f.get("t") or f.get("profileid") or 0)
-        if target not in friends:
+        recipients = ChatService.whisper(target, routes)
+        if not recipients:
             result.error = 0x901
             return
         if cmd == CommandName.PINVITE:
@@ -220,7 +225,7 @@ class SocialHandler(HandlerBase):
             result.message = f.get("msg", "")
         else:
             raise ValueError("Invalid social command")
-        result.recipients = [target]
+        result.recipients = recipients
 
 
 class UpdateProfileHandler(SocialHandler):

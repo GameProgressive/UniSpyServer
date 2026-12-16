@@ -2,6 +2,7 @@
 
 from .atlas import AtlasStatistic, AtlasStatQuery
 from .base import Base
+from .chat import ChatChannelCaches, ChatChannelUserCaches, ChatUserCaches
 from .common import FrontendInfo
 from .engine import (
     get_engine,
@@ -11,9 +12,6 @@ from .gamespy import (
     AtlasConnection,
     AtlasSession,
     Blacklist,
-    ChatChannelCaches,
-    ChatChannelUserCaches,
-    ChatUserCaches,
     Friendlist,
     FriendRequest,
     Games,

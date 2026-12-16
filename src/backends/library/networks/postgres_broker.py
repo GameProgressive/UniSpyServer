@@ -9,9 +9,10 @@ from sqlalchemy import text
 from sqlalchemy.engine import Connection
 from sqlalchemy.orm import Session
 
-from backends.library.database.engine import get_engine
-from backends.library.database.expiry import prune
 from core.broker import BrockerBase
+
+from ..database.engine import get_engine
+from ..database.expiry import prune
 
 
 class PostgresBroker(BrockerBase):

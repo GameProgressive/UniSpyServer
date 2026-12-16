@@ -9,6 +9,7 @@ from core.settings import runtime_options
 
 # SQL-only protocol stores are intentionally outside the legacy ORM metadata.
 PROTOCOL_TABLES = {
+    "common.schema_migrations",
     "common.broker_events",
     "gamespy.login_tickets",
     "gamespy.peerchat_relay_allocations",
@@ -47,7 +48,7 @@ PROTOCOL_TABLES = {
     "gamespy.arcade_arena_ladders",
     "gamespy.arcade_arena_members",
     "gamespy.arcade_arena_teams",
-    "gamespy.arcade_chatclubs",
+    "common.arcade_chatclubs",
     "gamespy.arcade_crash_reports",
     "gamespy.arcade_documents",
     "gamespy.arcade_file_publications",
@@ -90,8 +91,8 @@ PROTOCOL_TABLES = {
     "sce.mas_accounts",
     "sce.mas_sessions",
     "sce.medius_connections",
-    "sce.mls_channel_players",
-    "sce.mls_channels",
+    "common.mls_channel_players",
+    "common.mls_channels",
     "sce.mls_clans",
     "sce.mls_connections",
     "sce.mls_game_world_players",
@@ -116,6 +117,17 @@ PROTOCOL_TABLES = {
     runtime_options.get("UNISPY_TEST_POSTGRES") == "1", "requires disposable PostgreSQL"
 )
 class SchemaTests(unittest.TestCase):
+    def test_chat_views_do_not_expose_credentials(self):
+        db = inspect(get_engine())
+        for view, fields in {
+            "chat_channels": {"title", "capacity"},
+            "chat_members": {"member_id"},
+        }.items():
+            self.assertEqual(
+                {c["name"] for c in db.get_columns(view, schema="common")},
+                {"protocol", "application", "channel_id"} | fields,
+            )
+
     def test_schema(self):
         engine = get_engine()
         db = inspect(engine)
@@ -142,7 +154,14 @@ class SchemaTests(unittest.TestCase):
                 "frontend_info",
                 "relay_leases",
                 "partner_request_nonces",
+                "schema_migrations",
                 "broker_events",
+                "chat_channel_caches",
+                "chat_user_caches",
+                "chat_channel_user_caches",
+                "mls_channels",
+                "mls_channel_players",
+                "arcade_chatclubs",
                 "partner_issuers",
                 "partner_rules",
                 "partner_keys",
@@ -150,7 +169,7 @@ class SchemaTests(unittest.TestCase):
             },
         )
         self.assertEqual(
-            sum(t.schema == "gamespy" for t in Base.metadata.tables.values()), 34
+            sum(t.schema == "gamespy" for t in Base.metadata.tables.values()), 31
         )
         for table in Base.metadata.sorted_tables:
             with self.subTest(table=table.fullname):

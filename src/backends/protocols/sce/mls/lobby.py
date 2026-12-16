@@ -1,15 +1,18 @@
+from dataclasses import dataclass
+
 """Lobby channel directory, membership, player lists and chat."""
 
-from core.settings import runtime_options
 from struct import pack
 
 from sqlalchemy.orm import Session
 
-from backends.protocols.sce.medius import Channel, load_by_id
+from backends.protocols.sce.medius import Channel
+from backends.services.chat.service import Admission, ChatService, JoinDenied, Recipient
 from core.contracts.sce.commands import Application
 from core.contracts.sce.commands import Push as Delivery
 from core.contracts.sce.medius import fixed
 from core.contracts.sce.mls import header, net_info, reply
+from core.settings import runtime_options
 
 from . import data as storage
 
@@ -51,16 +54,48 @@ def listing(
     return out
 
 
+@dataclass(frozen=True)
+class Lobby:
+    id: int
+    capacity: int
+
+
+@dataclass
+class LobbyMembership:
+    db: Session
+    lobby_id: int
+    app_id: int
+    account_id: int
+
+    def find(self) -> Lobby | None:
+        # Lock the lobby until admission and upsert complete in the same transaction.
+        capacity = storage.select_mls_channels_join(
+            self.db, {"lobby": self.lobby_id, "app": self.app_id}
+        )
+        return Lobby(self.lobby_id, capacity) if capacity is not None else None
+
+    def rules(self, channel: Lobby) -> Admission:
+        occupied = storage.select_mls_channel_players(
+            self.db, {"lobby": channel.id, "account": self.account_id}
+        )
+        return Admission(capacity=channel.capacity, occupied=occupied)
+
+    def add(self, channel: Lobby) -> None:
+        storage.insert_mls_channel_players(
+            self.db, {"lobby": channel.id, "account": self.account_id}
+        )
+
+
 def join(db: Session, channel: Channel, payload: Application) -> bytes:
     lobby = payload.target
-    args = {"lobby": lobby, "app": channel.app_id, "account": channel.account_id}
-    capacity = storage.select_mls_channels_join(db, args)
-    if capacity is None:
+    if channel.account_id is None:
         return reply(payload, 0x2601, -976, bytes(156))
-    count = storage.select_mls_channel_players(db, args)
-    if count >= capacity:
-        return reply(payload, 0x2601, -948, bytes(156))
-    storage.insert_mls_channel_players(db, args)
+    result = ChatService.join_channel(
+        LobbyMembership(db, lobby, channel.app_id, channel.account_id)
+    )
+    if isinstance(result, JoinDenied):
+        status = -948 if result is JoinDenied.FULL else -976
+        return reply(payload, 0x2601, status, bytes(156))
     return reply(
         payload,
         0x2601,
@@ -102,23 +137,28 @@ def players(
 
 def chat(db: Session, channel: Channel, payload: Application) -> list[Delivery]:
     mode, target, message = payload.mode, payload.target, payload.content
-    if mode not in (0, 1):
+    sender = channel.account_id
+    if sender is None or mode not in (0, 1):
         return []
-    recipients = storage.select_mls_connections_chat(
+    rows = storage.select_mls_connections_chat(
         db,
         {
-            "sender": channel.account_id,
+            "sender": sender,
+            "source": channel.connection_id,
             "app": channel.app_id,
             "target": target,
-            "mode": mode,
+            "direct": mode == 1,
         },
+    ).all()
+    if not rows:
+        return []
+    members = (Recipient(row.accountid, row.connection_id) for row in rows)
+    destinations = (
+        ChatService.whisper(target, members)
+        if mode == 1
+        else ChatService.broadcast(members, exclude=sender)
     )
-    out = []
-    for row in recipients:
-        peer = load_by_id(db, row.connection_id, "mls")
-        if peer:
-            data = header(payload, 0x3C01) + pack(
-                "<i32si64s", channel.account_id, fixed(row.username, 32), mode, message
-            )
-            out.append(Delivery(connection_id=row.connection_id, tag=10, body=data))
-    return out
+    body = header(payload, 0x3C01) + pack(
+        "<i32si64s", sender, fixed(rows[0].username, 32), mode, message
+    )
+    return [Delivery(connection_id=cid, tag=10, body=body) for cid in destinations]

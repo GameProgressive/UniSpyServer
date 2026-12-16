@@ -266,7 +266,7 @@ class ArcadeTests(unittest.TestCase):
         self.assertNotEqual(
             bytes(
                 self.db.execute(
-                    text("SELECT private_password FROM gamespy.arcade_chatclubs")
+                    text("SELECT private_password FROM common.arcade_chatclubs")
                 ).scalar_one()
             ),
             b"owner",
@@ -280,6 +280,71 @@ class ArcadeTests(unittest.TestCase):
             self.send(_CLUB, cmd="getdesc", **params).body, b"OK_GETDESC\\Second"
         )
         self.assertEqual(self.send(_CLUB, cmd="destroy", **params).body, b"OK_DESTROY")
+
+    def test_chatclub_owner_limits_and_shared_directory(self):
+        self.account()
+        self.db.execute(
+            text("""
+            INSERT INTO gamespy.pt_subscriptions(user_id,tier,capabilities,feature_ids,server_feature_ids)
+            VALUES (:uid,1,'{arcade.user_rooms.create}','{1,2}','{2}')
+        """),
+            {"uid": self.uid},
+        )
+        params = {"pid": self.pid, "passmd5": self.md5}
+        created = self.send(_CLUB, cmd="create", title="First", **params).body
+        channel = created.decode().split("\\")[1]
+        self.assertEqual(
+            self.db.scalar(
+                text("""
+            SELECT title FROM common.chat_channels
+            WHERE protocol='arcade' AND application='chatclub' AND channel_id=:channel
+        """),
+                {"channel": channel},
+            ),
+            "First",
+        )
+        self.assertTrue(
+            self.send(_CLUB, cmd="create", title="FIRST", **params).body.startswith(
+                b"ERR_TITLEINUSE"
+            )
+        )
+        other = self.db.scalar(
+            text("""
+            INSERT INTO gamespy.profiles(user_id,nick) VALUES (:uid,'Second') RETURNING id
+        """),
+            {"uid": self.uid},
+        )
+        for cmd in ("getpw", "getdesc", "destroy", "modify"):
+            self.assertTrue(
+                self.send(
+                    _CLUB,
+                    cmd=cmd,
+                    chan=channel,
+                    title="Other",
+                    pid=other,
+                    passmd5=self.md5,
+                ).body.startswith(b"ERR_NOTOWNER")
+            )
+        for i in range(4):
+            self.assertTrue(
+                self.send(
+                    _CLUB, cmd="create", title=f"Room{i}", **params
+                ).body.startswith(b"OK_CREATE")
+            )
+        self.assertTrue(
+            self.send(_CLUB, cmd="create", title="Sixth", **params).body.startswith(
+                b"ERR_CLUBLIMIT"
+            )
+        )
+        self.assertEqual(
+            self.send(_CLUB, cmd="destroy", chan=channel.lower(), **params).body,
+            b"OK_DESTROY",
+        )
+        self.assertTrue(
+            self.send(_CLUB, cmd="create", title="Sixth", **params).body.startswith(
+                b"OK_CREATE"
+            )
+        )
 
     def test_binary_media(self):
         self.account()

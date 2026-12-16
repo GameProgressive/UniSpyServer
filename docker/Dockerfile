@@ -11,6 +11,7 @@ COPY src/core/ core/
 
 FROM runtime AS backend
 COPY src/backends/ backends/
+COPY common/migrations/ /unispy-server/common/migrations/
 CMD ["uvicorn", "--host", "0.0.0.0", "--port", "8080", "backends.routers.home:app"]
 
 FROM runtime AS frontend

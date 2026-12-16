@@ -158,6 +158,19 @@ class WorldTests(unittest.TestCase):
         self.assertTrue(closed.close)
         self.assertEqual(len(self.app("rita", 0x2D01, pack("<i", channel))[0]), 1)
 
+    def test_chat_scope_and_unreachable_targets(self):
+        for mode, target in [(0, 0), (1, -1), (2, self.users["otto"])]:
+            _, result = self.app("rita", 0x3B01, pack("<ii64s", mode, target, b"hello"))
+            self.assertFalse(result.deliveries)
+        self.db.execute(
+            text("UPDATE sce.mls_connections SET app_id=app_id+1 WHERE accountid=:id"),
+            {"id": self.users["otto"]},
+        )
+        _, result = self.app(
+            "rita", 0x3B01, pack("<ii64s", 1, self.users["otto"], b"private")
+        )
+        self.assertFalse(result.deliveries)
+
     def test_metadata_and_clan(self):
         rows, _ = self.app("glen", 0x8601, keyed=False)
         self.assertEqual(len(rows[0]), 79)

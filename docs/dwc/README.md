@@ -6,29 +6,9 @@ The existing GameSpy launcher keeps DWC off until you select it.
 
 ## Database
 
-Use PostgreSQL with the same connection settings and owner as GameSpy.
-Back up the database before upgrading. Check the installed schemas first.
-
-```sql
-SELECT to_regclass('common.partner_issuers'), to_regnamespace('dwc');
-```
-
-- For an existing database with partner authentication and no dwc schema,
-  run the following command **once** from the repository root.
-- For an older release, follow the [schema upgrades](../../common/migrations/schema_p1.md)
-  through the partner registry first.
-- For a new empty database, run `psql -X -f common/init.sql` instead. It includes
-  the DWC migration. Never reload the GameSpy seed into an existing database.
-
-```sh
-psql -X -v ON_ERROR_STOP=1 -f common/migrations/dwc.sql
-```
-
-The migration creates the dwc schema in one transaction. The entry script
-uses psql relative includes and requires the adjacent dwc directory. Existing
-schemas cause an error. A separate runtime role needs schema usage, table
-access and sequence privileges. DWC creates no default issuer, catalog
-of title keys, live events or downloadable game files.
+DWC uses the same PostgreSQL database and [upgrade sequence](../database-migrations.md)
+as GameSpy. Existing installations keep their data. DWC creates no default
+issuer, catalog of title keys, live events or downloadable game files.
 
 ## Start the processes
 
@@ -113,7 +93,7 @@ routing, certificate chain and downloadable assets on the intended console.
 
 ## Compose
 
-New volumes run common/init.sql including DWC. Existing volumes require the psql upgrade above.
+The migration service includes DWC on both new and existing volumes.
 
 ```sh
 docker compose -f docker/compose/env.yml up -d

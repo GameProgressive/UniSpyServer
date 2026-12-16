@@ -1,20 +1,11 @@
 # Optional protocol containers
 
-Follow the [Docker guide](../docker/README.md) from the repository root. New volumes run [common/init.sql](../common/init.sql) once.
+Follow the [Docker guide](../docker/README.md) from the repository root. The [migration service](database-migrations.md) upgrades new and existing databases.
+Back up existing volumes and stop previous workers before starting the new stack.
 
 ```sh
-docker compose -f docker/compose/env.yml up -d --wait
+docker compose -f docker/compose/compose.yml up -d --build --wait
 ```
-
-For an **existing database**, back it up, stop backend writers and confirm the [shared migrations](../common/migrations/schema_p1.md) and [DWC upgrade](dwc/README.md) have already run. Connect psql to the intended database and run only the missing upgrades, once each, in order.
-
-```sh
-psql -X -v ON_ERROR_STOP=1 -f common/migrations/ea.sql
-psql -X -v ON_ERROR_STOP=1 -f common/migrations/sce.sql
-psql -X -v ON_ERROR_STOP=1 -f common/migrations/publishers.sql
-```
-
-Keep the base database volume intact. The init directory has no upgrade effect on existing databases.
 
 ## Start listeners
 

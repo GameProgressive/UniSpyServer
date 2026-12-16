@@ -1,5 +1,9 @@
+from dataclasses import dataclass
+
 from sqlalchemy import text
 from sqlalchemy.orm import Session
+
+from backends.services.chat.rooms import Room
 
 
 def select_pt_subscriptions(db: Session, params):
@@ -187,30 +191,6 @@ def select_users(db: Session, params):
     )
 
 
-def select_command(db: Session):
-    return db.execute(text("SELECT pg_advisory_xact_lock(646513982107)"))
-
-
-def select_arcade_chatclubs(db: Session, params):
-    return db.scalar(
-        text("""
-        SELECT 1 FROM gamespy.arcade_chatclubs WHERE channel<>:channel AND
-        lower(split_part(title,'|',1))=lower(split_part(:title,'|',1))
-    """),
-        params,
-    )
-
-
-def update_arcade_chatclubs(db: Session, params):
-    return db.execute(
-        text("""
-        UPDATE gamespy.arcade_chatclubs SET title=:title,private_password=:secret
-        WHERE profile_id=:pid AND channel=:channel
-    """),
-        params,
-    )
-
-
 def select_pt_subscriptions_command(db: Session, params):
     return db.scalar(
         text("""
@@ -222,34 +202,74 @@ def select_pt_subscriptions_command(db: Session, params):
     )
 
 
-def delete_arcade_chatclubs(db: Session, params):
-    return db.execute(text("DELETE FROM gamespy.arcade_chatclubs WHERE id=:id"), params)
+@dataclass
+class ChatClubStore:
+    db: Session
+    owner: int
 
+    def lock(self) -> None:
+        self.db.execute(text("SELECT pg_advisory_xact_lock(646513982107)"))
 
-def select_arcade_chatclubs_command(db: Session, params):
-    return db.execute(
-        text("""
-            SELECT * FROM gamespy.arcade_chatclubs WHERE profile_id=:pid AND lower(channel)=lower(:channel) FOR UPDATE
+    def count(self) -> int:
+        return self.db.execute(
+            text("SELECT count(*) FROM common.arcade_chatclubs WHERE profile_id=:pid"),
+            {"pid": self.owner},
+        ).scalar_one()
+
+    def owned(self, channel: str) -> Room | None:
+        row = self.db.execute(
+            text("""
+            SELECT channel,title,private_password FROM common.arcade_chatclubs
+            WHERE profile_id=:pid AND lower(channel)=lower(:channel) FOR UPDATE
         """),
-        params,
-    )
+            {"pid": self.owner, "channel": channel},
+        ).first()
+        return (
+            Room(
+                row.channel,
+                row.title,
+                bytes(row.private_password) if row.private_password else None,
+            )
+            if row
+            else None
+        )
 
+    def title_taken(self, title: str, excluding: str) -> bool:
+        return bool(
+            self.db.scalar(
+                text("""
+            SELECT 1 FROM common.arcade_chatclubs WHERE channel<>:channel AND
+            lower(split_part(title,'|',1))=lower(split_part(:title,'|',1))
+        """),
+                {"title": title, "channel": excluding},
+            )
+        )
 
-def insert_arcade_chatclubs(db: Session, params):
-    return db.execute(
-        text("""
-            INSERT INTO gamespy.arcade_chatclubs(profile_id,title,private_password)
+    def insert(self, title: str, secret: bytes | None) -> str:
+        return self.db.execute(
+            text("""
+            INSERT INTO common.arcade_chatclubs(profile_id,title,private_password)
             VALUES (:pid,:title,:secret) RETURNING channel
         """),
-        params,
-    )
+            {"pid": self.owner, "title": title, "secret": secret},
+        ).scalar_one()
 
+    def update(self, channel: str, title: str, secret: bytes | None) -> None:
+        self.db.execute(
+            text("""
+            UPDATE common.arcade_chatclubs SET title=:title,private_password=:secret
+            WHERE profile_id=:pid AND channel=:channel
+        """),
+            {"pid": self.owner, "channel": channel, "title": title, "secret": secret},
+        )
 
-def select_arcade_chatclubs_2(db: Session, params):
-    return db.execute(
-        text("SELECT count(*) FROM gamespy.arcade_chatclubs WHERE profile_id=:pid"),
-        params,
-    )
+    def delete(self, channel: str) -> None:
+        self.db.execute(
+            text("""
+            DELETE FROM common.arcade_chatclubs WHERE profile_id=:pid AND channel=:channel
+        """),
+            {"pid": self.owner, "channel": channel},
+        )
 
 
 def select_arcade_service_files(db: Session, params):

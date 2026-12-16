@@ -13,6 +13,7 @@ from prettytable import PrettyTable
 
 from core.configs import CONFIG, ServerConfig
 from core.log_manager import LogManager, LogWriter
+from core.version import VERSION
 
 from ..exceptions.general import UniSpyException
 from ..network.backend_client import backend
@@ -22,8 +23,6 @@ from .connections import (
     NetworkServiceBase,
     ServerParams,
 )
-
-VERSION = 0.46
 
 
 class ServiceBase:

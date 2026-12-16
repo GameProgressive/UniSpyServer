@@ -13,8 +13,8 @@ def version() -> str:
     if ref.startswith("refs/tags/v"):
         value = ref.removeprefix("refs/tags/")
     else:
-        source = Path("src/frontends/library/abstractions/server_launcher.py")
-        match = re.search(r"^VERSION = ([0-9.]+)$", source.read_text(), re.M)
+        source = Path("src/core/version.py")
+        match = re.search(r'^VERSION = "([0-9.]+)"$', source.read_text(), re.M)
         if not match:
             raise ValueError("Missing application version")
         value = f"v{match[1]}-{os.environ['GITHUB_SHA'][:12]}"
@@ -29,6 +29,7 @@ def stage(dest: Path, tag: str):
         "docker/init.sql",
         "docker/.env.example",
         "common/init.sql",
+        "common/migrations/legacy.json",
         "common/dns/dnsmasq.conf",
     ):
         (dest / name).parent.mkdir(parents=True, exist_ok=True)

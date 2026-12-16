@@ -7,7 +7,7 @@ DO $migration$
 BEGIN
     IF to_regnamespace('unispy') IS NOT NULL THEN
         ALTER SCHEMA unispy RENAME TO gamespy;
-        CREATE SCHEMA common AUTHORIZATION unispy;
+        CREATE SCHEMA IF NOT EXISTS common AUTHORIZATION unispy;
         ALTER TABLE gamespy.frontend_info SET SCHEMA common;
         ALTER TABLE common.frontend_info
             ADD COLUMN protocol varchar(32) NOT NULL DEFAULT 'gamespy',

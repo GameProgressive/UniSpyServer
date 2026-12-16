@@ -200,7 +200,7 @@ def select_mls_clans_clan(db: Session, params):
         text("""
         SELECT c.*,a.username,p.channel_id FROM sce.mls_clans c
         JOIN sce.mas_accounts a ON a.accountid=c.leader_accountid
-        LEFT JOIN sce.mls_channel_players p ON p.accountid=c.leader_accountid
+        LEFT JOIN common.mls_channel_players p ON p.accountid=c.leader_accountid
         WHERE c.app_id=:app AND c.leader_accountid=:account
     """),
         params,
@@ -216,7 +216,7 @@ def select_mas_accounts_query(db: Session, params):
 def insert_mls_channels(db: Session, params):
     return db.execute(
         text("""
-                INSERT INTO sce.mls_channels(app_id,name,max_players) VALUES (:app,:name,:size)
+                INSERT INTO common.mls_channels(app_id,name,max_players) VALUES (:app,:name,:size)
                 ON CONFLICT (app_id,name) DO NOTHING
             """),
         params,
@@ -227,7 +227,7 @@ def select_mls_channels(db: Session, params):
     return db.execute(
         text("""
         SELECT channelid,name,max_players,count(accountid) AS players
-        FROM sce.mls_channels LEFT JOIN sce.mls_channel_players ON channel_id=channelid
+        FROM common.mls_channels LEFT JOIN common.mls_channel_players ON channel_id=channelid
         WHERE app_id=:app GROUP BY channelid ORDER BY channelid LIMIT 256
     """),
         params,
@@ -237,7 +237,7 @@ def select_mls_channels(db: Session, params):
 def select_mls_channels_join(db: Session, params):
     return db.scalar(
         text(
-            "SELECT max_players FROM sce.mls_channels WHERE channelid=:lobby AND app_id=:app FOR UPDATE"
+            "SELECT max_players FROM common.mls_channels WHERE channelid=:lobby AND app_id=:app FOR UPDATE"
         ),
         params,
     )
@@ -246,7 +246,7 @@ def select_mls_channels_join(db: Session, params):
 def select_mls_channel_players(db: Session, params):
     return db.scalar(
         text(
-            "SELECT count(*) FROM sce.mls_channel_players WHERE channel_id=:lobby AND accountid<>:account"
+            "SELECT count(*) FROM common.mls_channel_players WHERE channel_id=:lobby AND accountid<>:account"
         ),
         params,
     )
@@ -255,7 +255,7 @@ def select_mls_channel_players(db: Session, params):
 def insert_mls_channel_players(db: Session, params):
     return db.execute(
         text("""
-        INSERT INTO sce.mls_channel_players(channel_id,accountid) VALUES (:lobby,:account)
+        INSERT INTO common.mls_channel_players(channel_id,accountid) VALUES (:lobby,:account)
         ON CONFLICT(accountid) DO UPDATE SET channel_id=excluded.channel_id,joined_at=excluded.joined_at
     """),
         params,
@@ -265,8 +265,8 @@ def insert_mls_channel_players(db: Session, params):
 def select_mls_channels_players(db: Session, params):
     return db.execute(
         text("""
-        SELECT c.name,a.accountid,a.username FROM sce.mls_channels c
-        JOIN sce.mls_channel_players p ON p.channel_id=c.channelid
+        SELECT c.name,a.accountid,a.username FROM common.mls_channels c
+        JOIN common.mls_channel_players p ON p.channel_id=c.channelid
         JOIN sce.mas_accounts a ON a.accountid=p.accountid
         WHERE c.channelid=:lobby AND c.app_id=:app ORDER BY p.joined_at,p.accountid LIMIT 4096
     """),
@@ -275,15 +275,23 @@ def select_mls_channels_players(db: Session, params):
 
 
 def select_mls_connections_chat(db: Session, params):
+    # Scope both endpoints to this application. A whisper does not require a lobby.
     return db.execute(
         text("""
-        SELECT c.connection_id,a.username FROM sce.mls_connections c
-        JOIN sce.mas_accounts a ON a.accountid=:sender
-        LEFT JOIN sce.mls_channel_players p ON c.accountid=p.accountid
+        SELECT c.connection_id, c.accountid, a.username
+        FROM sce.mls_connections c
+        JOIN sce.medius_connections live
+          ON live.service='mls' AND live.connection_id=c.connection_id
+        JOIN sce.mls_connections sender
+          ON sender.accountid=:sender AND sender.app_id=c.app_id
+          AND sender.connection_id=:source
+        JOIN sce.mas_accounts a ON a.accountid=sender.accountid
         WHERE c.app_id=:app AND (
-            (:mode=1 AND c.accountid=:target) OR
-            (:mode=0 AND c.accountid<>:sender AND p.channel_id=(
-                 SELECT channel_id FROM sce.mls_channel_players WHERE accountid=:sender)))
+            (:direct AND c.accountid=:target) OR
+            (NOT :direct AND EXISTS (
+                SELECT 1 FROM common.mls_channel_players p
+                JOIN common.mls_channel_players own ON own.channel_id=p.channel_id
+                WHERE own.accountid=sender.accountid AND p.accountid=c.accountid)))
         LIMIT 4096
     """),
         params,

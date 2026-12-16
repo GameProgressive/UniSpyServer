@@ -6,22 +6,9 @@ and LISTEN/NOTIFY notifications. Keep the backend on the trusted service network
 
 ## Database upgrade
 
-For a new database use `common/init.sql`. Docker Compose loads the same scripts
-on first startup. For an existing database with the `gamespy` and `common`
-schemas, back up the database and stop writers. Run the following once from the
-repository root with the database owner and the usual PostgreSQL environment.
-Skip this step if common.partner_issuers already exists.
-
-```sh
-psql -X -v ON_ERROR_STOP=1 -f common/migrations/protocol_schemas.sql
-```
-
-The transaction adds missing GameSpy services and the [partner registry](partner-auth.md).
-It preserves existing games, accounts and registrations. A naming conflict rolls back the transaction.
-Grant the runtime role access to the new tables and sequences if it differs
-from the database owner. Restart the backend before the frontends. For older
-databases see the [schema upgrade](../common/migrations/schema_p1.md). The same
-script handles the schema split automatically when needed.
+Follow the [database upgrade guide](database-migrations.md). The migrator
+recognizes the original GameSpy schema, the split schema and the partner
+registry. Existing accounts and registrations are retained.
 
 ## GameSpy clients
 

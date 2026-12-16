@@ -5,7 +5,7 @@ For a fresh source checkout run `python3 docker/configure.py` once from the repo
 
 Run these commands from `docker/compose` with Docker Compose v2. Add optional overrides from `../.env.example` to the generated `.env` without replacing the credentials. The default stack includes
 PostgreSQL and the Python backend. Frontends share the image built
-by the backend. Rebuild after changing Python code or dependencies.
+by the migrate service. Rebuild after changing Python code or dependencies.
 
 ```sh
 docker compose up -d --build --wait
@@ -44,7 +44,7 @@ PostgreSQL. Readiness uses POST /health/ready and checks PostgreSQL.
 | relay | QUIC server frontend, GameSpy QR and NATNEG |
 | relay-player | Local player adapter on a separate Linux host |
 
-Configure [protocol credentials](../docs/protocols-compose.md),
+Configure [protocol credentials](../docs/database-migrations.md),
 [DWC](../docs/dwc/README.md) and [SSL Edge](../docs/ssl-edge.md) before
 enabling their profiles. The wildcard profile requires all credentials.
 For [QUIC](../docs/quic-relay.md), move server.json and the server keys
@@ -54,15 +54,15 @@ opens this port. Set gamespy.json → options.natneg.mode=direct to disable rela
 
 Run the player adapter on the game machine. Place player.json and its keys
 in UNISPY_PLAYER_DIR with container paths under /run/player. Use Linux host
-networking and IPv4 loopback. Build the image with `docker compose build backends`
+networking and IPv4 loopback. Build the image with `docker compose build migrate`
 and start only `docker compose up -d relay-player`. For a same-host test use
 unused player ports (e.g. 37900 and 37901) to avoid collisions with GameSpy.
 On platforms without host networking, use the Python launcher.
 
 ## Data and upgrades
 
-New PostgreSQL volumes run [common/init.sql](../common/init.sql) once.
-Back up existing volumes and follow the [migration instructions](../docs/protocols-compose.md)
+The migrate service upgrades PostgreSQL before the backend starts.
+Back up existing volumes and follow the [migration instructions](../docs/database-migrations.md)
 before switching. Inspect the old containers' mounts and set
 UNISPY_POSTGRES_VOLUME to the existing volume
 name before starting. Stop the old deployment and remove stopped
@@ -94,9 +94,7 @@ send a matching CONNECT_PING before gameplay. Idle bindings expire after
 
 Stop all backend workers before switching. From the source root, run
 `python docker/configure.py --upgrade` to remove obsolete cache settings
-while preserving existing database credentials. Apply
-`psql -X -v ON_ERROR_STOP=1 -f common/migrations/temporary_state.sql`
-to the existing application database before restarting workers. If using a
-separate application role, grant SELECT, INSERT, UPDATE and DELETE on the
-four tables in this migration. Existing short-lived login tickets expire
-at cutover. Allow the partner replay window to drain before reopening traffic.
+while preserving existing database credentials. The migration service installs
+the temporary tables and moves the chat tables automatically. Short-lived
+login tickets from the old cache expire at cutover. Allow the partner replay
+window to drain before reopening traffic.

@@ -7,20 +7,9 @@ private key, listener or external account is enabled by this migration.
 
 ## Upgrade
 
-Back up the database and stop writers. On an existing installation where
-`common.partner_issuers` is absent, run the following **once** as the owner.
-
-```sh
-psql -X -v ON_ERROR_STOP=1 -f common/migrations/protocol_schemas.sql
-```
-
-The script recognizes the original schema, the split schema and an existing
-GameSpy services installation. The transaction adds four common registry
-tables, two GameSpy identity tables and `common.frontend_info.instance_id`.
-Grant the application role the required table and sequence privileges if
-it differs from the owner. Upgrade Python dependencies in requirements.txt.
-Restart the backend before the frontends. New installations use common/init.sql
-or the existing Compose initialization. Do not load seed data on upgrade.
+The [database migrator](database-migrations.md) installs or recognizes
+the partner registry. Back up the database and stop old writers before
+upgrading. Provision trusted issuers separately.
 
 ## Local issuer
 

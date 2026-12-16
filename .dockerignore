@@ -1,6 +1,11 @@
 **
 !requirements.txt
 !requirements-relay.txt
+!common/
+!common/migrations/
+!common/migrations/**
+common/config/**
+common/UniSpy_pg.sql
 !src/
 !src/**
 src/.*

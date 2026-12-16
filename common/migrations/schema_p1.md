@@ -1,3 +1,7 @@
+> Current releases use the [automatic database migrator](../../docs/database-migrations.md).
+> The manual procedures below document historical releases. Do not replay them
+> against a versioned database.
+
 # PostgreSQL schema P1
 
 Use the same libpq connection settings for all commands. Run from the repository root.
@@ -90,3 +94,21 @@ Grant SELECT, INSERT, UPDATE and DELETE on common.relay_leases if the
 application uses a separate role. Drain existing relay rooms first. Legacy
 leases are transient and do not migrate. Restart listeners after upgrading
 all workers so they allocate new rooms against the same PostgreSQL database.
+
+## Shared chat storage
+
+On an existing database, back up the database and stop all backend workers.
+Apply the SCE and publisher migrations first if missing. Then run as the
+database owner with the application database selected:
+
+```sh
+psql -X -v ON_ERROR_STOP=1 -f common/migrations/chat.sql
+```
+
+The transaction moves the three PeerChat cache tables, the two MLS lobby
+tables and the Arcade ChatClub directory to common. It preserves existing
+rows, indexes, owned sequences and foreign keys. A rerun accepts tables
+already moved, but fails on duplicate or missing tables. Resolve conflicting
+copies before retrying. Check USAGE on common, table and sequence privileges
+for the backend role, then deploy all workers together. Older workers refer
+to the original schema names. New databases include this step in common/init.sql.

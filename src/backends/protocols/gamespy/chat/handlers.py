@@ -13,6 +13,7 @@ from backends.library.database.pg_orm import (
     ChatUserCaches,
 )
 from backends.protocols.gamespy import partner
+from backends.services.chat.service import ChatService, JoinDenied
 from backends.services.relay.allocation import resolve_channel_relay
 from core.contracts.chat.enums import (
     GetKeyRequestType,
@@ -23,8 +24,10 @@ from core.contracts.chat.enums import (
     WhoRequestType,
 )
 from core.contracts.chat.exceptions import (
+    BannedFromChanException,
     ChannelOperatorRequiredException,
     ChatException,
+    InviteOnlyChanException,
     LoginFailedException,
     NickNameInUseException,
     NoSuchChannelException,
@@ -67,9 +70,9 @@ from core.contracts.chat.results import (
 )
 from core.log_manager import GLOBAL_LOGGER
 
-from . import data
+from . import data, routing
 from .brocker import get_brocker, get_manager
-from .helper import ChannelHelper
+from .helper import ChannelHelper, PeerChatMembership
 from .requests import (
     AtmRequest,
     CdkeyRequest,
@@ -638,31 +641,23 @@ class JoinHandler(ChannelHandlerBase):
     def _request_check(self) -> None:
         self._get_user()
         self._check_user()
-        self._get_channel()
 
     def _data_operate(self) -> None:
         assert self._user is not None
-
-        if self._channel is None:
-            self._channel = ChannelHelper.create(
-                server_id=self._request.info.server_id,
-                channel_name=self._request.data.channel_name,
-                password=self._request.data.password,
-                game_name=self._user.game_name,  # type: ignore
-                room_name="",
-                topic="",
-                key_values={},
-                modes=["n", "t"],
-                creator=self._user.nick_name,  # type: ignore
-                group_id=0,
-                max_num_user=100,
-                session=self._session,
+        store = PeerChatMembership(self._session, self._user, self._request)
+        result = ChatService.join_channel(store, create=store.create)
+        name = self._request.data.channel_name
+        if result is JoinDenied.INVITE_REQUIRED:
+            raise InviteOnlyChanException(
+                f"You can only join channel: {name} when you are in invite list", name
             )
-        assert self._channel
-
-        self._channel_user = ChannelHelper.join(
-            self._channel, self._user, self._session
-        )
+        if result is JoinDenied.BANNED:
+            raise BannedFromChanException(
+                "can not join channel, because you are in ban list", name
+            )
+        if isinstance(result, JoinDenied):
+            raise NoSuchChannelException("Channel unavailable", name)
+        self._channel, self._channel_user = result
         self._channel_users_info = ChannelHelper.get_channel_all_nicks(
             self._channel, self._session
         )
@@ -776,7 +771,7 @@ class KickHandler(ChannelHandlerBase):
                 raise UserNotInChannelException("They aren't on that channel", name)
             self._kickee = matches[0]
         # The kicked player may be the last user on another frontend.
-        self._recipients = {UUID(str(m.server_id)) for m in members} - {
+        self._recipients = set(routing.channel_servers(members)) - {
             self._request.info.server_id
         }
 
@@ -1041,18 +1036,11 @@ class PrivateHandler(MessageHandlerBase):
             return super()._request_check()
         self._require_registered_user()
         nick = self._request.data.target_name
-        target = data.get_user_cache_by_nick_name(nick, self._session)
-        if (
-            not target
-            or not target.user_name
-            or "#" in nick
-            or nick != self._request.data.channel_name
-        ):
+        if "#" in nick or nick != self._request.data.channel_name:
             raise NoSuchNickException("No such nickname")
-        self._recipient = (
-            UUID(str(target.server_id)),
-            f"{target.remote_ip}:{target.remote_port}",
-        )
+        self._recipient = routing.private_endpoint(self._session, nick)
+        if self._recipient is None:
+            raise NoSuchNickException("No such nickname")
 
     def handle(self) -> None:
         super().handle()
@@ -1083,9 +1071,8 @@ class MessageBroadcastHandler:
     @staticmethod
     def broadcast_local(request: WebsocketMessage) -> None:
         users = data.get_channel_user_list_by_channel_name(request.message.target_name)
-        ws_mannager = get_manager()
-        ids = {str(user.server_id) for user in users}
-        ws_mannager.broadcast(request, list(ids))
+        ids = routing.channel_servers(users)
+        get_manager().broadcast(request, [str(server) for server in ids])
 
     @staticmethod
     def broadcast_global(request: WebsocketMessage) -> None:

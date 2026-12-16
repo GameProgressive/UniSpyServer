@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from typing import cast
 from uuid import UUID
 
@@ -8,17 +9,17 @@ from backends.library.database.pg_orm import (
     ChatChannelUserCaches,
     ChatUserCaches,
 )
+from backends.services.chat.service import Admission, ChatService
 from core.contracts.chat.enums import ModeName, ModeOperation
 from core.contracts.chat.exceptions import (
     BadChannelKeyException,
-    BannedFromChanException,
     ChannelOperatorRequiredException,
     InviteOnlyChanException,
     NoSuchChannelException,
 )
 
 from . import data
-from .requests import ModeRequest
+from .requests import JoinRequest, ModeRequest
 
 
 class ChannelUserHelper:
@@ -44,49 +45,19 @@ class ChannelUserHelper:
 
 class ChannelHelper:
     @staticmethod
-    def join(
+    def add_member(
         channel: ChatChannelCaches, user: ChatUserCaches, session: Session
     ) -> ChatChannelUserCaches:
-        assert isinstance(channel, ChatChannelCaches)
-        assert isinstance(channel.channel_name, str)
-        assert isinstance(channel.modes, list)
-        assert isinstance(user.nick_name, str)
-        assert isinstance(channel.banned_nicks, list)
-        # 1 check if is a invited channel
-        # 1.1 check if user is in a invited list
-        channel_modes = [ModeName(m) for m in channel.modes]
-        if (
-            ModeName.INVITED_ONLY in channel_modes
-            and user.nick_name not in channel.invited_nicks
-        ):
-            raise InviteOnlyChanException(
-                f"You can only join channel: {channel.channel_name} when you are in invite list",
-                channel.channel_name,
-            )
-
-        # 2 check if user is in ban list, if it is user can not join
-        if user.nick_name in channel.banned_nicks:
-            raise BannedFromChanException(
-                "can not join channel, because you are in ban list",
-                channel.channel_name,
-            )
-
         data.check_channel_user_trash_data(channel, user, session)
 
-        if channel.creator == user.nick_name:
-            is_creator = True
-            is_operator = True
-        else:
-            is_creator = False
-            is_operator = False
-
+        is_creator = channel.creator == user.nick_name
         chan_user = ChatChannelUserCaches(
             server_id=user.server_id,
             nick_name=user.nick_name,
             user_name=user.user_name,
             channel_name=channel.channel_name,
             is_voiceable=True,
-            is_channel_operator=is_operator,
+            is_channel_operator=is_creator,
             is_channel_creator=is_creator,
             remote_ip=user.remote_ip,
             remote_port=user.remote_port,
@@ -124,17 +95,12 @@ class ChannelHelper:
         assert isinstance(kicker.channel_name, str)
         assert isinstance(channel.channel_name, str)
         assert isinstance(kickee.channel_name, str)
-        if kicker.channel_name != channel.channel_name:
-            raise BadChannelKeyException(
-                f"kicker is not in channel: {channel.channel_name}",
-                channel.channel_name,
-            )
-        if kickee.channel_name != channel.channel_name:
-            raise BadChannelKeyException(
-                f"kickee is not in channel: {channel.channel_name}",
-                channel.channel_name,
-            )
-        if not kicker.is_channel_operator:
+        if not ChatService.can_kick(
+            channel=channel.channel_name,
+            actor_channel=kicker.channel_name,
+            target_channel=kickee.channel_name,
+            operator=kicker.is_channel_operator,
+        ):
             raise BadChannelKeyException(
                 "kick failed, kicker is not channel operator", channel.channel_name
             )
@@ -354,3 +320,40 @@ class ChannelHelper:
     ):
         channel.key_values = kv
         session.flush()
+
+
+@dataclass
+class PeerChatMembership:
+    db: Session
+    user: ChatUserCaches
+    request: JoinRequest
+
+    def find(self) -> ChatChannelCaches | None:
+        return data.get_channel_by_name(self.request.data.channel_name, self.db)
+
+    def create(self) -> ChatChannelCaches:
+        return ChannelHelper.create(
+            server_id=self.request.info.server_id,
+            channel_name=self.request.data.channel_name,
+            password=self.request.data.password,
+            game_name=cast(str, self.user.game_name),
+            room_name="",
+            topic="",
+            key_values={},
+            modes=["n", "t"],
+            creator=self.user.nick_name,
+            group_id=0,
+            max_num_user=100,
+            session=self.db,
+        )
+
+    def rules(self, channel: ChatChannelCaches) -> Admission:
+        nick = self.user.nick_name
+        return Admission(
+            invite_only=ModeName.INVITED_ONLY in [ModeName(m) for m in channel.modes],
+            invited=nick in channel.invited_nicks,
+            banned=nick in channel.banned_nicks,
+        )
+
+    def add(self, channel: ChatChannelCaches) -> ChatChannelUserCaches:
+        return ChannelHelper.add_member(channel, self.user, self.db)

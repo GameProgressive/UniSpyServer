@@ -1,0 +1,1 @@
+\ir ../chat.sql

@@ -4,12 +4,9 @@ All listeners run in Python. The [architecture](architecture.md) uses the existi
 
 ## Database and launch
 
-Use one PostgreSQL database. For a new installation, follow [the schema guide](../common/migrations/schema_p1.md) and use `common/init.sql`. For a database with the common partner registry and DWC already installed, back up the database, pause writers and apply these one-time transactions in order. Keep the adjacent SQL directories in place.
-
-```sh
-psql -X -v ON_ERROR_STOP=1 -f common/migrations/ea.sql \
-    -f common/migrations/sce.sql -f common/migrations/publishers.sql
-```
+Use one PostgreSQL database. Follow the [database upgrade guide](database-migrations.md).
+The backend and Compose use the same migration sequence. Back up existing
+databases and stop old workers before starting an upgrade.
 
 The migrations create the ea, sce, activision, bioware, team17 and public_api schemas and add publisher tables to gamespy. Grant schema, table and sequence privileges to the runtime role if needed. Existing GameSpy and DWC listeners remain selectable independently. See [Compose deployment](protocols-compose.md) for container ports and private mounts.
 

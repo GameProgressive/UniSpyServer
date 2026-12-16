@@ -8,3 +8,4 @@
 \ir migrations/ea.sql
 \ir migrations/sce.sql
 \ir migrations/publishers.sql
+\ir migrations/chat.sql

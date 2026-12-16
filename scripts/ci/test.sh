@@ -44,6 +44,7 @@ for role in frontends backends; do
     ln -s "$PWD/src/core" "$PWD/src/$role" "$CI_WORK/$role/"
 done
 if [[ $MODE == unit ]]; then
+    python scripts/database/test_migrations.py
     python scripts/ci/prepare.py
     python scripts/ci/import_style.py
     run_suites() {

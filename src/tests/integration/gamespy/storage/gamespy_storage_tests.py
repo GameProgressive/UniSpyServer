@@ -7,6 +7,7 @@ from uuid import uuid4
 from sqlalchemy.orm import Session
 
 from backends.library.database.pg_orm import (
+    Blacklist,
     Friendlist,
     GameStatusSnapShot,
     Profiles,
@@ -195,6 +196,22 @@ class StorageTests(unittest.TestCase):
             act(social.BuddyMessageHandler, f"\\bm\\1\\t\\{b.id}\\msg\\hello").message,
             "hello",
         )
+        for owner, target, namespace in [
+            (a.id, b.id, 12),
+            (b.id, a.id, 12),
+            (b.id, a.id, 19),
+        ]:
+            edge = Blacklist(profile_id=owner, target_id=target, namespace_id=namespace)
+            db.add(edge)
+            db.flush()
+            message = act(social.BuddyMessageHandler, f"\\bm\\1\\t\\{b.id}\\msg\\hello")
+            if namespace == 12:
+                self.assertEqual(message.error, 0x901)
+                self.assertFalse(message.recipients)
+            else:
+                self.assertEqual(message.recipients, [b.id])
+            db.delete(edge)
+            db.flush()
         self.assertTrue(act(social.BuddyMessageHandler, f"\\bm\\101\\t\\{b.id}").error)
         self.assertEqual(
             act(

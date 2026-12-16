@@ -10,11 +10,20 @@ services:
       service: dnsmasq
     profiles:
     - dnsmasq
+  migrate:
+    extends:
+      file: backend.yml
+      service: migrate
+    depends_on:
+      postgresql:
+        condition: service_healthy
   backends:
     extends:
       file: backend.yml
       service: backends
     depends_on:
+      migrate:
+        condition: service_completed_successfully
       postgresql: &healthy
         condition: service_healthy
   gamespy-chat:

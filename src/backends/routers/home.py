@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
 from backends.library.abstractions.contracts import ErrorResponse
+from backends.library.database.migrate import ensure_database
 from backends.library.database.pg_orm import get_engine, init_database
 from backends.protocols.dwc import storage as dwc
 from backends.routers.activision.registry import router as activision_router
@@ -27,7 +28,7 @@ from core.log_manager import LogManager
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Runs before FastAPI starts accepting requests
-    init_database()
+    ensure_database()
     init_registry()
     dwc.check_storage()
     try:

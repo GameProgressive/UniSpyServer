@@ -2,9 +2,9 @@
 
 import json
 import os
-import re
 import secrets
 import subprocess
+import sys
 from pathlib import Path
 
 work = Path(os.environ["CI_WORK"])
@@ -13,12 +13,10 @@ if mode == "restart":
     mode = "relay"
 if os.environ["PGDATABASE"] != "unispy_ci" or os.environ["PGHOST"] != "127.0.0.1":
     raise SystemExit("Local unispy_ci database required")
-sql = Path("common/UniSpy_pg.sql").read_text(encoding="utf-8")
-sql = re.sub(r"^COPY [^\n]*\n.*?^\\\.$", "", sql, flags=re.MULTILINE | re.DOTALL)
-if re.search(r"^(COPY|INSERT|TRUNCATE|DROP)\b", sql, re.MULTILINE | re.IGNORECASE):
-    raise SystemExit("Unexpected data or destructive SQL in schema")
-sql += "\n" + Path("common/migrations/protocol_schemas.sql").read_text(encoding="utf-8")
-sql += """
+subprocess.run(
+    [sys.executable, "scripts/database/migrate.py", "upgrade", "--libpq"], check=True
+)
+sql = """
 INSERT INTO gamespy.games(game_id,game_name,secret_key,description,disabled)
 VALUES (1,'gmtest','HA6zkS','SDK',false);
 """
@@ -29,18 +27,6 @@ subprocess.run(
     check=True,
     stdout=subprocess.DEVNULL,
 )
-for migration in ("dwc", "ea", "sce", "publishers", "relay_leases", "temporary_state"):
-    subprocess.run(
-        [
-            "psql",
-            "-Xq",
-            "-v",
-            "ON_ERROR_STOP=1",
-            "-f",
-            f"common/migrations/{migration}.sql",
-        ],
-        check=True,
-    )
 if mode in ("unit", "direct"):
     (work / "server.json").write_text('{"mode":"direct"}')
 else:
@@ -97,7 +83,6 @@ else:
 
 # Generate separate JSON fixtures, including a combined view for integration tests.
 import base64
-import sys
 from copy import deepcopy
 
 configs = {
