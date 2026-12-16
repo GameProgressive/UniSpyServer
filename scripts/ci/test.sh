@@ -38,24 +38,32 @@ cleanup() {
     exit "$rc"
 }
 trap cleanup EXIT
-python scripts/ci/prepare.py
-if [[ $MODE == unit ]]; then
-    export UNISPY_TEST_POSTGRES=1
-    python scripts/ci/import_style.py
-    python -m frontends.tests.test_runner --list > "$CI_WORK/suites"
-    mapfile -t suites < "$CI_WORK/suites"
-    (( ${#suites[@]} > 0 ))
-    python -m coverage run --source=src -m xmlrunner -o "$report" "${suites[@]}"
-    python -m coverage html -d "$report/html"
-    python -m coverage xml -o "$report/coverage.xml"
-    python -m coverage report --format=total | tee "$report/coverage.txt"
-    exit
-fi
 # Give each running service only its own package and core.
 for role in frontends backends; do
     mkdir "$CI_WORK/$role"
     ln -s "$PWD/src/core" "$PWD/src/$role" "$CI_WORK/$role/"
 done
+python scripts/ci/prepare.py
+if [[ $MODE == unit ]]; then
+    python scripts/ci/import_style.py
+    (
+        export PYTHONPATH="$CI_WORK/frontends"
+        unset UNISPY_TEST_POSTGRES
+        python -m frontends.tests.test_runner --list > "$CI_WORK/frontend-suites"
+        mapfile -t suites < "$CI_WORK/frontend-suites"
+        (( ${#suites[@]} > 0 ))
+        python -m coverage run --source=src -m xmlrunner -o "$report" "${suites[@]}"
+    )
+    export UNISPY_TEST_POSTGRES=1
+    python -m tests.test_runner > "$CI_WORK/server-suites"
+    mapfile -t suites < "$CI_WORK/server-suites"
+    (( ${#suites[@]} > 0 ))
+    python -m coverage run --append --source=src -m xmlrunner -o "$report" "${suites[@]}"
+    python -m coverage html -d "$report/html"
+    python -m coverage xml -o "$report/coverage.xml"
+    python -m coverage report --format=total | tee "$report/coverage.txt"
+    exit
+fi
 sdk=$(realpath "$2")
 root=$PWD
 export TMPDIR=$CI_WORK

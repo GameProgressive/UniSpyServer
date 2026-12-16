@@ -33,7 +33,19 @@ def imports(node: ast.AST):
 def violations():
     for layer, forbidden in FORBIDDEN.items():
         for path in sorted((SRC / layer).rglob("*.py")):
-            # Integration tests deliberately exercise both services.
+            if path.is_relative_to(SRC / "frontends/tests"):
+                for node in ast.walk(ast.parse(path.read_bytes())):
+                    for module in imports(node):
+                        root = module.removeprefix("src.").split(".")[0]
+                        if root in {
+                            "backends",
+                            "tests",
+                            "sqlalchemy",
+                            "psycopg",
+                            "fastapi",
+                        }:
+                            yield f"{path}:{getattr(node, 'lineno', 0)} frontend tests cannot import {module}"
+                continue
             if "tests" in path.parts or "__pycache__" in path.parts:
                 continue
             tree = ast.parse(path.read_bytes(), filename=str(path))

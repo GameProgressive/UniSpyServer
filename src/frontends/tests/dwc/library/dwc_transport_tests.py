@@ -1,7 +1,4 @@
-"""Tests for the DWC process boundary and live listener framing."""
-
 import os
-import secrets
 import socket
 import struct
 import unittest
@@ -9,11 +6,8 @@ from email.message import Message
 from unittest.mock import patch
 
 import requests
-from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from backends.protocols.dwc.nas.handlers import NASHandler
-from backends.routers.home import app
 from core.contracts.dwc import services as dwc
 from core.contracts.dwc.http import Request, Response
 from core.contracts.dwc.services import ServiceName
@@ -80,42 +74,6 @@ class BoundaryTests(unittest.TestCase):
                 os.environ["UNISPY_DWC_SERVICES"] = invalid
                 with self.assertRaises(ValueError):
                     launcher.selected()
-
-    def test_rpc_verifies_trust_before_parsing(self):
-        client = TestClient(app)
-        self.addCleanup(client.close)
-        route = "/DWC/NAS/PacketHandler"
-        with patch.dict(os.environ, UNISPY_DWC_RPC_TOKEN=""):
-            self.assertEqual(client.post(route, content=b"bad").status_code, 404)
-            key = secrets.token_hex(32)
-            os.environ["UNISPY_DWC_RPC_TOKEN"] = key
-            auth = "Bearer " + key
-            self.assertEqual(client.post(route, content=b"bad").status_code, 403)
-            self.assertEqual(
-                client.post(route, headers=[("authorization", auth)] * 2).status_code,
-                403,
-            )
-            client.headers["authorization"] = auth
-            self.assertEqual(client.post(route, content=b"bad").status_code, 400)
-            self.assertEqual(client.post(route, content=bytes(320000)).status_code, 413)
-            with patch.object(
-                NASHandler, "_process", return_value=Response(body=b"\0\xff")
-            ) as spy:
-                msg = Request(method="GET", path="/")
-                from uuid import uuid4
-
-                from frontends.library.network.envelope import bind_sender
-
-                reply = bind_sender(
-                    lambda url, data: client.post(url, json=data),
-                    uuid4(),
-                    msg.client_ip,
-                    1234,
-                )(route, msg.model_dump(mode="json"))
-                self.assertEqual(
-                    Response.model_validate(reply.json()["result"]).body, b"\0\xff"
-                )
-                self.assertEqual(spy.call_args.args[-1].path, msg.path)
 
     def test_scope_and_transport_checks(self):
         frame = Request(
