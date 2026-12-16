@@ -38,7 +38,7 @@ PostgreSQL and Redis. Readiness uses POST /health/ready and checks both.
 | publishers | All ten services from the previous two rows |
 | ea, sce, dwc | One launcher per family |
 | ssl-edge, matchbot | SSL Edge with GameSpy Web, or MatchBot with GameSpy Chat |
-| gtr, urs, dnsmasq | Game traffic relay, URS or local DNS |
+| urs, dnsmasq | URS or local DNS |
 | relay | QUIC server frontend, GameSpy QR and NATNEG |
 | relay-player | Local player adapter on a separate Linux host |
 
@@ -48,7 +48,7 @@ enabling their profiles. The wildcard profile requires all credentials.
 For [QUIC](../docs/quic-relay.md), move server.json and the server keys
 into UNISPY_RELAY_DIR. Use paths under /run/relay, bind 0.0.0.0 on UDP
 4433 and set UNISPY_RELAY_HOST to the host address. The backend no longer
-opens this port. Set UNISPY_NATNEG_MODE=direct to disable GTR selection.
+opens this port. Set UNISPY_NATNEG_MODE=direct to disable relay selection.
 
 Run the player adapter on the game machine. Place player.json and its keys
 in UNISPY_PLAYER_DIR with container paths under /run/player. Use Linux host
@@ -72,3 +72,19 @@ set UNISPY_CONFIG_FILE to a private JSON path relative to the repository
 root and match the database and Redis passwords in .env. Keep the default
 container hostnames. Database, Redis and backend ports bind to loopback by
 default. Review frontend port mappings before exposing them.
+
+### NATNEG gameplay ports
+
+For a public Docker deployment, set `UNISPY_NATNEG_PUBLIC_IP` to the IPv4
+address reachable by players. Without it, NATNEG uses its specific bind address
+or the local interface selected for the client, which may be container-private.
+Forward UDP 27901 and 30001–30064 unchanged to the same NATNEG instance.
+Remove the old gtr profile and UDP 10086 mapping.
+
+Direct connections and explicitly configured URS allocations keep their
+own endpoints. For local fallback the backend selects two observed endpoints.
+Both must reach the same NATNEG listener. Disjoint pairs share its main port.
+A conflicting pair reserves one extra port before CONNECT. If the pool is
+full negotiation fails without replacing an active pair. Both peers must
+send a matching CONNECT_PING before gameplay. Idle bindings expire after
+30 seconds. The QUIC adapter maintains its own per-session loopback ports.

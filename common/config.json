@@ -97,12 +97,6 @@
       "server_name": "WebServices",
       "listening_address": "0.0.0.0",
       "listening_port": 80
-    },
-    "GameTrafficRelay": {
-      "server_id": "950b7638-a90d-469b-ac1f-861e63c8c613",
-      "server_name": "GameTrafficRelay",
-      "listening_address": "0.0.0.0",
-      "listening_port": 10086
     }
   },
   "unittest": {

@@ -78,7 +78,6 @@ List of supported scopes:
 |   **cdkey**   |           UniSpy.Server.CDKey           |
 |   **chat**    |           UniSpy.Server.Chat            |
 |    **gs**     |        UniSpy.Server.GameStatus         |
-|    **gtr**    |     UniSpy.Server.GameTrafficRelay      |
 |    **nn**     |      UniSpy.Server.NatNegotiation       |
 |    **pcm**    | UniSpy.Server.PresenceConnectionManager |
 |    **psp**    |   UniSpy.Server.PresenceSearchPlayer    |

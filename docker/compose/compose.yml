@@ -90,12 +90,6 @@ services:
       backends: *healthy
       gamespy-web:
         condition: service_started
-  gamespy-gtr:
-    extends:
-      file: frontends/gamespy.yml
-      service: gamespy-gtr
-    depends_on:
-      backends: *healthy
   ea:
     extends:
       file: frontends/ea.yml

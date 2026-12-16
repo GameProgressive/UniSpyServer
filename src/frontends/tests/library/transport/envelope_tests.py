@@ -113,36 +113,7 @@ class EnvelopeTests(TestCase):
             GameStats2Request.model_validate_json(model.model_dump_json()), model
         )
 
-    def test_relay_heartbeat_uses_listener_info(self):
-        from unittest.mock import patch
-
-        import backends.protocols.gamespy.game_traffic_relay.handlers as relay
-        from frontends.library.network.envelope import service_body
-
-        server = Mock(
-            server_id=uuid5(NAMESPACE_URL, "relay"),
-            listening_address="127.0.0.1",
-            listening_port=1111,
-        )
-        client = TestClient(app, client=("127.0.0.1", 4555))
-        self.addCleanup(client.close)
-        with (
-            patch.object(relay, "data") as data,
-            patch("backends.library.abstractions.handler_base.get_engine"),
-        ):
-            data.search_relay_server.return_value = None
-            reply = client.post(
-                "/GameSpy/GameTrafficRelay/Heartbeat",
-                json=service_body(server, {"client_count": 3}),
-            )
-            self.assertEqual(reply.status_code, 200)
-            record = data.create_relay_server.call_args.args[0]
-            self.assertEqual(
-                (
-                    record.server_id,
-                    record.public_ip,
-                    record.public_port,
-                    record.client_count,
-                ),
-                (server.server_id, "127.0.0.1", 1111, 3),
-            )
+    def test_natneg_replaces_independent_relay(self):
+        paths = {route.path for route in routes(app)}
+        self.assertIn("/GameSpy/NatNegotiation/ConnectHandler", paths)
+        self.assertNotIn("/GameSpy/GameTrafficRelay/Heartbeat", paths)

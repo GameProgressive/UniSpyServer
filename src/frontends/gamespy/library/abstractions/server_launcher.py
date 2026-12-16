@@ -19,7 +19,6 @@ _SERVER_FULL_SHORT_NAME_MAPPING = MappingProxyType(
         "GameStatus": "GS",
         "Chat": "Chat",
         "WebServices": "Web",
-        "GameTrafficRelay": "GTR",
     }
 )
 

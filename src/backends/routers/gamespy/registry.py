@@ -4,7 +4,6 @@ from . import (
     atlas,
     chat,
     game_stats,
-    game_traffic_relay,
     gcdkey,
     natneg,
     presence_connection_manager,
@@ -40,7 +39,6 @@ router.include_router(sake_files.router)
 router.include_router(atlas.router)
 router.include_router(chat.router)
 router.include_router(game_stats.router)
-router.include_router(game_traffic_relay.router)
 router.include_router(natneg.router)
 router.include_router(presence_connection_manager.router)
 router.include_router(presence_search_player.router)

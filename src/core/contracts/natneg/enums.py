@@ -16,7 +16,7 @@ class CommandName(Enum):
     PRE_INIT = 15
     RELAY_MSG = 100
     """
-    unispy custom request type for GTR
+    internal discriminator for opaque NATNEG gameplay
     """
 
 

@@ -22,4 +22,4 @@ Use `POST /v1/sessions` with JSON fields `kind` (natneg or peerchat), optional `
 
 NATNEG keeps direct negotiation where possible. On fallback it allocates both observed endpoints with a cookie-bound label. Reuse requires identical initial membership. A matching SDK CONNECT_PING confirms a pending address. If the NAT changed its port, only an unambiguous pending IP can be remapped. Forwarding targets confirmed peers only.
 
-PeerChat checks current room membership before returning a reusable relay allocation. TCP membership cannot identify a UDP socket. A trusted coordinator must register the participants separately. The relay key alone grants no forwarding rights. Leaving the API URL unset preserves the earlier GTR lookup.
+PeerChat checks current room membership before returning a reusable relay allocation. TCP membership cannot identify a UDP socket. A trusted coordinator must register the participants separately. The relay key alone grants no forwarding rights. Without a URS URL, NATNEG handles fallback on its own listener. PeerChat can still use separately registered legacy relay records.

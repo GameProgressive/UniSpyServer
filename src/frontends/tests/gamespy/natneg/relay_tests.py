@@ -1,6 +1,7 @@
+import select
 import socket
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from frontends.gamespy.protocols.natneg.applications.relay import RelayPorts
 
@@ -28,6 +29,19 @@ class PortTests(unittest.TestCase):
         self.assertFalse(ports.routes)
         self.assertEqual(ports.reserve(3, (a, c)), main.getsockname()[1])
 
+    def test_exhaustion_preserves_active_route(self):
+        main = self.endpoint()
+        occupied = self.endpoint()
+        only = occupied.getsockname()[1]
+        ports = RelayPorts(Mock(socket=main), range(only, only + 1))
+        self.addCleanup(ports.close)
+        a, b, c = [self.endpoint().getsockname() for _ in range(3)]
+        first = ports.reserve(1, (a, b))
+        with self.assertRaises(OSError):
+            ports.reserve(2, (a, c))
+        self.assertEqual(ports.reserve(1, (b, a)), first)
+        self.assertNotIn(2, ports.rooms)
+
     def test_same_game_socket_two_bidirectional_pairs(self):
         from core.configs import CONFIG
         from core.listener import LogWriter
@@ -47,13 +61,40 @@ class PortTests(unittest.TestCase):
         host, main = net.ports.main.getsockname()
 
         def negotiate(cookie, peer):
-            port = net.ports.reserve(cookie, (a.getsockname(), peer.getsockname()))
-            address = (host, port)
+            from frontends.library.network.backend_client import backend
+
+            reply = {
+                "result": {
+                    "cookie": cookie,
+                    "version": 3,
+                    "status": 0,
+                    "ip": "0.0.0.0",
+                    "port": 0,
+                    "relay_peers": [list(a.getsockname()), list(peer.getsockname())],
+                    "is_both_client_ready": True,
+                }
+            }
+            with (
+                patch.object(backend, "post_json", return_value=(200, reply)),
+                patch.dict("os.environ", UNISPY_NATNEG_PUBLIC_IP=host),
+            ):
+                request = (
+                    bytes.fromhex("fdfc1e666ab20305") + cookie.to_bytes(4) + bytes(3)
+                )
+                a.sendto(request, (host, main))
+                connect, source = a.recvfrom(1024)
+                self.assertEqual(source, (host, main))
+                self.assertEqual(connect[:12], request[:12])
+                self.assertEqual(connect[18:], b"\x01\x00")
+                address = (
+                    socket.inet_ntoa(connect[12:16]),
+                    int.from_bytes(connect[16:18]),
+                )
+                self.assertEqual(address[0], host)
             ping = bytes.fromhex("fdfc1e666ab20307") + cookie.to_bytes(4) + bytes(8)
             outsider.sendto(ping, address)
             peer.sendto(ping, address)
             a.sendto(ping, address)
-            import select
 
             ready, _, _ = select.select([a, peer], [], [], 1)
             self.assertTrue(ready)

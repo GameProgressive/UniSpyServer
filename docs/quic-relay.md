@@ -41,7 +41,7 @@ An unreadable or invalid file fails startup.
 
 | Mode | Relay frontend | Player |
 | --- | --- | --- |
-| direct | Leave the relay stopped. Set UNISPY_NATNEG_MODE=direct on the API to skip GTR selection. | Original full frontend, no local tunnel. |
+| direct | Leave the relay stopped. Set UNISPY_NATNEG_MODE=direct on the API to skip relay selection. | Original full frontend, no local tunnel. |
 | relay | QUIC relay only | Local adapter, no peer disclosure or direct probes |
 | auto | Permit encrypted IPv4 peer paths | Local adapter, opt in to peer probes |
 

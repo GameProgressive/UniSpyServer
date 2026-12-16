@@ -30,9 +30,6 @@ if __name__ == "__main__":
     from frontends.gamespy.protocols.game_status.applications.server_launcher import (
         Service as gs,
     )
-    from frontends.gamespy.protocols.game_traffic_relay.applications.server_launcher import (
-        Service as gtr,
-    )
     from frontends.gamespy.protocols.gcdkey.applications.server_launcher import (
         Service as gcdkey,
     )
@@ -65,7 +62,6 @@ if __name__ == "__main__":
     launchers: list[ServiceBase] = [
         chat(),
         gs(),
-        gtr(),
         nn(),
         pcm(),
         psp(),

@@ -94,6 +94,9 @@ services:
     - ../../../${UNISPY_CONFIG_FILE:-common/config.json}:/unispy-server/common/config.json:ro
     ports:
     - 27901:27901/udp
+    - "30001-30064:30001-30064/udp"
+    environment:
+      UNISPY_NATNEG_PUBLIC_IP: null
     command: python -u -m frontends.gamespy.protocols.natneg.applications.server_launcher
     pull_policy: never
     profiles:
@@ -118,17 +121,6 @@ services:
       default:
         aliases:
         - web
-  gamespy-gtr:
-    image: unispy-python
-    restart: always
-    volumes:
-    - ../../../${UNISPY_CONFIG_FILE:-common/config.json}:/unispy-server/common/config.json:ro
-    ports:
-    - 10086:10086/udp
-    command: python -u -m frontends.gamespy.protocols.game_traffic_relay.applications.server_launcher
-    pull_policy: never
-    profiles:
-    - gtr
   urs:
     image: unispy-python
     restart: unless-stopped
