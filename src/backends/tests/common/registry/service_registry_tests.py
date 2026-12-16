@@ -1,16 +1,15 @@
-"""Exercise discovery and instance ownership against real PostgreSQL and Redis."""
+"""Exercise discovery and instance ownership against real PostgreSQL."""
 
 from core.settings import runtime_options
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 from unittest import TestCase, skipUnless
-from unittest.mock import patch
+from datetime import timedelta
 from uuid import uuid4
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from redis.exceptions import ConnectionError as RedisUnavailable
-from sqlalchemy import delete, update
+from sqlalchemy import delete, update, func
 
 from backends.library.database.common import FrontendInfo
 from backends.library.database.engine import get_engine
@@ -21,7 +20,7 @@ from core.configs import ServerConfig
 
 @skipUnless(
     runtime_options.get("UNISPY_TEST_POSTGRES") == "1",
-    "requires disposable PostgreSQL and Redis",
+    "requires disposable PostgreSQL",
 )
 class RegistryTests(TestCase):
     def setUp(self):
@@ -39,19 +38,23 @@ class RegistryTests(TestCase):
         self.info = dict(
             server_id=str(self.server), client_ip="127.0.0.1", client_port=4555
         )
-        self.key = register.lease_key(self.server, "Directory")
         self.addCleanup(self.cleanup_registry)
 
     def cleanup_registry(self):
         with get_engine().begin() as db:
-            keys = db.execute(
-                delete(FrontendInfo)
+            db.execute(
+                delete(FrontendInfo).where(FrontendInfo.server_id == self.server)
+            )
+
+    def expire(self):
+        with get_engine().begin() as db:
+            db.execute(
+                update(FrontendInfo)
                 .where(FrontendInfo.server_id == self.server)
-                .returning(FrontendInfo.server_name, FrontendInfo.protocol)
-            ).all()
-        if keys:
-            register.leases.delete(
-                *(register.lease_key(self.server, name, proto) for name, proto in keys)
+                .values(
+                    update_time=func.timezone("UTC", func.clock_timestamp())
+                    - timedelta(seconds=register.LEASE_SECONDS + 1)
+                )
             )
 
     def post(self, action, instance=None, **fields):
@@ -119,17 +122,15 @@ class RegistryTests(TestCase):
         self.assertEqual(self.post("heartbeat", self.old).status_code, 409)
         self.assertEqual(self.post("unregister", self.old).json(), {"removed": False})
         self.assertEqual(self.discover(), before)
-        self.assertEqual(register.leases.get(self.key), str(self.current))
-        register.leases.expire(self.key, 0)
+        self.expire()
         self.assertEqual(self.post("heartbeat", self.old).status_code, 409)
         self.assertEqual(self.discover(online=True), [])
         self.assertEqual(self.discover(online=False)[0]["listening_port"], 2222)
         self.assertEqual(
             self.post("heartbeat", self.current, listening_port=3333).status_code, 200
         )
-        self.assertGreater(register.leases.ttl(self.key), 0)
         self.assertEqual(self.discover(online=True)[0]["listening_port"], 3333)
-        register.leases.expire(self.key, 0)
+        self.expire()
         self.assertEqual(
             self.post("unregister", self.current).json(), {"removed": False}
         )
@@ -144,41 +145,18 @@ class RegistryTests(TestCase):
         self.assertEqual(self.post("heartbeat", self.current).status_code, 409)
         self.assertEqual(self.discover(online=True), [])
 
-    def test_migrated_owner_honours_existing_lease_or_adopts_first_heartbeat(self):
-        for active in (True, False):
-            with self.subTest(active=active):
-                self.assertEqual(self.post("register", self.old).status_code, 200)
-                with get_engine().begin() as db:
-                    db.execute(
-                        update(FrontendInfo)
-                        .where(FrontendInfo.server_id == self.server)
-                        .values(instance_id=None)
-                    )
-                if active:
-                    self.assertEqual(
-                        self.post("heartbeat", self.current).status_code, 409
-                    )
-                    self.assertEqual(self.post("heartbeat", self.old).status_code, 200)
-                else:
-                    register.leases.delete(self.key)
-                    self.assertEqual(
-                        self.post("heartbeat", self.current).status_code, 200
-                    )
-                    self.assertEqual(self.post("heartbeat", self.old).status_code, 409)
-                self.assertEqual(len(self.discover(online=True)), 1)
-
-    def test_redis_error_rolls_back_new_registration(self):
+    def test_migrated_owner_is_offline_until_first_heartbeat(self):
         self.assertEqual(self.post("register", self.old).status_code, 200)
-        before = self.discover()
-        with patch.object(register.leases, "set", side_effect=RedisUnavailable()):
-            self.assertEqual(
-                self.post("register", self.current, listening_port=2222).status_code,
-                503,
+        with get_engine().begin() as db:
+            db.execute(
+                update(FrontendInfo)
+                .where(FrontendInfo.server_id == self.server)
+                .values(instance_id=None)
             )
-        self.assertEqual(self.discover(), before)
-        self.assertEqual(self.post("heartbeat", self.old).status_code, 200)
-        register.leases.set(self.key, str(self.current), ex=10)
         self.assertEqual(self.discover(online=True), [])
+        self.assertEqual(self.post("heartbeat", self.current).status_code, 200)
+        self.assertEqual(self.post("heartbeat", self.old).status_code, 409)
+        self.assertEqual(len(self.discover(online=True)), 1)
 
     def test_concurrent_replacement_and_old_heartbeat(self):
         config = ServerConfig.model_validate(self.body)
@@ -201,5 +179,5 @@ class RegistryTests(TestCase):
                 200,
             )
             old.result(timeout=5)
-        self.assertEqual(register.leases.get(self.key), str(self.current))
+        self.assertEqual(self.post("heartbeat", self.old).status_code, 409)
         self.assertEqual(self.discover(online=True)[0]["listening_port"], 2222)

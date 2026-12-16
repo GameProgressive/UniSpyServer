@@ -3,7 +3,6 @@
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request
-from redis.exceptions import RedisError
 from sqlalchemy.exc import SQLAlchemyError
 
 import backends.services.requests as req
@@ -42,7 +41,7 @@ def services(body: req.DiscoveryRequest, request: Request) -> list[dict]:
         return list_services(
             protocol, name if name is not None else server_name, online, server_id
         )
-    except (RedisError, SQLAlchemyError) as exc:
+    except SQLAlchemyError as exc:
         raise HTTPException(503, "Registry unavailable") from exc
 
 
@@ -55,7 +54,7 @@ def _activate(
         return fn(config, external_ip, instance or config.server_id)
     except LeaseConflict as exc:
         raise HTTPException(409, str(exc)) from exc
-    except (RedisError, SQLAlchemyError) as exc:
+    except SQLAlchemyError as exc:
         raise HTTPException(503, "Registry unavailable") from exc
 
 
@@ -80,5 +79,5 @@ def remove_service(request: Request, body: req.RemovalRequest) -> dict[str, bool
                 config.server_id, config.server_name, instance, config.protocol
             )
         }
-    except (RedisError, SQLAlchemyError) as exc:
+    except SQLAlchemyError as exc:
         raise HTTPException(503, "Registry unavailable") from exc

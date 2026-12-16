@@ -99,10 +99,13 @@ remain available as adapters. The common library cannot import a protocol.
 
 ServiceBase accepts a ServerConfig or a configuration key. The frontend
 registers its protocol, stable server ID, service name, listening endpoint
-and process instance with the backend. It renews the 90-second Redis lease
-every 30 seconds. PostgreSQL stores the owner. A new registration supersedes
-the previous instance. Stale heartbeats return HTTP 409, including after a
-Redis restart. An explicit shutdown revokes only the owning instance.
+and process instance with the backend. Every 30 seconds the backend records a heartbeat
+using PostgreSQL UTC time. Discovery reports the current owner as online
+only while its heartbeat is less than 90 seconds old. A new registration
+supersedes the previous instance. Stale heartbeats return HTTP 409.
+An explicit shutdown revokes only the owning instance. Database records
+remain available for offline discovery. Redis is still required for partner
+replay protection, notifications and the global readiness probe.
 
 Use POST /services with optional protocol, name, server_id and online filters.
 POST /services/common/SSLEdge with data.online=true returns active SSL Edge instances.

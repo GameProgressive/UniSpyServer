@@ -1,8 +1,17 @@
 from datetime import datetime
 from uuid import UUID as UUIDValue
 
-from sqlalchemy import UUID, CheckConstraint, String, UniqueConstraint, text
-from sqlalchemy.dialects.postgresql import INET
+from sqlalchemy import (
+    UUID,
+    CheckConstraint,
+    DateTime,
+    Index,
+    Text,
+    String,
+    UniqueConstraint,
+    text,
+)
+from sqlalchemy.dialects.postgresql import INET, ARRAY
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .base import Base
@@ -33,3 +42,16 @@ class FrontendInfo(Base):
     update_time: Mapped[datetime] = mapped_column(
         nullable=False, default=datetime.now, server_default=text("CURRENT_TIMESTAMP")
     )
+
+
+class RelayLease(Base):
+    __tablename__ = "relay_leases"
+    __table_args__ = (Index("relay_leases_expiry", "expires_at"), {"schema": "common"})
+
+    owner_id: Mapped[UUIDValue] = mapped_column(UUID, primary_key=True)
+    session_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    kind: Mapped[str]
+    ttl_seconds: Mapped[int]
+    capacity: Mapped[int]
+    participants: Mapped[list[str]] = mapped_column(ARRAY(Text))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

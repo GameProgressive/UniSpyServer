@@ -20,7 +20,8 @@ from backends.routers.gamespy.registry import router as gamespy_router
 from backends.routers.public_api.registry import router as public_api_router
 from backends.routers.sce.registry import router as sce_router
 from backends.routers.team17.registry import router as team17_router
-from backends.services.register import init_registry, leases
+from backends.services.register import init_registry
+from backends.library.networks.replay_cache import replay_cache
 from core.exceptions.general import UniSpyException
 from core.log_manager import LogManager
 
@@ -36,7 +37,7 @@ async def lifespan(app: FastAPI):
         app.state.relay_mode = runtime_options.get("UNISPY_NATNEG_MODE")
         yield
     finally:
-        leases.close()
+        replay_cache.close()
         get_engine().dispose()
 
 
@@ -104,7 +105,7 @@ def health(body: HealthRequest) -> dict[str, str]:
 def readiness(body: HealthRequest):
     try:
         init_database()
-        leases.ping()
+        replay_cache.ping()
     except (SQLAlchemyError, RedisError):
         return JSONResponse({"status": "unavailable"}, status_code=503)
     return {"status": "ready"}

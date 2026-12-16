@@ -136,6 +136,7 @@ class SchemaTests(unittest.TestCase):
             set(db.get_table_names(schema="common")),
             {
                 "frontend_info",
+                "relay_leases",
                 "partner_issuers",
                 "partner_rules",
                 "partner_keys",
@@ -245,9 +246,6 @@ class SchemaTests(unittest.TestCase):
             self.assertTrue(register.unregister(server, "Test", current))
             self.assertEqual(states(), {"gamespy": False, "dwc": False})
         finally:
-            register.leases.delete(
-                *(register.lease_key(server, "Test", p) for p in ("gamespy", "dwc"))
-            )
             with get_engine().begin() as conn:
                 conn.execute(
                     delete(FrontendInfo).where(FrontendInfo.server_id == server)

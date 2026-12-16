@@ -12,14 +12,14 @@ from backends.library.abstractions.bounded import bounded_route
 from backends.library.database.engine import get_engine
 from backends.services.partner_auth import service, wire
 from backends.services.partner_auth.requests import ResolveRequest
-from backends.services.register import leases
+from backends.library.networks.replay_cache import replay_cache
 
 router = APIRouter(route_class=bounded_route(wire.MAX_RESOLVER_BODY_BYTES))
 _NO_STORE = {"Cache-Control": "no-store"}
 
 
 def _claim(key: str, ttl: int) -> bool:
-    return bool(leases.set(key, "1", nx=True, ex=ttl))
+    return bool(replay_cache.set(key, "1", nx=True, ex=ttl))
 
 
 def _resolve(issuer: str, request: Request, body: bytes) -> Response:

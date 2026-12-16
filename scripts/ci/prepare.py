@@ -29,7 +29,7 @@ subprocess.run(
     check=True,
     stdout=subprocess.DEVNULL,
 )
-for migration in ("dwc", "ea", "sce", "publishers"):
+for migration in ("dwc", "ea", "sce", "publishers", "relay_leases"):
     subprocess.run(
         [
             "psql",

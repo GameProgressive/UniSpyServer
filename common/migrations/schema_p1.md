@@ -36,8 +36,8 @@ USAGE on both schemas and the appropriate table and sequence privileges.
 
 Registration, heartbeat and unregister accept an optional protocol field
 (default gamespy). Use lowercase identifiers such as dwc or ea. POST /services
-includes protocol. Redis leases now include protocol. Existing processes
-appear offline until their next heartbeat. Old leases expire within 90 seconds.
+includes protocol. PostgreSQL tracks heartbeat freshness per protocol. Rows without
+an owner appear offline until the next registration or first heartbeat.
 
 ## Existing split schemas and GameSpy deployments
 
@@ -76,3 +76,17 @@ After DWC, apply [ea.sql](ea.sql), [sce.sql](sce.sql) and
 and uses relative includes. Apply each once. Fresh databases created with
 `common/init.sql` include them. See [protocol setup](../../docs/protocols.md)
 and [Compose overlays](../../docs/protocols-compose.md).
+
+## Relay leases
+
+For existing split databases, run the following as the database owner before
+upgrading all backend instances. New databases include it through init.sql.
+
+```sh
+psql -X -v ON_ERROR_STOP=1 -f common/migrations/relay_leases.sql
+```
+
+Grant SELECT, INSERT, UPDATE and DELETE on common.relay_leases if the
+application uses a separate role. Drain existing relay rooms first. Redis
+leases are transient and do not migrate. Restart listeners after upgrading
+all workers so they allocate new rooms against the same PostgreSQL database.
