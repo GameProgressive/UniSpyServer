@@ -12,6 +12,8 @@ from ..aggregates.enums import (
 )
 from ..contracts.requests import (
     CheckRequest,
+    PMatchRequest,
+    ProfileListRequest,
     NewUserRequest,
     NicksRequest,
     OthersListRequest,
@@ -21,6 +23,7 @@ from ..contracts.requests import (
     UniqueSearchRequest,
     ValidRequest,
 )
+from .directory import PMatchHandler, ProfileListHandler
 from .client import (
     Client,
 )
@@ -59,9 +62,10 @@ class Switcher(SwitcherBase):
             self._requests.append((CommandName(name), raw_request))
 
     def _create_cmd_handlers(
-        self, name: CommandName, raw_request: str
+        self, name: object, raw_request: object
     ) -> CmdHandlerBase | None:
         assert isinstance(name, CommandName)
+        assert isinstance(raw_request, str)
         match name:
             case CommandName.CHECK:
                 return CheckHandler(self._client, CheckRequest.gs_parse(raw_request))
@@ -77,14 +81,12 @@ class Switcher(SwitcherBase):
                 return OthersListHandler(
                     self._client, OthersListRequest.gs_parse(raw_request)
                 )
-            case CommandName.PMATCH | CommandName.PROFILELIST:
-                from ..abstractions.contracts import RequestBase
-                from .directory import PMatchHandler, ProfileListHandler
-
-                cls = (
-                    PMatchHandler if name == CommandName.PMATCH else ProfileListHandler
+            case CommandName.PMATCH:
+                return PMatchHandler(self._client, PMatchRequest.gs_parse(raw_request))
+            case CommandName.PROFILELIST:
+                return ProfileListHandler(
+                    self._client, ProfileListRequest.gs_parse(raw_request)
                 )
-                return cls(self._client, RequestBase.gs_parse(raw_request))
             case CommandName.SEARCH:
                 return SearchHandler(self._client, SearchRequest.gs_parse(raw_request))
             case CommandName.SEARCHUNIQUE:

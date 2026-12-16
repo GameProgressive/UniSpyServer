@@ -26,7 +26,7 @@ class ErcAckResponse(InitResponse):
 
     def __init__(self, result: ErtAckResult) -> None:
         assert isinstance(result, ErtAckResult)
-        self._result = result
+        super().__init__(result)
 
 
 class NatifyResponse(CommonResponseBase):
@@ -47,6 +47,10 @@ class AddressCheckResponse(CommonResponseBase):
 
 class ConnectResponse(ResponseBase):
     _result: ConnectResult
+
+    def __init__(self, result: ConnectResult) -> None:
+        assert isinstance(result, ConnectResult)
+        super().__init__(result)
 
     def build(self) -> None:
         assert self._result.ip is not None

@@ -31,6 +31,7 @@ from frontends.gamespy.protocols.chat.contracts.responses import (
 )
 from frontends.gamespy.protocols.chat.contracts.results import (
     AtmResult,
+    CdKeyResult,
     CryptResult,
     GetChannelKeyResult,
     GetCKeyResult,
@@ -59,7 +60,7 @@ from frontends.gamespy.protocols.chat.contracts.results import (
 
 class GeneralResponseTests(unittest.TestCase):
     def test_cdkey(self):
-        response = CdKeyResponse()
+        response = CdKeyResponse(CdKeyResult())
         response.build()
         self.assertEqual(
             response.sending_buffer,
@@ -68,7 +69,7 @@ class GeneralResponseTests(unittest.TestCase):
 
     def test_crypt(self):
         result = CryptResult(secret_key="secret")
-        response = CryptResponse()
+        response = CryptResponse(result)
         response.build()
         self.assertEqual(
             response.sending_buffer,

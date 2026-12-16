@@ -22,7 +22,8 @@ class AvaliableRequest(fnt.AvaliableRequest, RequestBase):
         if data.raw_request[len(data.raw_request) - 1].to_bytes() != POSTFIX:
             raise QRException("Avaliable request postfix is invalid.")
 
-        data = AvaliableRequest(**data.model_dump())
+        data_dict = data.model_dump()
+        data = AvaliableRequest(**data_dict)
         return data
 
 
@@ -30,7 +31,8 @@ class ChallengeRequest(fnt.ChallengeRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "ChallengeRequest":
         data = RequestBase.gs_parse(raw_request)
-        data = ChallengeRequest(**data.model_dump())
+        data_dict = data.model_dump()
+        data = ChallengeRequest(**data_dict)
         return data
 
 
@@ -38,7 +40,8 @@ class ClientMessageAckRequest(fnt.ClientMessageAckRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "ClientMessageAckRequest":
         data = RequestBase.gs_parse(raw_request)
-        data = ClientMessageAckRequest(**data.model_dump())
+        data_dict = data.model_dump()
+        data = ClientMessageAckRequest(**data_dict)
         return data
 
 
@@ -46,7 +49,8 @@ class ClientMessageRequest(fnt.ClientMessageRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "ClientMessageRequest":
         data = RequestBase.gs_parse(raw_request)
-        data = ClientMessageRequest(**data.model_dump())
+        data_dict = data.model_dump()
+        data = ClientMessageRequest(**data_dict)
         return data
 
 
@@ -183,7 +187,8 @@ class EchoRequest(fnt.EchoRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "EchoRequest":
         data = RequestBase.gs_parse(raw_request)
-        data = EchoRequest(**data.model_dump())
+        data_dict = data.model_dump()
+        data = EchoRequest(**data_dict)
         return data
 
 
@@ -191,5 +196,6 @@ class KeepAliveRequest(fnt.KeepAliveRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "KeepAliveRequest":
         data = RequestBase.gs_parse(raw_request)
-        data = KeepAliveRequest(**data.model_dump())
+        data_dict = data.model_dump()
+        data = KeepAliveRequest(**data_dict)
         return data

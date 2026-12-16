@@ -56,7 +56,10 @@ class GetRandomRecordsRequest(fnt.GetRandomRecordsRequest, RequestBase):
 class GetRecordLimitRequest(fnt.GetRecordLimitRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "GetRecordLimitRequest":
-        return GetRecordLimitRequest(**RequestBase.gs_parse(raw_request).model_dump())
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = GetRecordLimitRequest(**data_dict)
+        return data
 
 
 class GetSpecificRecordsRequest(fnt.GetSpecificRecordsRequest, RequestBase):
@@ -122,4 +125,7 @@ class UpdateRecordRequest(fnt.UpdateRecordRequest, RequestBase):
 class GetRecordCountRequest(fnt.GetRecordCountRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "GetRecordCountRequest":
-        return GetRecordCountRequest(**RequestBase.gs_parse(raw_request).model_dump())
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = GetRecordCountRequest(**data_dict)
+        return data

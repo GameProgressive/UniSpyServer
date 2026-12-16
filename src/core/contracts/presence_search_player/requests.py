@@ -70,3 +70,11 @@ from pydantic import EmailStr
 
 class ValidRequest(RequestBase):
     email: EmailStr
+
+
+class PMatchRequest(RequestBase):
+    pass
+
+
+class ProfileListRequest(RequestBase):
+    pass

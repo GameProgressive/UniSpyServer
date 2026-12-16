@@ -2,34 +2,31 @@
 
 from typing import ClassVar
 
-from pydantic import BaseModel
+from pydantic import BaseModel, RootModel
 
 from ..abstractions.handler import CmdHandlerBase
 
 
 class RequestBase:
-    model: ClassVar[type[BaseModel]]
-
-    def __init__(self, data: BaseModel):
-        self.data = data
-
-    @classmethod
-    def gs_parse(cls, value):
-        return cls(cls.model.model_validate(value, from_attributes=True))
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> BaseModel:
+        # Codecs supply either an envelope or an already decoded command.
+        # Keep Python bytes intact until the validated REST request is serialized.
+        return RootModel[dict](dict(raw_request))
 
 
 class ResponseBase:
-    model: ClassVar[type[BaseModel]]
+    sending_buffer: BaseModel
 
     def __init__(self, result: BaseModel):
         self._result = result
 
-    def build(self):
-        return self._result
+    def build(self) -> None:
+        raise NotImplementedError
 
 
 class PacketHandler(CmdHandlerBase):
-    _request: RequestBase
+    _request: BaseModel
     _result: BaseModel
     _response: ResponseBase
     request_type: ClassVar[type[RequestBase]]
@@ -45,7 +42,7 @@ class PacketHandler(CmdHandlerBase):
         cls.request_type = fields["_request"]
         cls.result_type = fields["_result"]
         cls.response_type = fields["_response"]
-        if cls.response_type.model is not cls.result_type:
+        if cls.response_type.__annotations__["_result"] is not cls.result_type:
             raise TypeError(f"Response and result disagree for {cls.__name__}")
 
     def __init__(self, client, send):
@@ -73,7 +70,8 @@ class PacketHandler(CmdHandlerBase):
 
     def _response_send(self):
         # The codec batches the results before the connection writes one frame.
-        self.reply = self._response.build()
+        self._response.build()
+        self.reply = self._response.sending_buffer
 
     def _handle_exception(self, ex):
         raise ex
@@ -82,7 +80,7 @@ class PacketHandler(CmdHandlerBase):
         self._request = self.request_type.gs_parse(fields)
         self.path = path
         self.operation = None
-        self.fields = self._request.data.model_dump(mode="json", exclude_unset=True)
+        self.fields = self._request.model_dump(mode="json", exclude_unset=True)
         self.handle()
         return self.reply
 
@@ -95,9 +93,7 @@ class OperationHandler(PacketHandler):
             command.model_copy(update={"operation": operation})
         )
         self.fields = packet.model_dump(mode="json", exclude={"body"})
-        self.fields.update(
-            listener=name, data=self._request.data.model_dump(mode="json")
-        )
+        self.fields.update(listener=name, data=self._request.model_dump(mode="json"))
         self.path = f"{prefix}/{operation}Handler"
         self.operation = operation
         self.handle()

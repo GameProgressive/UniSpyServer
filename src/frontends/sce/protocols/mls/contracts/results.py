@@ -1,44 +1,46 @@
-import core.contracts.sce.mls_commands as api
-
-ConnectResult = api.ConnectResult
-DisconnectResult = api.DisconnectResult
-KeepAliveResult = api.KeepAliveResult
-AuthorizeResult = api.AuthorizeResult
-EchoResult = api.EchoResult
-EndSessionResult = api.EndSessionResult
-LogoutResult = api.LogoutResult
-ChatResult = api.ChatResult
-ListChannelsResult = api.ListChannelsResult
-ListChannelsExtraResult = api.ListChannelsExtraResult
-JoinChannelResult = api.JoinChannelResult
-ListPlayersResult = api.ListPlayersResult
-ListPlayersExtraResult = api.ListPlayersExtraResult
-CreateGameResult = api.CreateGameResult
-JoinGameResult = api.JoinGameResult
-ReportGameResult = api.ReportGameResult
-ListGamesResult = api.ListGamesResult
-ListGamesExtraResult = api.ListGamesExtraResult
-CreateClanResult = api.CreateClanResult
-GetMyClanResult = api.GetMyClanResult
-GetClanResult = api.GetClanResult
-GetPlayerResult = api.GetPlayerResult
-ServerVersionResult = api.ServerVersionResult
-LocationsResult = api.LocationsResult
-GetPolicyResult = api.GetPolicyResult
-FilterTextResult = api.FilterTextResult
-Directory8E01Result = api.Directory8E01Result
-Directory9601Result = api.Directory9601Result
-Directory1101Result = api.Directory1101Result
-Directory0B04Result = api.Directory0B04Result
-Directory5001Result = api.Directory5001Result
-Directory4E01Result = api.Directory4E01Result
-DirectoryD601Result = api.DirectoryD601Result
-Directory0F04Result = api.Directory0F04Result
-Directory6401Result = api.Directory6401Result
-Directory7A01Result = api.Directory7A01Result
-Directory7E01Result = api.Directory7E01Result
-Directory4C01Result = api.Directory4C01Result
-DirectoryD201Result = api.DirectoryD201Result
-Directory0D04Result = api.Directory0D04Result
-DirectoryF101Result = api.DirectoryF101Result
-Directory1204Result = api.Directory1204Result
+from core.contracts.sce.mls_commands import ConnectResult as ConnectResult
+from core.contracts.sce.mls_commands import DisconnectResult as DisconnectResult
+from core.contracts.sce.mls_commands import KeepAliveResult as KeepAliveResult
+from core.contracts.sce.mls_commands import AuthorizeResult as AuthorizeResult
+from core.contracts.sce.mls_commands import EchoResult as EchoResult
+from core.contracts.sce.mls_commands import EndSessionResult as EndSessionResult
+from core.contracts.sce.mls_commands import LogoutResult as LogoutResult
+from core.contracts.sce.mls_commands import ChatResult as ChatResult
+from core.contracts.sce.mls_commands import ListChannelsResult as ListChannelsResult
+from core.contracts.sce.mls_commands import (
+    ListChannelsExtraResult as ListChannelsExtraResult,
+)
+from core.contracts.sce.mls_commands import JoinChannelResult as JoinChannelResult
+from core.contracts.sce.mls_commands import ListPlayersResult as ListPlayersResult
+from core.contracts.sce.mls_commands import (
+    ListPlayersExtraResult as ListPlayersExtraResult,
+)
+from core.contracts.sce.mls_commands import CreateGameResult as CreateGameResult
+from core.contracts.sce.mls_commands import JoinGameResult as JoinGameResult
+from core.contracts.sce.mls_commands import ReportGameResult as ReportGameResult
+from core.contracts.sce.mls_commands import ListGamesResult as ListGamesResult
+from core.contracts.sce.mls_commands import ListGamesExtraResult as ListGamesExtraResult
+from core.contracts.sce.mls_commands import CreateClanResult as CreateClanResult
+from core.contracts.sce.mls_commands import GetMyClanResult as GetMyClanResult
+from core.contracts.sce.mls_commands import GetClanResult as GetClanResult
+from core.contracts.sce.mls_commands import GetPlayerResult as GetPlayerResult
+from core.contracts.sce.mls_commands import ServerVersionResult as ServerVersionResult
+from core.contracts.sce.mls_commands import LocationsResult as LocationsResult
+from core.contracts.sce.mls_commands import GetPolicyResult as GetPolicyResult
+from core.contracts.sce.mls_commands import FilterTextResult as FilterTextResult
+from core.contracts.sce.mls_commands import Directory8E01Result as Directory8E01Result
+from core.contracts.sce.mls_commands import Directory9601Result as Directory9601Result
+from core.contracts.sce.mls_commands import Directory1101Result as Directory1101Result
+from core.contracts.sce.mls_commands import Directory0B04Result as Directory0B04Result
+from core.contracts.sce.mls_commands import Directory5001Result as Directory5001Result
+from core.contracts.sce.mls_commands import Directory4E01Result as Directory4E01Result
+from core.contracts.sce.mls_commands import DirectoryD601Result as DirectoryD601Result
+from core.contracts.sce.mls_commands import Directory0F04Result as Directory0F04Result
+from core.contracts.sce.mls_commands import Directory6401Result as Directory6401Result
+from core.contracts.sce.mls_commands import Directory7A01Result as Directory7A01Result
+from core.contracts.sce.mls_commands import Directory7E01Result as Directory7E01Result
+from core.contracts.sce.mls_commands import Directory4C01Result as Directory4C01Result
+from core.contracts.sce.mls_commands import DirectoryD201Result as DirectoryD201Result
+from core.contracts.sce.mls_commands import Directory0D04Result as Directory0D04Result
+from core.contracts.sce.mls_commands import DirectoryF101Result as DirectoryF101Result
+from core.contracts.sce.mls_commands import Directory1204Result as Directory1204Result

@@ -1,4 +1,5 @@
 import core.contracts.presence_search_player.requests as fnt
+from frontends.gamespy.library.extentions.registration import registration_fields
 from frontends.gamespy.library.extentions.password_encoder import process_password
 
 from ..abstractions.contracts import (
@@ -27,23 +28,9 @@ class NewUserRequest(fnt.NewUserRequest, RequestBase):
     def gs_parse(raw_request: str) -> "NewUserRequest":
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
-        data_dict["password"] = process_password(data.request_dict)
-        data_dict["nick"] = data.request_dict["nick"]
-        data_dict["email"] = data.request_dict["email"]
-        data_dict["uniquenick"] = data.request_dict.get("uniquenick")
-        other_data = NewUserRequest.parse_other_info(data)
-        data = NewUserRequest(**data_dict, **other_data)
+        data_dict.update(registration_fields(data.request_dict))
+        data = NewUserRequest(**data_dict)
         return data
-
-    @staticmethod
-    def parse_other_info(data: RequestBase) -> dict:
-        other_data = {}
-        other_data["partner_id"] = data.request_dict.get("partnerid", 0)
-        other_data["product_id"] = data.request_dict.get("productid", 0)
-        other_data["game_name"] = data.request_dict.get("gamename")
-        other_data["game_port"] = data.request_dict.get("port")
-        other_data["cd_key"] = data.request_dict.get("cdkey")
-        return other_data
 
 
 class NicksRequest(fnt.NicksRequest, RequestBase):
@@ -151,4 +138,22 @@ class ValidRequest(fnt.ValidRequest, RequestBase):
         data_dict = data.model_dump()
         data_dict["email"] = data.request_dict["email"]
         data = ValidRequest(**data_dict)
+        return data
+
+
+class PMatchRequest(fnt.PMatchRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: str) -> "PMatchRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = PMatchRequest(**data_dict)
+        return data
+
+
+class ProfileListRequest(fnt.ProfileListRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: str) -> "ProfileListRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = ProfileListRequest(**data_dict)
         return data

@@ -3,6 +3,7 @@ import struct
 from socket import inet_ntoa
 
 import core.contracts.natneg.requests as fnt
+import frontends.gamespy.library.abstractions.contracts as lib
 
 from ..abstractions.contracts import (
     CommonRequestBase,
@@ -10,11 +11,12 @@ from ..abstractions.contracts import (
 )
 
 
-class AddressCheckRequest(fnt.AddressCheckRequest, CommonRequestBase):
+class AddressCheckRequest(fnt.AddressCheckRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "AddressCheckRequest":
         data = CommonRequestBase.gs_parse(raw_request)
-        data = AddressCheckRequest(**data.model_dump())
+        data_dict = data.model_dump()
+        data = AddressCheckRequest(**data_dict)
         return data
 
 
@@ -43,25 +45,27 @@ class ConnectAckRequest(fnt.ConnectAckRequest, RequestBase):
         return data
 
 
-class ConnectRequest(fnt.ConnectRequest, CommonRequestBase):
+class ConnectRequest(fnt.ConnectRequest, RequestBase):
     __doc__ = fnt.ConnectRequest.__doc__
 
     @staticmethod
     def gs_parse(raw_request: bytes) -> "ConnectRequest":
         data = CommonRequestBase.gs_parse(raw_request)
-        data = ConnectRequest(**data.model_dump())
+        data_dict = data.model_dump()
+        data = ConnectRequest(**data_dict)
         return data
 
 
-class ErtAckRequest(fnt.ErtAckRequest, CommonRequestBase):
+class ErtAckRequest(fnt.ErtAckRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "ErtAckRequest":
         data = CommonRequestBase.gs_parse(raw_request)
-        data = ErtAckRequest(**data.model_dump())
+        data_dict = data.model_dump()
+        data = ErtAckRequest(**data_dict)
         return data
 
 
-class InitRequest(fnt.InitRequest, CommonRequestBase):
+class InitRequest(fnt.InitRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "InitRequest":
         data = CommonRequestBase.gs_parse(raw_request)
@@ -83,11 +87,12 @@ class InitRequest(fnt.InitRequest, CommonRequestBase):
         return data
 
 
-class NatifyRequest(fnt.NatifyRequest, CommonRequestBase):
+class NatifyRequest(fnt.NatifyRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "NatifyRequest":
         data = CommonRequestBase.gs_parse(raw_request)
-        data = NatifyRequest(**data.model_dump())
+        data_dict = data.model_dump()
+        data = NatifyRequest(**data_dict)
         return data
 
 
@@ -105,7 +110,7 @@ class PreInitRequest(fnt.PreInitRequest, RequestBase):
         return data
 
 
-class ReportRequest(fnt.ReportRequest, CommonRequestBase):
+class ReportRequest(fnt.ReportRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "ReportRequest":
         data = CommonRequestBase.gs_parse(raw_request)
@@ -122,16 +127,16 @@ class ReportRequest(fnt.ReportRequest, CommonRequestBase):
         return data
 
 
-class GameTrafficRequest(RequestBase):
+class GameTrafficRequest(fnt.GameTrafficRequest, RequestBase):
     """Opaque game payload. Cookie is resolved from the bound socket, never from game bytes."""
 
     @staticmethod
     def gs_parse(raw_request: bytes) -> "GameTrafficRequest":
         from ..aggregates.enums import CommandName
 
-        return GameTrafficRequest(
-            raw_request=raw_request,
-            command_name=CommandName.RELAY_MSG,
-            version=0,
-            cookie=0,
-        )
+        # The socket already identified game traffic. It has no NATNEG header.
+        data = lib.RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data_dict.update(command_name=CommandName.RELAY_MSG, version=0, cookie=0)
+        data = GameTrafficRequest(**data_dict)
+        return data

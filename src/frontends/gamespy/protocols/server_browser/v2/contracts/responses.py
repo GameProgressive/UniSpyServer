@@ -35,9 +35,9 @@ class DeleteServerInfoResponse(AdHocResponseBase):
 
     def __init__(self, result: ServerInfoResult) -> None:
         assert isinstance(result, ServerInfoResult)
-        self._result = result
+        super().__init__(result)
 
-    def build(self):
+    def build(self) -> None:
         buffer = bytearray()
         buffer.append(ResponseType.DELETE_SERVER_MESSAGE)
         buffer.extend(self._result.game_server_info.host_ip_address_bytes)
@@ -45,9 +45,11 @@ class DeleteServerInfoResponse(AdHocResponseBase):
 
 
 class ServerInfoResponse(AdHocResponseBase):
+    _result: ServerInfoResult
+
     def __init__(self, result: ServerInfoResult) -> None:
         assert isinstance(result, ServerInfoResult)
-        self._result = result
+        super().__init__(result)
         self._buffer = bytearray()
 
     def build(self) -> None:
@@ -81,6 +83,10 @@ class ServerInfoResponse(AdHocResponseBase):
 class P2PGroupRoomListResponse(ServerListUpdateOptionResponseBase):
     _result: P2PGroupRoomListResult
 
+    def __init__(self, result: P2PGroupRoomListResult) -> None:
+        assert isinstance(result, P2PGroupRoomListResult)
+        super().__init__(result)
+
     def build(self) -> None:
         super().build()
         self.build_server_keys()
@@ -110,6 +116,10 @@ class P2PGroupRoomListResponse(ServerListUpdateOptionResponseBase):
 
 class ServerMainListResponse(ServerListUpdateOptionResponseBase):
     _result: ServerMainListResult
+
+    def __init__(self, result: ServerMainListResult) -> None:
+        assert isinstance(result, ServerMainListResult)
+        super().__init__(result)
 
     def __add_key_value_to_buffer(self, value):
         self._buffer.append(NTS_STRING_FLAG)
@@ -153,6 +163,10 @@ class ServerFullInfoListResponse(ServerListUpdateOptionResponseBase):
     """
 
     _result: ServerFullInfoListResult
+
+    def __init__(self, result: ServerFullInfoListResult) -> None:
+        assert isinstance(result, ServerFullInfoListResult)
+        super().__init__(result)
 
     def build(self) -> None:
         """

@@ -3,4 +3,11 @@ from . import results
 
 
 class Team17Response(ResponseBase):
-    model = results.Team17Result
+    _result: results.Team17Result
+
+    def __init__(self, result: results.Team17Result) -> None:
+        assert isinstance(result, results.Team17Result)
+        super().__init__(result)
+
+    def build(self) -> None:
+        self.sending_buffer = self._result

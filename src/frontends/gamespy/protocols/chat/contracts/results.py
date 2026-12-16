@@ -24,3 +24,7 @@ from core.contracts.chat.results import UserIPResult as UserIPResult
 from core.contracts.chat.results import UtmResult as UtmResult
 from core.contracts.chat.results import WhoIsResult as WhoIsResult
 from core.contracts.chat.results import WhoResult as WhoResult
+from core.contracts.chat.results import CdKeyResult as CdKeyResult
+from core.contracts.chat.results import InvitationResult as InvitationResult
+from core.contracts.chat.results import ControlResult as ControlResult
+from core.contracts.chat.results import RelayResult as RelayResult

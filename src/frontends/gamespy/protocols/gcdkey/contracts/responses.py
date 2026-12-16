@@ -16,6 +16,12 @@ def encode(reply: Reply) -> bytes:
 
 
 class PacketResponse(ResponseBase):
+    _result: PacketResult
+
+    def __init__(self, result: PacketResult) -> None:
+        assert isinstance(result, PacketResult)
+        super().__init__(result)
+
     def build(self) -> None:
         assert isinstance(self._result, PacketResult)
         assert self._result.reply is not None

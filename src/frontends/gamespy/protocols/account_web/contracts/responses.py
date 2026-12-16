@@ -3,4 +3,11 @@ from . import results
 
 
 class AccountWebResponse(ResponseBase):
-    model = results.AccountWebResult
+    _result: results.AccountWebResult
+
+    def __init__(self, result: results.AccountWebResult) -> None:
+        assert isinstance(result, results.AccountWebResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        self.sending_buffer = self._result

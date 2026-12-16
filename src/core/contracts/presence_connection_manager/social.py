@@ -1,11 +1,11 @@
-from .base import RequestBase, ResultBase
+from .base import ResultBase
+from .requests import SocialRequest
 
 
-class SocialCommand(RequestBase):
+class SocialCommand(SocialRequest):
     ticket: str
     actor: int
     profile: int
-    password_hash: str | None = None
 
 
 class SocialResult(ResultBase):
@@ -15,3 +15,15 @@ class SocialResult(ResultBase):
     status: dict[str, str] = {}
     error: int = 0
     quiet_flags: int = 0
+
+
+class SocialNotificationResult(ResultBase):
+    sender_id: int
+    timestamp: int
+    kind: int
+    message: str
+    status: dict[str, str]
+
+
+class DeleteProfileResult(ResultBase):
+    reply_id: str

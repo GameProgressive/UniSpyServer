@@ -20,6 +20,10 @@ class SocialPacketTests(unittest.TestCase):
         client = Client.__new__(Client)
         connection = Mock()
         client.connection = connection
+        client.is_log_raw = False
+        client.crypto = None
+        client.logger = Mock()
+        client._log_prefix = "[test]"
         client.info = ClientInfo()
         client.info.profile_id = 7
         client.info.namespace_id = 1

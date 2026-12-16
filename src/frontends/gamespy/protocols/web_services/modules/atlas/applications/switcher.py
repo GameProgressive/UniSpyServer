@@ -10,7 +10,7 @@ from frontends.gamespy.protocols.web_services.contracts.requests import (
 from ..abstractions.handler import (
     CmdHandlerBase,
 )
-from ..contracts.requests import parse_query
+from ..contracts.requests import StatisticsRequest
 from .handlers import StatisticsHandler
 
 
@@ -19,7 +19,9 @@ class Switcher(web.Switcher):
         self, name: str, raw_request: HttpData
     ) -> CmdHandlerBase | None:
         if name in ("GetPlayerStats", "GetGameStats", "GetTeamStats"):
-            return StatisticsHandler(self._client, parse_query(raw_request))
+            return StatisticsHandler(
+                self._client, StatisticsRequest.gs_parse(raw_request)
+            )
         if name in ("CreateSession", "SetReportIntention", "SubmitReportData"):
             request = SubmissionRequest.gs_parse(raw_request)
             if name == "SubmitReportData":

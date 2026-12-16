@@ -9,8 +9,13 @@ from ..aggregates.enums import (
     ResponseCode,
     WhoRequestType,
 )
-from .modes import member_prefix
+from .modes import member_prefix, encode_properties
 from .results import (
+    ControlResult,
+    RelayResult,
+    CryptResult,
+    InvitationResult,
+    CdKeyResult,
     AtmResult,
     GetChannelKeyResult,
     GetCKeyResult,
@@ -40,8 +45,11 @@ from .results import (
 
 
 class CdKeyResponse(ResponseBase):
-    def __init__(self) -> None:
-        pass
+    _result: CdKeyResult
+
+    def __init__(self, result: CdKeyResult) -> None:
+        assert isinstance(result, CdKeyResult)
+        super().__init__(result)
 
     def build(self) -> None:
         self.sending_buffer = (
@@ -50,8 +58,11 @@ class CdKeyResponse(ResponseBase):
 
 
 class CryptResponse(ResponseBase):
-    def __init__(self) -> None:
-        pass
+    _result: CryptResult
+
+    def __init__(self, result: CryptResult) -> None:
+        assert isinstance(result, CryptResult)
+        super().__init__(result)
 
     def build(self) -> None:
         self.sending_buffer = f":{SERVER_DOMAIN} {ResponseCode.SECUREKEY.value} * {CLIENT_KEY} {SERVER_KEY}\r\n"  # noqa
@@ -78,7 +89,7 @@ class ListResponse(ResponseBase):
 
     def __init__(self, result: ListResult) -> None:
         assert isinstance(result, ListResult)
-        self._result = result
+        super().__init__(result)
 
     def build(self) -> None:
         target = self._result.invoker_nick_name
@@ -104,7 +115,7 @@ class LoginResponse(ResponseBase):
 
     def __init__(self, result: LoginResult) -> None:
         assert isinstance(result, LoginResult)
-        self._result = result
+        super().__init__(result)
 
     def build(self) -> None:
         self.sending_buffer = f":{SERVER_DOMAIN} {ResponseCode.LOGIN.value} * {self._result.user_id} {self._result.profile_id}\r\n"  # noqa
@@ -115,7 +126,7 @@ class NickResponse(ResponseBase):
 
     def __init__(self, result: NickResult) -> None:
         assert isinstance(result, NickResult)
-        self._result = result
+        super().__init__(result)
 
     def build(self) -> None:
         self.sending_buffer = f":{SERVER_DOMAIN} {ResponseCode.WELCOME.value} {self._result.nick_name} :Welcome to UniSpy!\r\n"  # noqa
@@ -126,7 +137,7 @@ class PingResponse(ResponseBase):
 
     def __init__(self, result: PingResult) -> None:
         assert isinstance(result, PingResult)
-        self._result = result
+        super().__init__(result)
 
     def build(self) -> None:
         requester_irc_prefix = ResponseBase.build_irc_user_prefix(
@@ -140,7 +151,7 @@ class UserIPResponse(ResponseBase):
 
     def __init__(self, result: UserIPResult) -> None:
         assert isinstance(result, UserIPResult)
-        self._result = result
+        super().__init__(result)
 
     def build(self) -> None:
         self.sending_buffer = f":{SERVER_DOMAIN} {ResponseCode.USRIP.value} :@{self._result.remote_ip}\r\n"
@@ -151,7 +162,7 @@ class WhoIsResponse(ResponseBase):
 
     def __init__(self, result: WhoIsResult) -> None:
         assert isinstance(result, WhoIsResult)
-        self._result = result
+        super().__init__(result)
 
     def build(self) -> None:
         self.sending_buffer = f":{SERVER_DOMAIN} {ResponseCode.WHOISUSER.value} {self._result.nick_name} {self._result.user_name} {self._result.user_name} {self._result.public_ip_address} * :{self._result.user_name}\r\n"  # noqa
@@ -173,7 +184,7 @@ class WhoResponse(ResponseBase):
         assert isinstance(result, WhoResult)
         super().__init__(result)
 
-    def build(self):
+    def build(self) -> None:
         self.sending_buffer = ""
         for info in self._result.infos:
             self.sending_buffer += f":{SERVER_DOMAIN} {ResponseCode.WHOREPLY.value} * {info.channel_name} {info.user_name} {info.public_ip_addr} * {info.nick_name} H{member_prefix(info.role, info.member_modes)} *\r\n"  # noqa
@@ -191,6 +202,10 @@ class WhoResponse(ResponseBase):
 
 class GetChannelKeyResponse(ChannelResponseBase):
     _result: GetChannelKeyResult
+
+    def __init__(self, result: GetChannelKeyResult) -> None:
+        assert isinstance(result, GetChannelKeyResult)
+        super().__init__(result)
 
     def build(self) -> None:
         involker_irc_prefix = ResponseBase.build_irc_user_prefix(
@@ -318,6 +333,7 @@ class SetCKeyResponse(ResponseBase):
     _result: SetCKeyResult
 
     def __init__(self, result: SetCKeyResult) -> None:
+        assert isinstance(result, SetCKeyResult)
         super().__init__(result)
 
     def build(self) -> None:
@@ -404,11 +420,12 @@ class UtmResponse(ResponseBase):
         self.sending_buffer = f":{irc_prefix} {ResponseCode.UTM.value} {self._result.target_name} :{self._result.message}\r\n"
 
 
-from core.contracts.chat.results import RelayResult
-
-
 class RelayResponse(ResponseBase):
     _result: RelayResult
+
+    def __init__(self, result: RelayResult) -> None:
+        assert isinstance(result, RelayResult)
+        super().__init__(result)
 
     def build(self) -> None:
         r = self._result
@@ -423,8 +440,33 @@ class RelayResponse(ResponseBase):
 
 
 class InvitationResponse(ResponseBase):
-    def __init__(self, prefix: str, nick: str, channel: str):
-        self.sending_buffer = f":{prefix} INVITE {nick} :{channel}\r\n"
+    _result: InvitationResult
+
+    def __init__(self, result: InvitationResult) -> None:
+        assert isinstance(result, InvitationResult)
+        super().__init__(result)
 
     def build(self) -> None:
-        pass
+        result = self._result
+        self.sending_buffer = (
+            f":{result.prefix} INVITE {result.nick} :{result.channel}\r\n"
+        )
+
+
+class ControlResponse(ResponseBase):
+    _result: ControlResult
+
+    def __init__(self, result: ControlResult) -> None:
+        assert isinstance(result, ControlResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        lines = []
+        for reply in self._result.replies:
+            target = f" {reply.recipient}" if reply.recipient else ""
+            command = str(reply.code) if reply.code else "PRIVMSG"
+            text = reply.message if reply.code else ":" + reply.message
+            if reply.properties is not None:
+                text += " " + encode_properties(reply.properties)
+            lines.append(f":{SERVER_DOMAIN} {command}{target} {text}\r\n")
+        self.sending_buffer = "".join(lines)

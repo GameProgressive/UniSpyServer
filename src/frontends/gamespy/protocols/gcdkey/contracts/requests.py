@@ -1,17 +1,12 @@
 """Parse GameSpy Keymaster UDP frames. An SDK integer can be signed on the wire."""
 
 import re
-from itertools import cycle
 
 import core.contracts.gcdkey.requests as fnt
 
-from ..abstractions.contracts import RequestBase
+from ..abstractions.contracts import RequestBase, xcode as xcode
 from ..aggregates.enums import CommandName
 from ..aggregates.exceptions import PacketError
-
-
-def xcode(payload: bytes) -> bytes:
-    return bytes(value ^ mask for value, mask in zip(payload, cycle(b"gamespy")))
 
 
 def _number(value: str, *, signed: bool = True) -> int:
@@ -23,70 +18,92 @@ def _number(value: str, *, signed: bool = True) -> int:
     return number & 0xFFFFFFFF
 
 
-class PacketRequest(RequestBase):
+class Auth(fnt.Auth, RequestBase):
     @staticmethod
-    def gs_parse(raw_request: object) -> "PacketRequest":
-        if not isinstance(raw_request, bytes) or not 4 <= len(raw_request) <= 2048:
-            raise PacketError("invalid frame size")
-        frame = xcode(raw_request).decode("ascii")
-        if frame.endswith("\\\0"):
-            frame = frame[:-1]
-        head, command, *tail = frame.split("\\")
-        if head or not tail or "\0" in frame:
-            raise PacketError("invalid command")
-        command = command.lower()
-        if command == CommandName.KA and not any(tail):
-            return KeepAlive()
-        if not tail[0]:
-            tail.pop(0)
-        if tail and not tail[-1]:
-            tail.pop()
-        if len(tail) % 2 or len(set(tail[::2])) != len(tail) // 2:
-            raise PacketError("invalid field list")
-        fields = dict(zip(tail[::2], tail[1::2]))
-        try:
-            if command == CommandName.AUTH:
-                return Auth(
-                    product_id=_number(fields["pid"], signed=False),
-                    user_ip=_number(fields["ip"]),
-                    session_key=_number(fields["skey"]),
-                    challenge=fields["ch"],
-                    response=fields["resp"],
-                )
-            if command == CommandName.DISC:
-                return Disconnect(
-                    product_id=_number(fields["pid"], signed=False),
-                    key_hash=fields["cd"].lower(),
-                    user_ip=_number(fields["ip"]),
-                )
-            if command in ("uon", "un"):
-                return Reauth(
-                    command_name=command,
-                    session_key=_number(fields["skey"]),
-                    proof=fields["proof"],
-                )
-            if command == CommandName.UOFF:
-                return Unavailable(session_key=_number(fields["skey"]))
-        except KeyError as exc:
-            raise PacketError("missing field") from exc
-        raise PacketError("unknown command")
+    def gs_parse(raw_request: object) -> "Auth":
+        data = RequestBase.gs_parse(raw_request)
+        if data.command_name not in (CommandName.AUTH,):
+            raise PacketError("unexpected command")
+        data_dict = data.model_dump()
+        data_dict["product_id"] = _number(data.required("pid"), signed=False)
+        data_dict["user_ip"] = _number(data.required("ip"))
+        data_dict["session_key"] = _number(data.required("skey"))
+        data_dict["challenge"] = data.required("ch")
+        data_dict["response"] = data.required("resp")
+        data = Auth(**data_dict)
+        return data
 
 
-class Auth(fnt.Auth, PacketRequest):
-    pass
+class Disconnect(fnt.Disconnect, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: object) -> "Disconnect":
+        data = RequestBase.gs_parse(raw_request)
+        if data.command_name not in (CommandName.DISC,):
+            raise PacketError("unexpected command")
+        data_dict = data.model_dump()
+        data_dict["product_id"] = _number(data.required("pid"), signed=False)
+        data_dict["key_hash"] = data.required("cd").lower()
+        data_dict["user_ip"] = _number(data.required("ip"))
+        data = Disconnect(**data_dict)
+        return data
 
 
-class Disconnect(fnt.Disconnect, PacketRequest):
-    pass
+class Reauth(fnt.Reauth, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: object) -> "Reauth":
+        data = RequestBase.gs_parse(raw_request)
+        if data.command_name not in ("uon", "un"):
+            raise PacketError("unexpected command")
+        data_dict = data.model_dump()
+        data_dict["session_key"] = _number(data.required("skey"))
+        data_dict["proof"] = data.required("proof")
+        data = Reauth(**data_dict)
+        return data
 
 
-class Reauth(fnt.Reauth, PacketRequest):
-    pass
+class Unavailable(fnt.Unavailable, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: object) -> "Unavailable":
+        data = RequestBase.gs_parse(raw_request)
+        if data.command_name not in (CommandName.UOFF,):
+            raise PacketError("unexpected command")
+        data_dict = data.model_dump()
+        data_dict["session_key"] = _number(data.required("skey"))
+        data = Unavailable(**data_dict)
+        return data
 
 
-class Unavailable(fnt.Unavailable, PacketRequest):
-    pass
+class KeepAlive(fnt.KeepAlive, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: object) -> "KeepAlive":
+        data = RequestBase.gs_parse(raw_request)
+        if data.command_name not in (CommandName.KA,):
+            raise PacketError("unexpected command")
+        data_dict = data.model_dump()
+        data = KeepAlive(**data_dict)
+        return data
 
 
-class KeepAlive(fnt.KeepAlive, PacketRequest):
-    pass
+class PacketParser:
+    """Dispatch a decoded frame without decoding its payload twice."""
+
+    @staticmethod
+    def gs_parse(raw_request: bytes) -> RequestBase:
+        data = RequestBase.gs_parse(raw_request)
+        match data.command_name:
+            case CommandName.AUTH:
+                return Auth.gs_parse(data)
+            case CommandName.DISC:
+                return Disconnect.gs_parse(data)
+            case "uon" | "un":
+                return Reauth.gs_parse(data)
+            case CommandName.UOFF:
+                return Unavailable.gs_parse(data)
+            case CommandName.KA:
+                return KeepAlive.gs_parse(data)
+            case _:
+                raise PacketError("unknown command")
+
+
+# Existing SDK clients import this dispatcher by its original name.
+PacketRequest = PacketParser

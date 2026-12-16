@@ -5,7 +5,6 @@ import core.contracts.server_browser.v2.requests as fnt
 from ..abstractions.contracts import (
     AdHocRequestBase,
     RequestBase,
-    ServerListUpdateOptionRequestBase,
 )
 from ..aggregates.enums import (
     CommandName,
@@ -16,7 +15,7 @@ from ..aggregates.exceptions import (
 )
 
 
-class ServerListRequest(fnt.ServerListRequest, ServerListUpdateOptionRequestBase):
+class ServerListRequest(fnt.ServerListRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "ServerListRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -84,9 +83,10 @@ class ClientMessageRequest(fnt.ClientMessageRequest, RequestBase):
         return data
 
 
-class ServerInfoRequest(fnt.ServerInfoRequest, AdHocRequestBase):
+class ServerInfoRequest(fnt.ServerInfoRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "ServerInfoRequest":
         data = AdHocRequestBase.gs_parse(raw_request)
-        data = ServerInfoRequest(**data.model_dump())
+        data_dict = data.model_dump()
+        data = ServerInfoRequest(**data_dict)
         return data

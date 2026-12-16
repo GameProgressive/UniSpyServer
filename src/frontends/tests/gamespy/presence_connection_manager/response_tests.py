@@ -16,7 +16,7 @@ from frontends.gamespy.protocols.presence_connection_manager.contracts.responses
     LoginResponse,
     NewProfileResponse,
     NewUserResponse,
-    RegisterCDKeyResposne,
+    RegisterCDKeyResponse,
     RegisterNickResponse,
     StatusInfoResponse,
 )
@@ -34,13 +34,14 @@ from frontends.gamespy.protocols.presence_connection_manager.contracts.results i
     NewUserResult,
     RegisterCDKeyResult,
     RegisterNickResult,
+    KeepAliveResult,
     StatusInfoResult,
 )
 
 
 class ResponseTests(unittest.TestCase):
     def test_keep_alive(self):
-        response = KeepAliveResponse()
+        response = KeepAliveResponse(KeepAliveResult(operation_id=0))
         response.build()
         self.assertEqual(response.sending_buffer, "\\ka\\final\\")
 
@@ -89,22 +90,23 @@ class ResponseTests(unittest.TestCase):
             BlockListResult(operation_id=7, profile_ids=[1, 2, 3])
         )
         block_response.build()
-        self.assertEqual(block_response.sending_buffer,
-                         "\\blk\\3\\list\\1,2,3\\final\\")
+        self.assertEqual(
+            block_response.sending_buffer, "\\blk\\3\\list\\1,2,3\\final\\"
+        )
 
         empty_block_response = BlockListResponse(
             BlockListResult(operation_id=7, profile_ids=[])
         )
         empty_block_response.build()
-        self.assertEqual(empty_block_response.sending_buffer,
-                         "\\blk\\0\\list\\\\final\\")
+        self.assertEqual(
+            empty_block_response.sending_buffer, "\\blk\\0\\list\\\\final\\"
+        )
 
         buddy_response = BuddyListResponse(
             BuddyListResult(operation_id=7, profile_ids=[4, 5])
         )
         buddy_response.build()
-        self.assertEqual(buddy_response.sending_buffer,
-                         "\\bdy\\2\\list\\4,5\\final\\")
+        self.assertEqual(buddy_response.sending_buffer, "\\bdy\\2\\list\\4,5\\final\\")
 
     def test_buddy_messages(self):
         message_date = datetime(2026, 1, 2, 3, 4, 5, tzinfo=timezone.utc)
@@ -117,7 +119,7 @@ class ResponseTests(unittest.TestCase):
                     message="hello",
                     signature="signed-data",
                 )
-            ]
+            ],
         )
         response = BuddyMessageFriendAddResponse(friend_add)
         response.build()
@@ -132,7 +134,7 @@ class ResponseTests(unittest.TestCase):
                 BuddyMessageResult.BuddyMessageData(
                     from_profile_id=11, date=message_date, message="message"
                 )
-            ]
+            ],
         )
         response = BuddyMessageResponse(message)
         response.build()
@@ -147,7 +149,7 @@ class ResponseTests(unittest.TestCase):
                 BuddyMessageUTMResult.BuddyMessageUTMData(
                     from_profile_id=12, date=message_date, message="utm"
                 )
-            ]
+            ],
         )
         response = BuddyMessageUTMResponse(utm)
         response.build()
@@ -193,7 +195,7 @@ class ResponseTests(unittest.TestCase):
                 unique_nick="player_unique",
                 email="player@example.com",
                 extra_infos={"countrycode": "US", "birthday": "20000101"},
-            )
+            ),
         )
         response = GetProfileResponse(result)
         response.build()
@@ -218,18 +220,13 @@ class ResponseTests(unittest.TestCase):
             "\\npr\\\\profileid\\42\\id\\8\\final\\",
         )
 
-        register_cd_key = RegisterCDKeyResposne(
-            RegisterCDKeyResult(operation_id=9))
+        register_cd_key = RegisterCDKeyResponse(RegisterCDKeyResult(operation_id=9))
         register_cd_key.build()
-        self.assertEqual(
-            register_cd_key.sending_buffer, "\\rc\\\\id\\9\\final\\"
-        )
+        self.assertEqual(register_cd_key.sending_buffer, "\\rc\\\\id\\9\\final\\")
 
-        register_nick = RegisterNickResponse(
-            RegisterNickResult(operation_id=10))
+        register_nick = RegisterNickResponse(RegisterNickResult(operation_id=10))
         register_nick.build()
-        self.assertEqual(register_nick.sending_buffer,
-                         "\\rn\\\\id\\10\\final\\")
+        self.assertEqual(register_nick.sending_buffer, "\\rn\\\\id\\10\\final\\")
 
 
 if __name__ == "__main__":

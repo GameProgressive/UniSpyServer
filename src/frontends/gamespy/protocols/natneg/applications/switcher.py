@@ -12,6 +12,7 @@ from ..contracts.requests import (
     InitRequest,
     NatifyRequest,
     PingRequest,
+    PreInitRequest,
     ReportRequest,
 )
 from .client import Client
@@ -93,11 +94,12 @@ class Switcher(SwitcherBase):
             case CommandName.REPORT:
                 return ReportHandler(self._client, ReportRequest.gs_parse(raw_request))
             case CommandName.PRE_INIT:
-                from ..abstractions.contracts import RequestBase
                 from .preinit import PreInitHandler
 
-                if len(raw_request) < 18:
+                if len(raw_request) < 18 or raw_request[12] > 1:
                     return None
-                return PreInitHandler(self._client, RequestBase.gs_parse(raw_request))
+                return PreInitHandler(
+                    self._client, PreInitRequest.gs_parse(raw_request)
+                )
             case _:
                 return None

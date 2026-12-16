@@ -5,12 +5,12 @@ from unittest.mock import Mock
 from core.contracts.natneg.base import MAGIC_DATA
 from core.contracts.presence_search_player.directory import DirectoryResult, Match
 from frontends.gamespy.protocols.natneg.applications.preinit import Pending
-from frontends.gamespy.protocols.presence_search_player.applications.directory import (
+from frontends.gamespy.protocols.presence_search_player.contracts.responses import (
     PMatchResponse,
     ProfileListResponse,
 )
-from frontends.gamespy.protocols.presence_connection_manager.abstractions.contracts import (
-    RequestBase,
+from frontends.gamespy.protocols.presence_connection_manager.contracts.requests import (
+    SocialRequest,
 )
 from frontends.gamespy.protocols.game_status.contracts.requests import (
     NewGameRequest,
@@ -76,7 +76,7 @@ class GameSpyWireTests(unittest.TestCase):
             "inviteto",
             "pinvite",
         ):
-            req = RequestBase.gs_parse(f"\\{name}\\1\\id\\5\\final\\")
+            req = SocialRequest.gs_parse(f"\\{name}\\1\\id\\5\\final\\")
             self.assertEqual(req.command_name.value, name)
             self.assertEqual(req.operation_id, 5)
 
@@ -99,3 +99,55 @@ class GameSpyWireTests(unittest.TestCase):
         self.assertIsNone(update.connection_id)
         self.assertTrue(update.is_done)
         self.assertEqual(update.game_data, "score\x011")
+
+    def test_social_reply_fields(self):
+        from frontends.gamespy.protocols.presence_connection_manager.contracts.responses import (
+            SocialErrorResponse,
+            SocialNotificationResponse,
+            DeleteProfileResponse,
+        )
+        from frontends.gamespy.protocols.presence_connection_manager.contracts.results import (
+            SocialResult,
+            SocialNotificationResult,
+            DeleteProfileResult,
+        )
+
+        message = SocialNotificationResult(
+            operation_id=5,
+            sender_id=7,
+            timestamp=100,
+            kind=1,
+            message="hello",
+            status={},
+        )
+        for reply, expected in (
+            (
+                SocialNotificationResponse(message),
+                "\\bm\\1\\f\\7\\date\\100\\msg\\hello\\final\\",
+            ),
+            (
+                SocialNotificationResponse(
+                    message.model_copy(update={"status": {"state": "2"}})
+                ),
+                "\\bsi\\\\profile\\7\\state\\2\\final\\",
+            ),
+            (
+                SocialErrorResponse(SocialResult(operation_id=5, error=4)),
+                "\\error\\\\err\\4\\id\\5\\final\\",
+            ),
+            (
+                DeleteProfileResponse(
+                    DeleteProfileResult(operation_id=0, reply_id="1")
+                ),
+                "\\dpr\\1\\id\\1\\final\\",
+            ),
+        ):
+            reply.build()
+            self.assertEqual(reply.sending_buffer, expected)
+
+    def test_update_user_info_excludes_cleartext(self):
+        request = SocialRequest.gs_parse(
+            "\\updateui\\1\\password\\sample\\id\\5\\final\\"
+        )
+        self.assertTrue(request.password_hash)
+        self.assertNotIn("sample", request.model_dump_json())

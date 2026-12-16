@@ -26,6 +26,10 @@ from .requests import (
     NewUserRequest,
 )
 from .results import (
+    SocialResult,
+    SocialNotificationResult,
+    DeleteProfileResult,
+    KeepAliveResult,
     AddBuddyResult,
     BlockListResult,
     BuddyListResult,
@@ -49,8 +53,11 @@ from .results import (
 
 
 class KeepAliveResponse(ResponseBase):
-    def __init__(self) -> None:
-        pass
+    _result: KeepAliveResult
+
+    def __init__(self, result: KeepAliveResult) -> None:
+        assert isinstance(result, KeepAliveResult)
+        super().__init__(result)
 
     def build(self) -> None:
         self.sending_buffer = "\\ka\\final\\"
@@ -60,12 +67,12 @@ class LoginResponse(ResponseBase):
     _request: LoginRequest
     _result: LoginResult
 
-    def __init__(self, result: LoginResult):
+    def __init__(self, result: LoginResult) -> None:
         super().__init__(result)
 
         assert isinstance(result, LoginResult)
 
-    def build(self):
+    def build(self) -> None:
         # Archived SDK packet fixtures predate backend-generated proofs.
         response_proof = self._result.server_proof or generate_proof(
             self._result.user_data,
@@ -96,7 +103,7 @@ class NewUserResponse(ResponseBase):
 
         assert isinstance(result, NewUserResult)
 
-    def build(self):
+    def build(self) -> None:
         self.sending_buffer = f"\\nur\\userid\\{self._result.user_id}\\profileid\\{self._result.profile_id}\\id\\{self._result.operation_id}\\final\\"
 
 
@@ -104,32 +111,28 @@ class NewUserResponse(ResponseBase):
 
 
 class AddBuddyResponse(ResponseBase):
+    _result: AddBuddyResult
+
     def __init__(self, result: AddBuddyResult) -> None:
-        assert issubclass(type(result), AddBuddyResult)
+        assert isinstance(result, AddBuddyResult)
         super().__init__(result)
 
     def build(self) -> None:
-        # return super().build()
-        raise NotImplementedError()
-        # \bm\<buddy message type>\f\<profile id>\date\<date>
-        # GPI_BM_MESSAGE: \msg\<msg>\
-        # GPI_BM_UTM:\msg\<msg>\
-        # GPI_BM_REQUEST:\msg\|signed|<signed data>\
-        # GPI_BM_AUTH:
-        # GPI_BM_REVOKE:
-        # GPI_BM_STATUS:\msg\|s|<status code>\ or \msg\|ss|<status info status string>|ls|<location string>|ip|<ip>|p|<product id>|qm|<quiet mode flag>
-        # GPI_BM_INVITE:\msg\|p|<product id>|l|<location string>
-        # GPI_BM_PING:\msg\\
+        result = self._result
+        self.sending_buffer = (
+            f"\\bm\\2\\f\\{result.sender_id}\\date\\{result.timestamp}"
+            f"\\msg\\|signed|{result.signature}\\final\\"
+        )
 
 
 class BlockListResponse(ResponseBase):
     _result: BlockListResult
 
-    def __init__(self, result: BlockListResult):
+    def __init__(self, result: BlockListResult) -> None:
         assert isinstance(result, BlockListResult)
-        self._result = result
+        super().__init__(result)
 
-    def build(self):
+    def build(self) -> None:
         # \blk\< num in list >\list\< profileid list - comma delimited >\final\
         self.sending_buffer = f"\\blk\\{len(self._result.profile_ids)}\\list\\"
         self.sending_buffer += ",".join(str(pid) for pid in self._result.profile_ids)
@@ -139,10 +142,11 @@ class BlockListResponse(ResponseBase):
 class BuddyListResponse(ResponseBase):
     _result: BuddyListResult
 
-    def __init__(self, result: BuddyListResult):
+    def __init__(self, result: BuddyListResult) -> None:
+        assert isinstance(result, BuddyListResult)
         super().__init__(result)
 
-    def build(self):
+    def build(self) -> None:
         # \bdy\< num in list >\list\< profileid list - comma delimited >\final\
         self.sending_buffer = f"\\bdy\\{len(self._result.profile_ids)}\\list\\"
         self.sending_buffer += ",".join(str(pid) for pid in self._result.profile_ids)
@@ -152,6 +156,11 @@ class BuddyListResponse(ResponseBase):
 # region Buddy Message (no operation id needed)
 class BuddyMessageResponseBase(ResponseBase):
     _result: BuddyMessageResultBase
+
+    def __init__(self, result: BuddyMessageResultBase) -> None:
+        assert isinstance(result, BuddyMessageResultBase)
+        super().__init__(result)
+
     _type: BuddyMessageType
 
     def build(self) -> None:
@@ -179,11 +188,11 @@ class BuddyMessageFriendAddResponse(BuddyMessageResponseBase):
     _result: BuddyMessageFriendAddResult
 
     def __init__(self, result: BuddyMessageFriendAddResult) -> None:
+        assert isinstance(result, BuddyMessageFriendAddResult)
         super().__init__(result)
 
-    def _build_extra(
-        self, data: BuddyMessageFriendAddResult.BuddyMessageFriendAddData
-    ) -> None:
+    def _build_extra(self, data: BuddyMessageDataBase) -> None:
+        assert isinstance(data, BuddyMessageFriendAddResult.BuddyMessageFriendAddData)
         self.sending_buffer += f"\\msg\\{data.message}|signed|{data.signature}"
 
 
@@ -192,9 +201,11 @@ class BuddyMessageResponse(BuddyMessageResponseBase):
     _result: BuddyMessageResult
 
     def __init__(self, result: BuddyMessageResult) -> None:
+        assert isinstance(result, BuddyMessageResult)
         super().__init__(result)
 
-    def _build_extra(self, data: BuddyMessageResult.BuddyMessageData) -> None:
+    def _build_extra(self, data: BuddyMessageDataBase) -> None:
+        assert isinstance(data, BuddyMessageResult.BuddyMessageData)
         self.sending_buffer += f"\\message\\{data.message}"
 
 
@@ -203,9 +214,11 @@ class BuddyMessageUTMResponse(BuddyMessageResponseBase):
     _result: BuddyMessageUTMResult
 
     def __init__(self, result: BuddyMessageUTMResult) -> None:
+        assert isinstance(result, BuddyMessageUTMResult)
         super().__init__(result)
 
-    def _build_extra(self, data: BuddyMessageResult.BuddyMessageData) -> None:
+    def _build_extra(self, data: BuddyMessageDataBase) -> None:
+        assert isinstance(data, BuddyMessageUTMResult.BuddyMessageUTMData)
         self.sending_buffer += f"\\message\\{data.message}"
 
 
@@ -213,21 +226,29 @@ class BuddyMessageUTMResponse(BuddyMessageResponseBase):
 class BuddyMessageRevokeResponse(BuddyMessageResponseBase):
     _result: BuddyMessageRevokResult
 
+    def __init__(self, result: BuddyMessageRevokResult) -> None:
+        assert isinstance(result, BuddyMessageRevokResult)
+        super().__init__(result)
+
 
 @final
 class BuddyMessageAuthResponse(BuddyMessageResponseBase):
     _result: BuddyMessageAuthResult
 
+    def __init__(self, result: BuddyMessageAuthResult) -> None:
+        assert isinstance(result, BuddyMessageAuthResult)
+        super().__init__(result)
+
 
 class StatusInfoResponse(ResponseBase):
     _result: StatusInfoResult
 
-    def __init__(self, result: StatusInfoResult):
+    def __init__(self, result: StatusInfoResult) -> None:
 
         assert isinstance(result, StatusInfoResult)
         super().__init__(result)
 
-    def build(self):
+    def build(self) -> None:
         # \bsi\\state\\profile\\bip\\bport\\hostip\\hprivip\\qport\\hport\\sessflags\\rstatus\\gameType\\gameVnt\\gameMn\\product\\qmodeflags\
         self.sending_buffer = (
             f"\\bsi\\state\\{self._result.status_state}\\"
@@ -248,12 +269,12 @@ class GetProfileResponse(ResponseBase):
     _result: GetProfileResult
     _request: GetProfileRequest
 
-    def __init__(self, result: GetProfileResult):
+    def __init__(self, result: GetProfileResult) -> None:
 
         assert isinstance(result, GetProfileResult)
         super().__init__(result)
 
-    def build(self):
+    def build(self) -> None:
         self.sending_buffer = (
             f"\\pi\\profileid\\{self._result.user_profile.profile_id}"
             + f"\\nick\\{self._result.user_profile.nick}"
@@ -273,23 +294,80 @@ class NewProfileResponse(ResponseBase):
     _request: NewProfileRequest
     _result: NewProfileResult
 
-    def __init__(self, result: NewProfileResult):
+    def __init__(self, result: NewProfileResult) -> None:
         assert isinstance(result, NewProfileResult)
         super().__init__(result)
 
-    def build(self):
+    def build(self) -> None:
         self.sending_buffer = f"\\npr\\\\profileid\\{self._result.profile_id}\\id\\{self._result.operation_id}\\final\\"
 
 
-class RegisterCDKeyResposne(ResponseBase):
+class RegisterCDKeyResponse(ResponseBase):
     _result: RegisterCDKeyResult
 
-    def build(self):
+    def __init__(self, result: RegisterCDKeyResult) -> None:
+        assert isinstance(result, RegisterCDKeyResult)
+        super().__init__(result)
+
+    def build(self) -> None:
         self.sending_buffer = f"\\rc\\\\id\\{self._result.operation_id}\\final\\"
 
 
 class RegisterNickResponse(ResponseBase):
     _result: RegisterNickResult
 
+    def __init__(self, result: RegisterNickResult) -> None:
+        assert isinstance(result, RegisterNickResult)
+        super().__init__(result)
+
     def build(self) -> None:
         self.sending_buffer = f"\\rn\\\\id\\{self._result.operation_id}\\final\\"
+
+
+class SocialErrorResponse(ResponseBase):
+    _result: SocialResult
+
+    def __init__(self, result: SocialResult) -> None:
+        assert isinstance(result, SocialResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        result = self._result
+        self.sending_buffer = (
+            f"\\error\\\\err\\{result.error}\\id\\{result.operation_id}\\final\\"
+        )
+
+
+class DeleteProfileResponse(ResponseBase):
+    _result: DeleteProfileResult
+
+    def __init__(self, result: DeleteProfileResult) -> None:
+        assert isinstance(result, DeleteProfileResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        result = self._result
+        self.sending_buffer = f"\\dpr\\1\\id\\{result.reply_id}\\final\\"
+
+
+class SocialNotificationResponse(ResponseBase):
+    _result: SocialNotificationResult
+
+    def __init__(self, result: SocialNotificationResult) -> None:
+        assert isinstance(result, SocialNotificationResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        result = self._result
+        if result.status:
+            fields = {"bsi": "", "profile": result.sender_id, **result.status}
+        else:
+            fields = {
+                "bm": result.kind,
+                "f": result.sender_id,
+                "date": result.timestamp,
+                "msg": result.message,
+            }
+        self.sending_buffer = (
+            "".join(f"\\{key}\\{value}" for key, value in fields.items()) + "\\final\\"
+        )

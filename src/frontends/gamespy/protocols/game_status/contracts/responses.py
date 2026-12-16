@@ -15,6 +15,10 @@ from .results import (
 class AuthGameResponse(ResponseBase):
     _result: AuthGameResult
 
+    def __init__(self, result: AuthGameResult) -> None:
+        assert isinstance(result, AuthGameResult)
+        super().__init__(result)
+
     def build(self) -> None:
         # fmt: off
         self.sending_buffer = f"\\sesskey\\{self._result.session_key}\\lid\\{self._result.local_id}\\final\\"
@@ -25,6 +29,10 @@ class AuthGameResponse(ResponseBase):
 class AuthPlayerResponse(ResponseBase):
     _result: AuthPlayerResult
 
+    def __init__(self, result: AuthPlayerResult) -> None:
+        assert isinstance(result, AuthPlayerResult)
+        super().__init__(result)
+
     def build(self) -> None:
         self.sending_buffer = f"\\pauthr\\{self._result.profile_id}\\lid\\{self._result.local_id}\\final\\"
 
@@ -32,6 +40,10 @@ class AuthPlayerResponse(ResponseBase):
 @final
 class GetPlayerDataResponse(ResponseBase):
     _result: GetPlayerDataResult
+
+    def __init__(self, result: GetPlayerDataResult) -> None:
+        assert isinstance(result, GetPlayerDataResult)
+        super().__init__(result)
 
     def build(self) -> None:
         mod_time = int(self._result.modified.timestamp())
@@ -42,6 +54,10 @@ class GetPlayerDataResponse(ResponseBase):
 class GetProfileIdResponse(ResponseBase):
     _result: GetProfileIdResult
 
+    def __init__(self, result: GetProfileIdResult) -> None:
+        assert isinstance(result, GetProfileIdResult)
+        super().__init__(result)
+
     def build(self) -> None:
         # fmt: off
         self.sending_buffer = f"\\getpidr\\{self._result.profile_id}\\lid\\{self._result.local_id}\\final\\"
@@ -51,6 +67,10 @@ class GetProfileIdResponse(ResponseBase):
 @final
 class SetPlayerDataResponse(ResponseBase):
     _result: SetPlayerDataResult
+
+    def __init__(self, result: SetPlayerDataResult) -> None:
+        assert isinstance(result, SetPlayerDataResult)
+        super().__init__(result)
 
     def build(self) -> None:
         # \\setpdr\\1\\lid\\2\\pid\\100000\\mod\\12345

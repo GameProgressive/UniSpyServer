@@ -1,3 +1,13 @@
-from ..abstractions.contracts import RequestBase as SubmissionRequest
+import core.contracts.web_services.requests as fnt
+from frontends.gamespy.library.network.http_data import HttpData
 
-__all__ = ["SubmissionRequest"]
+from ..abstractions.contracts import RequestBase
+
+
+class SubmissionRequest(fnt.SubmissionRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: HttpData) -> "SubmissionRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = SubmissionRequest(**data_dict)
+        return data

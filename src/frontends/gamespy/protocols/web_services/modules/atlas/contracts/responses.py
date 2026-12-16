@@ -13,6 +13,10 @@ from ..contracts.results import StatisticsResult
 class StatisticsResponse(ResponseBase):
     _result: StatisticsResult
 
+    def __init__(self, result: StatisticsResult) -> None:
+        assert isinstance(result, StatisticsResult)
+        super().__init__(result)
+
     def build(self) -> None:
         data = self._result
         scope = SCOPES[data.action]

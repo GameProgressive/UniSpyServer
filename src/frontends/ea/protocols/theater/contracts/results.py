@@ -1,16 +1,14 @@
-import core.contracts.ea.theater_commands as api
-
-ConnectResult = api.ConnectResult
-DisconnectResult = api.DisconnectResult
-KeepAliveResult = api.KeepAliveResult
-CreateGameResult = api.CreateGameResult
-GetGameDataResult = api.GetGameDataResult
-UpdateGameResult = api.UpdateGameResult
-EnterGameResult = api.EnterGameResult
-UpdatePlayerResult = api.UpdatePlayerResult
-PlayerEnterResult = api.PlayerEnterResult
-PlayerLeaveResult = api.PlayerLeaveResult
-EchoResult = api.EchoResult
-PingResult = api.PingResult
-HandshakeResult = api.HandshakeResult
-UserResult = api.UserResult
+from core.contracts.ea.theater_commands import ConnectResult as ConnectResult
+from core.contracts.ea.theater_commands import DisconnectResult as DisconnectResult
+from core.contracts.ea.theater_commands import KeepAliveResult as KeepAliveResult
+from core.contracts.ea.theater_commands import CreateGameResult as CreateGameResult
+from core.contracts.ea.theater_commands import GetGameDataResult as GetGameDataResult
+from core.contracts.ea.theater_commands import UpdateGameResult as UpdateGameResult
+from core.contracts.ea.theater_commands import EnterGameResult as EnterGameResult
+from core.contracts.ea.theater_commands import UpdatePlayerResult as UpdatePlayerResult
+from core.contracts.ea.theater_commands import PlayerEnterResult as PlayerEnterResult
+from core.contracts.ea.theater_commands import PlayerLeaveResult as PlayerLeaveResult
+from core.contracts.ea.theater_commands import EchoResult as EchoResult
+from core.contracts.ea.theater_commands import PingResult as PingResult
+from core.contracts.ea.theater_commands import HandshakeResult as HandshakeResult
+from core.contracts.ea.theater_commands import UserResult as UserResult

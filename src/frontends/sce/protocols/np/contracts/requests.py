@@ -1,71 +1,158 @@
+from pydantic import BaseModel
+
 import core.contracts.sce.np_commands as fnt
 
 from ..abstractions.contracts import RequestBase
 
 
-class ConnectRequest(RequestBase):
-    model = fnt.ConnectRequest
+class ConnectRequest(fnt.ConnectRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "ConnectRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = ConnectRequest(**data_dict)
+        return data
 
 
-class DisconnectRequest(RequestBase):
-    model = fnt.DisconnectRequest
+class DisconnectRequest(fnt.DisconnectRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "DisconnectRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = DisconnectRequest(**data_dict)
+        return data
 
 
-class KeepAliveRequest(RequestBase):
-    model = fnt.KeepAliveRequest
+class KeepAliveRequest(fnt.KeepAliveRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "KeepAliveRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = KeepAliveRequest(**data_dict)
+        return data
 
 
-class BindAddressRequest(RequestBase):
-    model = fnt.BindAddressRequest
+class BindAddressRequest(fnt.BindAddressRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "BindAddressRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = BindAddressRequest(**data_dict)
+        return data
 
 
-class LogoutRequest(RequestBase):
-    model = fnt.LogoutRequest
+class LogoutRequest(fnt.LogoutRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "LogoutRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = LogoutRequest(**data_dict)
+        return data
 
 
-class LoginRequest(RequestBase):
-    model = fnt.LoginRequest
+class LoginRequest(fnt.LoginRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "LoginRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = LoginRequest(**data_dict)
+        return data
 
 
-class CreateAccountRequest(RequestBase):
-    model = fnt.CreateAccountRequest
+class CreateAccountRequest(fnt.CreateAccountRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "CreateAccountRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = CreateAccountRequest(**data_dict)
+        return data
 
 
-class AddFriendRequest(RequestBase):
-    model = fnt.AddFriendRequest
+class AddFriendRequest(fnt.AddFriendRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "AddFriendRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = AddFriendRequest(**data_dict)
+        return data
 
 
-class RemoveFriendRequest(RequestBase):
-    model = fnt.RemoveFriendRequest
+class RemoveFriendRequest(fnt.RemoveFriendRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "RemoveFriendRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = RemoveFriendRequest(**data_dict)
+        return data
 
 
-class BlockUserRequest(RequestBase):
-    model = fnt.BlockUserRequest
+class BlockUserRequest(fnt.BlockUserRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "BlockUserRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = BlockUserRequest(**data_dict)
+        return data
 
 
-class UnblockUserRequest(RequestBase):
-    model = fnt.UnblockUserRequest
+class UnblockUserRequest(fnt.UnblockUserRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "UnblockUserRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = UnblockUserRequest(**data_dict)
+        return data
 
 
-class ListServersRequest(RequestBase):
-    model = fnt.ListServersRequest
+class ListServersRequest(fnt.ListServersRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "ListServersRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = ListServersRequest(**data_dict)
+        return data
 
 
-class ListWorldsRequest(RequestBase):
-    model = fnt.ListWorldsRequest
+class ListWorldsRequest(fnt.ListWorldsRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "ListWorldsRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = ListWorldsRequest(**data_dict)
+        return data
 
 
-class GetPeerAddressRequest(RequestBase):
-    model = fnt.GetPeerAddressRequest
+class GetPeerAddressRequest(fnt.GetPeerAddressRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "GetPeerAddressRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = GetPeerAddressRequest(**data_dict)
+        return data
 
 
-class GetTicketRequest(RequestBase):
-    model = fnt.GetTicketRequest
+class GetTicketRequest(fnt.GetTicketRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "GetTicketRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = GetTicketRequest(**data_dict)
+        return data
 
 
-class UnsupportedRequest(RequestBase):
-    model = fnt.UnsupportedRequest
+class UnsupportedRequest(fnt.UnsupportedRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "UnsupportedRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = UnsupportedRequest(**data_dict)
+        return data
 
 
-class InvalidRequest(RequestBase):
-    model = fnt.InvalidRequest
+class InvalidRequest(fnt.InvalidRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "InvalidRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = InvalidRequest(**data_dict)
+        return data

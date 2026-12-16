@@ -58,3 +58,7 @@ class ReportRequest(CommonRequestBase):
     game_name: str
     nat_type: NatType
     mapping_scheme: NatPortMappingScheme
+
+
+class GameTrafficRequest(RequestBase):
+    """Opaque game datagram routed by its socket binding."""

@@ -1,7 +1,8 @@
 import unittest
 
 from frontends.gamespy.protocols.gcdkey.contracts.requests import (
-    PacketRequest as Parser,
+    Auth,
+    PacketParser as Parser,
 )
 from frontends.gamespy.protocols.gcdkey.contracts.requests import xcode
 
@@ -11,6 +12,17 @@ from .gcdkey_fixtures import frame
 
 
 class WireTests(unittest.TestCase):
+    def test_typed_auth(self):
+        packet = frame()
+        request = Parser.gs_parse(packet)
+        assert type(request) is Auth
+        self.assertEqual(request, Auth.gs_parse(packet))
+        self.assertEqual(request.session_key, 0xFFFFFFFF)
+        self.assertNotIn("fields", request.model_dump())
+        self.assertNotIn("raw_request", request.model_dump())
+        with self.assertRaises(ValueError):
+            Auth.gs_parse(xcode(b"\\ka\\"))
+
     def test_invalid_packets(self):
         for packet in (
             b"",

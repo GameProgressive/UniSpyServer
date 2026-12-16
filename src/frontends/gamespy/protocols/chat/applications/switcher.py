@@ -2,11 +2,11 @@ from frontends.gamespy.library.abstractions.client import ClientBase
 from frontends.gamespy.library.abstractions.handler import CmdHandlerBase
 from frontends.gamespy.library.abstractions.switcher import SwitcherBase
 
-from ..abstractions.contracts import RequestBase
 from ..aggregates.enums import CommandName
 from ..contracts.requests import (
     AtmRequest,
     CdkeyRequest,
+    ControlRequest,
     CryptRequest,
     GetChannelKeyRequest,
     GetCKeyRequest,
@@ -113,7 +113,9 @@ class Switcher(SwitcherBase):
                 | CommandName.DELUSERMODE
                 | CommandName.LISTUSERMODES
             ):
-                return ControlHandler(self._client, RequestBase.gs_parse(raw_request))
+                return ControlHandler(
+                    self._client, ControlRequest.gs_parse(raw_request)
+                )
             # region General
             case CommandName.CRYPT:
                 return CryptHandler(self._client, CryptRequest.gs_parse(raw_request))

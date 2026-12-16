@@ -13,7 +13,7 @@ class HeartbeatPreRequest(fnt.HeartbeatPreRequest, RequestBase):
     __doc__ = fnt.HeartbeatPreRequest.__doc__
 
     @staticmethod
-    def gs_parse(raw_request: str) -> RequestBase:
+    def gs_parse(raw_request: str) -> "HeartbeatPreRequest":
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
         data_dict["game_name"] = data.request_dict["gamename"]
@@ -27,7 +27,7 @@ class LegacyHeartbeatRequest(fnt.LegacyHeartbeatRequest, RequestBase):
     __doc__ = fnt.LegacyHeartbeatRequest.__doc__
 
     @staticmethod
-    def gs_parse(raw_request: str) -> RequestBase:
+    def gs_parse(raw_request: str) -> "LegacyHeartbeatRequest":
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
         data_dict["command_name"] = CommandName.HEARTBEAT

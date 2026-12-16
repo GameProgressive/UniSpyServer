@@ -1,91 +1,203 @@
+from pydantic import BaseModel
+
 import core.contracts.sce.dme_commands as fnt
 
 from ..abstractions.contracts import RequestBase
 
 
-class ConnectRequest(RequestBase):
-    model = fnt.ConnectRequest
+class ConnectRequest(fnt.ConnectRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "ConnectRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = ConnectRequest(**data_dict)
+        return data
 
 
-class DisconnectRequest(RequestBase):
-    model = fnt.DisconnectRequest
+class DisconnectRequest(fnt.DisconnectRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "DisconnectRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = DisconnectRequest(**data_dict)
+        return data
 
 
-class KeepAliveRequest(RequestBase):
-    model = fnt.KeepAliveRequest
+class KeepAliveRequest(fnt.KeepAliveRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "KeepAliveRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = KeepAliveRequest(**data_dict)
+        return data
 
 
-class EchoRequest(RequestBase):
-    model = fnt.EchoRequest
+class EchoRequest(fnt.EchoRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "EchoRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = EchoRequest(**data_dict)
+        return data
 
 
-class AdmitServerRequest(RequestBase):
-    model = fnt.AdmitServerRequest
+class AdmitServerRequest(fnt.AdmitServerRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "AdmitServerRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = AdmitServerRequest(**data_dict)
+        return data
 
 
-class AdmitPlayerRequest(RequestBase):
-    model = fnt.AdmitPlayerRequest
+class AdmitPlayerRequest(fnt.AdmitPlayerRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "AdmitPlayerRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = AdmitPlayerRequest(**data_dict)
+        return data
 
 
-class ReadyRequest(RequestBase):
-    model = fnt.ReadyRequest
+class ReadyRequest(fnt.ReadyRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "ReadyRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = ReadyRequest(**data_dict)
+        return data
 
 
-class ReadyRequireRequest(RequestBase):
-    model = fnt.ReadyRequireRequest
+class ReadyRequireRequest(fnt.ReadyRequireRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "ReadyRequireRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = ReadyRequireRequest(**data_dict)
+        return data
 
 
-class ReadyTcpRequest(RequestBase):
-    model = fnt.ReadyTcpRequest
+class ReadyTcpRequest(fnt.ReadyTcpRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "ReadyTcpRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = ReadyTcpRequest(**data_dict)
+        return data
 
 
-class SetReceiveFlagRequest(RequestBase):
-    model = fnt.SetReceiveFlagRequest
+class SetReceiveFlagRequest(fnt.SetReceiveFlagRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "SetReceiveFlagRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = SetReceiveFlagRequest(**data_dict)
+        return data
 
 
-class BroadcastRequest(RequestBase):
-    model = fnt.BroadcastRequest
+class BroadcastRequest(fnt.BroadcastRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "BroadcastRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = BroadcastRequest(**data_dict)
+        return data
 
 
-class UnicastRequest(RequestBase):
-    model = fnt.UnicastRequest
+class UnicastRequest(fnt.UnicastRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "UnicastRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = UnicastRequest(**data_dict)
+        return data
 
 
-class MulticastRequest(RequestBase):
-    model = fnt.MulticastRequest
+class MulticastRequest(fnt.MulticastRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "MulticastRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = MulticastRequest(**data_dict)
+        return data
 
 
-class EndGameRequest(RequestBase):
-    model = fnt.EndGameRequest
+class EndGameRequest(fnt.EndGameRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "EndGameRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = EndGameRequest(**data_dict)
+        return data
 
 
-class StartGameRequest(RequestBase):
-    model = fnt.StartGameRequest
+class StartGameRequest(fnt.StartGameRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "StartGameRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = StartGameRequest(**data_dict)
+        return data
 
 
-class BeginGameSessionRequest(RequestBase):
-    model = fnt.BeginGameSessionRequest
+class BeginGameSessionRequest(fnt.BeginGameSessionRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "BeginGameSessionRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = BeginGameSessionRequest(**data_dict)
+        return data
 
 
-class AddressProbeRequest(RequestBase):
-    model = fnt.AddressProbeRequest
+class AddressProbeRequest(fnt.AddressProbeRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "AddressProbeRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = AddressProbeRequest(**data_dict)
+        return data
 
 
-class BindAddressRequest(RequestBase):
-    model = fnt.BindAddressRequest
+class BindAddressRequest(fnt.BindAddressRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "BindAddressRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = BindAddressRequest(**data_dict)
+        return data
 
 
-class EchoDatagramRequest(RequestBase):
-    model = fnt.EchoDatagramRequest
+class EchoDatagramRequest(fnt.EchoDatagramRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "EchoDatagramRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = EchoDatagramRequest(**data_dict)
+        return data
 
 
-class BroadcastDatagramRequest(RequestBase):
-    model = fnt.BroadcastDatagramRequest
+class BroadcastDatagramRequest(fnt.BroadcastDatagramRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "BroadcastDatagramRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = BroadcastDatagramRequest(**data_dict)
+        return data
 
 
-class UnicastDatagramRequest(RequestBase):
-    model = fnt.UnicastDatagramRequest
+class UnicastDatagramRequest(fnt.UnicastDatagramRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "UnicastDatagramRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = UnicastDatagramRequest(**data_dict)
+        return data
 
 
-class MulticastDatagramRequest(RequestBase):
-    model = fnt.MulticastDatagramRequest
+class MulticastDatagramRequest(fnt.MulticastDatagramRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "MulticastDatagramRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = MulticastDatagramRequest(**data_dict)
+        return data

@@ -135,7 +135,9 @@ class SDKLiveReplayTests(unittest.TestCase):
         self.assertEqual(
             chat.CryptRequest.gs_parse(PACKETS["Crypt"]["request"]).gamename, "gmtest"
         )
-        self.check_packet("Crypt", irc.CryptResponse())
+        self.check_packet(
+            "Crypt", irc.CryptResponse(cr.CryptResult(secret_key="secret"))
+        )
         chat.UserIPRequest.gs_parse(PACKETS["UserIP"]["request"])
         self.check_packet(
             "UserIP", irc.UserIPResponse(cr.UserIPResult(remote_ip="127.0.0.1"))

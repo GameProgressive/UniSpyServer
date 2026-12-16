@@ -88,7 +88,7 @@ class ChannelResponseBase(ResponseBase):
 
 
 class ChannelHandlerBase(PostLoginHandlerBase):
-    _request: ChannelRequestBase
+    _request: shared.ChannelRequestBase
     _response: ResponseBase
     _result: ResultBase
     _channel: ChatChannelCaches
@@ -161,11 +161,11 @@ class ChannelMessageRequestBase(shared.ChannelMessageRequestBase, ChannelRequest
 
 
 class ChannelMessageHandlerBase(ChannelHandlerBase):
-    _request: ChannelMessageRequestBase
+    _request: shared.ChannelMessageRequestBase
     _result: ChannelMessageResultBase
 
-    def __init__(self, client: Client, request: ChannelMessageRequestBase):
-        assert isinstance(request, ChannelMessageRequestBase)
+    def __init__(self, client: Client, request: RequestBase):
+        assert isinstance(request, shared.ChannelMessageRequestBase)
         super().__init__(client, request)
         self._is_broadcast = True
         self._is_except_sender = True

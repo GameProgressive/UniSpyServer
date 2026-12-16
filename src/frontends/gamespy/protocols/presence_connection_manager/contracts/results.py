@@ -58,3 +58,13 @@ from core.contracts.presence_connection_manager.results import (
 from core.contracts.presence_connection_manager.results import (
     StatusResult as StatusResult,
 )
+from core.contracts.presence_connection_manager.results import (
+    KeepAliveResult as KeepAliveResult,
+)
+from core.contracts.presence_connection_manager.social import (
+    SocialResult as SocialResult,
+)
+from core.contracts.presence_connection_manager.social import (
+    SocialNotificationResult as SocialNotificationResult,
+    DeleteProfileResult as DeleteProfileResult,
+)

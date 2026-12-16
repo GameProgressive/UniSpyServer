@@ -3,64 +3,176 @@ from . import results
 
 
 class ConnectResponse(ResponseBase):
-    model = results.ConnectResult
+    _result: results.ConnectResult
+
+    def __init__(self, result: results.ConnectResult) -> None:
+        assert isinstance(result, results.ConnectResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        self.sending_buffer = self._result
 
 
 class DisconnectResponse(ResponseBase):
-    model = results.DisconnectResult
+    _result: results.DisconnectResult
+
+    def __init__(self, result: results.DisconnectResult) -> None:
+        assert isinstance(result, results.DisconnectResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        self.sending_buffer = self._result
 
 
 class KeepAliveResponse(ResponseBase):
-    model = results.KeepAliveResult
+    _result: results.KeepAliveResult
+
+    def __init__(self, result: results.KeepAliveResult) -> None:
+        assert isinstance(result, results.KeepAliveResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        self.sending_buffer = self._result
 
 
 class AuthorizeResponse(ResponseBase):
-    model = results.AuthorizeResult
+    _result: results.AuthorizeResult
+
+    def __init__(self, result: results.AuthorizeResult) -> None:
+        assert isinstance(result, results.AuthorizeResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        self.sending_buffer = self._result
 
 
 class EchoResponse(ResponseBase):
-    model = results.EchoResult
+    _result: results.EchoResult
+
+    def __init__(self, result: results.EchoResult) -> None:
+        assert isinstance(result, results.EchoResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        self.sending_buffer = self._result
 
 
 class GetUniverseInformationResponse(ResponseBase):
-    model = results.GetUniverseInformationResult
+    _result: results.GetUniverseInformationResult
+
+    def __init__(self, result: results.GetUniverseInformationResult) -> None:
+        assert isinstance(result, results.GetUniverseInformationResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        self.sending_buffer = self._result
 
 
 class GetStatsResponse(ResponseBase):
-    model = results.GetStatsResult
+    _result: results.GetStatsResult
+
+    def __init__(self, result: results.GetStatsResult) -> None:
+        assert isinstance(result, results.GetStatsResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        self.sending_buffer = self._result
 
 
 class UpdateStatsResponse(ResponseBase):
-    model = results.UpdateStatsResult
+    _result: results.UpdateStatsResult
+
+    def __init__(self, result: results.UpdateStatsResult) -> None:
+        assert isinstance(result, results.UpdateStatsResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        self.sending_buffer = self._result
 
 
 class GetAccountResponse(ResponseBase):
-    model = results.GetAccountResult
+    _result: results.GetAccountResult
+
+    def __init__(self, result: results.GetAccountResult) -> None:
+        assert isinstance(result, results.GetAccountResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        self.sending_buffer = self._result
 
 
 class FindAccountResponse(ResponseBase):
-    model = results.FindAccountResult
+    _result: results.FindAccountResult
+
+    def __init__(self, result: results.FindAccountResult) -> None:
+        assert isinstance(result, results.FindAccountResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        self.sending_buffer = self._result
 
 
 class GetLeaderboardResponse(ResponseBase):
-    model = results.GetLeaderboardResult
+    _result: results.GetLeaderboardResult
+
+    def __init__(self, result: results.GetLeaderboardResult) -> None:
+        assert isinstance(result, results.GetLeaderboardResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        self.sending_buffer = self._result
 
 
 class GetClanResponse(ResponseBase):
-    model = results.GetClanResult
+    _result: results.GetClanResult
+
+    def __init__(self, result: results.GetClanResult) -> None:
+        assert isinstance(result, results.GetClanResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        self.sending_buffer = self._result
 
 
 class GetClanMembersResponse(ResponseBase):
-    model = results.GetClanMembersResult
+    _result: results.GetClanMembersResult
+
+    def __init__(self, result: results.GetClanMembersResult) -> None:
+        assert isinstance(result, results.GetClanMembersResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        self.sending_buffer = self._result
 
 
 class AnnouncementsResponse(ResponseBase):
-    model = results.AnnouncementsResult
+    _result: results.AnnouncementsResult
+
+    def __init__(self, result: results.AnnouncementsResult) -> None:
+        assert isinstance(result, results.AnnouncementsResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        self.sending_buffer = self._result
 
 
 class UniverseStatusResponse(ResponseBase):
-    model = results.UniverseStatusResult
+    _result: results.UniverseStatusResult
+
+    def __init__(self, result: results.UniverseStatusResult) -> None:
+        assert isinstance(result, results.UniverseStatusResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        self.sending_buffer = self._result
 
 
 class UnknownResourceResponse(ResponseBase):
-    model = results.UnknownResourceResult
+    _result: results.UnknownResourceResult
+
+    def __init__(self, result: results.UnknownResourceResult) -> None:
+        assert isinstance(result, results.UnknownResourceResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        self.sending_buffer = self._result

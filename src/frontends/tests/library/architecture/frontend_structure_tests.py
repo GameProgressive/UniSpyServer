@@ -29,11 +29,18 @@ class StructureTests(TestCase):
         class Packet(BaseModel):
             value: int
 
-        class Request(commands.RequestBase):
-            model = Packet
+        class Request(Packet, commands.RequestBase):
+            @staticmethod
+            def gs_parse(raw_request: dict | BaseModel) -> "Request":
+                data = commands.RequestBase.gs_parse(raw_request)
+                data_dict = data.model_dump()
+                return Request(**data_dict)
 
         class Response(commands.ResponseBase):
-            model = Packet
+            _result: Packet
+
+            def build(self) -> None:
+                self.sending_buffer = self._result
 
         class Echo(commands.PacketHandler):
             _request: Request
@@ -128,7 +135,46 @@ class StructureTests(TestCase):
                 with self.subTest(module=module, operation=op):
                     handler = switcher.handlers[op]
                     self.assertTrue(issubclass(handler, commands.OperationHandler))
-                    self.assertIs(handler.request_type.model, model)
-                    self.assertIs(
-                        handler.response_type.model, getattr(api, op + "Result")
+                    self.assertTrue(issubclass(handler.request_type, model))
+                    self.assertIsInstance(
+                        vars(handler.request_type)["gs_parse"], staticmethod
                     )
+                    self.assertIn("build", vars(handler.response_type))
+                    self.assertIs(
+                        handler.response_type.__annotations__["_result"],
+                        getattr(api, op + "Result"),
+                    )
+
+    def test_frontend_contracts(self):
+        from importlib import import_module
+        from typing import get_type_hints
+
+        root = Path(__file__).parents[3]
+        for path in root.rglob("contracts/requests.py"):
+            if "tests" in path.parts:
+                continue
+            package = ".".join(path.parent.relative_to(root.parent).parts)
+            requests = import_module(package + ".requests")
+            for name, cls in vars(requests).items():
+                if not isinstance(cls, type) or cls.__module__ != requests.__name__:
+                    continue
+                if not issubclass(cls, BaseModel):
+                    continue
+                with self.subTest(package=package, request=name):
+                    self.assertIs(cls.__bases__[0], getattr(requests.fnt, name))
+                    self.assertEqual(cls.__bases__[1].__name__, "RequestBase")
+                    self.assertIsInstance(vars(cls)["gs_parse"], staticmethod)
+                    hints = get_type_hints(vars(cls)["gs_parse"].__func__)
+                    self.assertIn("raw_request", hints)
+                    self.assertIs(hints["return"], cls)
+            responses = import_module(package + ".responses")
+            results = import_module(package + ".results")
+            for name, cls in vars(responses).items():
+                if not isinstance(cls, type) or cls.__module__ != responses.__name__:
+                    continue
+                with self.subTest(package=package, response=name):
+                    result = cls.__annotations__["_result"]
+                    self.assertTrue(result.__module__.startswith("core.contracts."))
+                    self.assertIn(result, vars(results).values())
+                    self.assertIs(get_type_hints(cls.__init__)["result"], result)
+                    self.assertTrue(callable(cls.build))

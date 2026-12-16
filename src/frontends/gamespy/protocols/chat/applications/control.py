@@ -1,46 +1,18 @@
-from core.contracts.chat.results import ControlResult
-
-from ..abstractions.contracts import SERVER_DOMAIN, RequestBase, ResponseBase
 from ..abstractions.handler import CmdHandlerBase
 from ..aggregates.enums import CommandName
-from ..contracts.modes import encode_properties, parse_properties
-
-
-class ControlResponse(ResponseBase):
-    _result: ControlResult
-
-    def build(self):
-        lines = []
-        for reply in self._result.replies:
-            target = f" {reply.recipient}" if reply.recipient else ""
-            command = str(reply.code) if reply.code else "PRIVMSG"
-            text = reply.message if reply.code else ":" + reply.message
-            if reply.properties is not None:
-                text += " " + encode_properties(reply.properties)
-            lines.append(f":{SERVER_DOMAIN} {command}{target} {text}\r\n")
-        self.sending_buffer = "".join(lines)
+from ..contracts.requests import ControlRequest
+from ..contracts.responses import ControlResponse
+from ..contracts.results import ControlResult
 
 
 class ControlHandler(CmdHandlerBase):
-    _request: RequestBase
+    _request: ControlRequest
     _result: ControlResult
     _response: ControlResponse
 
     def _prepare_data(self):
         super()._prepare_data()
         info = self._client.info
-        if self._request.command_name in (
-            CommandName.SETCHANPROPS,
-            CommandName.SETUSERMODE,
-        ):
-            body = self._temp_data["data"]
-            irc = body["irc"]
-            args = irc["params"][1:] + ([irc["trailing"]] if irc["trailing"] else [])
-            body["properties"] = parse_properties(
-                " ".join(args), self._request.command_name == CommandName.SETUSERMODE
-            ).model_dump(mode="json")
-            irc["params"] = irc["params"][:1]
-            irc["trailing"] = ""
         if self._request.command_name == CommandName.OPER:
             info.operator_id = None
         self._temp_data["data"].update(

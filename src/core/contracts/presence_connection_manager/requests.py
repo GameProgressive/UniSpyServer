@@ -266,3 +266,9 @@ class UpdateUserInfoRequest(RequestBase):
 class AuthRequest(RequestBase):
     nick: str
     sig: str
+
+
+class SocialRequest(RequestBase):
+    """Wire fields for the social command group, before session enrichment."""
+
+    password_hash: str | None = None

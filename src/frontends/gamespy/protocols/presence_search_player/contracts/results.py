@@ -27,3 +27,7 @@ from core.contracts.presence_search_player.results import (
     UniqueSearchResult as UniqueSearchResult,
 )
 from core.contracts.presence_search_player.results import ValidResult as ValidResult
+from core.contracts.presence_search_player.directory import (
+    DirectoryResult as DirectoryResult,
+    Match as Match,
+)

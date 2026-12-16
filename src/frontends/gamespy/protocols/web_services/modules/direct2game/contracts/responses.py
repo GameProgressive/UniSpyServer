@@ -14,6 +14,10 @@ from .results import (
 class GetPurchaseHistoryResponse(ResponseBase):
     _result: GetPurchaseHistoryResult
 
+    def __init__(self, result: GetPurchaseHistoryResult) -> None:
+        assert isinstance(result, GetPurchaseHistoryResult)
+        super().__init__(result)
+
     def build(self) -> None:
         self._content = SoapEnvelop("GetPurchaseHistoryResult")
         self._content.add("status")
@@ -26,6 +30,10 @@ class GetPurchaseHistoryResponse(ResponseBase):
 
 class GetStoreAvailabilityResponse(ResponseBase):
     _result: GetStoreAvailabilityResult
+
+    def __init__(self, result: GetStoreAvailabilityResult) -> None:
+        assert isinstance(result, GetStoreAvailabilityResult)
+        super().__init__(result)
 
     def build(self) -> None:
         self._content = SoapEnvelop("GetStoreAvailabilityResult")

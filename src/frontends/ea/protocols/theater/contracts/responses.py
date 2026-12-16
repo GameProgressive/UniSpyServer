@@ -4,63 +4,160 @@ from . import results
 
 
 class ConnectResponse(ResponseBase):
-    model = results.ConnectResult
+    _result: results.ConnectResult
+
+    def __init__(self, result: results.ConnectResult) -> None:
+        assert isinstance(result, results.ConnectResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        self.sending_buffer = self._result
 
 
 class DisconnectResponse(ResponseBase):
-    model = results.DisconnectResult
+    _result: results.DisconnectResult
+
+    def __init__(self, result: results.DisconnectResult) -> None:
+        assert isinstance(result, results.DisconnectResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        self.sending_buffer = self._result
 
 
 class KeepAliveResponse(ResponseBase):
-    model = results.KeepAliveResult
+    _result: results.KeepAliveResult
 
-    def build(self):
-        result = self._result
+    def __init__(self, result: results.KeepAliveResult) -> None:
         assert isinstance(result, results.KeepAliveResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        result = self._result
         if result.close or result.status != 200 or result.frames:
-            return result
-        return result.model_copy(update={"frames": [message("PING", 0, {"TID": 0})]})
+            self.sending_buffer = result
+            return
+        self.sending_buffer = result.model_copy(
+            update={"frames": [message("PING", 0, {"TID": 0})]}
+        )
 
 
 class CreateGameResponse(ResponseBase):
-    model = results.CreateGameResult
+    _result: results.CreateGameResult
+
+    def __init__(self, result: results.CreateGameResult) -> None:
+        assert isinstance(result, results.CreateGameResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        self.sending_buffer = self._result
 
 
 class GetGameDataResponse(ResponseBase):
-    model = results.GetGameDataResult
+    _result: results.GetGameDataResult
+
+    def __init__(self, result: results.GetGameDataResult) -> None:
+        assert isinstance(result, results.GetGameDataResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        self.sending_buffer = self._result
 
 
 class UpdateGameResponse(ResponseBase):
-    model = results.UpdateGameResult
+    _result: results.UpdateGameResult
+
+    def __init__(self, result: results.UpdateGameResult) -> None:
+        assert isinstance(result, results.UpdateGameResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        self.sending_buffer = self._result
 
 
 class EnterGameResponse(ResponseBase):
-    model = results.EnterGameResult
+    _result: results.EnterGameResult
+
+    def __init__(self, result: results.EnterGameResult) -> None:
+        assert isinstance(result, results.EnterGameResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        self.sending_buffer = self._result
 
 
 class UpdatePlayerResponse(ResponseBase):
-    model = results.UpdatePlayerResult
+    _result: results.UpdatePlayerResult
+
+    def __init__(self, result: results.UpdatePlayerResult) -> None:
+        assert isinstance(result, results.UpdatePlayerResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        self.sending_buffer = self._result
 
 
 class PlayerEnterResponse(ResponseBase):
-    model = results.PlayerEnterResult
+    _result: results.PlayerEnterResult
+
+    def __init__(self, result: results.PlayerEnterResult) -> None:
+        assert isinstance(result, results.PlayerEnterResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        self.sending_buffer = self._result
 
 
 class PlayerLeaveResponse(ResponseBase):
-    model = results.PlayerLeaveResult
+    _result: results.PlayerLeaveResult
+
+    def __init__(self, result: results.PlayerLeaveResult) -> None:
+        assert isinstance(result, results.PlayerLeaveResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        self.sending_buffer = self._result
 
 
 class EchoResponse(ResponseBase):
-    model = results.EchoResult
+    _result: results.EchoResult
+
+    def __init__(self, result: results.EchoResult) -> None:
+        assert isinstance(result, results.EchoResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        self.sending_buffer = self._result
 
 
 class PingResponse(ResponseBase):
-    model = results.PingResult
+    _result: results.PingResult
+
+    def __init__(self, result: results.PingResult) -> None:
+        assert isinstance(result, results.PingResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        self.sending_buffer = self._result
 
 
 class HandshakeResponse(ResponseBase):
-    model = results.HandshakeResult
+    _result: results.HandshakeResult
+
+    def __init__(self, result: results.HandshakeResult) -> None:
+        assert isinstance(result, results.HandshakeResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        self.sending_buffer = self._result
 
 
 class UserResponse(ResponseBase):
-    model = results.UserResult
+    _result: results.UserResult
+
+    def __init__(self, result: results.UserResult) -> None:
+        assert isinstance(result, results.UserResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        self.sending_buffer = self._result

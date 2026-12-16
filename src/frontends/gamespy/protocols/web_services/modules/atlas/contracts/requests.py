@@ -1,5 +1,6 @@
 """Translate SDK StatisticsService SOAP requests and responses."""
 
+import core.contracts.web_services.altas.statistics as fnt
 from frontends.gamespy.library.network.http_data import HttpData
 
 from ..abstractions.contracts import (
@@ -7,12 +8,10 @@ from ..abstractions.contracts import (
 )
 
 
-def parse_query(raw: HttpData) -> RequestBase:
-    request = RequestBase.gs_parse(raw)
-    params = request.request_dict.get("request", request.request_dict)
+def _query(fields: dict) -> dict:
+    params = fields.get("request", fields)
     if not isinstance(params, dict):
-        request.request_dict = {}
-        return request
+        return {}
     query = {
         key: params[key] for key in ("gameid", "version", "queryid") if key in params
     }
@@ -29,5 +28,14 @@ def parse_query(raw: HttpData) -> RequestBase:
         except (KeyError, TypeError, ValueError):
             # Invalid requests still receive a typed statistics error.
             query = {}
-    request.request_dict = query
-    return request
+    return query
+
+
+class StatisticsRequest(fnt.StatisticsRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: HttpData) -> "StatisticsRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data_dict["request_dict"] = _query(data.request_dict)
+        data = StatisticsRequest(**data_dict)
+        return data

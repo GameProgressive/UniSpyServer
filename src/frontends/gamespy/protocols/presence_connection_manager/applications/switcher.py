@@ -16,6 +16,7 @@ from ..aggregates.exceptions import (
     GPParseException,
 )
 from ..contracts.requests import (
+    SocialRequest,
     AddBlockRequest,
     AddBuddyRequest,
     AuthAddBuddyRequest,
@@ -77,43 +78,43 @@ class Switcher(SwitcherBase):
         match name:
             case CommandName.UPDATEPRO:
                 return social.UpdateProfileHandler(
-                    self._client, RequestBase.gs_parse(raw_request)
+                    self._client, SocialRequest.gs_parse(raw_request)
                 )
             case CommandName.UPDATEUI:
                 return social.UpdateUserInfoHandler(
-                    self._client, RequestBase.gs_parse(raw_request)
+                    self._client, SocialRequest.gs_parse(raw_request)
                 )
             case CommandName.DELBUDDY:
                 return social.DelBuddyHandler(
-                    self._client, RequestBase.gs_parse(raw_request)
+                    self._client, SocialRequest.gs_parse(raw_request)
                 )
             case CommandName.BM:
                 return social.BuddyMessageHandler(
-                    self._client, RequestBase.gs_parse(raw_request)
+                    self._client, SocialRequest.gs_parse(raw_request)
                 )
             case CommandName.STATUSINFO:
                 return social.StatusInfoHandler(
-                    self._client, RequestBase.gs_parse(raw_request)
+                    self._client, SocialRequest.gs_parse(raw_request)
                 )
             case CommandName.INVITETO:
                 return social.InviteToHandler(
-                    self._client, RequestBase.gs_parse(raw_request)
+                    self._client, SocialRequest.gs_parse(raw_request)
                 )
             case CommandName.QUIET:
                 return social.QuietHandler(
-                    self._client, RequestBase.gs_parse(raw_request)
+                    self._client, SocialRequest.gs_parse(raw_request)
                 )
             case CommandName.REVOKE:
                 return social.RevokeHandler(
-                    self._client, RequestBase.gs_parse(raw_request)
+                    self._client, SocialRequest.gs_parse(raw_request)
                 )
             case CommandName.DELPROFILE:
                 return social.DeleteProfileHandler(
-                    self._client, RequestBase.gs_parse(raw_request)
+                    self._client, SocialRequest.gs_parse(raw_request)
                 )
             case CommandName.PINVITE:
                 return social.PlayerInviteHandler(
-                    self._client, RequestBase.gs_parse(raw_request)
+                    self._client, SocialRequest.gs_parse(raw_request)
                 )
 
             case CommandName.KA:

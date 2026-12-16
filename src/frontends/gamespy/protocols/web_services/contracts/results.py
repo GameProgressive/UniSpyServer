@@ -1,5 +1,1 @@
-from frontends.gamespy.library.abstractions.contracts import ResultBase
-
-
-class SubmissionResult(ResultBase):
-    body: str
+from core.contracts.web_services.results import SubmissionResult as SubmissionResult

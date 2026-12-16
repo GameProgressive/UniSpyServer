@@ -78,6 +78,8 @@ from ..contracts.responses import (
     WhoResponse,
 )
 from ..contracts.results import (
+    InvitationResult,
+    CdKeyResult,
     AtmResult,
     CryptResult,
     GetChannelKeyResult,
@@ -115,7 +117,7 @@ class CdKeyHandler(CmdHandlerBase):
         super().__init__(client, request)
 
     def _response_construct(self) -> None:
-        self._response = CdKeyResponse()
+        self._response = CdKeyResponse(CdKeyResult())
 
 
 class CryptHandler(CmdHandlerBase):
@@ -132,7 +134,7 @@ class CryptHandler(CmdHandlerBase):
         self._client.info.gamename = self._request.gamename
 
     def _response_construct(self) -> None:
-        self._response = CryptResponse()
+        self._response = CryptResponse(self._result)
 
     def _response_send(self) -> None:
         super()._response_send()
@@ -188,9 +190,11 @@ class InviteHandler(CmdHandlerBase):
             if peer.info.nick_name == self._request.nick_name:
                 peer.send(
                     InvitationResponse(
-                        info.irc_prefix,
-                        self._request.nick_name,
-                        self._request.channel_name,
+                        InvitationResult(
+                            prefix=info.irc_prefix,
+                            nick=self._request.nick_name,
+                            channel=self._request.channel_name,
+                        )
                     )
                 )
                 break

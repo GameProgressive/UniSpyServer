@@ -14,6 +14,10 @@ from .enums import (
 # region General
 
 
+class KeepAliveResult(ResultBase):
+    pass
+
+
 class LoginData(BaseModel):
     user_id: int
     profile_id: int
@@ -48,7 +52,9 @@ class NewUserResult(ResultBase):
 
 
 class AddBuddyResult(ResultBase):
-    pass
+    sender_id: int
+    timestamp: int
+    signature: str
 
 
 class BlockListResult(ResultBase):

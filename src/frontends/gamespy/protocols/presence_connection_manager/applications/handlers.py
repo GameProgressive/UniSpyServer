@@ -30,6 +30,7 @@ from ..contracts.requests import (
     StatusRequest,
 )
 from ..contracts.responses import (
+    AddBuddyResponse,
     BlockListResponse,
     BuddyListResponse,
     BuddyMessageFriendAddResponse,
@@ -38,10 +39,12 @@ from ..contracts.responses import (
     LoginResponse,
     NewProfileResponse,
     NewUserResponse,
-    RegisterCDKeyResposne,
+    RegisterCDKeyResponse,
     RegisterNickResponse,
 )
 from ..contracts.results import (
+    AddBuddyResult,
+    KeepAliveResult,
     BlockListResult,
     BuddyListResult,
     BuddyMessageFriendAddResult,
@@ -74,7 +77,9 @@ class KeepAliveHandler(CmdHandlerBase):
         super().__init__(client, request)
 
     def _response_construct(self) -> None:
-        self._response = KeepAliveResponse()
+        self._response = KeepAliveResponse(
+            KeepAliveResult(operation_id=self._request.operation_id)
+        )
 
 
 @final
@@ -212,9 +217,14 @@ class AddBuddyHandler(CmdHandlerBase):
         self._is_fetching = False
 
     def _data_operate(self) -> None:
-        self._client.connection.send(
-            b"\\bm\\2\\f\\3\\date\\1777530486\\msg\\|signed|11111111111111111111111111111111\\final\\"
+        # Preserve the legacy local acknowledgement until GP supplies a signed reply.
+        result = AddBuddyResult(
+            operation_id=self._request.operation_id,
+            sender_id=3,
+            timestamp=1777530486,
+            signature="1" * 32,
         )
+        self._client.send(AddBuddyResponse(result))
         super()._data_operate()
 
 
@@ -323,7 +333,7 @@ class NewProfileHandler(CmdHandlerBase):
 class RegisterCDKeyHandler(CmdHandlerBase):
     _request: RegisterCDKeyRequest
     _result: RegisterCDKeyResult
-    _response: RegisterCDKeyResposne
+    _response: RegisterCDKeyResponse
 
     def __init__(self, client: Client, request: RegisterCDKeyRequest) -> None:
         assert isinstance(request, RegisterCDKeyRequest)

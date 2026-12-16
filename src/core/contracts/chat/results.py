@@ -13,6 +13,16 @@ from .modes import PolicyProperties
 # region General
 
 
+class InvitationResult(ResultBase):
+    prefix: str
+    nick: str
+    channel: str
+
+
+class CdKeyResult(ResultBase):
+    pass
+
+
 class CryptResult(ResultBase):
     secret_key: str
 

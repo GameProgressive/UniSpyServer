@@ -9,6 +9,7 @@ from .requests import (
     ValidRequest,
 )
 from .results import (
+    DirectoryResult,
     CheckResult,
     NewUserResult,
     NicksResult,
@@ -28,7 +29,7 @@ class CheckResponse(ResponseBase):
         assert isinstance(result, CheckResult)
         super().__init__(result)
 
-    def build(self):
+    def build(self) -> None:
         if self._result.profile_id is None:
             self.sending_buffer = "\\cur\\1\\final\\"
         else:
@@ -42,7 +43,7 @@ class NewUserResponse(ResponseBase):
         assert isinstance(result, NewUserResult)
         super().__init__(result)
 
-    def build(self):
+    def build(self) -> None:
         self.sending_buffer = f"\\nur\\\\pid\\{self._result.profile_id}\\final\\"
 
 
@@ -53,7 +54,7 @@ class NicksResponse(ResponseBase):
         assert isinstance(result, NicksResult)
         super().__init__(result)
 
-    def build(self):
+    def build(self) -> None:
         self.sending_buffer = f"\\nr\\"
         for info in self._result.data:
             self.sending_buffer += f"\\nick\\{info.nick}"
@@ -66,9 +67,9 @@ class OthersListResponse(ResponseBase):
 
     def __init__(self, result: OthersListResult) -> None:
         assert isinstance(result, OthersListResult)
-        self._result = result
+        super().__init__(result)
 
-    def build(self):
+    def build(self) -> None:
         self.sending_buffer = f"\\otherslist\\"
         for info in self._result.data:
             self.sending_buffer += f"\\o\\{info.profile_id}"
@@ -81,9 +82,9 @@ class OthersResponse(ResponseBase):
 
     def __init__(self, result: OthersResult) -> None:
         assert isinstance(result, OthersResult)
-        self._result = result
+        super().__init__(result)
 
-    def build(self):
+    def build(self) -> None:
         self.sending_buffer = f"\\others\\"
         for info in self._result.data:
             self.sending_buffer += f"\\o\\{info.profile_id}"
@@ -100,9 +101,9 @@ class SearchResponse(ResponseBase):
 
     def __init__(self, result: SearchResult) -> None:
         assert isinstance(result, SearchResult)
-        self._result = result
+        super().__init__(result)
 
-    def build(self):
+    def build(self) -> None:
         self.sending_buffer = "\\bsr\\"
         for info in self._result.data:
             self.sending_buffer += str(info.profile_id)
@@ -120,9 +121,9 @@ class SearchUniqueResponse(ResponseBase):
 
     def __init__(self, result: SearchUniqueResult) -> None:
         assert isinstance(result, SearchUniqueResult)
-        self._result = result
+        super().__init__(result)
 
-    def build(self):
+    def build(self) -> None:
         self.sending_buffer = "\\bsr\\"
         for info in self._result.data:
             self.sending_buffer += str(info.profile_id)
@@ -142,7 +143,7 @@ class ValidResponse(ResponseBase):
         assert isinstance(result, ValidResult)
         super().__init__(result)
 
-    def build(self):
+    def build(self) -> None:
         if self._result.is_account_valid:
             self.sending_buffer = "\\vr\\1\\final\\"
         else:
@@ -156,10 +157,45 @@ class UniqueSearchResponse(ResponseBase):
         assert isinstance(result, UniqueSearchResult)
         super().__init__(result)
 
-    def build(self):
+    def build(self) -> None:
         if self._result.is_uniquenick_exist:
             self.sending_buffer = "\\us\\1\\nick\\Choose another name\\usdone\\final\\"
         else:
             self.sending_buffer = (
                 f"\\us\\1\\nick\\{self._result.preferred_nick}\\usdone\\final\\"
             )
+
+
+class PMatchResponse(ResponseBase):
+    _result: DirectoryResult
+
+    def __init__(self, result: DirectoryResult) -> None:
+        assert isinstance(result, DirectoryResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        self.sending_buffer = (
+            "".join(
+                f"\\psr\\{m.profile_id}\\nick\\{m.nick}\\status\\{m.status}\\statuscode\\{m.code}"
+                for m in self._result.matches
+            )
+            + "\\psrdone\\final\\"
+        )
+
+
+class ProfileListResponse(ResponseBase):
+    _result: DirectoryResult
+
+    def __init__(self, result: DirectoryResult) -> None:
+        assert isinstance(result, DirectoryResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        result = self._result
+        if result.hidden:
+            self.sending_buffer = "\\profilelist\\\\hidden\\1\\final\\"
+            return
+        ids = "".join(f"\\o\\{i}" for i in result.buddies)
+        self.sending_buffer = (
+            f"\\profilelist\\\\count\\{len(result.buddies)}{ids}\\pldone\\final\\"
+        )

@@ -8,6 +8,7 @@ from frontends.library.network.relay.routing import paired
 
 from ..abstractions.contracts import MAGIC_DATA
 from ..abstractions.handler import CmdHandlerBase
+from ..contracts.requests import PreInitRequest
 from .client import Client
 
 
@@ -80,6 +81,7 @@ pending = Pending()
 
 class PreInitHandler(CmdHandlerBase):
     _client: Client
+    _request: PreInitRequest
 
     def _data_operate(self) -> None:
         for client, ack in pending.receive(

@@ -1,67 +1,149 @@
+from pydantic import BaseModel
+
 import core.contracts.sce.muis_commands as fnt
 
 from ..abstractions.contracts import RequestBase
 
 
-class ConnectRequest(RequestBase):
-    model = fnt.ConnectRequest
+class ConnectRequest(fnt.ConnectRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "ConnectRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = ConnectRequest(**data_dict)
+        return data
 
 
-class DisconnectRequest(RequestBase):
-    model = fnt.DisconnectRequest
+class DisconnectRequest(fnt.DisconnectRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "DisconnectRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = DisconnectRequest(**data_dict)
+        return data
 
 
-class KeepAliveRequest(RequestBase):
-    model = fnt.KeepAliveRequest
+class KeepAliveRequest(fnt.KeepAliveRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "KeepAliveRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = KeepAliveRequest(**data_dict)
+        return data
 
 
-class AuthorizeRequest(RequestBase):
-    model = fnt.AuthorizeRequest
+class AuthorizeRequest(fnt.AuthorizeRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "AuthorizeRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = AuthorizeRequest(**data_dict)
+        return data
 
 
-class EchoRequest(RequestBase):
-    model = fnt.EchoRequest
+class EchoRequest(fnt.EchoRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "EchoRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = EchoRequest(**data_dict)
+        return data
 
 
-class GetUniverseInformationRequest(RequestBase):
-    model = fnt.GetUniverseInformationRequest
+class GetUniverseInformationRequest(fnt.GetUniverseInformationRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "GetUniverseInformationRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = GetUniverseInformationRequest(**data_dict)
+        return data
 
 
-class GetStatsRequest(RequestBase):
-    model = fnt.GetStatsRequest
+class GetStatsRequest(fnt.GetStatsRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "GetStatsRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = GetStatsRequest(**data_dict)
+        return data
 
 
-class UpdateStatsRequest(RequestBase):
-    model = fnt.UpdateStatsRequest
+class UpdateStatsRequest(fnt.UpdateStatsRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "UpdateStatsRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = UpdateStatsRequest(**data_dict)
+        return data
 
 
-class GetAccountRequest(RequestBase):
-    model = fnt.GetAccountRequest
+class GetAccountRequest(fnt.GetAccountRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "GetAccountRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = GetAccountRequest(**data_dict)
+        return data
 
 
-class FindAccountRequest(RequestBase):
-    model = fnt.FindAccountRequest
+class FindAccountRequest(fnt.FindAccountRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "FindAccountRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = FindAccountRequest(**data_dict)
+        return data
 
 
-class GetLeaderboardRequest(RequestBase):
-    model = fnt.GetLeaderboardRequest
+class GetLeaderboardRequest(fnt.GetLeaderboardRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "GetLeaderboardRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = GetLeaderboardRequest(**data_dict)
+        return data
 
 
-class GetClanRequest(RequestBase):
-    model = fnt.GetClanRequest
+class GetClanRequest(fnt.GetClanRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "GetClanRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = GetClanRequest(**data_dict)
+        return data
 
 
-class GetClanMembersRequest(RequestBase):
-    model = fnt.GetClanMembersRequest
+class GetClanMembersRequest(fnt.GetClanMembersRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "GetClanMembersRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = GetClanMembersRequest(**data_dict)
+        return data
 
 
-class AnnouncementsRequest(RequestBase):
-    model = fnt.AnnouncementsRequest
+class AnnouncementsRequest(fnt.AnnouncementsRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "AnnouncementsRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = AnnouncementsRequest(**data_dict)
+        return data
 
 
-class UniverseStatusRequest(RequestBase):
-    model = fnt.UniverseStatusRequest
+class UniverseStatusRequest(fnt.UniverseStatusRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "UniverseStatusRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = UniverseStatusRequest(**data_dict)
+        return data
 
 
-class UnknownResourceRequest(RequestBase):
-    model = fnt.UnknownResourceRequest
+class UnknownResourceRequest(fnt.UnknownResourceRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: dict | BaseModel) -> "UnknownResourceRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data = UnknownResourceRequest(**data_dict)
+        return data

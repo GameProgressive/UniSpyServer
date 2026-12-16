@@ -1,19 +1,17 @@
-import core.contracts.sce.np_commands as api
-
-ConnectResult = api.ConnectResult
-DisconnectResult = api.DisconnectResult
-KeepAliveResult = api.KeepAliveResult
-BindAddressResult = api.BindAddressResult
-LogoutResult = api.LogoutResult
-LoginResult = api.LoginResult
-CreateAccountResult = api.CreateAccountResult
-AddFriendResult = api.AddFriendResult
-RemoveFriendResult = api.RemoveFriendResult
-BlockUserResult = api.BlockUserResult
-UnblockUserResult = api.UnblockUserResult
-ListServersResult = api.ListServersResult
-ListWorldsResult = api.ListWorldsResult
-GetPeerAddressResult = api.GetPeerAddressResult
-GetTicketResult = api.GetTicketResult
-UnsupportedResult = api.UnsupportedResult
-InvalidResult = api.InvalidResult
+from core.contracts.sce.np_commands import ConnectResult as ConnectResult
+from core.contracts.sce.np_commands import DisconnectResult as DisconnectResult
+from core.contracts.sce.np_commands import KeepAliveResult as KeepAliveResult
+from core.contracts.sce.np_commands import BindAddressResult as BindAddressResult
+from core.contracts.sce.np_commands import LogoutResult as LogoutResult
+from core.contracts.sce.np_commands import LoginResult as LoginResult
+from core.contracts.sce.np_commands import CreateAccountResult as CreateAccountResult
+from core.contracts.sce.np_commands import AddFriendResult as AddFriendResult
+from core.contracts.sce.np_commands import RemoveFriendResult as RemoveFriendResult
+from core.contracts.sce.np_commands import BlockUserResult as BlockUserResult
+from core.contracts.sce.np_commands import UnblockUserResult as UnblockUserResult
+from core.contracts.sce.np_commands import ListServersResult as ListServersResult
+from core.contracts.sce.np_commands import ListWorldsResult as ListWorldsResult
+from core.contracts.sce.np_commands import GetPeerAddressResult as GetPeerAddressResult
+from core.contracts.sce.np_commands import GetTicketResult as GetTicketResult
+from core.contracts.sce.np_commands import UnsupportedResult as UnsupportedResult
+from core.contracts.sce.np_commands import InvalidResult as InvalidResult

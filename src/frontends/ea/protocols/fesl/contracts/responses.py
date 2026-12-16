@@ -4,22 +4,40 @@ from . import results
 
 
 class ConnectResponse(ResponseBase):
-    model = results.ConnectResult
+    _result: results.ConnectResult
+
+    def __init__(self, result: results.ConnectResult) -> None:
+        assert isinstance(result, results.ConnectResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        self.sending_buffer = self._result
 
 
 class DisconnectResponse(ResponseBase):
-    model = results.DisconnectResult
+    _result: results.DisconnectResult
+
+    def __init__(self, result: results.DisconnectResult) -> None:
+        assert isinstance(result, results.DisconnectResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        self.sending_buffer = self._result
 
 
 class KeepAliveResponse(ResponseBase):
-    model = results.KeepAliveResult
+    _result: results.KeepAliveResult
 
-    def build(self):
-        result = self._result
+    def __init__(self, result: results.KeepAliveResult) -> None:
         assert isinstance(result, results.KeepAliveResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        result = self._result
         if result.close or result.status != 200 or result.frames:
-            return result
-        return result.model_copy(
+            self.sending_buffer = result
+            return
+        self.sending_buffer = result.model_copy(
             update={
                 "frames": [
                     message(
@@ -39,52 +57,143 @@ class KeepAliveResponse(ResponseBase):
 
 
 class GetEntitlementsResponse(ResponseBase):
-    model = results.GetEntitlementsResult
+    _result: results.GetEntitlementsResult
+
+    def __init__(self, result: results.GetEntitlementsResult) -> None:
+        assert isinstance(result, results.GetEntitlementsResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        self.sending_buffer = self._result
 
 
 class GetEntitlementCountResponse(ResponseBase):
-    model = results.GetEntitlementCountResult
+    _result: results.GetEntitlementCountResult
+
+    def __init__(self, result: results.GetEntitlementCountResult) -> None:
+        assert isinstance(result, results.GetEntitlementCountResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        self.sending_buffer = self._result
 
 
 class HelloResponse(ResponseBase):
-    model = results.HelloResult
+    _result: results.HelloResult
+
+    def __init__(self, result: results.HelloResult) -> None:
+        assert isinstance(result, results.HelloResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        self.sending_buffer = self._result
 
 
 class GoodbyeResponse(ResponseBase):
-    model = results.GoodbyeResult
+    _result: results.GoodbyeResult
+
+    def __init__(self, result: results.GoodbyeResult) -> None:
+        assert isinstance(result, results.GoodbyeResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        self.sending_buffer = self._result
 
 
 class GetPingSitesResponse(ResponseBase):
-    model = results.GetPingSitesResult
+    _result: results.GetPingSitesResult
+
+    def __init__(self, result: results.GetPingSitesResult) -> None:
+        assert isinstance(result, results.GetPingSitesResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        self.sending_buffer = self._result
 
 
 class GetTelemetryTokenResponse(ResponseBase):
-    model = results.GetTelemetryTokenResult
+    _result: results.GetTelemetryTokenResult
+
+    def __init__(self, result: results.GetTelemetryTokenResult) -> None:
+        assert isinstance(result, results.GetTelemetryTokenResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        self.sending_buffer = self._result
 
 
 class LoginResponse(ResponseBase):
-    model = results.LoginResult
+    _result: results.LoginResult
+
+    def __init__(self, result: results.LoginResult) -> None:
+        assert isinstance(result, results.LoginResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        self.sending_buffer = self._result
 
 
 class GameSpyPreAuthResponse(ResponseBase):
-    model = results.GameSpyPreAuthResult
+    _result: results.GameSpyPreAuthResult
+
+    def __init__(self, result: results.GameSpyPreAuthResult) -> None:
+        assert isinstance(result, results.GameSpyPreAuthResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        self.sending_buffer = self._result
 
 
 class GetPersonasResponse(ResponseBase):
-    model = results.GetPersonasResult
+    _result: results.GetPersonasResult
+
+    def __init__(self, result: results.GetPersonasResult) -> None:
+        assert isinstance(result, results.GetPersonasResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        self.sending_buffer = self._result
 
 
 class LoginPersonaResponse(ResponseBase):
-    model = results.LoginPersonaResult
+    _result: results.LoginPersonaResult
+
+    def __init__(self, result: results.LoginPersonaResult) -> None:
+        assert isinstance(result, results.LoginPersonaResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        self.sending_buffer = self._result
 
 
 class GetAccountResponse(ResponseBase):
-    model = results.GetAccountResult
+    _result: results.GetAccountResult
+
+    def __init__(self, result: results.GetAccountResult) -> None:
+        assert isinstance(result, results.GetAccountResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        self.sending_buffer = self._result
 
 
 class EntitleGameResponse(ResponseBase):
-    model = results.EntitleGameResult
+    _result: results.EntitleGameResult
+
+    def __init__(self, result: results.EntitleGameResult) -> None:
+        assert isinstance(result, results.EntitleGameResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        self.sending_buffer = self._result
 
 
 class EntitleUserResponse(ResponseBase):
-    model = results.EntitleUserResult
+    _result: results.EntitleUserResult
+
+    def __init__(self, result: results.EntitleUserResult) -> None:
+        assert isinstance(result, results.EntitleUserResult)
+        super().__init__(result)
+
+    def build(self) -> None:
+        self.sending_buffer = self._result

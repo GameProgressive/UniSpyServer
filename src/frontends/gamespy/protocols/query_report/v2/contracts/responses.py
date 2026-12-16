@@ -28,11 +28,13 @@ RESPONSE_PREFIX = bytes([0xFE, 0xFD, 0x09, 0x00, 0x00, 0x00])
 
 
 class AvailableResponse(ResponseBase):
+    _result: AvailableResult
+
     def __init__(self, result: AvailableResult) -> None:
         assert isinstance(result, AvailableResult)
         super().__init__(result)
 
-    def build(self):
+    def build(self) -> None:
         data = bytearray()
         data.extend(RESPONSE_PREFIX)
         data.append(ServerAvailability.AVAILABLE.value)
@@ -43,6 +45,8 @@ MESSAGE = "UniSpy echo!"
 
 
 class ChallengeResponse(ResponseBase):
+    _result: ChallengeResult
+
     def __init__(self, result: ChallengeResult) -> None:
         assert isinstance(result, ChallengeResult)
         super().__init__(result)
@@ -62,7 +66,7 @@ class ClientMessageResponse(ResponseBase):
         assert isinstance(result, ClientMessageResult)
         super().__init__(result)
 
-    def build(self):
+    def build(self) -> None:
         super().build()
         data = bytearray()
         data.extend(self.sending_buffer)

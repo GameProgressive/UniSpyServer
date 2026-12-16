@@ -28,6 +28,10 @@ from .results import (
 class CreateRecordResponse(ResponseBase):
     _result: CreateRecordResult
 
+    def __init__(self, result: CreateRecordResult) -> None:
+        assert isinstance(result, CreateRecordResult)
+        super().__init__(result)
+
     def build(self) -> None:
         self._content = SoapEnvelop("CreateRecordResponse")
         self._content.add("CreateRecordResult", SakeCode.SUCCESS.value)
@@ -38,6 +42,10 @@ class CreateRecordResponse(ResponseBase):
 class UpdateRecordResponse(ResponseBase):
     _result: UpdateRecordResult
 
+    def __init__(self, result: UpdateRecordResult) -> None:
+        assert isinstance(result, UpdateRecordResult)
+        super().__init__(result)
+
     def build(self) -> None:
         self._content = SoapEnvelop("UpdateRecordResponse")
         self._content.add("UpdateRecordResult", SakeCode.SUCCESS.value)
@@ -47,6 +55,10 @@ class UpdateRecordResponse(ResponseBase):
 
 class DeleteRecordResponse(ResponseBase):
     _result: DeleteRecordResult
+
+    def __init__(self, result: DeleteRecordResult) -> None:
+        assert isinstance(result, DeleteRecordResult)
+        super().__init__(result)
 
     def build(self) -> None:
         self._content = SoapEnvelop("DeleteRecordResponse")
@@ -71,6 +83,10 @@ def _records(command: str, rows: list[dict], fields: list[str]) -> SoapEnvelop:
 class GetMyRecordsResponse(ResponseBase):
     _result: GetMyRecordsResult
 
+    def __init__(self, result: GetMyRecordsResult) -> None:
+        assert isinstance(result, GetMyRecordsResult)
+        super().__init__(result)
+
     def build(self) -> None:
         self._content = _records(
             self._result.command_name.value, self._result.records, self._result.fields
@@ -81,13 +97,25 @@ class GetMyRecordsResponse(ResponseBase):
 class GetSpecificRecordsResponse(GetMyRecordsResponse):
     _result: GetSpecificRecordsResult
 
+    def __init__(self, result: GetSpecificRecordsResult) -> None:
+        assert isinstance(result, GetSpecificRecordsResult)
+        super().__init__(result)
+
 
 class GetRandomRecordsResponse(GetMyRecordsResponse):
     _result: GetRandomRecordsResult
 
+    def __init__(self, result: GetRandomRecordsResult) -> None:
+        assert isinstance(result, GetRandomRecordsResult)
+        super().__init__(result)
+
 
 class SearchForRecordsResponse(ResponseBase):
     _result: SearchForRecordsResult
+
+    def __init__(self, result: SearchForRecordsResult) -> None:
+        assert isinstance(result, SearchForRecordsResult)
+        super().__init__(result)
 
     def build(self) -> None:
         self._content = _records(
@@ -101,6 +129,10 @@ class SearchForRecordsResponse(ResponseBase):
 class GetRecordLimitResponse(ResponseBase):
     _result: GetRecordLimitResult
 
+    def __init__(self, result: GetRecordLimitResult) -> None:
+        assert isinstance(result, GetRecordLimitResult)
+        super().__init__(result)
+
     def build(self) -> None:
         self._content = SoapEnvelop("GetRecordLimitResponse")
         self._content.add("GetRecordLimitResult", SakeCode.SUCCESS.value)
@@ -112,6 +144,10 @@ class GetRecordLimitResponse(ResponseBase):
 class RateRecordResponse(ResponseBase):
     _result: RateRecordResult
 
+    def __init__(self, result: RateRecordResult) -> None:
+        assert isinstance(result, RateRecordResult)
+        super().__init__(result)
+
     def build(self) -> None:
         self._content = SoapEnvelop("RateRecordResponse")
         self._content.add("RateRecordResult", SakeCode.SUCCESS.value)
@@ -122,6 +158,10 @@ class RateRecordResponse(ResponseBase):
 
 class GetRecordCountResponse(ResponseBase):
     _result: GetRecordCountResult
+
+    def __init__(self, result: GetRecordCountResult) -> None:
+        assert isinstance(result, GetRecordCountResult)
+        super().__init__(result)
 
     def build(self) -> None:
         self._content = SoapEnvelop("GetRecordCountResponse")

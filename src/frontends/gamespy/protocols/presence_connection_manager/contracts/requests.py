@@ -1,5 +1,6 @@
 import core.contracts.presence_connection_manager.requests as fnt
-import frontends.gamespy.protocols.presence_search_player.contracts.requests as psp
+from frontends.gamespy.library.extentions.password_encoder import process_password
+from frontends.gamespy.library.extentions.registration import registration_fields
 
 SDK_MAPPING = fnt.SDK_MAPPING
 ExtraInfo = fnt.ExtraInfo
@@ -7,6 +8,7 @@ from ..abstractions.contracts import (
     RequestBase,
 )
 from ..aggregates.enums import (
+    CommandName,
     LoginType,
 )
 from ..aggregates.exceptions import (
@@ -24,7 +26,18 @@ class KeepAliveRequest(fnt.KeepAliveRequest, RequestBase):
 
 
 class SdkRevisionRequest(fnt.SdkRevisionRequest, RequestBase):
-    pass
+    @staticmethod
+    def gs_parse(raw_request: str) -> "SdkRevisionRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data_dict["profile_id"] = data.request_dict["profileid"]
+        data_dict["namespace_id"] = data.request_dict.get("namespaceid", 0)
+        data_dict["user_id"] = data.request_dict["userid"]
+        data_dict["subprofile_id"] = data.request_dict["sesskey"]
+        revision = int(data.request_dict["sdkrevision"])
+        data_dict["sdk_revision"] = [item for item in SDK_MAPPING if item & revision]
+        data = SdkRevisionRequest(**data_dict)
+        return data
 
 
 class LoginRequest(fnt.LoginRequest, RequestBase):
@@ -32,7 +45,7 @@ class LoginRequest(fnt.LoginRequest, RequestBase):
     def gs_parse(raw_request: str) -> "LoginRequest":
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
-        other_data = LoginRequest.parse_other_data(data)
+        data_dict.update(LoginRequest.parse_other_data(data))
         data_dict["user_challenge"] = data.request_dict["challenge"]
         data_dict["response"] = data.request_dict["response"]
         if "authtoken" in data.request_dict:
@@ -42,13 +55,14 @@ class LoginRequest(fnt.LoginRequest, RequestBase):
             data_dict["auth_token"] = data.request_dict["authtoken"]
             data_dict["user_data"] = data_dict["auth_token"]
             data_dict["namespace_id"] = data.request_dict.get("namespaceid", 0)
-            return LoginRequest(**other_data, **data_dict)
+            data = LoginRequest(**data_dict)
+            return data
         if "uniquenick" in data.request_dict and "namespaceid" in data.request_dict:
             data_dict["namespace_id"] = data.request_dict["namespaceid"]
             data_dict["type"] = LoginType.UNIQUENICK_NAMESPACE_ID
             data_dict["unique_nick"] = data.request_dict["uniquenick"]
             data_dict["user_data"] = data_dict["unique_nick"]
-            data = LoginRequest(**other_data, **data_dict)
+            data = LoginRequest(**data_dict)
             return data
         elif "user" in data.request_dict:
             data_dict["type"] = LoginType.NICK_EMAIL
@@ -57,7 +71,7 @@ class LoginRequest(fnt.LoginRequest, RequestBase):
             )
             data_dict["user_data"] = data.request_dict["user"]
             data_dict["namespace_id"] = data.request_dict["namespaceid"]
-            data = LoginRequest(**other_data, **data_dict)
+            data = LoginRequest(**data_dict)
             return data
         else:
             raise GPParseException("Unknown login method detected.")
@@ -132,36 +146,74 @@ class LogoutRequest(fnt.LogoutRequest, RequestBase):
         return data
 
 
-class NewUserRequest(fnt.NewUserRequest, psp.NewUserRequest, RequestBase):
+class NewUserRequest(fnt.NewUserRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "NewUserRequest":
-        data = psp.NewUserRequest.gs_parse(raw_request)
-        data = NewUserRequest(**data.model_dump())
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data_dict["namespace_id"] = data.request_dict.get("namespaceid", 0)
+        data_dict.update(registration_fields(data.request_dict))
+        data = NewUserRequest(**data_dict)
         return data
 
 
 class BuddyRequestBase(fnt.BuddyRequestBase, RequestBase):
-    pass
+    @staticmethod
+    def gs_parse(raw_request: str) -> "BuddyRequestBase":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data_dict["profile_id"] = data.request_dict["profileid"]
+        data_dict["namespace_id"] = data.request_dict.get("namespaceid", 0)
+        data = BuddyRequestBase(**data_dict)
+        return data
 
 
-class BuddyListRetriveRequest(fnt.BuddyListRetriveRequest, BuddyRequestBase):
-    pass
+class BuddyListRetriveRequest(fnt.BuddyListRetriveRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: str) -> "BuddyListRetriveRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data_dict["profile_id"] = data.request_dict["profileid"]
+        data_dict["namespace_id"] = data.request_dict.get("namespaceid", 0)
+        data = BuddyListRetriveRequest(**data_dict)
+        return data
 
 
-class BlockListRetriveRequest(fnt.BlockListRetriveRequest, BuddyRequestBase):
-    pass
+class BlockListRetriveRequest(fnt.BlockListRetriveRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: str) -> "BlockListRetriveRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data_dict["profile_id"] = data.request_dict["profileid"]
+        data_dict["namespace_id"] = data.request_dict.get("namespaceid", 0)
+        data = BlockListRetriveRequest(**data_dict)
+        return data
 
 
-class BuddyMessageFriendAddRequest(fnt.BuddyMessageFriendAddRequest, BuddyRequestBase):
+class BuddyMessageFriendAddRequest(fnt.BuddyMessageFriendAddRequest, RequestBase):
     __doc__ = fnt.BuddyMessageFriendAddRequest.__doc__
 
-    pass
+    @staticmethod
+    def gs_parse(raw_request: str) -> "BuddyMessageFriendAddRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data_dict["profile_id"] = data.request_dict["profileid"]
+        data_dict["namespace_id"] = data.request_dict.get("namespaceid", 0)
+        data = BuddyMessageFriendAddRequest(**data_dict)
+        return data
 
 
-class BuddyMessageRequest(fnt.BuddyMessageRequest, BuddyRequestBase):
+class BuddyMessageRequest(fnt.BuddyMessageRequest, RequestBase):
     __doc__ = fnt.BuddyMessageRequest.__doc__
 
-    pass
+    @staticmethod
+    def gs_parse(raw_request: str) -> "BuddyMessageRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data_dict["profile_id"] = data.request_dict["profileid"]
+        data_dict["namespace_id"] = data.request_dict.get("namespaceid", 0)
+        data = BuddyMessageRequest(**data_dict)
+        return data
 
 
 class AuthAddBuddyRequest(fnt.AuthAddBuddyRequest, RequestBase):
@@ -237,7 +289,14 @@ class StatusInfoRequest(fnt.StatusInfoRequest, RequestBase):
 
 
 class BuddyStatusRetrieveRequest(fnt.BuddyStatusRetrieveRequest, RequestBase):
-    pass
+    @staticmethod
+    def gs_parse(raw_request: str) -> "BuddyStatusRetrieveRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        data_dict["profile_id"] = data.request_dict["profileid"]
+        data_dict["namespace_id"] = data.request_dict.get("namespaceid", 0)
+        data = BuddyStatusRetrieveRequest(**data_dict)
+        return data
 
 
 class StatusRequest(fnt.StatusRequest, RequestBase):
@@ -345,7 +404,7 @@ class UpdateProfileRequest(fnt.UpdateProfileRequest, RequestBase):
 
 class UpdateUserInfoRequest(fnt.UpdateUserInfoRequest, RequestBase):
     @staticmethod
-    def gs_parse(raw_request: str) -> RequestBase:
+    def gs_parse(raw_request: str) -> "UpdateUserInfoRequest":
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
         data_dict["subprofile_id"] = data.request_dict["sesskey"]
@@ -363,3 +422,28 @@ class AuthRequest(fnt.AuthRequest, RequestBase):
         data_dict["sig"] = data.request_dict["sig"]
         data = AuthRequest(**data_dict)
         return data
+
+
+class SocialRequest(fnt.SocialRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: str) -> "SocialRequest":
+        data = RequestBase.gs_parse(raw_request)
+        data_dict = data.model_dump()
+        if data.command_name == CommandName.UPDATEUI and (
+            "passwordenc" in data.request_dict or "password" in data.request_dict
+        ):
+            fields = data_dict["request_dict"]
+            data_dict["password_hash"] = process_password(fields)
+            data_dict["raw_request"] = ""
+            fields.pop("password", None)
+            fields.pop("passwordenc", None)
+        data = SocialRequest(**data_dict)
+        return data
+
+    @property
+    def session_key(self) -> str | None:
+        return self.request_dict.get("sesskey")
+
+    @property
+    def delete_operation_id(self) -> str:
+        return self.request_dict.get("id", "1")
