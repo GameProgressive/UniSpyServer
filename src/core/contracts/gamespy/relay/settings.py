@@ -36,7 +36,7 @@ class Relay(Settings):
     @model_validator(mode="after")
     def validate_tunnel(self):
         if self.mode != "direct" and not (self.cert and self.key and self.clients):
-            raise ValueError("QUIC backend requires cert, key and clients")
+            raise ValueError("QUIC relay requires cert, key and clients")
         return self
 
 

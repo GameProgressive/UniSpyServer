@@ -149,7 +149,7 @@ def frontend_violations():
     root = SRC / "frontends"
     for path in (root / "runtime").rglob("*.py"):
         yield f"{path} keep transport in library and service wiring in deployments"
-    for legacy in ("gateway", "publishers", "ssl_edge"):
+    for legacy in ("gateway", "publishers", "ssl_edge", "relay"):
         if any((root / legacy).rglob("*.py")):
             yield f"{legacy} must not own protocol implementations"
     reference = root / "gamespy/protocols/presence_search_player"

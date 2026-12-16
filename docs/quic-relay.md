@@ -66,7 +66,7 @@ relay process. Never distribute server secrets to players.
 ```bash
 python -m uvicorn backends.routers.home:app --port 8080
 env -u UNISPY_RELAY_CONFIG python -m frontends.app
-UNISPY_RELAY_CONFIG=server.json python -m frontends.relay.server
+UNISPY_RELAY_CONFIG=server.json python -m frontends.gamespy.protocols.relay.applications.server_launcher
 ```
 
 Run on each player machine with its own transport key. The adapter needs
@@ -118,14 +118,14 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost \
 openssl rand -hex 32 > "$d/a"
 openssl rand -hex 32 > "$d/b"
 
-python -m frontends.relay.server --cert "$d/cert" --key "$d/key" \
+python -m frontends.gamespy.protocols.relay.applications.server_launcher --cert "$d/cert" --key "$d/key" \
   --clients "$d/a" "$d/b" &
 relay=$!
 sleep 1
-python -m frontends.relay.client --server 127.0.0.1 --ca "$d/cert" \
+python -m frontends.gamespy.protocols.relay.applications.player_launcher --server 127.0.0.1 --ca "$d/cert" \
   --client-key "$d/a" --bind 127.0.0.2 &
 first=$!
-python -m frontends.relay.client --server 127.0.0.1 --ca "$d/cert" \
+python -m frontends.gamespy.protocols.relay.applications.player_launcher --server 127.0.0.1 --ca "$d/cert" \
   --client-key "$d/b" --bind 127.0.0.3 &
 second=$!
 ```

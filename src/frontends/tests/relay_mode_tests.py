@@ -7,11 +7,12 @@ from unittest.mock import Mock, patch
 
 from pydantic import ValidationError
 
-from core.relay.settings import Player, Relay, load
-from frontends.relay.client import Adapter, Client, Game
-from frontends.relay.path import PeerPath
-from frontends.relay.server import Server
-from frontends.relay.wire import AVAILABLE, GAME, PATH
+from core.contracts.gamespy.relay.settings import Player, Relay, load
+from core.contracts.gamespy.relay.wire import AVAILABLE, GAME, PATH
+from frontends.gamespy.protocols.relay.applications.adapter import Adapter, Game
+from frontends.gamespy.protocols.relay.applications.path import PeerPath
+from frontends.gamespy.protocols.relay.applications.player import PlayerTunnel
+from frontends.gamespy.protocols.relay.applications.server import Server
 
 
 class ModeTests(unittest.TestCase):
@@ -39,7 +40,7 @@ class ModeTests(unittest.TestCase):
         adapter.tunnel = tunnel
         game = Mock(path=None)
         adapter.games[(1, 1)] = game
-        Client.receive(tunnel, PATH, (1, 1), bytes(70))
+        PlayerTunnel.receive(tunnel, PATH, (1, 1), bytes(70))
         self.assertIsNone(game.path)
 
     def test_relay_peer_never_advertised(self):
@@ -69,13 +70,18 @@ class ModeTests(unittest.TestCase):
     def test_probe_then_fallback(self):
         a, b = self.paths()
         udp = Mock()
-        with patch("frontends.relay.path.time.monotonic", return_value=10) as now:
+        with patch(
+            "frontends.gamespy.protocols.relay.applications.path.time.monotonic",
+            return_value=10,
+        ) as now:
             a.probe(udp)
             self.assertFalse(a.active())
             b.accept(udp.sendto.call_args.args[0], b.addr, udp, Mock())
             a.accept(udp.sendto.call_args.args[0], a.addr, udp, Mock())
             self.assertTrue(a.active())
-            with patch("frontends.relay.client.asyncio.get_running_loop"):
+            with patch(
+                "frontends.gamespy.protocols.relay.applications.adapter.asyncio.get_running_loop"
+            ):
                 game = Game(Mock(), (42, 0))
                 game.task = Mock()
                 self.addCleanup(game.close)
@@ -97,7 +103,9 @@ class ModeTests(unittest.TestCase):
         addr = ("127.0.0.1", 7777)
         data = bytes.fromhex("0900000000") + b"gmtest\0"
         reply = bytes.fromhex("fefd0900000000")
-        with patch("frontends.relay.client.asyncio.get_running_loop") as loop:
+        with patch(
+            "frontends.gamespy.protocols.relay.applications.adapter.asyncio.get_running_loop"
+        ) as loop:
             loop.return_value.time.return_value = 10
             qr.datagram_received(data, addr)
             kind, role, packet = adapter.tunnel.send.call_args.args

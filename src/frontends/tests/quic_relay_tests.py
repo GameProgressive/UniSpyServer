@@ -3,18 +3,18 @@
 import unittest
 from unittest.mock import Mock, patch
 
-from frontends.library.network.quic.fragmentation import Reassembly
-from frontends.relay.client import Adapter, Game
-from frontends.relay.server import Server
-from frontends.relay.wire import (
+from core.contracts.gamespy.relay.wire import (
     FRAGMENT,
     GAME,
     HELLO,
     MAGIC,
     NAT,
-    fragments,
-    nat_role,
 )
+from frontends.gamespy.protocols.relay.applications.adapter import Adapter, Game
+from frontends.gamespy.protocols.relay.applications.server import Server
+from frontends.gamespy.protocols.relay.contracts.requests import nat_role
+from frontends.gamespy.protocols.relay.contracts.responses import fragments
+from frontends.library.network.quic.fragmentation import Reassembly
 
 
 class RelayTests(unittest.TestCase):
@@ -65,8 +65,8 @@ class RelayTests(unittest.TestCase):
     def test_authenticated_client_lifetime(self):
         from aioquic.quic.events import ConnectionTerminated
 
-        from frontends.relay.server import RelayClient
-        from frontends.relay.wire import READY
+        from core.contracts.gamespy.relay.wire import READY
+        from frontends.gamespy.protocols.relay.applications.client import RelayClient
 
         peer = Mock(
             identity=None,
@@ -81,7 +81,9 @@ class RelayTests(unittest.TestCase):
         self.assertIsInstance(peer.client, RelayClient)
         self.assertIs(RelayClient.pool["127.0.0.1:43001"], peer.client)
         peer.send.assert_called_once_with(READY, (0, 0), b"epoch")
-        with patch("frontends.relay.wire.Tunnel.quic_event_received"):
+        with patch(
+            "frontends.gamespy.protocols.relay.applications.tunnel.Tunnel.quic_event_received"
+        ):
             server = object.__new__(Server)
             server.client = peer.client
             server.legs = {}
@@ -94,20 +96,24 @@ class RelayTests(unittest.TestCase):
     def test_wrong_connection_cannot_send(self):
         server = Mock(identity=b"client")
         peer = Mock()
+        from frontends.gamespy.protocols.relay.applications.client import RelayClient
         from frontends.library.network.relay.session import open_client
-        from frontends.relay.server import RelayClient
 
         server.client = open_client(RelayClient, "Relay", ("127.0.0.1", 1234), Mock())
         server.client.server = server
         server.legs = {(12, 0): Mock(peer=Mock()), (12, 1): Mock(peer=peer)}
-        with patch("frontends.relay.server.asyncio.get_running_loop"):
+        with patch(
+            "frontends.gamespy.protocols.relay.applications.server.asyncio.get_running_loop"
+        ):
             Server.receive(server, GAME, (12, 0), b"x")
         peer.send.assert_not_called()
 
     def test_connect_only_advertises_loopback(self):
         adapter = Adapter("127.0.0.2")
         adapter.transport = Mock()
-        with patch("frontends.relay.client.asyncio.get_running_loop"):
+        with patch(
+            "frontends.gamespy.protocols.relay.applications.adapter.asyncio.get_running_loop"
+        ):
             game = Game(adapter, (667, 1))
             game.sources[1] = ("127.0.0.1", 4321)
             game.transport = Mock()

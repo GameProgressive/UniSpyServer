@@ -126,7 +126,7 @@ SQL
 fi
 relay_frontend() {
     relay_index=${#children[@]}
-    PYTHONPATH="$CI_WORK/frontends" UNISPY_RELAY_CONFIG="$CI_WORK/server.json" python -m frontends.relay.server >>"$CI_WORK/relay.log" 2>&1 &
+    PYTHONPATH="$CI_WORK/frontends" UNISPY_RELAY_CONFIG="$CI_WORK/server.json" python -m frontends.gamespy.protocols.relay.applications.server_launcher >>"$CI_WORK/relay.log" 2>&1 &
     children+=("$!")
 }
 backend

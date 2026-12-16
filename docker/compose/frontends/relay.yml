@@ -4,7 +4,7 @@ services:
     image: unispy-python
     pull_policy: never
     profiles: [relay]
-    command: python -u -m frontends.relay.server
+    command: python -u -m frontends.gamespy.protocols.relay.applications.server_launcher
     environment:
       UNISPY_RELAY_CONFIG: /run/relay/server.json
       UNISPY_RELAY_NAT_HOST: gamespy-natneg

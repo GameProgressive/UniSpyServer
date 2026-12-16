@@ -6,21 +6,20 @@ from frontends.gamespy.library.extentions.debug_helper import DebugHelper
 if __name__ == "__main__":
     DebugHelper.watch_if_requested(Path(__file__).resolve().parent)
 
-    from core.relay.settings import Player, load
+    from core.contracts.gamespy.relay.settings import Player, load
 
     settings = load(Player)
     if settings.mode != "direct":
         import asyncio
         import logging
 
-        from frontends.relay.client import main
+        from frontends.gamespy.protocols.relay.applications.player_launcher import main
 
         logging.basicConfig(level=logging.INFO)
         asyncio.run(main(settings))
         raise SystemExit(0)
 
     from core.configs import CONFIG
-
     from frontends.deployments.launcher import services as protocol_services
     from frontends.deployments.ssl_edge.server_launcher import Service as EdgeService
     from frontends.deployments.ssl_edge.server_launcher import enabled as edge_enabled
