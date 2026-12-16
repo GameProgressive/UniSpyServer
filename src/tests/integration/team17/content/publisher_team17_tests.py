@@ -1,7 +1,7 @@
 """Team17 transactional publication and exact GET/HEAD lookup."""
 
+from core.settings import runtime_options
 import json
-import os
 import unittest
 
 from sqlalchemy import text
@@ -54,7 +54,9 @@ class CatalogTests(unittest.TestCase):
             content.publish_catalog(db, b" " * (16 * 1024**2 + 1))
 
 
-@unittest.skipUnless(os.getenv("UNISPY_TEST_POSTGRES") == "1", "disposable PostgreSQL")
+@unittest.skipUnless(
+    runtime_options.get("UNISPY_TEST_POSTGRES") == "1", "disposable PostgreSQL"
+)
 class Team17DatabaseTests(unittest.TestCase):
     def setUp(self):
         self.db = self.enterContext(Session(get_engine()))

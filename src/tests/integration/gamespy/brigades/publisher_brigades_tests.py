@@ -1,8 +1,8 @@
 """Brigades SOAP, login proofs, authorization and authenticated match ingestion."""
 
+from core.settings import runtime_options
 import hashlib
 import json
-import os
 import tempfile
 import unittest
 from importlib.resources import files
@@ -35,7 +35,7 @@ PATH = "/BrigadesService.svc"
 
 
 @unittest.skipUnless(
-    os.environ.get("UNISPY_TEST_POSTGRES") == "1", "requires disposable PostgreSQL"
+    runtime_options.get("UNISPY_TEST_POSTGRES") == "1", "requires disposable PostgreSQL"
 )
 class BrigadesTests(unittest.TestCase):
     def setUp(self):
@@ -127,9 +127,9 @@ class BrigadesTests(unittest.TestCase):
         key = rsa.generate_private_key(public_exponent=65537, key_size=1024)
         with (
             tempfile.NamedTemporaryFile() as f,
-            patch.dict(os.environ, UNISPY_AUTH_KEY=f.name),
+            patch.dict(runtime_options, UNISPY_AUTH_KEY=f.name),
         ):
-            os.environ.pop("UNISPY_AUTH_PUBLIC_KEY", None)
+            runtime_options.pop("UNISPY_AUTH_PUBLIC_KEY", None)
             f.write(
                 key.private_bytes(
                     serialization.Encoding.PEM,
@@ -265,7 +265,7 @@ class BrigadesTests(unittest.TestCase):
                 ),
             ).status
 
-        with patch.dict(os.environ, UNISPY_BRIGADES_INTERNAL_TOKEN="temporary"):
+        with patch.dict(runtime_options, UNISPY_BRIGADES_INTERNAL_TOKEN="temporary"):
             self.assertEqual(record("wrong"), 401)
             self.assertEqual(record("temporary"), 204)
         match = self.post("BrigadeMatchHistoryGet", "<MatchID>81</MatchID>", 1)

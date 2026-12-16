@@ -1,14 +1,14 @@
 """One stable capability per authorized session and connection generation."""
 
+from core.settings import runtime_options
 import hmac
-import os
 
 import core.contracts.gamespy.relay.requests as fnt
 from core.contracts.listeners import rpc_token
 
 
 def authorize(request: fnt.PathRequest) -> str:
-    if os.getenv("UNISPY_NATNEG_MODE", "auto") != "auto":
+    if runtime_options.get("UNISPY_NATNEG_MODE", "auto") != "auto":
         return ""
     a, b = request.peers
     if (

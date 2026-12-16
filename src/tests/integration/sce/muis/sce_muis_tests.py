@@ -1,7 +1,7 @@
 """MUIS catalog masks, authenticated account lookups and leaderboard windows."""
 
+from core.settings import runtime_options
 import json
-import os
 import unittest
 from struct import pack
 from unittest.mock import patch
@@ -22,7 +22,7 @@ run_muis = commands_in_session("MUIS", MUIS_COMMANDS)
 
 
 @unittest.skipUnless(
-    os.getenv("UNISPY_TEST_POSTGRES") == "1", "disposable PostgreSQL only"
+    runtime_options.get("UNISPY_TEST_POSTGRES") == "1", "disposable PostgreSQL only"
 )
 class UniverseTests(unittest.TestCase):
     def setUp(self):
@@ -30,7 +30,7 @@ class UniverseTests(unittest.TestCase):
         self.addCleanup(self.db.close)
         self.token = uuid4().hex
         env = patch.dict(
-            os.environ,
+            runtime_options,
             UNISPY_MUIS_HTTP_TOKEN=self.token,
             UNISPY_MUIS_SVO_URL="http://example.test/",
         )
@@ -53,7 +53,7 @@ class UniverseTests(unittest.TestCase):
     def test_api_requires_token(self):
         req = Request(method="GET", path="/accounts/1")
         self.assertEqual(run_muis(self.db, req).status, 401)
-        with patch.dict(os.environ, UNISPY_MUIS_HTTP_TOKEN=""):
+        with patch.dict(runtime_options, UNISPY_MUIS_HTTP_TOKEN=""):
             self.assertEqual(run_muis(self.db, req).status, 503)
 
     def test_stats_and_leaderboard(self):

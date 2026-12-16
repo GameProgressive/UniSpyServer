@@ -26,7 +26,7 @@ class ReloadTests(unittest.TestCase):
                 "with open('runs', 'a') as f: print(value, os.getpid(), file=f)\n"
                 "time.sleep(60)\n"
             )
-            env = dict(os.environ, PYTHONPATH=str(Path(__file__).resolve().parents[4]))
+            env = {"PYTHONPATH": str(Path(__file__).resolve().parents[4])}
             watcher = subprocess.Popen(
                 [sys.executable, str(script), "--debug"], cwd=root, env=env
             )

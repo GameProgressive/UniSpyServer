@@ -1,9 +1,9 @@
 """WiiConnect24 mail protocol. Only local, registered Wii recipients are queued."""
 
+from core.settings import runtime_options
 import hashlib
 import hmac
 import json
-import os
 import re
 import secrets
 import string
@@ -163,7 +163,7 @@ def _receive(db: Session, mlid: str, limit: int) -> Response:
 
 
 def dispatch(db: Session, request: fnt.WiiConnect24Request, action: str) -> Response:
-    key = os.getenv("UNISPY_WIICONNECT24_HASH_KEY", "").strip()
+    key = runtime_options.get("UNISPY_WIICONNECT24_HASH_KEY", "").strip()
     if not key:
         return Response(status=503)
     fields = request.command.fields
@@ -174,7 +174,9 @@ def dispatch(db: Session, request: fnt.WiiConnect24Request, action: str) -> Resp
     if action == "account":
         return _account(db, key, mlid)
     if action == "check":
-        interval = os.getenv("UNISPY_WIICONNECT24_MAIL_INTERVAL_MINUTES", "10")
+        interval = runtime_options.get(
+            "UNISPY_WIICONNECT24_MAIL_INTERVAL_MINUTES", "10"
+        )
         if (
             not re.fullmatch(r"[0-9]{1,10}", interval)
             or not 0 < int(interval) <= 0xFFFFFFFF

@@ -1,6 +1,6 @@
 """Check the SQL bootstrap against the backend's mapped PostgreSQL schema."""
 
-import os
+from core.settings import runtime_options
 import unittest
 
 from sqlalchemy import inspect
@@ -109,7 +109,7 @@ PROTOCOL_TABLES = {
 
 
 @unittest.skipUnless(
-    os.getenv("UNISPY_TEST_POSTGRES") == "1", "requires disposable PostgreSQL"
+    runtime_options.get("UNISPY_TEST_POSTGRES") == "1", "requires disposable PostgreSQL"
 )
 class SchemaTests(unittest.TestCase):
     def test_schema(self):

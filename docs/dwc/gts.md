@@ -8,9 +8,9 @@ same PostgreSQL data, so an exchange can survive a frontend restart.
 ## Setup
 
 Apply the DWC migration as part of the server upgrade. Configure a shared
-UNISPY_DWC_RPC_TOKEN for the two processes. Select PokemonGTS, GameStats2,
-or both in UNISPY_DWC_SERVICES on the frontend. The dedicated listener
-defaults to port 8087 and accepts UNISPY_PKMN_GTS_BIND.
+dwc.json → options.dwc.rpc_token for the two processes. Select PokemonGTS, GameStats2,
+or both in dwc.json → options.dwc.services on the frontend. The dedicated listener
+defaults to port 8087 and accepts dwc.json → options.pkmn_gts.bind.
 
 Configure the title keys on the **backend** through a private runtime secret
 store. Supply the exact protocol string the client prefixes to its challenge.
@@ -19,8 +19,8 @@ generation. No title keys or game data ship with this module.
 
 | Generation | Backend setting | URL prefix | Exchange record | Post / offer upload |
 | --- | --- | --- | --- | --- |
-| IV | UNISPY_PKMN_GTS_GEN4_KEY | /pokemondpds | 292 bytes | 292 / 296 bytes |
-| V | UNISPY_PKMN_GTS_GEN5_KEY | /syachi2ds/web | 296 bytes | 432 / 432 bytes |
+| IV | backend.json → options.pkmn_gts.gen4_key | /pokemondpds | 292 bytes | 292 / 296 bytes |
+| V | backend.json → options.pkmn_gts.gen5_key | /syachi2ds/web | 296 bytes | 432 / 432 bytes |
 
 ## Protocol
 
@@ -62,10 +62,10 @@ replace the leader profile. Each rank and room can hold 4,096 participants.
 
 | Setting | Behavior |
 | --- | --- |
-| UNISPY_PKMN_GTS_WRAPPER_TOKEN_TTL_SECS | Positive lifetime in seconds, default 300. GTS and Plaza share a limit of 16,384 outstanding challenges. |
-| UNISPY_PKMN_GTS_INFO_MODE | available by default, or maintenance or crowded for the info replies |
-| UNISPY_PKMN_GTS_RESULT_MODE | normal by default, or generic-error for the communication-error result |
-| UNISPY_PKMN_GTS_FLED_AFTER_SECS | Optional nonnegative age in seconds. The next result check removes the expired listing and reports that it fled. |
+| dwc.json → options.pkmn_gts.wrapper_token_ttl_secs | Positive lifetime in seconds, default 300. GTS and Plaza share a limit of 16,384 outstanding challenges. |
+| dwc.json → options.pkmn_gts.info_mode | available by default, or maintenance or crowded for the info replies |
+| dwc.json → options.pkmn_gts.result_mode | normal by default, or generic-error for the communication-error result |
+| dwc.json → options.pkmn_gts.fled_after_secs | Optional nonnegative age in seconds. The next result check removes the expired listing and reports that it fled. |
 
 The adapter validates packet layouts and trade criteria. Opaque creature
 data and the Gen V validation trailer are preserved or skipped as in the
@@ -77,5 +77,5 @@ deposits and trade history before admitting real players.
 
 The dwc_gts_tests module uses client-side codec vectors and synthetic
 records for both generations. The database tests require the disposable CI
-database with UNISPY_TEST_POSTGRES=1. They exercise concurrent buyers,
+database with backend.json → options.test.postgres=1. They exercise concurrent buyers,
 duplicate confirmations, transaction rollback and battle room updates.

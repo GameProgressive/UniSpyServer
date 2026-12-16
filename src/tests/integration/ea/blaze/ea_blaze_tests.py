@@ -1,6 +1,6 @@
 """Blaze Redirector Fire framing and TDF reply vectors."""
 
-import os
+from core.settings import runtime_options
 import unittest
 from unittest.mock import patch
 
@@ -24,7 +24,7 @@ class BlazeTests(unittest.TestCase):
         self.db = self.enterContext(Session())
         self.enterContext(
             patch.dict(
-                os.environ,
+                runtime_options,
                 {
                     _PREFIX + "HOST": "127.0.0.1",
                     _PREFIX + "PORT": "42127",
@@ -42,7 +42,7 @@ class BlazeTests(unittest.TestCase):
             "0025000500010000100000018649320600da1b3503a2fcf4010a3132372e302e302e3100c2fcb4008f920500ce58f50001"
         )
         self.assertEqual(self.request(_HELLO).body, packet)
-        os.environ[_PREFIX + "SECURE"] = "off"
+        runtime_options[_PREFIX + "SECURE"] = "off"
         self.assertEqual(self.request(_HELLO).body, packet[:-1] + b"\0")
 
     def test_fragmented_coalesced_and_jumbo(self):
@@ -95,7 +95,7 @@ class BlazeTests(unittest.TestCase):
     def test_malformed_and_over_limit(self):
         for malformed in (_HELLO[:-1], _HELLO + b"\0", b"\0\1" + _HELLO[2:]):
             self.assertTrue(self.request(malformed).close)
-        os.environ["UNISPY_BLAZE_REDIRECTOR_MAX_FRAME_BYTES"] = "8"
+        runtime_options["UNISPY_BLAZE_REDIRECTOR_MAX_FRAME_BYTES"] = "8"
         with self.assertRaises(ValueError):
             frame_size(b"\0\x09" + _HELLO[2:])
 
@@ -105,7 +105,7 @@ class BlazeTests(unittest.TestCase):
             ("PORT", "0"),
             ("SECURE", "invalid"),
         ):
-            with patch.dict(os.environ, {_PREFIX + key: value}):
+            with patch.dict(runtime_options, {_PREFIX + key: value}):
                 self.assertEqual(self.request(_HELLO).status, 503)
-        del os.environ[_PREFIX + "PORT"]
+        del runtime_options[_PREFIX + "PORT"]
         self.assertTrue(self.request(_HELLO).close)

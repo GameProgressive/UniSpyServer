@@ -1,8 +1,8 @@
 """An outbound, encrypted PeerChat client for one C&C quickmatch room."""
 
+from core.settings import runtime_options
 import asyncio
 import logging
-import os
 from contextlib import suppress
 from ipaddress import IPv4Address
 from typing import Literal, NamedTuple
@@ -47,12 +47,12 @@ class Config(BaseModel):
         return "#GSP!redalert3pc" if self.game == RA3 else f"#GPG!{self.groupid}"
 
     @classmethod
-    def from_env(cls):
+    def from_config(cls):
         prefix = "UNISPY_CNC_MATCHBOT_"
         return cls.model_validate(
             {
                 k.removeprefix(prefix).lower(): v
-                for k, v in os.environ.items()
+                for k, v in runtime_options.items()
                 if k.startswith(prefix)
             }
         )

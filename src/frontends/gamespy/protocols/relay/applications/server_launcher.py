@@ -1,6 +1,6 @@
+from core.settings import runtime_options
 import argparse
 import asyncio
-import os
 from contextlib import asynccontextmanager
 from functools import partial
 
@@ -31,8 +31,8 @@ async def running(args):
         port=args.nat_port,
         allow_auto=args.mode == "auto",
         qr_port=args.qr_port,
-        nat_host=os.getenv("UNISPY_RELAY_NAT_HOST", "127.0.0.1"),
-        qr_host=os.getenv("UNISPY_RELAY_QR_HOST", "127.0.0.1"),
+        nat_host=runtime_options.get("UNISPY_RELAY_NAT_HOST", "127.0.0.1"),
+        qr_host=runtime_options.get("UNISPY_RELAY_QR_HOST", "127.0.0.1"),
     )
     server = await serve(
         args.bind, args.port, configuration=config, create_protocol=factory, retry=True
@@ -56,7 +56,7 @@ async def main(args):
 
 
 if __name__ == "__main__":
-    if "UNISPY_RELAY_CONFIG" in os.environ:
+    if "UNISPY_RELAY_CONFIG" in runtime_options:
         settings = load(Relay)
         if settings.mode == "direct":
             raise SystemExit("The relay frontend requires relay or auto mode")

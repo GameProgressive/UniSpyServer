@@ -1,15 +1,15 @@
 # Neverwinter Nights master server
 
-NWMaster supports the BioWare UDP protocol used by Neverwinter Nights 1 and 2. Apply the publisher schema migration once. The shared gateway routes `NWMaster` to the Python backend and PostgreSQL schema `bioware`. Both processes need the same private `UNISPY_GATEWAY_RPC_TOKEN`.
+NWMaster supports the BioWare UDP protocol used by Neverwinter Nights 1 and 2. Apply the publisher schema migration once. The shared gateway routes `NWMaster` to the Python backend and PostgreSQL schema `bioware`. Both processes need the same private `shared.json → options.gateway.rpc_token`.
 
 ## Listener
 
 Run `python -m frontends.deployments.publishers` with `src` on the Python path. For a local test with both game ports, configure the frontend as follows.
 
 ```sh
-export UNISPY_PUBLISHERS_SERVICES=NWMaster
-export UNISPY_NWMASTER_BIND=127.0.0.1:5121
-export UNISPY_NWMASTER_BIND_EXTRA=127.0.0.1:6121
+# frontend.json → options.publishers.services = NWMaster
+# bioware.json → options.nwmaster.bind = 127.0.0.1:5121
+# bioware.json → options.nwmaster.bind_extra = 127.0.0.1:6121
 ```
 
 The primary port defaults to 5121. Additional binds accept comma-separated addresses. Replies go to the observed source endpoint from the receiving socket. Invalid datagrams, acknowledgments and server-direction messages are ignored.

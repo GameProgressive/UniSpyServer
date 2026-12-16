@@ -1,8 +1,8 @@
 """RaceService routes and bearer-protected score and event provisioning."""
 
+from core.settings import runtime_options
 import base64
 import json
-import os
 import re
 import time
 from email.utils import formatdate, parsedate_to_datetime
@@ -34,7 +34,7 @@ def _download(db: Session, request: Request) -> Response:
     match = DOWNLOAD.fullmatch(name)
     if not match:
         return Response(status=404)
-    game = int(os.getenv("UNISPY_MKW_RACE_DOWNLOAD_GAME_ID", "1687"))
+    game = int(runtime_options.get("UNISPY_MKW_RACE_DOWNLOAD_GAME_ID", "1687"))
     if match[1] == "messagedl":
         row = storage.select_mkw_downloads(db, {"game": game, "name": name}).first()
         if not row:
@@ -327,7 +327,7 @@ class MKWRaceHandler(HandlerBase[MKWRaceRequest]):
     def _process(self, db: Session, request: fnt.MKWRaceRequest) -> Response:
         if request.path.startswith(ADMIN):
             if not authorized(request, TOKEN):
-                return Response(status=401 if os.getenv(TOKEN) else 404)
+                return Response(status=401 if runtime_options.get(TOKEN) else 404)
             if len(request.body) > 12 * 1024**2:
                 return Response(status=413)
             try:

@@ -1,9 +1,9 @@
 # GameSpy Direct2Game
 
 The Python listener accepts SOAP 1.1 requests on HTTP port 8083. Use
-`UNISPY_PUBLISHERS_SERVICES=Direct2Game` to select it and
-`UNISPY_DIRECT2GAME_BIND` to change its address. Configure a shared
-`UNISPY_GATEWAY_RPC_TOKEN` for the frontend and backend. Apply the publisher
+`frontend.json → options.publishers.services=Direct2Game` to select it and
+`gamespy.json → options.direct2game.bind` to change its address. Configure a shared
+`shared.json → options.gateway.rpc_token` for the frontend and backend. Apply the publisher
 migration once before serving requests. Keep the backend private. Use TLS
 for traffic carrying certificate proofs, activation data or download headers.
 
@@ -20,9 +20,9 @@ The XML namespace is `http://gamespy.net/commerce/2009/02`.
 
 ## Setup
 
-Set `UNISPY_AUTH_PUBLIC_KEY` on the backend to the path of the GameSpy login
+Set `gamespy.json → options.auth.public_key` on the backend to the path of the GameSpy login
 service's PEM public key. The shared verifier can also load a private PEM via
-`UNISPY_AUTH_KEY`. Protected calls require a live signed SDK certificate and
+`gamespy.json → options.auth.key`. Protected calls require a live signed SDK certificate and
 its proof, an active local profile and access to the requested GameSpy title.
 The order lookup uses the game recorded on the order. No profile identifier
 from a standalone XML field selects the customer.
@@ -90,5 +90,6 @@ Run the synthetic signer, store and fulfillment tests against an isolated
 database prepared with the migrations.
 
 ```sh
-UNISPY_TEST_POSTGRES=1 PYTHONPATH=src python -m unittest tests.integration.gamespy.direct2game.publisher_direct2game_tests
+# backend.json → options.test.postgres = 1
+PYTHONPATH=src python -m unittest tests.integration.gamespy.direct2game.publisher_direct2game_tests
 ```

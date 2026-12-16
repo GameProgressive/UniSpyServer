@@ -1,0 +1,10 @@
+{
+  "options": {
+    "gateway": {
+      "bind_ip": "0.0.0.0"
+    },
+    "public_api": {
+      "bind": "0.0.0.0:8114"
+    }
+  }
+}

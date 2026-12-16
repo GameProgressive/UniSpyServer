@@ -1,4 +1,4 @@
-import os
+from core.settings import runtime_options
 import socket
 import struct
 import unittest
@@ -57,7 +57,7 @@ class BoundaryTests(unittest.TestCase):
     def test_launch_settings(self):
         self.assertEqual(set(launcher.LISTENERS), set(ServiceName))
         with patch.dict(
-            os.environ,
+            runtime_options,
             UNISPY_DWC_SERVICES="NAS,GameStats2",
             UNISPY_NAS_BIND="[::1]:8000",
             UNISPY_DWC_RPC_TOKEN="",
@@ -71,7 +71,7 @@ class BoundaryTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 launcher.services()
             for invalid in ("nas,NAS", "typo"):
-                os.environ["UNISPY_DWC_SERVICES"] = invalid
+                runtime_options["UNISPY_DWC_SERVICES"] = invalid
                 with self.assertRaises(ValueError):
                     launcher.selected()
 
@@ -95,7 +95,7 @@ class BoundaryTests(unittest.TestCase):
 class SocketTests(unittest.TestCase):
     def launch(self, name):
         var = f"UNISPY_{launcher.LISTENERS[name][0]}_BIND"
-        with patch.dict(os.environ, {var: "127.0.0.1:0"}):
+        with patch.dict(runtime_options, {var: "127.0.0.1:0"}):
             from frontends.dwc.registry import service_type
 
             service = service_type(name)(name)

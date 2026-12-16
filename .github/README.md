@@ -1,4 +1,7 @@
 # UniSpy Server
+
+For a fresh source checkout run `python3 docker/configure.py` once from the repository root. It generates private `common/config/backend.json` and `docker/compose/.env` files. For existing volumes, migrate credentials from the previous deployment instead. The template is `common/backend.example.json`.
+
 [![license](https://img.shields.io/github/license/GameProgressive/UniSpyServer.svg)](../LICENSE)
 ![CIPass](https://github.com/GameProgressive/UniSpyServer/workflows/CI/badge.svg)\
 ![platforms](https://img.shields.io/badge/platform-win32%20%7C%20win64%20%7C%20linux%20%7C%20osx-brightgreen.svg)\
@@ -38,11 +41,11 @@ This project is licensed under the [GNU Affero General Public License v3.0](../L
 ## How to run
 * See the [Docker deployment guide](../docker/README.md) for module profiles and migration steps.
 * Run ```docker compose -f docker/compose/env.yml up -d``` to setup postgresql and redis
-* Run ```export UNISPY_CONFIG='<path of config.json>'``` to setup env config file path, remember replace symbol ```<path of config.json>``` with config file path (This is optional, if not config env the program will read the config file in common folder by default)
+* Edit the JSON files under `common/config/`. See [Configuration](../docs/configuration.md).
 
 ## How to develop
 * Open with local vscode:
   * Use vscode to open the src folder in devcontainer (make sure your vscode have devcontainer extension)
   * Run ```pip install -r requirements.txt``` to install the pip packages
 * Open with github codespace:
-  * Github codespace vscode web can not install devcontainer, the project can not running in docker network ```unispy```. Therefore, replace ```http://unispy_backends:8080``` to ```http://localhost:8080``` and ```unispy_postgresql```, ```unispy_redis``` to ```localhost``` in config.json to use localhost postgres and redis in docker (we already setup in docker/compose/env.yml)
+  * Github codespace vscode web can not install devcontainer, the project can not running in docker network ```unispy```. Therefore, replace ```http://unispy_backends:8080``` to ```http://localhost:8080``` and ```unispy_postgresql```, ```unispy_redis``` to ```localhost``` in common/config/backend.json and common/config/frontend.json to use localhost postgres and redis in docker (we already setup in docker/compose/env.yml)

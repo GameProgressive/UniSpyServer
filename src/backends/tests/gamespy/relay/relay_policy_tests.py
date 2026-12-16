@@ -1,4 +1,4 @@
-import os
+from core.settings import runtime_options
 from ipaddress import IPv4Address
 from unittest import TestCase
 from unittest.mock import patch
@@ -22,7 +22,9 @@ class PolicyTests(TestCase):
         a, b = peer(1), peer(2)
         req = fnt.PathRequest(session=17, peers=(a, b), certificate_hash="a" * 64)
         with patch.dict(
-            os.environ, UNISPY_GATEWAY_RPC_TOKEN="k" * 32, UNISPY_NATNEG_MODE="auto"
+            runtime_options,
+            UNISPY_GATEWAY_RPC_TOKEN="k" * 32,
+            UNISPY_NATNEG_MODE="auto",
         ):
             grant = authorize(req)
             self.assertEqual(len(grant), 64)
@@ -43,5 +45,5 @@ class PolicyTests(TestCase):
                         )
                     )
                 )
-            os.environ["UNISPY_NATNEG_MODE"] = "relay"
+            runtime_options["UNISPY_NATNEG_MODE"] = "relay"
             self.assertFalse(authorize(req))

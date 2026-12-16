@@ -1,7 +1,7 @@
 """PostgreSQL NAS storage. The HTTP router owns the request transaction."""
 
+from core.settings import runtime_options
 import hashlib
-import os
 import secrets
 from datetime import timedelta
 
@@ -14,7 +14,9 @@ MAX_USER_ID = 1 << 43
 
 
 def _require_password() -> bool:
-    return os.getenv("UNISPY_NAS_REQUIRE_PASSWORD", "1").strip().lower() not in {
+    return runtime_options.get(
+        "UNISPY_NAS_REQUIRE_PASSWORD", "1"
+    ).strip().lower() not in {
         "0",
         "false",
         "off",
@@ -122,7 +124,7 @@ def save_profile(db: Session, userid: int, fields: dict[str, str]) -> None:
 
 
 def retention() -> timedelta | None:
-    seconds = int(os.getenv("UNISPY_NAS_LOGIN_RETENTION_SECS", "3600"))
+    seconds = int(runtime_options.get("UNISPY_NAS_LOGIN_RETENTION_SECS", "3600"))
     if not 0 <= seconds <= 2**31 - 1:
         raise ValueError("Invalid NAS login retention")
     return timedelta(seconds=seconds) if seconds else None

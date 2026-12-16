@@ -1,6 +1,6 @@
 """PostgreSQL and Redis regression cases using only the disposable CI instance."""
 
-import os
+from core.settings import runtime_options
 import unittest
 from uuid import uuid4
 
@@ -40,7 +40,8 @@ from frontends.gamespy.protocols.presence_search_player.abstractions.contracts i
 
 
 @unittest.skipUnless(
-    os.getenv("UNISPY_TEST_POSTGRES") == "1", "requires disposable PostgreSQL and Redis"
+    runtime_options.get("UNISPY_TEST_POSTGRES") == "1",
+    "requires disposable PostgreSQL and Redis",
 )
 class StorageTests(unittest.TestCase):
     def setUp(self):

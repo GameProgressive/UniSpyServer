@@ -1,4 +1,4 @@
-import os
+from core.settings import runtime_options
 
 from pydantic import TypeAdapter
 
@@ -17,7 +17,7 @@ class Service(ServiceBase):
     def __init__(self) -> None:
         network = HttpService
         if TypeAdapter(bool).validate_python(
-            os.getenv("UNISPY_WEBSERVICES_TLS", "off")
+            runtime_options.get("UNISPY_WEBSERVICES_TLS", "off")
         ):
 
             class HttpsService(HttpService):

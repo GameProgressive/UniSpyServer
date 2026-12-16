@@ -16,7 +16,10 @@ LEASE_SECONDS = 90
 # NULL is reserved for rows migrated from a deployment without ownership.
 REVOKED = UUID(int=0)
 leases = Redis.from_url(
-    CONFIG.redis.url, socket_connect_timeout=2, socket_timeout=2, decode_responses=True
+    CONFIG.backend.redis.url,
+    socket_connect_timeout=2,
+    socket_timeout=2,
+    decode_responses=True,
 )
 
 

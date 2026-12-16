@@ -1,5 +1,5 @@
+from core.settings import runtime_options
 import json
-import os
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -20,7 +20,9 @@ from tests.integration.support.protocol_helpers import in_session
 handle = in_session(TonyHawkHandler, TonyHawkRequest)
 
 
-@unittest.skipUnless(os.getenv("UNISPY_TEST_POSTGRES") == "1", "disposable PostgreSQL")
+@unittest.skipUnless(
+    runtime_options.get("UNISPY_TEST_POSTGRES") == "1", "disposable PostgreSQL"
+)
 class VaultDatabaseTests(unittest.TestCase):
     def setUp(self):
         self.db = self.enterContext(Session(get_engine()))

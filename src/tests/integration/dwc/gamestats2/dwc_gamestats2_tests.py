@@ -1,6 +1,6 @@
+from core.settings import runtime_options
 import base64
 import hashlib
-import os
 import struct
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -34,14 +34,16 @@ def _request(title: str, resource: str, query: str) -> Request:
     return Request(method="GET", path=f"/{title}/web/{resource}.asp", query=query)
 
 
-@unittest.skipUnless(os.getenv("UNISPY_TEST_POSTGRES") == "1", "disposable PostgreSQL")
+@unittest.skipUnless(
+    runtime_options.get("UNISPY_TEST_POSTGRES") == "1", "disposable PostgreSQL"
+)
 class RankingTests(unittest.TestCase):
     def setUp(self):
         self.db = self.enterContext(Session(get_engine()))
         self.title = "test" + uuid4().hex
         self.enterContext(
             patch.dict(
-                os.environ,
+                runtime_options,
                 {
                     _ENV + "TITLES": "",
                     _ENV + "ADMIN_ALLOWED_IPS": "",
@@ -147,9 +149,9 @@ class RankingTests(unittest.TestCase):
         self.put(10, 777, b"player-data")
         self.put(20, 7)
         self.assertEqual(csv().status, 403)
-        os.environ[_ENV + "ADMIN_ALLOWED_IPS"] = "192.0.2.11"
+        runtime_options[_ENV + "ADMIN_ALLOWED_IPS"] = "192.0.2.11"
         self.assertEqual(csv().status, 403)
-        os.environ[_ENV + "ADMIN_ALLOWED_IPS"] = "127.0.0.1"
+        runtime_options[_ENV + "ADMIN_ALLOWED_IPS"] = "127.0.0.1"
         reply = csv(
             "pid=10&sort=1&region=4&category=1&since=2020-01-01-00-00-00&limit=1"
         )
@@ -215,9 +217,9 @@ class RankingTests(unittest.TestCase):
             {"title": self.title},
         )
         self.assertEqual(handle(self.db, endpoint).status, 404)
-        os.environ[_ENV + "TITLES"] = f"{self.title.upper()}:{_KEY}"
+        runtime_options[_ENV + "TITLES"] = f"{self.title.upper()}:{_KEY}"
         self.assertEqual(handle(self.db, endpoint).status, 200)
-        os.environ[_ENV + "TITLES"] += f",{self.title}:{_KEY}"
+        runtime_options[_ENV + "TITLES"] += f",{self.title}:{_KEY}"
         self.assertEqual(handle(self.db, endpoint).status, 500)
 
     def test_reject_unexpected_http_and_hide_storage_failures(self):

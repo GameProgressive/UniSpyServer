@@ -1,8 +1,8 @@
 """Verify an SDK login certificate and its private-key proof."""
 
+from core.settings import runtime_options
 import hashlib
 import hmac
-import os
 import struct
 import time
 from pathlib import Path
@@ -20,14 +20,14 @@ from .partner import allows_title
 
 
 def _public_key() -> rsa.RSAPublicKey:
-    path = os.getenv("UNISPY_AUTH_PUBLIC_KEY")
+    path = runtime_options.get("UNISPY_AUTH_PUBLIC_KEY")
     if path:
         key = serialization.load_pem_public_key(Path(path).read_bytes())
         if isinstance(key, rsa.RSAPublicKey):
             return key
     else:
         private = serialization.load_pem_private_key(
-            Path(os.environ["UNISPY_AUTH_KEY"]).read_bytes(), password=None
+            Path(runtime_options["UNISPY_AUTH_KEY"]).read_bytes(), password=None
         )
         if isinstance(private, rsa.RSAPrivateKey):
             return private.public_key()

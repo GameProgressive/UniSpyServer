@@ -5,13 +5,12 @@ services:
     pull_policy: never
     profiles: [relay]
     command: python -u -m frontends.gamespy.protocols.relay.applications.server_launcher
-    environment:
-      UNISPY_RELAY_CONFIG: /run/relay/server.json
-      UNISPY_GATEWAY_RPC_TOKEN: null
-      UNISPY_RELAY_API_URL: ${UNISPY_RELAY_API_URL:-http://backends:8080}
-      UNISPY_RELAY_NAT_HOST: gamespy-natneg
-      UNISPY_RELAY_QR_HOST: gamespy-qr
     volumes:
+    - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
+    - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
+    - ../../../common/config/relay.json:/unispy-server/common/config/relay.json:ro
+    - ../../../common/config/shared.json:/unispy-server/common/config/shared.json:ro
+    - ../../../common/config/docker/relay.json:/unispy-server/common/config/defaults.json:ro
     - ${UNISPY_RELAY_DIR:-/etc/unispy/relay}:/run/relay:ro
     ports:
     - ${UNISPY_RELAY_HOST:-127.0.0.1}:4433:4433/udp
@@ -21,9 +20,11 @@ services:
     profiles: [relay-player]
     network_mode: host
     command: python -u -m frontends.app
-    environment:
-      UNISPY_RELAY_CONFIG: /run/player/player.json
     volumes:
+    - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
+    - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
+    - ../../../common/config/relay.json:/unispy-server/common/config/relay.json:ro
+    - ../../../common/config/docker/relay-player.json:/unispy-server/common/config/defaults.json:ro
     - ${UNISPY_PLAYER_DIR:-/etc/unispy/player}:/run/player:ro
 networks:
   default:

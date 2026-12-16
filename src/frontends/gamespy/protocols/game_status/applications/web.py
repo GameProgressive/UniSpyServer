@@ -40,7 +40,7 @@ def serve_statistics(handler: HttpHandler) -> bool:
             query += "&" + handler.read_body(65536).decode("ascii")
         pid = parse_qs(query, max_num_fields=64).get("pid", [""])[0]
         result = backend.post(
-            f"{CONFIG.backend.http_url}/GameSpy/GameStatus/StatisticsHandler",
+            f"{CONFIG.frontend.backend.http_url}/GameSpy/GameStatus/StatisticsHandler",
             json=client_body(
                 handler.conn, {"game": game, "page": match[3].lower(), "pid": pid}
             ),

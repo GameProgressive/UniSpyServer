@@ -1,0 +1,20 @@
+{
+  "options": {
+    "gateway": {
+      "bind_ip": "0.0.0.0"
+    },
+    "sce": {
+      "services": "MUIS,MAS,MLS,DME,SVO,DNAS"
+    },
+    "muis": {
+      "http_bind": "0.0.0.0:8171"
+    },
+    "sce_dnas": {
+      "bind": "0.0.0.0:18111"
+    },
+    "np": {
+      "tls_cert": "/run/unispy/sce/np.crt",
+      "tls_key": "/run/unispy/sce/np.key"
+    }
+  }
+}

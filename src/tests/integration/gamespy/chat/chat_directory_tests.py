@@ -1,4 +1,4 @@
-import os
+from core.settings import runtime_options
 from unittest import TestCase, skipUnless
 from unittest.mock import Mock, patch
 from uuid import uuid4
@@ -28,7 +28,9 @@ from frontends.gamespy.library.network.tcp_handler import TcpConnection
 from frontends.gamespy.protocols.chat.applications.client import Client
 
 
-@skipUnless(os.getenv("UNISPY_TEST_POSTGRES") == "1", "requires disposable PostgreSQL")
+@skipUnless(
+    runtime_options.get("UNISPY_TEST_POSTGRES") == "1", "requires disposable PostgreSQL"
+)
 class ChatDirectoryTests(TestCase):
     def setUp(self):
         self.db = self.enterContext(Session(get_engine()))

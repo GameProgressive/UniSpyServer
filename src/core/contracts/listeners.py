@@ -1,6 +1,6 @@
 """Allowlisted gateways. Only the frontend opens the public addresses."""
 
-import os
+from core.settings import runtime_options
 from typing import Literal, NamedTuple
 
 MiB = 1024**2
@@ -79,7 +79,7 @@ GROUPS = {
 
 
 def rpc_token() -> str:
-    token = os.getenv("UNISPY_GATEWAY_RPC_TOKEN", "")
+    token = runtime_options.get("UNISPY_GATEWAY_RPC_TOKEN", "")
     if (
         len(token) < 32
         or not token.isascii()

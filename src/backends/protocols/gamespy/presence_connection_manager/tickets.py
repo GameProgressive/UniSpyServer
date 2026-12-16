@@ -13,7 +13,7 @@ from core.contracts.presence_connection_manager.proof import (
 )
 from core.contracts.presence_connection_manager.results import LoginData
 
-store = Redis.from_url(CONFIG.redis.url, decode_responses=True)
+store = Redis.from_url(CONFIG.backend.redis.url, decode_responses=True)
 
 
 def key(ticket: str) -> str:

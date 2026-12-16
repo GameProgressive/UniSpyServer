@@ -1,9 +1,9 @@
 """WiiApp publication, path validation and HTTP cache compatibility."""
 
+from core.settings import runtime_options
 import base64
 import hashlib
 import json
-import os
 import secrets
 import unittest
 from unittest.mock import patch
@@ -25,11 +25,15 @@ _OLDER = "Sat, 05 Sep 2026 12:00:00 GMT"
 _NEWER = "Mon, 07 Sep 2026 12:00:00 GMT"
 
 
-@unittest.skipUnless(os.getenv("UNISPY_TEST_POSTGRES") == "1", "disposable PostgreSQL")
+@unittest.skipUnless(
+    runtime_options.get("UNISPY_TEST_POSTGRES") == "1", "disposable PostgreSQL"
+)
 class WappTests(unittest.TestCase):
     def setUp(self):
         token = secrets.token_urlsafe(32)
-        self.enterContext(patch.dict(os.environ, {"UNISPY_WAPP_INTERNAL_TOKEN": token}))
+        self.enterContext(
+            patch.dict(runtime_options, {"UNISPY_WAPP_INTERNAL_TOKEN": token})
+        )
         self.headers = {
             "authorization": f"Bearer {token}",
             "content-type": "application/json; charset=UTF-8",
@@ -125,7 +129,7 @@ class WappTests(unittest.TestCase):
         self.assertEqual(run_wapp(self.db, req).status, 401)
         self.headers["authorization"] = "Bearer other"
         self.assertEqual(self.publish(b"secret").status, 401)
-        os.environ.pop("UNISPY_WAPP_INTERNAL_TOKEN")
+        runtime_options.pop("UNISPY_WAPP_INTERNAL_TOKEN")
         self.assertEqual(self.publish(b"secret").status, 404)
         self.assertEqual(self.read().status, 404)
 

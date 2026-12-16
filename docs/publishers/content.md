@@ -1,14 +1,15 @@
 # Tony Hawk and Team17 HTTP content
 
-Apply `common/migrations/publishers.sql` after the shared protocol schema upgrade. Set the same private `UNISPY_GATEWAY_RPC_TOKEN` for the backend and frontend. The base installation supplies short, synthetic welcome messages and empty Underground vaults. Publish only content you can distribute.
+Apply `common/migrations/publishers.sql` after the shared protocol schema upgrade. Set the same private `shared.json → options.gateway.rpc_token` for the backend and frontend. The base installation supplies short, synthetic welcome messages and empty Underground vaults. Publish only content you can distribute.
 
 ```sh
-UNISPY_PUBLISHERS_SERVICES=TonyHawk,Team17 PYTHONPATH=src python -m frontends.deployments.publishers
+# frontend.json → options.publishers.services = TonyHawk,Team17
+PYTHONPATH=src python -m frontends.deployments.publishers
 curl -H 'Host: www.thugonline.com' http://127.0.0.1:8112/levels/dir_list.txt
 curl -H 'Host: www.team17.com' http://127.0.0.1:8113/gamespy/web/motd/1073/english
 ```
 
-The default ports can be changed with `UNISPY_TH_BIND` and `UNISPY_TEAM17_CONTENT_BIND`. Both services support GET and HEAD. The HTTP Host header selects a publication. PostgreSQL commits become visible to subsequent requests.
+The default ports can be changed with `activision.json → options.th.bind` and `team17.json → options.team17_content.bind`. Both services support GET and HEAD. The HTTP Host header selects a publication. PostgreSQL commits become visible to subsequent requests.
 
 ## Tony Hawk Underground
 

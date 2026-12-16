@@ -1,6 +1,6 @@
 """Manifest-limited Crysis 2 PC resources and operator-supplied overrides."""
 
-import os
+from core.settings import runtime_options
 import re
 
 from sqlalchemy.orm import Session
@@ -71,7 +71,7 @@ def _resolve(
     if len(items) > 1 and source:
         raise ValueError("Duplicate source and packed versions")
     if not items:
-        config = os.getenv("UNISPY_CRYSIS2_DATAPATCH_CVARS", "").strip()
+        config = runtime_options.get("UNISPY_CRYSIS2_DATAPATCH_CVARS", "").strip()
         if name == "datapatch.szxml" and config:
             plain = _datapatch(config)
             return plain, "generated"

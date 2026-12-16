@@ -1,8 +1,8 @@
 """Medius Universe Information Server."""
 
+from core.settings import runtime_options
 import hmac
 import json
-import os
 from urllib.parse import unquote
 
 from sqlalchemy.engine import Row
@@ -142,7 +142,7 @@ class HttpHandler(ServiceHandler):
     def run(self, db: Session, request: fnt.RequestBase) -> Response:
         if request.method not in ("GET", "HEAD", "POST"):
             return Response(status=405)
-        token = os.getenv("UNISPY_MUIS_HTTP_TOKEN", "").strip()
+        token = runtime_options.get("UNISPY_MUIS_HTTP_TOKEN", "").strip()
         if not token:
             return Response(status=503)
         auth = request.headers.get("authorization", "")

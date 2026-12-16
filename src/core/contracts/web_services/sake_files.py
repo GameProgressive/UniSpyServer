@@ -4,7 +4,7 @@ The HTTP body carries the original file bytes. Only the small metadata model
 travels in a JSON header, so arbitrary binary data needs no text conversion.
 """
 
-import os
+from core.settings import runtime_options
 from enum import IntEnum
 from typing import Annotated
 
@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 FILE_PATH = "/GameSpy/WebServices/SakeFileHandler"
 METADATA = "X-UniSpy-File"
 MAX_UPLOAD_BYTES = int(
-    os.getenv("UNISPY_SAKE_FILE_MAX_UPLOAD_BYTES", str(32 * 1024**2))
+    runtime_options.get("UNISPY_SAKE_FILE_MAX_UPLOAD_BYTES", str(32 * 1024**2))
 )
 if MAX_UPLOAD_BYTES <= 0:
     raise ValueError("UNISPY_SAKE_FILE_MAX_UPLOAD_BYTES must be positive")

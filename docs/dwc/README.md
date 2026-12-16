@@ -34,13 +34,12 @@ of title keys, live events or downloadable game files.
 
 Generate one random service token per deployment, for example with
 `openssl rand -hex 32`. Store it in a private runtime secret store. Supply
-the same value as `UNISPY_DWC_RPC_TOKEN` on both processes. Use at least
+the same value as `dwc.json → options.dwc.rpc_token` on both processes. Use at least
 32 printable ASCII characters without spaces. Keep backend port 8080 and
 any plaintext upstreams private. The internal token authenticates the
 frontend process. Each publication API has its own credential.
 
-Use the existing Python 3.12 environment and set `UNISPY_CONFIG` to the
-absolute path to your private configuration. Apply the migration and set
+Use Python 3.12 and configure common/config/dwc.json. Apply the migration and set
 the required backend credentials for each service before restarting the
 backend. The following example uses one local frontend and one backend.
 Run each command in its own shell with the shared settings.
@@ -50,13 +49,13 @@ PYTHONPATH=src python -m uvicorn backends.routers.home:app --host 127.0.0.1 --po
 ```
 
 ```sh
-export UNISPY_DWC_SERVICES=NAS,GameStats2,DLS1
-export UNISPY_DWC_BIND_IP=127.0.0.1
+# dwc.json → options.dwc.services = NAS,GameStats2,DLS1
+# dwc.json → options.dwc.bind_ip = 127.0.0.1
 PYTHONPATH=src python -m frontends.dwc.server_launcher
 ```
 
 Use `python -m frontends.app` for a combined GameSpy and DWC frontend.
-Run only one launcher on a given address and port. Set `UNISPY_DWC_SERVICES=all`
+Run only one launcher on a given address and port. Set `dwc.json → options.dwc.services=all`
 to start every DWC listener. An explicit comma-separated list overrides
 the server entries in the configuration. If the variable is absent the
 launcher selects configured DWC entries by registry name. Without such
@@ -65,7 +64,7 @@ launcher starts none.
 
 ## Listener reference
 
-The default bind IP is 0.0.0.0. Set `UNISPY_DWC_BIND_IP` to change the default,
+The default bind IP is 0.0.0.0. Set `dwc.json → options.dwc.bind_ip` to change the default,
 or use the corresponding registry name as a server configuration entry with
 a stable UUID, listening address and port. A service-specific bind variable
 takes precedence. Specify a literal address such as `127.0.0.1:8090` or
@@ -111,7 +110,7 @@ the DLS1 host and private GameStats2 keys. Game Sync sessions are issued
 by a trusted provider. No public token minting endpoint is provided.
 
 For TLS, point a separate [SSL Edge](../ssl-edge.md) instance at the
-desired HTTP listener, for example `UNISPY_SSL_EDGE_UPSTREAM_ADDR=127.0.0.1:8090`.
+desired HTTP listener, for example `ssl_edge.json → options.ssl_edge.upstream_addr=127.0.0.1:8090`.
 Leave PROXY protocol off. Preserve the existing GameSpy upstream if it
 shares the host. Use a separate address or port for the second edge.
 Keep legacy protocols disabled on public networks. Test each game's

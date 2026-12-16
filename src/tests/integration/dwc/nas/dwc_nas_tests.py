@@ -1,4 +1,4 @@
-import os
+from core.settings import runtime_options
 import unittest
 from unittest.mock import patch
 from uuid import uuid4
@@ -66,7 +66,7 @@ class NasWireTests(unittest.TestCase):
     def test_probe_and_errors(self):
         with (
             Session() as db,
-            patch.dict(os.environ, UNISPY_NAS_NODE_HEADER="test-node"),
+            patch.dict(runtime_options, UNISPY_NAS_NODE_HEADER="test-node"),
         ):
             probe = run_nas(db, Request(method="GET", path="/"))
             self.assertEqual(probe.body, b"ok")
@@ -86,7 +86,7 @@ class NasWireTests(unittest.TestCase):
             "UNISPY_NAS_PROFANITY_FILE": "",
             "UNISPY_NAS_PROFANITY_TERMS": "blocked,JP:regionalword, E:local",
         }
-        with Session() as db, patch.dict(os.environ, env):
+        with Session() as db, patch.dict(runtime_options, env):
             body = encode_dwc_form(
                 {"words": "clean\tB-l-o-c-k-e-d\tregional word\tLOCAL\t"}
             )
@@ -106,7 +106,7 @@ class NasWireTests(unittest.TestCase):
 
 
 @unittest.skipUnless(
-    os.getenv("UNISPY_TEST_POSTGRES") == "1", "requires disposable PostgreSQL"
+    runtime_options.get("UNISPY_TEST_POSTGRES") == "1", "requires disposable PostgreSQL"
 )
 class NasAccountTests(unittest.TestCase):
     def setUp(self):
@@ -114,7 +114,7 @@ class NasAccountTests(unittest.TestCase):
         self.issuer = "nas-" + uuid4().hex
         self.enterContext(
             patch.dict(
-                os.environ,
+                runtime_options,
                 {
                     "UNISPY_NAS_REMOTE_AUTH_ISSUER": self.issuer,
                     "UNISPY_NAS_REMOTE_AUTH_TOKEN_TTL_SECS": "900",
@@ -224,13 +224,13 @@ class NasAccountTests(unittest.TestCase):
             self.assertNotIn("token", result)
             self.assertNotIn("servicetoken", result)
         with patch.dict(
-            os.environ, UNISPY_NAS_REMOTE_AUTH_ISSUER="untrusted-" + uuid4().hex
+            runtime_options, UNISPY_NAS_REMOTE_AUTH_ISSUER="untrusted-" + uuid4().hex
         ):
             self.assertEqual(self.login()["returncd"], "3915")
 
     def test_password_policy_defaults_to_required(self):
-        with patch.dict(os.environ):
-            os.environ.pop("UNISPY_NAS_REQUIRE_PASSWORD", None)
+        with patch.dict(runtime_options):
+            runtime_options.pop("UNISPY_NAS_REQUIRE_PASSWORD", None)
             self.assertEqual(self.call("acctcreate")["returncd"], "3915")
             self.assertEqual(self.login()["returncd"], "3915")
 
@@ -243,7 +243,7 @@ class NasAccountTests(unittest.TestCase):
             )
 
         passwd = uuid4().hex
-        with patch.dict(os.environ, UNISPY_NAS_REQUIRE_PASSWORD="1"):
+        with patch.dict(runtime_options, UNISPY_NAS_REQUIRE_PASSWORD="1"):
             self.assertEqual(self.call("acctcreate")["returncd"], "3915")
             self.assertEqual(self.login(passwd=passwd)["returncd"], "3915")
             self.assertEqual(locate(passwd)["returncd"], "3915")
@@ -279,7 +279,7 @@ class NasAccountTests(unittest.TestCase):
         self.assertEqual(nas.login_devtime(self.db, loc["token"]), "260512202643")
         self.assertIsNone(nas.login_devtime(self.db, "absent"))
         self.assertIsNone(service.resolve(self.db, loc["token"], 11, 16))
-        with patch.dict(os.environ, UNISPY_NAS_DLS1_HOST="dls.example.test/"):
+        with patch.dict(runtime_options, UNISPY_NAS_DLS1_HOST="dls.example.test/"):
             loc = self.call("svcloc", userid=self.userid, gamecd="RMCP", svc="9001")
             self.assertEqual(loc["svchost"], "dls.example.test")
             self.assertIn("servicetoken", loc)
@@ -306,7 +306,7 @@ class NasAccountTests(unittest.TestCase):
             ),
             params,
         )
-        with patch.dict(os.environ, UNISPY_NAS_LOGIN_RETENTION_SECS="0"):
+        with patch.dict(runtime_options, UNISPY_NAS_LOGIN_RETENTION_SECS="0"):
             self.login()
             self.assertEqual(nas.login_devtime(self.db, token), "260512202643")
         self.login()

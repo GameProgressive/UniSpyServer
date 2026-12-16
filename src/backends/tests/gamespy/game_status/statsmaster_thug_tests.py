@@ -1,6 +1,6 @@
 """Statsmaster fixtures from the THUG and THUG2 processors."""
 
-import os
+from core.settings import runtime_options
 from unittest import TestCase, skipUnless
 from unittest.mock import Mock
 from uuid import uuid4
@@ -163,7 +163,8 @@ class ThugTests(TestCase):
         )
 
     @skipUnless(
-        os.getenv("UNISPY_TEST_POSTGRES") == "1", "requires disposable PostgreSQL"
+        runtime_options.get("UNISPY_TEST_POSTGRES") == "1",
+        "requires disposable PostgreSQL",
     )
     def test_final_snapshot_replay_and_exclusion(self):
         db = self.enterContext(Session(get_engine()))

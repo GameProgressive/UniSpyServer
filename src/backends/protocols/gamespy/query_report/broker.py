@@ -42,7 +42,7 @@ async def launch_brocker(_: APIRouter):
     global _manager, _broker
     _manager = WebsocketManager()
     _broker = RedisBrocker(
-        "master", CONFIG.redis.url, GLOBAL_LOGGER, handle_natneg_message
+        "master", CONFIG.backend.redis.url, GLOBAL_LOGGER, handle_natneg_message
     )
     _broker.subscribe()
     try:

@@ -1,4 +1,4 @@
-import os
+from core.settings import runtime_options
 import secrets
 import struct
 import unittest
@@ -42,13 +42,15 @@ def _packet(
     return bytes(data)
 
 
-@unittest.skipUnless(os.getenv("UNISPY_TEST_POSTGRES") == "1", "disposable PostgreSQL")
+@unittest.skipUnless(
+    runtime_options.get("UNISPY_TEST_POSTGRES") == "1", "disposable PostgreSQL"
+)
 class GtsTests(unittest.TestCase):
     def setUp(self):
         self.db = self.enterContext(Session(get_engine()))
         self.enterContext(
             patch.dict(
-                os.environ,
+                runtime_options,
                 {
                     "UNISPY_PKMN_GTS_GEN4_KEY": _KEYS[4],
                     "UNISPY_PKMN_GTS_GEN5_KEY": _KEYS[5],
@@ -58,7 +60,7 @@ class GtsTests(unittest.TestCase):
                 },
             )
         )
-        os.environ.pop("UNISPY_PKMN_GTS_FLED_AFTER_SECS", None)
+        runtime_options.pop("UNISPY_PKMN_GTS_FLED_AFTER_SECS", None)
 
     def request(self, path: str, query: str) -> Response:
         return run_gts(self.db, Request(method="GET", path=path, query=query))
@@ -115,7 +117,7 @@ class GtsTests(unittest.TestCase):
             text("UPDATE dwc.pkmn_wrapper_tokens SET expires_at=0 WHERE pid=8")
         )
         self.assertEqual(self.request(info, q).body, b"error: token expired  ")
-        os.environ.pop("UNISPY_PKMN_GTS_GEN4_KEY")
+        runtime_options.pop("UNISPY_PKMN_GTS_GEN4_KEY")
         self.assertEqual(self.request(info, "pid=8").status, 503)
 
     def test_profile_and_policy(self):
@@ -134,11 +136,11 @@ class GtsTests(unittest.TestCase):
             ),
             2,
         )
-        os.environ["UNISPY_PKMN_GTS_INFO_MODE"] = "maintenance"
+        runtime_options["UNISPY_PKMN_GTS_INFO_MODE"] = "maintenance"
         self.assertEqual(self.call(4, 1, "info"), b"\x06\x00")
-        os.environ["UNISPY_PKMN_GTS_INFO_MODE"] = "busy"
+        runtime_options["UNISPY_PKMN_GTS_INFO_MODE"] = "busy"
         self.assertEqual(self.call(5, 1, "battletower/info"), b"\x07\x00")
-        os.environ["UNISPY_PKMN_GTS_RESULT_MODE"] = "generic-error"
+        runtime_options["UNISPY_PKMN_GTS_RESULT_MODE"] = "generic-error"
         self.assertEqual(self.call(4, 1, "result"), b"\x0e\x00")
 
     def test_round_trip_both_generations(self):
@@ -205,7 +207,7 @@ class GtsTests(unittest.TestCase):
         for mode in ("return", "result"):
             self.call(4, 50, "post", post)
             self.call(4, 50, "post_finish", bytes(8))
-            os.environ["UNISPY_PKMN_GTS_FLED_AFTER_SECS"] = "0"
+            runtime_options["UNISPY_PKMN_GTS_FLED_AFTER_SECS"] = "0"
             self.assertEqual(
                 self.call(4, 50, mode), _OK if mode == "return" else b"\x03\x00"
             )

@@ -1,4 +1,4 @@
-import os
+from core.settings import runtime_options
 from pathlib import Path
 
 from frontends.gamespy.library.extentions.debug_helper import DebugHelper
@@ -77,7 +77,7 @@ if __name__ == "__main__":
     for group in ("ea", "sce", "publishers"):
         launchers.extend(protocol_services(group))
 
-    if os.getenv("UNISPY_URS_ENABLED") == "1":
+    if runtime_options.get("UNISPY_URS_ENABLED") == "1":
         from frontends.gamespy.protocols.urs.applications.server_launcher import (
             Service as UrsService,
         )

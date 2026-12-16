@@ -64,7 +64,7 @@ async def listen(ws: WebSocket) -> None:
         return
 
     async with (
-        Redis.from_url(CONFIG.redis.url, decode_responses=True) as client,
+        Redis.from_url(CONFIG.backend.redis.url, decode_responses=True) as client,
         client.pubsub() as stream,
     ):
         await stream.subscribe(_CHANNEL)

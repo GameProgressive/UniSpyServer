@@ -1,6 +1,7 @@
 """Exercise the real, split frontend/backend deployment with disposable credentials."""
 
 import os
+from core.settings import runtime_options
 import socket
 import ssl
 from contextlib import ExitStack
@@ -27,7 +28,7 @@ def connect(port):
 
 def tls(port):
     ctx = ssl.create_default_context(
-        cafile=os.environ["UNISPY_SSL_EDGE_MODERN_CERT_FILE"]
+        cafile=runtime_options["UNISPY_SSL_EDGE_MODERN_CERT_FILE"]
     )
     return ctx.wrap_socket(connect(port), server_hostname=HOST)
 
@@ -127,7 +128,9 @@ def sony():
     get(
         8171,
         "/universe/status?app_id=10724",
-        headers={"Authorization": "Bearer " + os.environ["UNISPY_MUIS_HTTP_TOKEN"]},
+        headers={
+            "Authorization": "Bearer " + runtime_options["UNISPY_MUIS_HTTP_TOKEN"]
+        },
     )
     ping = b"\x05\x04\0ping"
     assert udp(10079, ping)[0] == ping
@@ -178,7 +181,9 @@ def publishers():
         get(
             30720,
             "/v1/node",
-            headers={"Authorization": "Bearer " + os.environ["UNISPY_URS_API_TOKEN"]},
+            headers={
+                "Authorization": "Bearer " + runtime_options["UNISPY_URS_API_TOKEN"]
+            },
         ).json()["active_sessions"]
         == 0
     )

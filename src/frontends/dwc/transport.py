@@ -1,6 +1,6 @@
 """DWC HTTP and Global Terminal framing. Gameplay and storage live in the backend."""
 
-import os
+from core.settings import runtime_options
 import socket
 import socketserver
 import struct
@@ -66,11 +66,11 @@ def _post(path: str, envelope: dict) -> Response:
     """The caller token authenticates the frontend, independently of console auth."""
     try:
         with backend.post(
-            f"{CONFIG.backend.http_url}{path}",
+            f"{CONFIG.frontend.backend.http_url}{path}",
             data=json.dumps(envelope).encode(),
             headers={
                 "Content-Type": "application/json",
-                "Authorization": "Bearer " + os.environ["UNISPY_DWC_RPC_TOKEN"],
+                "Authorization": "Bearer " + runtime_options["UNISPY_DWC_RPC_TOKEN"],
             },
             timeout=(2, 30),
         ) as reply:

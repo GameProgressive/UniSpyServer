@@ -1,0 +1,7 @@
+{
+  "options": {
+    "relay": {
+      "config": "/run/player/player.json"
+    }
+  }
+}

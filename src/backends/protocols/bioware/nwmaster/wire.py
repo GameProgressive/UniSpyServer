@@ -1,6 +1,6 @@
 """The NWN master protocol uses length-prefixed fields and little-endian words."""
 
-import os
+from core.settings import runtime_options
 import struct
 
 MAX_PACKET = 65507
@@ -18,7 +18,7 @@ def field(value: str | bytes) -> bytes:
 
 
 def setting(name: str, default: int) -> int:
-    number = int(os.getenv("UNISPY_NWMASTER_" + name, str(default)))
+    number = int(runtime_options.get("UNISPY_NWMASTER_" + name, str(default)))
     if not 1 <= number <= 2**31 - 1:
         raise ValueError("Invalid NWMaster limit")
     return number

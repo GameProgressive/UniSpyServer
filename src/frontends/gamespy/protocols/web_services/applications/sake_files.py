@@ -164,7 +164,7 @@ def _transfer(handler: HttpHandler, path: str, query: str) -> bool:
 
     try:
         reply = backend.post(
-            CONFIG.backend.http_url + FILE_PATH,
+            CONFIG.frontend.backend.http_url + FILE_PATH,
             json=client_body(
                 handler.conn,
                 files.TransferRequest(metadata=request, payload=payload).model_dump(

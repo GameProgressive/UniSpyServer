@@ -1,6 +1,6 @@
 """C&C Online public title files, count snapshots and unverified ladder reports."""
 
-import os
+from core.settings import runtime_options
 import re
 from email.utils import parsedate_to_datetime
 
@@ -23,7 +23,7 @@ _ASSET = re.compile(
 
 
 def _report(db: Session, request: fnt.CNCOnlineRequest) -> Response:
-    game = os.getenv("UNISPY_CNC_ONLINE_LADDER_GAME", "")
+    game = runtime_options.get("UNISPY_CNC_ONLINE_LADDER_GAME", "")
     if game not in _GAMES:
         return Response(status=503, close=True)
     if request.command.report is None:

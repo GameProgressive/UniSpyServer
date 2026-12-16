@@ -1,0 +1,35 @@
+{
+  "servers": {},
+  "options": {
+    "ssl_edge": {
+      "allow_legacy": null,
+      "bind_addr": null,
+      "cert_file": null,
+      "client_hello_timeout_secs": null,
+      "drain_grace_secs": null,
+      "enabled": null,
+      "gamespy_cert_file": null,
+      "gamespy_key_file": null,
+      "handshake_timeout_secs": null,
+      "host_certs": null,
+      "idle_timeout_secs": null,
+      "key_file": null,
+      "max_connections": null,
+      "max_http_bytes": null,
+      "modern_cert_file": null,
+      "modern_host_certs": null,
+      "modern_key_file": null,
+      "nds_cert_file": null,
+      "nds_key_file": null,
+      "sce_dnas_cert_file": null,
+      "sce_dnas_key_file": null,
+      "sce_dnas_upstream_addr": null,
+      "tls_record_cert_file": null,
+      "tls_record_key_file": null,
+      "upstream_addr": null,
+      "upstream_connect_timeout_secs": null,
+      "upstream_proxy_protocol": null,
+      "write_timeout_secs": null
+    }
+  }
+}

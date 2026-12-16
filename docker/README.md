@@ -1,5 +1,8 @@
 # UniSpy containers
 
+For a fresh source checkout run `python3 docker/configure.py` once from the repository root. It generates private `common/config/backend.json` and `docker/compose/.env` files. For existing volumes, migrate credentials from the previous deployment instead. The template is `common/backend.example.json`.
+
+
 Run these commands from `docker/compose` with Docker Compose v2. Copy
 `../.env.example` to `.env` for local overrides. The default stack includes
 PostgreSQL, Redis and the Python backend. Frontends share the image built
@@ -48,7 +51,7 @@ enabling their profiles. The wildcard profile requires all credentials.
 For [QUIC](../docs/quic-relay.md), move server.json and the server keys
 into UNISPY_RELAY_DIR. Use paths under /run/relay, bind 0.0.0.0 on UDP
 4433 and set UNISPY_RELAY_HOST to the host address. The backend no longer
-opens this port. Set UNISPY_NATNEG_MODE=direct to disable relay selection.
+opens this port. Set gamespy.json → options.natneg.mode=direct to disable relay selection.
 
 Run the player adapter on the game machine. Place player.json and its keys
 in UNISPY_PLAYER_DIR with container paths under /run/player. Use Linux host
@@ -68,14 +71,13 @@ containers with conflicting names while retaining their data volumes.
 Keep the database major version compatible. Avoid down -v for persistent data.
 
 The checked-in configuration is for local development. For deployment,
-set UNISPY_CONFIG_FILE to a private JSON path relative to the repository
-root and match the database and Redis passwords in .env. Keep the default
+edit private copies of the files under common/config/ and match the database and Redis passwords in .env. Keep the default
 container hostnames. Database, Redis and backend ports bind to loopback by
 default. Review frontend port mappings before exposing them.
 
 ### NATNEG gameplay ports
 
-For a public Docker deployment, set `UNISPY_NATNEG_PUBLIC_IP` to the IPv4
+For a public Docker deployment, set `gamespy.json → options.natneg.public_ip` to the IPv4
 address reachable by players. Without it, NATNEG uses its specific bind address
 or the local interface selected for the client, which may be container-private.
 Forward UDP 27901 and 30001–30064 unchanged to the same NATNEG instance.

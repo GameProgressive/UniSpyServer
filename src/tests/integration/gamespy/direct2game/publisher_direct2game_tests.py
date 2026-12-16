@@ -1,7 +1,7 @@
 """Direct2Game SOAP tests with a synthetic signing authority and local grants."""
 
+from core.settings import runtime_options
 import hashlib
-import os
 import time
 import unittest
 from pathlib import Path
@@ -95,7 +95,7 @@ class WireTests(unittest.TestCase):
 
 
 @unittest.skipUnless(
-    os.getenv("UNISPY_TEST_POSTGRES") == "1", "requires disposable PostgreSQL"
+    runtime_options.get("UNISPY_TEST_POSTGRES") == "1", "requires disposable PostgreSQL"
 )
 class StoreTests(unittest.TestCase):
     def setUp(self):
@@ -108,7 +108,7 @@ class StoreTests(unittest.TestCase):
                 serialization.PublicFormat.SubjectPublicKeyInfo,
             )
         )
-        self.enterContext(patch.dict(os.environ, UNISPY_AUTH_PUBLIC_KEY=str(path)))
+        self.enterContext(patch.dict(runtime_options, UNISPY_AUTH_PUBLIC_KEY=str(path)))
         self.auth, self.profile = self.identity("Buyer")
         self.db.execute(
             text("""

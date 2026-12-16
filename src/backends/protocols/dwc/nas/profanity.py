@@ -1,6 +1,6 @@
 """NAS profanity matching across the six DWC regions."""
 
-import os
+from core.settings import runtime_options
 from functools import lru_cache
 from pathlib import Path
 
@@ -35,8 +35,8 @@ def _terms(configured: str, path: str) -> dict[str, set[str]]:
 
 def filter_words(words: str, timestamp: str) -> dict[str, str]:
     groups = _terms(
-        os.getenv("UNISPY_NAS_PROFANITY_TERMS", ""),
-        os.getenv("UNISPY_NAS_PROFANITY_FILE", ""),
+        runtime_options.get("UNISPY_NAS_PROFANITY_TERMS", ""),
+        runtime_options.get("UNISPY_NAS_PROFANITY_FILE", ""),
     )
     entries = [_normalize(w) for w in words.split("\t")] if words else []
     flags = {

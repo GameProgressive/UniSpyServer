@@ -1,7 +1,7 @@
 """GameStats2 HTTP dispatch, one-use challenges and operator export."""
 
+from core.settings import runtime_options
 import base64
-import os
 import re
 import secrets
 import string
@@ -49,7 +49,7 @@ def _signed(key: TitleKey, body: bytes) -> Response:
 
 def _key(db: Session, title: str) -> TitleKey | None:
     overrides: dict[str, TitleKey] = {}
-    for item in os.getenv(_PREFIX + "TITLES", "").split(","):
+    for item in runtime_options.get(_PREFIX + "TITLES", "").split(","):
         if not item.strip():
             continue
         name, _, raw_key = item.partition(":")
@@ -68,14 +68,16 @@ def _uint(value: str, name: str, minimum: int = 0, maximum: int = UINT32_MAX) ->
 
 def _admin_allowed(client_ip: str) -> bool:
     if (
-        os.getenv(_PREFIX + "ENVIRONMENT", "production").strip().lower()
+        runtime_options.get(_PREFIX + "ENVIRONMENT", "production").strip().lower()
         == "development"
     ):
         return True
     try:
         allowed = {
             ip_address(item.strip())
-            for item in os.getenv(_PREFIX + "ADMIN_ALLOWED_IPS", "").split(",")
+            for item in runtime_options.get(_PREFIX + "ADMIN_ALLOWED_IPS", "").split(
+                ","
+            )
             if item.strip()
         }
     except ValueError:
@@ -136,7 +138,9 @@ def _client(
     if "hash" not in query:
         try:
             ttl = _uint(
-                os.getenv(_PREFIX + "CHALLENGE_TTL_SECS", "120"), "challenge TTL", 1
+                runtime_options.get(_PREFIX + "CHALLENGE_TTL_SECS", "120"),
+                "challenge TTL",
+                1,
             )
         except ValueError:
             return _reply(b"Gamestats2 configuration unavailable", 500)

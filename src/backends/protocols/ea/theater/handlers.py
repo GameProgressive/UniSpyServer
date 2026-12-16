@@ -1,6 +1,6 @@
 """EA Theater discovery, game state and host notification."""
 
-import os
+from core.settings import runtime_options
 import secrets
 import time
 from base64 import b64encode
@@ -140,7 +140,7 @@ def _enter(game: Game, frame: Frame, pid: str, player: dict[str, str]) -> Reply:
 
 
 def _store(db: Session, request: fnt.RequestBase) -> Store:
-    timeout = int(os.getenv("UNISPY_THEATER_ACTIVITY_TIMEOUT_SECS", "3600"))
+    timeout = int(runtime_options.get("UNISPY_THEATER_ACTIVITY_TIMEOUT_SECS", "3600"))
     if not 1 <= timeout <= 86400:
         raise ValueError("Invalid Theater timeout")
     return Store(db, request.connection_id, timeout)
@@ -360,7 +360,7 @@ class HandshakeHandler(ServiceHandler):
             frame,
             TIME=int(time.time()),
             activityTimeoutSecs=int(
-                os.getenv("UNISPY_THEATER_ACTIVITY_TIMEOUT_SECS", "3600")
+                runtime_options.get("UNISPY_THEATER_ACTIVITY_TIMEOUT_SECS", "3600")
             ),
             PROT=frame.get("PROT", "2"),
         )

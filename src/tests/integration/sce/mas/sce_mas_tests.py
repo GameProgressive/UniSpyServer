@@ -1,6 +1,6 @@
 """MAS session handoff over the encrypted gateway protocol."""
 
-import os
+from core.settings import runtime_options
 import unittest
 from struct import pack, unpack_from
 from unittest.mock import patch
@@ -31,7 +31,7 @@ run_mls = commands_in_session("MLS", MLS_COMMANDS)
 
 
 @unittest.skipUnless(
-    os.getenv("UNISPY_TEST_POSTGRES") == "1", "disposable PostgreSQL only"
+    runtime_options.get("UNISPY_TEST_POSTGRES") == "1", "disposable PostgreSQL only"
 )
 class LoginTests(unittest.TestCase):
     def setUp(self):
@@ -47,7 +47,7 @@ class LoginTests(unittest.TestCase):
             frame(0x25, pack("<HH4x", 108, 1)),
         )
         with patch.dict(
-            os.environ, UNISPY_MEDIUS_RSA_N=str(server), UNISPY_MEDIUS_RSA_D=str(d)
+            runtime_options, UNISPY_MEDIUS_RSA_N=str(server), UNISPY_MEDIUS_RSA_D=str(d)
         ):
             tag, data, digest = parse(
                 self.send(
@@ -105,9 +105,9 @@ class LoginTests(unittest.TestCase):
     def test_auto_creation_then_disconnect_does_not_revoke(self):
         key = self.app(0x301, bytes(7))[30:47]
         login = pack("<17s32s32s", key, self.name, b"example")
-        with patch.dict(os.environ, UNISPY_MAS_AUTO_CREATE_ACCOUNTS="false"):
+        with patch.dict(runtime_options, UNISPY_MAS_AUTO_CREATE_ACCOUNTS="false"):
             self.app(0x701, login, -998)
-        with patch.dict(os.environ, UNISPY_MAS_AUTO_CREATE_ACCOUNTS="true"):
+        with patch.dict(runtime_options, UNISPY_MAS_AUTO_CREATE_ACCOUNTS="true"):
             msg = self.app(0x701, login)
         self.app(0x701, login, -997)
         token = cstr(msg[179:196])
@@ -143,7 +143,7 @@ class LoginTests(unittest.TestCase):
     def test_configured_account(self):
         key = self.app(0x301, bytes(7))[30:47]
         with patch.dict(
-            os.environ,
+            runtime_options,
             UNISPY_MAS_USERS=self.name.decode() + ":sample",
             UNISPY_MAS_AUTO_CREATE_ACCOUNTS="false",
         ):

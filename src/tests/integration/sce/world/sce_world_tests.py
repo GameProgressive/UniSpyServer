@@ -1,6 +1,6 @@
 """Synthetic Medius clients exercising the MLS and DME over the same database."""
 
-import os
+from core.settings import runtime_options
 import time
 import unittest
 from struct import pack, unpack_from
@@ -46,7 +46,7 @@ def wire(user: str, world: int = 0, app: int = 10683) -> bytes:
 
 
 @unittest.skipUnless(
-    os.getenv("UNISPY_TEST_POSTGRES") == "1", "requires disposable PostgreSQL"
+    runtime_options.get("UNISPY_TEST_POSTGRES") == "1", "requires disposable PostgreSQL"
 )
 class WorldTests(unittest.TestCase):
     def setUp(self):
@@ -56,7 +56,7 @@ class WorldTests(unittest.TestCase):
         self.users = {}
         self.server, d = key_pair()
         env = patch.dict(
-            os.environ,
+            runtime_options,
             UNISPY_MEDIUS_RSA_N=str(self.server),
             UNISPY_MEDIUS_RSA_D=str(d),
             UNISPY_MLS_CHANNELS="Aquatos:2",

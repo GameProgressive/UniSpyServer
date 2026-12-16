@@ -1,6 +1,6 @@
 """Shared Medius lobby and game server binary fields."""
 
-import os
+from core.settings import runtime_options
 import struct
 
 from .commands import Application
@@ -8,8 +8,8 @@ from .medius import fixed
 
 
 def address(service: str, default_port: int) -> bytes:
-    host = os.getenv(f"UNISPY_{service}_ADDRESS", "127.0.0.1")
-    port = int(os.getenv(f"UNISPY_{service}_PORT", str(default_port)))
+    host = runtime_options.get(f"UNISPY_{service}_ADDRESS", "127.0.0.1")
+    port = int(runtime_options.get(f"UNISPY_{service}_PORT", str(default_port)))
     return fixed(host, 16) + struct.pack("<H", port)
 
 

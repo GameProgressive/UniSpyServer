@@ -1,6 +1,6 @@
 """Wire contracts shared by relay clients and the node's control API."""
 
-import os
+from core.settings import runtime_options
 from ipaddress import IPv4Address
 from typing import Literal
 
@@ -25,7 +25,7 @@ def address(value: str) -> Address:
 
 
 def token() -> str:
-    value = os.getenv("UNISPY_URS_API_TOKEN", "")
+    value = runtime_options.get("UNISPY_URS_API_TOKEN", "")
     if not (
         len(value) >= 32
         and value.isascii()

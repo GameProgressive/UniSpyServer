@@ -1,12 +1,12 @@
 # C&C Online, Mangler and MatchBot
 
-Apply the EA schema migration once. Configure the shared gateway RPC token on both the frontend and backend. To enable only these listeners, set `UNISPY_EA_SERVICES=CNCOnline,CNCLadder,CNCMangler` and run `python -m frontends.ea.server_launcher` with `src` on the Python path. Each listener is independently selectable.
+Apply the EA schema migration once. Configure the shared gateway RPC token on both the frontend and backend. To enable only these listeners, set `ea.json → options.ea.services=CNCOnline,CNCLadder,CNCMangler` and run `python -m frontends.ea.server_launcher` with `src` on the Python path. Each listener is independently selectable.
 
 | Listener | Frontend setting | Purpose |
 | --- | --- | --- |
-| CNCOnline | `UNISPY_CNC_ONLINE_BIND` | HTTP GET and HEAD, default port 8100 |
-| CNCLadder | `UNISPY_CNC_ONLINE_LADDER_BIND` | One TCP report per connection, default port 4325 |
-| CNCMangler | `UNISPY_CNC_MANGLER_BIND` | Comma-separated assigned IPv4 addresses with base ports, default 127.0.0.1:4321 |
+| CNCOnline | `ea.json → options.cnc_online.bind` | HTTP GET and HEAD, default port 8100 |
+| CNCLadder | `ea.json → options.cnc_online.ladder_bind` | One TCP report per connection, default port 4325 |
+| CNCMangler | `ea.json → options.cnc_mangler.bind` | Comma-separated assigned IPv4 addresses with base ports, default 127.0.0.1:4321 |
 
 Each Mangler bind reserves four adjacent UDP ports. The base port accepts 20-byte datagrams. A valid normal request returns one observed address, while a blitz request returns up to four replies from the corresponding offsets to the original IP and consecutive client ports. Use different assigned IPv4 addresses for a multi-address deployment.
 
@@ -19,7 +19,7 @@ Populate `ea.cnc_content(path, body, last_modified)` with public assets only. Pa
 - `ccgenerals/display.html` and `ccgenzh/display.html` are public pages.
 - `/software/launch/arcadecount2.dll?svcname=ccgenzh` reads `ccgenzh/count.txt`. The same mapping applies for ccgenerals. The last backslash-delimited field must be a nonnegative 32-bit count.
 
-Set `UNISPY_CNC_ONLINE_LADDER_GAME` on the backend to `ccgenerals` or `ccgenzh` for the ladder listener. Reports carry no trustworthy title identifier. Close the write half of the TCP connection after the final size field. The backend validates the declared size and per-player statistics, then preserves the original bytes, source IP and receipt time in `ea.cnc_ladder_reports`. Treat this private table as unverified player reports. Scores and ratings remain unchanged.
+Set `ea.json → options.cnc_online.ladder_game` on the backend to `ccgenerals` or `ccgenzh` for the ladder listener. Reports carry no trustworthy title identifier. Close the write half of the TCP connection after the final size field. The backend validates the declared size and per-player statistics, then preserves the original bytes, source IP and receipt time in `ea.cnc_ladder_reports`. Treat this private table as unverified player reports. Scores and ratings remain unchanged.
 
 ## MatchBot
 

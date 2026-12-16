@@ -1,9 +1,9 @@
 """RaceService SOAP and operator integration using synthetic Wii binary fixtures."""
 
+from core.settings import runtime_options
 import base64
 import binascii
 import json
-import os
 import struct
 import time
 import unittest
@@ -69,14 +69,14 @@ def _course() -> bytes:
 
 
 @unittest.skipUnless(
-    os.getenv("UNISPY_TEST_POSTGRES") == "1", "requires disposable PostgreSQL"
+    runtime_options.get("UNISPY_TEST_POSTGRES") == "1", "requires disposable PostgreSQL"
 )
 class RaceTests(unittest.TestCase):
     def setUp(self):
         self.db = self.enterContext(Session(get_engine()))
         self.enterContext(
             patch.dict(
-                os.environ,
+                runtime_options,
                 UNISPY_MKW_RACE_INTERNAL_TOKEN="race",
                 UNISPY_MKW_RACE_DOWNLOAD_GAME_ID="1687",
             )

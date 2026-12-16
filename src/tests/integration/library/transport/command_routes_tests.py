@@ -1,6 +1,6 @@
 """Verification of the public-listener to private-command boundary."""
 
-import os
+from core.settings import runtime_options
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -22,7 +22,7 @@ AUTH = {"Authorization": "Bearer " + TOKEN}
 
 class CommandRoutes(TestCase):
     def setUp(self):
-        self.enterContext(patch.dict(os.environ, UNISPY_GATEWAY_RPC_TOKEN=TOKEN))
+        self.enterContext(patch.dict(runtime_options, UNISPY_GATEWAY_RPC_TOKEN=TOKEN))
         self.client = TestClient(app)
         self.addCleanup(self.client.close)
 

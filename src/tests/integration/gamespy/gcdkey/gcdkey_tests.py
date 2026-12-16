@@ -1,5 +1,5 @@
+from core.settings import runtime_options
 import logging
-import os
 import socket
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -76,7 +76,7 @@ class WireTests(unittest.TestCase):
 
 
 @unittest.skipUnless(
-    os.getenv("UNISPY_TEST_POSTGRES") == "1", "requires disposable PostgreSQL"
+    runtime_options.get("UNISPY_TEST_POSTGRES") == "1", "requires disposable PostgreSQL"
 )
 class KeymasterTests(unittest.TestCase):
     def setUp(self):
@@ -222,7 +222,8 @@ class KeymasterTests(unittest.TestCase):
 
             def dispatch(url, **kwargs):
                 res = api.post(
-                    url.removeprefix(CONFIG.backend.http_url), json=kwargs.get("json")
+                    url.removeprefix(CONFIG.frontend.backend.http_url),
+                    json=kwargs.get("json"),
                 )
                 return res.status_code, res.json()
 

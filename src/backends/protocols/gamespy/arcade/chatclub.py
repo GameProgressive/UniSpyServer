@@ -1,6 +1,6 @@
 """Legacy ChatClub HTTP room directory, with encrypted private room passwords."""
 
-import os
+from core.settings import runtime_options
 import re
 
 from cryptography.fernet import Fernet, InvalidToken
@@ -28,7 +28,7 @@ def _valid(title: str) -> bool:
 
 
 def _cipher() -> Fernet:
-    return Fernet(os.getenv("UNISPY_ARCADE_ROOM_KEY", "").encode())
+    return Fernet(runtime_options.get("UNISPY_ARCADE_ROOM_KEY", "").encode())
 
 
 def command(db: Session, p: Params) -> str:

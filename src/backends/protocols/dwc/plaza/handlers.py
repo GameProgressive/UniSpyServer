@@ -1,6 +1,6 @@
 """Generation IV Plaza lobby, profile exchange and operator-managed live events."""
 
-import os
+from core.settings import runtime_options
 import string
 import struct
 from typing import Annotated
@@ -160,7 +160,7 @@ class Update(BaseModel):
 
 def _update(db: Session, request: Request) -> Response:
     token = "UNISPY_PKMN_PLAZA_INTERNAL_TOKEN"
-    if not os.getenv(token, "").strip():
+    if not runtime_options.get(token, "").strip():
         return Response(status=404)
     if not authorized(request, token):
         return Response(status=401)
@@ -230,10 +230,14 @@ class PokemonPlazaHandler(HandlerBase[PokemonPlazaRequest]):
         if request.method not in ("GET", "POST"):
             return Response(status=405)
         try:
-            ttl = int(os.getenv("UNISPY_PKMN_PLAZA_WRAPPER_TOKEN_TTL_SECS", "300"))
+            ttl = int(
+                runtime_options.get("UNISPY_PKMN_PLAZA_WRAPPER_TOKEN_TTL_SECS", "300")
+            )
         except ValueError:
             return Response(status=503)
-        result = resolve(db, request, os.getenv("UNISPY_PKMN_PLAZA_KEY", ""), ttl)
+        result = resolve(
+            db, request, runtime_options.get("UNISPY_PKMN_PLAZA_KEY", ""), ttl
+        )
         if isinstance(result, Response):
             return result
         pid, body = result

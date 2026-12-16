@@ -1,4 +1,4 @@
-import os
+from core.settings import runtime_options
 import unittest
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
@@ -39,7 +39,8 @@ from frontends.tests.gamespy.web_services.sake.sake_records_fixtures import (
 
 
 @unittest.skipUnless(
-    os.getenv("UNISPY_TEST_POSTGRES") == "1", "requires disposable PostgreSQL and Redis"
+    runtime_options.get("UNISPY_TEST_POSTGRES") == "1",
+    "requires disposable PostgreSQL and Redis",
 )
 class SakeRecordsTests(unittest.TestCase):
     def setUp(self):

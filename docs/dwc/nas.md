@@ -8,12 +8,12 @@ and connectivity probes on GET `/`. The listener limits bodies to 16 KiB.
 
 Apply [the DWC migration](../../common/migrations/dwc.sql) after the
 [partner registry](../partner-auth.md). Set the same private
-`UNISPY_DWC_RPC_TOKEN` on the frontend and backend. Keep the backend
-listener private. On the frontend, set `UNISPY_DWC_SERVICES=NAS,DLS1`
+`dwc.json → options.dwc.rpc_token` on the frontend and backend. Keep the backend
+listener private. On the frontend, set `dwc.json → options.dwc.services=NAS,DLS1`
 to run just those two Nintendo listeners. The default NAS port is 8090.
-Override the address and port with `UNISPY_NAS_BIND`. The frontend limits
+Override the address and port with `dwc.json → options.nas.bind`. The frontend limits
 requests per IP to 120 per second by default. Set
-`UNISPY_NAS_MAX_REQUESTS_PER_SEC_PER_IP` to a positive integer to change it.
+`dwc.json → options.nas.max_requests_per_sec_per_ip` to a positive integer to change it.
 
 NAS login needs an explicitly trusted partner issuer. The migration leaves
 this policy empty. For a disposable installation using the GameSpy SDK
@@ -36,14 +36,14 @@ backend only. Configure a single unambiguous route for these legacy tokens.
 
 ## Authentication
 
-**The backend requires a password by default.** With `UNISPY_NAS_REQUIRE_PASSWORD=1`,
+**The backend requires a password by default.** With `dwc.json → options.nas.require_password=1`,
 `acctcreate` requires a nonempty `passwd`. Each account stores a fresh
 16-byte salt and a PBKDF2-HMAC-SHA256 digest with 600,000 iterations.
 Both `login` and `svcloc` check the password. Existing accounts with no
 password hash are denied. Enabling this setting does not invalidate
 previously issued grants. Disabling it leaves protected accounts protected.
 
-Explicitly setting `UNISPY_NAS_REQUIRE_PASSWORD=0` matches the reference Rust behavior for clients
+Explicitly setting `dwc.json → options.nas.require_password=0` matches the reference Rust behavior for clients
 that omit credentials. New accounts ignore `passwd` in this mode. Anyone
 who knows an unprotected NAS userid can use that account, so reserve this
 mode for isolated compatibility testing. Modified Base64 provides no
@@ -68,13 +68,13 @@ Other service codes receive `n/a` as the host.
 
 | Setting | Default | Effect |
 | --- | --- | --- |
-| UNISPY_NAS_REMOTE_AUTH_ISSUER | nas | Local issuer name matching the trusted rule |
-| UNISPY_NAS_REMOTE_AUTH_TOKEN_TTL_SECS | 900 | Grant lifetime from 1 to 86,400 seconds. Falls back to UNISPY_REMOTE_AUTH_TOKEN_TTL_SECS when set |
-| UNISPY_NAS_LOGIN_RETENTION_SECS | 3600 | Console time lookup window. Zero disables retention limits and cleanup |
-| UNISPY_NAS_DLS1_HOST | First request Host value | Set the DLS1 host and port visible to clients explicitly when deployed on a different endpoint |
-| UNISPY_NAS_NODE_HEADER | wifiappe1 | Node response header |
-| UNISPY_NAS_PROFANITY_TERMS | Empty | Comma or newline separated terms |
-| UNISPY_NAS_PROFANITY_FILE | Empty | Additional UTF-8 terms loaded on first use. Restart after updates |
+| dwc.json → options.nas.remote_auth_issuer | nas | Local issuer name matching the trusted rule |
+| dwc.json → options.nas.remote_auth_token_ttl_secs | 900 | Grant lifetime from 1 to 86,400 seconds. Falls back to backend.json → options.remote_auth.token_ttl_secs when set |
+| dwc.json → options.nas.login_retention_secs | 3600 | Console time lookup window. Zero disables retention limits and cleanup |
+| dwc.json → options.nas.dls1_host | First request Host value | Set the DLS1 host and port visible to clients explicitly when deployed on a different endpoint |
+| dwc.json → options.nas.node_header | wifiappe1 | Node response header |
+| dwc.json → options.nas.profanity_terms | Empty | Comma or newline separated terms |
+| dwc.json → options.nas.profanity_file | Empty | Additional UTF-8 terms loaded on first use. Restart after updates |
 
 Each successful login or service location request removes a batch of up
 to 64 stale records, preserving unexpired grants. Grant expiry is checked

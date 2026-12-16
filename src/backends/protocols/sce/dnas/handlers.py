@@ -1,6 +1,6 @@
 """Regional DNAS endpoints for registered titles and operator catalogs."""
 
-import os
+from core.settings import runtime_options
 import re
 from hashlib import sha256
 
@@ -35,7 +35,7 @@ def _select(
         return None
     if endpoint == "connect" and data.kind in dnas.CONNECT:
         row = storage.select_dnas_titles(db, {"id": data.title.hex()}).first()
-        if row and os.getenv("UNISPY_SCE_DNAS_MASTER_SEED_FILE"):
+        if row and runtime_options.get("UNISPY_SCE_DNAS_MASTER_SEED_FILE"):
             if (
                 not data.can_generate
                 or not data.fingerprint

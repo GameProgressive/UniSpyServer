@@ -1,6 +1,6 @@
 """Exercise live socket ownership independently of backend availability."""
 
-import os
+from core.settings import runtime_options
 import socket
 from unittest import TestCase
 from unittest.mock import patch
@@ -23,7 +23,7 @@ class BindingTests(TestCase):
             listening_address="127.0.0.1",
             listening_port=0,
         )
-        with patch.dict(os.environ, UNISPY_FESL_TLS="off"):
+        with patch.dict(runtime_options, UNISPY_FESL_TLS="off"):
             service = Service(config, Peers())
         calls = []
 

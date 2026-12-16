@@ -1,6 +1,6 @@
 """Stable registration names and request limits shared by both DWC processes."""
 
-import os
+from core.settings import runtime_options
 from enum import StrEnum
 
 from .http import Request
@@ -46,7 +46,7 @@ def body_limit(service: ServiceName, path: str) -> int:
 
 def rpc_token() -> str:
     """A configured frontend and backend must share a separate service credential."""
-    token = os.getenv("UNISPY_DWC_RPC_TOKEN", "")
+    token = runtime_options.get("UNISPY_DWC_RPC_TOKEN", "")
     if (
         not token.isascii()
         or not token.isprintable()

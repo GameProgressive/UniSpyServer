@@ -1,6 +1,6 @@
 """Exercise discovery and instance ownership against real PostgreSQL and Redis."""
 
-import os
+from core.settings import runtime_options
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 from unittest import TestCase, skipUnless
@@ -20,7 +20,8 @@ from core.configs import ServerConfig
 
 
 @skipUnless(
-    os.getenv("UNISPY_TEST_POSTGRES") == "1", "requires disposable PostgreSQL and Redis"
+    runtime_options.get("UNISPY_TEST_POSTGRES") == "1",
+    "requires disposable PostgreSQL and Redis",
 )
 class RegistryTests(TestCase):
     def setUp(self):

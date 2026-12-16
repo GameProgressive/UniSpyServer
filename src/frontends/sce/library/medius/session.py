@@ -1,7 +1,7 @@
 """Per-socket Medius handshake, encryption and command decoding."""
 
+from core.settings import runtime_options
 import math
-import os
 import re
 import secrets
 import time
@@ -129,7 +129,7 @@ class Channel(BaseModel):
             return frame(0x25, pack("<HH4x", self.version, 1))
         self.ps3 = True
         try:
-            with open(os.getenv("UNISPY_MAS_PS3_HELLO_FILE", ""), "rb") as f:
+            with open(runtime_options.get("UNISPY_MAS_PS3_HELLO_FILE", ""), "rb") as f:
                 cert = bytearray(f.read(MAX_PAYLOAD + 1))
         except OSError as exc:
             raise ValueError("PS3 hello template unavailable") from exc
@@ -143,8 +143,8 @@ class Channel(BaseModel):
     def _exchange(self, data: bytes, digest: bytes) -> bytes:
         n, d = self.modulus, self.exponent
         if not self.ps3:
-            n = int(os.getenv("UNISPY_MEDIUS_RSA_N", "0"))
-            d = int(os.getenv("UNISPY_MEDIUS_RSA_D", "0"))
+            n = int(runtime_options.get("UNISPY_MEDIUS_RSA_N", "0"))
+            d = int(runtime_options.get("UNISPY_MEDIUS_RSA_D", "0"))
         client = int.from_bytes(rsa_decrypt(n, d, data, digest, self.ps3), "little")
         if client.bit_length() < 508:
             raise ValueError("Bad client key")

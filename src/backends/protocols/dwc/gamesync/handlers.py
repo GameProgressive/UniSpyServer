@@ -1,9 +1,9 @@
 """Gen V Game Sync sessions, account registration and save synchronization."""
 
+from core.settings import runtime_options
 import binascii
 import hashlib
 import hmac
-import os
 import secrets
 import struct
 
@@ -66,7 +66,7 @@ def issue_session(db: Session, owner_id: str, ttl: int = 300) -> str:
 
 
 def _enabled(name: str, default: bool = False) -> bool:
-    return os.getenv(_PREFIX + name, str(default)).strip().lower() in (
+    return runtime_options.get(_PREFIX + name, str(default)).strip().lower() in (
         "1",
         "true",
         "yes",
@@ -120,7 +120,7 @@ class PokemonGameSyncHandler(HandlerBase[PokemonGameSyncRequest]):
             return Response(status=404)
         if request.method not in ("GET", "POST"):
             return Response(status=405)
-        expected = os.getenv(_PREFIX + "BASIC_AUTH_HEADER")
+        expected = runtime_options.get(_PREFIX + "BASIC_AUTH_HEADER")
         if (
             not expected
             or not expected.startswith("Basic ")
@@ -153,7 +153,9 @@ class PokemonGameSyncHandler(HandlerBase[PokemonGameSyncRequest]):
             return Response(status=400)
         if op.startswith("worldbattle."):
             mode = (
-                os.getenv(_PREFIX + "WORLDBATTLE_MODE", "maintenance").strip().lower()
+                runtime_options.get(_PREFIX + "WORLDBATTLE_MODE", "maintenance")
+                .strip()
+                .lower()
             )
             return Response(status=502 if mode in ("maintenance", "502") else 503)
         if op == "account.createdata":
@@ -200,7 +202,7 @@ class PokemonGameSyncHandler(HandlerBase[PokemonGameSyncRequest]):
             if bitlist is None:
                 try:
                     bitlist = bytes.fromhex(
-                        os.getenv(_PREFIX + "SLEEPY_BITLIST_HEX", "")
+                        runtime_options.get(_PREFIX + "SLEEPY_BITLIST_HEX", "")
                     )
                 except ValueError:
                     return Response(status=503)

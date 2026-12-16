@@ -1,7 +1,7 @@
 """Regression tests for backend transactions and service registration."""
 
+from core.settings import runtime_options
 import asyncio
-import os
 import unittest
 from unittest.mock import Mock, patch
 from uuid import uuid4
@@ -90,7 +90,7 @@ class LifecycleTests(unittest.TestCase):
 
 
 @unittest.skipUnless(
-    os.getenv("UNISPY_TEST_POSTGRES") == "1",
+    runtime_options.get("UNISPY_TEST_POSTGRES") == "1",
     "Requires an isolated UniSpy PostgreSQL database",
 )
 class RegistrationIntegrationTests(unittest.TestCase):

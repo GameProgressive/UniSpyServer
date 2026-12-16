@@ -1,7 +1,7 @@
 """One bounded UDP reactor for all relay allocations, including idle expiry."""
 
+from core.settings import runtime_options
 import hashlib
-import os
 import re
 import socket
 import threading
@@ -22,7 +22,7 @@ from .applications.participant import Client
 
 
 def _number(name: str, default: int, maximum: int = 2**40) -> int:
-    n = int(os.getenv("UNISPY_URS_" + name, str(default)))
+    n = int(runtime_options.get("UNISPY_URS_" + name, str(default)))
     if not 1 <= n <= maximum:
         raise ValueError(f"Invalid URS {name}")
     return n
@@ -92,14 +92,14 @@ class Node:
         if self.start > self.end:
             raise ValueError("Empty URS port range")
         self.current = self.start
-        self.ip = os.getenv("UNISPY_URS_BIND_IP", "0.0.0.0")
+        self.ip = runtime_options.get("UNISPY_URS_BIND_IP", "0.0.0.0")
         if self.ip != "0.0.0.0":
             address(self.ip + ":1")
         self.advertise = address(
-            os.getenv("UNISPY_URS_ADVERTISE_IP", "127.0.0.1") + ":1"
+            runtime_options.get("UNISPY_URS_ADVERTISE_IP", "127.0.0.1") + ":1"
         )[0]
-        self.name = os.getenv("UNISPY_URS_NODE_ID", "node-0")
-        self.region = os.getenv("UNISPY_URS_REGION", "default")
+        self.name = runtime_options.get("UNISPY_URS_NODE_ID", "node-0")
+        self.region = runtime_options.get("UNISPY_URS_REGION", "default")
         self.max_sessions = _number("MAX_SESSIONS", 4096)
         self.limit = _number("MAX_PARTICIPANTS", 8, 64)
         self.size = _number("MAX_PACKET_SIZE", 2048, 65507)
@@ -165,7 +165,7 @@ class Node:
             return {
                 "node_id": self.name,
                 "region": self.region,
-                "api_url": os.getenv("UNISPY_URS_API_URL"),
+                "api_url": runtime_options.get("UNISPY_URS_API_URL"),
                 "advertise_ip": self.advertise,
                 "port_start": self.start,
                 "port_end": self.end,

@@ -1,6 +1,6 @@
 """Nintendo DWC NAS account bootstrap, GameSpy handoff and service location."""
 
-import os
+from core.settings import runtime_options
 import re
 import secrets
 from datetime import UTC, datetime
@@ -46,11 +46,13 @@ def _login(
 ) -> dict[str, str]:
     try:
         name = dwc_user_name(userid, fields.get("gsbrcd", ""))
-        issuer = os.getenv("UNISPY_NAS_REMOTE_AUTH_ISSUER", "nas").strip().lower()
+        issuer = (
+            runtime_options.get("UNISPY_NAS_REMOTE_AUTH_ISSUER", "nas").strip().lower()
+        )
         ttl = int(
-            os.getenv(
+            runtime_options.get(
                 "UNISPY_NAS_REMOTE_AUTH_TOKEN_TTL_SECS",
-                os.getenv("UNISPY_REMOTE_AUTH_TOKEN_TTL_SECS", "900"),
+                runtime_options.get("UNISPY_REMOTE_AUTH_TOKEN_TTL_SECS", "900"),
             )
         )
         token, challenge = partner.issue(
@@ -102,7 +104,7 @@ def _locate(
     host = "n/a"
     if svc in {"9000", "9001"}:
         host = (
-            os.getenv("UNISPY_NAS_DLS1_HOST", "").strip().rstrip("/")
+            runtime_options.get("UNISPY_NAS_DLS1_HOST", "").strip().rstrip("/")
             or request.headers.get("host", "").partition(",")[0].strip()
             or "n/a"
         )
@@ -162,7 +164,7 @@ class NASHandler(HandlerBase[NASRequest]):
         self._result = self._process(self._session, self._request.data)
 
     def _process(self, db: Session, request: fnt.NASRequest) -> Response:
-        node = os.getenv("UNISPY_NAS_NODE_HEADER", "wifiappe1").strip()
+        node = runtime_options.get("UNISPY_NAS_NODE_HEADER", "wifiappe1").strip()
         if len(request.body) > 16 * 1024:
             return Response(status=413)
         if request.path == "/":

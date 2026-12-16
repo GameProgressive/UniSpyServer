@@ -114,7 +114,7 @@ class CmdHandlerBase:
         from core.configs import CONFIG
 
         config = self._client.server_config
-        return f"{CONFIG.backend.http_url}/{config.protocol}/{config.server_name}/{type(self).__name__}"
+        return f"{CONFIG.frontend.backend.http_url}/{config.protocol}/{config.server_name}/{type(self).__name__}"
 
     @final
     def _upload_data(self):

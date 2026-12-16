@@ -3,7 +3,7 @@
 From the server root with the frontend dependencies installed:
 
 ```bash
-export PYTHONPATH="$PWD/src" UNISPY_CONFIG="$PWD/common/config.json"
+export PYTHONPATH="$PWD/src"
 python -m unittest -v frontends.tests.gamespy.sdk.sdk_contract_tests
 ```
 

@@ -1,4 +1,4 @@
-import os
+from core.settings import runtime_options
 import socket
 import unittest
 from contextlib import closing
@@ -16,7 +16,7 @@ class RelayTests(unittest.TestCase):
     def setUp(self):
         self.enterContext(
             patch.dict(
-                os.environ,
+                runtime_options,
                 UNISPY_URS_API_BIND="127.0.0.1:0",
                 UNISPY_URS_API_TOKEN="a" * 32,
                 UNISPY_URS_BIND_IP="127.0.0.1",
@@ -33,7 +33,7 @@ class RelayTests(unittest.TestCase):
             client_port=service.config.listening_port,
         )
         base = f"http://127.0.0.1:{service.config.listening_port}"
-        os.environ["UNISPY_URS_API_URL"] = base
+        runtime_options["UNISPY_URS_API_URL"] = base
         self.http = self.enterContext(
             httpx.Client(
                 base_url=base,
@@ -140,7 +140,7 @@ class RelayTests(unittest.TestCase):
         request = CreateRelay(kind="peerchat", label="test")
         with (
             patch.dict(
-                os.environ,
+                runtime_options,
                 UNISPY_URS_ALLOW_PRIVATE_HTTP="1",
                 UNISPY_URS_API_URL="http://192.0.2.1:30720",
             ),
@@ -150,7 +150,7 @@ class RelayTests(unittest.TestCase):
             post.assert_not_called()
         with (
             patch.dict(
-                os.environ,
+                runtime_options,
                 UNISPY_URS_ALLOW_PRIVATE_HTTP="1",
                 UNISPY_URS_API_URL="http://urs:30720",
             ),

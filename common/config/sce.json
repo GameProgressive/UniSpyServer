@@ -1,0 +1,76 @@
+{
+  "servers": {},
+  "options": {
+    "dme": {
+      "address": null,
+      "bind": null,
+      "nat_address": null,
+      "nat_bind": null,
+      "nat_port": null,
+      "port": null,
+      "server_version": null,
+      "udp_address": null,
+      "udp_bind": null,
+      "udp_port": null
+    },
+    "mas": {
+      "auto_create_accounts": null,
+      "bind": null,
+      "mls_address": null,
+      "mls_port": null,
+      "nat_address": null,
+      "nat_port": null,
+      "ps3_hello_file": null,
+      "server_version": null,
+      "session_ttl_secs": null
+    },
+    "medius": {
+      "rsa_d": null,
+      "rsa_n": null
+    },
+    "mls": {
+      "address": null,
+      "bind": null,
+      "channels": null,
+      "dme_address": null,
+      "dme_port": null,
+      "location_name": null,
+      "nat_address": null,
+      "nat_port": null,
+      "policy_file": null,
+      "port": null,
+      "server_version": null
+    },
+    "muis": {
+      "bind": null,
+      "http_bind": null,
+      "http_token": null,
+      "max_users": null,
+      "mum_address": null,
+      "mum_port": null,
+      "svo_url": null
+    },
+    "np": {
+      "bind": null,
+      "seed_servers": null,
+      "tls_cert": null,
+      "tls_key": null,
+      "udp_bind": null
+    },
+    "sce_dnas": {
+      "admin_token": null,
+      "bind": null,
+      "material_file": null,
+      "sig_token_prefix": null
+    },
+    "sce": {
+      "services": null
+    },
+    "svo": {
+      "bind": null,
+      "bind_extra": null,
+      "domain": null,
+      "motd": null
+    }
+  }
+}

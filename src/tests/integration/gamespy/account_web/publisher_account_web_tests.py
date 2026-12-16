@@ -1,6 +1,6 @@
 """Account recovery requests never return, queue or send a password."""
 
-import os
+from core.settings import runtime_options
 import unittest
 from unittest.mock import patch
 from urllib.parse import urlencode
@@ -19,7 +19,7 @@ handle = in_session(AccountWebHandler, AccountWebRequest)
 
 
 @unittest.skipUnless(
-    os.getenv("UNISPY_TEST_POSTGRES") == "1", "disposable PostgreSQL only"
+    runtime_options.get("UNISPY_TEST_POSTGRES") == "1", "disposable PostgreSQL only"
 )
 class AccountWebTests(unittest.TestCase):
     def setUp(self):
@@ -29,7 +29,7 @@ class AccountWebTests(unittest.TestCase):
         self.db.add(self.user)
         self.db.flush()
         env = patch.dict(
-            os.environ,
+            runtime_options,
             UNISPY_ACCOUNT_WEB_MAX_REQUESTS_PER_SEC_PER_IP="0",
             UNISPY_ACCOUNT_WEB_REMINDER_COOLDOWN_SECS="300",
         )
@@ -73,7 +73,9 @@ class AccountWebTests(unittest.TestCase):
         )
         self.assertEqual(handle(self.db, req).status, 303)
         self.assertEqual(self.post(self.user.email).status, 429)
-        with patch.dict(os.environ, UNISPY_ACCOUNT_WEB_MAX_REQUESTS_PER_SEC_PER_IP="1"):
+        with patch.dict(
+            runtime_options, UNISPY_ACCOUNT_WEB_MAX_REQUESTS_PER_SEC_PER_IP="1"
+        ):
             self.assertEqual(self.post("missing@example.test").status, 200)
             self.assertEqual(self.post("second@example.test").status, 429)
 

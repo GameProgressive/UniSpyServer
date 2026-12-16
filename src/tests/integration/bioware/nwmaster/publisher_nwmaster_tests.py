@@ -1,7 +1,7 @@
 """BioWare master protocol tests with independent NWN password proof vectors."""
 
+from core.settings import runtime_options
 import hashlib
-import os
 import struct
 from unittest import TestCase, skipUnless
 from unittest.mock import patch
@@ -115,13 +115,15 @@ class CodecTests(TestCase):
                 self.assertEqual(send(db, bad), Response(), bad)
 
 
-@skipUnless(os.getenv("UNISPY_TEST_POSTGRES") == "1", "requires disposable PostgreSQL")
+@skipUnless(
+    runtime_options.get("UNISPY_TEST_POSTGRES") == "1", "requires disposable PostgreSQL"
+)
 class MasterTests(TestCase):
     def setUp(self):
         self.db = self.enterContext(Session(get_engine()))
         self.enterContext(
             patch.dict(
-                os.environ,
+                runtime_options,
                 UNISPY_NWMASTER_ACCOUNTS="",
                 UNISPY_NWMASTER_GAME_VERSION="1.69",
                 UNISPY_NWMASTER_MOTD="Welcome",
@@ -173,7 +175,9 @@ class MasterTests(TestCase):
         self.assertEqual(self.packet(login(b"0" * 32)), b"BMPR\x03\0Spy\x01\0")
 
     @patch.dict(
-        os.environ, UNISPY_NWMASTER_ACCOUNTS="Spy:" + "0" * 32, UNISPY_NWMASTER_MOTD=""
+        runtime_options,
+        UNISPY_NWMASTER_ACCOUNTS="Spy:" + "0" * 32,
+        UNISPY_NWMASTER_MOTD="",
     )
     def test_seeded_login(self):
         reply = send(self.db, login(b"0" * 32))
@@ -263,7 +267,9 @@ class MasterTests(TestCase):
         self.assertEqual(len(self.packet(b"BMBE\0\x14" + field(b"Spy"))), 65507)
 
     @patch.dict(
-        os.environ, UNISPY_NWMASTER_MAX_SERVERS="1", UNISPY_NWMASTER_MAX_PRESENCE="1"
+        runtime_options,
+        UNISPY_NWMASTER_MAX_SERVERS="1",
+        UNISPY_NWMASTER_MAX_PRESENCE="1",
     )
     def test_capacity_recovery_after_expiry(self):
         start = b"BMST" + word(5121)
@@ -287,7 +293,7 @@ class MasterTests(TestCase):
             self.db.scalar(text("SELECT count(*) FROM bioware.biomaster_presence"))
         )
 
-    @patch.dict(os.environ, UNISPY_NWMASTER_MAX_AVAILABILITIES="1")
+    @patch.dict(runtime_options, UNISPY_NWMASTER_MAX_AVAILABILITIES="1")
     def test_availability_expiry_and_limits(self):
         a = b"\0\x14" + field(b"Spy")
         b = b"\0\x14" + field(b"Other")

@@ -1,8 +1,8 @@
 """Medius Authentication Server. Authentication tickets survive the MAS socket."""
 
+from core.settings import runtime_options
 import hashlib
 import hmac
-import os
 import secrets
 import string
 import time
@@ -43,8 +43,8 @@ def _verify(password: str, encoded: str) -> bool:
 
 
 def _configured_password(username: str) -> str | None:
-    entries = os.getenv("UNISPY_MAS_USERS", "").split(",")
-    path = os.getenv("UNISPY_MAS_USERS_FILE")
+    entries = runtime_options.get("UNISPY_MAS_USERS", "").split(",")
+    path = runtime_options.get("UNISPY_MAS_USERS_FILE")
     if path:
         try:
             with open(path, encoding="utf-8") as file:
@@ -75,8 +75,8 @@ def _register(
 
 
 def _address(service: str, kind: int, default_port: int) -> bytes:
-    addr = os.getenv(f"UNISPY_MAS_{service}_ADDRESS", "127.0.0.1")
-    port = int(os.getenv(f"UNISPY_MAS_{service}_PORT", str(default_port)))
+    addr = runtime_options.get(f"UNISPY_MAS_{service}_ADDRESS", "127.0.0.1")
+    port = int(runtime_options.get(f"UNISPY_MAS_{service}_PORT", str(default_port)))
     if not 0 < port <= 65535:
         raise ValueError("Invalid port")
     return pack("<I16sH2x", kind, fixed(addr, 16), port)
@@ -91,7 +91,7 @@ def _login(db: Session, ch: Channel, data: Application) -> bytes:
     if ch.account_id is not None:
         return fail(-997)
     now = int(time.time())
-    ttl = int(os.getenv("UNISPY_MAS_SESSION_TTL_SECS", "86400"))
+    ttl = int(runtime_options.get("UNISPY_MAS_SESSION_TTL_SECS", "86400"))
     if not 0 < ttl < 2**63 - now:
         return fail(-995)
     username, password = data.name, data.password
@@ -102,7 +102,7 @@ def _login(db: Session, ch: Channel, data: Application) -> bytes:
     if account is None and (configured := _configured_password(username)):
         _register(db, username, configured, 1)
         account = storage.find_account(db, username)
-    if account is None and os.getenv(
+    if account is None and runtime_options.get(
         "UNISPY_MAS_AUTO_CREATE_ACCOUNTS", "true"
     ).lower() in {"1", "true", "yes", "on"}:
         created = _register(db, username, password, 1)
@@ -288,7 +288,7 @@ class ServerVersionHandler(ServiceHandler):
             return Response()
         data = payload
         mid = data.message_id
-        version = os.getenv(
+        version = runtime_options.get(
             "UNISPY_MAS_SERVER_VERSION",
             "Medius Authentication Server Version 2.10.0009",
         )

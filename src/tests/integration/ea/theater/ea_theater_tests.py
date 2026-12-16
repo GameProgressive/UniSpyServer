@@ -1,6 +1,6 @@
 """Game ownership, routing, admission and datagram compatibility."""
 
-import os
+from core.settings import runtime_options
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
@@ -17,7 +17,9 @@ from tests.integration.support.protocol_helpers import commands_in_session
 handle = commands_in_session("Theater", Theater_COMMANDS)
 
 
-@unittest.skipUnless(os.getenv("UNISPY_TEST_POSTGRES") == "1", "disposable PostgreSQL")
+@unittest.skipUnless(
+    runtime_options.get("UNISPY_TEST_POSTGRES") == "1", "disposable PostgreSQL"
+)
 class TheaterTests(unittest.TestCase):
     def setUp(self):
         self.db = self.enterContext(Session(get_engine()))

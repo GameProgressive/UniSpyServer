@@ -1,4 +1,4 @@
-import os
+from core.settings import runtime_options
 import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -30,7 +30,7 @@ from frontends.tests.gamespy.web_services.sake.sake_files_fixtures import (
 
 
 @unittest.skipUnless(
-    os.getenv("UNISPY_TEST_POSTGRES") == "1", "requires disposable PostgreSQL"
+    runtime_options.get("UNISPY_TEST_POSTGRES") == "1", "requires disposable PostgreSQL"
 )
 class FileStorageTests(FileHttpCase):
     def setUp(self):
@@ -64,7 +64,7 @@ class FileStorageTests(FileHttpCase):
         self.addCleanup(client.close)
 
         def forward(url, json):
-            self.assertEqual(url, CONFIG.backend.http_url + wire.FILE_PATH)
+            self.assertEqual(url, CONFIG.frontend.backend.http_url + wire.FILE_PATH)
             return client.post(wire.FILE_PATH, json=json)
 
         self.enterContext(
@@ -155,7 +155,7 @@ class FileStorageTests(FileHttpCase):
 
 
 @unittest.skipUnless(
-    os.getenv("UNISPY_TEST_POSTGRES") == "1", "requires disposable PostgreSQL"
+    runtime_options.get("UNISPY_TEST_POSTGRES") == "1", "requires disposable PostgreSQL"
 )
 class FileConcurrencyTests(unittest.TestCase):
     def test_quota_is_atomic_across_uploaders(self):

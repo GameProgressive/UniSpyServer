@@ -1,7 +1,7 @@
 """SSL Edge configuration, certificate selection and live loopback transfers."""
 
+from core.settings import runtime_options
 import logging
-import os
 import socket
 import ssl
 import unittest
@@ -94,7 +94,9 @@ class EdgeTests(unittest.TestCase):
             "MODERN_KEY_FILE": str(self.default[1]),
             **values,
         }
-        return EdgeConfig.from_env({"UNISPY_SSL_EDGE_" + k: v for k, v in env.items()})
+        return EdgeConfig.from_config(
+            {"UNISPY_SSL_EDGE_" + k: v for k, v in env.items()}
+        )
 
     def _serve(self, edge: Edge):
         conn, _ = self.listener.accept()
@@ -122,13 +124,13 @@ class EdgeTests(unittest.TestCase):
             Service as NP,
         )
 
-        with patch.dict(os.environ, {}, clear=True):
+        with patch.dict(runtime_options, {}, clear=True):
             self.assertIsNone(NP.tls_for(ENDPOINTS["NPUDP"]))
             self.assertIsNone(Fesl.tls_for(ENDPOINTS["FESL"]))
             for service, name in ((NP, "NP"), (Blaze, "BlazeRedirector")):
                 with self.assertRaises(ValueError):
                     service.tls_for(ENDPOINTS[name])
-            os.environ.update(
+            runtime_options.update(
                 UNISPY_FESL_TLS="on",
                 UNISPY_FESL_TLS_CERT_FILE=str(self.default[0]),
                 UNISPY_FESL_TLS_KEY_FILE=str(self.default[1]),

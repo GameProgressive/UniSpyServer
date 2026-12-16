@@ -1,7 +1,7 @@
 """Regional DNAS v2/v2.5 envelope and challenge layouts."""
 
+from core.settings import runtime_options
 import json
-import os
 from dataclasses import dataclass
 from hashlib import sha1, sha256
 from pathlib import Path
@@ -70,7 +70,7 @@ def others(request: bytes, challenge: bytes, short_tail: bytes | None = None) ->
 
 
 def _read(name: str) -> bytes:
-    path = os.getenv("UNISPY_SCE_DNAS_" + name + "_FILE")
+    path = runtime_options.get("UNISPY_SCE_DNAS_" + name + "_FILE")
     if not path:
         raise ValueError("Missing operator configuration")
     with Path(path).open("rb") as source:

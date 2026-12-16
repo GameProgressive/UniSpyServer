@@ -1,6 +1,6 @@
 """Decode and encode the legacy encryptedLoginInfo envelope."""
 
-import os
+from core.settings import runtime_options
 from base64 import b64decode, b64encode
 from functools import lru_cache
 from pathlib import Path
@@ -24,7 +24,7 @@ def _key(path: str | None) -> rsa.RSAPrivateKey:
 
 
 def _login_key() -> rsa.RSAPrivateKey:
-    return _key(os.getenv("UNISPY_FESL_LOGIN_CRYPTO_PRIVATE_KEY_FILE"))
+    return _key(runtime_options.get("UNISPY_FESL_LOGIN_CRYPTO_PRIVATE_KEY_FILE"))
 
 
 def read(frame: Frame) -> tuple[str, str] | None:

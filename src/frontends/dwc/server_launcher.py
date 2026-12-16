@@ -1,6 +1,6 @@
 """Select DWC services by registry name, allowing standalone and combined launches."""
 
-import os
+from core.settings import runtime_options
 import socket
 from contextlib import ExitStack
 from ipaddress import ip_address
@@ -35,7 +35,7 @@ LISTENERS = {
 
 
 def selected(standalone: bool = False) -> list[ServiceName]:
-    names = os.getenv("UNISPY_DWC_SERVICES")
+    names = runtime_options.get("UNISPY_DWC_SERVICES")
     if names is None:
         configured = [name for name in LISTENERS if name in CONFIG.servers]
         return list(LISTENERS) if standalone and not configured else configured
@@ -55,11 +55,13 @@ def configuration(name: ServiceName) -> ServerConfig:
     prefix, port = LISTENERS[name]
     entry = CONFIG.servers.get(name)
     host = (
-        entry.listening_address if entry else os.getenv("UNISPY_DWC_BIND_IP", "0.0.0.0")
+        entry.listening_address
+        if entry
+        else runtime_options.get("UNISPY_DWC_BIND_IP", "0.0.0.0")
     )
     if entry:
         port = entry.listening_port
-    if bind := os.getenv(f"UNISPY_{prefix}_BIND"):
+    if bind := runtime_options.get(f"UNISPY_{prefix}_BIND"):
         host, _, raw = bind.rpartition(":")
         if host.startswith("[") and host.endswith("]"):
             host = host[1:-1]
@@ -88,7 +90,11 @@ class Service(ServiceBase):
         config = configuration(name)
         prefix, _ = LISTENERS[name]
         rate = RateLimit(
-            int(os.getenv(f"UNISPY_{prefix}_MAX_REQUESTS_PER_SEC_PER_IP", "120"))
+            int(
+                runtime_options.get(
+                    f"UNISPY_{prefix}_MAX_REQUESTS_PER_SEC_PER_IP", "120"
+                )
+            )
         )
         if name in GENERATIONS:
 

@@ -3,20 +3,20 @@
 DLS1 and WAPP serve content from PostgreSQL. A new installation has an empty
 catalog. Publish your own files after applying the DWC migration. The frontends
 share the standard DWC RPC credential with the backend and listen on separate
-ports. Set `UNISPY_DWC_SERVICES=NAS,DLS1,WAPP` to select these listeners.
+ports. Set `dwc.json → options.dwc.services=NAS,DLS1,WAPP` to select these listeners.
 
 ## Configuration
 
 | Process | Variable | Purpose |
 | --- | --- | --- |
-| Frontend | UNISPY_DLS1_BIND | DLS1 HTTP address, default 0.0.0.0:8091 |
-| Frontend | UNISPY_WAPP_BIND | WAPP HTTP address, default 0.0.0.0:8098 |
-| Backend | UNISPY_NAS_DLS1_HOST | DLS1 hostname and optional port returned by NAS service location |
-| Backend | UNISPY_DLS1_PUBLIC_URL | Public URL for X-DLS-Host, otherwise derived from the Host header |
-| Backend | UNISPY_DLS1_ENVIRONMENT | development (default) or production, each with its own content and policies |
-| Backend | UNISPY_DLS1_REQUIRE_TITLE_POLICY | Set true to reject downloads unless a matching policy exists |
-| Backend | UNISPY_DLS1_INTERNAL_TOKEN | Bearer token for DLS1 publication and policy updates |
-| Backend | UNISPY_WAPP_INTERNAL_TOKEN | Bearer token for WAPP publication |
+| Frontend | dwc.json → options.dls1.bind | DLS1 HTTP address, default 0.0.0.0:8091 |
+| Frontend | dwc.json → options.wapp.bind | WAPP HTTP address, default 0.0.0.0:8098 |
+| Backend | dwc.json → options.nas.dls1_host | DLS1 hostname and optional port returned by NAS service location |
+| Backend | dwc.json → options.dls1.public_url | Public URL for X-DLS-Host, otherwise derived from the Host header |
+| Backend | dwc.json → options.dls1.environment | development (default) or production, each with its own content and policies |
+| Backend | dwc.json → options.dls1.require_title_policy | Set true to reject downloads unless a matching policy exists |
+| Backend | dwc.json → options.dls1.internal_token | Bearer token for DLS1 publication and policy updates |
+| Backend | dwc.json → options.wapp.internal_token | Bearer token for WAPP publication |
 
 Set the public URL explicitly behind a proxy. Route management paths on
 each frontend only through a private TLS endpoint. Supply separate, random

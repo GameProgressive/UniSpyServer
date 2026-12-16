@@ -1,6 +1,6 @@
 """Partner trust boundaries, transactional identity mapping and signed lookups."""
 
-import os
+from core.settings import runtime_options
 import secrets
 import time
 import unittest
@@ -32,7 +32,8 @@ URL = "/internal/partner-auth/resolve"
 
 
 @unittest.skipUnless(
-    os.getenv("UNISPY_TEST_POSTGRES") == "1", "disposable PostgreSQL and Redis"
+    runtime_options.get("UNISPY_TEST_POSTGRES") == "1",
+    "disposable PostgreSQL and Redis",
 )
 class RegistryTests(unittest.TestCase):
     def setUp(self):
@@ -144,7 +145,7 @@ class RegistryTests(unittest.TestCase):
         self.addCleanup(client.close)
         query = ResolveRequest(authtoken=self.token, partnerid=0, namespaceid=0)
         body, headers = wire.sign_request(query, signing)
-        with patch.dict(os.environ, env):
+        with patch.dict(runtime_options, env):
             bad = client.post(URL, content=body + b" ", headers=headers)
             self.assertEqual(bad.status_code, 401)
             self.assertNotIn(self.token, bad.text)

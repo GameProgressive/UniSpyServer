@@ -40,7 +40,7 @@ class KeymasterUDP(UdpService):
     def _expire(self) -> None:
         from frontends.library.network.envelope import service_body
 
-        url = f"{CONFIG.backend.http_url}/GameSpy/GCDKey/ExpireHandler"
+        url = f"{CONFIG.frontend.backend.http_url}/GameSpy/GCDKey/ExpireHandler"
         assert isinstance(self._server, UDPServer)
         # Poll promptly for pending proofs, including those left by a restart.
         # Ordinary idle listeners need only remove inactive server leases.

@@ -1,6 +1,6 @@
 """Universe catalog and SCE-RT variable-information records."""
 
-import os
+from core.settings import runtime_options
 from struct import pack
 
 from sqlalchemy.orm import Session
@@ -45,10 +45,10 @@ def _universes(db: Session, app_id: int):
                 "app": app_id,
                 "name": TITLES[app_id],
                 "description": "UniSpy " + TITLES[app_id],
-                "host": os.getenv("UNISPY_MUIS_MUM_ADDRESS", "127.0.0.1"),
-                "port": int(os.getenv("UNISPY_MUIS_MUM_PORT", "10075")),
-                "url": os.getenv("UNISPY_MUIS_SVO_URL", ""),
-                "max_users": int(os.getenv("UNISPY_MUIS_MAX_USERS", "10000")),
+                "host": runtime_options.get("UNISPY_MUIS_MUM_ADDRESS", "127.0.0.1"),
+                "port": int(runtime_options.get("UNISPY_MUIS_MUM_PORT", "10075")),
+                "url": runtime_options.get("UNISPY_MUIS_SVO_URL", ""),
+                "max_users": int(runtime_options.get("UNISPY_MUIS_MAX_USERS", "10000")),
             },
         )
     return storage.select_muis_universes(db, {"app": app_id}).all()

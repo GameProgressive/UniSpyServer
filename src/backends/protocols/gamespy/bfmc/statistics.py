@@ -1,6 +1,6 @@
 """BFMC comma-separated stats and player rankings."""
 
-import os
+from core.settings import runtime_options
 
 from sqlalchemy.orm import Session
 
@@ -46,7 +46,7 @@ _VEHICLES = {
 
 
 def namespace() -> int:
-    return int(os.getenv("UNISPY_BFMC_NAMESPACE_ID", "0"))
+    return int(runtime_options.get("UNISPY_BFMC_NAMESPACE_ID", "0"))
 
 
 def number(value: str | None) -> int | None:

@@ -50,13 +50,13 @@ Files in the same game are shared, independently of record permissions.
 
 | Environment variable | Where to set | Default |
 | --- | --- | --- |
-| UNISPY_SAKE_FILE_MAX_UPLOAD_BYTES | Frontend and backend | 33554432 |
-| UNISPY_SAKE_FILE_OWNER_QUOTA_BYTES | Backend, per game and owner | 268435456 |
-| UNISPY_SAKE_FILE_REQUIRE_SESSION | Backend | 0 |
+| gamespy.json → options.sake.file_max_upload_bytes | Frontend and backend | 33554432 |
+| gamespy.json → options.sake.file_owner_quota_bytes | Backend, per game and owner | 268435456 |
+| gamespy.json → options.sake.file_require_session | Backend | 0 |
 
 Legacy SDK file requests identify a profile by pid alone. Anyone knowing a
 valid profile ID can claim that identity in this mode. For clients able to send
-a SessionToken header, set UNISPY_SAKE_FILE_REQUIRE_SESSION=1 to enforce it.
+a SessionToken header, set gamespy.json → options.sake.file_require_session=1 to enforce it.
 A supplied token must always match the game and profile. File retention is
 operator-managed.
 
@@ -82,7 +82,7 @@ computes its proof from a player secret and the match challenge. By default
 the server uses the stored account value. A GP password digest cannot verify
 a proof built from the original cleartext password.
 
-For independent GameStats credentials, set `UNISPY_GAMESTATS_KEYS_FILE` on
+For independent GameStats credentials, set `backend.json → options.gamestats.keys_file` on
 all backend workers and the management process. Use a private JSON object
 mapping decimal profile IDs to dedicated secret strings. Give clients the
 matching GameStats secret. Do not store GP passwords in this file. When set,
@@ -95,7 +95,7 @@ port at `/<game>/<page>` or `/games/<game>/web/<page>`. Example requests include
 `/st_highscore/playertimes.asp?pid=20`, `/st_rank/playerratings.asp?pid=20`
 and `/thugpc/ratings.txt`. THUG titles also expose public read-only getpd data.
 
-Set UNISPY_CONFIG to the deployment configuration. Preview recomputes results
+Use the JSON files in common/config/. Preview recomputes results
 inside a rolled-back transaction. Pause retains incoming reports. Resume
 rebuilds and enables scoring. Publish binds a built-in package and pauses it.
 Use exclude or restore with --report and a snapshot ID to correct a result.

@@ -1,6 +1,6 @@
 """PT SDK compatibility and usage classification."""
 
-import os
+from core.settings import runtime_options
 import unittest
 from urllib.parse import urlencode
 
@@ -30,7 +30,9 @@ class CookieTests(unittest.TestCase):
             self.assertEqual(pt._cookie(value), expected)
 
 
-@unittest.skipUnless(os.getenv("UNISPY_TEST_POSTGRES") == "1", "disposable PostgreSQL")
+@unittest.skipUnless(
+    runtime_options.get("UNISPY_TEST_POSTGRES") == "1", "disposable PostgreSQL"
+)
 class PTTests(unittest.TestCase):
     def setUp(self):
         self.db = self.enterContext(Session(get_engine()))

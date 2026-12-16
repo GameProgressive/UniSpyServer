@@ -1,6 +1,6 @@
 """Authenticated partner resolver. This endpoint never issues credentials."""
 
-import os
+from core.settings import runtime_options
 
 from fastapi import APIRouter, Request, Response
 from fastapi.concurrency import run_in_threadpool
@@ -32,7 +32,7 @@ def _resolve(issuer: str, request: Request, body: bytes) -> Response:
             if identity is None:
                 return Response(status_code=404, headers=_NO_STORE)
             payload, headers = wire.sign_response(
-                identity, wire.SigningKey.from_env("RESPONSE")
+                identity, wire.SigningKey.from_config("RESPONSE")
             )
             return Response(payload, headers={**headers, **_NO_STORE})
     except wire.WireError as exc:
@@ -43,7 +43,7 @@ def _resolve(issuer: str, request: Request, body: bytes) -> Response:
 
 @router.post("/internal/partner-auth/resolve", include_in_schema=False)
 async def resolve_partner(request: Request, envelope: ResolveRequest) -> Response:
-    issuer = os.environ.get("UNISPY_PARTNER_AUTH_RESOLVER_ISSUER")
+    issuer = runtime_options.get("UNISPY_PARTNER_AUTH_RESOLVER_ISSUER")
     if not issuer:
         return Response(status_code=404, headers=_NO_STORE)
     # Verify the exact signed bytes, including info. Never reserialize the DTO.

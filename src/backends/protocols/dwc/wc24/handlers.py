@@ -1,9 +1,9 @@
 """WiiConnect24 CGI, content delivery, and authenticated operator routes."""
 
+from core.settings import runtime_options
 import base64
 import hashlib
 import json
-import os
 import re
 from email.utils import formatdate, parsedate_to_datetime
 from urllib.parse import parse_qsl, unquote
@@ -201,7 +201,7 @@ class WiiConnect24Handler(HandlerBase[WiiConnect24Request]):
     def _process(self, db: Session, request: fnt.WiiConnect24Request) -> Response:
         if request.path.startswith(_OPERATOR):
             if not authorized(request, _TOKEN):
-                return Response(status=401 if os.environ.get(_TOKEN) else 404)
+                return Response(status=401 if runtime_options.get(_TOKEN) else 404)
             if len(request.body) > 12 * 1024**2:
                 return Response(status=413)
             try:

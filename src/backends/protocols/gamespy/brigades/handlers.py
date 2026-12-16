@@ -1,7 +1,7 @@
 """Gateway for BrigadesService.svc and its optional internal match feed."""
 
+from core.settings import runtime_options
 import hmac
-import os
 from typing import Annotated
 from xml.etree import ElementTree as ET
 
@@ -40,7 +40,7 @@ class Match(BaseModel):
 
 
 def _match(db: Session, request: Request, authorization: str) -> Response:
-    token = os.getenv("UNISPY_BRIGADES_INTERNAL_TOKEN")
+    token = runtime_options.get("UNISPY_BRIGADES_INTERNAL_TOKEN")
     if not token:
         return Response(status=404)
     if request.method != "POST":

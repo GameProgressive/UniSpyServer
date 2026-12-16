@@ -1,6 +1,6 @@
 """Replay gpFindPlayers through the GPSP frontend, FastAPI and PostgreSQL."""
 
-import os
+from core.settings import runtime_options
 from unittest import TestCase, skipUnless
 from unittest.mock import Mock, patch
 from uuid import uuid4
@@ -65,7 +65,8 @@ class PMatchTests(TestCase):
                     self.assertTrue(reply.startswith("\\error\\\\err\\1\\"))
 
     @skipUnless(
-        os.getenv("UNISPY_TEST_POSTGRES") == "1", "requires disposable PostgreSQL"
+        runtime_options.get("UNISPY_TEST_POSTGRES") == "1",
+        "requires disposable PostgreSQL",
     )
     def test_match_filters_and_invitation_preferences(self):
         # Keep fixtures and the HTTP handler on one uncommitted connection.

@@ -1,6 +1,6 @@
 """BFMC player rankings, GPCM authentication and atomic clan mutations."""
 
-import os
+from core.settings import runtime_options
 import secrets
 import unittest
 from unittest.mock import Mock, patch
@@ -29,7 +29,8 @@ run_bfmc = in_session(BFMCHandler, BFMCRequest)
 
 
 @unittest.skipUnless(
-    os.getenv("UNISPY_TEST_POSTGRES") == "1", "disposable PostgreSQL and Redis only"
+    runtime_options.get("UNISPY_TEST_POSTGRES") == "1",
+    "disposable PostgreSQL and Redis only",
 )
 class BFMC(unittest.TestCase):
     def setUp(self):
@@ -40,7 +41,7 @@ class BFMC(unittest.TestCase):
         self.tokens = []
         self.ns = secrets.randbelow(2**30) + 1
         env = patch.dict(
-            os.environ,
+            runtime_options,
             UNISPY_BFMC_NAMESPACE_ID=str(self.ns),
             UNISPY_BFMC_NOTIFICATIONS="false",
         )
@@ -159,7 +160,7 @@ class BFMC(unittest.TestCase):
 
     def test_committed_websocket_notifications(self):
         env = patch.dict(
-            os.environ,
+            runtime_options,
             UNISPY_BFMC_NOTIFICATIONS="1",
             UNISPY_GATEWAY_RPC_TOKEN=uuid4().hex,
         )

@@ -29,7 +29,7 @@ class PacketHandler(CmdHandlerBase):
         raise UniSpyException("Keymaster backend could not validate request")
 
     def _get_url(self) -> str:
-        return f"{CONFIG.backend.http_url}/GameSpy/GCDKey/PacketHandler"
+        return f"{CONFIG.frontend.backend.http_url}/GameSpy/GCDKey/PacketHandler"
 
     def _response_construct(self) -> None:
         if self._result.reply is not None:

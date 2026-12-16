@@ -1,4 +1,4 @@
-import os
+from core.settings import runtime_options
 
 from sqlalchemy import text
 
@@ -8,7 +8,7 @@ from core.contracts.dwc.services import rpc_token
 
 def check_storage() -> None:
     """Fail at startup if the operator enabled DWC on an old database."""
-    if not os.getenv("UNISPY_DWC_RPC_TOKEN"):
+    if not runtime_options.get("UNISPY_DWC_RPC_TOKEN"):
         return
     rpc_token()
     with get_engine().connect() as conn:

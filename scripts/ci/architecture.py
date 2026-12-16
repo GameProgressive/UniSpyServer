@@ -33,6 +33,19 @@ def imports(node: ast.AST):
 def violations():
     for layer, forbidden in FORBIDDEN.items():
         for path in sorted((SRC / layer).rglob("*.py")):
+            for node in ast.walk(ast.parse(path.read_bytes())):
+                if (
+                    isinstance(node, ast.Attribute)
+                    and node.attr in {"environ", "getenv", "environb", "getenvb"}
+                ) or (
+                    isinstance(node, ast.ImportFrom)
+                    and node.module == "os"
+                    and any(
+                        a.name in {"getenv", "environ", "getenvb", "environb"}
+                        for a in node.names
+                    )
+                ):
+                    yield f"{path}:{node.lineno} read application settings from JSON"
             if path.is_relative_to(SRC / layer / "tests"):
                 blocked = forbidden | {"tests"}
                 if layer == "frontends":

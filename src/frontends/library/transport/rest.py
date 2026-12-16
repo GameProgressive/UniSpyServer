@@ -9,7 +9,7 @@ from ..network.backend_client import backend
 
 def send(path: str, envelope: dict) -> dict:
     with backend.post(
-        f"{CONFIG.backend.http_url}{path}",
+        f"{CONFIG.frontend.backend.http_url}{path}",
         json=envelope,
         headers={
             "Content-Type": "application/json",

@@ -1,9 +1,9 @@
 """Process final, authenticated GameStats reports with native Python rules."""
 
+from core.settings import runtime_options
 import hashlib
 import hmac
 import json
-import os
 import re
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -105,7 +105,7 @@ def _verified(db: Session, row: GameStatusSnapShot) -> dict[str, str]:
             players[key[4:]] = pid
     if not players:
         raise ValueError("missing player")
-    key_file = os.environ.get("UNISPY_GAMESTATS_KEYS_FILE")
+    key_file = runtime_options.get("UNISPY_GAMESTATS_KEYS_FILE")
     keys = _profile_keys(key_file) if key_file else None
     secrets = {
         pid: keys.get(str(pid)) if keys is not None else password

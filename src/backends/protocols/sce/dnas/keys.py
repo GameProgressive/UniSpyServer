@@ -1,6 +1,6 @@
 """Operator key loading, title key derivation and sealed explicit keys."""
 
-import os
+from core.settings import runtime_options
 import secrets
 from functools import lru_cache
 from hashlib import sha256
@@ -13,7 +13,7 @@ from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 
 def _read(name: str) -> bytes:
-    path = os.getenv("UNISPY_SCE_DNAS_" + name + "_FILE")
+    path = runtime_options.get("UNISPY_SCE_DNAS_" + name + "_FILE")
     if not path:
         raise ValueError("Missing operator configuration")
     with Path(path).open("rb") as source:

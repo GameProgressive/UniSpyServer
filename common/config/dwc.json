@@ -1,0 +1,95 @@
+{
+  "servers": {},
+  "options": {
+    "dls1": {
+      "bind": null,
+      "environment": null,
+      "internal_token": null,
+      "max_requests_per_sec_per_ip": null,
+      "public_url": null,
+      "require_title_policy": null
+    },
+    "dwc": {
+      "bind_ip": null,
+      "rpc_token": null,
+      "services": null
+    },
+    "dwc_gamestats2": {
+      "admin_allowed_ips": null,
+      "bind": null,
+      "challenge_ttl_secs": null,
+      "environment": null,
+      "max_requests_per_sec_per_ip": null,
+      "titles": null
+    },
+    "mkw_race": {
+      "bind": null,
+      "download_game_id": null,
+      "internal_token": null,
+      "max_requests_per_sec_per_ip": null
+    },
+    "nas": {
+      "bind": null,
+      "dls1_host": null,
+      "login_retention_secs": null,
+      "max_requests_per_sec_per_ip": null,
+      "node_header": null,
+      "profanity_file": null,
+      "profanity_terms": null,
+      "remote_auth_issuer": null,
+      "remote_auth_token_ttl_secs": null,
+      "require_password": null
+    },
+    "pkmn_gamesync": {
+      "allow_overwrite_uploaded_save": null,
+      "allow_player_version_mismatch": null,
+      "basic_auth_header": null,
+      "bind": null,
+      "clear_download_payload_on_wake": null,
+      "max_requests_per_sec_per_ip": null,
+      "sleepy_bitlist_hex": null,
+      "worldbattle_mode": null
+    },
+    "pkmn_global_terminal_gen4": {
+      "bind": null,
+      "max_requests_per_sec_per_ip": null
+    },
+    "pkmn_global_terminal_gen5": {
+      "bind": null,
+      "max_requests_per_sec_per_ip": null
+    },
+    "pkmn_gts": {
+      "bind": null,
+      "fled_after_secs": null,
+      "info_mode": null,
+      "max_requests_per_sec_per_ip": null,
+      "result_mode": null,
+      "wrapper_token_ttl_secs": null
+    },
+    "pkmn_plaza": {
+      "bind": null,
+      "internal_token": null,
+      "key": null,
+      "max_requests_per_sec_per_ip": null,
+      "wrapper_token_ttl_secs": null
+    },
+    "pkmn_vldt": {
+      "bind": null,
+      "max_requests_per_sec_per_ip": null,
+      "response_tail_hex": null,
+      "signature_hex": null
+    },
+    "wapp": {
+      "bind": null,
+      "internal_token": null,
+      "max_requests_per_sec_per_ip": null
+    },
+    "wiiconnect24": {
+      "bind": null,
+      "hash_key": null,
+      "internal_token": null,
+      "mail_interval_minutes": null,
+      "max_requests_per_sec_per_ip": null
+    }
+  }
+}

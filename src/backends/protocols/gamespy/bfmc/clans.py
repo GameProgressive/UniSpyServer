@@ -1,6 +1,6 @@
 """BFMC clan queries and transactionally authorized membership changes."""
 
-import os
+from core.settings import runtime_options
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -221,7 +221,9 @@ def mutate(db: Session, cmd: str, params: dict[str, str]) -> str:
     if (
         not actor
         or not _active(db, actor)
-        or not allows_title(db, actor, os.getenv("UNISPY_BFMC_GAMENAME", "bf2mc"))
+        or not allows_title(
+            db, actor, runtime_options.get("UNISPY_BFMC_GAMENAME", "bf2mc")
+        )
     ):
         return "CANTJOIN" if cmd == "createclan" else "INVALIDCLAN"
     try:

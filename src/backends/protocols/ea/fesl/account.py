@@ -1,6 +1,6 @@
 """Account, persona, entitlement and GameSpy partner transactions."""
 
-import os
+from core.settings import runtime_options
 import secrets
 import string
 import time
@@ -69,10 +69,12 @@ def login(db: Session, connection_id: str, frame: Frame) -> Fields:
 
 def _preauth(db: Session, account: RowMapping) -> Fields:
     try:
-        issuer = os.environ["UNISPY_FESL_REMOTE_AUTH_ISSUER"]
-        partner_id = int(os.environ["UNISPY_FESL_GAMESPY_PARTNERID"])
-        namespace_id = int(os.environ["UNISPY_FESL_GAMESPY_NAMESPACEID"])
-        ttl = int(os.getenv("UNISPY_FESL_REMOTE_AUTH_TOKEN_TTL_SECS", "86400"))
+        issuer = runtime_options["UNISPY_FESL_REMOTE_AUTH_ISSUER"]
+        partner_id = int(runtime_options["UNISPY_FESL_GAMESPY_PARTNERID"])
+        namespace_id = int(runtime_options["UNISPY_FESL_GAMESPY_NAMESPACEID"])
+        ttl = int(
+            runtime_options.get("UNISPY_FESL_REMOTE_AUTH_TOKEN_TTL_SECS", "86400")
+        )
     except (ValueError, KeyError):
         return _FAILED
     uid = account["user_id"]

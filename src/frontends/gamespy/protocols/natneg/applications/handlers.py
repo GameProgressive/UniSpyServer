@@ -1,4 +1,4 @@
-import os
+from core.settings import runtime_options
 import socket
 from ipaddress import IPv4Address
 
@@ -100,7 +100,7 @@ class ConnectHandler(CmdHandlerBase):
 
     def _advertised_ip(self) -> str:
         ip = IPv4Address(
-            os.getenv("UNISPY_NATNEG_PUBLIC_IP")
+            runtime_options.get("UNISPY_NATNEG_PUBLIC_IP")
             or self._client.server_config.listening_address
         )
         if not ip.is_unspecified:

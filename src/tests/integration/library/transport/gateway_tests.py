@@ -1,4 +1,4 @@
-import os
+from core.settings import runtime_options
 import unittest
 from unittest.mock import patch
 from uuid import uuid4
@@ -17,7 +17,7 @@ TOKEN = "t" * 48
 
 class GatewayTests(unittest.TestCase):
     def setUp(self):
-        self.enterContext(patch.dict(os.environ, UNISPY_GATEWAY_RPC_TOKEN=TOKEN))
+        self.enterContext(patch.dict(runtime_options, UNISPY_GATEWAY_RPC_TOKEN=TOKEN))
 
     def test_rpc(self):
         client = TestClient(app)
@@ -83,7 +83,7 @@ class GatewayTests(unittest.TestCase):
                 peer.exchange(request).body,
                 b'{"status":"ok"}',
             )
-        with patch.dict(os.environ, UNISPY_GATEWAY_RPC_TOKEN=""):
+        with patch.dict(runtime_options, UNISPY_GATEWAY_RPC_TOKEN=""):
             self.assertEqual(
                 client.post(path, headers=auth, content=msg).status_code, 404
             )
@@ -145,7 +145,7 @@ class OperationRoutes(unittest.TestCase):
         from core.contracts.ea.frames import encode
 
         packet = Request(method="TCP", body=encode("acct", 1, {"TXN": "Login"}))
-        with patch.dict(os.environ, UNISPY_GATEWAY_RPC_TOKEN=TOKEN):
+        with patch.dict(runtime_options, UNISPY_GATEWAY_RPC_TOKEN=TOKEN):
             client = TestClient(app)
             self.addCleanup(client.close)
             for path in ["/EA/FESL/HelloHandler", "/EA/FESL/DisconnectHandler"]:

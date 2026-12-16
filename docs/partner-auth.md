@@ -69,8 +69,8 @@ accept unpadded base64url or hex. Keep private keys in the runtime secret store.
 
 | Process | Environment variables | Trusted public key rows |
 | --- | --- | --- |
-| GameSpy caller | UNISPY_PARTNER_AUTH_RESOLVER_REQUEST_KEY_ID and UNISPY_PARTNER_AUTH_RESOLVER_REQUEST_PRIVATE_KEY | purpose = response |
-| Provider | UNISPY_PARTNER_AUTH_RESOLVER_ISSUER, UNISPY_PARTNER_AUTH_RESOLVER_RESPONSE_KEY_ID and UNISPY_PARTNER_AUTH_RESOLVER_RESPONSE_PRIVATE_KEY | purpose = request |
+| GameSpy caller | backend.json → options.partner_auth.resolver_request_key_id and backend.json → options.partner_auth.resolver_request_private_key | purpose = response |
+| Provider | backend.json → options.partner_auth.resolver_issuer, backend.json → options.partner_auth.resolver_response_key_id and backend.json → options.partner_auth.resolver_response_private_key | purpose = request |
 
 The provider serves POST /internal/partner-auth/resolve for that issuer's
 local grants only. It checks the signature over the exact JSON body, key
@@ -88,6 +88,6 @@ titles fail authentication. The backend looks up policy on each exchange.
 Upgrade both peers together. The signature covers the complete POST body,
 including `info` and `data`. Move the existing token, nonce and optional
 partner and namespace IDs under `data`. The Python caller derives the server
-UUID from its signing key ID and advertises UNISPY_PARTNER_AUTH_SOURCE_IP
-and UNISPY_PARTNER_AUTH_SOURCE_PORT (defaults 127.0.0.1 and 8080).
+UUID from its signing key ID and advertises backend.json → options.partner_auth.source_ip
+and backend.json → options.partner_auth.source_port (defaults 127.0.0.1 and 8080).
 Only the signed identity and grant policy authorize a request.

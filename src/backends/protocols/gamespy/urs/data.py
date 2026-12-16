@@ -1,7 +1,7 @@
 """Control-plane client. Only a configured relay may allocate a channel address."""
 
+from core.settings import runtime_options
 import json
-import os
 import socket
 from ipaddress import IPv4Address, IPv4Network
 from urllib.parse import urlsplit
@@ -17,7 +17,7 @@ _PRIVATE = tuple(
 
 def _private_server(host: str) -> IPv4Address:
     # Pin the resolved address for the actual POST, including Compose service names.
-    allow_private = os.getenv("UNISPY_URS_ALLOW_PRIVATE_HTTP") == "1"
+    allow_private = runtime_options.get("UNISPY_URS_ALLOW_PRIVATE_HTTP") == "1"
     address = IPv4Address(socket.gethostbyname(host) if allow_private else host)
     if not address.is_loopback and not (
         allow_private and any(address in network for network in _PRIVATE)
@@ -27,7 +27,7 @@ def _private_server(host: str) -> IPv4Address:
 
 
 def post_allocation(request: CreateRelay) -> tuple[int, str, int] | None:
-    base = os.getenv("UNISPY_URS_API_URL", "").rstrip("/")
+    base = runtime_options.get("UNISPY_URS_API_URL", "").rstrip("/")
     if not base:
         return None
     try:

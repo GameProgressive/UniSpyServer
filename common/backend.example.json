@@ -1,0 +1,63 @@
+{
+  "postgresql": {
+    "server": "unispy_postgresql",
+    "port": 5432,
+    "database": "unispy",
+    "username": "unispy",
+    "password": "",
+    "ssl_mode": "allow",
+    "trust_server_cert": "false",
+    "ssl_key": "",
+    "ssl_password": "",
+    "root_cert": ""
+  },
+  "redis": {
+    "server": "unispy_redis",
+    "port": 6379,
+    "user": "",
+    "password": "",
+    "ssl": "false",
+    "ssl_host": ""
+  },
+  "options": {
+    "arcade": {
+      "room_key": null
+    },
+    "gamestats": {
+      "keys_file": null
+    },
+    "mas": {
+      "users": null,
+      "users_file": null
+    },
+    "nwmaster": {
+      "accounts": null
+    },
+    "partner_auth": {
+      "resolver_issuer": null,
+      "resolver_request_key_id": null,
+      "resolver_request_private_key": null,
+      "resolver_response_key_id": null,
+      "resolver_response_private_key": null,
+      "source_ip": null,
+      "source_port": null
+    },
+    "pkmn_gts": {
+      "gen4_key": null,
+      "gen5_key": null
+    },
+    "remote_auth": {
+      "token_ttl_secs": null
+    },
+    "sce_dnas": {
+      "master_seed_file": null
+    },
+    "test": {
+      "postgres": false
+    }
+  },
+  "token_secret_key": "",
+  "token_algorithm": "HS256",
+  "token_expire_time": 30,
+  "is_check_public_ip": false
+}

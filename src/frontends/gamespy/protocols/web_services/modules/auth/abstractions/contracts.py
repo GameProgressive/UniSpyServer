@@ -1,5 +1,5 @@
+from core.settings import runtime_options
 import datetime
-import os
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
@@ -32,7 +32,7 @@ SIGNATURE_PREFIX = "0001FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
 
 def _key_bytes() -> bytes:
     # The SDK must use the matching public modulus.
-    return Path(os.environ["UNISPY_AUTH_KEY"]).read_bytes()
+    return Path(runtime_options["UNISPY_AUTH_KEY"]).read_bytes()
 
 
 def decrypt_rsa(cipher: str) -> str:

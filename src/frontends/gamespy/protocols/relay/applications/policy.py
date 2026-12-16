@@ -1,7 +1,7 @@
 """Obtain a short-lived backend authorization over the private REST channel."""
 
+from core.settings import runtime_options
 import hashlib
-import os
 from uuid import uuid4
 
 import httpx
@@ -15,7 +15,9 @@ class Policy:
         self.node = str(uuid4())
         self.http = httpx.AsyncClient(timeout=2, trust_env=False)
         self.url = (
-            os.getenv("UNISPY_RELAY_API_URL", "http://127.0.0.1:8080").rstrip("/")
+            runtime_options.get("UNISPY_RELAY_API_URL", "http://127.0.0.1:8080").rstrip(
+                "/"
+            )
             + "/GameSpy/Relay/AuthorizePath"
         )
 

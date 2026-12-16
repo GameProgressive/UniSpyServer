@@ -1,6 +1,6 @@
 """Blaze Fire frame boundaries and identity fields."""
 
-import os
+from core.settings import runtime_options
 import struct
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -25,7 +25,9 @@ def frame_size(data: bytes | bytearray) -> int | None:
         header += 2
     if flags & _CONTEXT:
         header += 8 if flags & _WIDE else 4
-    limit = int(os.getenv("UNISPY_BLAZE_REDIRECTOR_MAX_FRAME_BYTES", "1048576"))
+    limit = int(
+        runtime_options.get("UNISPY_BLAZE_REDIRECTOR_MAX_FRAME_BYTES", "1048576")
+    )
     if limit <= 0 or length > limit:
         raise ValueError("Invalid Blaze payload length")
     return header + length

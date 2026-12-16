@@ -1,6 +1,6 @@
 """Certificate and handshake settings for inbound TLS."""
 
-import os
+from core.settings import runtime_options
 from typing import Self
 
 from pydantic import (
@@ -45,12 +45,12 @@ class TlsConfig(BaseModel):
     @classmethod
     def from_files(cls, name: str, *, allow_legacy: bool = False) -> Self:
         prefix = f"UNISPY_{name}_"
-        cert = os.getenv(prefix + "TLS_CERT_FILE")
-        key = os.getenv(prefix + "TLS_KEY_FILE")
+        cert = runtime_options.get(prefix + "TLS_CERT_FILE")
+        key = runtime_options.get(prefix + "TLS_KEY_FILE")
         if not cert or not key:
             raise ValueError(f"TLS certificate and key required for {name}")
         legacy = allow_legacy and TypeAdapter(bool).validate_python(
-            os.getenv(prefix + "ALLOW_LEGACY", "0")
+            runtime_options.get(prefix + "ALLOW_LEGACY", "0")
         )
         return cls.model_validate(
             {"default_identity": (cert, key), "allow_legacy": legacy}

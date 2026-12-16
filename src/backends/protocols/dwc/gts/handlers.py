@@ -1,6 +1,6 @@
 """Pokémon GTS routes, policy and generation-specific GameStats dispatch."""
 
-import os
+from core.settings import runtime_options
 import time
 
 from sqlalchemy.orm import Session
@@ -69,7 +69,9 @@ def _profile(
 ) -> bytes | Response:
     if body is None:
         mode = _INFO_MODE.get(
-            os.getenv("UNISPY_PKMN_GTS_INFO_MODE", "available").strip().lower()
+            runtime_options.get("UNISPY_PKMN_GTS_INFO_MODE", "available")
+            .strip()
+            .lower()
         )
         if mode is None:
             return plain("invalid info mode", 503)
@@ -116,10 +118,12 @@ class PokemonGTSHandler(HandlerBase[PokemonGTSRequest]):
         if route is None:
             return plain("unknown pokemon route", 404)
         generation, family, action = route
-        key = os.getenv(f"UNISPY_PKMN_GTS_GEN{generation}_KEY", "")
+        key = runtime_options.get(f"UNISPY_PKMN_GTS_GEN{generation}_KEY", "")
         try:
-            ttl = int(os.getenv("UNISPY_PKMN_GTS_WRAPPER_TOKEN_TTL_SECS", "300"))
-            age = os.getenv("UNISPY_PKMN_GTS_FLED_AFTER_SECS")
+            ttl = int(
+                runtime_options.get("UNISPY_PKMN_GTS_WRAPPER_TOKEN_TTL_SECS", "300")
+            )
+            age = runtime_options.get("UNISPY_PKMN_GTS_FLED_AFTER_SECS")
             fled_after = int(age) if age is not None else None
         except ValueError:
             return plain("invalid GTS lifetime", 503)
@@ -142,7 +146,11 @@ class PokemonGTSHandler(HandlerBase[PokemonGTSRequest]):
         elif family == "battletower":
             result = battle.handle(db, generation, pid, action, request.command)
         else:
-            mode = os.getenv("UNISPY_PKMN_GTS_RESULT_MODE", "normal").strip().lower()
+            mode = (
+                runtime_options.get("UNISPY_PKMN_GTS_RESULT_MODE", "normal")
+                .strip()
+                .lower()
+            )
             if action == "result" and mode in _ERRORS:
                 result = b"\x0e\x00"
             elif action == "result" and mode not in {"normal", "default"}:

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 [[ "${GITHUB_ACTIONS:-}" == true ]] || { echo "Requires an isolated Actions runner"; exit 1; }
+python3 docker/configure.py
 cd docker/compose
 diff -u <(printf '%s\n' backends postgresql redis) <(docker compose config --services | sort)
 for file in *.yml frontends/*.yml; do
@@ -14,8 +15,13 @@ for name, service in services.items():
         path = pathlib.Path("../../src", *module.split("."))
         assert path.with_suffix(".py").is_file() or (path / "__main__.py").is_file(), name
     for volume in service.get("volumes", []):
-        if volume["target"] == "/unispy-server/common/config.json":
-            assert pathlib.Path(volume["source"]).samefile("../../common/config.json"), name
+        if volume["target"].startswith("/unispy-server/common/config/"):
+            source = pathlib.Path(volume["source"]).resolve()
+            assert source.is_file() and source.is_relative_to(pathlib.Path("../../common/config").resolve()), name
+            if name != "backends":
+                assert source.name != "backend.json", name
+    if name not in ("postgresql", "redis"):
+        assert not any(k.startswith("UNISPY_") for k in (service.get("environment") or {})), name
 '
 trap 'docker compose --profile "*" logs --tail 40; docker compose --profile "*" down' EXIT
 docker compose -f env.yml up -d --wait --wait-timeout 150

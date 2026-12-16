@@ -1,8 +1,8 @@
 """RPCN-style account, presence, discovery and peer address service."""
 
+from core.settings import runtime_options
 import hashlib
 import hmac
-import os
 import re
 import secrets
 import struct
@@ -106,7 +106,7 @@ def _discover(db: Session, command: int, payload: api.Command) -> bytes:
     target = payload.target
     if target == 0:
         return bytes([Result.INVALID_INPUT])
-    for entry in os.getenv("UNISPY_NP_SEED_SERVERS", "").split(","):
+    for entry in runtime_options.get("UNISPY_NP_SEED_SERVERS", "").split(","):
         parts = entry.strip().split(":")
         if parts[0] != com_id:
             continue

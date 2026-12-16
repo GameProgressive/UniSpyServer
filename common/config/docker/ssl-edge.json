@@ -1,0 +1,10 @@
+{
+  "options": {
+    "ssl_edge": {
+      "bind_addr": "0.0.0.0:443",
+      "upstream_addr": "web:80",
+      "modern_cert_file": "/run/ssl-edge/fullchain.pem",
+      "modern_key_file": "/run/ssl-edge/privkey.pem"
+    }
+  }
+}

@@ -1,9 +1,9 @@
 """Nintendo DLS1 title policies, downloadable content and NAS day selection."""
 
+from core.settings import runtime_options
 import base64
 import hashlib
 import hmac
-import os
 import re
 import time
 from datetime import datetime
@@ -119,7 +119,7 @@ def _publish(db: Session, env: str, data: _Publication) -> Response:
 
 
 def _admin(db: Session, env: str, req: Request) -> Response:
-    if not os.getenv(_TOKEN, "").strip():
+    if not runtime_options.get(_TOKEN, "").strip():
         return Response(status=404)
     if not authorized(req, _TOKEN):
         return Response(status=401)
@@ -156,7 +156,7 @@ def _admin(db: Session, env: str, req: Request) -> Response:
 
 
 def _dls_host(request: Request) -> str:
-    public = os.getenv("UNISPY_DLS1_PUBLIC_URL", "").strip().rstrip("/")
+    public = runtime_options.get("UNISPY_DLS1_PUBLIC_URL", "").strip().rstrip("/")
     if public and public.isascii() and not _CONTROL.search(public):
         return public + "/"
     host = request.headers.get("host", "").partition(",")[0].strip()
@@ -219,7 +219,7 @@ def _download(db: Session, env: str, request: fnt.DLS1Request) -> Response:
     }
     policy = storage.select_dls1_policies(db, args).one_or_none()
     if policy is None:
-        if os.getenv(
+        if runtime_options.get(
             "UNISPY_DLS1_REQUIRE_TITLE_POLICY", "false"
         ).strip().lower() not in ("false", "0", "no", "off"):
             return Response(status=403, headers=headers)
@@ -322,7 +322,11 @@ class DLS1Handler(HandlerBase[DLS1Request]):
         self._result = self._process(self._session, self._request.data)
 
     def _process(self, db: Session, request: fnt.DLS1Request) -> Response:
-        env = os.getenv("UNISPY_DLS1_ENVIRONMENT", "development").strip().lower()
+        env = (
+            runtime_options.get("UNISPY_DLS1_ENVIRONMENT", "development")
+            .strip()
+            .lower()
+        )
         if env not in ("development", "production"):
             return Response(status=503)
         if request.path == "/" and request.method in ("GET", "HEAD"):

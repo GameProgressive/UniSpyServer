@@ -1,6 +1,6 @@
 """DME connection admission, SCE-RT relay, MGCL and NAT address probes."""
 
-import os
+from core.settings import runtime_options
 from ipaddress import IPv4Address
 from struct import pack
 
@@ -279,7 +279,7 @@ def _ready(
         storage.update_dme_clients_handle(db, params)
         result.deliveries = _notify(db, client, True)
     if kind in (0x17, 0x23) and client["world_id"] is not None:
-        version = os.getenv("UNISPY_DME_SERVER_VERSION", "2.10.0009")
+        version = runtime_options.get("UNISPY_DME_SERVER_VERSION", "2.10.0009")
         result.records = [
             record(0x1A, pack("<H", _count(db, client["world_id"]))),
             record(10, bytes(2) + fixed(version, 16)),

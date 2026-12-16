@@ -1,0 +1,18 @@
+{
+  "servers": {},
+  "options": {
+    "nwmaster": {
+      "availability_ttl_secs": null,
+      "bind": null,
+      "bind_extra": null,
+      "game_version": null,
+      "max_availabilities": null,
+      "max_presence": null,
+      "max_servers": null,
+      "motd": null,
+      "server_ttl_secs": null,
+      "unregistered_presence_ttl_secs": null,
+      "creation_key_file": null
+    }
+  }
+}

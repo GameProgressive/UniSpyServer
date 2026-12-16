@@ -1,7 +1,8 @@
 import os
 from typing import Literal
 
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, ConfigDict, field_validator, Field
+from .settings import documents, listeners
 
 from .listener import ServerConfig as ServerConfig
 
@@ -51,11 +52,17 @@ class LoggingConfig(BaseModel):
 
 
 class BackendConfig(BaseModel):
-    url: str
+    model_config = ConfigDict(hide_input_in_errors=True, extra="forbid")
+    postgresql: PostgreSql
+    redis: RedisConfig
     token_secret_key: str
     token_algorithm: str
     token_expire_time: int = 30
     is_check_public_ip: bool
+
+
+class BackendEndpoint(BaseModel):
+    url: str
 
     @property
     def http_url(self) -> str:
@@ -81,10 +88,27 @@ class UnittestConfig(BaseModel):
     """
 
 
+class FrontendConfig(BaseModel):
+    backend: BackendEndpoint
+
+
 class UniSpyServerConfig(BaseModel):
-    postgresql: PostgreSql
-    redis: RedisConfig
-    backend: BackendConfig
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+    private: BackendConfig | None = Field(default=None, alias="backend", repr=False)
+    client: FrontendConfig | None = Field(default=None, alias="frontend")
+
+    @property
+    def backend(self) -> BackendConfig:
+        if self.private is None:
+            raise RuntimeError("backend.json is required by the backend")
+        return self.private
+
+    @property
+    def frontend(self) -> FrontendConfig:
+        if self.client is None:
+            raise RuntimeError("frontend.json is required by the frontend")
+        return self.client
+
     servers: dict[str, ServerConfig]
     logging: LoggingConfig
     unittest: UnittestConfig
@@ -100,22 +124,11 @@ class UniSpyServerConfig(BaseModel):
         return servers
 
 
-unispy_config = os.environ.get("UNISPY_CONFIG")
-default_config = "../common/config.json"
-if unispy_config is None:
-    unispy_config = default_config
-    # raise Exception(
-    #     "Unispy server config not found, you should set the UNISPY_CONFIG in the system enviroment."
-    # )
-if not os.path.exists(unispy_config):
-    raise FileNotFoundError(
-        "UniSpy server config file not found, check UNISPY_CONFIG path."
-    )
-with open(unispy_config, "r") as f:
-    import json
-
-    config = json.load(f)
-CONFIG = UniSpyServerConfig.model_validate(config)
-
-if __name__ == "__main__":
-    pass
+CONFIG = UniSpyServerConfig.model_validate(
+    {
+        "backend": documents.get("backend"),
+        "frontend": documents.get("frontend"),
+        "servers": listeners,
+        **documents["logging"],
+    }
+)

@@ -1,0 +1,9 @@
+{
+  "servers": {},
+  "options": {
+    "public_api": {
+      "bind": null,
+      "service_token": null
+    }
+  }
+}

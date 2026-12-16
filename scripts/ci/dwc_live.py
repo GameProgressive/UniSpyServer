@@ -3,6 +3,7 @@
 import base64
 import hashlib
 import os
+from core.settings import runtime_options
 import secrets
 import socket
 import struct
@@ -92,7 +93,7 @@ def login() -> str:
 
 
 def publish(port: int, endpoint: str, key: str, **data):
-    auth = "Bearer " + os.environ[f"UNISPY_{key}_INTERNAL_TOKEN"]
+    auth = "Bearer " + runtime_options[f"UNISPY_{key}_INTERNAL_TOKEN"]
     call(port, endpoint, "POST", 204, headers={"Authorization": auth}, json=data)
 
 
@@ -166,7 +167,7 @@ def pokemon():
     # A challenge acquired through GameStats2 is redeemable exactly once on GTS.
     gts_path = "/pokemondpds/worldexchange/info.asp?pid=0"
     challenge = call(18087, gts_path).content
-    key = os.environ["UNISPY_PKMN_GTS_GEN4_KEY"].encode()
+    key = runtime_options["UNISPY_PKMN_GTS_GEN4_KEY"].encode()
     proof = hashlib.sha1(key + challenge).hexdigest()
     path = f"{gts_path}&hash={proof}&data=SjssHQAEQs4%3D"
     assert call(8087, path).content == bytes([1, 0])

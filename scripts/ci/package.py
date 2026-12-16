@@ -65,12 +65,17 @@ def stage(dest: Path, tag: str):
     if re.search(r"^\s*(COPY|INSERT|TRUNCATE|DROP)\b", sql, re.M | re.I):
         raise ValueError("Unexpected data or destructive SQL in schema")
     (dest / "common/UniSpy_pg.sql").write_text(sql)
-    cfg = json.loads(Path("common/config.json").read_text())
+    shutil.copytree(
+        "common/config",
+        dest / "common/config",
+        ignore=shutil.ignore_patterns("backend.json"),
+    )
+    cfg = json.loads(Path("common/backend.example.json").read_text())
     cfg.pop("mongodb", None)
-    cfg["backend"]["token_secret_key"] = ""
+    cfg["token_secret_key"] = ""
     for name in ("postgresql", "redis"):
         cfg[name]["password"] = ""
-    (dest / "common/config.example.json").write_text(json.dumps(cfg, indent=2))
+    (dest / "common/backend.example.json").write_text(json.dumps(cfg, indent=2))
     shutil.copyfile("docker/configure.py", dest / "configure.py")
     (dest / "README.md").write_text(
         Path("docker/OFFLINE.md").read_text().replace("{{VERSION}}", tag)

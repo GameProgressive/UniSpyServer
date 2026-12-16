@@ -1,6 +1,6 @@
 """Authenticated session management for the optional GameSpy UDP relay."""
 
-import os
+from core.settings import runtime_options
 import socket
 from ipaddress import IPv4Address
 from uuid import NAMESPACE_URL, uuid5
@@ -17,7 +17,7 @@ from .client import Control
 
 class Service(ServiceBase):
     def __init__(self):
-        bind = os.getenv("UNISPY_URS_API_BIND", "127.0.0.1:30720")
+        bind = runtime_options.get("UNISPY_URS_API_BIND", "127.0.0.1:30720")
         host, _, port = bind.rpartition(":")
         config = ServerConfig(
             protocol="gamespy",

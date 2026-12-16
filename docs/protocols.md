@@ -13,16 +13,16 @@ psql -X -v ON_ERROR_STOP=1 -f common/migrations/ea.sql \
 
 The migrations create the ea, sce, activision, bioware, team17 and public_api schemas and add publisher tables to gamespy. Grant schema, table and sequence privileges to the runtime role if needed. Existing GameSpy and DWC listeners remain selectable independently. See [Compose deployment](protocols-compose.md) for container ports and private mounts.
 
-Install the updated Python dependencies. Point `UNISPY_CONFIG` to the existing JSON configuration. Share a random `UNISPY_GATEWAY_RPC_TOKEN` between the trusted backend and the new gateway processes. Use at least 32 printable ASCII characters without spaces. Keep internal RPC private. The wire envelopes can carry credentials and must travel over loopback or a protected network. Do not log request bodies.
+Install the updated Python dependencies. Edit the JSON files in common/config/. Share a random `shared.json → options.gateway.rpc_token` between the trusted backend and the new gateway processes. Use at least 32 printable ASCII characters without spaces. Keep internal RPC private. The wire envelopes can carry credentials and must travel over loopback or a protected network. Do not log request bodies.
 
 Example for a local test with a backend URL of http://127.0.0.1:8080 in the configuration, running each command in a shell with the same exported settings.
 
 ```sh
 export PYTHONPATH=src
-export UNISPY_GATEWAY_BIND_IP=127.0.0.1
-export UNISPY_EA_SERVICES=Theater,Crysis2
-export UNISPY_SCE_SERVICES=MUIS,MAS,MLS,DME,SVO
-export UNISPY_PUBLISHERS_SERVICES=PT,Team17,PublicAPI
+# frontend.json → options.gateway.bind_ip = 127.0.0.1
+# ea.json → options.ea.services = Theater,Crysis2
+# sce.json → options.sce.services = MUIS,MAS,MLS,DME,SVO
+# frontend.json → options.publishers.services = PT,Team17,PublicAPI
 python -m uvicorn backends.routers.home:app --host 127.0.0.1 --port 8080
 ```
 

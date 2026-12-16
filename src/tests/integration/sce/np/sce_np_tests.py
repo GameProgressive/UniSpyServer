@@ -1,6 +1,6 @@
 """Binary NP wire tests including singleton login and two-peer notifications."""
 
-import os
+from core.settings import runtime_options
 import struct
 import unittest
 from unittest.mock import patch
@@ -45,7 +45,7 @@ class FramingTests(unittest.TestCase):
 
 
 @unittest.skipUnless(
-    os.getenv("UNISPY_TEST_POSTGRES") == "1", "requires disposable PostgreSQL"
+    runtime_options.get("UNISPY_TEST_POSTGRES") == "1", "requires disposable PostgreSQL"
 )
 class NPTests(unittest.TestCase):
     def setUp(self):
@@ -98,7 +98,7 @@ class NPTests(unittest.TestCase):
     def test_discovery_ticket(self):
         self.login("Tester")
         with patch.dict(
-            os.environ,
+            runtime_options,
             UNISPY_NP_SEED_SERVERS="ABCD12345:2:99,ABCD12345:2:32,ABCD12345:4",
         ):
             self.assertEqual(

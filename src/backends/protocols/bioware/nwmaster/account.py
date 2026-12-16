@@ -1,8 +1,8 @@
 """Compatibility with the original NWN account enrollment and login protocol."""
 
+from core.settings import runtime_options
 import hashlib
 import hmac
-import os
 import re
 import secrets
 import string
@@ -16,7 +16,7 @@ from .wire import field, word
 
 
 def _lookup(db: Session, name: str):
-    for entry in os.getenv("UNISPY_NWMASTER_ACCOUNTS", "").split(","):
+    for entry in runtime_options.get("UNISPY_NWMASTER_ACCOUNTS", "").split(","):
         user, _, digest = entry.strip().partition(":")
         if name == user and re.fullmatch("[0-9a-fA-F]{32}", digest):
             storage.insert_biomaster_accounts(
@@ -70,9 +70,9 @@ def account(db: Session, cmd: Command) -> list[bytes]:
         )
         if not hmac.compare_digest(expected, proof):
             return [result + word(1)]
-        version = os.getenv("UNISPY_NWMASTER_GAME_VERSION", "1.69")
+        version = runtime_options.get("UNISPY_NWMASTER_GAME_VERSION", "1.69")
         replies = [result + word(0), b"BMRB" + word(port) + field(version)]
-        if motd := os.getenv("UNISPY_NWMASTER_MOTD", "").strip():
+        if motd := runtime_options.get("UNISPY_NWMASTER_MOTD", "").strip():
             replies.append(b"BMMB" + field(motd))
         return replies
 

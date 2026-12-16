@@ -1,4 +1,4 @@
-import os
+from core.settings import runtime_options
 from contextlib import asynccontextmanager
 
 import uvicorn
@@ -33,7 +33,7 @@ async def lifespan(app: FastAPI):
     dwc.check_storage()
     try:
         # Only the direct-mode selection policy belongs to the API.
-        app.state.relay_mode = os.getenv("UNISPY_NATNEG_MODE")
+        app.state.relay_mode = runtime_options.get("UNISPY_NATNEG_MODE")
         yield
     finally:
         leases.close()

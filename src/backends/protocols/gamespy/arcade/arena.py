@@ -1,6 +1,6 @@
 """Read Arcade standings from Atlas player statistics or published team snapshots."""
 
-import os
+from core.settings import runtime_options
 from urllib.parse import urlencode
 
 from redis.exceptions import RedisError
@@ -75,7 +75,7 @@ def ratings(
     db: Session, request: fnt.ArcadeRequest, host: str, ticket: str
 ) -> Response:
     """The private RA3 endpoint must never fall through to captured pages."""
-    enabled = os.getenv("UNISPY_ARCADE_RA3_RATINGS", "").strip().lower() in {
+    enabled = runtime_options.get("UNISPY_ARCADE_RA3_RATINGS", "").strip().lower() in {
         "true",
         "on",
         "1",

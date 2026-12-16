@@ -1,4 +1,4 @@
-import os
+from core.settings import runtime_options
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
@@ -67,13 +67,15 @@ def _upload(client: str, body: bytes, **params):
     )
 
 
-@unittest.skipUnless(os.getenv("UNISPY_TEST_POSTGRES") == "1", "disposable PostgreSQL")
+@unittest.skipUnless(
+    runtime_options.get("UNISPY_TEST_POSTGRES") == "1", "disposable PostgreSQL"
+)
 class CrysisDatabaseTests(unittest.TestCase):
     def setUp(self):
         self.db = self.enterContext(Session(get_engine()))
         self.enterContext(
             patch.dict(
-                os.environ,
+                runtime_options,
                 UNISPY_CRYSIS2_MAX_UPLOAD_BYTES="8",
                 UNISPY_CRYSIS2_DATAPATCH_CVARS="",
                 UNISPY_CRYSIS2_DATAPATCH_KEY_HEX="12" * 37,
@@ -139,7 +141,7 @@ class CrysisDatabaseTests(unittest.TestCase):
         self.assertEqual(self.get("playlists.xml").status, 503)
 
     def test_generated_and_packed_override(self):
-        os.environ["UNISPY_CRYSIS2_DATAPATCH_CVARS"] = "x=2"
+        runtime_options["UNISPY_CRYSIS2_DATAPATCH_CVARS"] = "x=2"
         material = crysis._material("datapatch.szxml")
         self.assertEqual(
             self.get("datapatch.szxml").body,
@@ -148,7 +150,7 @@ class CrysisDatabaseTests(unittest.TestCase):
         override = codec.protect(b"<datapatch/>", *material)
         self.save("datapatch.szxml", override)
         self.assertEqual(self.get("datapatch.szxml").body, override)
-        del os.environ["UNISPY_CRYSIS2_DATAPATCH_KEY_HEX"]
+        del runtime_options["UNISPY_CRYSIS2_DATAPATCH_KEY_HEX"]
         self.assertEqual(self.get("datapatch.szxml").status, 503)
 
     def test_manifest_limit(self):

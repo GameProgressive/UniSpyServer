@@ -1,8 +1,8 @@
 """Crysis 2 telemetry uploads, retaining both the logical file and individual writes."""
 
+from core.settings import runtime_options
 import hashlib
 import json
-import os
 import time
 import unicodedata
 from uuid import uuid4
@@ -68,7 +68,9 @@ def _identity(fields: dict[str, str], is_server: bool) -> str:
 
 def store(db: Session, request: fnt.Crysis2Request) -> Response:
     try:
-        limit = int(os.getenv("UNISPY_CRYSIS2_MAX_UPLOAD_BYTES", str(_MAX_BYTES)))
+        limit = int(
+            runtime_options.get("UNISPY_CRYSIS2_MAX_UPLOAD_BYTES", str(_MAX_BYTES))
+        )
         if not 0 < limit <= _MAX_BYTES:
             raise ValueError("Invalid telemetry limit")
     except ValueError:

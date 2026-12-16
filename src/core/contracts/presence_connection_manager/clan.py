@@ -1,7 +1,7 @@
 """Optional BFMC clan notifications sent to authenticated GP sessions."""
 
+from core.settings import runtime_options
 import hmac
-import os
 import time
 
 from pydantic import BaseModel, Field, PositiveInt, field_validator
@@ -10,7 +10,11 @@ from core.contracts.listeners import rpc_token
 
 
 def enabled() -> bool:
-    return os.getenv("UNISPY_BFMC_NOTIFICATIONS", "").lower() in ("1", "true", "yes")
+    return runtime_options.get("UNISPY_BFMC_NOTIFICATIONS", "").lower() in (
+        "1",
+        "true",
+        "yes",
+    )
 
 
 def authorization() -> str:

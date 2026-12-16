@@ -1,6 +1,6 @@
 """FESL transactions over a persistent client or dedicated-server connection."""
 
-import os
+from core.settings import runtime_options
 from datetime import UTC, datetime
 
 from sqlalchemy.orm import Session
@@ -20,19 +20,21 @@ from . import responses as res
 def _hello(server: bool, domain: str, timeout: int) -> dict[str, object]:
     return {
         "domainPartition.domain": domain,
-        "domainPartition.subDomain": os.getenv(
+        "domainPartition.subDomain": runtime_options.get(
             "UNISPY_FESL_SERVER_SUBDOMAIN", "bfwest-server"
         )
         if server
-        else os.getenv("UNISPY_FESL_CLIENT_SUBDOMAIN", "bfwest-dedicated"),
+        else runtime_options.get("UNISPY_FESL_CLIENT_SUBDOMAIN", "bfwest-dedicated"),
         "activityTimeoutSecs": timeout,
         "curTime": datetime.now(UTC).strftime("%b-%d-%Y %H:%M:%S UTC"),
-        "messengerIp": os.getenv("UNISPY_FESL_MESSENGER_HOST", "messaging.ea.com"),
-        "messengerPort": os.getenv("UNISPY_FESL_MESSENGER_PORT", "13505"),
-        "theaterIp": os.getenv("UNISPY_FESL_THEATER_HOST", "127.0.0.1"),
-        "theaterPort": os.getenv("UNISPY_FESL_THEATER_SERVER_PORT", "18056")
+        "messengerIp": runtime_options.get(
+            "UNISPY_FESL_MESSENGER_HOST", "messaging.ea.com"
+        ),
+        "messengerPort": runtime_options.get("UNISPY_FESL_MESSENGER_PORT", "13505"),
+        "theaterIp": runtime_options.get("UNISPY_FESL_THEATER_HOST", "127.0.0.1"),
+        "theaterPort": runtime_options.get("UNISPY_FESL_THEATER_SERVER_PORT", "18056")
         if server
-        else os.getenv("UNISPY_FESL_THEATER_CLIENT_PORT", "18275"),
+        else runtime_options.get("UNISPY_FESL_THEATER_CLIENT_PORT", "18275"),
     }
 
 
@@ -57,7 +59,7 @@ def _title(db: Session, domain: str, txn: str) -> dict[str, object]:
 
 
 def _timeout() -> int:
-    value = int(os.getenv("UNISPY_FESL_ACTIVITY_TIMEOUT_SECS", "240"))
+    value = int(runtime_options.get("UNISPY_FESL_ACTIVITY_TIMEOUT_SECS", "240"))
     if not 1 <= value <= 86400:
         raise ValueError("Invalid timeout")
     return value
@@ -91,7 +93,7 @@ def _transaction(
 
 
 def _domain() -> str:
-    return os.getenv("UNISPY_FESL_DOMAIN", "eagames")
+    return runtime_options.get("UNISPY_FESL_DOMAIN", "eagames")
 
 
 class ServiceHandler(HandlerBase[req.RequestBase]):

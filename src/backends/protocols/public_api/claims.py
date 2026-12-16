@@ -1,8 +1,8 @@
 """Private, service-authenticated profile ownership. Only allowlisted fields leave here."""
 
+from core.settings import runtime_options
 import hashlib
 import hmac
-import os
 
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
@@ -76,7 +76,7 @@ def _create(db: Session, claim: Claim):
 def handle(
     db: Session, request: fnt.CatalogRequest, query: dict[str, str], key: str | None
 ):
-    token = os.getenv("UNISPY_PUBLIC_API_SERVICE_TOKEN", "")
+    token = runtime_options.get("UNISPY_PUBLIC_API_SERVICE_TOKEN", "")
     if len(token) < 32:
         return 503, {"error": "claims_disabled"}
     if not hmac.compare_digest(

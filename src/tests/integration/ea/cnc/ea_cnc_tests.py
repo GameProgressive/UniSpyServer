@@ -1,4 +1,4 @@
-import os
+from core.settings import runtime_options
 from unittest import TestCase, skipUnless
 from unittest.mock import patch
 
@@ -60,7 +60,9 @@ class WireTests(TestCase):
         self.assertEqual(len(send(mangler.checksum(single) + single)), 1)
 
 
-@skipUnless(os.getenv("UNISPY_TEST_POSTGRES") == "1", "requires disposable PostgreSQL")
+@skipUnless(
+    runtime_options.get("UNISPY_TEST_POSTGRES") == "1", "requires disposable PostgreSQL"
+)
 class OnlineTests(TestCase):
     def setUp(self):
         self.db = self.enterContext(Session(get_engine()))
@@ -102,7 +104,7 @@ class OnlineTests(TestCase):
         req.query += "&svcname=ccgenzh"
         self.assertEqual(run_cnc(self.db, req).status, 400)
 
-    @patch.dict(os.environ, UNISPY_CNC_ONLINE_LADDER_GAME="ccgenzh")
+    @patch.dict(runtime_options, UNISPY_CNC_ONLINE_LADDER_GAME="ccgenzh")
     def test_persist_valid_bytes_only(self):
         request = Request(
             method="TCP", path="/ladder", client_ip="192.0.2.199", body=report(BODY)

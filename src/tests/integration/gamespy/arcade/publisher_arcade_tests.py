@@ -1,9 +1,9 @@
 """Synthetic Arcade publications, membership, uploads and Arena snapshots."""
 
+from core.settings import runtime_options
 import hashlib
 import io
 import json
-import os
 import secrets
 import unittest
 from unittest.mock import patch
@@ -28,7 +28,9 @@ _INDEX = "/software/services/index.aspx"
 _CLUB = "/software/chatclubs/club.aspx"
 
 
-@unittest.skipUnless(os.getenv("UNISPY_TEST_POSTGRES") == "1", "disposable PostgreSQL")
+@unittest.skipUnless(
+    runtime_options.get("UNISPY_TEST_POSTGRES") == "1", "disposable PostgreSQL"
+)
 class ArcadeTests(unittest.TestCase):
     def setUp(self):
         self.db = self.enterContext(Session(get_engine()))
@@ -233,7 +235,8 @@ class ArcadeTests(unittest.TestCase):
         self.account()
         self.enterContext(
             patch.dict(
-                os.environ, {"UNISPY_ARCADE_ROOM_KEY": Fernet.generate_key().decode()}
+                runtime_options,
+                {"UNISPY_ARCADE_ROOM_KEY": Fernet.generate_key().decode()},
             )
         )
         params = {"pid": self.pid, "passmd5": self.md5}
@@ -373,7 +376,9 @@ class ArcadeTests(unittest.TestCase):
         self.account()
         path = "/GetPlayerLadderRatings.aspx"
         host = "redalert3services.gamespy.com"
-        self.enterContext(patch.dict(os.environ, {"UNISPY_ARCADE_RA3_RATINGS": "off"}))
+        self.enterContext(
+            patch.dict(runtime_options, {"UNISPY_ARCADE_RA3_RATINGS": "off"})
+        )
         self.db.execute(
             text("""
             INSERT INTO gamespy.arcade_documents(host,path,content_type,body) VALUES (:host,:path,'text/plain','archive')
@@ -381,7 +386,7 @@ class ArcadeTests(unittest.TestCase):
             {"host": host, "path": path},
         )
         self.assertEqual(self.send(path, host=host).status, 404)
-        os.environ["UNISPY_ARCADE_RA3_RATINGS"] = "1"
+        runtime_options["UNISPY_ARCADE_RA3_RATINGS"] = "1"
         self.assertEqual(self.send(path, gp="invalid", host=host).status, 401)
         self.assertEqual(self.send(path, gp="invalid").status, 404)
         token = secrets.token_urlsafe(16) + "__"

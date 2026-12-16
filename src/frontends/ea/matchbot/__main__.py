@@ -7,7 +7,7 @@ from .client import Config, run
 
 
 async def main():
-    task = asyncio.create_task(run(Config.from_env(), asyncio.Event()))
+    task = asyncio.create_task(run(Config.from_config(), asyncio.Event()))
     with suppress(NotImplementedError):
         asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, task.cancel)
     with suppress(asyncio.CancelledError):

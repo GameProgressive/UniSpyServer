@@ -1,7 +1,7 @@
 """Ed25519 resolver conformance vectors and an independent HTTP boundary."""
 
+from core.settings import runtime_options
 import base64
-import os
 import threading
 import time
 import unittest
@@ -225,7 +225,7 @@ class WireTests(unittest.TestCase):
         self.addCleanup(http.shutdown)
         url = f"http://127.0.0.1:{http.server_port}"
         with patch.dict(
-            os.environ,
+            runtime_options,
             {
                 "UNISPY_PARTNER_AUTH_RESOLVER_REQUEST_KEY_ID": "test-key",
                 "UNISPY_PARTNER_AUTH_RESOLVER_REQUEST_PRIVATE_KEY": bytes(

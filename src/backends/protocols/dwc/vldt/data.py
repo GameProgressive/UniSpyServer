@@ -1,4 +1,4 @@
-import os
+from core.settings import runtime_options
 
 from core.contracts.dwc.pokemon import Record
 
@@ -30,8 +30,8 @@ def _tail() -> bytes:
         "UNISPY_PKMN_VLDT_RESPONSE_TAIL_HEX",
         "UNISPY_PKMN_VLDT_SIGNATURE_HEX",
     ):
-        if name in os.environ:
-            value = os.environ[name].strip()
+        if name in runtime_options:
+            value = runtime_options[name].strip()
             tail = bytes.fromhex(value) if value else bytes(128)
             if len(tail) != 128 or (value and len(value) != 256):
                 raise ValueError("Invalid response tail")

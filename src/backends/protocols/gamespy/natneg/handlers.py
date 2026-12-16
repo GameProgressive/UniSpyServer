@@ -1,4 +1,4 @@
-import os
+from core.settings import runtime_options
 from datetime import datetime
 from time import sleep
 
@@ -182,7 +182,7 @@ class ConnectHandler(HandlerBase):
                     cookie=self._request.data.cookie,
                 )
                 return
-            if os.getenv("UNISPY_URS_API_URL"):
+            if runtime_options.get("UNISPY_URS_API_URL"):
                 from backends.protocols.gamespy.urs import allocate
                 from core.contracts.urs import CreateRelay
 

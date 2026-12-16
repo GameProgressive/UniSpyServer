@@ -1,10 +1,10 @@
 """UniSpy Ed25519 resolver v1. Only operator-configured endpoints receive tokens."""
 
+from core.settings import runtime_options
 import base64
 import hashlib
 import hmac
 import json
-import os
 import re
 import time
 from collections.abc import Callable, Mapping, Sequence
@@ -104,13 +104,14 @@ class SigningKey:
             raise WireError()
 
     @classmethod
-    def from_env(
+    def from_config(
         cls, purpose: Literal["REQUEST", "RESPONSE"] = "REQUEST"
     ) -> "SigningKey":
         prefix = f"UNISPY_PARTNER_AUTH_RESOLVER_{purpose}_"
         try:
             return cls(
-                os.environ[prefix + "KEY_ID"], os.environ[prefix + "PRIVATE_KEY"]
+                runtime_options[prefix + "KEY_ID"],
+                runtime_options[prefix + "PRIVATE_KEY"],
             )
         except (KeyError, WireError):
             raise WireError(503) from None
@@ -200,8 +201,8 @@ def sign_request(
     # and advertised endpoint. These fields are never authorization inputs.
     info = core.ClientInfo(
         server_id=uuid5(NAMESPACE_URL, "partner-auth:" + key.key_id),
-        client_ip=os.getenv("UNISPY_PARTNER_AUTH_SOURCE_IP", "127.0.0.1"),
-        client_port=int(os.getenv("UNISPY_PARTNER_AUTH_SOURCE_PORT", "8080")),
+        client_ip=runtime_options.get("UNISPY_PARTNER_AUTH_SOURCE_IP", "127.0.0.1"),
+        client_port=int(runtime_options.get("UNISPY_PARTNER_AUTH_SOURCE_PORT", "8080")),
     )
     body = (
         models.ResolveRequest(info=info, data=request)
@@ -293,7 +294,7 @@ def resolve(
         raise WireError(503) from None
     if not any(key.active(time.time_ns() // 1000) for key in response_keys):
         raise WireError(503)
-    body, headers = sign_request(request, signing_key or SigningKey.from_env())
+    body, headers = sign_request(request, signing_key or SigningKey.from_config())
     headers["accept-encoding"] = "identity"
     try:
         with httpx.Client(

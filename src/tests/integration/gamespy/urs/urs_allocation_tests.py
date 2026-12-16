@@ -1,6 +1,6 @@
 """Exercise NATNEG and PeerChat handlers against a real loopback URS control API."""
 
-import os
+from core.settings import runtime_options
 import secrets
 import socket
 from contextlib import closing
@@ -35,7 +35,9 @@ from frontends.gamespy.protocols.natneg.contracts.responses import ConnectRespon
 from frontends.gamespy.protocols.urs.applications.server_launcher import Service
 
 
-@skipUnless(os.getenv("UNISPY_TEST_POSTGRES") == "1", "requires disposable PostgreSQL")
+@skipUnless(
+    runtime_options.get("UNISPY_TEST_POSTGRES") == "1", "requires disposable PostgreSQL"
+)
 class AllocationTests(TestCase):
     def setUp(self):
         self.db = self.enterContext(Session(get_engine()))
@@ -57,7 +59,7 @@ class AllocationTests(TestCase):
         token = secrets.token_hex(24)
         self.enterContext(
             patch.dict(
-                os.environ,
+                runtime_options,
                 UNISPY_URS_API_TOKEN=token,
                 UNISPY_URS_API_BIND="127.0.0.1:0",
                 UNISPY_URS_BIND_IP="127.0.0.1",
@@ -69,7 +71,7 @@ class AllocationTests(TestCase):
         self.addCleanup(service.stop)
         service.start()
         url = f"http://127.0.0.1:{service.config.listening_port}"
-        os.environ["UNISPY_URS_API_URL"] = url
+        runtime_options["UNISPY_URS_API_URL"] = url
         self.http = self.enterContext(
             httpx.Client(
                 base_url=url,
@@ -196,7 +198,7 @@ class AllocationTests(TestCase):
             ConnectPacketStatus.INIT_PACKET_TIMEOUT,
         )
         self.assertEqual(self.sessions(), 0)
-        os.environ["UNISPY_URS_API_TOKEN"] = secrets.token_hex(24)
+        runtime_options["UNISPY_URS_API_TOKEN"] = secrets.token_hex(24)
         failure = self.connect(0)
         self.assertEqual(
             (failure.ip, failure.port, failure.status),
@@ -216,7 +218,7 @@ class AllocationTests(TestCase):
         self.db.flush()
 
     def test_natneg_delegates_observed_pair_to_listener_without_urs(self):
-        os.environ.pop("UNISPY_URS_API_URL")
+        runtime_options.pop("UNISPY_URS_API_URL")
         self.init_pair()
         self.install_gtr()
         result = self.connect(0)
@@ -275,7 +277,7 @@ class AllocationTests(TestCase):
             r"^:unispy\.net 712 Alice #urs-room [1-9]\d* 127\.0\.0\.1 [1-9]\d*\r\n$",
         )
         self.install_gtr()
-        os.environ["UNISPY_URS_API_TOKEN"] = secrets.token_hex(24)
+        runtime_options["UNISPY_URS_API_TOKEN"] = secrets.token_hex(24)
         denied = RelayResponse(self.lookup(b))
         denied.build()
         self.assertEqual(

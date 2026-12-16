@@ -11,9 +11,9 @@ case "$MODE" in unit|direct|relay|auto|mixed|restart) ;; *) exit 2;; esac
 export PGHOST=127.0.0.1 PGPORT=5432 PGUSER=unispy PGDATABASE=unispy_ci
 export PGOPTIONS="-c search_path=gamespy,common" PYTHONPATH="$PWD/src"
 : "${PGPASSWORD:?Set the disposable PostgreSQL password}"
-unset UNISPY_RELAY_CONFIG UNISPY_RELAY_PAIR UNISPY_RELAY_QR UNISPY_RELAY_RESTART
+unset UNISPY_RELAY_PAIR UNISPY_RELAY_QR UNISPY_RELAY_RESTART
 CI_WORK=$(mktemp -d)
-export CI_WORK UNISPY_CONFIG="$CI_WORK/config.json"
+export CI_WORK
 report="$PWD/reports/$MODE"
 mkdir -p "$report"
 children=()
@@ -43,8 +43,8 @@ for role in frontends backends; do
     mkdir "$CI_WORK/$role"
     ln -s "$PWD/src/core" "$PWD/src/$role" "$CI_WORK/$role/"
 done
-python scripts/ci/prepare.py
 if [[ $MODE == unit ]]; then
+    python scripts/ci/prepare.py
     python scripts/ci/import_style.py
     run_suites() {
         local runner=$1 selection=$2
@@ -53,13 +53,13 @@ if [[ $MODE == unit ]]; then
         python -m "$runner" "$selection" > "$CI_WORK/suites"
         mapfile -t suites < "$CI_WORK/suites"
         (( ${#suites[@]} > 0 ))
-        python -m coverage run "$@" --source=src -m xmlrunner -o "$report" "${suites[@]}"
+        local config=config
+        case $runner in frontends.*) config=frontend-config;; backends.*) config=backend-config;; esac
+        python -m coverage run "$@" --source=src scripts/ci/launch.py "$CI_WORK/$config" xmlrunner -o "$report" "${suites[@]}"
     }
     (
-        unset UNISPY_TEST_POSTGRES
         PYTHONPATH="$CI_WORK/frontends" run_suites frontends.tests.test_runner --list
     )
-    export UNISPY_TEST_POSTGRES=1
     PYTHONPATH="$CI_WORK/backends" run_suites backends.tests.test_runner --list --append
     run_suites tests.test_runner --integration-only --append
     python -m coverage html -d "$report/html"
@@ -90,7 +90,7 @@ bash "$sdk/Samples/headless/build.sh" >"$CI_WORK/build.log"
 unset -f gcc
 bin=$(sed -n 's/^SDK binaries: //p' "$CI_WORK/build.log")
 test -s "$bin/auth.pem"
-export UNISPY_AUTH_KEY="$bin/auth.pem"
+python scripts/ci/prepare.py "$bin"
 (
     cd "$sdk"
     gcc -I. -ffunction-sections -fdata-sections -Wl,--gc-sections "$root/scripts/ci/chat.c" \
@@ -98,7 +98,7 @@ export UNISPY_AUTH_KEY="$bin/auth.pem"
         Chat/{chatCallbacks,chatChannel,chatCrypt,chatHandlers,chatMain,chatSocket}.c -o "$bin/chat-login" -lm
 )
 backend() {
-    PYTHONPATH="$CI_WORK/backends" UNISPY_NATNEG_MODE="$MODE" python -m uvicorn backends.routers.home:app --port 8080 >>"$CI_WORK/backend.log" 2>&1 &
+    PYTHONPATH="$CI_WORK/backends" python scripts/ci/launch.py "$CI_WORK/backend-config" uvicorn backends.routers.home:app --port 8080 >>"$CI_WORK/backend.log" 2>&1 &
     children+=("$!")
     post_internal health/ready '{}' --retry 20 --retry-connrefused --retry-delay 1 >/dev/null
 }
@@ -112,19 +112,6 @@ wait_log() {
 }
 if [[ $MODE == direct ]]; then
     # Isolated, generated credentials and a synthetic ranking key. Never use player data.
-    export UNISPY_DWC_SERVICES=all UNISPY_DWC_BIND_IP=127.0.0.1
-    export UNISPY_NAS_DLS1_HOST=127.0.0.1:8091 UNISPY_NAS_REQUIRE_PASSWORD=1
-    export UNISPY_DWC_GAMESTATS2_TITLES=testdwc:AAAAAAAAAAAAAAAAAAAA0001966100001a2b00fffffb89abcdef
-    export UNISPY_DWC_GAMESTATS2_ADMIN_ALLOWED_IPS=192.0.2.8
-    export UNISPY_GATEWAY_BIND_IP=127.0.0.1 UNISPY_EA_SERVICES=all UNISPY_SCE_SERVICES=all
-    export UNISPY_PUBLISHERS_SERVICES=all UNISPY_URS_ENABLED=1 UNISPY_URS_BIND_IP=127.0.0.1
-    export UNISPY_BLAZE_REDIRECTOR_SERVER_INSTANCE_HOST=127.0.0.1
-    export UNISPY_BLAZE_REDIRECTOR_SERVER_INSTANCE_PORT=42127 UNISPY_BLAZE_REDIRECTOR_SERVER_INSTANCE_SECURE=1
-    for secret in GATEWAY_RPC_TOKEN URS_API_TOKEN MUIS_HTTP_TOKEN DWC_RPC_TOKEN DLS1_INTERNAL_TOKEN WAPP_INTERNAL_TOKEN WIICONNECT24_HASH_KEY \
-        PKMN_GTS_GEN4_KEY PKMN_GTS_GEN5_KEY PKMN_PLAZA_KEY; do
-        export "UNISPY_$secret=$(openssl rand -hex 24)"
-    done
-    export UNISPY_PKMN_GAMESYNC_BASIC_AUTH_HEADER="Basic $(openssl rand -base64 24)"
     psql -qX -v ON_ERROR_STOP=1 <<'SQL'
 INSERT INTO common.partner_issuers(issuer) VALUES ('nas');
 INSERT INTO common.partner_rules(issuer, partner_id, namespace_id, game_names)
@@ -133,10 +120,9 @@ SQL
 fi
 relay_frontend() {
     relay_index=${#children[@]}
-    PYTHONPATH="$CI_WORK/frontends" UNISPY_RELAY_CONFIG="$CI_WORK/server.json" python -m frontends.gamespy.protocols.relay.applications.server_launcher >>"$CI_WORK/relay.log" 2>&1 &
+    PYTHONPATH="$CI_WORK/frontends" python scripts/ci/launch.py "$CI_WORK/relay-config" frontends.gamespy.protocols.relay.applications.server_launcher >>"$CI_WORK/relay.log" 2>&1 &
     children+=("$!")
 }
-if [[ $MODE == auto || $MODE == mixed ]]; then export UNISPY_GATEWAY_RPC_TOKEN="$(openssl rand -hex 24)"; fi
 backend
 # GameSpy NATNEG also handles gameplay on the same registration.
 expected_online=10
@@ -145,18 +131,9 @@ if [[ $MODE == direct ]]; then
     openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost \
         -addext subjectAltName=IP:127.0.0.1 -keyout "$CI_WORK/edge.key" \
         -out "$CI_WORK/edge.pem" 2>"$CI_WORK/openssl.log"
-    export UNISPY_SSL_EDGE_ENABLED=1 UNISPY_SSL_EDGE_BIND_ADDR=127.0.0.1:18443
-    export UNISPY_SSL_EDGE_UPSTREAM_ADDR=127.0.0.1:18080
-    export UNISPY_SSL_EDGE_MODERN_CERT_FILE="$CI_WORK/edge.pem"
-    export UNISPY_SSL_EDGE_MODERN_KEY_FILE="$CI_WORK/edge.key"
-    export UNISPY_FESL_TLS=on UNISPY_NP_TLS_CERT="$CI_WORK/edge.pem" UNISPY_NP_TLS_KEY="$CI_WORK/edge.key"
-    for service in FESL BLAZE_REDIRECTOR; do
-        export "UNISPY_${service}_TLS_CERT_FILE=$CI_WORK/edge.pem"
-        export "UNISPY_${service}_TLS_KEY_FILE=$CI_WORK/edge.key"
-    done
     expected_online=57
 fi
-PYTHONPATH="$CI_WORK/frontends" python -u src/frontends/app.py >"$CI_WORK/frontend.log" 2>&1 &
+PYTHONPATH="$CI_WORK/frontends" python -u scripts/ci/launch.py "$CI_WORK/frontend-config" frontends.app >"$CI_WORK/frontend.log" 2>&1 &
 children+=("$!")
 wait_log "$CI_WORK/frontend.log" 'Server successfully launched'
 for _ in {1..50}; do
@@ -167,7 +144,7 @@ done
 [[ $online == "$expected_online" ]] || { echo "Expected $expected_online services, got $online" >&2; exit 1; }
 players() {
     for i in 2 3; do
-        env -u UNISPY_GATEWAY_RPC_TOKEN UNISPY_RELAY_CONFIG="$CI_WORK/c$i.json" PYTHONPATH="$CI_WORK/frontends" python -u src/frontends/app.py >"$CI_WORK/player$i.log" 2>&1 &
+        PYTHONPATH="$CI_WORK/frontends" python -u scripts/ci/launch.py "$CI_WORK/player$i-config" frontends.app >"$CI_WORK/player$i.log" 2>&1 &
         children+=("$!")
         wait_log "$CI_WORK/player$i.log" 'QUIC relay ready'
     done
@@ -228,8 +205,8 @@ for kind in unique profile zero; do
 done
 
 if [[ $MODE == direct ]]; then
-    python scripts/ci/protocols_live.py | tee -a "$report/sdk.txt"
-    python scripts/ci/dwc_live.py | tee -a "$report/sdk.txt"
+    python scripts/ci/launch.py "$CI_WORK/config" scripts/ci/protocols_live.py | tee -a "$report/sdk.txt"
+    python scripts/ci/launch.py "$CI_WORK/config" scripts/ci/dwc_live.py | tee -a "$report/sdk.txt"
     services='{"protocol":"common","name":"SSLEdge","online":true}'
     post_internal services "$services" | python -c 'import json,sys; assert [s["listening_port"] for s in json.load(sys.stdin)] == [18443]'
     result=$(curl --max-time 10 -fsS --cacert "$CI_WORK/edge.pem" https://127.0.0.1:18443/st_highscore/top_1.txt)

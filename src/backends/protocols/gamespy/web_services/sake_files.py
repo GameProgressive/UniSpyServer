@@ -1,6 +1,6 @@
 """SAKE file storage. The SDK shares files by game and generated id."""
 
-import os
+from core.settings import runtime_options
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -17,14 +17,14 @@ from core.contracts.web_services.sake_files import (
 from .data import profile_for
 
 OWNER_QUOTA_BYTES = int(
-    os.getenv("UNISPY_SAKE_FILE_OWNER_QUOTA_BYTES", str(256 * 1024**2))
+    runtime_options.get("UNISPY_SAKE_FILE_OWNER_QUOTA_BYTES", str(256 * 1024**2))
 )
 if OWNER_QUOTA_BYTES <= 0:
     raise ValueError("UNISPY_SAKE_FILE_OWNER_QUOTA_BYTES must be positive")
 
 # Original ghttp sends only gameid and pid. Deployments whose clients can
 # provide WebServices tokens can require proof of the requesting identity.
-REQUIRE_SESSION = os.getenv("UNISPY_SAKE_FILE_REQUIRE_SESSION", "0") == "1"
+REQUIRE_SESSION = runtime_options.get("UNISPY_SAKE_FILE_REQUIRE_SESSION", "0") == "1"
 
 
 def transfer(

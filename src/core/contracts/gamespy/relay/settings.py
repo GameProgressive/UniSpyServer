@@ -1,6 +1,6 @@
 """Role-specific config. An adapter never needs the game database config."""
 
-import os
+from core.settings import runtime_options
 from pathlib import Path
 from typing import Literal
 
@@ -41,7 +41,7 @@ class Relay(Settings):
 
 
 def load(schema):
-    path = os.getenv("UNISPY_RELAY_CONFIG")
+    path = runtime_options.get("UNISPY_RELAY_CONFIG")
     if path is None:
         return schema(mode="direct")
     return schema.model_validate_json(Path(path).read_text(encoding="utf8"))

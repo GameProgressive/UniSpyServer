@@ -5,8 +5,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl \
 COPY requirements.txt requirements-relay.txt ./
 RUN pip install --no-cache-dir -r requirements.txt -r requirements-relay.txt
 ENV PYTHONPATH=/unispy-server/src \
-    PYTHONUNBUFFERED=1 \
-    UNISPY_CONFIG=/unispy-server/common/config.json
+    PYTHONUNBUFFERED=1
 WORKDIR /unispy-server/src
 COPY src/core/ core/
 

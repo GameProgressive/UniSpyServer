@@ -1,7 +1,7 @@
 """Synthetic Pokémon service packets. The database transaction rolls back per test."""
 
+from core.settings import runtime_options
 import json
-import os
 import struct
 import unittest
 from unittest.mock import patch
@@ -55,7 +55,7 @@ class WireTests(unittest.TestCase):
         self.assertFalse(vldt.valid_record(pokemon.parse_record(bytes(damaged))))
         tail = b"\xee" * 128
         with (
-            patch.dict(os.environ, UNISPY_PKMN_VLDT_RESPONSE_TAIL_HEX=tail.hex()),
+            patch.dict(runtime_options, UNISPY_PKMN_VLDT_RESPONSE_TAIL_HEX=tail.hex()),
             Session() as db,
         ):
             for mode in (0, 0x100):
@@ -67,7 +67,7 @@ class WireTests(unittest.TestCase):
                 self.assertEqual(
                     run_vldt(db, request).body, b"\1" + bytes(7) + b"\x3c" + tail
                 )
-            with patch.dict(os.environ, UNISPY_PKMN_VLDT_SIGNATURE_HEX="00" * 128):
+            with patch.dict(runtime_options, UNISPY_PKMN_VLDT_SIGNATURE_HEX="00" * 128):
                 self.assertEqual(
                     run_vldt(
                         db,
@@ -136,13 +136,15 @@ class WireTests(unittest.TestCase):
         self.assertEqual(terminal._video_serial(10), 604723863350)
 
 
-@unittest.skipUnless(os.getenv("UNISPY_TEST_POSTGRES") == "1", "disposable PostgreSQL")
+@unittest.skipUnless(
+    runtime_options.get("UNISPY_TEST_POSTGRES") == "1", "disposable PostgreSQL"
+)
 class PokemonTests(unittest.TestCase):
     def setUp(self):
         self.db = self.enterContext(Session(get_engine()))
         self.enterContext(
             patch.dict(
-                os.environ,
+                runtime_options,
                 UNISPY_PKMN_PLAZA_KEY="unit-test-title",
                 UNISPY_PKMN_PLAZA_INTERNAL_TOKEN="unit-test-publisher",
                 UNISPY_PKMN_GAMESYNC_BASIC_AUTH_HEADER="Basic dGVzdA==",
@@ -204,7 +206,9 @@ class PokemonTests(unittest.TestCase):
         self.assertEqual(self.sync("savedata.download", owner).body, bytes(128))
         self.assertEqual(self.sync("savedata.upload", owner, b"new", rom=22).body[0], 1)
         self.assertEqual(self.sync("savedata.upload", owner, b"new").body[0], 0)
-        with patch.dict(os.environ, UNISPY_PKMN_GAMESYNC_SLEEPY_BITLIST_HEX="ff" * 128):
+        with patch.dict(
+            runtime_options, UNISPY_PKMN_GAMESYNC_SLEEPY_BITLIST_HEX="ff" * 128
+        ):
             self.assertEqual(
                 self.sync("sleepily.bitlist", owner).body, bytes(128) + b"\xff" * 128
             )

@@ -1,6 +1,6 @@
+from core.settings import runtime_options
 import hashlib
 import json
-import os
 import unittest
 from unittest.mock import patch
 
@@ -16,7 +16,9 @@ from tests.integration.support.protocol_helpers import in_session
 handle = in_session(CatalogHandler, CatalogRequest)
 
 
-@unittest.skipUnless(os.getenv("UNISPY_TEST_POSTGRES") == "1", "disposable PostgreSQL")
+@unittest.skipUnless(
+    runtime_options.get("UNISPY_TEST_POSTGRES") == "1", "disposable PostgreSQL"
+)
 class PublicTests(unittest.TestCase):
     def setUp(self):
         self.db = self.enterContext(Session(get_engine()))
@@ -100,7 +102,7 @@ class PublicTests(unittest.TestCase):
     def test_claims(self):
         base = "/v1/claims"
         self.enterContext(
-            patch.dict(os.environ, UNISPY_PUBLIC_API_SERVICE_TOKEN="x" * 32)
+            patch.dict(runtime_options, UNISPY_PUBLIC_API_SERVICE_TOKEN="x" * 32)
         )
         auth = {"authorization": "Bearer " + "x" * 32}
         claim = {"sub": "A", "uniquenick": "testunique", "password": "valid"}

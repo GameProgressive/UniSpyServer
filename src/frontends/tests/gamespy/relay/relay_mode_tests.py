@@ -1,6 +1,6 @@
 """Configuration, QUIC-only policy, automatic path selection and QR routing."""
 
-import os
+from core.settings import runtime_options
 import secrets
 import unittest
 from unittest.mock import Mock, patch
@@ -17,7 +17,7 @@ from frontends.gamespy.protocols.relay.applications.server import Server
 
 class ModeTests(unittest.TestCase):
     def test_settings(self):
-        with patch.dict(os.environ, {}, clear=True):
+        with patch.dict(runtime_options, {}, clear=True):
             self.assertEqual(load(Player).mode, "direct")
         for schema in (Player, Relay):
             for mode in ("auto", "relay", "misspelled"):

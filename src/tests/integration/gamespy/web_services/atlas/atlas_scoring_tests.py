@@ -1,4 +1,4 @@
-import os
+from core.settings import runtime_options
 import struct
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -41,7 +41,7 @@ STATS = "/ATLAS/DataService/2.0/StatisticsService.svc"
 
 
 @unittest.skipUnless(
-    os.getenv("UNISPY_TEST_POSTGRES") == "1", "requires disposable PostgreSQL"
+    runtime_options.get("UNISPY_TEST_POSTGRES") == "1", "requires disposable PostgreSQL"
 )
 class CompetitionTests(unittest.TestCase):
     def setUp(self):

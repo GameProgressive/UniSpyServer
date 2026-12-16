@@ -1,4 +1,4 @@
-import os
+from core.settings import runtime_options
 import re
 from xml.etree import ElementTree
 
@@ -20,8 +20,8 @@ def _material(target: str) -> tuple[bytes, bytes]:
     if target not in _PRIVATE:
         return b"", b""
     prefix = "UNISPY_CRYSIS2_" + _PRIVATE[target]
-    key = bytes.fromhex(os.getenv(prefix + "_KEY_HEX", ""))
-    salt = bytes.fromhex(os.getenv(prefix + "_SALT_HEX", ""))
+    key = bytes.fromhex(runtime_options.get(prefix + "_KEY_HEX", ""))
+    salt = bytes.fromhex(runtime_options.get(prefix + "_SALT_HEX", ""))
     if len(key) != 37 or len(salt) != 37:
         raise ValueError("Invalid resource settings")
     return key, salt

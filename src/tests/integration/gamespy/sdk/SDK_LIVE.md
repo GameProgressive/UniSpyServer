@@ -3,7 +3,7 @@
 On test/sdk-headless-replay, run from the UniSpyServer root with the Python project dependencies installed:
 
 ```bash
-export PYTHONPATH="$PWD/src" UNISPY_CONFIG="$PWD/common/config.json"
+export PYTHONPATH="$PWD/src"
 python -m unittest -v frontends.tests.gamespy.sdk.sdk_fixes_tests tests.integration.gamespy.sdk.sdk_fixes_tests frontends.tests.gamespy.sdk.sdk_live_tests frontends.tests.gamespy.sdk.sdk_contract_tests frontends.tests.gamespy.server_browser.contract_tests
 ```
 
@@ -13,7 +13,7 @@ The original 11 live capture tests read 16 entries from sdk_packets.json. Text p
 
 Use a fresh, isolated database with the schema and sequences from common/UniSpy_pg.sql, no real accounts, and one game row:
 `INSERT INTO unispy.games (gameid,gamename,secretkey,description,disabled) VALUES (1,'gmtest','HA6zkS','SDK',false);`
-Use a private local copy of common/config.json for UNISPY_CONFIG. Point the backend URL to 127.0.0.1:8080 and PostgreSQL and Redis to loopback. Match database and Redis credentials. Bind every service to 127.0.0.1, changing only WebServices port 80 to 18080. The capture used Python 3.12, PostgreSQL 16, psycopg 3 and Redis. First build the headless SDK on the matching test branch. Use its printed absolute output directory as SDK_BIN. Before starting the frontend, export `UNISPY_AUTH_KEY="$SDK_BIN/auth.pem"`. Keep the private file local. Rebuilds generate a fresh pair. The SDK verifies certificates using the public modulus built into the web probe. Web Auth requires the configured key. There is no embedded fallback. Each certificate gets a separate peer key. This legacy 1024-bit protocol is unsuitable for production.
+Use private copies of the module files under common/config/. Point the backend URL to 127.0.0.1:8080 and PostgreSQL and Redis to loopback. Match database and Redis credentials. Bind every service to 127.0.0.1, changing only WebServices port 80 to 18080. The capture used Python 3.12, PostgreSQL 16, psycopg 3 and Redis. First build the headless SDK on the matching test branch. Use its printed absolute output directory as SDK_BIN. Before starting the frontend, export `gamespy.json → options.auth.key="$SDK_BIN/auth.pem"`. Keep the private file local. Rebuilds generate a fresh pair. The SDK verifies certificates using the public modulus built into the web probe. Web Auth requires the configured key. There is no embedded fallback. Each certificate gets a separate peer key. This legacy 1024-bit protocol is unsuitable for production.
 
 Start these in separate terminals with the same environment:
 

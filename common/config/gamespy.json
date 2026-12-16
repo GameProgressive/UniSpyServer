@@ -1,42 +1,4 @@
 {
-  "backend": {
-    "url": "unispy_backends:8080",
-    "token_secret_key": "I love UniSpy",
-    "token_algorithm": "HS256",
-    "token_expire_time": 30,
-    "is_check_public_ip": false
-  },
-  "logging": {
-    "path": "~/Downloads/unispy_server/log/",
-    "min_log_level": "debug"
-  },
-  "postgresql": {
-    "server": "unispy_postgresql",
-    "port": 5432,
-    "database": "unispy",
-    "username": "unispy",
-    "password": "123456",
-    "ssl_mode": "allow",
-    "trust_server_cert": "false",
-    "ssl_key": "",
-    "ssl_password": "",
-    "root_cert": ""
-  },
-  "mongodb": {
-    "server": "127.0.0.1",
-    "port": 5432,
-    "username": "unispy",
-    "password": "123456",
-    "database": null
-  },
-  "redis": {
-    "server": "unispy_redis",
-    "port": 6379,
-    "user": "",
-    "password": "123456",
-    "ssl": "false",
-    "ssl_host": ""
-  },
   "servers": {
     "PresenceConnectionManager": {
       "server_id": "950b7638-a90d-469b-ac1f-861e63c8c613",
@@ -99,8 +61,47 @@
       "listening_port": 80
     }
   },
-  "unittest": {
-    "is_raise_except": false,
-    "is_collect_request": false
+  "options": {
+    "account_web": {
+      "bind": null,
+      "max_requests_per_sec_per_ip": 1,
+      "reminder_cooldown_secs": 300
+    },
+    "arcade": {
+      "bind": null,
+      "ra3_ratings": null
+    },
+    "auth": {
+      "key": null,
+      "public_key": null
+    },
+    "bfmc": {
+      "bind": null,
+      "gamename": null,
+      "namespace_id": null,
+      "notifications": null
+    },
+    "brigades": {
+      "bind": null,
+      "internal_token": null
+    },
+    "direct2game": {
+      "bind": null
+    },
+    "natneg": {
+      "mode": "auto",
+      "public_ip": null
+    },
+    "pt": {
+      "bind": null
+    },
+    "sake": {
+      "file_max_upload_bytes": 33554432,
+      "file_owner_quota_bytes": 268435456,
+      "file_require_session": null
+    },
+    "webservices": {
+      "tls": null
+    }
   }
 }

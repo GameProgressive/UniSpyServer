@@ -1,6 +1,6 @@
 """Wire reference values and fresh-key handshake tests for SCE-RT."""
 
-import os
+from core.settings import runtime_options
 import unittest
 from struct import pack
 from tempfile import NamedTemporaryFile
@@ -56,7 +56,7 @@ class WireTests(unittest.TestCase):
 
         with (
             NamedTemporaryFile() as file,
-            patch.dict(os.environ, UNISPY_MAS_PS3_HELLO_FILE=file.name),
+            patch.dict(runtime_options, UNISPY_MAS_PS3_HELLO_FILE=file.name),
         ):
             file.write(bytes(500))
             file.flush()

@@ -111,7 +111,7 @@ class ServiceBase:
         )
 
     def _service_url(self, action):
-        return f"{CONFIG.backend.http_url}/services/{action}"
+        return f"{CONFIG.frontend.backend.http_url}/services/{action}"
 
     @staticmethod
     def get_data_from_backends(url: str, json_str: str):
@@ -145,7 +145,7 @@ class ServiceBase:
 
         payload = {"server_id": self.config.server_id}
         query = urlencode(payload)
-        url = f"{CONFIG.backend.ws_url}{self._websocket_path()}?{query}"
+        url = f"{CONFIG.frontend.backend.ws_url}{self._websocket_path()}?{query}"
         self._broker = WebSocketListener(
             name=self.config.server_name,
             url=url,

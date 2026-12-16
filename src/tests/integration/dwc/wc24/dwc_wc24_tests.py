@@ -1,8 +1,8 @@
 """Wii mail and download integration tests against disposable PostgreSQL."""
 
+from core.settings import runtime_options
 import base64
 import json
-import os
 import unittest
 from typing import Literal
 from unittest.mock import patch
@@ -25,14 +25,14 @@ RECIPIENT = "w0000000000000002"
 
 
 @unittest.skipUnless(
-    os.getenv("UNISPY_TEST_POSTGRES") == "1", "requires disposable PostgreSQL"
+    runtime_options.get("UNISPY_TEST_POSTGRES") == "1", "requires disposable PostgreSQL"
 )
 class WiiConnectTests(unittest.TestCase):
     def setUp(self):
         self.db = self.enterContext(Session(get_engine()))
         self.enterContext(
             patch.dict(
-                os.environ,
+                runtime_options,
                 UNISPY_WIICONNECT24_HASH_KEY="temporary",
                 UNISPY_WIICONNECT24_INTERNAL_TOKEN="test",
                 UNISPY_WIICONNECT24_MAIL_INTERVAL_MINUTES="10",

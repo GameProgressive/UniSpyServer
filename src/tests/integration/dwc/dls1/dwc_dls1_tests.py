@@ -1,8 +1,8 @@
 """DLS1 content publication and download against real PostgreSQL and NAS."""
 
+from core.settings import runtime_options
 import base64
 import json
-import os
 import secrets
 import time
 import unittest
@@ -25,7 +25,9 @@ run_nas = in_session(NASHandler, NASRequest)
 run_dls1 = in_session(DLS1Handler, DLS1Request)
 
 
-@unittest.skipUnless(os.getenv("UNISPY_TEST_POSTGRES") == "1", "disposable PostgreSQL")
+@unittest.skipUnless(
+    runtime_options.get("UNISPY_TEST_POSTGRES") == "1", "disposable PostgreSQL"
+)
 class Dls1Tests(unittest.TestCase):
     def setUp(self):
         token = secrets.token_urlsafe(32)
@@ -35,7 +37,7 @@ class Dls1Tests(unittest.TestCase):
         }
         self.enterContext(
             patch.dict(
-                os.environ,
+                runtime_options,
                 {
                     "UNISPY_DLS1_INTERNAL_TOKEN": token,
                     "UNISPY_DLS1_ENVIRONMENT": "development",
@@ -159,14 +161,14 @@ class Dls1Tests(unittest.TestCase):
         self.assertEqual(
             self.download("count", attr1="absent", passwd="passcode").body, b"1"
         )
-        os.environ["UNISPY_DLS1_ENVIRONMENT"] = "production"
-        os.environ["UNISPY_DLS1_PUBLIC_URL"] = "https://dl.example/downloads///"
+        runtime_options["UNISPY_DLS1_ENVIRONMENT"] = "production"
+        runtime_options["UNISPY_DLS1_PUBLIC_URL"] = "https://dl.example/downloads///"
         response = self.download("count")
         self.assertEqual(response.body, b"0")
         self.assertEqual(
             response.headers["X-DLS-Host"], "https://dl.example/downloads/"
         )
-        os.environ["UNISPY_DLS1_REQUIRE_TITLE_POLICY"] = "true"
+        runtime_options["UNISPY_DLS1_REQUIRE_TITLE_POLICY"] = "true"
         self.assertEqual(self.download("count", passwd="passcode").status, 403)
         self.assertEqual(
             self.admin(
@@ -207,7 +209,7 @@ class Dls1Tests(unittest.TestCase):
         self.assertEqual(self.download("count").body, b"0")
         self.assertEqual(self.download("", gamecd="").status, 400)
         self.assertEqual(self.download("contents", contents="\x00").status, 400)
-        os.environ.pop("UNISPY_DLS1_INTERNAL_TOKEN")
+        runtime_options.pop("UNISPY_DLS1_INTERNAL_TOKEN")
         self.assertEqual(run_dls1(self.db, req).status, 404)
 
     def test_routes_bad_encoding_and_unknown_actions(self):
@@ -231,7 +233,7 @@ class Dls1Tests(unittest.TestCase):
         )
         self.assertEqual(run_dls1(self.db, request).status, 400)
         self.assertEqual(self.download("unknown").body, b"")
-        os.environ["UNISPY_DLS1_ENVIRONMENT"] = "invalid"
+        runtime_options["UNISPY_DLS1_ENVIRONMENT"] = "invalid"
         self.assertEqual(self.download("count").status, 503)
 
     def test_nas_service_locator_selects_by_console_day(self):

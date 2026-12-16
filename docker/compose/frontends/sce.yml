@@ -7,7 +7,11 @@ services:
     profiles:
     - sce
     volumes:
-    - ../../../${UNISPY_CONFIG_FILE:-common/config.json}:/unispy-server/common/config.json:ro
+    - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
+    - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
+    - ../../../common/config/sce.json:/unispy-server/common/config/sce.json:ro
+    - ../../../common/config/shared.json:/unispy-server/common/config/shared.json:ro
+    - ../../../common/config/docker/sce.json:/unispy-server/common/config/defaults.json:ro
     - ${UNISPY_PROTOCOLS_SCE_TLS_DIR:-/etc/unispy/protocols/sce}:/run/unispy/sce:ro
     ports:
     - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:10071:10071
@@ -23,18 +27,6 @@ services:
     - 127.0.0.1:8171:8171
     - 127.0.0.1:18111:18111
     command: python -u -m frontends.sce.server_launcher
-    environment:
-      UNISPY_GATEWAY_RPC_TOKEN: null
-      UNISPY_GATEWAY_BIND_IP: 0.0.0.0
-      UNISPY_SCE_SERVICES: ${UNISPY_SCE_SERVICES:-MUIS,MAS,MLS,DME,SVO,DNAS}
-      UNISPY_MUIS_HTTP_BIND: 0.0.0.0:8171
-      UNISPY_SCE_DNAS_MATERIAL_FILE: null
-      UNISPY_SCE_DNAS_BIND: 0.0.0.0:18111
-      UNISPY_MEDIUS_RSA_N: ${UNISPY_MEDIUS_RSA_N:-}
-      UNISPY_MEDIUS_RSA_D: ${UNISPY_MEDIUS_RSA_D:-}
-      UNISPY_MAS_PS3_HELLO_FILE: ${UNISPY_MAS_PS3_HELLO_FILE:-}
-      UNISPY_NP_TLS_CERT: /run/unispy/sce/np.crt
-      UNISPY_NP_TLS_KEY: /run/unispy/sce/np.key
     pull_policy: never
 networks:
   default:

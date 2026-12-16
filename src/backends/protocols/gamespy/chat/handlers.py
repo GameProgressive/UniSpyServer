@@ -1,3 +1,4 @@
+from core.settings import runtime_options
 from datetime import datetime
 from typing import TYPE_CHECKING, cast
 from uuid import UUID
@@ -301,7 +302,6 @@ class GetUdpRelayHandler(HandlerBase):
     response: RelayResponse
 
     def _data_operate(self) -> None:
-        import os
         from secrets import randbelow
 
         from backends.protocols.gamespy.presence_connection_manager.tickets import store
@@ -323,7 +323,7 @@ class GetUdpRelayHandler(HandlerBase):
             raise NoSuchChannelException("Channel membership required", channel)
         result = RelayResult(channel=channel, nick=self._user.nick_name)
         self._result = result
-        if os.getenv("UNISPY_URS_API_URL"):
+        if runtime_options.get("UNISPY_URS_API_URL"):
             allocation = allocate(
                 self._request.info,
                 CreateRelay(

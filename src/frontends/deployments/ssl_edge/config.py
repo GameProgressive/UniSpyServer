@@ -1,6 +1,6 @@
 """Validated operator settings for a single SSL Edge listener."""
 
-import os
+from core.settings import runtime_options
 import re
 from collections.abc import Mapping
 from ipaddress import ip_address
@@ -84,8 +84,8 @@ class EdgeConfig(TlsConfig):
         return str(parsed), addr[1]
 
     @classmethod
-    def from_env(cls, env: Mapping[str, str] | None = None) -> Self:
-        source = os.environ if env is None else env
+    def from_config(cls, env: Mapping[str, str] | None = None) -> Self:
+        source = runtime_options if env is None else env
         settings = {}
         for field in cls.model_fields:
             if field.endswith("_identity"):

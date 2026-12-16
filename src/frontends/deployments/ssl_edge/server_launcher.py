@@ -1,6 +1,6 @@
 """Run SSL Edge alone or alongside GameSpy with the common service registry."""
 
-import os
+from core.settings import runtime_options
 import socket
 import socketserver
 from uuid import NAMESPACE_URL, uuid5
@@ -23,7 +23,7 @@ from .edge import Edge
 
 
 def enabled() -> bool:
-    value = os.getenv("UNISPY_SSL_EDGE_ENABLED")
+    value = runtime_options.get("UNISPY_SSL_EDGE_ENABLED")
     return (
         "SSLEdge" in CONFIG.servers
         if value is None
@@ -32,14 +32,14 @@ def enabled() -> bool:
 
 
 def _configuration() -> EdgeConfig:
-    values = dict(os.environ)
+    values = dict(runtime_options)
     entry = CONFIG.servers.get("SSLEdge")
     if entry:
         host = entry.listening_address
         if ":" in host:
             host = f"[{host}]"
         values.setdefault("UNISPY_SSL_EDGE_BIND_ADDR", f"{host}:{entry.listening_port}")
-    return EdgeConfig.from_env(values)
+    return EdgeConfig.from_config(values)
 
 
 class HandshakeHandler(LocalHandler):

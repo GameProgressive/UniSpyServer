@@ -1,6 +1,6 @@
 """Lobby channel directory, membership, player lists and chat."""
 
-import os
+from core.settings import runtime_options
 from struct import pack
 
 from sqlalchemy.orm import Session
@@ -15,7 +15,7 @@ from . import data as storage
 
 
 def seed(db: Session, app: int):
-    for item in os.getenv("UNISPY_MLS_CHANNELS", "Aquatos:256").split(","):
+    for item in runtime_options.get("UNISPY_MLS_CHANNELS", "Aquatos:256").split(","):
         name, sep, capacity = item.partition(":")
         if name.strip() and sep:
             size = int(capacity.strip()) if capacity.strip().isdigit() else 256

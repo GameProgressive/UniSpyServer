@@ -76,7 +76,9 @@ class PortTests(unittest.TestCase):
             }
             with (
                 patch.object(backend, "post_json", return_value=(200, reply)),
-                patch.dict("os.environ", UNISPY_NATNEG_PUBLIC_IP=host),
+                patch.dict(
+                    "core.settings.runtime_options", UNISPY_NATNEG_PUBLIC_IP=host
+                ),
             ):
                 request = (
                     bytes.fromhex("fdfc1e666ab20305") + cookie.to_bytes(4) + bytes(3)

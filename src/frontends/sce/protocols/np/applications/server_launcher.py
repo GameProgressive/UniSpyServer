@@ -1,4 +1,4 @@
-import os
+from core.settings import runtime_options
 
 from core.contracts.listeners import Endpoint
 from frontends.deployments.launcher import Service as ListenerService
@@ -18,8 +18,8 @@ class Service(ListenerService):
     def tls_for(spec: Endpoint) -> TlsAcceptor | None:
         if spec.transport != "np":
             return None
-        cert = os.getenv("UNISPY_NP_TLS_CERT")
-        key = os.getenv("UNISPY_NP_TLS_KEY")
+        cert = runtime_options.get("UNISPY_NP_TLS_CERT")
+        key = runtime_options.get("UNISPY_NP_TLS_KEY")
         if not cert or not key:
             raise ValueError("TLS certificate and key required for NP")
         return TlsAcceptor(TlsConfig.model_validate({"default_identity": (cert, key)}))

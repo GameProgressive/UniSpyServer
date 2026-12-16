@@ -1,6 +1,6 @@
 """Lobby metadata and the Medius player and clan commands."""
 
-import os
+from core.settings import runtime_options
 from struct import pack
 
 from sqlalchemy.orm import Session
@@ -81,21 +81,21 @@ def player(db: Session, channel: Channel, payload: Application) -> list[bytes]:
 
 
 def version(db: Session, channel: Channel, payload: Application) -> list[bytes]:
-    version = os.getenv(
+    version = runtime_options.get(
         "UNISPY_MLS_SERVER_VERSION", "Medius Lobby Server Version 2.10.0009"
     )
     return [pack("<H", 34561) + payload.message_id + fixed(version, 56)]
 
 
 def locations(db: Session, channel: Channel, payload: Application) -> list[bytes]:
-    location = os.getenv("UNISPY_MLS_LOCATION_NAME", "UniSpy")
+    location = runtime_options.get("UNISPY_MLS_LOCATION_NAME", "UniSpy")
     return [header(payload, 36097) + pack("<i64sii", 1, fixed(location, 64), 0, 1)]
 
 
 def policy(db: Session, channel: Channel, payload: Application) -> list[bytes]:
     if payload.size < 46:
         return []
-    path = os.getenv("UNISPY_MLS_POLICY_FILE")
+    path = runtime_options.get("UNISPY_MLS_POLICY_FILE")
     policy = b""
     if path:
         with open(path, "rb") as file:

@@ -1,6 +1,6 @@
 """Warhawk SVO header, bootstrap, login and logout tests."""
 
-import os
+from core.settings import runtime_options
 import unittest
 from unittest.mock import patch
 from xml.etree import ElementTree
@@ -25,7 +25,7 @@ class SVOTests(unittest.TestCase):
     def setUp(self):
         self.enterContext(
             patch.dict(
-                os.environ,
+                runtime_options,
                 UNISPY_SVO_DOMAIN="games.example.test",
                 UNISPY_SVO_MOTD="A & B > C",
             )
@@ -95,7 +95,8 @@ class SVOTests(unittest.TestCase):
                 self.assertEqual(out.status, 403)
 
     @unittest.skipUnless(
-        os.getenv("UNISPY_TEST_POSTGRES") == "1", "requires disposable PostgreSQL"
+        runtime_options.get("UNISPY_TEST_POSTGRES") == "1",
+        "requires disposable PostgreSQL",
     )
     def test_login_and_logout(self):
         with Session(get_engine()) as db:

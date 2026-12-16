@@ -1,6 +1,6 @@
 """Opt-in launchers built on the existing frontend registry and bounded workers."""
 
-import os
+from core.settings import runtime_options
 import socket
 import socketserver
 from contextlib import ExitStack
@@ -33,7 +33,7 @@ def selected(group: str, standalone: bool = False) -> list[str]:
     choices = {
         k.lower(): k for k, spec in ENDPOINTS.items() if spec.family in GROUPS[group]
     }
-    names = os.getenv(f"UNISPY_{group.upper()}_SERVICES")
+    names = runtime_options.get(f"UNISPY_{group.upper()}_SERVICES")
     if names is None:
         configured = [name for name in choices.values() if name in CONFIG.servers]
         if configured or not standalone:
@@ -67,10 +67,12 @@ def _bind(address: str) -> tuple[str, int]:
 def endpoints(name: str) -> list[ServerConfig]:
     spec = ENDPOINTS[name]
     key = "UNISPY_" + spec.env
-    raw = os.getenv(key, "")
+    raw = runtime_options.get(key, "")
     if spec.module in ("fesl", "theater"):
-        raw = os.getenv(key + "S") or raw
+        raw = runtime_options.get(key + "S") or raw
     entry = CONFIG.servers.get(name)
+    if name == "CNCMangler" and raw == "hostname:4321":
+        raw = socket.gethostbyname(socket.gethostname()) + ":4321"
     if raw:
         addresses = [_bind(addr) for addr in raw.split(",")]
     elif entry:
@@ -79,10 +81,12 @@ def endpoints(name: str) -> list[ServerConfig]:
         host = (
             "127.0.0.1"
             if spec.local
-            else os.getenv("UNISPY_GATEWAY_BIND_IP", "0.0.0.0")
+            else runtime_options.get("UNISPY_GATEWAY_BIND_IP", "0.0.0.0")
         )
         addresses = [(str(ip_address(host)), spec.port)]
-    if name == "NWMaster" and (extra := os.getenv("UNISPY_NWMASTER_BIND_EXTRA")):
+    if name == "NWMaster" and (
+        extra := runtime_options.get("UNISPY_NWMASTER_BIND_EXTRA")
+    ):
         addresses.extend(_bind(x) for x in extra.split(","))
     if len(set(addresses)) != len(addresses):
         raise ValueError(f"Duplicate binds for {name}")

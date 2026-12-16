@@ -1,14 +1,14 @@
 # Sony network services
 
 Apply the SCE migration once. The tables in `common/migrations/sce/network.sql` belong to the backend.
-Set the same `UNISPY_GATEWAY_RPC_TOKEN` on the private backend and frontend.
-Set `UNISPY_SCE_SERVICES=NP,SVO,DNAS` to select these listeners. The NP and SVO names include their companion sockets.
+Set the same `shared.json → options.gateway.rpc_token` on the private backend and frontend.
+Set `sce.json → options.sce.services=NP,SVO,DNAS` to select these listeners. The NP and SVO names include their companion sockets.
 
 | Service | Default ports | Frontend settings |
 | --- | --- | --- |
-| NP v15 | TLS 31313, UDP 3657 | UNISPY_NP_BIND, UNISPY_NP_UDP_BIND, UNISPY_NP_TLS_CERT, UNISPY_NP_TLS_KEY |
-| Warhawk SVO | HTTP 10058 and 10060 | UNISPY_SVO_BIND, UNISPY_SVO_BIND_EXTRA |
-| DNAS | HTTP 18111 on loopback | UNISPY_SCE_DNAS_BIND |
+| NP v15 | TLS 31313, UDP 3657 | sce.json → options.np.bind, sce.json → options.np.udp_bind, sce.json → options.np.tls_cert, sce.json → options.np.tls_key |
+| Warhawk SVO | HTTP 10058 and 10060 | sce.json → options.svo.bind, sce.json → options.svo.bind_extra |
+| DNAS | HTTP 18111 on loopback | sce.json → options.sce_dnas.bind |
 
 Use operator-controlled TLS identities. Keep the RPC service and DNAS administration on trusted networks.
 Protect logs and backups. The protocol bodies can carry passwords, cookies or private keys.
@@ -21,7 +21,7 @@ PBKDF2 password hashes, relationships, current login leases and discovery data. 
 expires after six minutes without a heartbeat. An IPv4 UDP probe updates the observed port only
 for a live TCP account at the same IP. These legacy probes lack an independent identity check.
 
-Set backend `UNISPY_NP_SEED_SERVERS=ABCD12345:2:1,ABCD12345:2:3` to supply server and world
+Set backend `sce.json → options.np.seed_servers=ABCD12345:2:1,ABCD12345:2:3` to supply server and world
 IDs per nine-byte communication ID. Discovery fills missing lists with ID 1.
 Registration closes the connection. Login opens a session for friend requests, removals,
 blocks, discovery, peer signaling and unsigned local tickets. Tickets have no identity value
@@ -29,8 +29,8 @@ outside this compatibility service. Email verification, rooms and direct message
 
 ## Warhawk SVO
 
-The backend uses `UNISPY_SVO_DOMAIN` (host only, default 127.0.0.1) for links to port 10060
-and `UNISPY_SVO_MOTD` for ticker text. Under `/WARHAWK_SVML/` it supports the redirect,
+The backend uses `sce.json → options.svo.domain` (host only, default 127.0.0.1) for links to port 10060
+and `sce.json → options.svo.motd` for ticker text. Under `/WARHAWK_SVML/` it supports the redirect,
 URI table, login page, account and SP login submissions, logout and ticker. Other entries in
 the boot table are URI metadata. Requests require a 32-byte X-SVOMac header.
 The name in the fixed body field provisions one local account per application.
@@ -61,20 +61,20 @@ absent from this directory. Unknown requests receive the error body as image/gif
 
 ### Registered titles
 
-Use only material for your own local clients. Set `UNISPY_SCE_DNAS_MATERIAL_FILE` on the SCE frontend
+Use only material for your own local clients. Set `sce.json → options.sce_dnas.material_file` on the SCE frontend
 to a protected JSON file with hexadecimal strings. Connect templates require envelope_key
 (24 bytes) and envelope_iv (8 bytes). Registered connect generation also needs session_key
 (8 bytes) and session_block (32 bytes). The extended short follow-up needs short_tail (32 bytes).
 
-On the backend, set `UNISPY_SCE_DNAS_MASTER_SEED_FILE` to a protected binary file of at least 32 random bytes.
+On the backend, set `backend.json → options.sce_dnas.master_seed_file` to a protected binary file of at least 32 random bytes.
 The server reads all bytes, including any final newline. The seed derives registered keys
 and wraps explicit keys with AES-GCM. Back up this file separately. A seed change requires
 re-enrolling clients and importing explicit keys again.
 
-Set `UNISPY_SCE_DNAS_ADMIN_TOKEN` to enable Bearer authorization. Use a trusted encrypted
+Set `sce.json → options.sce_dnas.admin_token` to enable Bearer authorization. Use a trusted encrypted
 channel to GET or POST `/dnas/titles` and DELETE `/dnas/titles/<id>`. POST accepts title_id
 (16 lowercase hexadecimal characters), name (1–128 UTF-8 bytes), optional token_prefix
-(one printable ASCII character, default `UNISPY_SCE_DNAS_SIG_TOKEN_PREFIX` or U), and
+(one printable ASCII character, default `sce.json → options.sce_dnas.sig_token_prefix` or U), and
 key_ref. The default is derived. Explicit mode requires key_ref set to explicit and
 private_pem containing an operator-owned RSA-1024 PKCS#1 or PKCS#8 key.
 Registry responses omit all key material. Updating or deleting a title invalidates its sessions.
@@ -88,6 +88,7 @@ key. The legacy ciphers and RSA size are confined to this protocol.
 Use an isolated PostgreSQL database prepared with the migrations.
 
 ```sh
-UNISPY_TEST_POSTGRES=1 PYTHONPATH=src python -m unittest \
+# backend.json → options.test.postgres = 1
+PYTHONPATH=src python -m unittest \
   tests.integration.sce.np.sce_np_tests tests.integration.sce.svo.sce_svo_tests tests.integration.sce.dnas.sce_dnas_tests
 ```

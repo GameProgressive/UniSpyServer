@@ -1,6 +1,6 @@
 """Legacy account reminder pages and the local recovery request queue."""
 
-import os
+from core.settings import runtime_options
 
 from sqlalchemy.orm import Session
 
@@ -62,7 +62,9 @@ def _page(db: Session, path: str, status: int = 200) -> Response:
 
 
 def _admit(db: Session, ip: str) -> bool:
-    rate = int(os.getenv("UNISPY_ACCOUNT_WEB_MAX_REQUESTS_PER_SEC_PER_IP", "1"))
+    rate = int(
+        runtime_options.get("UNISPY_ACCOUNT_WEB_MAX_REQUESTS_PER_SEC_PER_IP", "1")
+    )
     if rate == 0:
         return True
     storage.delete_account_web_limits(db)
@@ -76,7 +78,9 @@ def _claim(db: Session, email: str) -> int:
     user = storage.select_users(db, {"email": email})
     if user is None or is_managed(db, user):
         return 404
-    cooldown = int(os.getenv("UNISPY_ACCOUNT_WEB_REMINDER_COOLDOWN_SECS", "300"))
+    cooldown = int(
+        runtime_options.get("UNISPY_ACCOUNT_WEB_REMINDER_COOLDOWN_SECS", "300")
+    )
     if not 0 < cooldown < 2**31:
         return 503
     queued = storage.with_account_web_reminders(db, {"user": user, "seconds": cooldown})

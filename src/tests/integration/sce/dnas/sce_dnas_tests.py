@@ -1,7 +1,7 @@
 """Local DNAS title administration, catalog and challenge crypto."""
 
+from core.settings import runtime_options
 import json
-import os
 import unittest
 from hashlib import sha256
 from pathlib import Path
@@ -62,7 +62,7 @@ class DnasTransportTests(unittest.TestCase):
 
 
 @unittest.skipUnless(
-    os.getenv("UNISPY_TEST_POSTGRES") == "1", "requires disposable PostgreSQL"
+    runtime_options.get("UNISPY_TEST_POSTGRES") == "1", "requires disposable PostgreSQL"
 )
 class DnasTests(unittest.TestCase):
     def setUp(self):
@@ -84,7 +84,7 @@ class DnasTests(unittest.TestCase):
         )
         self.enterContext(
             patch.dict(
-                os.environ,
+                runtime_options,
                 UNISPY_SCE_DNAS_ADMIN_TOKEN="unit-test",
                 UNISPY_SCE_DNAS_MASTER_SEED_FILE=str(self.seed),
                 UNISPY_SCE_DNAS_MATERIAL_FILE=str(self.material),

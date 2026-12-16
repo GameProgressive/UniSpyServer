@@ -1,0 +1,10 @@
+{
+  "options": {
+    "relay": {
+      "config": "/run/relay/server.json",
+      "api_url": "http://backends:8080",
+      "nat_host": "gamespy-natneg",
+      "qr_host": "gamespy-qr"
+    }
+  }
+}

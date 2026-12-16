@@ -1,4 +1,4 @@
-import os
+from core.settings import runtime_options
 
 from pydantic import TypeAdapter
 
@@ -18,7 +18,9 @@ class Service(ListenerService):
 
     @staticmethod
     def tls_for(spec: Endpoint) -> TlsAcceptor | None:
-        if not TypeAdapter(bool).validate_python(os.getenv("UNISPY_FESL_TLS", "off")):
+        if not TypeAdapter(bool).validate_python(
+            runtime_options.get("UNISPY_FESL_TLS", "off")
+        ):
             return None
         return TlsAcceptor(TlsConfig.from_files("FESL", allow_legacy=True))
 

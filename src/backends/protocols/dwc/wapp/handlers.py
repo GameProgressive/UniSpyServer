@@ -1,8 +1,8 @@
 """Wii application assets, including EULA pages, address lists and announcements."""
 
+from core.settings import runtime_options
 import base64
 import hashlib
-import os
 import re
 from datetime import UTC, datetime
 from email.utils import format_datetime
@@ -91,7 +91,7 @@ def _matches(tags: str, etag: str) -> bool:
 
 
 def _publish(db: Session, request: Request) -> Response:
-    if not os.getenv(_TOKEN, "").strip():
+    if not runtime_options.get(_TOKEN, "").strip():
         return Response(status=404)
     if not authorized(request, _TOKEN):
         return Response(status=401)

@@ -1,4 +1,4 @@
-import os
+from core.settings import runtime_options
 import secrets
 import unittest
 from unittest.mock import patch
@@ -24,13 +24,15 @@ class FrameTests(unittest.TestCase):
         self.assertFalse(verify("x", "$fesl$pbkdf2-sha256$v1$600000$bad$bad"))
 
 
-@unittest.skipUnless(os.getenv("UNISPY_TEST_POSTGRES") == "1", "disposable PostgreSQL")
+@unittest.skipUnless(
+    runtime_options.get("UNISPY_TEST_POSTGRES") == "1", "disposable PostgreSQL"
+)
 class SessionTests(unittest.TestCase):
     def setUp(self):
         self.db = self.enterContext(Session(get_engine()))
         self.enterContext(
             patch.dict(
-                os.environ,
+                runtime_options,
                 {
                     "UNISPY_FESL_DOMAIN": "example",
                     "UNISPY_FESL_THEATER_SERVER_PORT": "18056",
@@ -41,7 +43,7 @@ class SessionTests(unittest.TestCase):
                 },
             )
         )
-        os.environ.pop("UNISPY_FESL_LOGIN_CRYPTO_PRIVATE_KEY_FILE", None)
+        runtime_options.pop("UNISPY_FESL_LOGIN_CRYPTO_PRIVATE_KEY_FILE", None)
         self.request = Request(method="TCP", path="/server", connection_id="origin")
         self.password = secrets.token_hex(16)
 

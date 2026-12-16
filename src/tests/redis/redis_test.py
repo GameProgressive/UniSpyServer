@@ -2,9 +2,9 @@
 # from frontends.gamespy.library.configs import CONFIG
 
 
-# # SESSION = redis.Redis.from_url(CONFIG.redis.url)
+# # SESSION = redis.Redis.from_url(CONFIG.backend.redis.url)
 
-# client = redis.from_url(CONFIG.redis.url)
+# client = redis.from_url(CONFIG.backend.redis.url)
 # pubsub = client.pubsub()
 # pubsub.subscribe("test")
 

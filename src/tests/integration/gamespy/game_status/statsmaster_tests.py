@@ -1,7 +1,7 @@
 """GameStats native SDK fixtures and database-backed processor lifecycle."""
 
+from core.settings import runtime_options
 import json
-import os
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -55,7 +55,7 @@ class WireTests(unittest.TestCase):
 
 
 @unittest.skipUnless(
-    os.getenv("UNISPY_TEST_POSTGRES") == "1", "disposable PostgreSQL only"
+    runtime_options.get("UNISPY_TEST_POSTGRES") == "1", "disposable PostgreSQL only"
 )
 class ProcessorTests(unittest.TestCase):
     def setUp(self):
@@ -169,7 +169,7 @@ class ProcessorTests(unittest.TestCase):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "keys.json"
             path.write_text(json.dumps({str(self.a): "pw"}))
-            with patch.dict(os.environ, UNISPY_GAMESTATS_KEYS_FILE=str(path)):
+            with patch.dict(runtime_options, UNISPY_GAMESTATS_KEYS_FILE=str(path)):
                 first = self.submit(game, [100])
                 self.assertEqual(first.game_data["stats"], "processed")
                 self.assertNotIn("auth_0", first.game_data["verified"])

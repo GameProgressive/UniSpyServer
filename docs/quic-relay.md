@@ -35,13 +35,13 @@ Other GameSpy services still require their usual endpoints. Local DNS or launche
 ## Integrated launchers
 
 Install requirements-relay.txt alongside the usual dependencies. Set
-`UNISPY_RELAY_CONFIG` **per process** to a JSON file. Use absolute paths for
+`relay.json → options.relay.config` **per process** to a JSON file. Use absolute paths for
 key and certificate files. Leaving the variable unset preserves legacy behavior.
 An unreadable or invalid file fails startup.
 
 | Mode | Relay frontend | Player |
 | --- | --- | --- |
-| direct | Leave the relay stopped. Set UNISPY_NATNEG_MODE=direct on the API to skip relay selection. | Original full frontend, no local tunnel. |
+| direct | Leave the relay stopped. Set gamespy.json → options.natneg.mode=direct on the API to skip relay selection. | Original full frontend, no local tunnel. |
 | relay | QUIC relay only | Local adapter, no peer disclosure or direct probes |
 | auto | Permit encrypted IPv4 peer paths | Local adapter, opt in to peer probes |
 
@@ -67,23 +67,26 @@ Player example (player.json):
 ```
 
 Run from the repository root with PYTHONPATH set to src. Start the API and GameSpy frontend with
-the normal UNISPY_CONFIG. The separate QUIC frontend owns player tunnels.
+common/config/backend.json. The separate QUIC frontend owns player tunnels.
 It contacts the NATNEG and QR frontends on loopback by default. Use
-UNISPY_RELAY_NAT_HOST and UNISPY_RELAY_QR_HOST for separate frontend hosts.
+relay.json → options.relay.nat_host and relay.json → options.relay.qr_host for separate frontend hosts.
 Move any previous API relay certificate paths and client allowlist to the
 relay process. Never distribute server secrets to players.
 
 ```bash
 python -m uvicorn backends.routers.home:app --port 8080
-env -u UNISPY_RELAY_CONFIG python -m frontends.app
-UNISPY_RELAY_CONFIG=server.json python -m frontends.gamespy.protocols.relay.applications.server_launcher
+# Set relay.json → options.relay.config to null
+python -m frontends.app
+# relay.json → options.relay.config = server.json
+python -m frontends.gamespy.protocols.relay.applications.server_launcher
 ```
 
 Run on each player machine with its own transport key. The adapter needs
 no PostgreSQL, Redis or GameSpy auth configuration.
 
 ```bash
-UNISPY_RELAY_CONFIG=player.json python -m frontends.app
+# relay.json → options.relay.config = player.json
+python -m frontends.app
 ```
 
 For the two-adapter loopback SDK test below, set player bind addresses to
@@ -94,10 +97,10 @@ SDK suite. For standalone adapters, pass --qr-port 27900 to enable QR checks.
 ### Automatic routing
 
 Set both player configurations and the relay to `auto`. Set
-`UNISPY_NATNEG_MODE=auto` on the API and share a random, 32+ character
-`UNISPY_GATEWAY_RPC_TOKEN` between that API and the relay listener only.
+`gamespy.json → options.natneg.mode=auto` on the API and share a random, 32+ character
+`shared.json → options.gateway.rpc_token` between that API and the relay listener only.
 Keep the token out of player configurations. The listener uses the existing
-private POST channel at `UNISPY_RELAY_API_URL` (default
+private POST channel at `relay.json → options.relay.api_url` (default
 `http://127.0.0.1:8080`, Compose `http://backends:8080`). Use HTTPS across
 untrusted networks. Missing authorization leaves gameplay on the relay.
 The default installation still starts in direct mode without local adapters.

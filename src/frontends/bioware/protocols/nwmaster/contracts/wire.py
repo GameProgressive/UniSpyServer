@@ -1,7 +1,7 @@
 """Compatibility with the original NWN account enrollment and login protocol."""
 
+from core.settings import runtime_options
 import math
-import os
 import struct
 from functools import lru_cache
 from pathlib import Path
@@ -14,7 +14,7 @@ from core.contracts.nwmaster import Command
 
 
 def _creation_key() -> RSA.RsaKey:
-    path = os.getenv("UNISPY_NWMASTER_CREATION_KEY_FILE")
+    path = runtime_options.get("UNISPY_NWMASTER_CREATION_KEY_FILE")
     if path:
         key = RSA.import_key(Path(path).read_bytes())
         if key.has_private() and key.size_in_bits() == 512 and key.e == 65537:

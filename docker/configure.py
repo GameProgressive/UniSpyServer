@@ -1,4 +1,4 @@
-"""Create private credentials once in an extracted offline deployment."""
+"""Create private credentials once for source or offline deployment."""
 
 import json
 import os
@@ -6,13 +6,15 @@ import secrets
 from pathlib import Path
 
 root = Path(__file__).resolve().parent
-config = root / "common/config.json"
+if not (root / "common").is_dir():
+    root = root.parent
+config = root / "common/config/backend.json"
 env = root / "docker/compose/.env"
 if config.exists() or env.exists():
-    raise SystemExit("Refusing to replace existing config.json or .env")
+    raise SystemExit("Refusing to replace existing backend.json or .env")
 os.umask(0o077)
-data = json.loads((root / "common/config.example.json").read_text())
-data["backend"]["token_secret_key"] = secrets.token_hex(32)
+data = json.loads((root / "common/backend.example.json").read_text())
+data["token_secret_key"] = secrets.token_hex(32)
 values = []
 for section, variable in [("postgresql", "POSTGRES"), ("redis", "REDIS")]:
     password = secrets.token_hex(24)

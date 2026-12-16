@@ -24,7 +24,8 @@ class Service(ServiceBase):
         if enabled():
             self._broker = WebSocketListener(
                 "BFMC",
-                CONFIG.backend.ws_url + "/GameSpy/PresenceConnectionManager/clans",
+                CONFIG.frontend.backend.ws_url
+                + "/GameSpy/PresenceConnectionManager/clans",
                 self._logger,
                 Client.websocket_message_callback,
             )

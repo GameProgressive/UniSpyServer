@@ -1,8 +1,8 @@
 """Authenticated administration of local DNAS titles."""
 
+from core.settings import runtime_options
 import hmac
 import json
-import os
 import re
 
 from cryptography.exceptions import UnsupportedAlgorithm
@@ -33,7 +33,7 @@ def _register(db: Session, raw: bytes) -> Response:
     title = data.get("title_id")
     name = data.get("name")
     prefix = data.get(
-        "token_prefix", os.getenv("UNISPY_SCE_DNAS_SIG_TOKEN_PREFIX", "U")
+        "token_prefix", runtime_options.get("UNISPY_SCE_DNAS_SIG_TOKEN_PREFIX", "U")
     )
     mode = data.get("key_ref", "derived")
     pem = data.get("private_pem")
@@ -71,7 +71,7 @@ def _register(db: Session, raw: bytes) -> Response:
 
 
 def handle(db: Session, request: Request) -> Response:
-    secret = os.getenv("UNISPY_SCE_DNAS_ADMIN_TOKEN", "")
+    secret = runtime_options.get("UNISPY_SCE_DNAS_ADMIN_TOKEN", "")
     provided = request.headers.get("authorization", "")
     if not secret or not hmac.compare_digest(
         provided.encode(), b"Bearer " + secret.encode()

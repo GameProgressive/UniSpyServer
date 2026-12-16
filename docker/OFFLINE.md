@@ -17,7 +17,7 @@ docker compose up -d --no-build --pull never gamespy-psp
 
 The infrastructure archive contains PostgreSQL 14 and Redis 7. The optional
 dnsmasq profile requires a separately supplied dockurr/dnsmasq image.
-Keep common/config.json and docker/compose/.env private and preserve both
+Keep common/config/ and docker/compose/.env private and preserve both
 when upgrading. Do not regenerate passwords for existing volumes.
 The default stack starts the backend and databases. The last command adds
 one GameSpy frontend. Select additional services via Compose profiles.

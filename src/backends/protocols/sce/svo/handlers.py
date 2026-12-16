@@ -1,7 +1,7 @@
 """Warhawk SVO bootstrap and local compatibility sessions."""
 
+from core.settings import runtime_options
 import hashlib
-import os
 import re
 import secrets
 from xml.sax.saxutils import escape
@@ -88,7 +88,7 @@ class SVOHandler(HandlerBase[SVORequest]):
             usedforsecurity=False,
         )
         out = Response(headers={"x-svomac": mac.hexdigest(), "content-type": XML})
-        domain = os.getenv("UNISPY_SVO_DOMAIN", "127.0.0.1")
+        domain = runtime_options.get("UNISPY_SVO_DOMAIN", "127.0.0.1")
         if not re.fullmatch("[A-Za-z0-9.-]{1,253}", domain):
             return Response(status=503)
         base = f"http://{domain}:10060{PREFIX}/"
@@ -124,7 +124,7 @@ class SVOHandler(HandlerBase[SVORequest]):
                 )
             case "GET", "/ticker/TickerStr.jsp":
                 motd = escape(
-                    os.getenv("UNISPY_SVO_MOTD", "Welcome to UniSpy"),
+                    runtime_options.get("UNISPY_SVO_MOTD", "Welcome to UniSpy"),
                     {'"': "&quot;", "'": "&apos;"},
                 )
                 out.body = (

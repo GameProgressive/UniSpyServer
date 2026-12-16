@@ -12,10 +12,10 @@ The handshake, certificate selection and record processing live in
 
 | Listener | TLS policy |
 | --- | --- |
-| FESL and FESLServer | Set `UNISPY_FESL_TLS=1` to enable TLS. |
+| FESL and FESLServer | Set `ea.json → options.fesl.tls=1` to enable TLS. |
 | BlazeRedirector | Requires TLS with the `UNISPY_BLAZE_REDIRECTOR_` prefix. |
-| NP | Requires `UNISPY_NP_TLS_CERT` and `UNISPY_NP_TLS_KEY`. NPUDP is unchanged. |
-| GameSpy WebServices | Set `UNISPY_WEBSERVICES_TLS=1` for direct HTTPS. |
+| NP | Requires `sce.json → options.np.tls_cert` and `sce.json → options.np.tls_key`. NPUDP is unchanged. |
+| GameSpy WebServices | Set `gamespy.json → options.webservices.tls=1` for direct HTTPS. |
 
 For FESL, BlazeRedirector and WebServices, append `TLS_CERT_FILE` and
 `TLS_KEY_FILE` to the service prefix, for example
@@ -31,18 +31,18 @@ SNI certificates and optional DNAS routing.
 ## Enable the listener
 
 The combined frontend leaves SSL Edge disabled unless it finds an SSLEdge
-entry in the servers configuration or UNISPY_SSL_EDGE_ENABLED is true.
+entry in the servers configuration or ssl_edge.json → options.ssl_edge.enabled is true.
 An explicit false disables it even when the entry exists. To try modern TLS
-locally, set UNISPY_CONFIG as usual and point the following variables at
+locally, point the following JSON settings at
 your certificate chain, private key and running WebServices listener.
 
 ```sh
 export PYTHONPATH="$PWD/src"
-export UNISPY_SSL_EDGE_ENABLED=1
-export UNISPY_SSL_EDGE_BIND_ADDR=127.0.0.1:8443
-export UNISPY_SSL_EDGE_UPSTREAM_ADDR=127.0.0.1:80
-export UNISPY_SSL_EDGE_MODERN_CERT_FILE=/run/certs/service-chain.pem
-export UNISPY_SSL_EDGE_MODERN_KEY_FILE=/run/certs/service-key.pem
+# ssl_edge.json → options.ssl_edge.enabled = 1
+# ssl_edge.json → options.ssl_edge.bind_addr = 127.0.0.1:8443
+# ssl_edge.json → options.ssl_edge.upstream_addr = 127.0.0.1:80
+# ssl_edge.json → options.ssl_edge.modern_cert_file = /run/certs/service-chain.pem
+# ssl_edge.json → options.ssl_edge.modern_key_file = /run/certs/service-key.pem
 python -m frontends.app
 ```
 

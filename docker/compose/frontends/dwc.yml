@@ -6,16 +6,16 @@ services:
     image: unispy-python
     restart: always
     volumes:
-    - ../../../${UNISPY_CONFIG_FILE:-common/config.json}:/unispy-server/common/config.json:ro
+    - ../../../common/config/dwc.json:/unispy-server/common/config/dwc.json:ro
+    - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
+    - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
+    - ../../../common/config/shared.json:/unispy-server/common/config/shared.json:ro
     ports:
     - 8086-8092:8086-8092
     - 8097-8098:8097-8098
     - 18087:18087
     - 12400-12401:12400-12401
     command: python -u -m frontends.dwc.server_launcher
-    environment:
-      UNISPY_DWC_RPC_TOKEN: null
-      UNISPY_DWC_SERVICES: null
     pull_policy: never
 networks:
   default:

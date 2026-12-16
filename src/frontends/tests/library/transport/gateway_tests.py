@@ -1,4 +1,4 @@
-import os
+from core.settings import runtime_options
 import socket
 import unittest
 from unittest.mock import patch
@@ -17,11 +17,11 @@ HOST = "127.0.0.1"
 
 class GatewayTests(unittest.TestCase):
     def setUp(self):
-        self.enterContext(patch.dict(os.environ, UNISPY_GATEWAY_RPC_TOKEN=TOKEN))
+        self.enterContext(patch.dict(runtime_options, UNISPY_GATEWAY_RPC_TOKEN=TOKEN))
 
     def test_selection_and_limits(self):
         with patch.dict(
-            os.environ, UNISPY_SCE_SERVICES="dme,np", UNISPY_DME_BIND="[::1]:5000"
+            runtime_options, UNISPY_SCE_SERVICES="dme,np", UNISPY_DME_BIND="[::1]:5000"
         ):
             self.assertEqual(
                 launcher.selected("sce"), ["DME", "DMEUDP", "DMENat", "NP", "NPUDP"]
@@ -31,10 +31,13 @@ class GatewayTests(unittest.TestCase):
             ("UNISPY_CNC_MANGLER_BIND", "0.0.0.0:4321"),
             ("UNISPY_CNC_MANGLER_BIND", "127.0.0.1:65535"),
         ):
-            with patch.dict(os.environ, {key: value}), self.assertRaises(ValueError):
+            with (
+                patch.dict(runtime_options, {key: value}),
+                self.assertRaises(ValueError),
+            ):
                 launcher.endpoints("CNCMangler")
         with (
-            patch.dict(os.environ, UNISPY_EA_SERVICES="DME"),
+            patch.dict(runtime_options, UNISPY_EA_SERVICES="DME"),
             self.assertRaises(ValueError),
         ):
             launcher.selected("ea")
@@ -54,7 +57,9 @@ class GatewayTests(unittest.TestCase):
 
     def test_http_boundaries(self):
         with patch.dict(
-            os.environ, UNISPY_EA_SERVICES="Crysis2", UNISPY_CRYSIS2_BIND="127.0.0.1:0"
+            runtime_options,
+            UNISPY_EA_SERVICES="Crysis2",
+            UNISPY_CRYSIS2_BIND="127.0.0.1:0",
         ):
             (service,) = launcher.services("ea")
         self.addCleanup(service.stop)
