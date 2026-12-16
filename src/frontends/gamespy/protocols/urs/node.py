@@ -14,6 +14,9 @@ from core.contracts.urs import Address, CreateRelay, address
 from core.log_manager import GLOBAL_LOGGER
 from frontends.library.abstractions.connections import ServerParams
 from frontends.library.network.endpoint import EndpointConnection
+from frontends.library.network.relay.rate_limit import Budget
+from frontends.library.network.relay.registry import Registry
+from frontends.library.network.relay.session import Session as RelaySession
 
 from .applications.participant import Client
 
@@ -25,30 +28,19 @@ def _number(name: str, default: int, maximum: int = 2**40) -> int:
     return n
 
 
-class Budget:
-    def __init__(self, per_session=False):
-        prefix = "SESSION_" if per_session else ""
-        self.packets = _number(
-            prefix + "PACKETS_PER_SEC", 10000 if per_session else 100000
-        )
-        self.size = _number(
-            prefix + "BYTES_PER_SEC", (10 if per_session else 100) * 1024**2
-        )
-        self.second = self.used = self.total = 0
-
-    def admit(self, now: float, size: int, copies: int) -> bool:
-        if int(now) != self.second:
-            self.second, self.used, self.total = int(now), 0, 0
-        self.used += copies
-        self.total += copies * size
-        return self.used <= self.packets and self.total <= self.size
+def _budget(per_session=False):
+    prefix = "SESSION_" if per_session else ""
+    return Budget(
+        _number(prefix + "PACKETS_PER_SEC", 10000 if per_session else 100000),
+        _number(prefix + "BYTES_PER_SEC", (10 if per_session else 100) * 1024**2),
+    )
 
 
 def _format(addr: Address) -> str:
     return f"{addr[0]}:{addr[1]}"
 
 
-class Session:
+class Session(RelaySession[Address, Client]):
     def __init__(
         self, request: CreateRelay, initial: set[Address], limit: int, ttl: int
     ):
@@ -57,12 +49,9 @@ class Session:
         self.label = request.label
         self.initial = initial
         self.pending = initial.copy()
-        self.clients: dict[Address, Client] = {}
+        super().__init__(limit, ttl, monotonic())
         self.confirmed: set[Address] = set()
-        self.limit = limit
-        self.ttl = ttl
-        self.expires = monotonic() + ttl
-        self.budget = Budget(True)
+        self.budget = _budget(True)
         self.cookie: bytes | None = None
         self.sock: socket.socket
         if self.kind == "natneg" and self.label and self.label.startswith("natneg:"):
@@ -115,9 +104,9 @@ class Node:
         self.limit = _number("MAX_PARTICIPANTS", 8, 64)
         self.size = _number("MAX_PACKET_SIZE", 2048, 65507)
         self.ttl = _number("SESSION_TTL_SECS", 120, 86400)
-        self.budget = Budget()
+        self.budget = _budget()
         self.lock = threading.Lock()
-        self.sessions: dict[str, Session] = {}
+        self.sessions: Registry[str, Session] = Registry()
         self.selector = DefaultSelector()
         self.stop = threading.Event()
         self.thread = threading.Thread(target=self.run, name="URS")
@@ -138,16 +127,13 @@ class Node:
     def _drop(self, session: Session):
         del self.sessions[session.id]
         self.selector.unregister(session.sock)
-        for client in session.clients.values():
-            client.on_disconnected()
-        session.clients.clear()
+        session.disconnect_all()
         session.sock.close()
 
     def _expire(self):
         now = monotonic()
-        for session in list(self.sessions.values()):
-            if session.expires <= now:
-                self._drop(session)
+        for session in self.sessions.due(now):
+            self._drop(session)
 
     def _record(self, s: Session):
         members = sorted(s.pending | s.confirmed)
@@ -205,7 +191,7 @@ class Node:
                     if old.kind == request.kind and old.label == request.label:
                         if old.kind == "natneg" and old.initial != initial:
                             raise ValueError("Conflicting NATNEG membership")
-                        old.expires = monotonic() + old.ttl
+                        old.touch(monotonic())
                         return self._record(old)
             if self.stop.is_set() or len(self.sessions) >= self.max_sessions:
                 raise OSError("URS unavailable")
@@ -233,7 +219,7 @@ class Node:
                 s.pending.discard(member)
                 s.confirmed.add(member)
                 self._participant(s, member)
-                s.expires = monotonic() + s.ttl
+                s.touch(monotonic())
             return self._record(s)
 
     def _participant(self, session: Session, source: Address) -> Client:
@@ -247,7 +233,7 @@ class Node:
             client = connection._client
             assert isinstance(client, Client)
             client.join(session, source)
-            session.clients[source] = client
+            session.attach(source, client)
         return client
 
     def run(self):
@@ -273,7 +259,7 @@ class Node:
                         now, len(packet), copies
                     ) or not self.budget.admit(now, len(packet), copies):
                         continue
-                    session.expires = now + session.ttl
+                    session.touch(now)
                     client.on_received(packet)
             if monotonic() >= cleanup:
                 with self.lock:

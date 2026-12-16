@@ -1,17 +1,14 @@
 """One UDP client per confirmed participant, scoped to its allocation."""
 
-from contextlib import suppress
-
 from frontends.library.abstractions.client import ClientBase
+from frontends.library.network.relay.routing import fanout, recipients
 from frontends.library.transport.local import LocalHandler, LocalSwitcher
 
 
 class ForwardHandler(LocalHandler):
     def execute(self, session, source, packet):
-        for address, other in session.clients.items():
-            if address != source:
-                with suppress(OSError):
-                    other.connection.send(packet)
+        targets = recipients(session.clients, source)
+        fanout(targets, lambda other: other.connection.send(packet))
 
 
 class Switcher(LocalSwitcher):
