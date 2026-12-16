@@ -8,7 +8,7 @@ from ipaddress import ip_address
 from uuid import NAMESPACE_URL, uuid5
 
 from core.configs import CONFIG, ServerConfig
-from core.contracts.listeners import ENDPOINTS, GROUPS, Endpoint, rpc_token
+from core.contracts.listeners import ENDPOINTS, GROUPS, Endpoint
 from frontends.library.abstractions.connections import ServerParams, WorkerMixin
 from frontends.library.abstractions.server_launcher import ServiceBase, ServicesFactory
 from frontends.library.network.http_handler import HttpService
@@ -226,8 +226,6 @@ def launch(cls):
 def build(chosen, group, standalone):
     if not chosen and standalone:
         raise ValueError(f"No {group} services selected")
-    if chosen:
-        rpc_token()
     routing = Peers()
     result = []
     with ExitStack() as cleanup:

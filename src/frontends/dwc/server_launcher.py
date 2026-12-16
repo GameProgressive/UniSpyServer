@@ -7,7 +7,7 @@ from ipaddress import ip_address
 from uuid import NAMESPACE_URL, uuid5
 
 from core.configs import CONFIG, ServerConfig
-from core.contracts.dwc.services import GENERATIONS, ServiceName, rpc_token
+from core.contracts.dwc.services import GENERATIONS, ServiceName
 from frontends.library.abstractions.client import ClientBase
 from frontends.library.abstractions.connections import WorkerMixin
 from frontends.library.abstractions.server_launcher import ServiceBase, ServicesFactory
@@ -131,8 +131,6 @@ def build(names, standalone):
 
     if not names and standalone:
         raise ValueError("No DWC services selected")
-    if names:
-        rpc_token()
     with ExitStack() as cleanup:
         result = []
         for name in names:

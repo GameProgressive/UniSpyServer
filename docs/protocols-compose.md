@@ -18,7 +18,7 @@ Keep the base database volume intact. The init directory has no upgrade effect o
 
 ## Start listeners
 
-Verify that `common/config/` uses container-reachable database, Redis and backend addresses. Store private credentials outside the source tree. Supply `shared.json → options.gateway.rpc_token` in shared.json. Use the same random value on the backend and all listener containers, at least 32 printable ASCII characters without spaces. Keep the backend RPC port private. Review the base files' host port mappings for PostgreSQL, Redis, GameSpy and the backend separately.
+Verify that `common/config/` uses container-reachable database, Redis and backend addresses. Store private credentials outside the source tree. Restrict backend port 8080 to trusted frontends. There is no frontend Bearer check on these REST routes. Review the base files' host port mappings for PostgreSQL, Redis, GameSpy and the backend separately.
 
 The following example starts the backend and three HTTP listeners on loopback. Specify the desired services after `up -d` to avoid starting unrelated listeners.
 
@@ -65,7 +65,7 @@ The `urs` profile needs a separate `relay.json → options.urs.api_token` of at 
 
 Set `relay.json → options.urs.api_url` on the backend to enable relay allocation. The backend requires HTTPS for a remote control API except on loopback. For an isolated Compose network with trusted containers only, explicitly set `relay.json → options.urs.allow_private_http=1` and `relay.json → options.urs.api_url=http://urs:30720`. Keep that HTTP exception disabled on other networks. Leave the URL unset to keep the normal direct path.
 
-For optional BFMC clan notifications, set `gamespy.json → options.bfmc.notifications=1` and start the `gamespy-pcm` service. Both the backend and presence service receive the shared `shared.json → options.gateway.rpc_token`.
+For optional BFMC clan notifications, set `gamespy.json → options.bfmc.notifications=1` and start the `gamespy-pcm` service. Both the backend and presence service receive the shared `bfmc.json → options.bfmc.signing_key`.
 
 ## Upgrading listener keys and stored content
 

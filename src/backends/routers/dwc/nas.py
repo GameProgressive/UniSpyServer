@@ -2,17 +2,17 @@ from fastapi import APIRouter, HTTPException
 from fastapi import Request as HTTPRequest
 
 from backends.library.abstractions.contracts import RESPONSES_DEF
-from backends.library.abstractions.rpc import protected_route
+from backends.library.abstractions.rest import limited_route
 from backends.protocols.dwc.nas.handlers import NASHandler
 from backends.protocols.dwc.nas.requests import NASRequest
 from backends.protocols.dwc.nas.responses import NASResponse
 from backends.urls import DWC_NAS
-from core.contracts.dwc.services import ServiceName, body_limit, rpc_token
+from core.contracts.dwc.services import ServiceName, body_limit
 from core.contracts.routes import NAS_ACTIONS, route_for
 
 router = APIRouter(
     tags=["DWC NAS"],
-    route_class=protected_route(rpc_token, body_limit(ServiceName.NAS, "/internal/")),
+    route_class=limited_route(body_limit(ServiceName.NAS, "/internal/")),
 )
 
 

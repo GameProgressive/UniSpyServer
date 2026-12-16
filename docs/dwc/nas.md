@@ -7,8 +7,7 @@ and connectivity probes on GET `/`. The listener limits bodies to 16 KiB.
 ## Deployment
 
 Apply [the DWC migration](../../common/migrations/dwc.sql) after the
-[partner registry](../partner-auth.md). Set the same private
-`dwc.json → options.dwc.rpc_token` on the frontend and backend. Keep the backend
+[partner registry](../partner-auth.md). Keep the backend
 listener private. On the frontend, set `dwc.json → options.dwc.services=NAS,DLS1`
 to run just those two Nintendo listeners. The default NAS port is 8090.
 Override the address and port with `dwc.json → options.nas.bind`. The frontend limits

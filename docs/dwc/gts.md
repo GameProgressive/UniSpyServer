@@ -7,8 +7,7 @@ same PostgreSQL data, so an exchange can survive a frontend restart.
 
 ## Setup
 
-Apply the DWC migration as part of the server upgrade. Configure a shared
-dwc.json → options.dwc.rpc_token for the two processes. Select PokemonGTS, GameStats2,
+Apply the DWC migration as part of the server upgrade. Select PokemonGTS, GameStats2,
 or both in dwc.json → options.dwc.services on the frontend. The dedicated listener
 defaults to port 8087 and accepts dwc.json → options.pkmn_gts.bind.
 

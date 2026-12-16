@@ -169,4 +169,5 @@ cython_debug/
 
 src/unispy
 /common/config/backend.json
+/common/config/bfmc.json
 /docker/compose/.env

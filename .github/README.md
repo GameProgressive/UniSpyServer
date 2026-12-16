@@ -1,6 +1,6 @@
 # UniSpy Server
 
-For a fresh source checkout run `python3 docker/configure.py` once from the repository root. It generates private `common/config/backend.json` and `docker/compose/.env` files. For existing volumes, migrate credentials from the previous deployment instead. The template is `common/backend.example.json`.
+For a fresh source checkout run `python3 docker/configure.py` once from the repository root. It generates private `common/config/backend.json`, `common/config/bfmc.json` and `docker/compose/.env` files. For existing volumes, migrate credentials from the previous deployment instead. The template is `common/backend.example.json`.
 
 [![license](https://img.shields.io/github/license/GameProgressive/UniSpyServer.svg)](../LICENSE)
 ![CIPass](https://github.com/GameProgressive/UniSpyServer/workflows/CI/badge.svg)\

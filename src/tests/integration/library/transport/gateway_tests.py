@@ -1,4 +1,3 @@
-from core.settings import runtime_options
 import unittest
 from unittest.mock import patch
 from uuid import uuid4
@@ -10,40 +9,27 @@ from core.contracts.gateway import Request
 from core.contracts.listeners import ENDPOINTS
 from core.contracts.routes import ROUTES
 from frontends.library.network.envelope import bind_sender
-from frontends.library.transport import gateway as rpc
-
-TOKEN = "t" * 48
+from frontends.library.transport import gateway
 
 
 class GatewayTests(unittest.TestCase):
-    def setUp(self):
-        self.enterContext(patch.dict(runtime_options, UNISPY_GATEWAY_RPC_TOKEN=TOKEN))
-
-    def test_rpc(self):
+    def test_rest_without_token(self):
         client = TestClient(app)
         self.addCleanup(client.close)
         prefix = "/internal/protocols/"
-        auth = {"Authorization": "Bearer " + TOKEN}
         path = ROUTES["PublicAPI"]
-        self.assertEqual(client.post(prefix + "Unknown", headers=auth).status_code, 404)
-        self.assertEqual(client.post(path, content=b"garbage").status_code, 403)
-        self.assertEqual(
-            client.post(path, headers=auth, content=b"garbage").status_code, 400
-        )
+        self.assertEqual(client.post(prefix + "Unknown").status_code, 404)
+        self.assertEqual(client.post(path, content=b"garbage").status_code, 400)
         msg = Request(method="GET", path="/healthz").model_dump_json()
         self.assertEqual(
-            client.post(
-                "/SCE/NP/ConnectHandler", headers=auth, content=msg
-            ).status_code,
+            client.post("/SCE/NP/ConnectHandler", content=msg).status_code,
             400,
         )
         self.assertEqual(
-            client.post(
-                ROUTES["DNAS"], headers=auth, content=bytes(400000)
-            ).status_code,
+            client.post(ROUTES["DNAS"], content=bytes(400000)).status_code,
             413,
         )
-        self.assertEqual(client.post(path, headers=auth, content=msg).status_code, 400)
+        self.assertEqual(client.post(path, content=msg).status_code, 400)
 
         def post(route, envelope):
             self.assertEqual(route, path)
@@ -52,7 +38,7 @@ class GatewayTests(unittest.TestCase):
             self.assertEqual(
                 envelope["data"]["command"]["pairs"], [["key", "one"], ["key", "two"]]
             )
-            response = client.post(route, headers=auth, json=envelope)
+            response = client.post(route, json=envelope)
             self.assertEqual(response.status_code, 200)
             return response.json()["result"]
 
@@ -68,24 +54,20 @@ class GatewayTests(unittest.TestCase):
         )
         self.assertEqual(duplicate.status, 400)
         with patch.object(
-            rpc,
+            gateway,
             "send",
             side_effect=lambda route, envelope: client.post(
-                route, headers=auth, json=envelope
+                route, json=envelope
             ).json()["result"],
         ):
             request = Request(method="GET", path="/healthz", client_port=1024)
             peer = client_for(
                 service_type("PublicAPI").protocol_client, "PublicAPI", request
             )
-            assert isinstance(peer, rpc.GatewayClient)
+            assert isinstance(peer, gateway.GatewayClient)
             self.assertEqual(
                 peer.exchange(request).body,
                 b'{"status":"ok"}',
-            )
-        with patch.dict(runtime_options, UNISPY_GATEWAY_RPC_TOKEN=""):
-            self.assertEqual(
-                client.post(path, headers=auth, content=msg).status_code, 404
             )
         for name in ENDPOINTS:
             from frontends.tests.support.command_contracts import SERVICES
@@ -145,16 +127,14 @@ class OperationRoutes(unittest.TestCase):
         from core.contracts.ea.frames import encode
 
         packet = Request(method="TCP", body=encode("acct", 1, {"TXN": "Login"}))
-        with patch.dict(runtime_options, UNISPY_GATEWAY_RPC_TOKEN=TOKEN):
-            client = TestClient(app)
-            self.addCleanup(client.close)
-            for path in ["/EA/FESL/HelloHandler", "/EA/FESL/DisconnectHandler"]:
-                reply = client.post(
-                    path,
-                    json=packet.model_dump(mode="json"),
-                    headers={"Authorization": "Bearer " + TOKEN},
-                )
-                self.assertEqual(reply.status_code, 400)
+        client = TestClient(app)
+        self.addCleanup(client.close)
+        for path in ["/EA/FESL/HelloHandler", "/EA/FESL/DisconnectHandler"]:
+            reply = client.post(
+                path,
+                json=packet.model_dump(mode="json"),
+            )
+            self.assertEqual(reply.status_code, 400)
 
 
 class BoundaryTests(unittest.TestCase):

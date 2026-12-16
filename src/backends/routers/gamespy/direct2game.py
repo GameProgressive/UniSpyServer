@@ -1,18 +1,16 @@
 from fastapi import APIRouter
 
 from backends.library.abstractions.contracts import RESPONSES_DEF
-from backends.library.abstractions.rpc import protected_route
+from backends.library.abstractions.rest import limited_route
 from backends.protocols.gamespy.direct2game.handlers import Direct2GameHandler
 from backends.protocols.gamespy.direct2game.requests import Direct2GameRequest
 from backends.protocols.gamespy.direct2game.responses import Direct2GameResponse
 from backends.urls import GAMESPY_DIRECT2GAME
-from core.contracts.listeners import ENDPOINTS, rpc_token
+from core.contracts.listeners import ENDPOINTS
 
 router = APIRouter(
     tags=["GameSpy Direct2Game"],
-    route_class=protected_route(
-        rpc_token, max(ENDPOINTS[n].limit for n in ["Direct2Game"])
-    ),
+    route_class=limited_route(max(ENDPOINTS[n].limit for n in ["Direct2Game"])),
 )
 
 

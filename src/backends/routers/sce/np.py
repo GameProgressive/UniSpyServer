@@ -1,15 +1,13 @@
 from fastapi import APIRouter
 
-from backends.library.abstractions.rpc import protected_route, register_commands
+from backends.library.abstractions.rest import limited_route, register_commands
 from backends.protocols.sce.np import handlers
 from backends.urls import SCE_NP
-from core.contracts.listeners import ENDPOINTS, rpc_token
+from core.contracts.listeners import ENDPOINTS
 
 router = APIRouter(
     tags=["SCE NP"],
-    route_class=protected_route(
-        rpc_token, max(ENDPOINTS[n].limit for n in ["NP", "NPUDP"])
-    ),
+    route_class=limited_route(max(ENDPOINTS[n].limit for n in ["NP", "NPUDP"])),
 )
 
 

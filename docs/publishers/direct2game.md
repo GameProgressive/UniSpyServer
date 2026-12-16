@@ -2,8 +2,7 @@
 
 The Python listener accepts SOAP 1.1 requests on HTTP port 8083. Use
 `frontend.json → options.publishers.services=Direct2Game` to select it and
-`gamespy.json → options.direct2game.bind` to change its address. Configure a shared
-`shared.json → options.gateway.rpc_token` for the frontend and backend. Apply the publisher
+`gamespy.json → options.direct2game.bind` to change its address. Apply the publisher
 migration once before serving requests. Keep the backend private. Use TLS
 for traffic carrying certificate proofs, activation data or download headers.
 

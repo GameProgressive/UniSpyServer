@@ -1,13 +1,16 @@
 # UniSpy configuration
 
-For a fresh source checkout run `python3 docker/configure.py` once from the repository root. It generates private `common/config/backend.json` and `docker/compose/.env` files. For existing volumes, migrate credentials from the previous deployment instead. The template is `common/backend.example.json`.
+For a fresh source checkout run `python3 docker/configure.py` once from the repository root. It generates private `common/config/backend.json`, `common/config/bfmc.json` and `docker/compose/.env` files. For existing volumes, migrate credentials from the previous deployment instead. The template is `common/backend.example.json`.
 
 
 Edit the JSON files in `common/config/` before starting UniSpy. Restart affected processes after changes. Application settings have no environment overrides. The Python loader validates JSON using Pydantic and rejects duplicate keys and settings. Keep private copies outside version control.
 
 * `backend.json` holds PostgreSQL, Redis, signing settings and backend-only options. Migrate the old backend fields except URL to the top level of this file.
 * `frontend.json` holds `backend.url` as host:port plus frontend defaults.
-* `shared.json` holds the gateway RPC credential. Set the same random value on participating services. Never distribute it to relay players.
+* `backend.json → options.relay.signing_key` signs automatic peer grants on the backend only. Without a key the backend issues no grant.
+* `bfmc.json → options.bfmc.signing_key` signs clan events and authenticates the notification WebSocket. Only the backend and GameSpy PCM need this file.
+
+For existing installations run `python3 docker/configure.py --upgrade` (offline package: `python3 configure.py --upgrade`) before recreating containers. This adds missing keys and preserves database passwords, login keys and existing signing keys. Retire the old shared configuration after all instances are upgraded. Keep port 8080 restricted to trusted listeners. The REST endpoints do not verify a frontend token. ClientInfo carries connection metadata only.
 * `logging.json` holds logging and test behavior.
 * Each service file contains listener definitions under `servers` and protocol settings under `options`. Use JSON booleans, integers or strings. A null value leaves the protocol default in effect.
 * Docker mounts a service-specific JSON file from `common/config/docker/` as `defaults.json` when container defaults are needed. Explicit module values take precedence. Compose variables cover host bindings, volume paths, networking and database initialization. Keep database credentials in sync with backend.json.
@@ -83,7 +86,6 @@ The identifiers below are retained internally for protocol parsers. Set their JS
 | `UNISPY_DWC_GAMESTATS2_ENVIRONMENT` | `dwc.json → options.dwc_gamestats2.environment` |
 | `UNISPY_DWC_GAMESTATS2_MAX_REQUESTS_PER_SEC_PER_IP` | `dwc.json → options.dwc_gamestats2.max_requests_per_sec_per_ip` |
 | `UNISPY_DWC_GAMESTATS2_TITLES` | `dwc.json → options.dwc_gamestats2.titles` |
-| `UNISPY_DWC_RPC_TOKEN` | `dwc.json → options.dwc.rpc_token` |
 | `UNISPY_DWC_SERVICES` | `dwc.json → options.dwc.services` |
 | `UNISPY_EA_SERVICES` | `ea.json → options.ea.services` |
 | `UNISPY_FESL_ACTIVITY_TIMEOUT_SECS` | `ea.json → options.fesl.activity_timeout_secs` |
@@ -110,7 +112,6 @@ The identifiers below are retained internally for protocol parsers. Set their JS
 | `UNISPY_FESL_TLS_KEY_FILE` | `ea.json → options.fesl.tls_key_file` |
 | `UNISPY_GAMESTATS_KEYS_FILE` | `backend.json → options.gamestats.keys_file` |
 | `UNISPY_GATEWAY_BIND_IP` | `frontend.json → options.gateway.bind_ip` |
-| `UNISPY_GATEWAY_RPC_TOKEN` | `shared.json → options.gateway.rpc_token` |
 | `UNISPY_MAS_AUTO_CREATE_ACCOUNTS` | `sce.json → options.mas.auto_create_accounts` |
 | `UNISPY_MAS_BIND` | `sce.json → options.mas.bind` |
 | `UNISPY_MAS_MLS_ADDRESS` | `sce.json → options.mas.mls_address` |

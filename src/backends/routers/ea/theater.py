@@ -1,14 +1,13 @@
 from fastapi import APIRouter
 
-from backends.library.abstractions.rpc import protected_route, register_commands
+from backends.library.abstractions.rest import limited_route, register_commands
 from backends.protocols.ea.theater import handlers
 from backends.urls import EA_THEATER
-from core.contracts.listeners import ENDPOINTS, rpc_token
+from core.contracts.listeners import ENDPOINTS
 
 router = APIRouter(
     tags=["EA Theater"],
-    route_class=protected_route(
-        rpc_token,
+    route_class=limited_route(
         max(
             ENDPOINTS[n].limit
             for n in ["Theater", "TheaterServer", "TheaterUDP", "TheaterServerUDP"]

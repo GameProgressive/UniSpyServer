@@ -1,4 +1,4 @@
-"""Binary-safe RPC between public listeners and trusted protocol handlers."""
+"""Binary-safe REST between public listeners and trusted protocol handlers."""
 
 import re
 from ipaddress import ip_address

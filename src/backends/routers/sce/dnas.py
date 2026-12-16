@@ -1,16 +1,16 @@
 from fastapi import APIRouter
 
 from backends.library.abstractions.contracts import RESPONSES_DEF
-from backends.library.abstractions.rpc import protected_route
+from backends.library.abstractions.rest import limited_route
 from backends.protocols.sce.dnas.handlers import DNASHandler
 from backends.protocols.sce.dnas.requests import DNASRequest
 from backends.protocols.sce.dnas.responses import DNASResponse
 from backends.urls import SCE_DNAS
-from core.contracts.listeners import ENDPOINTS, rpc_token
+from core.contracts.listeners import ENDPOINTS
 
 router = APIRouter(
     tags=["SCE DNAS"],
-    route_class=protected_route(rpc_token, max(ENDPOINTS[n].limit for n in ["DNAS"])),
+    route_class=limited_route(max(ENDPOINTS[n].limit for n in ["DNAS"])),
 )
 
 

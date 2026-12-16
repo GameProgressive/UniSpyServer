@@ -1,6 +1,6 @@
 # UniSpy containers
 
-For a fresh source checkout run `python3 docker/configure.py` once from the repository root. It generates private `common/config/backend.json` and `docker/compose/.env` files. For existing volumes, migrate credentials from the previous deployment instead. The template is `common/backend.example.json`.
+For a fresh source checkout run `python3 docker/configure.py` once from the repository root. It generates private `common/config/backend.json`, `common/config/bfmc.json` and `docker/compose/.env` files. For existing volumes, migrate credentials from the previous deployment instead. The template is `common/backend.example.json`.
 
 
 Run these commands from `docker/compose` with Docker Compose v2. Add optional overrides from `../.env.example` to the generated `.env` without replacing the credentials. The default stack includes

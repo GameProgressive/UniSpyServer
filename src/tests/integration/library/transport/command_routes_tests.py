@@ -1,8 +1,6 @@
 """Verification of the public-listener to private-command boundary."""
 
-from core.settings import runtime_options
 from unittest import TestCase
-from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
@@ -16,13 +14,9 @@ from frontends.sce.library.medius.wire import frame
 from frontends.tests.support.command_contracts import SERVICES
 from frontends.tests.support.replay import dispatch
 
-TOKEN = "command-route-test-" * 3
-AUTH = {"Authorization": "Bearer " + TOKEN}
-
 
 class CommandRoutes(TestCase):
     def setUp(self):
-        self.enterContext(patch.dict(runtime_options, UNISPY_GATEWAY_RPC_TOKEN=TOKEN))
         self.client = TestClient(app)
         self.addCleanup(self.client.close)
 
@@ -37,7 +31,7 @@ class CommandRoutes(TestCase):
             self.assertEqual(actual, expected)
             self.assertEqual(len(module.COMMANDS), len(expected))
             self.assertEqual(
-                self.client.post(prefix + "/FrameHandler", headers=AUTH).status_code,
+                self.client.post(prefix + "/FrameHandler").status_code,
                 404,
             )
             seen = set()
@@ -88,12 +82,9 @@ class CommandRoutes(TestCase):
             data=envelope,
         )
         path = "/EA/FESL/LoginHandler"
-        self.assertEqual(self.client.post(path, json=envelope).status_code, 403)
-        self.assertEqual(
-            self.client.post(path, json=envelope, headers=AUTH).status_code, 400
-        )
+        self.assertEqual(self.client.post(path, json=envelope).status_code, 400)
 
-    def test_frontend_decodes_before_rpc(self):
+    def test_frontend_decodes_before_rest(self):
         calls = []
 
         def send(path, data):
@@ -108,7 +99,7 @@ class CommandRoutes(TestCase):
         self.assertNotIn("body", data)
         self.assertEqual(data["data"]["frame"]["fields"], {"TXN": "Login"})
 
-    def test_dme_validates_entire_batch_before_rpc(self):
+    def test_dme_validates_entire_batch_before_rest(self):
         calls = []
 
         def send(path, data):

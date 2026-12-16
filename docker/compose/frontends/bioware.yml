@@ -11,7 +11,6 @@ services:
     - ../../../common/config/bioware.json:/unispy-server/common/config/bioware.json:ro
     - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
     - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
-    - ../../../common/config/shared.json:/unispy-server/common/config/shared.json:ro
     - ../../../common/config/docker/bioware.json:/unispy-server/common/config/defaults.json:ro
     - ${UNISPY_PROTOCOLS_PUBLISHERS_DIR:-/etc/unispy/protocols/publishers}:/run/unispy/publishers:ro
     ports:

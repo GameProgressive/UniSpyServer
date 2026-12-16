@@ -1,12 +1,11 @@
 from fastapi import APIRouter
 
-from backends.library.abstractions.rpc import protected_route
+from backends.library.abstractions.rest import limited_route
 from backends.protocols.gamespy.relay.handlers import AuthorizeHandler
 from backends.protocols.gamespy.relay.requests import AuthorizeRequest
 from backends.protocols.gamespy.relay.responses import AuthorizeResponse
-from core.contracts.listeners import rpc_token
 
-router = APIRouter(tags=["Relay"], route_class=protected_route(rpc_token, 4096))
+router = APIRouter(tags=["Relay"], route_class=limited_route(4096))
 
 
 @router.post("/GameSpy/Relay/AuthorizePath")

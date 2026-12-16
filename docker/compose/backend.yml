@@ -4,6 +4,7 @@ services:
     image: unispy-python
     restart: always
     volumes:
+    - ../../common/config/bfmc.json:/unispy-server/common/config/bfmc.json:ro
     - ../../common/config/activision.json:/unispy-server/common/config/activision.json:ro
     - ../../common/config/backend.json:/unispy-server/common/config/backend.json:ro
     - ../../common/config/bioware.json:/unispy-server/common/config/bioware.json:ro
@@ -14,7 +15,6 @@ services:
     - ../../common/config/public_api.json:/unispy-server/common/config/public_api.json:ro
     - ../../common/config/relay.json:/unispy-server/common/config/relay.json:ro
     - ../../common/config/sce.json:/unispy-server/common/config/sce.json:ro
-    - ../../common/config/shared.json:/unispy-server/common/config/shared.json:ro
     - ../../common/config/ssl_edge.json:/unispy-server/common/config/ssl_edge.json:ro
     - ../../common/config/team17.json:/unispy-server/common/config/team17.json:ro
     - ${UNISPY_PROTOCOLS_BACKEND_DIR:-/etc/unispy/protocols/backend}:/run/unispy/backend:ro

@@ -23,7 +23,7 @@ class PolicyTests(TestCase):
         req = fnt.PathRequest(session=17, peers=(a, b), certificate_hash="a" * 64)
         with patch.dict(
             runtime_options,
-            UNISPY_GATEWAY_RPC_TOKEN="k" * 32,
+            UNISPY_RELAY_SIGNING_KEY="k" * 32,
             UNISPY_NATNEG_MODE="auto",
         ):
             grant = authorize(req)
@@ -45,5 +45,10 @@ class PolicyTests(TestCase):
                         )
                     )
                 )
+            runtime_options["UNISPY_BFMC_SIGNING_KEY"] = "b" * 32
+            self.assertEqual(authorize(req), grant)
+            runtime_options.pop("UNISPY_RELAY_SIGNING_KEY")
+            self.assertFalse(authorize(req))
+            runtime_options["UNISPY_RELAY_SIGNING_KEY"] = "k" * 32
             runtime_options["UNISPY_NATNEG_MODE"] = "relay"
             self.assertFalse(authorize(req))

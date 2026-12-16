@@ -20,6 +20,9 @@
     "ssl_host": ""
   },
   "options": {
+    "relay": {
+      "signing_key": null
+    },
     "arcade": {
       "room_key": null
     },

@@ -1,4 +1,4 @@
-"""Decoded SCE-RT commands. Transport keys never cross the RPC boundary."""
+"""Decoded SCE-RT commands. Transport keys never cross the REST boundary."""
 
 from pydantic import Field
 

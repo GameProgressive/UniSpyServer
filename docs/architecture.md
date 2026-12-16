@@ -106,7 +106,7 @@ Redis restart. An explicit shutdown revokes only the owning instance.
 
 Use POST /services with optional protocol, name, server_id and online filters.
 POST /services/common/SSLEdge with data.online=true returns active SSL Edge instances.
-Keep discovery and backend RPC on a trusted network. The unused public
+Keep discovery and backend REST on a trusted network. The unused public
 /token placeholder has been removed. Per-protocol provider identities use
 [signed partner authentication](partner-auth.md). See [SSL Edge](ssl-edge.md)
 for certificate selection and deployment.
@@ -117,7 +117,7 @@ The [DWC launcher](dwc/README.md) uses the common service lifecycle and
 the dwc protocol identifier. The frontend owns HTTP framing, socket peer
 identity, request size limits and one-frame Global Terminal TCP connections.
 Shared Pydantic models preserve binary requests and responses across the
-authenticated internal RPC. The backend dispatches to DWC handlers, each
+private REST API. The backend dispatches to DWC handlers, each
 with a single SQLAlchemy transaction. GameStats2 routes Pokémon requests
 locally. NAS issues scoped grants through the partner authentication service.
 
@@ -133,7 +133,7 @@ and relay processes remain separate from game protocols.
 The [listener runtime](protocols.md) accepts only the named listeners in
 `core.contracts.listeners`. Socket framing, TLS, peer addresses and bounded
 reads live in the frontend. The frontend assigns opaque connection IDs and
-sends a binary-safe shared model to an authenticated internal endpoint.
+sends a binary-safe shared model to a private REST endpoint.
 The backend handles each business command in a database transaction.
 It returns a typed response with optional deliveries. TCP destinations
 must be live handles in the same frontend group. UDP replies use sockets

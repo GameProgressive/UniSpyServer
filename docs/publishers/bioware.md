@@ -1,6 +1,6 @@
 # Neverwinter Nights master server
 
-NWMaster supports the BioWare UDP protocol used by Neverwinter Nights 1 and 2. Apply the publisher schema migration once. The shared gateway routes `NWMaster` to the Python backend and PostgreSQL schema `bioware`. Both processes need the same private `shared.json → options.gateway.rpc_token`.
+NWMaster supports the BioWare UDP protocol used by Neverwinter Nights 1 and 2. Apply the publisher schema migration once. The shared gateway routes `NWMaster` to the Python backend and PostgreSQL schema `bioware`. Restrict the backend to trusted frontends.
 
 ## Listener
 

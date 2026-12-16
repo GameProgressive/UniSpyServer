@@ -1,15 +1,13 @@
 from fastapi import APIRouter
 
-from backends.library.abstractions.rpc import protected_route, register_commands
+from backends.library.abstractions.rest import limited_route, register_commands
 from backends.protocols.sce.muis import handlers
 from backends.urls import SCE_MUIS
-from core.contracts.listeners import ENDPOINTS, rpc_token
+from core.contracts.listeners import ENDPOINTS
 
 router = APIRouter(
     tags=["SCE MUIS"],
-    route_class=protected_route(
-        rpc_token, max(ENDPOINTS[n].limit for n in ["MUIS", "MUISApi"])
-    ),
+    route_class=limited_route(max(ENDPOINTS[n].limit for n in ["MUIS", "MUISApi"])),
 )
 
 

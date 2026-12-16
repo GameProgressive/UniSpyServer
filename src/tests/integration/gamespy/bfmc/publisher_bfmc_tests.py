@@ -162,7 +162,7 @@ class BFMC(unittest.TestCase):
         env = patch.dict(
             runtime_options,
             UNISPY_BFMC_NOTIFICATIONS="1",
-            UNISPY_GATEWAY_RPC_TOKEN=uuid4().hex,
+            UNISPY_BFMC_SIGNING_KEY=uuid4().hex,
         )
         env.start()
         self.addCleanup(env.stop)

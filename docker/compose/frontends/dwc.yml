@@ -9,7 +9,6 @@ services:
     - ../../../common/config/dwc.json:/unispy-server/common/config/dwc.json:ro
     - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
     - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
-    - ../../../common/config/shared.json:/unispy-server/common/config/shared.json:ro
     ports:
     - 8086-8092:8086-8092
     - 8097-8098:8097-8098

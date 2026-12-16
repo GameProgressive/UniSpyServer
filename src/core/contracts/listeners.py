@@ -1,6 +1,5 @@
 """Allowlisted gateways. Only the frontend opens the public addresses."""
 
-from core.settings import runtime_options
 from typing import Literal, NamedTuple
 
 MiB = 1024**2
@@ -76,17 +75,3 @@ GROUPS = {
     "sce": ("sce",),
     "publishers": ("gamespy", "bioware", "activision", "team17", "public_api"),
 }
-
-
-def rpc_token() -> str:
-    token = runtime_options.get("UNISPY_GATEWAY_RPC_TOKEN", "")
-    if (
-        len(token) < 32
-        or not token.isascii()
-        or not token.isprintable()
-        or " " in token
-    ):
-        raise ValueError(
-            "Set UNISPY_GATEWAY_RPC_TOKEN to a shared service credential (32+ characters)"
-        )
-    return token

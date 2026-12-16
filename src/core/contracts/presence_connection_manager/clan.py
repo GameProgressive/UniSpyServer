@@ -1,12 +1,11 @@
 """Optional BFMC clan notifications sent to authenticated GP sessions."""
 
-from core.settings import runtime_options
 import hmac
 import time
 
 from pydantic import BaseModel, Field, PositiveInt, field_validator
 
-from core.contracts.listeners import rpc_token
+from core.settings import runtime_options, signing_key
 
 
 def enabled() -> bool:
@@ -18,9 +17,9 @@ def enabled() -> bool:
 
 
 def authorization() -> str:
-    # Derive a credential with no authority to call general gateway methods.
+    # Use separate HMAC contexts for listener access and event integrity.
     return (
-        "Bearer " + hmac.digest(rpc_token().encode(), b"bfmc-listener", "sha256").hex()
+        "Bearer " + hmac.digest(signing_key("BFMC"), b"bfmc-listener", "sha256").hex()
     )
 
 
@@ -41,7 +40,7 @@ class ClanNotice(BaseModel):
     def signed(self) -> str:
         data = self.model_dump_json()
         digest = hmac.digest(
-            rpc_token().encode(), b"bfmc-event:" + data.encode(), "sha256"
+            signing_key("BFMC"), b"bfmc-event:" + data.encode(), "sha256"
         )
         return digest.hex() + "." + data
 
@@ -49,7 +48,7 @@ class ClanNotice(BaseModel):
     def verified(cls, envelope: str) -> "ClanNotice":
         signature, _, data = envelope.partition(".")
         digest = hmac.digest(
-            rpc_token().encode(), b"bfmc-event:" + data.encode(), "sha256"
+            signing_key("BFMC"), b"bfmc-event:" + data.encode(), "sha256"
         )
         if not hmac.compare_digest(signature.encode(), digest.hex().encode()):
             raise ValueError("Untrusted clan message")

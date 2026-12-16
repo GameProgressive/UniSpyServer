@@ -1,6 +1,6 @@
 import backends.library.abstractions.contracts as lib
 import core.contracts.gamespy.arcade_requests as fnt
-from backends.library.abstractions.rpc import validate_packet
+from backends.library.abstractions.rest import validate_packet
 
 
 class RequestBase(lib.RequestBase):

@@ -4,7 +4,7 @@ from core.settings import runtime_options
 import hmac
 
 import core.contracts.gamespy.relay.requests as fnt
-from core.contracts.listeners import rpc_token
+from core.settings import signing_key
 
 
 def authorize(request: fnt.PathRequest) -> str:
@@ -27,4 +27,8 @@ def authorize(request: fnt.PathRequest) -> str:
         ):
             return ""
     material = b"unispy-peer/1\0" + request.model_dump_json().encode()
-    return hmac.digest(rpc_token().encode(), material, "sha256").hex()
+    try:
+        key = signing_key("RELAY")
+    except ValueError:
+        return ""
+    return hmac.digest(key, material, "sha256").hex()

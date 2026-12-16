@@ -9,16 +9,12 @@ from core.contracts.gateway import Delivery, Response
 from core.contracts.listeners import ENDPOINTS
 from frontends.deployments import launcher
 from frontends.library.network.stream import Channel, Peers, packet_size
-from frontends.library.transport import gateway as rpc
+from frontends.library.transport import gateway
 
-TOKEN = "t" * 48
 HOST = "127.0.0.1"
 
 
 class GatewayTests(unittest.TestCase):
-    def setUp(self):
-        self.enterContext(patch.dict(runtime_options, UNISPY_GATEWAY_RPC_TOKEN=TOKEN))
-
     def test_selection_and_limits(self):
         with patch.dict(
             runtime_options, UNISPY_SCE_SERVICES="dme,np", UNISPY_DME_BIND="[::1]:5000"
@@ -78,7 +74,7 @@ class GatewayTests(unittest.TestCase):
                     return stream.read()
 
         with patch.object(
-            rpc.GatewayClient,
+            gateway.GatewayClient,
             "exchange",
             autospec=True,
             return_value=Response(body=b"OK", cookies=["one=1", "two=2"]),

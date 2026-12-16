@@ -10,7 +10,7 @@ from core.configs import ServerConfig
 from core.contracts.ea.frames import encode
 from frontends.ea.protocols.fesl.applications.client import Client
 from frontends.ea.protocols.fesl.applications.server_launcher import Service
-from frontends.library.transport import gateway as rpc
+from frontends.library.transport import gateway
 from frontends.library.transport.peers import Peers
 
 
@@ -34,7 +34,7 @@ class BindingTests(TestCase):
             return {"operation": body["data"]["command"]["operation"]}
 
         frame = encode("fsys", 3, {"TXN": "Hello"})
-        with patch.object(rpc, "send", side_effect=send):
+        with patch.object(gateway, "send", side_effect=send):
             service.start()
             try:
                 for _ in range(2):
@@ -82,7 +82,7 @@ class BindingTests(TestCase):
             calls.append(action)
             return {"operation": action}
 
-        with patch.object(rpc, "send", side_effect=send):
+        with patch.object(gateway, "send", side_effect=send):
             service.start()
             try:
                 with socket.create_connection(

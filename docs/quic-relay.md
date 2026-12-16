@@ -97,9 +97,7 @@ SDK suite. For standalone adapters, pass --qr-port 27900 to enable QR checks.
 ### Automatic routing
 
 Set both player configurations and the relay to `auto`. Set
-`gamespy.json → options.natneg.mode=auto` on the API and share a random, 32+ character
-`shared.json → options.gateway.rpc_token` between that API and the relay listener only.
-Keep the token out of player configurations. The listener uses the existing
+`gamespy.json → options.natneg.mode=auto` on the API. Only the backend holds `backend.json → options.relay.signing_key`. Restrict access to the API to trusted frontends. The listener uses the existing
 private POST channel at `relay.json → options.relay.api_url` (default
 `http://127.0.0.1:8080`, Compose `http://backends:8080`). Use HTTPS across
 untrusted networks. Missing authorization leaves gameplay on the relay.
@@ -108,7 +106,7 @@ The default installation still starts in direct mode without local adapters.
 After NATNEG completes, the relay sends both verified IPv4 observations,
 connection generations, consent, hashed player identities and the accepting
 adapter's certificate digest to `/GameSpy/Relay/AuthorizePath`. The API trusts
-the authenticated listener to verify endpoint ownership. Both players must
+the private relay listener to verify endpoint ownership. Both players must
 opt in. Enabling auto discloses their observed addresses to each other.
 The relay distributes grants over the authenticated player tunnels.
 

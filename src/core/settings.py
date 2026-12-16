@@ -85,3 +85,18 @@ def load_directory(directory: Path):
 
 
 documents, listeners, runtime_options = load_directory(CONFIG_DIR)
+
+
+def signing_key(service: str) -> bytes:
+    """Keep event signatures independent of relay path grants."""
+    value = runtime_options.get(f"UNISPY_{service}_SIGNING_KEY", "")
+    if (
+        len(value) < 32
+        or not value.isascii()
+        or not value.isprintable()
+        or " " in value
+    ):
+        raise ValueError(
+            f"Configure {service} signing_key with at least 32 printable non-space ASCII characters"
+        )
+    return value.encode("ascii")

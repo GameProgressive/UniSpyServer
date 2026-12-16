@@ -1,18 +1,16 @@
 from fastapi import APIRouter
 
 from backends.library.abstractions.contracts import RESPONSES_DEF
-from backends.library.abstractions.rpc import protected_route
+from backends.library.abstractions.rest import limited_route
 from backends.protocols.sce.svo.handlers import SVOHandler
 from backends.protocols.sce.svo.requests import SVORequest
 from backends.protocols.sce.svo.responses import SVOResponse
 from backends.urls import SCE_SVO
-from core.contracts.listeners import ENDPOINTS, rpc_token
+from core.contracts.listeners import ENDPOINTS
 
 router = APIRouter(
     tags=["SCE SVO"],
-    route_class=protected_route(
-        rpc_token, max(ENDPOINTS[n].limit for n in ["SVO", "SVOExtra"])
-    ),
+    route_class=limited_route(max(ENDPOINTS[n].limit for n in ["SVO", "SVOExtra"])),
 )
 
 

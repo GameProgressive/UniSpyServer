@@ -20,6 +20,8 @@ for name, service in services.items():
             assert source.is_file() and source.is_relative_to(pathlib.Path("../../common/config").resolve()), name
             if name != "backends":
                 assert source.name != "backend.json", name
+            if source.name == "bfmc.json":
+                assert name in ("backends", "gamespy-pcm"), name
     if name not in ("postgresql", "redis"):
         assert not any(k.startswith("UNISPY_") for k in (service.get("environment") or {})), name
 '

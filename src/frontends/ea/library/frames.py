@@ -1,4 +1,4 @@
-"""Map public wire messages to a closed set of typed command RPCs."""
+"""Map public wire messages to a closed set of typed command REST requests."""
 
 from core.contracts.ea import fesl_commands, theater_commands
 from core.contracts.ea.commands import Command

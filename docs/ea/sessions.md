@@ -1,6 +1,6 @@
 # FESL and Theater
 
-Apply the shared protocol schemas before `common/migrations/ea.sql`. Start the backend and configure the authenticated gateway on both processes. To select both EA services, run the following in the project environment.
+Apply the shared protocol schemas before `common/migrations/ea.sql`. Start the backend on a trusted network. To select both EA services, run the following in the project environment.
 
 ```sh
 # ea.json → options.ea.services = fesl,theater

@@ -1,6 +1,5 @@
 """Stable registration names and request limits shared by both DWC processes."""
 
-from core.settings import runtime_options
 from enum import StrEnum
 
 from .http import Request
@@ -42,21 +41,6 @@ def body_limit(service: ServiceName, path: str) -> int:
     if service == ServiceName.WC24:
         return _MIB
     return 2 * _MIB
-
-
-def rpc_token() -> str:
-    """A configured frontend and backend must share a separate service credential."""
-    token = runtime_options.get("UNISPY_DWC_RPC_TOKEN", "")
-    if (
-        not token.isascii()
-        or not token.isprintable()
-        or len(token) < 32
-        or " " in token
-    ):
-        raise ValueError(
-            "Configure a shared UNISPY_DWC_RPC_TOKEN of at least 32 characters"
-        )
-    return token
 
 
 def target(service: ServiceName, path: str) -> ServiceName:

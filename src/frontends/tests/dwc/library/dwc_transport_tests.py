@@ -60,7 +60,6 @@ class BoundaryTests(unittest.TestCase):
             runtime_options,
             UNISPY_DWC_SERVICES="NAS,GameStats2",
             UNISPY_NAS_BIND="[::1]:8000",
-            UNISPY_DWC_RPC_TOKEN="",
         ):
             self.assertEqual(launcher.selected(), [ServiceName.NAS, ServiceName.STATS])
             config = launcher.configuration(ServiceName.NAS)
@@ -68,8 +67,9 @@ class BoundaryTests(unittest.TestCase):
                 (config.protocol, config.listening_address, config.listening_port),
                 ("dwc", "::1", 8000),
             )
-            with self.assertRaises(ValueError):
+            with patch.object(launcher, "build") as build:
                 launcher.services()
+                build.assert_called_once()
             for invalid in ("nas,NAS", "typo"):
                 runtime_options["UNISPY_DWC_SERVICES"] = invalid
                 with self.assertRaises(ValueError):

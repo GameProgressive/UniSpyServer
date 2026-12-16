@@ -1,16 +1,16 @@
 from fastapi import APIRouter
 
 from backends.library.abstractions.contracts import RESPONSES_DEF
-from backends.library.abstractions.rpc import protected_route
+from backends.library.abstractions.rest import limited_route
 from backends.protocols.dwc.dls1.handlers import DLS1Handler
 from backends.protocols.dwc.dls1.requests import DLS1Request
 from backends.protocols.dwc.dls1.responses import DLS1Response
 from backends.urls import DWC_DLS1
-from core.contracts.dwc.services import ServiceName, body_limit, rpc_token
+from core.contracts.dwc.services import ServiceName, body_limit
 
 router = APIRouter(
     tags=["DWC DLS1"],
-    route_class=protected_route(rpc_token, body_limit(ServiceName.DLS1, "/internal/")),
+    route_class=limited_route(body_limit(ServiceName.DLS1, "/internal/")),
 )
 
 

@@ -88,7 +88,7 @@ class PacketHandler(CmdHandlerBase):
 
 
 class OperationHandler(PacketHandler):
-    """One typed RPC per decoded operation. Never retry a mutation."""
+    """One typed REST per decoded operation. Never retry a mutation."""
 
     def dispatch_operation(self, operation, name, packet, command, prefix):
         self._request = self.request_type.gs_parse(

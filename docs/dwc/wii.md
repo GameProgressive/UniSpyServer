@@ -1,7 +1,6 @@
 # WiiConnect24 and Mario Kart Wii
 
-Run the common DWC migration and configure the private frontend-to-backend
-RPC token as described in the DWC setup. Select the two HTTP listeners with
+Run the common DWC migration. Select the two HTTP listeners with
 the following fields in `common/config/dwc.json` on the frontend.
 
 ~~~sh
@@ -13,8 +12,7 @@ the following fields in `common/config/dwc.json` on the frontend.
 Use an isolated network for old clients. The console protocols carry credentials
 and player identifiers. Restrict administrative routes to operators and use
 TLS for operator requests. Each service checks its own bearer token. An unset
-operator token disables its routes. Keep those tokens separate from the DWC
-RPC token. The server ships without course archives or notification assets.
+operator token disables its routes. The server ships without course archives or notification assets.
 
 ## WiiConnect24
 

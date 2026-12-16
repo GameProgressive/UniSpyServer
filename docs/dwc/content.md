@@ -2,7 +2,7 @@
 
 DLS1 and WAPP serve content from PostgreSQL. A new installation has an empty
 catalog. Publish your own files after applying the DWC migration. The frontends
-share the standard DWC RPC credential with the backend and listen on separate
+listen on separate
 ports. Set `dwc.json → options.dwc.services=NAS,DLS1,WAPP` to select these listeners.
 
 ## Configuration

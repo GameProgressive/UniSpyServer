@@ -125,8 +125,7 @@ if mode == "unit":
     overrides = {"TEST_POSTGRES": "1"}
 else:
     overrides["AUTH_KEY"] = sys.argv[1] + "/auth.pem"
-if mode in ("mixed", "auto", "direct"):
-    overrides["GATEWAY_RPC_TOKEN"] = secrets.token_hex(24)
+overrides["RELAY_SIGNING_KEY"] = secrets.token_hex(32)
 if mode == "direct":
     overrides.update(
         {
@@ -158,7 +157,7 @@ if mode == "direct":
             }.items()
         }
     )
-    for name in "URS_API_TOKEN MUIS_HTTP_TOKEN DWC_RPC_TOKEN DLS1_INTERNAL_TOKEN WAPP_INTERNAL_TOKEN WIICONNECT24_HASH_KEY PKMN_GTS_GEN4_KEY PKMN_GTS_GEN5_KEY PKMN_PLAZA_KEY".split():
+    for name in "URS_API_TOKEN MUIS_HTTP_TOKEN DLS1_INTERNAL_TOKEN WAPP_INTERNAL_TOKEN WIICONNECT24_HASH_KEY PKMN_GTS_GEN4_KEY PKMN_GTS_GEN5_KEY PKMN_PLAZA_KEY".split():
         overrides[name] = secrets.token_hex(24)
     overrides["PKMN_GAMESYNC_BASIC_AUTH_HEADER"] = (
         "Basic " + base64.b64encode(secrets.token_bytes(24)).decode()
@@ -194,5 +193,4 @@ if mode not in ("unit", "direct"):
             f"player{i}-config",
             "backend",
             RELAY_CONFIG=str(work / f"c{i}.json"),
-            GATEWAY_RPC_TOKEN=None,
         )

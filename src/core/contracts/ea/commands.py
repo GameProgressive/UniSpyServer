@@ -1,4 +1,4 @@
-"""Structured EA RPC. Only the socket adapter serializes client frames."""
+"""Structured EA REST. Only the socket adapter serializes client frames."""
 
 from collections.abc import Mapping
 

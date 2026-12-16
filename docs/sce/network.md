@@ -1,7 +1,7 @@
 # Sony network services
 
 Apply the SCE migration once. The tables in `common/migrations/sce/network.sql` belong to the backend.
-Set the same `shared.json → options.gateway.rpc_token` on the private backend and frontend.
+Restrict the backend to trusted frontends.
 Set `sce.json → options.sce.services=NP,SVO,DNAS` to select these listeners. The NP and SVO names include their companion sockets.
 
 | Service | Default ports | Frontend settings |
@@ -10,7 +10,7 @@ Set `sce.json → options.sce.services=NP,SVO,DNAS` to select these listeners. T
 | Warhawk SVO | HTTP 10058 and 10060 | sce.json → options.svo.bind, sce.json → options.svo.bind_extra |
 | DNAS | HTTP 18111 on loopback | sce.json → options.sce_dnas.bind |
 
-Use operator-controlled TLS identities. Keep the RPC service and DNAS administration on trusted networks.
+Use operator-controlled TLS identities. Keep the REST service and DNAS administration on trusted networks.
 Protect logs and backups. The protocol bodies can carry passwords, cookies or private keys.
 
 ## NP

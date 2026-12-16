@@ -7,7 +7,6 @@ from uuid import uuid4
 import httpx
 
 import core.contracts.gamespy.relay.requests as fnt
-from core.contracts.listeners import rpc_token
 
 
 class Policy:
@@ -36,7 +35,6 @@ class Policy:
         try:
             response = await self.http.post(
                 self.url,
-                headers={"Authorization": "Bearer " + rpc_token()},
                 json={"info": info, "data": data.model_dump(mode="json")},
             )
             response.raise_for_status()

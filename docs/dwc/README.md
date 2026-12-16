@@ -32,12 +32,7 @@ of title keys, live events or downloadable game files.
 
 ## Start the processes
 
-Generate one random service token per deployment, for example with
-`openssl rand -hex 32`. Store it in a private runtime secret store. Supply
-the same value as `dwc.json → options.dwc.rpc_token` on both processes. Use at least
-32 printable ASCII characters without spaces. Keep backend port 8080 and
-any plaintext upstreams private. The internal token authenticates the
-frontend process. Each publication API has its own credential.
+Keep port 8080 on a private network accessible only to trusted frontends. Each publication API has its own credential.
 
 Use Python 3.12 and configure common/config/dwc.json. Apply the migration and set
 the required backend credentials for each service before restarting the
@@ -124,7 +119,7 @@ New volumes run common/init.sql including DWC. Existing volumes require the psql
 docker compose -f docker/compose/env.yml up -d
 ```
 
-After setting the RPC token in shared.json and service options in dwc.json, start the optional profile.
+After setting service options in dwc.json, start the optional profile.
 
 ```sh
 docker compose -f docker/compose/compose.yml --profile dwc up -d --build

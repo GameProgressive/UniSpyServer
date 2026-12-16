@@ -1,18 +1,16 @@
 from fastapi import APIRouter
 
 from backends.library.abstractions.contracts import RESPONSES_DEF
-from backends.library.abstractions.rpc import protected_route
+from backends.library.abstractions.rest import limited_route
 from backends.protocols.bioware.nwmaster.handlers import NWMasterHandler
 from backends.protocols.bioware.nwmaster.requests import NWMasterRequest
 from backends.protocols.bioware.nwmaster.responses import NWMasterResponse
 from backends.urls import BIOWARE_NWMASTER
-from core.contracts.listeners import ENDPOINTS, rpc_token
+from core.contracts.listeners import ENDPOINTS
 
 router = APIRouter(
     tags=["BioWare NWMaster"],
-    route_class=protected_route(
-        rpc_token, max(ENDPOINTS[n].limit for n in ["NWMaster"])
-    ),
+    route_class=limited_route(max(ENDPOINTS[n].limit for n in ["NWMaster"])),
 )
 
 

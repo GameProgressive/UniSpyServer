@@ -4,7 +4,7 @@ GameStats2 registers under protocol `dwc` and listens on port 18087 by
 default. Use `dwc.json → options.dwc.services=GameStats2` to run only this listener,
 or add GameStats2 to a list of DWC listeners. Set
 `dwc.json → options.dwc_gamestats2.bind` on the frontend to select an address and
-port. Use the same private DWC RPC token on the frontend and backend.
+port.
 
 ## Provision titles
 

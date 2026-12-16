@@ -1,8 +1,5 @@
 """Transport safeguards for private frontend calls, before FastAPI decodes JSON."""
 
-from collections.abc import Callable
-from hmac import compare_digest
-
 from fastapi import HTTPException, Request
 from fastapi.routing import APIRoute
 from sqlalchemy.exc import SQLAlchemyError
@@ -12,9 +9,7 @@ from core.contracts.gateway import Request as Packet
 from core.contracts.listeners import ENDPOINTS
 
 
-def protected_route(
-    token_provider: Callable[[], str], body_limit: int
-) -> type[APIRoute]:
+def limited_route(body_limit: int) -> type[APIRoute]:
     cap = (body_limit + 2) // 3 * 4 + 256 * 1024
 
     class FrontendRoute(APIRoute):
@@ -22,15 +17,6 @@ def protected_route(
             endpoint = super().get_route_handler()
 
             async def checked(request: Request) -> Response:
-                try:
-                    secret = token_provider()
-                except ValueError as exc:
-                    raise HTTPException(404, "Service disabled") from exc
-                values = request.headers.getlist("authorization")
-                if len(values) != 1 or not compare_digest(
-                    values[0].encode(), ("Bearer " + secret).encode()
-                ):
-                    raise HTTPException(403, "Untrusted frontend")
                 body = bytearray()
                 async for part in request.stream():
                     if len(body) + len(part) > cap:

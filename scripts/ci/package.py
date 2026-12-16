@@ -68,7 +68,7 @@ def stage(dest: Path, tag: str):
     shutil.copytree(
         "common/config",
         dest / "common/config",
-        ignore=shutil.ignore_patterns("backend.json"),
+        ignore=shutil.ignore_patterns("backend.json", "bfmc.json"),
     )
     cfg = json.loads(Path("common/backend.example.json").read_text())
     cfg.pop("mongodb", None)

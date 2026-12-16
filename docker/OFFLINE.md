@@ -24,3 +24,5 @@ one GameSpy frontend. Select additional services via Compose profiles.
 Configure the credentials and game data needed for your protocols first.
 The SQL bootstrap creates the schema without account rows or game keys.
 See docs/protocols-compose.md and docs/quic-relay.md for protocol settings.
+
+For upgrades preserve backend.json, bfmc.json and .env. Run `python3 configure.py --upgrade` before recreating services. Restrict the backend REST API to trusted frontends.

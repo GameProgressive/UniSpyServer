@@ -1,14 +1,14 @@
 from fastapi import APIRouter
 
-from backends.library.abstractions.rpc import protected_route, register_commands
+from backends.library.abstractions.rest import limited_route, register_commands
 from backends.protocols.sce.dme import handlers
 from backends.urls import SCE_DME
-from core.contracts.listeners import ENDPOINTS, rpc_token
+from core.contracts.listeners import ENDPOINTS
 
 router = APIRouter(
     tags=["SCE DME"],
-    route_class=protected_route(
-        rpc_token, max(ENDPOINTS[n].limit for n in ["DME", "DMEUDP", "DMENat"])
+    route_class=limited_route(
+        max(ENDPOINTS[n].limit for n in ["DME", "DMEUDP", "DMENat"])
     ),
 )
 

@@ -13,7 +13,7 @@ psql -X -v ON_ERROR_STOP=1 -f common/migrations/ea.sql \
 
 The migrations create the ea, sce, activision, bioware, team17 and public_api schemas and add publisher tables to gamespy. Grant schema, table and sequence privileges to the runtime role if needed. Existing GameSpy and DWC listeners remain selectable independently. See [Compose deployment](protocols-compose.md) for container ports and private mounts.
 
-Install the updated Python dependencies. Edit the JSON files in common/config/. Share a random `shared.json → options.gateway.rpc_token` between the trusted backend and the new gateway processes. Use at least 32 printable ASCII characters without spaces. Keep internal RPC private. The wire envelopes can carry credentials and must travel over loopback or a protected network. Do not log request bodies.
+Install the updated Python dependencies. Edit the JSON files in common/config/. Restrict the REST API to trusted frontends. The wire envelopes can carry credentials and must travel over loopback or a protected network. Do not log request bodies.
 
 Example for a local test with a backend URL of http://127.0.0.1:8080 in the configuration, running each command in a shell with the same exported settings.
 
@@ -60,14 +60,14 @@ Listener names and overrides are defined in [listeners.py](../src/core/contracts
 
 The [CI guide](ci-cd.md) describes the isolated PostgreSQL and Redis runs. Hardware compatibility, retail keys and production throughput require independent testing. No console credentials or game archives are included in these migrations.
 
-## Private protocol RPC migration
+## Private protocol REST migration
 
 Deploy frontend and backend from the same revision. The legacy paths
 `/internal/protocols/{name}` and `/internal/dwc/{service}` have been removed.
 Public game ports and game packet formats are unchanged. Drain existing sockets
 before switching revisions. Upgrade the backend and its listeners together.
 
-FESL, Theater, NP, MUIS, MAS, MLS and DME use command-specific RPCs.
+FESL, Theater, NP, MUIS, MAS, MLS and DME use command-specific REST requests.
 The frontend resolves wire commands through the allowlists in
 `core.contracts.ea` and `core.contracts.sce`. It posts the decoded command and
 socket metadata to the corresponding typed route. The backend validates the
@@ -79,6 +79,6 @@ Connection setup, keepalive and teardown use distinct commands. Crypto-only
 handshake flights complete locally. The old frame endpoint is unavailable.
 
 DWC and the other packet-oriented listeners continue to use
-`core.contracts.routes.route_for`. No RPC path accepts an arbitrary module
-name. Family-specific bearer checks and streaming limits run before JSON
+`core.contracts.routes.route_for`. No REST path accepts an arbitrary module
+name. Streaming size limits run before JSON
 parsing.

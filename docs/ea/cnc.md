@@ -1,6 +1,6 @@
 # C&C Online, Mangler and MatchBot
 
-Apply the EA schema migration once. Configure the shared gateway RPC token on both the frontend and backend. To enable only these listeners, set `ea.json → options.ea.services=CNCOnline,CNCLadder,CNCMangler` and run `python -m frontends.ea.server_launcher` with `src` on the Python path. Each listener is independently selectable.
+Apply the EA schema migration once. To enable only these listeners, set `ea.json → options.ea.services=CNCOnline,CNCLadder,CNCMangler` and run `python -m frontends.ea.server_launcher` with `src` on the Python path. Each listener is independently selectable.
 
 | Listener | Frontend setting | Purpose |
 | --- | --- | --- |
