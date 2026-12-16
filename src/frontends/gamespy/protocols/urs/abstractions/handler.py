@@ -1,6 +1,10 @@
-from ..node import Node
+from frontends.library.transport.local import LocalHandler
 
 
-class CmdHandlerBase:
-    def __init__(self, node: Node):
-        self.node = node
+class CmdHandlerBase(LocalHandler):
+    @property
+    def node(self):
+        from ..applications.client import Control
+
+        assert isinstance(self._client, Control)
+        return self._client.node

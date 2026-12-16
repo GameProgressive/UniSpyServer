@@ -5,26 +5,26 @@ from ..contracts.results import Response
 
 
 class CreateHandler(CmdHandlerBase):
-    def handle(self, h):
+    def execute(self, h):
         return _reply(self.node.allocate(requests.session(h)), 201)
 
 
 class AddHandler(CmdHandlerBase):
-    def handle(self, h, key):
+    def execute(self, h, key):
         return _reply(self.node.update(key, add=requests.participant(h).participant))
 
 
 class RemoveHandler(CmdHandlerBase):
-    def handle(self, key):
+    def execute(self, key):
         self.node.update(key, remove=True)
         return Response(status=204)
 
 
 class InfoHandler(CmdHandlerBase):
-    def handle(self, cluster=False):
+    def execute(self, cluster=False):
         return _reply([self.node.info()] if cluster else self.node.info())
 
 
 class SessionHandler(CmdHandlerBase):
-    def handle(self, key):
+    def execute(self, key):
         return _reply(self.node.update(key))

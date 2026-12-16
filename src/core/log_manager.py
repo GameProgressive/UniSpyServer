@@ -3,25 +3,7 @@ import os
 from logging.handlers import TimedRotatingFileHandler
 
 from core.configs import CONFIG
-
-
-class LogWriter:
-    original_logger: logging.Logger
-
-    def __init__(self, logger) -> None:
-        self.original_logger = logger
-
-    def debug(self, message: str):
-        self.original_logger.debug(message)
-
-    def info(self, message: str):
-        self.original_logger.info(message)
-
-    def error(self, message: str):
-        self.original_logger.error(message)
-
-    def warn(self, message: str):
-        self.original_logger.warn(message)
+from core.listener import LogWriter as LogWriter
 
 
 def create_dir(path):

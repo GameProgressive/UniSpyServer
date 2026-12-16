@@ -25,7 +25,7 @@ class Control(HttpClient):
             self.credential,
         ):
             return _reply({"error": "unauthorized"}, 401)
-        return Switcher.dispatch(self.node, h)
+        return Switcher(self, h).handle()
 
     def on_http_request(self, handler: HttpHandler) -> None:
         try:

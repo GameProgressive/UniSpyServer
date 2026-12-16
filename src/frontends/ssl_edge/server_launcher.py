@@ -11,7 +11,12 @@ from core.configs import CONFIG, ServerConfig
 from frontends.library.abstractions.client import ClientBase
 from frontends.library.abstractions.connections import ServerParams
 from frontends.library.abstractions.server_launcher import ServiceBase, ServicesFactory
-from frontends.library.network.tcp_handler import TcpService
+from frontends.library.network.tcp_handler import (
+    TcpConnection,
+    TcpService,
+    _ThreadingTcpServer,
+)
+from frontends.library.transport.local import LocalHandler, LocalSwitcher
 from frontends.ssl_edge.config import EdgeConfig
 from frontends.ssl_edge.edge import Edge
 
@@ -36,6 +41,26 @@ def _configuration() -> EdgeConfig:
     return EdgeConfig.from_env(values)
 
 
+class HandshakeHandler(LocalHandler):
+    def execute(self, edge):
+        edge.handle(self._client.connection.handler.request)
+
+
+class Switcher(LocalSwitcher):
+    def handle(self):
+        assert isinstance(self._client, Client)
+        self.run(HandshakeHandler, self._client.edge)
+
+
+class Client(ClientBase):
+    edge: Edge
+
+    def on_connected(self):
+        super().on_connected()
+        # TLS must peek the first bytes before any generic TCP read.
+        Switcher(self, b"").handle()
+
+
 class Service(ServiceBase):
     def __init__(self, settings: EdgeConfig | None = None):
         settings = settings or _configuration()
@@ -57,17 +82,25 @@ class Service(ServiceBase):
             listening_port=port,
         )
 
-        service = self
+        class EdgeClient(Client):
+            pass
+
+        EdgeClient.edge = edge
 
         class Handler(socketserver.BaseRequestHandler):
             def handle(self) -> None:
+                assert isinstance(self.server, _ThreadingTcpServer)
+                conn = TcpConnection(self, self.server.unispy_param)
                 try:
-                    edge.handle(self.request)
+                    conn.on_connected()
                 except (OSError, ValueError) as exc:
                     # Do not log packet bytes, private key paths or upstream responses.
-                    service._logger.debug(
+                    conn.unispy_param.logger.debug(
                         f"SSL Edge closed connection ({type(exc).__name__})"
                     )
+
+                finally:
+                    conn.on_disconnected()
 
         class Listener(TcpService):
             handler_cls = Handler
@@ -84,7 +117,7 @@ class Service(ServiceBase):
                     )
                 )
 
-        super().__init__(config, ClientBase, Listener)
+        super().__init__(config, EdgeClient, Listener)
 
 
 if __name__ == "__main__":

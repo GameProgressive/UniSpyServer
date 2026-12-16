@@ -13,7 +13,6 @@ from frontends.gamespy.library.network.http_handler import (
     HttpHandler,
 )
 from frontends.gamespy.protocols.web_services.aggregates.enums import ServicePath
-from frontends.gamespy.protocols.web_services.applications.sake_files import handle_file
 
 
 class ClientInfo(ClientInfoBase):
@@ -60,15 +59,9 @@ class Client(HttpClient):
         )
 
     def on_http_request(self, handler: HttpHandler) -> None:
-        from frontends.gamespy.protocols.game_status.applications.web import (
-            serve_statistics,
-        )
+        from .http_routes import HttpSwitcher
 
-        if serve_statistics(handler):
-            return
-
-        # File transfers must bypass SOAP decoding and raw request logging.
-        if not handle_file(handler):
+        if not HttpSwitcher(self, handler).handle():
             super().on_http_request(handler)
 
     def on_received(self, buffer: bytes) -> None:

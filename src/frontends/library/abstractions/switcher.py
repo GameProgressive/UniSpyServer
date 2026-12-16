@@ -3,7 +3,6 @@ from abc import abstractmethod
 from core.contracts.http_data import HttpData
 from frontends.library.abstractions.client import ClientBase
 from frontends.library.abstractions.handler import CmdHandlerBase
-from frontends.library.exceptions.general import handle_exception
 
 
 class SwitcherBase:
@@ -34,6 +33,8 @@ class SwitcherBase:
             for handler in self._handlers:
                 handler.handle()
         except Exception as e:
+            from frontends.library.exceptions.general import handle_exception
+
             handle_exception(e, self._client)
 
     @abstractmethod

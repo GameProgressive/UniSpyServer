@@ -1,23 +1,29 @@
 import re
 
+from frontends.library.transport.local import LocalSwitcher
+
 from ..aggregates.enums import Route
 from ..contracts.responses import _reply
 from . import handlers
 
 
-class Switcher:
-    @staticmethod
-    def dispatch(node, h):
+class Switcher(LocalSwitcher):
+    def __init__(self, client, request):
+        super().__init__(client, request.command)
+        self.request = request
+
+    def handle(self):
+        h = self.request
         if h.command == "GET" and h.path in (Route.NODE, Route.CLUSTER):
-            return handlers.InfoHandler(node).handle(h.path == Route.CLUSTER)
+            return self.run(handlers.InfoHandler, h.path == Route.CLUSTER)
         if h.command == "POST" and h.path == Route.SESSIONS:
-            return handlers.CreateHandler(node).handle(h)
+            return self.run(handlers.CreateHandler, h)
         if match := re.fullmatch("/v1/sessions/([0-9a-f]{32})(/participants)?", h.path):
             if match[2]:
                 if h.command == "POST":
-                    return handlers.AddHandler(node).handle(h, match[1])
+                    return self.run(handlers.AddHandler, h, match[1])
             elif h.command == "GET":
-                return handlers.SessionHandler(node).handle(match[1])
+                return self.run(handlers.SessionHandler, match[1])
             elif h.command == "DELETE":
-                return handlers.RemoveHandler(node).handle(match[1])
+                return self.run(handlers.RemoveHandler, match[1])
         return _reply({"error": "route not found"}, 404)

@@ -1,8 +1,7 @@
 import os
 from typing import Literal
-from uuid import UUID
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, field_validator
 
 
 class PostgreSql(BaseModel):
@@ -38,12 +37,7 @@ class RedisConfig(BaseModel):
             return f"redis://{self.user}:{self.password}@{self.server}:{self.port}/0"
 
 
-class ServerConfig(BaseModel):
-    protocol: str = Field(default="gamespy", pattern=r"^[a-z][a-z0-9_]{0,31}$")
-    server_id: UUID
-    server_name: str
-    listening_address: str
-    listening_port: int  # Ensures listening_port is between 1 and 65535
+from core.listener import ServerConfig as ServerConfig
 
 
 class LoggingConfig(BaseModel):

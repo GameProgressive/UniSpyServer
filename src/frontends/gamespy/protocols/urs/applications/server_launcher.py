@@ -27,7 +27,7 @@ class Service(ServiceBase):
             listening_port=int(port),
         )
         auth = ("Bearer " + token()).encode()
-        relay = Node()
+        relay = Node(config)
 
         class Client(Control):
             credential = auth

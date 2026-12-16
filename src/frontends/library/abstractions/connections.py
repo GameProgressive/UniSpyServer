@@ -5,8 +5,7 @@ import socketserver
 import threading
 from collections.abc import Callable
 
-from core.configs import ServerConfig
-from core.log_manager import LogWriter
+from core.listener import LogWriter, ServerConfig
 from frontends.library.abstractions.client import ClientBase
 
 
@@ -54,10 +53,13 @@ class ConnectionBase:
         self, handler: socketserver.BaseRequestHandler, param: ServerParams
     ) -> None:
         super().__init__()
-        self.unispy_param = param
         self.handler = handler
-        self.remote_ip = handler.client_address[0]
-        self.remote_port = int(handler.client_address[1])
+        self._attach(handler.client_address, param)
+
+    def _attach(self, address, param: ServerParams):
+        self.unispy_param = param
+        self.remote_ip = address[0]
+        self.remote_port = int(address[1])
         self.ip_endpoint = f"{self.remote_ip}:{self.remote_port}"
         self._client = self.unispy_param.client_cls(
             self, self.unispy_param.config, self.unispy_param.logger

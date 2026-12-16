@@ -11,6 +11,11 @@ from time import monotonic
 from uuid import uuid4
 
 from core.contracts.urs import Address, CreateRelay, address
+from core.log_manager import GLOBAL_LOGGER
+from frontends.library.abstractions.connections import ServerParams
+from frontends.library.network.endpoint import EndpointConnection
+
+from .applications.participant import Client
 
 
 def _number(name: str, default: int, maximum: int = 2**40) -> int:
@@ -52,6 +57,7 @@ class Session:
         self.label = request.label
         self.initial = initial
         self.pending = initial.copy()
+        self.clients: dict[Address, Client] = {}
         self.confirmed: set[Address] = set()
         self.limit = limit
         self.ttl = ttl
@@ -90,7 +96,8 @@ class Session:
 
 
 class Node:
-    def __init__(self):
+    def __init__(self, config):
+        self.params = ServerParams(config, Client, GLOBAL_LOGGER)
         self.start = _number("PORT_START", 31000, 65535)
         self.end = _number("PORT_END", 31999, 65535)
         if self.start > self.end:
@@ -131,6 +138,9 @@ class Node:
     def _drop(self, session: Session):
         del self.sessions[session.id]
         self.selector.unregister(session.sock)
+        for client in session.clients.values():
+            client.on_disconnected()
+        session.clients.clear()
         session.sock.close()
 
     def _expire(self):
@@ -242,15 +252,26 @@ class Node:
                         or not session.confirm(source, packet)
                     ):
                         continue
+                    client = session.clients.get(source)
+                    if client is None:
+                        connection = EndpointConnection(
+                            source,
+                            self.params,
+                            lambda data, sock=session.sock, addr=source: sock.sendto(
+                                data, addr
+                            ),
+                        )
+                        client = connection._client
+                        assert isinstance(client, Client)
+                        client.join(session, source)
+                        session.clients[source] = client
                     copies = max(1, len(session.confirmed) - 1)
                     if not session.budget.admit(
                         now, len(packet), copies
                     ) or not self.budget.admit(now, len(packet), copies):
                         continue
                     session.expires = now + session.ttl
-                    for target in session.confirmed - {source}:
-                        with suppress(OSError):
-                            session.sock.sendto(packet, target)
+                    client.on_received(packet)
             if monotonic() >= cleanup:
                 with self.lock:
                     self._expire()

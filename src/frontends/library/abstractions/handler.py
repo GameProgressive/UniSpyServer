@@ -1,17 +1,12 @@
 from typing import final
 
 import core.contracts.base as core
-from core.configs import CONFIG
-from core.log_manager import GLOBAL_LOGGER
+from core.exceptions.general import UniSpyException
 from frontends.library.abstractions.client import ClientBase
 from frontends.library.abstractions.contracts import (
     RequestBase,
     ResponseBase,
     ResultBase,
-)
-from frontends.library.exceptions.general import (
-    UniSpyException,
-    handle_exception,
 )
 from frontends.library.network.backend_client import backend
 from frontends.library.network.envelope import request_body
@@ -69,6 +64,8 @@ class CmdHandlerBase:
         try:
             self._log_current_class()
             self._request_check()
+            from core.configs import CONFIG
+
             if CONFIG.unittest.is_collect_request:
                 return
             self._data_operate()
@@ -107,6 +104,8 @@ class CmdHandlerBase:
         self._temp_data = request_body(info, data)
 
     def _get_url(self) -> str:
+        from core.configs import CONFIG
+
         config = self._client.server_config
         return f"{CONFIG.backend.http_url}/{config.protocol}/{config.server_name}/{type(self).__name__}"
 
@@ -165,11 +164,15 @@ class CmdHandlerBase:
         self._client.send(self._response)
 
     def _handle_exception(self, ex: Exception) -> None:
+        from frontends.library.exceptions.general import handle_exception
+
         handle_exception(ex, self._client)
 
     @final
     def _log_current_class(self) -> None:
         if self._client is None:
+            from core.log_manager import GLOBAL_LOGGER
+
             GLOBAL_LOGGER.debug(f"=> <{self.__class__.__name__}>")
         else:
             self._client.log_current_class(self)
