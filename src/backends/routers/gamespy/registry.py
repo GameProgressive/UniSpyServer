@@ -10,6 +10,7 @@ from backends.routers.gamespy import (
     presence_connection_manager,
     presence_search_player,
     query_report,
+    relay,
     sake_files,
     server_browser,
     web_services,
@@ -45,5 +46,6 @@ router.include_router(natneg.router)
 router.include_router(presence_connection_manager.router)
 router.include_router(presence_search_player.router)
 router.include_router(query_report.router)
+router.include_router(relay.router)
 router.include_router(server_browser.router)
 router.include_router(web_services.router)
