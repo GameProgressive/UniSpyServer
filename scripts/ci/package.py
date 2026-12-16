@@ -1,0 +1,85 @@
+"""Generate a version and stage only the files required to deploy prebuilt images."""
+
+import json
+import os
+import re
+import shutil
+import sys
+from pathlib import Path
+
+
+def version() -> str:
+    ref = os.environ["GITHUB_REF"]
+    if ref.startswith("refs/tags/v"):
+        value = ref.removeprefix("refs/tags/")
+    else:
+        source = Path("src/frontends/library/abstractions/server_launcher.py")
+        match = re.search(r"^VERSION = ([0-9.]+)$", source.read_text(), re.M)
+        if not match:
+            raise ValueError("Missing application version")
+        value = f"v{match[1]}-{os.environ['GITHUB_SHA'][:12]}"
+    if not re.fullmatch(r"v[0-9][0-9A-Za-z_.-]{0,126}", value):
+        raise ValueError("Version must be a Docker-compatible v tag")
+    return value
+
+
+def stage(dest: Path, tag: str):
+    dest.mkdir(parents=True)
+    for name in (
+        "docker/init.sql",
+        "docker/.env.example",
+        "common/init.sql",
+        "common/dns/dnsmasq.conf",
+    ):
+        (dest / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(name, dest / name)
+    for folder, pattern in (
+        ("common/migrations", "*.sql"),
+        ("docs", "*.md"),
+        ("docker/compose", "*.yml"),
+    ):
+        for path in Path(folder).rglob(pattern):
+            target = dest / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            text = path.read_text()
+            if folder == "docker/compose":
+                if path.name == "backend.yml":
+                    text = text.replace(
+                        "    build:\n      context: ../..\n      dockerfile: docker/Dockerfile\n    pull_policy: build",
+                        "    pull_policy: never",
+                    )
+                    if "    build:" in text or "pull_policy: build" in text:
+                        raise ValueError("Unexpected backend build section")
+                    text = text.replace(
+                        "image: unispy-python", f"image: unispy-backend:{tag}"
+                    )
+                elif path.parent.name == "frontends":
+                    text = text.replace(
+                        "image: unispy-python", f"image: unispy-frontend:{tag}"
+                    )
+                if "unispy-python" in text:
+                    raise ValueError(f"Unversioned image in {path}")
+            target.write_text(text)
+    sql = Path("common/UniSpy_pg.sql").read_text()
+    sql = re.sub(r"^COPY [^\n]*\n.*?^\\\.$", "", sql, flags=re.M | re.S)
+    if re.search(r"^\s*(COPY|INSERT|TRUNCATE|DROP)\b", sql, re.M | re.I):
+        raise ValueError("Unexpected data or destructive SQL in schema")
+    (dest / "common/UniSpy_pg.sql").write_text(sql)
+    cfg = json.loads(Path("common/config.json").read_text())
+    cfg.pop("mongodb", None)
+    cfg["backend"]["token_secret_key"] = ""
+    for name in ("postgresql", "redis"):
+        cfg[name]["password"] = ""
+    (dest / "common/config.example.json").write_text(json.dumps(cfg, indent=2))
+    shutil.copyfile("docker/configure.py", dest / "configure.py")
+    (dest / "README.md").write_text(
+        Path("docker/OFFLINE.md").read_text().replace("{{VERSION}}", tag)
+    )
+    (dest / "VERSION").write_text(tag + "\n" + os.environ["GITHUB_SHA"] + "\n")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) == 1:
+        print(version())
+    else:
+        stage(Path(sys.argv[1]), version())

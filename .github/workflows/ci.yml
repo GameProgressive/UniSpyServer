@@ -27,6 +27,8 @@ jobs:
 
   quality:
     name: Pyright and format regression checks
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -42,6 +44,8 @@ jobs:
             scripts/ci/requirements.txt
             requirements-relay.txt
       - run: python -m pip install -r scripts/ci/requirements.txt
+      - id: version
+        run: echo "version=$(python scripts/ci/package.py)" >> "$GITHUB_OUTPUT"
       - run: python -m compileall -q src scripts/ci
       - run: python scripts/ci/architecture.py
       - name: Block new errors and formatting regressions
@@ -106,7 +110,58 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: unispy-${{ matrix.mode }}-${{ github.run_attempt }}
-          path: reports/${{ matrix.mode }}/
+          name: report-part-${{ matrix.mode }}
+          path: reports/
+          overwrite: true
           retention-days: 14
-          if-no-files-found: warn
+          if-no-files-found: error
+
+  reports:
+    name: Merge test reports
+    needs: [quality, tests]
+    if: ${{ !cancelled() && needs.quality.outputs.version != '' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/upload-artifact/merge@v4
+        with:
+          name: unispy-reports-${{ needs.quality.outputs.version }}
+          pattern: report-part-*
+          delete-merged: true
+          retention-days: 14
+
+  package:
+    name: Build and verify offline deployment
+    needs: [quality, compose, tests, reports]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: bash scripts/ci/offline.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unispy-backend-${{ needs.quality.outputs.version }}
+          path: dist/unispy-backend-${{ needs.quality.outputs.version }}.tar.gz
+          overwrite: true
+          compression-level: 0
+          retention-days: 14
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unispy-frontend-${{ needs.quality.outputs.version }}
+          path: dist/unispy-frontend-${{ needs.quality.outputs.version }}.tar.gz
+          overwrite: true
+          compression-level: 0
+          retention-days: 14
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unispy-deployment-${{ needs.quality.outputs.version }}
+          path: dist/deployment/
+          overwrite: true
+          compression-level: 0
+          retention-days: 14
+          if-no-files-found: error
+          include-hidden-files: true
