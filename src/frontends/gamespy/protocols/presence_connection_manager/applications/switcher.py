@@ -1,15 +1,12 @@
-from typing import TYPE_CHECKING, cast
-
 from frontends.gamespy.library.abstractions.switcher import SwitcherBase
 from frontends.gamespy.library.extentions.string_extentions import (
-    get_kv_str_name,
     split_nested_kv_str,
-)
-from frontends.gamespy.protocols.presence_connection_manager.abstractions.handlers import (
-    CmdHandlerBase,
 )
 from frontends.gamespy.protocols.presence_connection_manager.abstractions.contracts import (
     RequestBase,
+)
+from frontends.gamespy.protocols.presence_connection_manager.abstractions.handler import (
+    CmdHandlerBase,
 )
 from frontends.gamespy.protocols.presence_connection_manager.aggregates.enums import (
     CommandName,
@@ -50,7 +47,6 @@ from frontends.gamespy.protocols.presence_connection_manager.contracts.requests 
 from frontends.gamespy.protocols.presence_search_player.aggregates.exceptions import (
     GPParseException,
 )
-import frontends.gamespy.protocols.presence_search_player.applications.switcher as psp
 
 
 class Switcher(SwitcherBase):

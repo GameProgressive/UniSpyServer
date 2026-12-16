@@ -1,5 +1,8 @@
 from frontends.gamespy.library.encryption.gs_encryption import ChatCrypt
-from frontends.gamespy.protocols.chat.abstractions.contract import IrcParam, RequestBase
+from frontends.gamespy.protocols.chat.abstractions.contracts import (
+    IrcParam,
+    RequestBase,
+)
 from frontends.gamespy.protocols.chat.abstractions.handler import (
     ChannelHandlerBase,
     ChannelMessageHandlerBase,

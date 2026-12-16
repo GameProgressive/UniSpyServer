@@ -82,7 +82,7 @@ class Client(HttpClient):
         switcher.handle()
 
     def _create_switcher(self, buffer: bytes | HttpData) -> SwitcherBase:
-        import frontends.gamespy.protocols.web_services.modules.altas.applications.switcher as altas
+        import frontends.gamespy.protocols.web_services.modules.atlas.applications.switcher as altas
         import frontends.gamespy.protocols.web_services.modules.auth.applications.switcher as auth
         import frontends.gamespy.protocols.web_services.modules.sake.applications.switcher as sake
 

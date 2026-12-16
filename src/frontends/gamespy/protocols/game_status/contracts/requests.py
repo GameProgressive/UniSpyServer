@@ -1,9 +1,9 @@
 import core.contracts.game_status.requests as fnt
 from frontends.gamespy.protocols.game_status.abstractions.contracts import RequestBase
-from frontends.gamespy.protocols.game_status.aggregations.enums import (
+from frontends.gamespy.protocols.game_status.aggregates.enums import (
     AuthMethod,
 )
-from frontends.gamespy.protocols.game_status.aggregations.exceptions import GSException
+from frontends.gamespy.protocols.game_status.aggregates.exceptions import GSException
 
 
 class AuthGameRequest(fnt.AuthGameRequest, RequestBase):

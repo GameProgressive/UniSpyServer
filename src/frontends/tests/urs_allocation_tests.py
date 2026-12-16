@@ -32,7 +32,7 @@ from frontends.gamespy.protocols.chat.contracts import requests as irc
 from frontends.gamespy.protocols.chat.contracts.responses import RelayResponse
 from frontends.gamespy.protocols.natneg.contracts import requests as packets
 from frontends.gamespy.protocols.natneg.contracts.responses import ConnectResponse
-from frontends.gamespy.protocols.urs.server_launcher import Service
+from frontends.gamespy.protocols.urs.applications.server_launcher import Service
 
 
 @skipUnless(os.getenv("UNISPY_TEST_POSTGRES") == "1", "requires disposable PostgreSQL")

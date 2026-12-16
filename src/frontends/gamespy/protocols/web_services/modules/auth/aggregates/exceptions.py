@@ -8,10 +8,10 @@ from frontends.gamespy.library.exceptions.general import (
     get_exceptions_dict,
 )
 from frontends.gamespy.library.network.http_data import HttpData
-from frontends.gamespy.protocols.web_services.aggregations.exceptions import (
+from frontends.gamespy.protocols.web_services.aggregates.exceptions import (
     WebException,
 )
-from frontends.gamespy.protocols.web_services.aggregations.soap_envelop import (
+from frontends.gamespy.protocols.web_services.aggregates.soap_envelop import (
     SoapEnvelop,
 )
 

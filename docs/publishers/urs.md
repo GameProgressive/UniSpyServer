@@ -1,6 +1,6 @@
 # GameSpy UDP relay
 
-Run `PYTHONPATH=src python -m frontends.gamespy.protocols.urs.server_launcher` or set `UNISPY_URS_ENABLED=1` on the combined direct-mode launcher. This is an optional IPv4 relay. Its control API is registered as gamespy/URS. The UDP reactor and its dynamic ports stay in the same process. A restart drops those sessions.
+Run `PYTHONPATH=src python -m frontends.gamespy.protocols.urs.applications.server_launcher` or set `UNISPY_URS_ENABLED=1` on the combined direct-mode launcher. This is an optional IPv4 relay. Its control API is registered as gamespy/URS. The UDP reactor and its dynamic ports stay in the same process. A restart drops those sessions.
 
 Set a dedicated random `UNISPY_URS_API_TOKEN` of at least 32 printable ASCII characters without spaces on the node and backend. Every control request needs this Bearer token. The default control bind is `127.0.0.1:30720`. Set `UNISPY_URS_API_URL=http://127.0.0.1:30720` on the backend to enable allocation. For a remote API use a trusted HTTPS reverse proxy. Setting `UNISPY_URS_ALLOW_PRIVATE_HTTP=1` also allows an IPv4 destination in 10/8, 172.16/12 or 192.168/16 on an isolated network. The backend resolves and pins the destination for each POST. An invalid URL, bad token or unavailable configured node fails allocation.
 

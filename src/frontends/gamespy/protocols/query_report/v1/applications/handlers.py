@@ -2,7 +2,7 @@ from frontends.gamespy.protocols.query_report.applications.client import Client
 from frontends.gamespy.protocols.query_report.v1.abstractions.contracts import (
     RequestBase,
 )
-from frontends.gamespy.protocols.query_report.v1.abstractions.handlers import (
+from frontends.gamespy.protocols.query_report.v1.abstractions.handler import (
     CmdHandlerBase,
 )
 from frontends.gamespy.protocols.query_report.v1.contracts.requests import (

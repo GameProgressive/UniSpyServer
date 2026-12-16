@@ -1,9 +1,7 @@
 from unittest import TestCase
 
-from frontends.gamespy.protocols.natneg.aggregations.enums import NatClientIndex
-from frontends.gamespy.protocols.natneg.applications.switcher import Switcher
+from frontends.gamespy.protocols.natneg.aggregates.enums import NatClientIndex
 from frontends.gamespy.protocols.natneg.contracts.requests import ConnectAckRequest
-from frontends.tests.gamespy.natneg.mock_objects import create_client
 
 
 class ContractTests(TestCase):

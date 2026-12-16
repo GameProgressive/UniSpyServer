@@ -1,6 +1,5 @@
-from frontends.gamespy.protocols.natneg.abstractions.handlers import CmdHandlerBase
-from frontends.gamespy.protocols.natneg.aggregations.enums import (
-    ConnectPacketStatus,
+from frontends.gamespy.protocols.natneg.abstractions.handler import CmdHandlerBase
+from frontends.gamespy.protocols.natneg.aggregates.enums import (
     CommandName,
 )
 from frontends.gamespy.protocols.natneg.applications.client import Client
@@ -26,7 +25,6 @@ from frontends.gamespy.protocols.natneg.contracts.results import (
     ErtAckResult,
     InitResult,
     NatifyResult,
-    ReportResult,
 )
 
 

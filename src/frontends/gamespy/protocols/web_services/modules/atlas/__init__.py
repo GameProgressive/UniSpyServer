@@ -1,0 +1,1 @@
+"""GameSpy atlas protocol."""

@@ -3,13 +3,14 @@ from ipaddress import IPv4Address
 from threading import Event
 from typing import NoReturn
 
-from core.contracts.gcdkey.results import PacketResult, Reply
 from frontends.gamespy.library.abstractions.connections import ServerParams
-from frontends.gamespy.library.abstractions.handler import CmdHandlerBase
 from frontends.gamespy.library.configs import CONFIG
 from frontends.gamespy.library.exceptions.general import UniSpyException
+from frontends.gamespy.protocols.gcdkey.abstractions.handler import CmdHandlerBase
 from frontends.gamespy.protocols.gcdkey.contracts.requests import Auth
 from frontends.gamespy.protocols.gcdkey.contracts.responses import PacketResponse
+
+from ..contracts.results import PacketResult, Reply
 
 
 class KeymasterParams(ServerParams):

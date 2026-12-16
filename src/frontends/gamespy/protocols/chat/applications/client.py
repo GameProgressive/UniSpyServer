@@ -13,7 +13,7 @@ from frontends.gamespy.library.configs import ServerConfig
 from frontends.gamespy.library.log.log_manager import LogWriter
 from frontends.gamespy.library.network.tcp_handler import TcpConnection
 from frontends.gamespy.library.network.websocket_brocker import WebSocketListener
-from frontends.gamespy.protocols.chat.abstractions.contract import (
+from frontends.gamespy.protocols.chat.abstractions.contracts import (
     SERVER_DOMAIN,
 )
 from frontends.library.abstractions.contracts import ResponseBase

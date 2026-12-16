@@ -6,11 +6,11 @@ from frontends.gamespy.protocols.server_browser.v2.abstractions.contracts import
     RequestBase,
     ServerListUpdateOptionRequestBase,
 )
-from frontends.gamespy.protocols.server_browser.v2.aggregations.enums import (
+from frontends.gamespy.protocols.server_browser.v2.aggregates.enums import (
     CommandName,
     ServerListUpdateOption,
 )
-from frontends.gamespy.protocols.server_browser.v2.aggregations.exceptions import (
+from frontends.gamespy.protocols.server_browser.v2.aggregates.exceptions import (
     SBException,
 )
 

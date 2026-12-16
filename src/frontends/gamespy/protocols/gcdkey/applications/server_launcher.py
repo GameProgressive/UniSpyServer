@@ -2,7 +2,6 @@ import threading
 from socketserver import UDPServer
 from time import monotonic
 
-from core.contracts.gcdkey.results import REAUTH_SECONDS, Reply
 from frontends.gamespy.library.abstractions.connections import ServerParams
 from frontends.gamespy.library.abstractions.server_launcher import ServiceBase
 from frontends.gamespy.library.configs import CONFIG
@@ -12,6 +11,8 @@ from frontends.gamespy.library.network.udp_handler import UdpService
 from frontends.gamespy.protocols.gcdkey.applications.client import Client
 from frontends.gamespy.protocols.gcdkey.applications.handlers import KeymasterParams
 from frontends.gamespy.protocols.gcdkey.contracts.responses import encode
+
+from ..contracts.results import REAUTH_SECONDS, Reply
 
 
 class KeymasterUDP(UdpService):

@@ -4,7 +4,10 @@ import re
 from itertools import cycle
 
 import core.contracts.gcdkey.requests as fnt
-from frontends.gamespy.library.abstractions.contracts import RequestBase
+from frontends.gamespy.protocols.gcdkey.abstractions.contracts import RequestBase
+
+from ..aggregates.enums import CommandName
+from ..aggregates.exceptions import PacketError
 
 
 def xcode(payload: bytes) -> bytes:
@@ -13,10 +16,10 @@ def xcode(payload: bytes) -> bytes:
 
 def _number(value: str, *, signed: bool = True) -> int:
     if not re.fullmatch(r"-?[0-9]{1,10}", value):
-        raise ValueError("invalid decimal")
+        raise PacketError("invalid decimal")
     number = int(value)
     if not (-(1 << 31) if signed else 0) <= number <= 0xFFFFFFFF:
-        raise ValueError("out of range")
+        raise PacketError("out of range")
     return number & 0xFFFFFFFF
 
 
@@ -24,25 +27,25 @@ class PacketRequest(RequestBase):
     @staticmethod
     def gs_parse(raw_request: object) -> "PacketRequest":
         if not isinstance(raw_request, bytes) or not 4 <= len(raw_request) <= 2048:
-            raise ValueError("invalid frame size")
+            raise PacketError("invalid frame size")
         frame = xcode(raw_request).decode("ascii")
         if frame.endswith("\\\0"):
             frame = frame[:-1]
         head, command, *tail = frame.split("\\")
         if head or not tail or "\0" in frame:
-            raise ValueError("invalid command")
+            raise PacketError("invalid command")
         command = command.lower()
-        if command == "ka" and not any(tail):
+        if command == CommandName.KA and not any(tail):
             return KeepAlive()
         if not tail[0]:
             tail.pop(0)
         if tail and not tail[-1]:
             tail.pop()
         if len(tail) % 2 or len(set(tail[::2])) != len(tail) // 2:
-            raise ValueError("invalid field list")
+            raise PacketError("invalid field list")
         fields = dict(zip(tail[::2], tail[1::2]))
         try:
-            if command == "auth":
+            if command == CommandName.AUTH:
                 return Auth(
                     product_id=_number(fields["pid"], signed=False),
                     user_ip=_number(fields["ip"]),
@@ -50,7 +53,7 @@ class PacketRequest(RequestBase):
                     challenge=fields["ch"],
                     response=fields["resp"],
                 )
-            if command == "disc":
+            if command == CommandName.DISC:
                 return Disconnect(
                     product_id=_number(fields["pid"], signed=False),
                     key_hash=fields["cd"].lower(),
@@ -62,11 +65,11 @@ class PacketRequest(RequestBase):
                     session_key=_number(fields["skey"]),
                     proof=fields["proof"],
                 )
-            if command == "uoff":
+            if command == CommandName.UOFF:
                 return Unavailable(session_key=_number(fields["skey"]))
         except KeyError as exc:
-            raise ValueError("missing field") from exc
-        raise ValueError("unknown command")
+            raise PacketError("missing field") from exc
+        raise PacketError("unknown command")
 
 
 class Auth(fnt.Auth, PacketRequest):

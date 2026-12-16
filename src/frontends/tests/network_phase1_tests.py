@@ -8,17 +8,22 @@ from unittest.mock import Mock, patch
 import requests
 
 from core.framing import FrameBuffer
-from frontends.gamespy.library.abstractions.connections import NetworkServiceBase, WorkerMixin
+from frontends.gamespy.library.abstractions.connections import (
+    NetworkServiceBase,
+    WorkerMixin,
+)
 from frontends.gamespy.library.exceptions.general import UniSpyException
 from frontends.gamespy.library.network.backend_client import BackendClient
 from frontends.gamespy.library.network.tcp_handler import TcpConnection
-from frontends.gamespy.protocols.game_status.aggregations.gscrypt import GSCrypt
+from frontends.gamespy.protocols.game_status.aggregates.gscrypt import GSCrypt
 
 
 class NetworkTests(unittest.TestCase):
     def test_gp_partial_tail(self):
         buf = FrameBuffer(b"\\final\\")
-        self.assertEqual(list(buf.feed(b"\\ka\\\\final\\\\login\\user")), [b"\\ka\\\\final\\"])
+        self.assertEqual(
+            list(buf.feed(b"\\ka\\\\final\\\\login\\user")), [b"\\ka\\\\final\\"]
+        )
         self.assertEqual(list(buf.feed(b"\\fin")), [])
         self.assertEqual(list(buf.feed(b"al\\")), [b"\\login\\user\\final\\"])
 
@@ -27,11 +32,16 @@ class NetworkTests(unittest.TestCase):
         wire = b"".join(frames)
         for i in range(len(wire) + 1):
             buf = FrameBuffer()
-            self.assertEqual(list(buf.feed(wire[:i])) + list(buf.feed(wire[i:])), frames)
+            self.assertEqual(
+                list(buf.feed(wire[:i])) + list(buf.feed(wire[i:])), frames
+            )
 
     def test_limits(self):
-        for buf, data in [(FrameBuffer(), b"\0\0"), (FrameBuffer(limit=10), b"\0\x0b"),
-                          (FrameBuffer(b"\n", limit=4), b"abcd")]:
+        for buf, data in [
+            (FrameBuffer(), b"\0\0"),
+            (FrameBuffer(limit=10), b"\0\x0b"),
+            (FrameBuffer(b"\n", limit=4), b"abcd"),
+        ]:
             with self.assertRaises(ValueError):
                 list(buf.feed(data))
 
@@ -48,7 +58,9 @@ class NetworkTests(unittest.TestCase):
 
         def dispatch(line):
             received.append(line)
-            conn._client.crypto = SimpleNamespace(decrypt=lambda data: bytes(b ^ 1 for b in data))
+            conn._client.crypto = SimpleNamespace(
+                decrypt=lambda data: bytes(b ^ 1 for b in data)
+            )
 
         conn._client.dispatch_frame.side_effect = dispatch
         line = "PRIVMSG #room :你好\r\n".encode()
@@ -61,7 +73,9 @@ class NetworkTests(unittest.TestCase):
         conn = self.connection("GameStatus")
         cipher = GSCrypt()
         received = []
-        conn._client.on_received.side_effect = lambda data: received.append(cipher.decrypt(data))
+        conn._client.on_received.side_effect = lambda data: received.append(
+            cipher.decrypt(data)
+        )
         frames = [b"\\auth\\1\\final\\", b"\\newgame\\2\\final\\"]
         wire = b"".join(cipher.encrypt(line) for line in frames)
         conn.on_received(wire[:3])
@@ -75,8 +89,9 @@ class NetworkTests(unittest.TestCase):
         session.post.side_effect = requests.ReadTimeout()
         with self.assertRaises(UniSpyException):
             client.post("http://localhost/", json={})
-        session.post.assert_called_once_with("http://localhost/", json={}, timeout=(3, 10),
-                                             allow_redirects=False)
+        session.post.assert_called_once_with(
+            "http://localhost/", json={}, timeout=(3, 10), allow_redirects=False
+        )
         session.close.assert_called_once()
 
     @patch("requests.Session")
@@ -86,7 +101,9 @@ class NetworkTests(unittest.TestCase):
         response = factory.return_value.post.return_value
         response.status_code = 450
         response.json.return_value = {"message": "test"}
-        self.assertEqual(client.post_json("http://localhost/"), (450, {"message": "test"}))
+        self.assertEqual(
+            client.post_json("http://localhost/"), (450, {"message": "test"})
+        )
         response.json.side_effect = ValueError()
         with self.assertRaises(UniSpyException):
             client.post_json("http://localhost/")

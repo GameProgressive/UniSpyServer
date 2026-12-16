@@ -9,7 +9,7 @@ import httpx
 import core.contracts.base as core
 from backends.protocols.gamespy.urs import allocate
 from core.contracts.urs import CreateRelay, address
-from frontends.gamespy.protocols.urs.server_launcher import Service
+from frontends.gamespy.protocols.urs.applications.server_launcher import Service
 
 
 class RelayTests(unittest.TestCase):

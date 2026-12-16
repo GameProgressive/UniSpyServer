@@ -1,0 +1,56 @@
+"""Authenticated session management for the optional GameSpy UDP relay."""
+
+import os
+import socket
+from ipaddress import IPv4Address
+from uuid import NAMESPACE_URL, uuid5
+
+from core.configs import ServerConfig
+from core.contracts.urs import token
+from frontends.library.abstractions.server_launcher import ServiceBase, ServicesFactory
+from frontends.library.network.http_handler import HttpService
+from frontends.library.network.http_wire import RateLimit
+
+from ..node import Node
+from .client import Control
+
+
+class Service(ServiceBase):
+    def __init__(self):
+        bind = os.getenv("UNISPY_URS_API_BIND", "127.0.0.1:30720")
+        host, _, port = bind.rpartition(":")
+        config = ServerConfig(
+            protocol="gamespy",
+            server_name="URS",
+            server_id=uuid5(NAMESPACE_URL, f"unispy:urs:{socket.gethostname()}:{bind}"),
+            listening_address=str(IPv4Address(host)),
+            listening_port=int(port),
+        )
+        auth = ("Bearer " + token()).encode()
+        relay = Node()
+
+        class Client(Control):
+            credential = auth
+            node = relay
+            rate = RateLimit(120)
+
+        class Server(HttpService):
+            def start(self):
+                relay.thread.start()
+                super().start()
+
+            def stop(self):
+                try:
+                    super().stop()
+                finally:
+                    relay.close()
+
+        try:
+            super().__init__(config, Client, Server)
+        except Exception:
+            relay.close()
+            raise
+
+
+if __name__ == "__main__":
+    ServicesFactory([Service()]).start()

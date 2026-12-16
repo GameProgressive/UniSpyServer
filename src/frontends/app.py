@@ -82,7 +82,7 @@ if __name__ == "__main__":
         launchers.extend(gateway_services(group))
 
     if os.getenv("UNISPY_URS_ENABLED") == "1":
-        from frontends.gamespy.protocols.urs.server_launcher import (
+        from frontends.gamespy.protocols.urs.applications.server_launcher import (
             Service as UrsService,
         )
 

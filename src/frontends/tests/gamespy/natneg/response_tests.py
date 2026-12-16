@@ -1,6 +1,6 @@
 import unittest
 
-from frontends.gamespy.protocols.natneg.aggregations.enums import (
+from frontends.gamespy.protocols.natneg.aggregates.enums import (
     ConnectPacketStatus,
     NatClientIndex,
     NatPortType,

@@ -5,14 +5,11 @@ from frontends.gamespy.protocols.query_report.aggregates.enums import GameServer
 from frontends.gamespy.protocols.query_report.aggregates.game_server_info import (
     GameServerInfo,
 )
-from frontends.gamespy.protocols.server_browser.v2.abstractions.contracts import (
-    RequestBase,
-)
-from frontends.gamespy.protocols.server_browser.v2.abstractions.handlers import (
+from frontends.gamespy.protocols.server_browser.v2.abstractions.handler import (
     CmdHandlerBase,
     ServerListUpdateOptionHandlerBase,
 )
-from frontends.gamespy.protocols.server_browser.v2.aggregations.enums import (
+from frontends.gamespy.protocols.server_browser.v2.aggregates.enums import (
     # RequestType,
     ServerListUpdateOption,
 )
@@ -26,14 +23,14 @@ from frontends.gamespy.protocols.server_browser.v2.contracts.responses import (
     DeleteServerInfoResponse,
     P2PGroupRoomListResponse,
     ServerFullInfoListResponse,
-    ServerMainListResponse,
     ServerInfoResponse,
+    ServerMainListResponse,
 )
 from frontends.gamespy.protocols.server_browser.v2.contracts.results import (
     P2PGroupRoomListResult,
     ServerFullInfoListResult,
-    ServerMainListResult,
     ServerInfoResult,
+    ServerMainListResult,
 )
 
 
@@ -87,8 +84,7 @@ class AdHocHandler(CmdHandlerBase):
                 == ServerListUpdateOption.P2P_SERVER_MAIN_LIST
             )
         ):
-            client.log_info(
-                f"Sending AdHoc message {self._message.status} to client")
+            client.log_info(f"Sending AdHoc message {self._message.status} to client")
             client.send(self.response)
 
 
@@ -97,15 +93,13 @@ class ClientMessageHandler(CmdHandlerBase):
     receive client natneg request send to backend to broadcast to qr services
     client(natneg request) -> backend -> broker -> backend_x -> frontend_x -> game server
     """
+
     _request: ClientMessageRequest
 
     def __init__(self, client: Client, request: ClientMessageRequest) -> None:
         assert isinstance(request, ClientMessageRequest)
         super().__init__(client, request)
         # we just need send the message to backend, then backend will send to queryreport frontend, query report frontend will handle for us
-
-
-
 
 
 class ServerInfoHandler(CmdHandlerBase):

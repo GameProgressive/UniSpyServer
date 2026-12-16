@@ -1,7 +1,7 @@
 from typing import final
 
 from frontends.gamespy.protocols.query_report.applications.client import Client
-from frontends.gamespy.protocols.query_report.v2.abstractions.handlers import (
+from frontends.gamespy.protocols.query_report.v2.abstractions.handler import (
     CmdHandlerBase,
 )
 from frontends.gamespy.protocols.query_report.v2.contracts.requests import (
@@ -103,7 +103,6 @@ class HeartbeatHandler(CmdHandlerBase):
 
 @final
 class KeepAliveHandler(CmdHandlerBase):
-
     def __init__(self, client: Client, request: KeepAliveRequest) -> None:
         assert isinstance(request, KeepAliveRequest)
         super().__init__(client, request)

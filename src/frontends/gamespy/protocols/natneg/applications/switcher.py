@@ -1,7 +1,6 @@
 from frontends.gamespy.library.abstractions.switcher import SwitcherBase
-from frontends.gamespy.library.exceptions.general import UniSpyException
-from frontends.gamespy.protocols.natneg.abstractions.handlers import CmdHandlerBase
-from frontends.gamespy.protocols.natneg.aggregations.enums import CommandName
+from frontends.gamespy.protocols.natneg.abstractions.handler import CmdHandlerBase
+from frontends.gamespy.protocols.natneg.aggregates.enums import CommandName
 from frontends.gamespy.protocols.natneg.applications.client import Client
 from frontends.gamespy.protocols.natneg.applications.handlers import (
     AddressCheckHandler,
@@ -70,8 +69,8 @@ class Switcher(SwitcherBase):
             case CommandName.REPORT:
                 return ReportHandler(self._client, ReportRequest.gs_parse(raw_request))
             case CommandName.PRE_INIT:
-                from .preinit import PreInitHandler
                 from ..abstractions.contracts import RequestBase
+                from .preinit import PreInitHandler
 
                 if len(raw_request) < 18:
                     return None

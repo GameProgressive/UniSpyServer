@@ -2,10 +2,10 @@ import unittest
 
 import responses
 
-from frontends.gamespy.protocols.game_status.aggregations.enums import (
+from frontends.gamespy.protocols.game_status.aggregates.enums import (
     PersistStorageType,
 )
-from frontends.gamespy.protocols.game_status.aggregations.gscrypt import GSCrypt
+from frontends.gamespy.protocols.game_status.aggregates.gscrypt import GSCrypt
 from frontends.gamespy.protocols.game_status.applications.handlers import (
     AuthPlayerHandler,
     SetPlayerDataHandler,

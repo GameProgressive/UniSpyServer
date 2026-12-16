@@ -1,5 +1,5 @@
 from frontends.gamespy.library.encryption.gs_encryption import CLIENT_KEY, SERVER_KEY
-from frontends.gamespy.protocols.chat.abstractions.contract import (
+from frontends.gamespy.protocols.chat.abstractions.contracts import (
     SERVER_DOMAIN,
     ResponseBase,
 )

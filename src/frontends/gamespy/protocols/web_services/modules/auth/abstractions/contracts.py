@@ -18,7 +18,7 @@ from core.contracts.web_services.auth.base import LoginResultBase as LoginResult
 from core.contracts.web_services.auth.base import ResultBase as ResultBase
 from core.contracts.web_services.auth.certificate import server_data, signed_data
 from frontends.gamespy.library.network.http_data import HttpData
-from frontends.gamespy.protocols.web_services.aggregations.soap_envelop import (
+from frontends.gamespy.protocols.web_services.aggregates.soap_envelop import (
     SoapEnvelop,
 )
 from frontends.gamespy.protocols.web_services.modules.auth.aggregates.enums import (

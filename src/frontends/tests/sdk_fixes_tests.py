@@ -1,11 +1,11 @@
 """Replay packets from the eight-byte GP, SOAP and default socket SDK run."""
 
 import json
+import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from types import SimpleNamespace
-import unittest
 from unittest.mock import patch
-import xml.etree.ElementTree as ET
 
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
@@ -17,18 +17,22 @@ from frontends.gamespy.protocols.natneg.contracts.requests import (
     InitRequest,
     ReportRequest,
 )
-from frontends.gamespy.protocols.natneg.contracts.results import ConnectResult
 from frontends.gamespy.protocols.natneg.contracts.responses import ConnectResponse
-from frontends.gamespy.protocols.presence_search_player.contracts import (
-    requests as search,
-    responses as sr,
-    results as s,
-)
+from frontends.gamespy.protocols.natneg.contracts.results import ConnectResult
 from frontends.gamespy.protocols.presence_connection_manager.contracts import (
     requests as gp,
+)
+from frontends.gamespy.protocols.presence_connection_manager.contracts import (
     responses as gr,
+)
+from frontends.gamespy.protocols.presence_connection_manager.contracts import (
     results as g,
 )
+from frontends.gamespy.protocols.presence_search_player.contracts import (
+    requests as search,
+)
+from frontends.gamespy.protocols.presence_search_player.contracts import responses as sr
+from frontends.gamespy.protocols.presence_search_player.contracts import results as s
 from frontends.gamespy.protocols.web_services.modules.auth.abstractions import (
     contracts as auth,
 )
@@ -38,11 +42,11 @@ from frontends.gamespy.protocols.web_services.modules.auth.aggregates.exceptions
 from frontends.gamespy.protocols.web_services.modules.auth.contracts.requests import (
     LoginProfileRequest,
 )
-from frontends.gamespy.protocols.web_services.modules.auth.contracts.results import (
-    LoginProfileResult,
-)
 from frontends.gamespy.protocols.web_services.modules.auth.contracts.responses import (
     LoginProfileResponse,
+)
+from frontends.gamespy.protocols.web_services.modules.auth.contracts.results import (
+    LoginProfileResult,
 )
 
 PACKETS = json.loads(Path(__file__).with_name("sdk_fix_packets.json").read_text())
@@ -156,6 +160,7 @@ class SDKFixTests(unittest.TestCase):
 
     def test_profile_checks_password_and_bound_cdkey(self):
         from unittest.mock import Mock
+
         from backends.protocols.gamespy.web_services.data import authenticate_profile
         from frontends.gamespy.library.extentions.password_encoder import get_md5_hash
 
@@ -178,9 +183,9 @@ class SDKFixTests(unittest.TestCase):
         self.assertIsNotNone(check(digest, "fixture"))
 
     def test_default_report_uses_nn1_when_gp_missing(self):
-        from backends.protocols.gamespy.natneg.handlers import ReportHandler
         from backends.protocols.gamespy.natneg import data
-        from frontends.gamespy.protocols.natneg.aggregations.enums import NatPortType
+        from backends.protocols.gamespy.natneg.handlers import ReportHandler
+        from frontends.gamespy.protocols.natneg.aggregates.enums import NatPortType
 
         handler = object.__new__(ReportHandler)
         handler._session = object()

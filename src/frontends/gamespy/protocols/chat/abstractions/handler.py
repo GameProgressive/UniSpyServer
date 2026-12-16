@@ -8,7 +8,7 @@ from core.contracts.chat.channel import (
 from frontends.gamespy.library.abstractions.client import ClientBase
 from frontends.gamespy.library.configs import CONFIG
 from frontends.gamespy.library.network.backend_client import backend
-from frontends.gamespy.protocols.chat.abstractions.contract import (
+from frontends.gamespy.protocols.chat.abstractions.contracts import (
     ChatChannelCaches,
     RequestBase,
     ResponseBase,

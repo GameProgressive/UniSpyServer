@@ -1,26 +1,26 @@
-from typing import TYPE_CHECKING, Optional, cast
+from typing import TYPE_CHECKING, cast
 
 from frontends.gamespy.library.abstractions.switcher import SwitcherBase
 from frontends.gamespy.protocols.server_browser.aggregates.exceptions import (
     ServerBrowserException,
 )
-from frontends.gamespy.protocols.server_browser.v2.abstractions.handlers import (
+from frontends.gamespy.protocols.server_browser.v2.abstractions.handler import (
     CmdHandlerBase,
 )
-from frontends.gamespy.protocols.server_browser.v2.aggregations.enums import (
+from frontends.gamespy.protocols.server_browser.v2.aggregates.enums import (
     CommandName,
     ServerListUpdateOption,
 )
-from frontends.gamespy.protocols.server_browser.v2.aggregations.exceptions import (
+from frontends.gamespy.protocols.server_browser.v2.aggregates.exceptions import (
     SBException,
 )
 from frontends.gamespy.protocols.server_browser.v2.applications.client import Client
 from frontends.gamespy.protocols.server_browser.v2.applications.handlers import (
-    P2PGroupRoomListHandler,
     ClientMessageHandler,
+    P2PGroupRoomListHandler,
     ServerFullInfoListHandler,
-    ServerMainListHandler,
     ServerInfoHandler,
+    ServerMainListHandler,
 )
 from frontends.gamespy.protocols.server_browser.v2.contracts.requests import (
     ClientMessageRequest,
@@ -54,9 +54,7 @@ class Switcher(SwitcherBase):
                 handler = self.__check_update_option(req)
                 return handler
             case CommandName.SERVER_INFO_REQUEST:
-                return ServerInfoHandler(
-                    self._client, ServerInfoRequest.gs_parse(req)
-                )
+                return ServerInfoHandler(self._client, ServerInfoRequest.gs_parse(req))
             case CommandName.SERVER_MESSAGE_REQUEST:
                 return ClientMessageHandler(
                     self._client, ClientMessageRequest.gs_parse(req)
@@ -76,7 +74,10 @@ class Switcher(SwitcherBase):
             | ServerListUpdateOption.ALTERNATE_SOURCE_IP
         )
         match int(req.update_option) & ~int(modifiers):
-            case ServerListUpdateOption.SERVER_MAIN_LIST | ServerListUpdateOption.P2P_SERVER_MAIN_LIST:
+            case (
+                ServerListUpdateOption.SERVER_MAIN_LIST
+                | ServerListUpdateOption.P2P_SERVER_MAIN_LIST
+            ):
                 return ServerMainListHandler(self._client, req)
             case ServerListUpdateOption.P2P_GROUP_ROOM_LIST:
                 return P2PGroupRoomListHandler(

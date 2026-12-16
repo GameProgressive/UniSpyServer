@@ -1,4 +1,3 @@
-from enum import Enum
 from typing import TYPE_CHECKING
 
 from frontends.gamespy.library.exceptions.general import UniSpyException
@@ -9,16 +8,14 @@ if TYPE_CHECKING:
     )
 
 
-class ConnectStatus(Enum):
-    WAITING_FOR_ANOTHER = 0
-    CONNECTING = 1
-    FINISHED = 2
+from ..aggregates.enums import ConnectStatus as ConnectStatus
 
 
 class ConnectionListener:
     """
     manage and monitor the connections
     """
+
     cookie_pool: dict[int, list["Client"]] = {}
     client_pool: dict[str, "Client"] = {}
 
@@ -52,7 +49,8 @@ class ConnectionListener:
         else:
             clients = ConnectionListener.cookie_pool[cookie]
             ConnectionListener.check_whether_accept_new_connection(
-                cookie, client, clients)
+                cookie, client, clients
+            )
 
     @staticmethod
     def get_another_client(cookie: int, client: "Client"):
@@ -76,14 +74,17 @@ class ConnectionListener:
             return True
 
     @staticmethod
-    def check_whether_accept_new_connection(cookie: int, client: "Client", clients: list["Client"]):
+    def check_whether_accept_new_connection(
+        cookie: int, client: "Client", clients: list["Client"]
+    ):
         # if current clients is in the pair
         if len(clients) == 2:
             if client in clients:
                 return
             else:
                 raise UniSpyException(
-                    f"cookie: {cookie} is alive, you can not neogotiate with exist connections")
+                    f"cookie: {cookie} is alive, you can not neogotiate with exist connections"
+                )
 
         # if current client is not in the pair
         if len(clients) == 1 and client not in clients:

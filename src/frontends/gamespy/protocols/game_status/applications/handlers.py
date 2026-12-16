@@ -1,4 +1,4 @@
-from frontends.gamespy.protocols.game_status.abstractions.handlers import CmdHandlerBase
+from frontends.gamespy.protocols.game_status.abstractions.handler import CmdHandlerBase
 from frontends.gamespy.protocols.game_status.applications.client import Client
 from frontends.gamespy.protocols.game_status.contracts.requests import (
     AuthGameRequest,

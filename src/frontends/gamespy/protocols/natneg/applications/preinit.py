@@ -2,8 +2,9 @@
 
 from threading import Lock
 from time import monotonic
+
 from frontends.gamespy.protocols.natneg.abstractions.contracts import MAGIC_DATA
-from frontends.gamespy.protocols.natneg.abstractions.handlers import CmdHandlerBase
+from frontends.gamespy.protocols.natneg.abstractions.handler import CmdHandlerBase
 from frontends.gamespy.protocols.natneg.applications.client import Client
 
 

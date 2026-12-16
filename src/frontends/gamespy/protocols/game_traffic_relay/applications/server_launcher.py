@@ -11,7 +11,7 @@ from frontends.gamespy.protocols.game_traffic_relay.applications.client import C
 from frontends.gamespy.protocols.game_traffic_relay.applications.connection import (
     ConnectionListener,
 )
-from frontends.gamespy.protocols.game_traffic_relay.contracts.general import (
+from frontends.gamespy.protocols.game_traffic_relay.contracts.requests import (
     GtrHeartbeatData,
 )
 

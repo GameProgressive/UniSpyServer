@@ -11,7 +11,7 @@ from frontends.gamespy.protocols.query_report.aggregates.game_server_info import
 from frontends.gamespy.protocols.query_report.aggregates.peer_room_info import (
     PeerRoomInfo,
 )
-from frontends.gamespy.protocols.server_browser.v2.aggregations.enums import (
+from frontends.gamespy.protocols.server_browser.v2.aggregates.enums import (
     GameServerFlags,
     ServerListUpdateOption,
 )
@@ -94,15 +94,12 @@ class ResponseTests(unittest.TestCase):
 
         self.assertEqual(
             response.sending_buffer,
-            b"\x00\x22\x02\x80\xc0\x00\x02\x0a"
-            b"hostname\x00Room\x00mapname\x00arena\x00",
+            b"\x00\x22\x02\x80\xc0\x00\x02\x0ahostname\x00Room\x00mapname\x00arena\x00",
         )
 
     def test_delete_server_info(self):
         response = DeleteServerInfoResponse(
-            ServerInfoResult(
-                game_server_info=create_server_info({"hostname": "Room"})
-            )
+            ServerInfoResult(game_server_info=create_server_info({"hostname": "Room"}))
         )
 
         response.build()
@@ -115,9 +112,7 @@ class ResponseTests(unittest.TestCase):
             flag=GameServerFlags.HAS_FULL_RULES_FLAG,
             game_secret_key="xxxx",
             keys=[],
-            servers_info=[
-                create_server_info({"hostname": "Room", "mapname": "arena"})
-            ],
+            servers_info=[create_server_info({"hostname": "Room", "mapname": "arena"})],
         )
         response = ServerFullInfoListResponse(result)
 

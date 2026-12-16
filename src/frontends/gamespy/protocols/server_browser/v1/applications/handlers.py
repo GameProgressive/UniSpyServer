@@ -1,4 +1,4 @@
-from frontends.gamespy.protocols.server_browser.v1.abstractions.handlers import (
+from frontends.gamespy.protocols.server_browser.v1.abstractions.handler import (
     HandlerBase,
 )
 from frontends.gamespy.protocols.server_browser.v1.contracts.requests import (

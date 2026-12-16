@@ -7,7 +7,7 @@ from frontends.gamespy.library.extentions.string_extentions import (
     convert_keystr_to_list,
     convert_kvstring_to_dictionary,
 )
-from frontends.gamespy.protocols.chat.abstractions.contract import RequestBase
+from frontends.gamespy.protocols.chat.abstractions.contracts import RequestBase
 from frontends.gamespy.protocols.chat.abstractions.handler import (
     ChannelMessageRequestBase,
     ChannelRequestBase,

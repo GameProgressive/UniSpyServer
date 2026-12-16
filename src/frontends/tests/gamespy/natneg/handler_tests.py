@@ -3,11 +3,10 @@ import unittest
 import responses
 
 from frontends.gamespy.library.configs import CONFIG
-from frontends.gamespy.protocols.natneg.aggregations.enums import (
+from frontends.gamespy.protocols.natneg.aggregates.enums import (
+    CommandName,
     NatClientIndex,
     NatPortType,
-    PreInitState,
-    CommandName,
 )
 from frontends.gamespy.protocols.natneg.applications.handlers import (
     AddressCheckHandler,

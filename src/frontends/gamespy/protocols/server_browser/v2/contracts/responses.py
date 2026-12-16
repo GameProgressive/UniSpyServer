@@ -1,7 +1,4 @@
 from frontends.gamespy.library.extentions.encoding import get_bytes
-from frontends.gamespy.protocols.query_report.aggregates.game_server_info import (
-    GameServerInfo,
-)
 from frontends.gamespy.protocols.query_report.aggregates.peer_room_info import (
     PeerRoomInfo,
 )
@@ -9,30 +6,26 @@ from frontends.gamespy.protocols.server_browser.v2.abstractions.contracts import
     AdHocResponseBase,
     ServerListUpdateOptionResponseBase,
 )
-from frontends.gamespy.protocols.server_browser.v2.aggregations.enums import (
+from frontends.gamespy.protocols.server_browser.v2.aggregates.enums import (
     GameServerFlags,
     ResponseType,
 )
-from frontends.gamespy.protocols.server_browser.v2.aggregations.exceptions import (
+from frontends.gamespy.protocols.server_browser.v2.aggregates.exceptions import (
     SBException,
 )
-from frontends.gamespy.protocols.server_browser.v2.aggregations.server_info_builder import (
+from frontends.gamespy.protocols.server_browser.v2.aggregates.server_info_builder import (
     build_server_info_header,
 )
-from frontends.gamespy.protocols.server_browser.v2.aggregations.string_flags import (
+from frontends.gamespy.protocols.server_browser.v2.aggregates.string_flags import (
     ALL_SERVER_END_FLAG,
     NTS_STRING_FLAG,
-    SINGLE_SERVER_END_FLAG,
     STRING_SPLITER,
-)
-from frontends.gamespy.protocols.server_browser.v2.contracts.requests import (
-    ServerListRequest,
 )
 from frontends.gamespy.protocols.server_browser.v2.contracts.results import (
     P2PGroupRoomListResult,
     ServerFullInfoListResult,
-    ServerMainListResult,
     ServerInfoResult,
+    ServerMainListResult,
 )
 
 
@@ -61,7 +54,7 @@ class ServerInfoResponse(AdHocResponseBase):
         self.__build_single_server_full_info()
         msg_leng = bytearray(len(self._buffer).to_bytes(2, "big"))
         # make sure the msg_leng is at first 2 bytes
-        self._buffer = msg_leng+self._buffer
+        self._buffer = msg_leng + self._buffer
         self.sending_buffer = bytes(self._buffer)
 
     def __build_single_server_full_info(self):
@@ -70,8 +63,7 @@ class ServerInfoResponse(AdHocResponseBase):
         )
         self._buffer.extend(header)
         if self._result.game_server_info.data is not None:
-            data_str = ServerInfoResponse._build_kv(
-                self._result.game_server_info.data)
+            data_str = ServerInfoResponse._build_kv(self._result.game_server_info.data)
             self._buffer.extend(data_str)
 
     @staticmethod
@@ -107,11 +99,7 @@ class P2PGroupRoomListResponse(ServerListUpdateOptionResponseBase):
             gamespy_dict = room.get_gamespy_dict()
             for key in self._result.keys:
                 self._buffer.append(NTS_STRING_FLAG)
-                value = (
-                    gamespy_dict[key]
-                    if key in gamespy_dict.keys()
-                    else ""
-                )
+                value = gamespy_dict[key] if key in gamespy_dict.keys() else ""
                 self._buffer.extend(get_bytes(value))
                 self._buffer.append(STRING_SPLITER)
         # apped end flag
@@ -132,7 +120,8 @@ class ServerMainListResponse(ServerListUpdateOptionResponseBase):
             for key in self._result.keys:
                 if key not in info.data:
                     raise SBException(
-                        f"key:{key} is not in server info, please check database")
+                        f"key:{key} is not in server info, please check database"
+                    )
 
     def __build_servers_full_info(self):
         for info in self._result.servers_info:
@@ -161,6 +150,7 @@ class ServerFullInfoListResponse(ServerListUpdateOptionResponseBase):
     currently we send all server info to game to make it pass HAS_FULL_RULES_FLAG
     todo check how this cmd is handled
     """
+
     _result: ServerFullInfoListResult
 
     def build(self) -> None:
@@ -177,5 +167,5 @@ class ServerFullInfoListResponse(ServerListUpdateOptionResponseBase):
             response.build()
             push_buffer.extend(response.sending_buffer)
         # we append the push server full info response (Adhoc response) to the crypt header
-        self._buffer = self._buffer+push_buffer
+        self._buffer = self._buffer + push_buffer
         self.sending_buffer = bytes(self._buffer)

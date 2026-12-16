@@ -5,7 +5,7 @@ from frontends.gamespy.library.abstractions.switcher import SwitcherBase
 from frontends.gamespy.library.configs import ServerConfig
 from frontends.gamespy.library.log.log_manager import LogWriter
 from frontends.gamespy.library.network.tcp_handler import TcpConnection
-from frontends.gamespy.protocols.game_status.aggregations.gscrypt import GSCrypt
+from frontends.gamespy.protocols.game_status.aggregates.gscrypt import GSCrypt
 
 
 class ClientInfo(ClientInfoBase):

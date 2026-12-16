@@ -32,7 +32,7 @@ from core.contracts.web_services.altas.report import validate_snapshot
 from frontends.gamespy.library.network.backend_client import backend
 from frontends.gamespy.library.network.http_data import HttpData
 from frontends.gamespy.protocols.web_services.applications.client import Client
-from frontends.gamespy.protocols.web_services.modules.altas.applications.statistics import (
+from frontends.gamespy.protocols.web_services.modules.atlas.aggregates.enums import (
     NAMESPACE,
 )
 

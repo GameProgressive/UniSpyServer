@@ -1,4 +1,4 @@
-from frontends.gamespy.protocols.web_services.aggregations.soap_envelop import (
+from frontends.gamespy.protocols.web_services.aggregates.soap_envelop import (
     SoapEnvelop,
 )
 from frontends.gamespy.protocols.web_services.modules.direct2game.abstractions.contracts import (

@@ -6,9 +6,9 @@ from frontends.gamespy.library.extentions.string_extentions import (
     get_kv_str_name,
     split_nested_kv_str,
 )
-from frontends.gamespy.protocols.server_browser.v1.aggregations.enums import (
-    Modifier,
+from frontends.gamespy.protocols.server_browser.v1.aggregates.enums import (
     CommandName,
+    Modifier,
 )
 from frontends.gamespy.protocols.server_browser.v1.applications.client import Client
 from frontends.gamespy.protocols.server_browser.v1.applications.handlers import (
@@ -19,7 +19,7 @@ from frontends.gamespy.protocols.server_browser.v1.applications.handlers import 
 from frontends.gamespy.protocols.server_browser.v1.contracts.requests import (
     ServerListRequest,
 )
-from frontends.gamespy.protocols.server_browser.v2.aggregations.exceptions import (
+from frontends.gamespy.protocols.server_browser.v2.aggregates.exceptions import (
     SBException,
 )
 

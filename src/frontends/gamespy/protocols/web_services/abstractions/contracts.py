@@ -3,7 +3,7 @@ import xmltodict
 import core.contracts.web_services.base as shared
 import frontends.gamespy.library.abstractions.contracts as lib
 from core.contracts.web_services.base import ResultBase as ResultBase
-from frontends.gamespy.protocols.web_services.aggregations.soap_envelop import (
+from frontends.gamespy.protocols.web_services.aggregates.soap_envelop import (
     SoapEnvelop,
 )
 

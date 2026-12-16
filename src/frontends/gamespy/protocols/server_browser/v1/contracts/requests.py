@@ -2,7 +2,7 @@ import core.contracts.server_browser.v1.requests as fnt
 from frontends.gamespy.protocols.server_browser.v1.abstractions.contracts import (
     RequestBase,
 )
-from frontends.gamespy.protocols.server_browser.v1.aggregations.enums import Modifier
+from frontends.gamespy.protocols.server_browser.v1.aggregates.enums import Modifier
 
 
 class ValidateRequest(fnt.ValidateRequest, RequestBase):
