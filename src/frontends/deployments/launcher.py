@@ -154,7 +154,11 @@ class Service(ServiceBase):
             else 120
         )
         if spec.transport == "http":
-            Http = type("Http", (self.protocol_client,), {"limiter": limit})
+            Http = type(
+                "Http",
+                (self.protocol_client,),
+                {"limiter": limit, "codecs": routing.codecs},
+            )
 
             super().__init__(config, Http, HttpService)
         elif spec.transport == "udp":

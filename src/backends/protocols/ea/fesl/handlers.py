@@ -146,21 +146,7 @@ class KeepAliveHandler(ServiceHandler):
     def run(self, db: Session, request: fnt.RequestBase) -> Reply:
         if not storage.select_fesl_sessions(db, {"cid": request.connection_id}):
             return Reply(close=True)
-        return Reply(
-            frames=[
-                message(
-                    "fsys",
-                    0x80000000,
-                    {
-                        "TXN": "MemCheck",
-                        "memcheck.[]": 0,
-                        "type": 0,
-                        "salt": 0,
-                        "result": "",
-                    },
-                )
-            ]
-        )
+        return Reply()
 
 
 class GetEntitlementsHandler(ServiceHandler):

@@ -226,7 +226,7 @@ class KeepAliveHandler(ServiceHandler):
 
     def run(self, db: Session, request: fnt.RequestBase) -> Reply:
         _store(db, request).renew()
-        return Reply(frames=[message("PING", 0, {"TID": 0})])
+        return Reply()
 
 
 class CreateGameHandler(ServiceHandler):

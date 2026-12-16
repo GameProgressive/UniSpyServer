@@ -10,6 +10,7 @@ from frontends.library.transport.rest import send
 
 
 class GatewayClient(ClientBase):
+    codecs: dict[tuple[str, str], object] | None = None
     switcher_type: type[PacketSwitcher]
 
     def exchange(self, packet: Request) -> Response:
@@ -19,7 +20,7 @@ class GatewayClient(ClientBase):
             self.connection.remote_ip,
             self.connection.remote_port,
         )
-        return self.dispatch_packet(packet, post)
+        return self.dispatch_packet(packet, post, self.codecs)
 
     def dispatch_packet(self, packet: Request, post, channels=None) -> Response:
         name = self.server_config.server_name

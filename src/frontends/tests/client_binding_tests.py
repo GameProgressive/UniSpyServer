@@ -58,3 +58,60 @@ class BindingTests(TestCase):
             self.assertNotIn(group[0][0], Client.pool.values())
         self.assertIsNot(calls[0][0], calls[-1][0])
         self.assertNotEqual(calls[0][2], calls[-1][2])
+
+    def test_medius_disconnect_notified_once_and_keys_released(self):
+        from frontends.sce.protocols.mas.applications.server_launcher import (
+            Service as MAS,
+        )
+
+        config = ServerConfig(
+            protocol="sce",
+            server_id=uuid4(),
+            server_name="MAS",
+            listening_address="127.0.0.1",
+            listening_port=0,
+        )
+        peers = Peers()
+        other = Peers()
+        other.codecs[("mas", "unrelated")] = object()
+        service = MAS(config, peers)
+        calls = []
+
+        def send(path, body):
+            action = body["data"]["command"]["operation"]
+            calls.append(action)
+            return {"operation": action}
+
+        with patch.object(rpc, "send", side_effect=send):
+            service.start()
+            try:
+                with socket.create_connection(
+                    ("127.0.0.1", service.config.listening_port), timeout=3
+                ) as sock:
+                    sock.sendall(b"\x01\x00\x00")
+                    self.assertEqual(sock.recv(1), b"")
+            finally:
+                service.stop()
+        self.assertEqual(calls, ["Connect", "Disconnect"])
+        self.assertFalse(peers.codecs)
+        self.assertIn(("mas", "unrelated"), other.codecs)
+
+    def test_heartbeat_is_built_locally_only_after_renewal(self):
+        from core.contracts.gateway import Request
+        from core.contracts.ea.frames import decode
+        from frontends.tests.replay import dispatch
+
+        for name, kind in (("FESL", "fsys"), ("Theater", "PING")):
+            tick = Request(method="TICK", path="/client", connection_id="sample")
+
+            def renew(path, fields):
+                self.assertTrue(path.endswith("/KeepAliveHandler"))
+                return {"operation": "KeepAlive"}
+
+            response = dispatch(name, tick, renew)
+            self.assertEqual(decode(response.body).kind, kind)
+            closed = dispatch(
+                name, tick, lambda *args: {"operation": "KeepAlive", "close": True}
+            )
+            self.assertTrue(closed.close)
+            self.assertFalse(closed.body)

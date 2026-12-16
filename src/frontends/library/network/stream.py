@@ -50,6 +50,7 @@ class SocketClient(GatewayClient):
         self.template = template
         self.channel = Channel(stream)
         self.peers = peers
+        self.codecs = peers.codecs
         key = template.connection_id
         self.peers.track(spec.family, key, self.channel)
         try:
@@ -63,6 +64,7 @@ class SocketClient(GatewayClient):
                 if spec.transport not in ("ladder", "blaze"):
                     self._process("CLOSE")
             finally:
+                peers.codecs.pop((spec.module, key), None)
                 self.on_disconnected()
 
     def datagram(self, data: bytes, host: str, port: int, peers: Peers):

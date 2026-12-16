@@ -1,3 +1,4 @@
+from core.contracts.ea.commands import message
 from ..abstractions.contracts import ResponseBase
 from . import results
 
@@ -12,6 +13,29 @@ class DisconnectResponse(ResponseBase):
 
 class KeepAliveResponse(ResponseBase):
     model = results.KeepAliveResult
+
+    def build(self):
+        result = self._result
+        assert isinstance(result, results.KeepAliveResult)
+        if result.close or result.status != 200 or result.frames:
+            return result
+        return result.model_copy(
+            update={
+                "frames": [
+                    message(
+                        "fsys",
+                        0x80000000,
+                        {
+                            "TXN": "MemCheck",
+                            "memcheck.[]": 0,
+                            "type": 0,
+                            "salt": 0,
+                            "result": "",
+                        },
+                    )
+                ]
+            }
+        )
 
 
 class GetEntitlementsResponse(ResponseBase):

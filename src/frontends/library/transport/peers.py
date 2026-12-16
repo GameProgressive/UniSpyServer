@@ -34,6 +34,8 @@ class Peers:
 
     def __init__(self):
         self._lock = threading.Lock()
+        # Negotiated protocol state is visible only to listeners in this group.
+        self.codecs: dict[tuple[str, str], object] = {}
         self._channels: dict[tuple[str, str], Channel] = {}
         self._sockets: dict[tuple[str, str, int], socket.socket] = {}
 
