@@ -14,7 +14,6 @@ from backends.library.abstractions.contracts import RequestBase
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.library.networks.websocket_manager import WebsocketManager
 from backends.routers import home
-from backends.services import register
 
 
 class WriteHandler(HandlerBase):
@@ -48,13 +47,6 @@ class LifecycleTests(unittest.TestCase):
     def test_rollback_on_result_failure(self):
         self.assertEqual(self.write(True), 0)
 
-    def test_shared_id_has_distinct_leases(self):
-        server = uuid4()
-        self.assertNotEqual(
-            register.lease_key(server, "Chat"),
-            register.lease_key(server, "QueryReport"),
-        )
-
     def test_old_websocket_disconnect(self):
         async def check():
             manager = WebsocketManager()
@@ -68,7 +60,7 @@ class LifecycleTests(unittest.TestCase):
 
         asyncio.run(check())
 
-    @patch.object(home, "leases")
+    @patch.object(home, "replay_cache")
     @patch.object(home, "init_database")
     def test_readiness(self, db, redis):
         body = home.HealthRequest.model_validate(

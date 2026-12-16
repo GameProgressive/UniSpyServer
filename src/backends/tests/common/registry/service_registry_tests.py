@@ -181,3 +181,23 @@ class RegistryTests(TestCase):
             old.result(timeout=5)
         self.assertEqual(self.post("heartbeat", self.old).status_code, 409)
         self.assertEqual(self.discover(online=True)[0]["listening_port"], 2222)
+
+    def test_shared_id_has_independent_service_heartbeats(self):
+        for name in ("Chat", "QueryReport"):
+            self.assertEqual(
+                self.post("register", self.current, server_name=name).status_code, 200
+            )
+        self.assertEqual(
+            self.post("unregister", self.current, server_name="Chat").json(),
+            {"removed": True},
+        )
+        self.assertEqual(
+            self.post("heartbeat", self.current, server_name="Chat").status_code, 409
+        )
+        self.assertEqual(
+            self.post("heartbeat", self.current, server_name="QueryReport").status_code,
+            200,
+        )
+        self.assertEqual(
+            [row["server_name"] for row in self.discover(online=True)], ["QueryReport"]
+        )
