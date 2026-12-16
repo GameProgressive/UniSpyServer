@@ -27,6 +27,7 @@ from backends.protocols.gamespy.chat.handlers import (
     ModeHandler,
     NamesHandler,
     NickHandler,
+    NoticeHandler,
     PartHandler,
     PingHandler,
     PrivateHandler,
@@ -333,7 +334,9 @@ def atm(request: AtmRequest) -> AtmResponse:
 
 @router.post(f"{CHAT}/NoticeHandler", responses=RESPONSES_DEF)
 def notice(request: NoticeRequest) -> NoticeResponse:
-    raise NotImplementedError()
+    handler = NoticeHandler(request)
+    handler.handle()
+    return handler.response
 
 
 @router.post(f"{CHAT}/PrivateHandler", responses=RESPONSES_DEF)

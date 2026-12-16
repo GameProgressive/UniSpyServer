@@ -152,6 +152,11 @@ class Client(ClientBase):
                 Client.channel_pool.get(event.message.target_name, {}).values()
             )
         for peer in peers:
+            if (
+                event.message.exclude_endpoint == peer.connection.ip_endpoint
+                and event.sender_server_id == peer.server_config.server_id
+            ):
+                continue
             peer.log_network_broadcast(event.message.message)
             try:
                 with peer._send_lock:

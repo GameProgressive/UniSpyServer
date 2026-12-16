@@ -370,7 +370,9 @@ class NoticeResponse(ResponseBase):
             self._result.sender_nick_name, self._result.sender_user_name
         )
 
-        self.sending_buffer = f":{irc_prefix} {ResponseCode.NOTICE.value} {self._result.target_name} {self._result.message}\r\n"
+        target = self._result.target_name
+        prefix = ":" if target.startswith("#") else ""
+        self.sending_buffer = f":{irc_prefix} {ResponseCode.NOTICE.value} {target} {prefix}{self._result.message}\r\n"
 
 
 class PrivateResponse(ResponseBase):

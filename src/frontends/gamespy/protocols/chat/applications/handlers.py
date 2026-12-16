@@ -268,7 +268,7 @@ class QuitHandler(CmdHandlerBase):
                 channel_name=channel_name,
                 reason=self._request.reason,
             )
-            handler = PartHandler(self._client, req)
+            handler = PartHandler(self._client, req, acknowledge=False)
             handler.handle()
             self._client.leave_channel(channel_name)
         super()._data_operate()
@@ -360,6 +360,7 @@ class JoinHandler(ChannelHandlerBase):
         assert isinstance(request, JoinRequest)
         request.profile_id = client.info.login_profile_id
         super().__init__(client, request)
+        self._is_except_sender = True
         self._is_broadcast = True
 
     def _response_send(self) -> None:
@@ -435,14 +436,20 @@ class PartHandler(ChannelHandlerBase):
     _result: PartResult
     _response: PartResponse
 
-    def __init__(self, client: Client, request: PartRequest):
+    def __init__(
+        self, client: Client, request: PartRequest, *, acknowledge: bool = True
+    ):
         assert isinstance(request, PartRequest)
+        self._acknowledge = acknowledge
         super().__init__(client, request)
+        self._is_except_sender = True
         self._is_broadcast = True
 
     def _response_send(self) -> None:
         self._client.leave_channel(self._result.channel_name)
         super()._response_send()
+        if self._acknowledge:
+            self._client.send(self._response)
 
 
 class SetChannelKeyHandler(ChannelHandlerBase):

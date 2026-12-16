@@ -10,6 +10,7 @@ from .results import KickResult, PrivateResult
 class ChannelMessage(BaseModel):
     target_name: str
     message: str
+    exclude_endpoint: str | None = None
 
 
 class WebsocketMessage(WsMessage):

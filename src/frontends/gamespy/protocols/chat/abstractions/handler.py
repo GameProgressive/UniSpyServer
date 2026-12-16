@@ -122,6 +122,11 @@ class ChannelHandlerBase(PostLoginHandlerBase):
             message=ChannelMessage(
                 target_name=self._request.channel_name,
                 message=self._response.sending_buffer,
+                exclude_endpoint=(
+                    self._client.connection.ip_endpoint
+                    if self._is_except_sender
+                    else None
+                ),
             ),
         )
         resp = backend.post(

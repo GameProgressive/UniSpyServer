@@ -356,6 +356,93 @@ class ChatDirectoryTests(TestCase):
             400,
         )
 
+    def test_three_clients_channel_delivery(self):
+        alice, bob, eve = (self.connect(nick) for nick in ("Alice", "Bob", "Eve"))
+        clients = (alice, bob, eve)
+
+        def exchange(sender, command, expected, recipients):
+            self.broker.reset_mock()
+            for conn in clients:
+                conn.handler.request.sendall.reset_mock()
+            self.replay(sender, command)
+            self.broker.publish_message.assert_called_once()
+            # Deliver after JOIN/PART has updated local membership.
+            event = self.broker.publish_message.call_args.args[0]
+            Client.websocket_message_callback(event)
+            for conn in clients:
+                output = (
+                    b"".join(
+                        call.args[0]
+                        for call in conn.handler.request.sendall.call_args_list
+                    )
+                    .decode()
+                    .splitlines()
+                )
+                lines = [
+                    line
+                    for line in output
+                    if " 353 " not in line and " 366 " not in line
+                ]
+                self.assertEqual(
+                    lines, [expected] if conn in recipients else [], command
+                )
+
+        exchange(alice, "JOIN #room", ":Alice!userAlice@unispy.net JOIN #room", [alice])
+        exchange(bob, "JOIN #room", ":Bob!userBob@unispy.net JOIN #room", [alice, bob])
+        exchange(
+            alice,
+            "PRIVMSG #room :hello",
+            ":Alice!userAlice@unispy.net PRIVMSG #room :hello",
+            [bob],
+        )
+        exchange(eve, "JOIN #room", ":Eve!userEve@unispy.net JOIN #room", clients)
+        for sender, nick in zip(clients, ("Alice", "Bob", "Eve"), strict=True):
+            exchange(
+                sender,
+                f"PRIVMSG #room :from {nick}",
+                f":{nick}!user{nick}@unispy.net PRIVMSG #room :from {nick}",
+                [c for c in clients if c is not sender],
+            )
+        exchange(
+            bob,
+            "NOTICE #room :news",
+            ":Bob!userBob@unispy.net NOTICE #room :news",
+            [alice, eve],
+        )
+        exchange(
+            eve, "PART #room :bye", ":Eve!userEve@unispy.net PART #room :bye", clients
+        )
+        exchange(
+            bob,
+            "PRIVMSG #room :after",
+            ":Bob!userBob@unispy.net PRIVMSG #room :after",
+            [alice],
+        )
+
+        exchange(
+            bob,
+            "PART #room :bye",
+            ":Bob!userBob@unispy.net PART #room :bye",
+            [alice, bob],
+        )
+        exchange(
+            alice,
+            "PART #room :last",
+            ":Alice!userAlice@unispy.net PART #room :last",
+            [alice],
+        )
+        self.assertNotIn("#room", Client.channel_pool)
+
+    def test_channel_exclusion_is_scoped_to_sending_server(self):
+        peer = self.connect("Peer", remote=True)
+        self.join(peer, "#room")
+        event = chat_event.validate_json(self.broker.publish_message.call_args.args[0])
+        event.sender_server_id = self.server
+        send = peer.handler.request.sendall
+        send.reset_mock()
+        Client.websocket_message_callback(event.model_dump_json())
+        send.assert_called_once_with(b":Peer!userPeer@unispy.net JOIN #room\r\n")
+
     def test_direct_messages_only_reach_the_encrypted_target(self):
         sender = self.connect("Alice")
         bot = self.connect("Bot", remote=True)
@@ -390,7 +477,7 @@ class ChatDirectoryTests(TestCase):
             self.join(bot, channel)
             self.join(alice, channel)
         self.broker.reset_mock()
-        self.replay(alice, "QUIT :gone")
+        self.assertNotIn(" PART ", self.replay(alice, "QUIT :gone"))
         self.assertEqual(self.broker.publish_message.call_count, 2)
         self.assertFalse(
             self.db.query(ChatChannelUserCaches).filter_by(nick_name="Alice").count()
