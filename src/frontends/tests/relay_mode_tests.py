@@ -8,10 +8,10 @@ from unittest.mock import Mock, patch
 from pydantic import ValidationError
 
 from core.relay.settings import Player, Relay, load
-from core.relay.wire import AVAILABLE, GAME, PATH
 from frontends.relay.client import Adapter, Client, Game
 from frontends.relay.path import PeerPath
 from frontends.relay.server import Server
+from frontends.relay.wire import AVAILABLE, GAME, PATH
 
 
 class ModeTests(unittest.TestCase):
@@ -21,7 +21,7 @@ class ModeTests(unittest.TestCase):
         for schema in (Player, Relay):
             for mode in ("auto", "relay", "misspelled"):
                 with self.assertRaises(ValidationError):
-                    schema(mode=mode)
+                    schema.model_validate({"mode": mode})
 
     def test_no_delivery_without_tunnel(self):
         adapter = Adapter("127.0.0.1")

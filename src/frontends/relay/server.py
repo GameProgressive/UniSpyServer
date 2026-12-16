@@ -12,7 +12,18 @@ from aioquic.asyncio.server import serve
 from aioquic.quic.events import ConnectionTerminated
 
 from core.relay.settings import Relay, load
-from core.relay.wire import (
+from frontends.library.abstractions.client import ClientBase
+from frontends.library.network.quic.connection import configuration, read_key
+from frontends.library.network.relay.forwarder import UdpForwarder
+from frontends.library.network.relay.routing import forward
+from frontends.library.network.relay.session import (
+    TunnelConnection,
+    expire,
+    open_client,
+)
+from frontends.library.transport.local import LocalHandler, LocalSwitcher
+from frontends.relay.wire import (
+    ALPN,
     AUTO,
     AVAILABLE,
     FRAGMENT,
@@ -23,39 +34,18 @@ from core.relay.wire import (
     PATH,
     READY,
     Tunnel,
-    configuration,
-    expire,
     nat_role,
-    read_key,
 )
-from frontends.library.abstractions.client import ClientBase
-from frontends.library.transport.local import LocalHandler, LocalSwitcher
-from frontends.relay.sessions import TunnelConnection, open_client
 
 
-class Leg(asyncio.DatagramProtocol):
-    task: asyncio.Task
-
+class Leg(UdpForwarder):
     def __init__(self, owner, role, peer):
         self.owner, self.role, self.peer = owner, role, peer
         self.last = asyncio.get_running_loop().time()
-        self.transport = None
-        self.pending = []
+        super().__init__()
         self.ready = False
         self.offer = None
         self.consent = None
-
-    def control(self, data):
-        if self.transport:
-            self.transport.sendto(data)
-        elif len(self.pending) < 8:
-            self.pending.append(data)
-
-    def connection_made(self, transport):
-        self.transport = transport
-        for data in self.pending:
-            transport.sendto(data)
-        self.pending.clear()
 
     def datagram_received(self, data, addr):
         if len(data) < 12 or not data.startswith(MAGIC):
@@ -70,11 +60,6 @@ class Leg(asyncio.DatagramProtocol):
             data = data[:12] + bytes(6) + data[18:]
         if self.peer:
             self.peer.send(NAT, self.role, data)
-
-    def close(self):
-        self.task.cancel()
-        if self.transport:
-            self.transport.close()
 
 
 class HelloHandler(LocalHandler):
@@ -127,15 +112,8 @@ class RouteHandler(LocalHandler):
             server.offer_path(role, leg, other)
         elif kind == NAT:
             leg.control(payload)
-        elif (
-            kind in (GAME, FRAGMENT)
-            and leg.ready
-            and other
-            and other.ready
-            and other.peer
-        ):
-            other.last = leg.last
-            other.peer.send(kind, other.role, payload)
+        elif kind in (GAME, FRAGMENT):
+            forward(leg, other, kind, payload)
 
 
 class RelaySwitcher(LocalSwitcher):
@@ -259,7 +237,7 @@ class Server(Tunnel):
 
 @asynccontextmanager
 async def running(args):
-    config = configuration(False)
+    config = configuration(False, ALPN)
     config.load_cert_chain(args.cert, args.key)
     legs = {}
     factory = partial(

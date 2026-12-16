@@ -9,7 +9,7 @@ import time
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-from core.relay.wire import FRAGMENT, GAME
+from frontends.relay.wire import FRAGMENT, GAME
 
 PREFIX = b"\x00USP"
 HEAD = struct.Struct("!4sIBQ")

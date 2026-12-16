@@ -3,18 +3,18 @@
 import unittest
 from unittest.mock import Mock, patch
 
-from core.relay.wire import (
+from frontends.library.network.quic.fragmentation import Reassembly
+from frontends.relay.client import Adapter, Game
+from frontends.relay.server import Server
+from frontends.relay.wire import (
     FRAGMENT,
     GAME,
     HELLO,
     MAGIC,
     NAT,
-    Reassembly,
     fragments,
     nat_role,
 )
-from frontends.relay.client import Adapter, Game
-from frontends.relay.server import Server
 
 
 class RelayTests(unittest.TestCase):
@@ -39,12 +39,18 @@ class RelayTests(unittest.TestCase):
         rx = Reassembly()
         packet = bytes(65507)
         result = None
-        with patch("core.relay.wire.time.monotonic", return_value=0):
+        with patch(
+            "frontends.library.network.quic.fragmentation.time.monotonic",
+            return_value=0,
+        ):
             for _, part in fragments(1, packet):
                 result = rx.add(part)
             self.assertEqual(result, packet)
             rx.add(next(fragments(2, packet))[1])
-        with patch("core.relay.wire.time.monotonic", return_value=1):
+        with patch(
+            "frontends.library.network.quic.fragmentation.time.monotonic",
+            return_value=1,
+        ):
             self.assertIsNone(rx.add(list(fragments(2, packet))[-1][1]))
             self.assertIsNone(rx.pending[2][1][0])
         self.assertEqual(list(fragments(3, bytes(65508))), [])
@@ -59,8 +65,8 @@ class RelayTests(unittest.TestCase):
     def test_authenticated_client_lifetime(self):
         from aioquic.quic.events import ConnectionTerminated
 
-        from core.relay.wire import READY
         from frontends.relay.server import RelayClient
+        from frontends.relay.wire import READY
 
         peer = Mock(
             identity=None,
@@ -75,7 +81,7 @@ class RelayTests(unittest.TestCase):
         self.assertIsInstance(peer.client, RelayClient)
         self.assertIs(RelayClient.pool["127.0.0.1:43001"], peer.client)
         peer.send.assert_called_once_with(READY, (0, 0), b"epoch")
-        with patch("core.relay.wire.Tunnel.quic_event_received"):
+        with patch("frontends.relay.wire.Tunnel.quic_event_received"):
             server = object.__new__(Server)
             server.client = peer.client
             server.legs = {}
@@ -88,8 +94,8 @@ class RelayTests(unittest.TestCase):
     def test_wrong_connection_cannot_send(self):
         server = Mock(identity=b"client")
         peer = Mock()
+        from frontends.library.network.relay.session import open_client
         from frontends.relay.server import RelayClient
-        from frontends.relay.sessions import open_client
 
         server.client = open_client(RelayClient, "Relay", ("127.0.0.1", 1234), Mock())
         server.client.server = server

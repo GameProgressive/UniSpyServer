@@ -12,7 +12,14 @@ from functools import partial
 from aioquic.asyncio.client import connect
 from aioquic.quic.events import ConnectionTerminated
 
-from core.relay.wire import (
+from frontends.library.abstractions.client import ClientBase
+from frontends.library.network.quic.connection import configuration, read_key
+from frontends.library.network.quic.fragmentation import Reassembly
+from frontends.library.network.relay.session import expire, open_client
+from frontends.library.transport.local import LocalHandler, LocalSwitcher
+from frontends.relay.path import HEAD, PREFIX, PeerPath
+from frontends.relay.wire import (
+    ALPN,
     AUTO,
     AVAILABLE,
     FRAGMENT,
@@ -23,18 +30,10 @@ from core.relay.wire import (
     NAT,
     PATH,
     READY,
-    Reassembly,
     Tunnel,
-    configuration,
-    expire,
     fragments,
     nat_role,
-    read_key,
 )
-from frontends.library.abstractions.client import ClientBase
-from frontends.library.transport.local import LocalHandler, LocalSwitcher
-from frontends.relay.path import HEAD, PREFIX, PeerPath
-from frontends.relay.sessions import open_client
 
 
 class GameHandler(LocalHandler):
@@ -214,7 +213,7 @@ class Availability(asyncio.DatagramProtocol):
 
 
 class Adapter(asyncio.DatagramProtocol):
-    tunnel = None
+    tunnel: "Client | None" = None
 
     def __init__(self, host, auto=False):
         self.auto = auto
@@ -317,7 +316,7 @@ class Client(Tunnel):
 
 
 async def run(args, adapter):
-    config = configuration(True)
+    config = configuration(True, ALPN)
     config.verify_mode = ssl.CERT_REQUIRED
     if args.ca:
         config.load_verify_locations(args.ca)

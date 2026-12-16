@@ -1,5 +1,6 @@
 """Local relay endpoints have no database, API or logging configuration."""
 
+import asyncio
 import logging
 from typing import TypeVar
 from uuid import NAMESPACE_URL, uuid5
@@ -35,3 +36,12 @@ def open_client(
     client = connection_type(remote, params, write)._client
     assert isinstance(client, cls)
     return client
+
+
+async def expire(entries, idle=120):
+    while True:
+        await asyncio.sleep(5)
+        now = asyncio.get_running_loop().time()
+        for role, entry in list(entries.items()):
+            if now - entry.last > idle:
+                entries.pop(role).close()
