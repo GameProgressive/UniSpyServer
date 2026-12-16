@@ -1,11 +1,8 @@
-from datetime import datetime, timedelta
-
 from frontends.gamespy.library.abstractions.server_launcher import (
     ServiceBase,
     ServicesFactory,
 )
 from frontends.gamespy.library.configs import CONFIG
-from frontends.gamespy.library.log.log_manager import GLOBAL_LOGGER
 from frontends.gamespy.library.network.udp_handler import UdpService
 from frontends.gamespy.protocols.game_traffic_relay.applications.client import Client
 from frontends.gamespy.protocols.game_traffic_relay.applications.connection import (
@@ -18,21 +15,32 @@ from frontends.gamespy.protocols.game_traffic_relay.contracts.requests import (
 
 class Service(ServiceBase):
     def __init__(self) -> None:
+        listener_state = self.listener = ConnectionListener()
+
+        class Player(Client):
+            listener = listener_state
+
+        class Network(UdpService):
+            def stop(self):
+                try:
+                    super().stop()
+                finally:
+                    listener_state.cleanup(close=True)
+
         super().__init__(
             config_name="GameTrafficRelay",
-            client_cls=Client,
-            network_server_cls=UdpService,
+            client_cls=Player,
+            network_server_cls=Network,
         )
 
     def _post_task(self):
         super()._post_task()
         self.__gtr_heartbeat()
-        self.__check_expired_connection()
 
     def __gtr_heartbeat(self):
         assert self.config
         req = GtrHeartbeatData(
-            client_count=len(ConnectionListener.client_pool),
+            client_count=self.listener.cleanup(),
         )
 
         req_str = req.model_dump(mode="json")
@@ -46,18 +54,6 @@ class Service(ServiceBase):
             f"{CONFIG.backend.http_url}/GameSpy/GameTrafficRelay/Heartbeat",
             data_to_send_str,
         )
-
-    def __check_expired_connection(self):
-        expired_time = datetime.now() - timedelta(seconds=30)
-        try:
-            for key in ConnectionListener.cookie_pool:
-                pair = ConnectionListener.cookie_pool[key]
-                if pair[0].info.last_receive_time < expired_time:
-                    del ConnectionListener.cookie_pool[key]
-                    del ConnectionListener.client_pool[pair[0].connection.ip_endpoint]
-                    del ConnectionListener.client_pool[pair[1].connection.ip_endpoint]
-        except Exception as e:
-            GLOBAL_LOGGER.warn(f"Errors occured when doing cookie delete: {e}")
 
 
 if __name__ == "__main__":

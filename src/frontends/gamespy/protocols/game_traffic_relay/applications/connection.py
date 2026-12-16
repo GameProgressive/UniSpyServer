@@ -1,91 +1,63 @@
+"""GameSpy cookie ownership, local to one UDP listener."""
+
+from threading import RLock
+from time import monotonic
 from typing import TYPE_CHECKING
 
-from frontends.gamespy.library.exceptions.general import UniSpyException
+from frontends.library.network.relay.registry import Registry
+from frontends.library.network.relay.routing import recipients
+from frontends.library.network.relay.session import Session
 
 if TYPE_CHECKING:
-    from frontends.gamespy.protocols.game_traffic_relay.applications.client import (
-        Client,
-    )
-
-
-from ..aggregates.enums import ConnectStatus as ConnectStatus
+    from .client import Client
 
 
 class ConnectionListener:
-    """
-    manage and monitor the connections
-    """
+    def __init__(self):
+        self.lock = RLock()
+        self.sessions: Registry[int, Session[str, "Client"]] = Registry()
+        self.endpoints: dict[str, "Client"] = {}
 
-    cookie_pool: dict[int, list["Client"]] = {}
-    client_pool: dict[str, "Client"] = {}
+    def join(self, cookie: int, client: "Client") -> bool:
+        key = client.connection.ip_endpoint
+        if key in self.endpoints:
+            return False
+        room = self.sessions.get(cookie)
+        if room is None:
+            room = self.sessions[cookie] = Session(2, 30, monotonic())
+        if len(room.clients) >= 2:
+            return False
+        room.attach(key, client)
+        room.touch(monotonic())
+        client.info.cookie = cookie
+        self.endpoints[key] = client
+        client.on_connected()
+        return True
 
-    @staticmethod
-    def get_client_by_ip(ip_end: str) -> "Client|None":
-        if ip_end in ConnectionListener.client_pool:
-            return ConnectionListener.client_pool[ip_end]
-        else:
+    def peer(self, client: "Client"):
+        cookie = client.info.cookie
+        if cookie is None:
             return None
+        room = self.sessions.get(cookie)
+        key = client.connection.ip_endpoint
+        if room is None or room.clients.get(key) is not client:
+            return None
+        room.touch(monotonic())
+        peers = recipients(room.clients, key)
+        return peers[0] if peers else None
 
-    @staticmethod
-    def is_client_exist(cookie: int, client: "Client"):
-        if cookie not in ConnectionListener.cookie_pool:
-            return False
-        else:
-            clients = ConnectionListener.cookie_pool[cookie]
-            # if current client is not in the pair
-            if client not in clients:
-                return False
-            else:
-                return True
-
-    @staticmethod
-    def add_client(cookie: int, client: "Client"):
-        # add client to client pool
-        if client.connection.ip_endpoint not in ConnectionListener.client_pool:
-            ConnectionListener.client_pool[client.connection.ip_endpoint] = client
-        # then add to cookie pool
-        if cookie not in ConnectionListener.cookie_pool:
-            ConnectionListener.cookie_pool[cookie] = [client]
-        else:
-            clients = ConnectionListener.cookie_pool[cookie]
-            ConnectionListener.check_whether_accept_new_connection(
-                cookie, client, clients
+    def cleanup(self, *, close=False):
+        with self.lock:
+            due = (
+                list(self.sessions.values())
+                if close
+                else self.sessions.due(monotonic())
             )
-
-    @staticmethod
-    def get_another_client(cookie: int, client: "Client"):
-        if cookie not in ConnectionListener.cookie_pool:
-            raise ValueError("cookie not add to pool")
-        else:
-            clients = ConnectionListener.cookie_pool[cookie]
-            # if current client is not in the pair
-            if client not in clients:
-                raise ValueError("client not in cookie")
-            if len(clients) != 2:
-                raise ValueError("2 clients are not ready")
-            return clients[0] if clients[1] == client else clients[1]
-
-    @staticmethod
-    def is_both_client_ready(cookie: int) -> bool:
-        clients = ConnectionListener.cookie_pool[cookie]
-        if len(clients) != 2:
-            return False
-        else:
-            return True
-
-    @staticmethod
-    def check_whether_accept_new_connection(
-        cookie: int, client: "Client", clients: list["Client"]
-    ):
-        # if current clients is in the pair
-        if len(clients) == 2:
-            if client in clients:
-                return
-            else:
-                raise UniSpyException(
-                    f"cookie: {cookie} is alive, you can not neogotiate with exist connections"
-                )
-
-        # if current client is not in the pair
-        if len(clients) == 1 and client not in clients:
-            clients.append(client)
+            for room in due:
+                for key in room.clients:
+                    del self.endpoints[key]
+                room.disconnect_all()
+            if due:
+                for cookie in [k for k, v in self.sessions.items() if not v.clients]:
+                    del self.sessions[cookie]
+            return len(self.endpoints)

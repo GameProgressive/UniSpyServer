@@ -4,9 +4,6 @@ from frontends.gamespy.protocols.game_traffic_relay.abstractions.handler import 
     CmdHandlerBase,
 )
 from frontends.gamespy.protocols.game_traffic_relay.applications.client import Client
-from frontends.gamespy.protocols.game_traffic_relay.applications.connection import (
-    ConnectionListener,
-)
 from frontends.gamespy.protocols.game_traffic_relay.applications.handlers import (
     MessageRelayHandler,
     PingHandler,
@@ -28,24 +25,21 @@ class Switcher(SwitcherBase):
         assert isinstance(raw_request, bytes)
 
     def _process_raw_request(self) -> None:
-        name = self._raw_request[7]
-        if name == CommandName.PING.value:
+        from frontends.gamespy.protocols.natneg.abstractions.contracts import MAGIC_DATA
+
+        if (
+            len(self._raw_request) >= 20
+            and self._raw_request.startswith(bytes(MAGIC_DATA))
+            and self._raw_request[7] == CommandName.PING.value
+        ):
             self._requests.append((CommandName.PING, self._raw_request))
         else:
             self._requests.append((CommandName.RELAY_MSG, self._raw_request))
 
-    def _create_cmd_handlers(
-        self, name: CommandName, raw_request: bytes
-    ) -> CmdHandlerBase:
+    def _create_cmd_handlers(self, name: object, raw_request: object) -> CmdHandlerBase:
         assert isinstance(name, CommandName)
         assert isinstance(raw_request, bytes)
-        saved_client = ConnectionListener.get_client_by_ip(
-            self._client.connection.ip_endpoint
-        )
-        if saved_client is None:
-            client = self._client
-        else:
-            client = saved_client
+        client = self._client
         match name:
             case CommandName.PING:
                 return PingHandler(client, PingRequest.gs_parse(raw_request))
