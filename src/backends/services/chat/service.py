@@ -10,6 +10,11 @@ from dataclasses import dataclass
 from enum import Enum, auto
 from typing import Protocol
 
+from core.contracts.chat.enums import ChannelMemberMode, ChannelMemberRole, ChannelMode
+from core.contracts.chat.modes import ModeChange
+
+from .modes import ChannelPolicy, MemberPolicy
+
 
 class JoinDenied(Enum):
     NOT_FOUND = auto()
@@ -51,6 +56,44 @@ class Membership[C, M](Protocol):
 
 
 class ChatService:
+    @staticmethod
+    def admission(
+        policy: ChannelPolicy,
+        occupied: int,
+        *,
+        invited: bool = False,
+        banned: bool = False,
+    ) -> Admission:
+        return Admission(
+            capacity=policy.capacity,
+            occupied=occupied,
+            invite_only=ChannelMode.INVITE_ONLY in policy.modes,
+            invited=invited,
+            banned=banned,
+        )
+
+    @staticmethod
+    def change_modes(
+        actor: MemberPolicy,
+        channel: ChannelPolicy,
+        changes: list[ModeChange],
+        lookup: Callable[[str], MemberPolicy],
+    ) -> None:
+        if not actor.can_manage:
+            raise PermissionError("Operator role required")
+        for change in changes:
+            if (
+                isinstance(change.mode, ChannelMode)
+                or change.mode == ChannelMemberMode.BANNED
+            ):
+                channel.apply(change)
+            else:
+                if change.mode == ChannelMemberRole.OWNER:
+                    raise PermissionError(
+                        "Cannot transfer ownership with a mode change"
+                    )
+                lookup(str(change.value)).apply(change)
+
     @staticmethod
     def join_channel[C, M](
         store: Membership[C, M], *, create: Callable[[], C] | None = None

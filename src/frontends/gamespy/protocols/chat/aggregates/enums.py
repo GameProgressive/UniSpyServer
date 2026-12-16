@@ -5,7 +5,6 @@ from core.contracts.chat.enums import GetKeyRequestType as GetKeyRequestType
 from core.contracts.chat.enums import IRCErrorCode as IRCErrorCode
 from core.contracts.chat.enums import LoginRequestType as LoginRequestType
 from core.contracts.chat.enums import MessageType as MessageType
-from core.contracts.chat.enums import ModeName as ModeName
 from core.contracts.chat.enums import ModeOperation as ModeOperation
 from core.contracts.chat.enums import ModeRequestType as ModeRequestType
 from core.contracts.chat.enums import PeerRoomType as PeerRoomType

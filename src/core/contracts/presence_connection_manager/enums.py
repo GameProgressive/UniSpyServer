@@ -242,6 +242,9 @@ class PublicMasks(IntEnum):
 
 class CommandName(Enum):
     BM = "bm"
+    QUIET = "quiet"
+    REVOKE = "revoke"
+    DELPROFILE = "delprofile"
     PINVITE = "pinvite"
     UPDATEUI = "updateui"
     KA = "ka"

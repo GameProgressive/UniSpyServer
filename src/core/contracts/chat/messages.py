@@ -31,4 +31,13 @@ class PrivateNotification(WsMessage):
     recipient_endpoint: str = Field(repr=False)
 
 
-chat_event = TypeAdapter(PrivateNotification | KickNotification | WebsocketMessage)
+class KillNotification(WsMessage):
+    message: str
+    nick: str
+    recipient_server: UUID
+    recipient_endpoint: str
+
+
+chat_event = TypeAdapter(
+    KillNotification | PrivateNotification | KickNotification | WebsocketMessage
+)

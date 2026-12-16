@@ -67,14 +67,28 @@ identity mapping before conversion. Do not run automatic P0 conversion on it.
 A conflicting schema, incomplete table group, changed checksum, gap or newer
 database version stops startup. Inspect the named object and restore the
 corresponding released files or reconcile the schema on a copy. Never delete
-history to bypass checks. The first nine versions are the adoption boundary.
+history to bypass checks. The first ten versions are the adoption boundary.
 Future releases use the recorded sequence. Baseline detection does not prove
 that every historical trigger, foreign key or data value is valid.
+
+## Upgrading shared chat to 0010
+
+Stop old frontend and backend workers before upgrading. Back up the database,
+run the normal upgrade and check commands, then start matching builds together.
+Version 0010 renames the chat cache columns in place. The existing directory
+views, foreign keys and membership IDs remain valid. Channel and member modes
+are JSON arrays of semantic names. Passwords and limits stay in their original
+columns. Unknown channel extensions are retained without advertising them.
+
+The membership role is owner for creators with operator rights, operator for
+other operators and member otherwise. This preserves revoked privileges.
+The channel creator name remains on the room. A positive voice flag becomes
+the voice member mode. No GameSpy packet needs to change during the upgrade.
 
 ## Add a release migration
 
 Append the next contiguous file, for example
-`common/migrations/versions/0010_add_room_metadata.sql`. Use schema-qualified
+`common/migrations/versions/0011_add_room_metadata.sql`. Use schema-qualified
 objects and transactional SQL. Keep released files and all recursively included
 SQL immutable. The SHA-256 digest covers expanded SQL with normalized newlines.
 Only relative `\ir` includes inside common/migrations and the legacy

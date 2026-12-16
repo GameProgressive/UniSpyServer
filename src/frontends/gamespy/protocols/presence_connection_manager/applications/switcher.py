@@ -68,7 +68,7 @@ class Switcher(SwitcherBase):
             self._requests.append((name, raw_request))
 
     def _create_cmd_handlers(
-        self, name: CommandName, raw_request: str
+        self, name: object, raw_request: object
     ) -> CmdHandlerBase | None:
         assert isinstance(name, CommandName)
         assert isinstance(raw_request, str)
@@ -97,6 +97,18 @@ class Switcher(SwitcherBase):
                 )
             case CommandName.INVITETO:
                 return social.InviteToHandler(
+                    self._client, RequestBase.gs_parse(raw_request)
+                )
+            case CommandName.QUIET:
+                return social.QuietHandler(
+                    self._client, RequestBase.gs_parse(raw_request)
+                )
+            case CommandName.REVOKE:
+                return social.RevokeHandler(
+                    self._client, RequestBase.gs_parse(raw_request)
+                )
+            case CommandName.DELPROFILE:
+                return social.DeleteProfileHandler(
                     self._client, RequestBase.gs_parse(raw_request)
                 )
             case CommandName.PINVITE:

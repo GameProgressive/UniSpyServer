@@ -8,13 +8,12 @@ from .channel import (
 from .enums import (
     GetKeyRequestType,
     LoginRequestType,
-    ModeName,
-    ModeOperation,
     ModeRequestType,
     SearchOption,
     TopicRequestType,
     WhoRequestType,
 )
+from .modes import ModeChange, PolicyProperties
 
 
 class CdkeyRequest(RequestBase):
@@ -146,6 +145,7 @@ class GetUdpRelayRequest(ChannelRequestBase):
 
 
 class JoinRequest(ChannelRequestBase):
+    profile_id: int | None = None
     password: str | None = None
 
 
@@ -156,16 +156,7 @@ class KickRequest(ChannelRequestBase):
 
 class ModeRequest(ChannelRequestBase):
     request_type: ModeRequestType
-    mode_flags: list[tuple[ModeOperation, ModeName]]
-    """
-    <mode_name>,<operation>
-    o,+
-    i,+
-    """
-    nick_name: str | None = None
-    user_name: str | None = None
-    limit_number: int | None = None
-    password: str | None = None
+    changes: list[ModeChange] = Field(default_factory=list)
 
 
 class NamesRequest(ChannelRequestBase):
@@ -231,3 +222,9 @@ class WebsocketIpBindRequest(BaseModel):
     server_id: UUID4
     client_ip_address: str
     client_ws_address: str
+
+
+class ControlRequest(RequestBase):
+    properties: PolicyProperties = Field(default_factory=PolicyProperties)
+    profile_id: int | None = None
+    operator_id: int | None = None

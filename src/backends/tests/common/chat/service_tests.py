@@ -5,6 +5,56 @@ from backends.services.chat.service import Admission, ChatService, JoinDenied, R
 
 
 class ChatServiceTests(unittest.TestCase):
+    def test_neutral_modes(self):
+        from backends.services.chat.modes import ChannelPolicy, MemberPolicy
+        from core.contracts.chat.enums import (
+            ChannelMemberMode,
+            ChannelMemberRole,
+            ChannelMode,
+        )
+        from core.contracts.chat.modes import ChannelModeCommand
+
+        command = ChannelModeCommand.model_validate(
+            {
+                "channel_name": "lobby",
+                "changes": [
+                    {"operation": "add", "mode": "invite_only"},
+                    {"operation": "add", "mode": "user_limit", "value": 2},
+                    {"operation": "add", "mode": "voice", "value": "guest"},
+                ],
+            }
+        )
+        room = ChannelPolicy([], None, None, [])
+        guest = MemberPolicy(ChannelMemberRole.MEMBER, [])
+        owner = MemberPolicy(ChannelMemberRole.OWNER, [])
+        with self.assertRaises(PermissionError):
+            ChatService.change_modes(guest, room, command.changes, lambda _: guest)
+        self.assertEqual(room.enabled, [])
+        ChatService.change_modes(owner, room, command.changes, lambda _: guest)
+        self.assertEqual(
+            room.enabled, [ChannelMode.INVITE_ONLY, ChannelMode.USER_LIMIT]
+        )
+        self.assertEqual(guest.modes, [ChannelMemberMode.VOICE])
+        self.assertEqual(
+            ChatService.admission(room, 2, invited=True).denial(), JoinDenied.FULL
+        )
+
+    def test_reject_wire_flags_and_invalid_values(self):
+        from core.contracts.chat.modes import ModeChange
+
+        for mode, value in [
+            ("i", None),
+            ("user_limit", 0),
+            ("user_limit", True),
+            ("user_limit", "8"),
+            ("operator", None),
+            ("secret", "yes"),
+        ]:
+            with self.subTest(mode=mode, value=value), self.assertRaises(ValueError):
+                ModeChange.model_validate(
+                    {"mode": mode, "value": value, "operation": "add"}
+                )
+
     def test_join_missing_channel_requires_explicit_creation(self):
         store = Mock()
         store.find.return_value = None

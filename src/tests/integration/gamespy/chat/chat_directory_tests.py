@@ -1,4 +1,3 @@
-from core.settings import runtime_options
 from unittest import TestCase, skipUnless
 from unittest.mock import Mock, patch
 from uuid import uuid4
@@ -21,6 +20,7 @@ from core.contracts.chat.messages import (
     chat_event,
 )
 from core.log_manager import LogWriter
+from core.settings import runtime_options
 from frontends.gamespy.library.abstractions.connections import ServerParams
 from frontends.gamespy.library.encryption.gs_encryption import ChatCrypt
 from frontends.gamespy.library.network.backend_client import backend
@@ -88,6 +88,141 @@ class ChatDirectoryTests(TestCase):
         result = self.replay(conn, f"JOIN {room}")
         self.assertIn(" JOIN ", result)
         self.assertIn(" 366 ", result)
+
+    def test_normalized_modes_and_atomic_updates(self):
+        owner = self.connect("Owner")
+        guest = self.connect("Guest")
+        self.join(owner, "#room")
+        self.join(guest, "#room")
+        self.replay(owner, "MODE #room +ikl-o secret 3 Guest")
+        room = self.db.get(ChatChannelCaches, "#room")
+        assert room
+        self.assertEqual(
+            room.channel_modes,
+            ["no_external_messages", "operator_only_topic", "invite_only"],
+        )
+        self.assertEqual((room.password, room.max_num_user), ("secret", 3))
+        response = self.replay(owner, "MODE #room")
+        self.assertIn(" 324 * #room +ntikl 3", response)
+        self.assertNotIn("secret", response)
+        self.assertIn(" 482 ", self.replay(guest, "MODE #room +p"))
+        self.assertIn(" 441 ", self.replay(owner, "MODE #room +po Missing"))
+        self.db.refresh(room)
+        self.assertNotIn("private", room.channel_modes)
+        self.replay(owner, "MODE #room +o-v Guest Guest")
+        member = (
+            self.db.query(ChatChannelUserCaches).filter_by(display_name="Guest").one()
+        )
+        self.assertEqual(member.role, "operator")
+        self.assertEqual(member.member_modes, [])
+        self.assertIn("@Guest", self.replay(owner, "NAMES #room"))
+        self.assertIn("Guest H@", self.replay(owner, "WHO #room"))
+
+    def test_admission(self):
+        owner = self.connect("Owner")
+        visitor = self.connect("Visitor")
+        self.join(owner, "#room")
+        for mode, value, error in [
+            ("k", "key", 475),
+            ("l", "1", 471),
+            ("b", "Vis*!*@*", 474),
+            ("i", "", 473),
+        ]:
+            self.replay(owner, f"MODE #room +{mode} {value}")
+            self.assertIn(
+                f" {error} Visitor #room ", self.replay(visitor, "JOIN #room")
+            )
+            arg = value if mode == "b" else ""
+            self.replay(owner, f"MODE #room -{mode} {arg}")
+        self.replay(owner, "MODE #room +k key")
+        self.assertIn(" 475 ", self.replay(visitor, "JOIN #room wrong"))
+        self.assertIn(" 366 ", self.replay(visitor, "JOIN #room key"))
+
+    def test_channel_limit_and_single_use_invite(self):
+        owner = self.connect("Owner")
+        visitor = self.connect("Guest")
+        self.join(owner, "#room")
+        self.replay(owner, "MODE #room +i")
+        self.replay(owner, "INVITE Guest #room")
+        self.join(visitor, "#room")
+        self.replay(visitor, "PART #room")
+        self.assertIn(" 473 ", self.replay(visitor, "JOIN #room"))
+        for index in range(63):
+            self.join(owner, f"#test{index}")
+        self.assertIn(" 405 Owner #overflow ", self.replay(owner, "JOIN #overflow"))
+        self.assertIsNone(self.db.get(ChatChannelCaches, "#overflow"))
+
+    def test_operator_policies(self):
+
+        from backends.library.database.pg_orm import Profiles, SubProfiles, Users
+        from backends.protocols.gamespy.chat.policy import Policies
+
+        rules = Policies()
+        for module in ("control", "helper", "data"):
+            self.enterContext(
+                patch("backends.protocols.gamespy.chat." + module + ".policies", rules)
+            )
+        user = Users(email="chat-admin@example.test", password="test")
+        self.db.add(user)
+        self.db.flush()
+        profile = Profiles(user_id=user.id, nick="TestOperator")
+        self.db.add(profile)
+        self.db.flush()
+        sub = SubProfiles(
+            profile_id=profile.id, unique_nick="TestOperator", namespace_id=0
+        )
+        self.db.add(sub)
+        self.db.flush()
+        owner = self.connect("Owner")
+        visitor = self.connect("Visitor")
+        oper = "OPER TestOperator chat-admin@example.test test"
+        self.assertIn("Authentication failed", self.replay(owner, oper))
+        self.enterContext(
+            patch.dict(runtime_options, UNISPY_CHAT_OPERATOR_IDS=str(profile.id))
+        )
+        self.assertIn(" 381 ", self.replay(owner, oper))
+        self.join(owner, "#room")
+        self.assertIn(r"\id\1", self.replay(owner, r"SETCHANPROPS #r* \limit\1"))
+        self.assertIn(r"\limit\1", self.replay(owner, "LISTCHANPROPS *"))
+        self.assertIn(" 471 ", self.replay(visitor, "JOIN #room"))
+        self.replay(owner, "DELCHANPROPS 1")
+        self.assertIn(
+            r"\id\2", self.replay(owner, r"SETUSERMODE #room \hostmask\Vis*!*@*\mode\b")
+        )
+        self.assertIn("LISTUSERMODE ", self.replay(owner, "LISTUSERMODES *"))
+        self.assertIn(" 474 ", self.replay(visitor, "JOIN #room"))
+        self.assertIn("Usermode deleted", self.replay(owner, "DELUSERMODE 2"))
+        self.join(visitor, "#room")
+        self.replay(owner, "KILL Visitor :test")
+        visitor.handler.request.close.assert_called_once()
+        assert isinstance(owner._client, Client)
+        owner._client.info.login_profile_id = profile.id
+        self.replay(owner, "REGISTERNICK 0 Changed")
+        self.db.refresh(sub)
+        self.assertEqual(sub.unique_nick, "Changed")
+
+    def test_control(self):
+        owner = self.connect("Owner")
+        self.join(owner, "#room")
+        self.assertIn(" 251 Owner ", self.replay(owner, "LUSERS"))
+        self.assertIn(" 302 Owner ", self.replay(owner, "USERHOST Owner"))
+        self.assertEqual("", self.replay(owner, "PONG :test"))
+        self.assertIn(" 451 ", self.replay(owner, "REGISTERNICK 0 test"))
+        self.assertIn("Authentication failed", self.replay(owner, "OPER bad bad bad"))
+        self.replay(owner, "SETGROUP #room blue")
+        room = self.db.get(ChatChannelCaches, "#room")
+        assert room
+        self.assertEqual(room.key_values["groupname"], "blue")
+        for cmd in (
+            "KILL Nick :test",
+            "SETCHANPROPS #room test",
+            "SETUSERMODE #room test",
+            "DELCHANPROPS 1",
+            "DELUSERMODE 1",
+            "LISTUSERMODES *",
+            "LISTCHANPROPS *",
+        ):
+            self.assertIn(" 481 ", self.replay(owner, cmd))
 
     def test_list_visibility_limits_masks_and_keys(self):
         self.assertIn(" 451 ", self.replay(self.connect(None), "LIST"))

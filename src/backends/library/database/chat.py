@@ -5,7 +5,9 @@ from uuid import UUID as UUIDValue
 
 from sqlalchemy import UUID, ForeignKey, String, text
 from sqlalchemy.dialects.postgresql import INET, JSONB
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, synonym
+
+from core.contracts.chat.enums import ChannelMemberMode, ChannelMemberRole
 
 from .base import Base
 
@@ -26,13 +28,13 @@ class ChatChannelCaches(Base):
     key_values: Mapped[dict] = mapped_column(
         JSONB, default=dict, server_default=text("'{}'::jsonb")
     )
-    invited_nicks: Mapped[list[str]] = mapped_column(
+    invitations: Mapped[list[str]] = mapped_column(
         JSONB, default=list, server_default=text("'[]'::jsonb")
     )
-    modes: Mapped[list[str]] = mapped_column(
+    channel_modes: Mapped[list[str]] = mapped_column(
         JSONB, default=list, server_default=text("'[]'::jsonb")
     )
-    banned_nicks: Mapped[list[str]] = mapped_column(
+    ban_rules: Mapped[list[str]] = mapped_column(
         JSONB, default=list, server_default=text("'[]'::jsonb")
     )
     update_time: Mapped[datetime] = mapped_column(
@@ -48,7 +50,8 @@ class ChatUserCaches(Base):
 
     __tablename__ = "chat_user_caches"
 
-    nick_name: Mapped[str | None] = mapped_column(primary_key=True, nullable=False)
+    nick_name = synonym("display_name")
+    display_name: Mapped[str | None] = mapped_column(primary_key=True, nullable=False)
     server_id: Mapped[UUIDValue] = mapped_column(UUID, nullable=False)
     user_name: Mapped[str | None] = mapped_column()
     game_name: Mapped[str | None] = mapped_column()
@@ -66,8 +69,9 @@ class ChatChannelUserCaches(Base):
     __table_args__ = ({"schema": "common"},)
     __tablename__ = "chat_channel_user_caches"
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
-    nick_name: Mapped[str] = mapped_column(
-        ForeignKey("common.chat_user_caches.nick_name", ondelete="CASCADE"),
+    nick_name = synonym("display_name")
+    display_name: Mapped[str] = mapped_column(
+        ForeignKey("common.chat_user_caches.display_name", ondelete="CASCADE"),
         nullable=False,
     )
     user_name: Mapped[str] = mapped_column(String, nullable=False)
@@ -79,9 +83,25 @@ class ChatChannelUserCaches(Base):
     update_time: Mapped[datetime] = mapped_column(
         nullable=False, default=datetime.now, server_default=text("CURRENT_TIMESTAMP")
     )
-    is_voiceable: Mapped[bool] = mapped_column(nullable=False)
-    is_channel_operator: Mapped[bool] = mapped_column(nullable=False)
-    is_channel_creator: Mapped[bool] = mapped_column(nullable=False)
+    role: Mapped[str] = mapped_column(
+        String, default=ChannelMemberRole.MEMBER, server_default=text("'member'")
+    )
+    member_modes: Mapped[list[str]] = mapped_column(
+        JSONB, default=list, server_default=text("'[]'::jsonb")
+    )
+
+    @property
+    def is_channel_creator(self) -> bool:
+        return self.role == ChannelMemberRole.OWNER
+
+    @property
+    def is_channel_operator(self) -> bool:
+        return self.role in (ChannelMemberRole.OWNER, ChannelMemberRole.OPERATOR)
+
+    @property
+    def is_voiceable(self) -> bool:
+        return ChannelMemberMode.VOICE in self.member_modes
+
     """
     use to identify a user
     """

@@ -16,15 +16,16 @@ from backends.protocols.gamespy import partner
 from backends.services.chat.service import ChatService, JoinDenied
 from backends.services.relay.allocation import resolve_channel_relay
 from core.contracts.chat.enums import (
+    ChannelMemberMode,
+    ChannelMemberRole,
     GetKeyRequestType,
     LoginRequestType,
     MessageType,
-    ModeRequestType,
     TopicRequestType,
-    WhoRequestType,
 )
 from core.contracts.chat.exceptions import (
     BannedFromChanException,
+    ChannelIsFullException,
     ChannelOperatorRequiredException,
     ChatException,
     InviteOnlyChanException,
@@ -38,6 +39,7 @@ from core.contracts.chat.exceptions import (
 )
 from core.contracts.chat.messages import (
     KickNotification,
+    KillNotification,
     PrivateNotification,
     WebsocketMessage,
     chat_event,
@@ -72,7 +74,8 @@ from core.log_manager import GLOBAL_LOGGER
 
 from . import data, routing
 from .brocker import get_brocker, get_manager
-from .helper import ChannelHelper, PeerChatMembership
+from .helper import ChannelHelper, PeerChatMembership, channel_policy
+from .policy import policies
 from .requests import (
     AtmRequest,
     CdkeyRequest,
@@ -356,8 +359,8 @@ class InviteHandler(HandlerBase):
         nick = self._request.data.nick_name
         if data.get_user_cache_by_nick_name(nick, self._session) is None:
             raise NoSuchNickException("Invite target is offline")
-        if nick not in (chann.invited_nicks or []):
-            chann.invited_nicks = [*(chann.invited_nicks or []), nick]
+        if nick not in (chann.invitations or []):
+            chann.invitations = [*(chann.invitations or []), nick]
 
 
 class ListHandler(HandlerBase):
@@ -515,11 +518,6 @@ class QuitHandler(HandlerBase):
         data.db_flush(self._session)
 
 
-class RegisterNickHandler(HandlerBase):
-    def _data_operate(self) -> None:
-        raise NotImplementedError("we do not know which unique nick should be updated")
-
-
 class SetKeyHandler(HandlerBase):
     _request: SetKeyRequest
     response: OKResponse
@@ -585,35 +583,28 @@ class WhoHandler(HandlerBase):
     response: WhoResponse
 
     def _data_operate(self) -> None:
-        if self._request.data.request_type == WhoRequestType.GET_CHANNEL_USER_INFO:
-            self._get_channel_user_info()
-        else:
-            self._get_user_info()
-
-    def _get_channel_user_info(self) -> None:
-        assert self._request.data.channel_name
-        self._data = data.get_channel_user_caches(
-            self._request.data.channel_name, self._session
+        user = self._require_registered_user()
+        request = self._request.data
+        members = data.visible_members(
+            self._session, user, request.channel_name, request.nick_name
         )
-
-    def _get_user_info(self) -> None:
-        self._data = data.get_channel_user_cache_by_ip(
-            self._request.info.client_ip, self._request.info.client_port, self._session
-        )
-
-    def _result_construct(self) -> None:
-        infos = []
-        for d in self._data:
-            info = WhoResult.WhoInfo(**d)
-            infos.append(info)
-        assert self._request.data.channel_name
-        assert self._request.data.nick_name
-
         self._result = WhoResult(
-            infos=infos,
-            request_type=self._request.data.request_type,
-            channel_name=self._request.data.channel_name,
-            nick_name=self._request.data.nick_name,
+            infos=[
+                WhoResult.WhoInfo(
+                    user_name=row.user_name,
+                    nick_name=row.display_name,
+                    channel_name=row.channel_name,
+                    public_ip_addr=str(row.remote_ip)
+                    if row.display_name == user.display_name
+                    else "unispy.net",
+                    role=ChannelMemberRole(row.role),
+                    member_modes=[ChannelMemberMode(m) for m in row.member_modes],
+                )
+                for row in members
+            ],
+            request_type=request.request_type,
+            channel_name=request.channel_name or "",
+            nick_name=request.nick_name or "",
         )
 
 
@@ -647,6 +638,8 @@ class JoinHandler(ChannelHandlerBase):
         store = PeerChatMembership(self._session, self._user, self._request)
         result = ChatService.join_channel(store, create=store.create)
         name = self._request.data.channel_name
+        if result is JoinDenied.FULL:
+            raise ChannelIsFullException("Channel is full", name)
         if result is JoinDenied.INVITE_REQUIRED:
             raise InviteOnlyChanException(
                 f"You can only join channel: {name} when you are in invite list", name
@@ -811,10 +804,15 @@ class ModeHandler(ChannelHandlerBase):
     _request: ModeRequest
     response: ModeResponse
 
+    def _get_channel(self):
+        self._channel = data.lock_channel(
+            self._session, self._request.data.channel_name
+        )
+
     def _data_operate(self) -> None:
         assert self._channel
         assert self._channel_user
-        if self._request.data.request_type == ModeRequestType.SET_CHANNEL_MODES:
+        if self._request.data.changes:
             # set modes of channel
             ChannelHelper.change_modes(
                 self._channel, self._channel_user, self._request, self._session
@@ -822,10 +820,13 @@ class ModeHandler(ChannelHandlerBase):
 
     def _result_construct(self) -> None:
         # we send the response when type is GET_CHANNEL_MODES
-        if self._request.data.request_type == ModeRequestType.GET_CHANNEL_MODES:
+        if not self._request.data.changes:
+            assert self._channel
+            state = channel_policy(self._channel)
             self._result = ModeResult(
                 channel_name=self._channel.channel_name,  # type: ignore
-                channel_modes=self._channel.modes,  # type: ignore
+                channel_modes=state.enabled,
+                capacity=state.capacity,
                 joiner_nick_name=self._user.nick_name,  # type: ignore
             )
 
@@ -852,7 +853,11 @@ class NamesHandler(ChannelHandlerBase):
         assert isinstance(self._user.nick_name, str)
         nicks = []
         for nick in self._channel_users_info:
-            data = NamesResultData(**nick.__dict__)
+            data = NamesResultData(
+                nick_name=nick.display_name,
+                role=ChannelMemberRole(nick.role),
+                member_modes=[ChannelMemberMode(m) for m in nick.member_modes],
+            )
             nicks.append(data)
 
         self._result = NamesResult(
@@ -953,8 +958,9 @@ class TopicHandler(ChannelHandlerBase):
         assert self._channel
         assert isinstance(self._channel_user.is_channel_operator, bool)
         if self._request.data.request_type is TopicRequestType.GET_CHANNEL_TOPIC:
-            assert self._channel.topic
-            self._data: str = self._channel.topic
+            self._data: str = policies.channel(self._channel.channel_name).fields.get(
+                "topic", self._channel.topic or ""
+            )
         else:
             if not self._channel_user.is_channel_operator:
                 raise NoSuchChannelException(
@@ -962,7 +968,7 @@ class TopicHandler(ChannelHandlerBase):
                     self._request.data.channel_name,
                 )
             assert self._request.data.channel_topic
-            self._channel.topic = self._request.data.channel_topic
+            self._data = self._channel.topic = self._request.data.channel_topic
             data.flush_changes(self._session)
 
     def _result_construct(self) -> None:
@@ -1082,7 +1088,7 @@ class MessageBroadcastHandler:
     def handler_global_message(message: str):
         try:
             request = chat_event.validate_json(message)
-            if isinstance(request, PrivateNotification):
+            if isinstance(request, (PrivateNotification, KillNotification)):
                 get_manager().broadcast(request, [str(request.recipient_server)])
             elif isinstance(request, KickNotification):
                 get_manager().broadcast(

@@ -235,6 +235,29 @@ def pinvite(request: social.SocialRequest) -> social.SocialResponse:
     return handler.response
 
 
+@router.post(f"{PRESENCE_CONNECTION_MANAGER}/QuietHandler", responses=RESPONSES_DEF)
+def quiet(request: social.SocialRequest) -> social.SocialResponse:
+    handler = social.QuietHandler(request)
+    handler.handle()
+    return handler.response
+
+
+@router.post(f"{PRESENCE_CONNECTION_MANAGER}/RevokeHandler", responses=RESPONSES_DEF)
+def revoke(request: social.SocialRequest) -> social.SocialResponse:
+    handler = social.RevokeHandler(request)
+    handler.handle()
+    return handler.response
+
+
+@router.post(
+    f"{PRESENCE_CONNECTION_MANAGER}/DeleteProfileHandler", responses=RESPONSES_DEF
+)
+def delprofile(request: social.SocialRequest) -> social.SocialResponse:
+    handler = social.DeleteProfileHandler(request)
+    handler.handle()
+    return handler.response
+
+
 if __name__ == "__main__":
     import uvicorn
     from fastapi import FastAPI

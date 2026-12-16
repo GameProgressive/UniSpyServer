@@ -1,5 +1,6 @@
 import unittest
 
+from core.contracts.chat.enums import ChannelMemberRole, ChannelMode
 from frontends.gamespy.library.encryption.gs_encryption import CLIENT_KEY, SERVER_KEY
 from frontends.gamespy.protocols.chat.aggregates.enums import WhoRequestType
 from frontends.gamespy.protocols.chat.contracts.responses import (
@@ -208,7 +209,7 @@ class GeneralResponseTests(unittest.TestCase):
                     user_name="user",
                     public_ip_addr="192.0.2.1",
                     nick_name="spyguy",
-                    modes="H@",
+                    role=ChannelMemberRole.OPERATOR,
                 )
             ],
             request_type=WhoRequestType.GET_CHANNEL_USER_INFO,
@@ -325,7 +326,11 @@ class ChannelResponseTests(unittest.TestCase):
     def test_mode(self):
         result = ModeResult(
             channel_name="#room",
-            channel_modes=["n", "m", "t"],
+            channel_modes=[
+                ChannelMode.NO_EXTERNAL_MESSAGES,
+                ChannelMode.MODERATED,
+                ChannelMode.OPERATOR_ONLY_TOPIC,
+            ],
             joiner_nick_name="spyguy",
         )
         response = ModeResponse(result)
@@ -339,7 +344,7 @@ class ChannelResponseTests(unittest.TestCase):
     def test_names(self):
         result = NamesResult(
             channel_nicks=[
-                NamesResultData(nick_name="admin", is_channel_creator=True),
+                NamesResultData(nick_name="admin", role=ChannelMemberRole.OWNER),
                 NamesResultData(nick_name="spyguy"),
             ],
             channel_name="#room",

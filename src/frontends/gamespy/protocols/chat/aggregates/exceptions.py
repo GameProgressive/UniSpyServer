@@ -90,7 +90,12 @@ class RegisterNickFaildException(shared.RegisterNickFaildException, IRCException
 
 
 class TooManyChannelsException(shared.TooManyChannelsException, IRCException):
-    pass
+    recipient = "*"
+
+    def build(self):
+        self.sending_buffer = (
+            f":{SERVER_DOMAIN} 405 {self.recipient} {self.message}\r\n"
+        )
 
 
 class UniqueNickExpiredException(shared.UniqueNickExpiredException, IRCException):

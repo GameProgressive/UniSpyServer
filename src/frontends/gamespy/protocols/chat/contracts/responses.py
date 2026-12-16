@@ -9,6 +9,7 @@ from ..aggregates.enums import (
     ResponseCode,
     WhoRequestType,
 )
+from .modes import member_prefix
 from .results import (
     AtmResult,
     GetChannelKeyResult,
@@ -175,7 +176,7 @@ class WhoResponse(ResponseBase):
     def build(self):
         self.sending_buffer = ""
         for info in self._result.infos:
-            self.sending_buffer += f":{SERVER_DOMAIN} {ResponseCode.WHOREPLY.value} * {info.channel_name} {info.user_name} {info.public_ip_addr} * {info.nick_name} {info.modes} *\r\n"  # noqa
+            self.sending_buffer += f":{SERVER_DOMAIN} {ResponseCode.WHOREPLY.value} * {info.channel_name} {info.user_name} {info.public_ip_addr} * {info.nick_name} H{member_prefix(info.role, info.member_modes)} *\r\n"  # noqa
 
         if self._result.request_type == WhoRequestType.GET_CHANNEL_USER_INFO:
             # if len(self._result.infos) > 0:
@@ -252,16 +253,15 @@ class ModeResponse(ResponseBase):
         super().__init__(result)
 
     @staticmethod
-    def get_mode_str(modes: list[str]):
-        if len(modes) == 0:
-            return ""
-        modes_str = "+"
-        for m in modes:
-            modes_str += m
-        return modes_str
+    def get_mode_str(modes):
+        from .modes import encode_channel
+
+        return encode_channel(modes)
 
     def build(self) -> None:
         chann_modes_str = ModeResponse.get_mode_str(self._result.channel_modes)
+        if self._result.capacity:
+            chann_modes_str += f" {self._result.capacity}"
         self.sending_buffer = f":{SERVER_DOMAIN} {ResponseCode.CHANNELMODEIS.value} * {self._result.channel_name} {chann_modes_str}\r\n"
 
 
@@ -274,19 +274,10 @@ class NamesResponse(ChannelResponseBase):
 
     @staticmethod
     def get_nicks_list(data: list[NamesResultData]):
-        nicks_str = ""
-        for i in range(len(data)):
-            user = data[i]
-            assert isinstance(user.is_channel_creator, bool)
-            assert isinstance(user.nick_name, str)
-            if user.is_channel_creator:
-                nicks_str += f"@{user.nick_name}"
-            else:
-                nicks_str += user.nick_name
-            # use space as seperator
-            if i != (len(data) - 1):
-                nicks_str += " "
-        return nicks_str
+        return " ".join(
+            member_prefix(user.role, user.member_modes) + user.nick_name
+            for user in data
+        )
 
     def build(self) -> None:
         nicks_str = NamesResponse.get_nicks_list(self._result.channel_nicks)

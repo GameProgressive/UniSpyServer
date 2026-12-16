@@ -14,3 +14,4 @@ class SocialResult(ResultBase):
     message: str = ""
     status: dict[str, str] = {}
     error: int = 0
+    quiet_flags: int = 0

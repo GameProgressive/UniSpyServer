@@ -1,4 +1,4 @@
-from sqlalchemy import and_, or_
+from sqlalchemy import and_, or_, text
 
 import core.contracts.presence_connection_manager.requests as fnt
 from backends.library.abstractions.contracts import DataResponse, RequestBase
@@ -6,6 +6,7 @@ from backends.library.abstractions.handler_base import HandlerBase
 from backends.library.database.pg_orm import (
     Blacklist,
     Friendlist,
+    FriendRequest,
     Profiles,
     SubProfiles,
     Users,
@@ -51,6 +52,78 @@ class SocialHandler(HandlerBase):
             result.error = 4
             return
         p = db.query(Profiles).filter_by(id=req.profile).with_for_update().one()
+        if cmd == CommandName.QUIET:
+            try:
+                flags = int(f.get("quiet") or 0)
+            except ValueError:
+                flags = 0
+            result.quiet_flags = flags & 0xFFFFFFFF if -1 <= flags <= 0xFFFFFFFF else 0
+            return
+        if cmd == CommandName.REVOKE:
+            target = f.get("profileid", "")
+            if (
+                not target.isascii()
+                or not target.isdigit()
+                or len(target) > 10
+                or int(target) > 2147483647
+            ):
+                result.error = 0xF00
+                return
+            removed = (
+                db.query(Friendlist)
+                .filter_by(
+                    profile_id=int(target),
+                    target_id=p.id,
+                    namespace_id=sub.namespace_id,
+                )
+                .delete()
+            )
+            if not removed:
+                result.error = 0xF01
+                return
+            result.kind = 6
+            result.recipients = [int(target)]
+            result.message = "I have revoked you from my list.|signed|d41d8cd98f00b204e9800998ecf8427e"
+            return
+        if cmd == CommandName.DELPROFILE:
+            if f.get("namespaceid", str(sub.namespace_id)) != str(sub.namespace_id):
+                result.error = 0xC00
+                return
+            # Serialize sibling deletions before checking the last profile.
+            db.query(Users).filter_by(id=p.user_id).with_for_update().one()
+            scope = (
+                db.query(SubProfiles)
+                .join(Profiles)
+                .filter(
+                    Profiles.user_id == p.user_id,
+                    SubProfiles.namespace_id == sub.namespace_id,
+                )
+            )
+            if not scope.filter(Profiles.id != p.id).first():
+                result.error = 0xC01
+                return
+            for relation in (Friendlist, Blacklist):
+                db.query(relation).filter(
+                    relation.namespace_id == sub.namespace_id,
+                    or_(relation.profile_id == p.id, relation.target_id == p.id),
+                ).delete()
+            db.query(FriendRequest).filter(
+                FriendRequest.namespace_id == sub.namespace_id,
+                or_(
+                    FriendRequest.sender_profile_id == p.id,
+                    FriendRequest.receiver_profile_id == p.id,
+                ),
+            ).delete()
+            db.query(SubProfiles).filter_by(
+                profile_id=p.id, namespace_id=sub.namespace_id
+            ).delete()
+            from .tickets import key
+
+            db.execute(
+                text("DELETE FROM gamespy.login_tickets WHERE ticket_hash=:ticket"),
+                {"ticket": key(req.ticket)},
+            )
+            return
         extra = dict(p.extra_info or {})
         if cmd in (CommandName.UPDATEPRO, CommandName.UPDATEUI):
             user = db.query(Users).filter_by(id=p.user_id).with_for_update().one()
@@ -260,4 +333,19 @@ class InviteToHandler(SocialHandler):
 
 class PlayerInviteHandler(SocialHandler):
     command = CommandName.PINVITE
+    response: SocialResponse
+
+
+class QuietHandler(SocialHandler):
+    command = CommandName.QUIET
+    response: SocialResponse
+
+
+class RevokeHandler(SocialHandler):
+    command = CommandName.REVOKE
+    response: SocialResponse
+
+
+class DeleteProfileHandler(SocialHandler):
+    command = CommandName.DELPROFILE
     response: SocialResponse

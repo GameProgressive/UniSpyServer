@@ -2,6 +2,7 @@ from frontends.gamespy.library.abstractions.client import ClientBase
 from frontends.gamespy.library.abstractions.handler import CmdHandlerBase
 from frontends.gamespy.library.abstractions.switcher import SwitcherBase
 
+from ..abstractions.contracts import RequestBase
 from ..aggregates.enums import CommandName
 from ..contracts.requests import (
     AtmRequest,
@@ -36,6 +37,7 @@ from ..contracts.requests import (
     WhoRequest,
 )
 from .client import Client
+from .control import ControlHandler
 from .handlers import (
     ATMHandler,
     CdKeyHandler,
@@ -95,6 +97,23 @@ class Switcher(SwitcherBase):
         if not isinstance(name, CommandName) or not isinstance(raw_request, str):
             return None
         match name:
+            case CommandName.PONG:
+                return None
+            case (
+                CommandName.REGISTERNICK
+                | CommandName.SETGROUP
+                | CommandName.USERHOST
+                | CommandName.LUSERS
+                | CommandName.OPER
+                | CommandName.KILL
+                | CommandName.SETCHANPROPS
+                | CommandName.DELCHANPROPS
+                | CommandName.LISTCHANPROPS
+                | CommandName.SETUSERMODE
+                | CommandName.DELUSERMODE
+                | CommandName.LISTUSERMODES
+            ):
+                return ControlHandler(self._client, RequestBase.gs_parse(raw_request))
             # region General
             case CommandName.CRYPT:
                 return CryptHandler(self._client, CryptRequest.gs_parse(raw_request))

@@ -7,6 +7,7 @@ from struct import pack
 from sqlalchemy.orm import Session
 
 from backends.protocols.sce.medius import Channel
+from backends.services.chat.modes import ChannelPolicy
 from backends.services.chat.service import Admission, ChatService, JoinDenied, Recipient
 from core.contracts.sce.commands import Application
 from core.contracts.sce.commands import Push as Delivery
@@ -78,7 +79,9 @@ class LobbyMembership:
         occupied = storage.select_mls_channel_players(
             self.db, {"lobby": channel.id, "account": self.account_id}
         )
-        return Admission(capacity=channel.capacity, occupied=occupied)
+        return ChatService.admission(
+            ChannelPolicy([], None, channel.capacity, []), occupied
+        )
 
     def add(self, channel: Lobby) -> None:
         storage.insert_mls_channel_players(

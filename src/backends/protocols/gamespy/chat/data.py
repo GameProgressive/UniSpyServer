@@ -18,6 +18,7 @@ from backends.library.database.pg_orm import (
     get_engine,
 )
 from backends.protocols.gamespy.partner import local_accounts
+from core.contracts.chat.enums import ChannelMode
 from core.contracts.chat.exceptions import (
     ChatException,
     LoginFailedException,
@@ -26,6 +27,8 @@ from core.contracts.chat.exceptions import (
     NoUniqueNickException,
 )
 from core.contracts.chat.results import ListResult, WhoIsResult
+
+from .policy import policies
 
 
 def resolve_chat_login(
@@ -485,18 +488,26 @@ def list_channels(
         )
     result = []
     for room, count, joined in rows.yield_per(128):
-        if not joined and ("s" in room.modes or "p" in room.modes):
+        overlay = policies.channel(room.channel_name)
+        props = overlay.fields
+        topic = props.get("topic", room.topic)
+        limit = int(props.get("limit", room.max_num_user))
+        modes = set(room.channel_modes).union(overlay.modes)
+        if not joined and (ChannelMode.SECRET in modes or ChannelMode.PRIVATE in modes):
             continue
         keys = None
         if request.include_channel_keys:
             keys = {}
-            if room.topic:
-                keys["topic"] = room.topic
-            if room.max_num_user:
-                keys["limit"] = str(room.max_num_user)
-            if room.password:
+            if topic:
+                keys["topic"] = topic
+            if limit:
+                keys["limit"] = str(limit)
+            if props.get("password", room.password):
                 keys["key"] = "1"
-            for name, value in sorted(room.key_values.items()):
+            values = dict(room.key_values)
+            if "groupname" in props:
+                values["groupname"] = props["groupname"]
+            for name, value in sorted(values.items()):
                 if (
                     name
                     and value not in (None, "")
@@ -507,7 +518,7 @@ def list_channels(
             ListResult.ListInfo(
                 channel_name=room.channel_name,
                 total_channel_user=count,
-                channel_topic=room.topic or "",
+                channel_topic=topic or "",
                 channel_keys=keys,
             )
         )
@@ -521,57 +532,21 @@ def create_channel_user_caches(chan_user: ChatChannelUserCaches, session: Sessio
     session.flush()
 
 
-def get_channel_user_caches(channel_name: str, session: Session) -> list[dict]:
-    result: list[ChatChannelUserCaches] = (
-        session.query(ChatChannelUserCaches)
-        .join(
-            ChatChannelCaches,
-            ChatChannelCaches.channel_name == ChatChannelUserCaches.channel_name,
-        )
-        .join(
-            ChatUserCaches,
-            ChatUserCaches.user_name == ChatChannelUserCaches.user_name,
-        )
-        .where(ChatChannelUserCaches.channel_name == channel_name)
-        .all()
+def visible_members(
+    session: Session, viewer: ChatUserCaches, room: str | None, name: str | None
+) -> list[ChatChannelUserCaches]:
+    member = ChatChannelUserCaches
+    shared = session.query(member.channel_name).filter_by(
+        display_name=viewer.display_name
     )
-    data = []
-    for r in result:
-        temp = {}
-        temp["channel_name"] = r.channel_name
-        temp["user_name"] = r.user_name
-        temp["public_ip_addr"] = r.remote_ip
-        temp["nick_name"] = r.nick_name
-        data.append(temp)
-    return data
-
-
-def get_channel_user_cache_by_ip(ip: str, port: int, session: Session) -> list[dict]:
-    result: list[ChatChannelUserCaches] = (
-        session.query(ChatChannelUserCaches)
-        .join(
-            ChatChannelCaches,
-            ChatChannelCaches.channel_name == ChatChannelUserCaches.channel_name,
-        )
-        .join(
-            ChatUserCaches,
-            ChatUserCaches.user_name == ChatChannelUserCaches.user_name,
-        )
-        .where(
-            ChatUserCaches.remote_ip == ip,
-            ChatUserCaches.remote_port == port,
-        )
-        .all()
-    )
-    data = []
-    for r in result:
-        temp = {}
-        temp["channel_name"] = r.channel_name
-        temp["user_name"] = r.user_name
-        temp["public_ip_addr"] = r.remote_ip
-        temp["nick_name"] = r.nick_name
-        data.append(temp)
-    return data
+    rows = session.query(member).filter(member.channel_name.in_(shared))
+    if room:
+        rows = rows.filter_by(channel_name=room)
+    elif name:
+        rows = rows.filter_by(display_name=name)
+    else:
+        return []
+    return rows.all()
 
 
 def clean_expired_user_cache(session: Session):

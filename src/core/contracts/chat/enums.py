@@ -1,4 +1,4 @@
-from enum import Enum, IntEnum
+from enum import Enum, IntEnum, StrEnum
 
 
 class LoginRequestType(IntEnum):
@@ -21,55 +21,37 @@ class GetKeyRequestType(IntEnum):
     GET_CHANNEL_SPECIFIC_USER_KEY_VALUE = 1
 
 
-class ModeOperation(Enum):
-    SET = "+"
-    UNSET = "-"
+class ModeOperation(StrEnum):
+    ADD = "add"
+    REMOVE = "remove"
 
 
-class ModeName(Enum):
-    USER_QUIET_FLAG = "q"
-    CHANNEL_PASSWORD = "k"
-    CHANNEL_USER_LIMITS = "l"
-    BAN_ON_USER = "b"
-    CHANNEL_OPERATOR = "co"
-    USER_VOICE_PERMISSION = "cv"
-    INVITED_ONLY = "i"
-    PRIVATE_CHANNEL_FLAG = "p"
-    SECRET_CHANNEL_FLAG = "s"
-    MODERATED_CHANNEL_FLAG = "m"
-    EXTERNAL_MESSAGES_FLAG = "n"
-    TOPIC_CHANGE_BY_OPERATOR_FLAG = "t"
-    OPERATOR_ABEY_CHANNEL_LIMITS = "e"
+class ChannelMode(StrEnum):
+    PRIVATE = "private"
+    SECRET = "secret"
+    INVITE_ONLY = "invite_only"
+    MODERATED = "moderated"
+    PASSWORD_PROTECTED = "password_protected"
+    USER_LIMIT = "user_limit"
+    NO_EXTERNAL_MESSAGES = "no_external_messages"
+    OPERATOR_ONLY_TOPIC = "operator_only_topic"
+    LIMIT_OPERATORS = "limit_operators"
+    QUIET = "quiet"
 
 
-# class ModeOperationType(Enum):
-#     ENABLE_USER_QUIET_FLAG = "+q"
-#     DISABLE_USER_QUIET_FLAG = "-q"
-#     ADD_CHANNEL_PASSWORD = "+k"
-#     REMOVE_CHANNEL_PASSWORD = "-k"
-#     ADD_CHANNEL_USER_LIMITS = "+l"
-#     REMOVE_CHANNEL_USER_LIMITS = "-l"
-#     ADD_BAN_ON_USER = "+b"
-#     GET_BANNED_USERS = "+b"
-#     REMOVE_BAN_ON_USER = "-b"
-#     ADD_CHANNEL_OPERATOR = "+co"
-#     REMOVE_CHANNEL_OPERATOR = "-co"
-#     ENABLE_USER_VOICE_PERMISSION = "+cv"
-#     DISABLE_USER_VOICE_PERMISSION = "-cv"
-#     SET_INVITED_ONLY = "+i"
-#     REMOVE_INVITED_ONLY = "-i"
-#     SET_PRIVATE_CHANNEL_FLAG = "+p"
-#     REMOVE_PRIVATE_CHANNEL_FLAG = "-p"
-#     SET_SECRET_CHANNEL_FLAG = "+s"
-#     REMOVE_SECRET_CHANNEL_FLAG = "-s"
-#     SET_MODERATED_CHANNEL_FLAG = "+m"
-#     REMOVE_MODERATED_CHANNEL_FLAG = "-m"
-#     ENABLE_EXTERNAL_MESSAGES_FLAG = "+n"
-#     DISABLE_EXTERNAL_MESSAGES_FLAG = "-n"
-#     SET_TOPIC_CHANGE_BY_OPERATOR_FLAG = "+t"
-#     REMOVE_TOPIC_CHANGE_BY_OPERATOR_FLAG = "-t"
-#     SET_OPERATOR_ABEY_CHANNEL_LIMITS = "+e"
-#     REMOVE_OPERATOR_ABEY_CHANNEL_LIMITS = "-e"
+class ChannelMemberRole(StrEnum):
+    OWNER = "owner"
+    OPERATOR = "operator"
+    HALF_OPERATOR = "half_operator"
+    MEMBER = "member"
+
+
+class ChannelMemberMode(StrEnum):
+    VOICE = "voice"
+    MUTED = "muted"
+    BANNED = "banned"
+    INVITED = "invited"
+    INVISIBLE = "invisible"
 
 
 class ModeRequestType(IntEnum):
@@ -190,3 +172,16 @@ class CommandName(Enum):
     NOTICE = "NOTICE"
     PRIVMSG = "PRIVMSG"
     UTM = "UTM"
+    REGISTERNICK = "REGISTERNICK"
+    SETGROUP = "SETGROUP"
+    USERHOST = "USERHOST"
+    LUSERS = "LUSERS"
+    OPER = "OPER"
+    KILL = "KILL"
+    SETCHANPROPS = "SETCHANPROPS"
+    DELCHANPROPS = "DELCHANPROPS"
+    LISTCHANPROPS = "LISTCHANPROPS"
+    SETUSERMODE = "SETUSERMODE"
+    DELUSERMODE = "DELUSERMODE"
+    LISTUSERMODES = "LISTUSERMODES"
+    PONG = "PONG"

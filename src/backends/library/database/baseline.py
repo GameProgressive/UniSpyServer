@@ -96,6 +96,27 @@ def recognize(root: Path, tables: dict[str, str]) -> tuple[set[int], list[str]]:
             for k, v in groups["1"].items()
             if k != "unispy.frontend_info"
         }
+    if 9 in found and "channel_modes:" in actual["gamespy.chat_channel_caches"]:
+        expected_chat = groups["1"]
+        for table in MOVED[:3]:
+            columns = expected_chat[table].split(",")
+            renamed: dict[str, str] = {
+                "nick_name": "display_name",
+                "modes": "channel_modes",
+                "invited_nicks": "invitations",
+                "banned_nicks": "ban_rules",
+            }
+            expected_chat[table] = ",".join(
+                f"{renamed.get(key, key)}:{spec}"
+                for column in columns
+                for key, spec in [column.split(":", 1)]
+                if key
+                not in {"is_channel_creator", "is_channel_operator", "is_voiceable"}
+            )
+        expected_chat["gamespy.chat_channel_user_caches"] += (
+            ",role:character varying!,member_modes:jsonb!"
+        )
+        found.add(10)
     for number, expected in groups.items():
         version = int(number)
         if version != 1 and not actual.keys() & expected.keys():

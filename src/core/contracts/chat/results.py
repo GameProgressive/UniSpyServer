@@ -1,17 +1,20 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .base import ResultBase
 from .channel import ChannelMessageResultBase
 from .enums import (
+    ChannelMemberMode,
+    ChannelMemberRole,
+    ChannelMode,
     WhoRequestType,
 )
+from .modes import PolicyProperties
 
 # region General
 
 
 class CryptResult(ResultBase):
     secret_key: str
-    pass
 
 
 class GetKeyResult(ResultBase):
@@ -64,7 +67,8 @@ class WhoResult(ResultBase):
         nick_name: str
         channel_name: str
         public_ip_addr: str
-        modes: str
+        role: ChannelMemberRole = ChannelMemberRole.MEMBER
+        member_modes: list[ChannelMemberMode] = Field(default_factory=list)
 
     infos: list[WhoInfo]
     request_type: WhoRequestType
@@ -97,14 +101,15 @@ class GetCKeyResult(ResultBase):
 
 class ModeResult(ResultBase):
     channel_name: str
-    channel_modes: list[str]
+    channel_modes: list[ChannelMode]
+    capacity: int | None = None
     joiner_nick_name: str
 
 
 class NamesResultData(BaseModel):
     nick_name: str
-    is_channel_creator: bool = False
-    is_channel_operator: bool = False
+    role: ChannelMemberRole = ChannelMemberRole.MEMBER
+    member_modes: list[ChannelMemberMode] = Field(default_factory=list)
 
 
 class NamesResult(ResultBase):
@@ -164,7 +169,6 @@ if __name__ == "__main__":
         "channel_name": "example_channel",
     }
     result = GetCKeyResult(**dd)
-    pass
 
 # region Message
 
@@ -205,3 +209,17 @@ class RelayResult(ResultBase):
     channel: str
     nick: str
     allocation: str | None = None
+
+
+class ControlReply(BaseModel):
+    properties: PolicyProperties | None = None
+    code: int | None = None
+    recipient: str | None = None
+    message: str
+
+
+class ControlResult(ResultBase):
+    replies: list[ControlReply] = Field(default_factory=list)
+    operator_id: int | None = None
+    registered_nick: str | None = None
+    kill_event: str | None = None

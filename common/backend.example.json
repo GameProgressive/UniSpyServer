@@ -12,6 +12,9 @@
     "root_cert": ""
   },
   "options": {
+    "chat": {
+      "operator_ids": ""
+    },
     "relay": {
       "signing_key": null
     },

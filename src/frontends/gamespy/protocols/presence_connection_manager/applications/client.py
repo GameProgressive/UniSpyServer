@@ -18,6 +18,7 @@ LOGIN_TICKET = "0000000000000000000000__"
 
 
 class ClientInfo(ClientInfoBase):
+    quiet_flags: int = 0
     proof_verified: bool = False
     login_ticket: str = ""
     user_id: int

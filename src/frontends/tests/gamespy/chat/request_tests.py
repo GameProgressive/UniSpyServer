@@ -1,9 +1,9 @@
 import unittest
 
+from core.contracts.chat.enums import ChannelMode
 from frontends.gamespy.protocols.chat.aggregates.enums import (
     GetKeyRequestType,
     MessageType,
-    ModeName,
     ModeOperation,
 )
 from frontends.gamespy.protocols.chat.contracts.requests import (
@@ -121,12 +121,18 @@ class ChannelRequestTests(unittest.TestCase):
     def test_mode(self):
         request = ModeRequest.gs_parse(MODE_CHANNEL)
         self.assertEqual(request.channel_name, "#GSP!room!test")
+        self.assertEqual(request.changes[0].operation, ModeOperation.ADD)
+        self.assertEqual(request.changes[0].mode, ChannelMode.USER_LIMIT)
+        self.assertEqual(request.changes[0].value, 2)
+        combined = ModeRequest.gs_parse("MODE #room +ikl-o secret 20 Guest")
         self.assertEqual(
-            request.mode_flags[0], (ModeOperation.SET, ModeName.CHANNEL_USER_LIMITS)
+            [c.value for c in combined.changes], [None, "secret", 20, "Guest"]
         )
-        self.assertEqual(request.limit_number, 2)
+        self.assertEqual(combined.changes[-1].operation, ModeOperation.REMOVE)
+        self.assertEqual(combined.changes[-1].mode.value, "operator")
 
         request = ModeRequest.gs_parse("MODE #GSP!gmtest!MlNK4q4l1M -i-p-s+m-n+t+l+e 2")
+        self.assertEqual(len(request.changes), 8)
 
     def test_part(self):
         request = PartRequest.gs_parse(PART)

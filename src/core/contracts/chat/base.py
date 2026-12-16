@@ -39,7 +39,7 @@ class ChatChannelCaches(BaseModel):
     group_id: int
     max_num_user: int
     key_values: dict
-    invited_nicks: list[str]
-    modes: list[str]
-    banned_nicks: list[str]
+    invitations: list[str]
+    channel_modes: list[str]
+    ban_rules: list[str]
     update_time: datetime

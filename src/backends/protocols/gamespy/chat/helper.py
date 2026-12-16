@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from typing import cast
 from uuid import UUID
 
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backends.library.database.pg_orm import (
@@ -9,38 +10,36 @@ from backends.library.database.pg_orm import (
     ChatChannelUserCaches,
     ChatUserCaches,
 )
+from backends.services.chat.modes import ChannelPolicy, MemberPolicy
 from backends.services.chat.service import Admission, ChatService
-from core.contracts.chat.enums import ModeName, ModeOperation
+from core.contracts.chat.enums import ChannelMemberMode, ChannelMemberRole, ChannelMode
 from core.contracts.chat.exceptions import (
     BadChannelKeyException,
     ChannelOperatorRequiredException,
     InviteOnlyChanException,
     NoSuchChannelException,
+    TooManyChannelsException,
 )
 
 from . import data
+from .policy import matches, policies
 from .requests import JoinRequest, ModeRequest
 
 
-class ChannelUserHelper:
-    @staticmethod
-    def get_mode_string(user: ChatChannelUserCaches):
-        assert isinstance(user.is_channel_operator, bool)
-        assert isinstance(user.is_voiceable, bool)
-        buffer = ""
-        if user.is_channel_operator:
-            buffer += "@"
-        if user.is_voiceable:
-            buffer += "+"
-        return buffer
-
-    @staticmethod
-    def connect(ip: str, port: str):
-        pass
-
-    @staticmethod
-    def disconnect(token: str):
-        pass
+def channel_policy(
+    channel: ChatChannelCaches, *, overrides: bool = True
+) -> ChannelPolicy:
+    overlay = policies.channel(channel.channel_name) if overrides else None
+    props = overlay.fields if overlay else {}
+    modes = list(channel.channel_modes)
+    if overlay:
+        modes.extend(mode.value for mode in overlay.modes if mode not in modes)
+    return ChannelPolicy(
+        modes,
+        props.get("password", channel.password),
+        int(props.get("limit", channel.max_num_user)) or None,
+        list(channel.ban_rules),
+    )
 
 
 class ChannelHelper:
@@ -56,9 +55,8 @@ class ChannelHelper:
             nick_name=user.nick_name,
             user_name=user.user_name,
             channel_name=channel.channel_name,
-            is_voiceable=True,
-            is_channel_operator=is_creator,
-            is_channel_creator=is_creator,
+            role=ChannelMemberRole.OWNER if is_creator else ChannelMemberRole.MEMBER,
+            member_modes=[ChannelMemberMode.VOICE],
             remote_ip=user.remote_ip,
             remote_port=user.remote_port,
         )
@@ -121,7 +119,7 @@ class ChannelHelper:
             )
 
         assert isinstance(invitee.nick_name, str)
-        channel.invited_nicks = [*channel.invited_nicks, invitee.nick_name]
+        channel.invitations = [*channel.invitations, invitee.nick_name]
 
     @staticmethod
     def create(
@@ -135,7 +133,7 @@ class ChannelHelper:
         max_num_user: int,
         key_values: dict,
         session: Session,
-        modes: list,
+        channel_modes: list,
         creator: str | None = None,
     ) -> ChatChannelCaches:
         # check whether if channel exist, if not user is creator
@@ -156,7 +154,7 @@ class ChannelHelper:
             max_num_user=max_num_user,
             key_values=key_values,
             creator=creator,
-            modes=modes,
+            channel_modes=channel_modes,
         )
         session.add(cache)
         session.flush()
@@ -170,140 +168,43 @@ class ChannelHelper:
         request: ModeRequest,
         session: Session,
     ):
-        if not changer.is_channel_operator:
+        members: dict[str, tuple[ChatChannelUserCaches, MemberPolicy]] = {}
+
+        def lookup(name: str) -> MemberPolicy:
+            if name not in members:
+                row = data.get_channel_user_cache_by_nick_name(
+                    channel.channel_name, name, session
+                )
+                if not row:
+                    from core.contracts.chat.exceptions import UserNotInChannelException
+
+                    raise UserNotInChannelException(
+                        "They aren't on that channel", channel.channel_name
+                    )
+                members[name] = (
+                    row,
+                    MemberPolicy(ChannelMemberRole(row.role), list(row.member_modes)),
+                )
+            return members[name][1]
+
+        state = channel_policy(channel, overrides=False)
+        actor = MemberPolicy(
+            ChannelMemberRole(changer.role), list(changer.member_modes)
+        )
+        try:
+            ChatService.change_modes(actor, state, request.data.changes, lookup)
+        except PermissionError as error:
             raise ChannelOperatorRequiredException(
-                "You're not channel operator", channel.channel_name
-            )
-        for operation, name in request.data.mode_flags:
-            if operation == ModeOperation.SET:
-                ChannelHelper.mode_set(name, channel, changer, request, session)
-            else:
-                ChannelHelper.mode_unset(name, channel, changer, request, session)
+                str(error), channel.channel_name
+            ) from error
+        channel.channel_modes = state.modes
+        channel.max_num_user = state.capacity or 0
+        channel.password = state.password
+        channel.ban_rules = state.bans
+        for row, member in members.values():
+            row.role = member.role
+            row.member_modes = member.modes
         session.flush()
-
-    @staticmethod
-    def mode_set(
-        flag: ModeName,
-        channel: ChatChannelCaches,
-        changer: ChatChannelUserCaches,
-        request: ModeRequest,
-        session: Session,
-    ):
-        channel_modes = cast(list, channel.modes)
-
-        match flag:
-            case ModeName.PRIVATE_CHANNEL_FLAG | ModeName.SECRET_CHANNEL_FLAG:
-                if flag.value not in channel_modes:
-                    channel.modes = [*channel_modes, flag.value]
-            case ModeName.USER_QUIET_FLAG:
-                if changer.is_channel_operator and flag.value not in channel_modes:
-                    channel_modes.append(flag.value)
-            case ModeName.CHANNEL_PASSWORD:
-                assert isinstance(request.data.password, str)
-                if changer.is_channel_operator:
-                    channel.password = request.data.password
-            case ModeName.CHANNEL_USER_LIMITS:
-                assert request.data.limit_number
-                channel.max_num_user = request.data.limit_number
-            case ModeName.BAN_ON_USER:
-                assert isinstance(channel.banned_nicks, list)
-                if request.data.nick_name not in list(channel.banned_nicks):
-                    assert request.data.nick_name
-                    channel.banned_nicks.append(request.data.nick_name)
-            case ModeName.CHANNEL_OPERATOR:
-                if request.data.nick_name is None:
-                    raise BadChannelKeyException(
-                        "ADD_CHANNEL_OPERATOR require nick name",
-                        channel.channel_name,
-                    )
-                u = data.get_channel_user_cache_by_nick_name(
-                    request.data.channel_name, request.data.nick_name, session
-                )
-                if u is None:
-                    raise BadChannelKeyException(
-                        f"no user found with nick name:{request.data.nick_name}",
-                        channel.channel_name,
-                    )
-                u.is_channel_operator = True
-            case ModeName.USER_VOICE_PERMISSION:
-                if request.data.nick_name is None:
-                    raise BadChannelKeyException(
-                        "ENABLE_USER_VOICE_PERMISSION require nick name",
-                        channel.channel_name,
-                    )
-                u = data.get_channel_user_cache_by_nick_name(
-                    request.data.channel_name, request.data.nick_name, session
-                )
-                assert u
-                u.is_voiceable = True
-
-    @staticmethod
-    def mode_unset(
-        flag: ModeName,
-        channel: ChatChannelCaches,
-        changer: ChatChannelUserCaches,
-        request: ModeRequest,
-        session: Session,
-    ):
-        channel_modes = cast(list, channel.modes)
-
-        match flag:
-            case ModeName.PRIVATE_CHANNEL_FLAG | ModeName.SECRET_CHANNEL_FLAG:
-                channel.modes = [mode for mode in channel_modes if mode != flag.value]
-            case ModeName.USER_QUIET_FLAG:
-                if changer.is_channel_operator and flag.value in channel_modes:
-                    channel_modes.remove(flag.value)
-            case ModeName.CHANNEL_PASSWORD:
-                if changer.is_channel_operator:
-                    channel.password = None
-
-            case ModeName.CHANNEL_USER_LIMITS:
-                channel.max_num_user = 200
-
-            case ModeName.BAN_ON_USER:
-                if request.data.nick_name in list(channel.banned_nicks):
-                    channel.banned_nicks.remove(request.data.nick_name)
-
-            case ModeName.CHANNEL_OPERATOR:
-                if request.data.nick_name is None:
-                    raise BadChannelKeyException(
-                        "REMOVE_CHANNEL_OPERATOR require nick name",
-                        channel.channel_name,
-                    )
-                u = data.get_channel_user_cache_by_nick_name(
-                    request.data.channel_name, request.data.nick_name, session
-                )
-                assert u
-                u.is_channel_operator = False
-            case ModeName.USER_VOICE_PERMISSION:
-                if request.data.nick_name is None:
-                    raise BadChannelKeyException(
-                        "DISABLE_USER_VOICE_PERMISSION require nick name",
-                        channel.channel_name,
-                    )
-                u = data.get_channel_user_cache_by_nick_name(
-                    request.data.channel_name, request.data.nick_name, session
-                )
-                assert u
-                u.is_voiceable = False
-
-    @staticmethod
-    def get_all_user_nick_string(channel: ChatChannelCaches, session: Session) -> str:
-        assert isinstance(channel, ChatChannelCaches)
-        assert isinstance(channel.channel_name, str)
-        users = data.get_channel_user_caches_by_name(channel.channel_name, session)
-        nicks = ""
-        for user in users:
-            assert isinstance(user.is_channel_creator, bool)
-            assert isinstance(user.nick_name, str)
-            if user.is_channel_creator:
-                nicks += f"@{user.nick_name}"
-            else:
-                nicks += user.nick_name
-            # use space as seperator
-            if user != users[-1]:
-                nicks += " "
-        return nicks
 
     @staticmethod
     def get_channel_all_nicks(
@@ -327,9 +228,28 @@ class PeerChatMembership:
     db: Session
     user: ChatUserCaches
     request: JoinRequest
+    flags: set[str] | None = None
 
     def find(self) -> ChatChannelCaches | None:
-        return data.get_channel_by_name(self.request.data.channel_name, self.db)
+        # Serialize joins for the same user and room, including first creation.
+        name = self.request.data.channel_name
+        self.db.query(ChatUserCaches).filter_by(
+            nick_name=self.user.nick_name
+        ).with_for_update().one()
+        self.db.execute(
+            text("SELECT pg_advisory_xact_lock(17321, hashtext(:name))"), {"name": name}
+        )
+        rooms = self.db.query(ChatChannelUserCaches).filter_by(
+            nick_name=self.user.nick_name
+        )
+        if rooms.count() >= 64 and not rooms.filter_by(channel_name=name).first():
+            raise TooManyChannelsException(f"{name} :You have joined too many channels")
+        return (
+            self.db.query(ChatChannelCaches)
+            .filter_by(channel_name=name)
+            .with_for_update()
+            .one_or_none()
+        )
 
     def create(self) -> ChatChannelCaches:
         return ChannelHelper.create(
@@ -340,7 +260,10 @@ class PeerChatMembership:
             room_name="",
             topic="",
             key_values={},
-            modes=["n", "t"],
+            channel_modes=[
+                ChannelMode.NO_EXTERNAL_MESSAGES,
+                ChannelMode.OPERATOR_ONLY_TOPIC,
+            ],
             creator=self.user.nick_name,
             group_id=0,
             max_num_user=100,
@@ -349,11 +272,38 @@ class PeerChatMembership:
 
     def rules(self, channel: ChatChannelCaches) -> Admission:
         nick = self.user.nick_name
-        return Admission(
-            invite_only=ModeName.INVITED_ONLY in [ModeName(m) for m in channel.modes],
-            invited=nick in channel.invited_nicks,
-            banned=nick in channel.banned_nicks,
+        self.flags = policies.resolve(
+            channel.channel_name, self.user, self.request.data.profile_id
+        )
+        state = channel_policy(channel)
+        password = state.password
+        if password and self.request.data.password != password:
+            raise BadChannelKeyException(
+                "Invalid channel password", channel.channel_name
+            )
+        host = f"{nick}!{self.user.user_name}@{self.user.remote_ip}"
+        return ChatService.admission(
+            state,
+            occupied=self.db.query(ChatChannelUserCaches)
+            .filter_by(channel_name=channel.channel_name)
+            .count(),
+            invited=ChannelMemberMode.INVITED in self.flags
+            or nick in channel.invitations,
+            banned=ChannelMemberMode.BANNED in self.flags
+            or any(
+                matches(mask, host if "!" in mask or "@" in mask else str(nick))
+                for mask in channel.ban_rules
+            ),
         )
 
     def add(self, channel: ChatChannelCaches) -> ChatChannelUserCaches:
-        return ChannelHelper.add_member(channel, self.user, self.db)
+        channel.invitations = [
+            n for n in channel.invitations if n != self.user.nick_name
+        ]
+        member = ChannelHelper.add_member(channel, self.user, self.db)
+        if self.flags and not member.is_channel_creator:
+            if ChannelMemberRole.OWNER in self.flags:
+                member.role = ChannelMemberRole.OWNER
+            elif ChannelMemberRole.OPERATOR in self.flags:
+                member.role = ChannelMemberRole.OPERATOR
+        return member

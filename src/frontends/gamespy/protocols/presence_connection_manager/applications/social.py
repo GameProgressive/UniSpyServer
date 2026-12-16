@@ -52,6 +52,17 @@ class SocialHandler(LoginedHandlerBase):
                 packet({"error": "", "err": result.error, "id": result.operation_id})
             )
             return
+        cmd = self._request.command_name
+        if cmd == CommandName.QUIET:
+            info.quiet_flags = result.quiet_flags
+            return
+        if cmd == CommandName.DELPROFILE:
+            info.proof_verified = False
+            self._client.connection.send(
+                packet({"dpr": 1, "id": self._request.request_dict.get("id", "1")})
+            )
+            self._client.connection.disconnect()
+            return
         if not result.recipients:
             return
         if result.status:
@@ -74,9 +85,11 @@ class SocialHandler(LoginedHandlerBase):
                 and peer.namespace_id == info.namespace_id
                 and peer.profile_id in result.recipients
             ):
-                other.connection.send(payload)
                 delivered = True
-        if not delivered and result.kind:
+                mask = {1: 1, 101: 1, 5: 2, 2: 4, 4: 4, 6: 4}.get(result.kind, 0)
+                if not peer.quiet_flags & mask:
+                    other.connection.send(payload)
+        if not delivered and result.kind and cmd != CommandName.REVOKE:
             self._client.connection.send(
                 packet({"error": "", "err": 0x903, "id": result.operation_id})
             )
@@ -107,4 +120,16 @@ class InviteToHandler(SocialHandler):
 
 
 class PlayerInviteHandler(SocialHandler):
+    _result: SocialResult
+
+
+class QuietHandler(SocialHandler):
+    _result: SocialResult
+
+
+class RevokeHandler(SocialHandler):
+    _result: SocialResult
+
+
+class DeleteProfileHandler(SocialHandler):
     _result: SocialResult

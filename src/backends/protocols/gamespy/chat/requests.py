@@ -1,6 +1,7 @@
 from enum import Enum
 
 import backends.library.abstractions.contracts as lib
+import core.contracts.chat.modes as modes
 import core.contracts.chat.requests as fnt
 
 
@@ -109,7 +110,7 @@ class KickRequest(ChannelRequestBase):
 
 
 class ModeRequest(ChannelRequestBase):
-    data: fnt.ModeRequest
+    data: modes.ChannelModeCommand
 
 
 class NamesRequest(ChannelRequestBase):

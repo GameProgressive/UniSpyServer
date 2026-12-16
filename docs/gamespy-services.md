@@ -21,6 +21,38 @@ registry. Existing accounts and registrations are retained.
   shares a key across products. Unregistered or disabled keys are rejected.
   Active leases, duplicate challenges and disconnects use `gcd_key_sessions`.
 
+## PeerChat and presence
+
+PeerChat checks the room key, ban masks, invitation and capacity on JOIN.
+Each connection may join up to 64 rooms. Invitations are consumed on entry.
+A channel operator can set the group name with SETGROUP.
+
+Only the frontend translates IRC signs and letters. The internal mode
+command contains a channel name and an ordered list of changes. An empty
+list reads the policy. Each change contains an operation (add or remove),
+a semantic mode and, when required, a typed value. A failed change rolls
+back the whole request. The GameSpy and MLS adapters use the same admission
+policy while keeping protocol-specific directories and identities.
+
+To enable OPER, set `options.chat.operator_ids` in the backend JSON to a
+comma-separated list of trusted GameSpy profile IDs. The default is empty.
+OPER checks the namespace-zero unique nickname, email and stored credential.
+All listed operators have KILL and policy administration rights. Keep the
+control network private. KILL uses the existing broker for remote clients.
+
+SETCHANPROPS and SETUSERMODE rules are in memory in one backend process.
+Use one backend worker for these commands. Restarting it clears the rules.
+LISTCHANPROPS and LISTUSERMODES accept a channel mask. DELCHANPROPS and
+DELUSERMODE accept the record ID. Room key, limit and invite overrides apply
+when joining. The directory reflects visibility, group, topic and capacity.
+User masks support hostmask and profileid with b, I, v, o and O on entry.
+Deleting a rule affects subsequent joins. Existing members keep their roles.
+
+GPCM quiet flags apply to the current session. Revoke removes the reverse
+friend edge. Delprofile removes the active profile from its authenticated
+namespace, preserves the shared account and other namespaces, and refuses
+to remove the last profile in that namespace.
+
 ## SAKE
 
 The SOAP storage service accepts a live GP login ticket plus the title secret,

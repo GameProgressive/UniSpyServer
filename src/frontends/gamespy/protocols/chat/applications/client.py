@@ -3,6 +3,7 @@ from uuid import UUID
 
 from core.contracts.chat.messages import (
     KickNotification,
+    KillNotification,
     PrivateNotification,
     chat_event,
 )
@@ -32,7 +33,8 @@ class ClientInfo:
         self.nick_name = None
         self.gamename = None
         self.user_name = None
-        self.uniquenick = None
+        self.uniquenick: str | None = None
+        self.operator_id: int | None = None
         self.login_profile_id: int | None = None
 
     @property
@@ -44,6 +46,7 @@ class ClientInfo:
 
 class Client(ClientBase):
     info: ClientInfo
+    connection: TcpConnection
     brocker: WebSocketListener
     pool: dict[str, "Client"] = {}
     channel_pool: dict[str, dict[str, "Client"]] = {}
@@ -63,13 +66,24 @@ class Client(ClientBase):
             super().send(response)
 
     def log_network_receving(self, data: object) -> None:
-        if isinstance(data, bytes) and data.lstrip().upper().startswith(b"LOGIN"):
+        if isinstance(data, bytes) and any(
+            line.lstrip()
+            .upper()
+            .startswith(
+                (b"LOGIN", b"OPER", b"MODE", b"JOIN", b"SETCHANPROPS", b"REGISTERNICK")
+            )
+            for line in data.splitlines()
+        ):
             data = "LOGIN [redacted]"
         super().log_network_receving(data)
 
     def log_network_upload(self, data: object) -> None:
-        if "/Chat/LoginHandler]" in str(data) or "/Chat/LoginPreAuthHandler]" in str(
-            data
+        if (
+            "/Chat/ControlHandler" in str(data)
+            or "/Chat/ModeHandler" in str(data)
+            or "/Chat/JoinHandler" in str(data)
+            or "/Chat/LoginHandler]" in str(data)
+            or "/Chat/LoginPreAuthHandler]" in str(data)
         ):
             data = "LOGIN [redacted]"
         super().log_network_upload(data)
@@ -97,6 +111,22 @@ class Client(ClientBase):
     @staticmethod
     def websocket_message_callback(message: str) -> None:
         event = chat_event.validate_json(message)
+        if isinstance(event, KillNotification):
+            with Client._lock:
+                target = Client.pool.get(event.recipient_endpoint)
+            if (
+                target
+                and target.server_config.server_id == event.recipient_server
+                and target.info.nick_name == event.nick
+            ):
+                # Wake the thread blocked in recv before closing from another connection.
+                from contextlib import suppress
+                from socket import SHUT_RDWR
+
+                with suppress(OSError):
+                    target.connection.handler.request.shutdown(SHUT_RDWR)
+                target.connection.disconnect()
+            return
         if isinstance(event, PrivateNotification):
             from ..contracts.responses import (
                 PrivateResponse,

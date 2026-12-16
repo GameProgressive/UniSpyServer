@@ -5,6 +5,11 @@ from backends.protocols.gamespy.chat.brocker import (
     get_manager,
     launch_brocker,
 )
+from backends.protocols.gamespy.chat.control import (
+    ControlHandler,
+    ControlRequest,
+    ControlResponse,
+)
 from backends.protocols.gamespy.chat.handlers import (
     CdKeyHandler,
     CryptHandler,
@@ -151,6 +156,13 @@ def get_udp_relay(request: GetUdpRelayRequest) -> RelayResponse:
 @router.post(f"{CHAT}/InviteHandler", responses=RESPONSES_DEF)
 def invite(request: InviteRequest) -> Response:
     handler = InviteHandler(request)
+    handler.handle()
+    return handler.response
+
+
+@router.post(f"{CHAT}/ControlHandler", responses=RESPONSES_DEF)
+def control(request: ControlRequest) -> ControlResponse:
+    handler = ControlHandler(request)
     handler.handle()
     return handler.response
 

@@ -358,6 +358,7 @@ class JoinHandler(ChannelHandlerBase):
 
     def __init__(self, client: Client, request: JoinRequest):
         assert isinstance(request, JoinRequest)
+        request.profile_id = client.info.login_profile_id
         super().__init__(client, request)
         self._is_broadcast = True
 
@@ -404,15 +405,15 @@ class ModeHandler(ChannelHandlerBase):
         assert isinstance(request, ModeRequest)
         super().__init__(client, request)
 
+    def _prepare_data(self):
+        super()._prepare_data()
+        self._temp_data["data"] = self._request.model_dump(
+            mode="json", include={"channel_name", "changes"}
+        )
+
     def _request_check(self) -> None:
         super()._request_check()
-        if self._request.request_type == ModeRequestType.SET_CHANNEL_MODES:
-            self._is_fetching = False
-        if self._request.request_type == [
-            ModeRequestType.SET_CHANNEL_MODES,
-            ModeRequestType.SET_CHANNEL_USER_MODES,
-        ]:
-            self._is_broadcast = True
+        self._is_fetching = not self._request.changes
 
     def _response_construct(self):
         if self._request.request_type == ModeRequestType.GET_CHANNEL_MODES:

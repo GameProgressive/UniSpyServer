@@ -1,5 +1,3 @@
-import re
-
 import core.contracts.chat.requests as fnt
 from frontends.gamespy.library.network.http_data import HttpData
 
@@ -17,8 +15,6 @@ from ..abstractions.handler import (
 from ..aggregates.enums import (
     GetKeyRequestType,
     LoginRequestType,
-    ModeName,
-    ModeOperation,
     ModeRequestType,
     TopicRequestType,
     WhoRequestType,
@@ -211,7 +207,7 @@ class RegisterNickRequest(fnt.RegisterNickRequest, RequestBase):
         data_dict = data.model_dump()
         data_dict["namespace_id"] = int(data.irc.params[0])
         data_dict["unique_nick"] = data.irc.params[1]
-        data_dict["cdkey"] = data.irc.params[2]
+        data_dict["cdkey"] = data.irc.params[2] if len(data.irc.params) > 2 else ""
 
         data = RegisterNickRequest(**data_dict)
         return data
@@ -394,46 +390,18 @@ class ModeRequest(fnt.ModeRequest, ChannelRequestBase):
         if not isinstance(raw_request, str):
             raise ValueError("Expected an IRC line")
         data = ChannelRequestBase.gs_parse(raw_request)
-        data_dict = data.model_dump()
-        mode_flags = []
-        if len(data.irc.params) == 1:
-            data_dict["request_type"] = ModeRequestType.GET_CHANNEL_MODES
-            data = ModeRequest(**data_dict, mode_flags=[])
-        elif len(data.irc.params) == 2 or len(data.irc.params) == 3:
-            params = data.irc.params
-            mode_flag_str = params[1]
-            data_dict.update(
-                request_type=ModeRequestType.SET_CHANNEL_MODES,
-            )
-            mode_flags_raw = [
-                (flag[0], flag[1:])
-                for flag in re.split(r"(?=[+-])", mode_flag_str)
-                if flag.strip()
-            ]
+        from .modes import parse_changes
 
-            for operation, flag_name in mode_flags_raw:
-                # The SDK formats "%co" and "%cv" with the sign as %c.
-                # Older frontend contracts use "co" and "cv" for those modes.
-                flag_name = {"o": "co", "v": "cv"}.get(flag_name, flag_name)
-                mode_flags.append((ModeOperation(operation), ModeName(flag_name)))
-
-            for operation, flag_name in mode_flags:
-                match flag_name:
-                    case ModeName.CHANNEL_USER_LIMITS if operation == ModeOperation.SET:
-                        data_dict["limit_number"] = params[2]
-                    case ModeName.BAN_ON_USER if len(params) == 3:
-                        data_dict["nick_name"] = params[2]
-                    case ModeName.CHANNEL_OPERATOR | ModeName.USER_VOICE_PERMISSION:
-                        if len(params) < 3:
-                            raise MoreParametersException(
-                                "Not enough parameters", "MODE"
-                            )
-                        data_dict["nick_name"] = params[2]
-            data_dict["mode_flags"] = mode_flags
-            data = ModeRequest(**data_dict)
-        else:
-            raise ChatException("The number of IRC parameters are incorrect.")
-        return data
+        args = data.irc.params[1:]
+        if data.irc.trailing:
+            args.append(data.irc.trailing)
+        changes = parse_changes(args) if args else []
+        kind = (
+            ModeRequestType.SET_CHANNEL_MODES
+            if changes
+            else ModeRequestType.GET_CHANNEL_MODES
+        )
+        return ModeRequest(**data.model_dump(), request_type=kind, changes=changes)
 
 
 class NamesRequest(fnt.NamesRequest, ChannelRequestBase):

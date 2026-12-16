@@ -83,8 +83,7 @@ def create_client() -> Client:
     config = CONFIG.servers["Chat"]
     param = ServerParams(config=config, client_cls=ClientMock, logger=logger)
     conn = ConnectionMock(handler=handler, param=param)
-    create_mock_url(config, CryptHandler, CryptResult(
-        secret_key="test").model_dump())
+    create_mock_url(config, CryptHandler, CryptResult(secret_key="test").model_dump())
     create_mock_url(
         config, LoginHandler, LoginResult(profile_id=1, user_id=1).model_dump()
     )
@@ -131,7 +130,7 @@ def create_client() -> Client:
         ModeResult.model_validate(
             {
                 "channel_name": "test",
-                "channel_modes": ["n", "m"],
+                "channel_modes": ["no_external_messages", "moderated"],
                 "joiner_nick_name": "test_nick",
             }
         ).model_dump(),
@@ -152,8 +151,7 @@ def create_client() -> Client:
     create_mock_url(
         config,
         TopicHandler,
-        TopicResult(channel_name="test_chan",
-                    channel_topic="test").model_dump(),
+        TopicResult(channel_name="test_chan", channel_topic="test").model_dump(),
     )
     create_mock_url(
         config,
@@ -166,8 +164,7 @@ def create_client() -> Client:
             reason="part",
         ).model_dump(),
     )
-    create_mock_url(config, NickHandler, NickResult(
-        nick_name="test").model_dump())
+    create_mock_url(config, NickHandler, NickResult(nick_name="test").model_dump())
     create_mock_url(
         config,
         WhoHandler,

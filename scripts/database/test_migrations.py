@@ -16,7 +16,7 @@ from psycopg import sql
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
-from backends.library.database.migrate import run
+from backends.library.database.migrate import DDL, run
 from backends.library.database.migration_files import ROOT, MigrationError, migrations
 
 
@@ -74,6 +74,70 @@ class MigrationTests(unittest.TestCase):
             self.scalar(
                 "SELECT bool_and(baseline) FROM common.schema_migrations WHERE version<=9"
             )
+        )
+
+    def test_upgrade_recorded_chat_version(self):
+        for file in self.files[:9]:
+            self.db.execute(file.sql)
+        self.db.execute(DDL)
+        for file in self.files[:9]:
+            self.db.execute(
+                "INSERT INTO common.schema_migrations(version,name,checksum,execution_ms,baseline) VALUES (%s,%s,%s,0,false)",
+                (file.version, file.name, file.checksum),
+            )
+        self.assertEqual(run(self.db, dry_run=True)[0], "Apply 0010 chat_normalization")
+        self.assertEqual(
+            self.scalar("SELECT max(version) FROM common.schema_migrations"), 9
+        )
+        run(self.db)
+        self.assertFalse(
+            self.scalar(
+                "SELECT baseline FROM common.schema_migrations WHERE version=10"
+            )
+        )
+        run(self.db, check=True)
+
+    def test_normalize_shared_chat(self):
+        for file in self.files[:9]:
+            self.db.execute(file.sql)
+        self.db.execute("""
+            INSERT INTO common.chat_channel_caches(channel_name,server_id,game_name,room_name,group_id,max_num_user,modes,banned_nicks,invited_nicks,password)
+            VALUES ('#old',gen_random_uuid(),'test','old',1,8,'["n","t","i"]','["mask"]','["guest"]','secret');
+            INSERT INTO common.chat_user_caches(nick_name,server_id,remote_ip,remote_port)
+            VALUES ('host',gen_random_uuid(),'127.0.0.1',3000);
+            INSERT INTO common.chat_channel_user_caches(nick_name,user_name,channel_name,server_id,remote_ip,remote_port,is_voiceable,is_channel_creator,is_channel_operator)
+            SELECT nick_name,'host','#old',server_id,remote_ip,remote_port,true,true,true FROM common.chat_user_caches;
+        """)
+        run(self.db)
+        row = self.db.execute(
+            "SELECT channel_modes,ban_rules,invitations,password,max_num_user FROM common.chat_channel_caches"
+        ).fetchone()
+        self.assertEqual(
+            row,
+            (
+                ["no_external_messages", "operator_only_topic", "invite_only"],
+                ["mask"],
+                ["guest"],
+                "secret",
+                8,
+            ),
+        )
+        self.assertEqual(
+            self.db.execute(
+                "SELECT display_name,role,member_modes FROM common.chat_channel_user_caches"
+            ).fetchone(),
+            ("host", "owner", ["voice"]),
+        )
+        self.assertEqual(
+            self.scalar(
+                "SELECT member_id FROM common.chat_members WHERE protocol='peerchat'"
+            ),
+            "host",
+        )
+        run(self.db, check=True)
+        self.db.execute("DELETE FROM common.chat_user_caches WHERE display_name='host'")
+        self.assertEqual(
+            self.scalar("SELECT count(*) FROM common.chat_channel_user_caches"), 0
         )
 
     def test_p1_and_legacy_column_upgrade(self):

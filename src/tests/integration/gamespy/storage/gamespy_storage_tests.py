@@ -1,6 +1,5 @@
 """PostgreSQL regression cases using only the disposable CI instance."""
 
-from core.settings import runtime_options
 import unittest
 from uuid import uuid4
 
@@ -28,6 +27,7 @@ from core.contracts.presence_connection_manager.proof import (
 from core.contracts.presence_connection_manager.requests import LoginRequest
 from core.contracts.presence_connection_manager.results import LoginData
 from core.contracts.presence_connection_manager.social import SocialCommand
+from core.settings import runtime_options
 from frontends.gamespy.protocols.game_status.contracts.requests import (
     NewGameRequest,
     UpdateGameRequest,
@@ -135,6 +135,7 @@ class StorageTests(unittest.TestCase):
         token = tickets.issue(login, player)
         assert token
         self.addCleanup(tickets.revoke, token)
+        self.addCleanup(db.rollback)
         self.assertEqual(tickets.resolve(token), a.id)
 
         def act(cls, wire):
@@ -220,8 +221,26 @@ class StorageTests(unittest.TestCase):
             ).kind,
             101,
         )
+        self.assertEqual(act(social.QuietHandler, r"\quiet\-1").quiet_flags, 0xFFFFFFFF)
+        revoke = f"\\revoke\\\\profileid\\{b.id}"
+        self.assertEqual(act(social.RevokeHandler, revoke).kind, 6)
+        self.assertEqual(act(social.RevokeHandler, revoke).error, 0xF01)
+        self.assertEqual(
+            act(social.DeleteProfileHandler, r"\delprofile\\namespaceid\19").error,
+            0xC00,
+        )
+        self.assertEqual(
+            act(social.DeleteProfileHandler, r"\delprofile\\id\1").error, 0xC01
+        )
         act(social.DelBuddyHandler, f"\\delbuddy\\\\delprofileid\\{b.id}")
         self.assertTrue(act(social.BuddyMessageHandler, f"\\bm\\1\\t\\{b.id}").error)
+
+        db.add(SubProfiles(profile_id=b.id, namespace_id=12))
+        db.flush()
+        self.assertEqual(
+            act(social.DeleteProfileHandler, r"\delprofile\\id\2").error, 0
+        )
+        self.assertIsNone(db.get(SubProfiles, sub.id))
 
     def test_peerchat_ticket_invite_and_relay(self):
         from backends.library.database.pg_orm import (
@@ -265,6 +284,7 @@ class StorageTests(unittest.TestCase):
             run(handlers.LoginPreAuthHandler, login)
         tickets.save(token, player.id, 60)
         self.addCleanup(tickets.revoke, token)
+        self.addCleanup(db.rollback)
         self.assertEqual(
             run(handlers.LoginPreAuthHandler, login).result.profile_id, player.id
         )
@@ -301,9 +321,8 @@ class StorageTests(unittest.TestCase):
                 user_name="host",
                 channel_name=channel,
                 server_id=info.server_id,
-                is_voiceable=True,
-                is_channel_operator=True,
-                is_channel_creator=True,
+                role="owner",
+                member_modes=["voice"],
                 remote_ip=info.client_ip,
                 remote_port=info.client_port,
             )
@@ -323,7 +342,7 @@ class StorageTests(unittest.TestCase):
         run(handlers.InviteHandler, invitation)
         db.flush()
         db.refresh(room)
-        self.assertIn(name + "b", room.invited_nicks)
+        self.assertIn(name + "b", room.invitations)
         allocation = run(handlers.GetUdpRelayHandler, relay).result.allocation
         self.assertTrue(allocation)
         self.assertEqual(

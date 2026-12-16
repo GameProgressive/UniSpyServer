@@ -17,6 +17,7 @@ from ..aggregates.exceptions import (
     ChatException,
     IrcChannelException,
     IRCException,
+    TooManyChannelsException,
 )
 from ..applications.client import Client
 from .contracts import (
@@ -38,7 +39,7 @@ class CmdHandlerBase(lib.CmdHandlerBase):
         assert issubclass(type(request), RequestBase)
 
     def _handle_exception(self, ex: Exception) -> None:
-        if isinstance(ex, IrcChannelException):
+        if isinstance(ex, (IrcChannelException, TooManyChannelsException)):
             ex.recipient = self._client.info.nick_name or "*"
         t_ex = type(ex)
         if t_ex is IRCException:
