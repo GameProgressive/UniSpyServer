@@ -12,8 +12,8 @@ from backends.routers.home import app
 from backends.routers.sce import dme, mas, mls, muis, np
 from core.contracts.ea.frames import encode
 from core.contracts.gateway import Request
-from frontends.runtime.commands import SERVICES
 from frontends.sce.library.medius.wire import frame
+from frontends.tests.command_contracts import SERVICES
 from frontends.tests.replay import dispatch
 
 TOKEN = "command-route-test-" * 3

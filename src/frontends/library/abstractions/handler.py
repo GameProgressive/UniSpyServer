@@ -64,9 +64,7 @@ class CmdHandlerBase:
         try:
             self._log_current_class()
             self._request_check()
-            from core.configs import CONFIG
-
-            if CONFIG.unittest.is_collect_request:
+            if self._collect_only():
                 return
             self._data_operate()
             self._response_construct()
@@ -75,6 +73,11 @@ class CmdHandlerBase:
             self._response_send()
         except Exception as ex:
             self._handle_exception(ex)
+
+    def _collect_only(self) -> bool:
+        from core.configs import CONFIG
+
+        return CONFIG.unittest.is_collect_request
 
     def _request_check(self) -> None:
         """Hook for protocol-specific checks before forwarding a request."""

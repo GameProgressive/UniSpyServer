@@ -10,8 +10,8 @@ from core.configs import ServerConfig
 from core.contracts.ea.frames import encode
 from frontends.ea.protocols.fesl.applications.client import Client
 from frontends.ea.protocols.fesl.applications.server_launcher import Service
+from frontends.library.transport import gateway as rpc
 from frontends.library.transport.peers import Peers
-from frontends.runtime import rpc
 
 
 class BindingTests(TestCase):

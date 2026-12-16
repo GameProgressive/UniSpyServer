@@ -13,7 +13,6 @@ from pydantic import BaseModel, ConfigDict, Field
 from core.contracts.gateway import Delivery, Request, Response
 from core.contracts.listeners import ENDPOINTS
 from core.contracts.sce.commands import Command, Reply
-from frontends.runtime.commands import SERVICES, invoke
 from frontends.sce.library.medius.wire import (
     MAX_PAYLOAD,
     connect,
@@ -239,13 +238,13 @@ def _plain(reply: Reply) -> bytes:
     return b"".join(frame(item.tag, item.payload) for item in reply.records)
 
 
-def _udp(name, packet, send):
+def _udp(name, packet, switcher):
     if packet.path == "/nat":
         if len(packet.body) != 4 or packet.body[-1] == 0xD4:
             return Response()
         return Response(
             body=Reply.model_validate(
-                invoke(name, packet, Command(operation="", payload=packet.body), send)
+                switcher.invoke(packet, Command(operation="", payload=packet.body))
             ).body
         )
     # Validate the entire datagram before the first binding or relay mutation.
@@ -261,7 +260,7 @@ def _udp(name, packet, send):
     for command in commands:
         if command.tag not in (2, 3, 4, 5, 22):
             continue
-        reply = Reply.model_validate(invoke(name, packet, command, send))
+        reply = Reply.model_validate(switcher.invoke(packet, command))
         result.body += _plain(reply)
         for push in reply.deliveries:
             if push.tag is not None:
@@ -272,13 +271,13 @@ def _udp(name, packet, send):
     return result
 
 
-def exchange(name: str, packet: Request, send, channels=None) -> Response:
+def exchange(name: str, packet: Request, switcher, channels=None) -> Response:
     channels = _channels if channels is None else channels
     service = ENDPOINTS[name].module
     key = (service, packet.connection_id)
 
     def call(request, command):
-        return Reply.model_validate(invoke(name, request, command, send))
+        return Reply.model_validate(switcher.invoke(request, command))
 
     def close():
         channels.pop(key, None)
@@ -311,7 +310,7 @@ def exchange(name: str, packet: Request, send, channels=None) -> Response:
         )
 
     if packet.method == "UDP":
-        return _udp(name, packet, send)
+        return _udp(name, packet, switcher)
     if name == "MUISApi":
         import json
         from urllib.parse import parse_qsl
@@ -395,7 +394,7 @@ def exchange(name: str, packet: Request, send, channels=None) -> Response:
     if admitting and tag not in (0, 21):
         return close()
     data = Command(operation="", tag=tag, payload=payload)
-    _, api = SERVICES[service]
+    api = switcher.api
     if not api.identify("TCP", packet.path, data):
         return Response()
     reply = call(packet, data)

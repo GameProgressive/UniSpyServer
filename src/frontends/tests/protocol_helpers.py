@@ -117,7 +117,7 @@ def _metadata(packet, request):
 def commands_in_session(listener, handlers):
     from types import SimpleNamespace
 
-    from frontends.runtime.commands import SERVICES
+    from frontends.tests.command_contracts import SERVICES
     from frontends.tests.replay import dispatch
 
     prefix, _ = SERVICES[ENDPOINTS[listener].module]

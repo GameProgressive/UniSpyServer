@@ -13,9 +13,10 @@ from backends.routers.home import app
 from core.contracts.gateway import Delivery, Request, Response
 from core.contracts.listeners import ENDPOINTS
 from core.contracts.routes import ROUTES
+from frontends.deployments import launcher
 from frontends.library.network.envelope import bind_sender
-from frontends.runtime import launcher, rpc
-from frontends.runtime.stream import Channel, Peers, packet_size
+from frontends.library.network.stream import Channel, Peers, packet_size
+from frontends.library.transport import gateway as rpc
 
 TOKEN = "t" * 48
 HOST = "127.0.0.1"
@@ -62,7 +63,7 @@ class GatewayTests(unittest.TestCase):
             self.assertEqual(response.status_code, 200)
             return response.json()["result"]
 
-        from frontends.runtime.registry import service_type
+        from frontends.deployments.registry import service_type
         from frontends.tests.replay import adapted, client_for
 
         duplicate = adapted(
@@ -94,7 +95,7 @@ class GatewayTests(unittest.TestCase):
                 client.post(path, headers=auth, content=msg).status_code, 404
             )
         for name in ENDPOINTS:
-            from frontends.runtime.commands import SERVICES
+            from frontends.tests.command_contracts import SERVICES
 
             module = ENDPOINTS[name].module
             if module in SERVICES:
@@ -242,7 +243,8 @@ class OperationRoutes(unittest.TestCase):
             if listener == "NAS":
                 self.assertEqual(route_for(listener, packet), path)
             else:
-                from frontends.runtime.commands import SERVICES, ea_command
+                from frontends.ea.library.frames import ea_command
+                from frontends.tests.command_contracts import SERVICES
 
                 prefix, api = SERVICES[ENDPOINTS[listener].module]
                 assert isinstance(packet, Request)

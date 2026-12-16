@@ -7,7 +7,7 @@ from core.contracts.gateway import Request, Response
 from core.contracts.listeners import ENDPOINTS
 from frontends.library.network.http_handler import HttpClient, HttpHandler
 from frontends.library.network.http_wire import RateLimit, request_headers, send_reply
-from frontends.runtime.rpc import GatewayClient
+from frontends.library.transport.gateway import GatewayClient
 
 # Large telemetry uploads are buffered until the HTTP request is complete.
 _buffers = BoundedSemaphore(2)

@@ -1,8 +1,6 @@
-"""Map public wire messages to a closed set of typed command RPCs."""
+"""Expected operation contracts, independent of the installed switchers."""
 
 from core.contracts.ea import fesl_commands, theater_commands
-from core.contracts.gateway import Request
-from core.contracts.listeners import ENDPOINTS
 from core.contracts.routes import (
     EA_FESL,
     EA_THEATER,
@@ -29,14 +27,3 @@ SERVICES = {
     "fesl": (EA_FESL, fesl_commands),
     "theater": (EA_THEATER, theater_commands),
 }
-
-
-def invoke(name: str, packet: Request, command, switcher):
-    prefix, api = SERVICES[ENDPOINTS[name].module]
-    operation = api.identify(packet.method, packet.path, command)
-    if operation is None:
-        raise ValueError("Unknown command")
-    return switcher.invoke(operation, name, packet, command, prefix)
-
-
-from frontends.ea.library.frames import ea_command as ea_command

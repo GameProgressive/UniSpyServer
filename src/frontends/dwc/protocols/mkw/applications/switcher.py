@@ -7,7 +7,7 @@ from .handlers import MKWRaceHandler
 
 
 class Switcher(PacketSwitcher):
-    def handle(self):
+    def _process_raw_request(self):
         name = RequestBase.listener(self.name).value
         packet = self.packet
         return exchange(

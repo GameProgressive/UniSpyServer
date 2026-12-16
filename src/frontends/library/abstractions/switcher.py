@@ -23,7 +23,9 @@ class SwitcherBase:
 
     def handle(self) -> object:
         try:
-            self._process_raw_request()
+            result = self._process_raw_request()
+            if not self._requests:
+                return result
             for name, raw in self._requests:
                 handler = self._create_cmd_handlers(name, raw)
                 if handler is None:
@@ -33,12 +35,15 @@ class SwitcherBase:
             for handler in self._handlers:
                 handler.handle()
         except Exception as e:
-            from frontends.library.exceptions.general import handle_exception
+            self._handle_exception(e)
 
-            handle_exception(e, self._client)
+    def _handle_exception(self, error: Exception):
+        from frontends.library.exceptions.general import handle_exception
+
+        handle_exception(error, self._client)
 
     @abstractmethod
-    def _process_raw_request(self) -> None:
+    def _process_raw_request(self) -> object:
         pass
 
     @abstractmethod

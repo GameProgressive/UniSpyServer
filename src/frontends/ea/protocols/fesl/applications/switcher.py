@@ -1,4 +1,6 @@
-from frontends.library.transport.dispatch import PacketSwitcher
+from core.contracts.ea import fesl_commands
+from core.contracts.routes import EA_FESL
+from frontends.library.transport.dispatch import OperationSwitcher
 
 from ..abstractions.contracts import RequestBase
 from ..aggregates.enums import CommandName
@@ -6,7 +8,11 @@ from ..aggregates.exceptions import ProtocolError
 from . import handlers
 
 
-class Switcher(PacketSwitcher):
+class Switcher(OperationSwitcher):
+    api = fesl_commands
+    prefix = EA_FESL
+    listener = staticmethod(RequestBase.listener)
+    protocol_error = ProtocolError
     handlers = {
         CommandName.CONNECT: handlers.ConnectHandler,
         CommandName.DISCONNECT: handlers.DisconnectHandler,
@@ -26,16 +32,8 @@ class Switcher(PacketSwitcher):
         CommandName.ENTITLEUSER: handlers.EntitleUserHandler,
     }
 
-    def handle(self):
+    def _process_raw_request(self):
         name, packet = self.name, self.packet
         from frontends.ea.library.frames import dispatch
 
         return dispatch(name, packet, self)
-
-    def invoke(self, operation, name, packet, command, prefix):
-        listener = RequestBase.listener(name)
-        name = listener.value
-        handler = self.handlers.get(operation)
-        if handler is None:
-            raise ProtocolError("Unknown operation")
-        return self.command(handler).dispatch(operation, name, packet, command, prefix)

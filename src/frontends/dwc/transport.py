@@ -38,7 +38,12 @@ class ConsoleClient(ClientBase):
             return Response(status=status)
         # Shared ranking host can route to GTS or Plaza on this same connection.
         switcher = service_type(service).protocol_client.switcher_type
-        return switcher(self, service.value, packet, post).handle()
+        response = self.dispatch_frame(
+            packet.body, switcher=switcher(self, service.value, packet, post)
+        )
+        if not isinstance(response, Response):
+            raise TypeError("Expected a DWC response")
+        return response
 
     def process(self, packet):
         post = bind_sender(

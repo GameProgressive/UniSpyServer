@@ -26,7 +26,10 @@ class GatewayClient(ClientBase):
         if len(packet.body) > ENDPOINTS[name].limit:
             return Response(status=413)
         try:
-            reply = self.switcher_type(self, name, packet, post, channels).handle()
+            reply = self.dispatch_frame(
+                packet.body,
+                switcher=self.switcher_type(self, name, packet, post, channels),
+            )
             if not isinstance(reply, Response):
                 raise TypeError("Expected a protocol response")
             return reply

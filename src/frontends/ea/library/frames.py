@@ -4,7 +4,6 @@ from core.contracts.ea import fesl_commands, theater_commands
 from core.contracts.ea.commands import Command
 from core.contracts.ea.frames import Frame, decode, encode
 from core.contracts.gateway import Delivery, Request, Response
-from core.contracts.listeners import ENDPOINTS
 
 
 def _encode(frame: Frame) -> bytes:
@@ -18,15 +17,14 @@ def ea_command(packet: Request) -> Command:
     )
 
 
-def dispatch(name, packet, send):
+def dispatch(name, packet, switcher):
     from core.contracts.ea.commands import Reply
-    from frontends.runtime.commands import SERVICES, invoke
 
     try:
         command = ea_command(packet)
     except ValueError:
         return Response(close=packet.method != "UDP")
-    _, api = SERVICES[ENDPOINTS[name].module]
+    api = switcher.api
     if not api.identify(packet.method, packet.path, command):
         return Response()
     if (
@@ -53,7 +51,7 @@ def dispatch(name, packet, send):
             if raw.get("returnEncryptedInfo").strip().lower() not in ("", "0", "false"):
                 credentials = pair
         command.frame = raw.model_copy(update={"fields": fields})
-    result = Reply.model_validate(invoke(name, packet, command, send))
+    result = Reply.model_validate(switcher.invoke(packet, command))
     if credentials and result.frames and result.frames[0].get("lkey"):
         encrypted = fesl.encrypt(*credentials)
         if encrypted:

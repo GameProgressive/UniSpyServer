@@ -13,10 +13,11 @@ from frontends.library.abstractions.connections import ServerParams, WorkerMixin
 from frontends.library.abstractions.server_launcher import ServiceBase, ServicesFactory
 from frontends.library.network.http_handler import HttpService
 from frontends.library.network.http_wire import RateLimit
+from frontends.library.network.stream import Connection, Datagram, Peers
 from frontends.library.network.tcp_handler import TcpService
 from frontends.library.network.udp_handler import FullDatagramServer, UdpService
-from frontends.runtime.rpc import GatewayClient
-from frontends.runtime.stream import Connection, Datagram, Peers, tls_for
+from frontends.library.transport.gateway import GatewayClient
+from frontends.ssl_edge.listeners import tls_for
 
 _BUNDLES = {
     "fesl": ["FESL", "FESLServer"],

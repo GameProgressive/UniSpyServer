@@ -2,9 +2,8 @@ from core.contracts.gateway import Delivery, Request, Response
 from core.contracts.sce import np_commands
 
 
-def exchange(name: str, request: Request, send) -> Response:
+def exchange(name: str, request: Request, switcher) -> Response:
     from core.contracts.sce.np import GREETING, HEADER, notification, packet
-    from frontends.runtime.commands import invoke
 
     seq = 0
     data = np_commands.Command(operation="")
@@ -45,7 +44,7 @@ def exchange(name: str, request: Request, send) -> Response:
     elif request.method == "UDP":
         if len(request.body) == 9 and request.body[0] == 1:
             data.uid = int.from_bytes(request.body[1:], "little", signed=True)
-    result = np_commands.Reply.model_validate(invoke(name, request, data, send))
+    result = np_commands.Reply.model_validate(switcher.invoke(request, data))
     if request.method == "OPEN":
         result.body = GREETING
     if data.code is not None:

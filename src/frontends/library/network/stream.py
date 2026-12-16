@@ -1,12 +1,10 @@
 """One reader per stream, serialized writes, and process-local peer routing."""
 
-import os
 import socketserver
 from contextlib import suppress
 from time import monotonic
+from typing import Protocol
 from uuid import uuid4
-
-from pydantic import TypeAdapter
 
 from core.contracts.ea.blaze import frame_size
 from core.contracts.gateway import Request, Response
@@ -14,42 +12,14 @@ from core.contracts.listeners import ENDPOINTS, Endpoint
 from frontends.library.network.http_wire import RateLimit
 from frontends.library.network.tcp_handler import TcpConnection, _ThreadingTcpServer
 from frontends.library.network.udp_handler import UdpConnection, _ThreadingUDPServer
+from frontends.library.transport.gateway import GatewayClient
 from frontends.library.transport.peers import Channel as Channel
 from frontends.library.transport.peers import Peers as Peers
 from frontends.library.transport.peers import Stream
-from frontends.runtime.rpc import GatewayClient
-from frontends.ssl_edge.config import EdgeConfig
-from frontends.ssl_edge.edge import TlsAcceptor
 
 
-def tls_for(endpoint: Endpoint) -> TlsAcceptor | None:
-    if endpoint.transport == "np":
-        cert, key = (
-            os.getenv("UNISPY_NP_TLS_CERT", ""),
-            os.getenv("UNISPY_NP_TLS_KEY", ""),
-        )
-        legacy = False
-    elif endpoint.transport == "blaze" or endpoint.module == "fesl":
-        name = "BLAZE_REDIRECTOR" if endpoint.transport == "blaze" else "FESL"
-        if name == "FESL" and not TypeAdapter(bool).validate_python(
-            os.getenv("UNISPY_FESL_TLS", "off")
-        ):
-            return None
-        cert, key = (
-            os.getenv(f"UNISPY_{name}_TLS_{kind}_FILE", "") for kind in ("CERT", "KEY")
-        )
-        legacy = TypeAdapter(bool).validate_python(
-            os.getenv(f"UNISPY_{name}_ALLOW_LEGACY", "0")
-        )
-    else:
-        return None
-    if not cert or not key:
-        raise ValueError(f"TLS certificate and key required for {endpoint.module}")
-    return TlsAcceptor(
-        EdgeConfig.model_validate(
-            {"default_identity": (cert, key), "allow_legacy": legacy}
-        )
-    )
+class StreamAcceptor(Protocol):
+    def accept(self, sock, /) -> tuple[Stream, bool]: ...
 
 
 def packet_size(endpoint: Endpoint, buffer: bytearray) -> int | None:
@@ -191,7 +161,7 @@ class Connection(socketserver.BaseRequestHandler):
     name: str
     peers: Peers
     rate: RateLimit
-    tls: TlsAcceptor | None
+    tls: StreamAcceptor | None
 
     def handle(self):
         ip, port = self.client_address[:2]

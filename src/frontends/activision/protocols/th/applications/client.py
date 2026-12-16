@@ -1,4 +1,4 @@
-from frontends.runtime.http import Client as ProtocolClient
+from frontends.library.network.http_listener import Client as ProtocolClient
 
 from .switcher import Switcher
 

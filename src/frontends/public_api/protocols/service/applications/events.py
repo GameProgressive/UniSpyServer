@@ -37,7 +37,7 @@ def stream(client, handler: HttpHandler, request: Request) -> Response | None:
     return None
 
 
-from frontends.runtime.http import Client
+from frontends.library.network.http_listener import Client
 
 
 class EventClient(Client):

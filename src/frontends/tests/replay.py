@@ -6,9 +6,9 @@ from uuid import uuid4
 from core.configs import ServerConfig
 from core.contracts.listeners import ENDPOINTS
 from core.log_manager import GLOBAL_LOGGER
+from frontends.deployments.registry import service_type
 from frontends.library.abstractions.connections import ConnectionBase, ServerParams
-from frontends.runtime.commands import SERVICES
-from frontends.runtime.registry import service_type
+from frontends.tests.command_contracts import SERVICES
 
 ADAPTERS = {k for k, v in ENDPOINTS.items() if v.module not in SERVICES}
 
@@ -36,7 +36,7 @@ def client_for(cls, name, packet, server_id=None):
 def dispatch(name, packet, send, *, channels=None):
     cls = service_type(name).protocol_client
     client = client_for(cls, name, packet)
-    from frontends.runtime.rpc import GatewayClient
+    from frontends.library.transport.gateway import GatewayClient
 
     assert isinstance(client, GatewayClient)
     return client.dispatch_packet(packet, send, channels)

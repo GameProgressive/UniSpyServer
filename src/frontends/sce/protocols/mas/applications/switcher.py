@@ -1,4 +1,6 @@
-from frontends.library.transport.dispatch import PacketSwitcher
+from core.contracts.routes import SCE_MAS
+from core.contracts.sce import mas_commands
+from frontends.library.transport.dispatch import OperationSwitcher
 
 from ..abstractions.contracts import RequestBase
 from ..aggregates.enums import CommandName
@@ -6,7 +8,11 @@ from ..aggregates.exceptions import ProtocolError
 from . import handlers
 
 
-class Switcher(PacketSwitcher):
+class Switcher(OperationSwitcher):
+    api = mas_commands
+    prefix = SCE_MAS
+    listener = staticmethod(RequestBase.listener)
+    protocol_error = ProtocolError
     handlers = {
         CommandName.CONNECT: handlers.ConnectHandler,
         CommandName.DISCONNECT: handlers.DisconnectHandler,
@@ -23,20 +29,15 @@ class Switcher(PacketSwitcher):
         CommandName.ENDSESSION: handlers.EndSessionHandler,
     }
 
-    def handle(self):
+    def _process_raw_request(self):
         name, packet = self.name, self.packet
         from frontends.sce.library.medius.session import exchange
 
         return exchange(name, packet, self, self.channels)
 
-    def invoke(self, operation, name, packet, command, prefix):
-        listener = RequestBase.listener(name)
+    def decode_command(self, operation, command):
         if command.tag == 11:
             from frontends.sce.library.medius.application import decode
 
             command = decode(command, operation)
-        name = listener.value
-        handler = self.handlers.get(operation)
-        if handler is None:
-            raise ProtocolError("Unknown operation")
-        return self.command(handler).dispatch(operation, name, packet, command, prefix)
+        return command

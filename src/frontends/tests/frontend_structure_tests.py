@@ -48,9 +48,9 @@ class StructureTests(TestCase):
     def test_all_listener_bindings(self):
         from core.contracts.dwc.services import ServiceName
         from core.contracts.listeners import ENDPOINTS
+        from frontends.deployments.registry import service_type
         from frontends.dwc.registry import service_type as console
         from frontends.library.abstractions.server_launcher import ServiceBase
-        from frontends.runtime.registry import service_type
 
         for name, spec in ENDPOINTS.items():
             with self.subTest(name=name):
@@ -73,14 +73,15 @@ class StructureTests(TestCase):
                 )
 
     def test_registered_protocol_clients(self):
+        from importlib import import_module
+
         from core.contracts.dwc.services import ServiceName
         from core.contracts.listeners import ENDPOINTS
+        from frontends.deployments.registry import service_type
         from frontends.dwc.registry import service_type as console
         from frontends.library.abstractions.client import ClientBase
         from frontends.library.abstractions.handler import CmdHandlerBase
         from frontends.library.abstractions.switcher import SwitcherBase
-        from frontends.runtime.registry import service_type
-        from importlib import import_module
 
         services = [service_type(name) for name in ENDPOINTS]
         services.extend(console(service) for service in ServiceName)
@@ -110,7 +111,7 @@ class StructureTests(TestCase):
         from importlib import import_module
 
         from core.contracts.listeners import ENDPOINTS
-        from frontends.runtime.commands import SERVICES
+        from frontends.tests.command_contracts import SERVICES
 
         for module, (_, api) in SERVICES.items():
             family = next(x.family for x in ENDPOINTS.values() if x.module == module)

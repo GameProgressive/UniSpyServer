@@ -1,4 +1,4 @@
-from frontends.runtime.stream import SocketClient as ProtocolClient
+from frontends.library.network.stream import SocketClient as ProtocolClient
 
 from .switcher import Switcher
 

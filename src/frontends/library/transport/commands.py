@@ -52,14 +52,31 @@ class PacketHandler(CmdHandlerBase):
         self._client = client
         self.send = send
 
-    def handle(self) -> None:
-        self._log_current_class()
-        self._request_check()
+    def dispatch(self, path, fields):
+        data = fields.copy()
+        if "data" in data:
+            data["command"] = data.pop("data")
+        return self.execute(path, data)
+
+    def _collect_only(self) -> bool:
+        # Packet codecs must always return a response to the socket owner.
+        return False
+
+    def _data_operate(self):
         raw = self.send(self.path, self.fields)
         if self.operation is not None and raw.get("operation") != self.operation:
             raise ValueError("Unexpected command response")
         self._result = self.result_type.model_validate(raw)
+
+    def _response_construct(self):
         self._response = self.response_type(self._result)
+
+    def _response_send(self):
+        # The codec batches the results before the connection writes one frame.
+        self.reply = self._response.build()
+
+    def _handle_exception(self, ex):
+        raise ex
 
     def execute(self, path, fields):
         self._request = self.request_type.gs_parse(fields)
@@ -67,13 +84,13 @@ class PacketHandler(CmdHandlerBase):
         self.operation = None
         self.fields = self._request.data.model_dump(mode="json", exclude_unset=True)
         self.handle()
-        return self._response.build()
+        return self.reply
 
 
 class OperationHandler(PacketHandler):
     """One typed RPC per decoded operation. Never retry a mutation."""
 
-    def dispatch(self, operation, name, packet, command, prefix):
+    def dispatch_operation(self, operation, name, packet, command, prefix):
         self._request = self.request_type.gs_parse(
             command.model_copy(update={"operation": operation})
         )
@@ -84,4 +101,4 @@ class OperationHandler(PacketHandler):
         self.path = f"{prefix}/{operation}Handler"
         self.operation = operation
         self.handle()
-        return self._response.build().model_dump(exclude={"operation"})
+        return self.reply.model_dump(exclude={"operation"})
