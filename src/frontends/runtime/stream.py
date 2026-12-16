@@ -12,10 +12,12 @@ from core.contracts.ea.blaze import frame_size
 from core.contracts.gateway import Request, Response
 from core.contracts.listeners import ENDPOINTS, Endpoint
 from frontends.library.network.http_wire import RateLimit
+from frontends.library.network.tcp_handler import TcpConnection, _ThreadingTcpServer
+from frontends.library.network.udp_handler import UdpConnection, _ThreadingUDPServer
 from frontends.library.transport.peers import Channel as Channel
 from frontends.library.transport.peers import Peers as Peers
 from frontends.library.transport.peers import Stream
-from frontends.runtime import rpc
+from frontends.runtime.rpc import GatewayClient
 from frontends.ssl_edge.config import EdgeConfig
 from frontends.ssl_edge.edge import TlsAcceptor
 
@@ -72,50 +74,50 @@ def packet_size(endpoint: Endpoint, buffer: bytearray) -> int | None:
     return size
 
 
-class Datagram(socketserver.BaseRequestHandler):
-    name: str
-    server_id: UUID
-    peers: Peers
-    rate: RateLimit
+class SocketClient(GatewayClient):
+    def serve(self, stream: Stream, template: Request, peers: Peers):
+        self.spec = spec = ENDPOINTS[self.server_config.server_name]
+        self.template = template
+        self.channel = Channel(stream)
+        self.peers = peers
+        key = template.connection_id
+        self.peers.track(spec.family, key, self.channel)
+        try:
+            self.on_connected()
+            self._run(stream)
+        except (OSError, ValueError, EOFError):
+            pass
+        finally:
+            self.peers.track(spec.family, key, None)
+            try:
+                if spec.transport not in ("ladder", "blaze"):
+                    self._process("CLOSE")
+            finally:
+                self.on_disconnected()
 
-    def handle(self):
-        data, sock = self.request
-        spec = ENDPOINTS[self.name]
-        host, port = sock.getsockname()[:2]
-        ip, source = self.client_address[:2]
-        if not data or len(data) > spec.limit or not self.rate.accept(ip):
-            return
-        response = rpc.exchange(
-            self.name,
+    def datagram(self, data: bytes, host: str, port: int, peers: Peers):
+        spec = ENDPOINTS[self.server_config.server_name]
+        response = self.exchange(
             Request(
                 method="UDP",
                 path=spec.path,
-                client_ip=ip,
-                client_port=source,
+                client_ip=self.connection.remote_ip,
+                client_port=self.connection.remote_port,
                 server_ip=host,
                 server_port=port,
                 body=data,
-            ),
-            self.server_id,
+            )
         )
         if response.status == 200:
             if response.body and len(response.body) <= 65507:
                 with suppress(OSError):
-                    sock.sendto(response.body, self.client_address)
+                    self.connection.send(response.body)
             for recipient in response.deliveries:
-                self.peers.deliver(spec, host, recipient)
-
-
-class Connection(socketserver.BaseRequestHandler):
-    name: str
-    server_id: UUID
-    peers: Peers
-    rate: RateLimit
-    tls: TlsAcceptor | None
+                peers.deliver(spec, host, recipient)
 
     def _process(self, method: str, body: bytes = b"") -> bool:
         message = self.template.model_copy(update={"method": method, "body": body})
-        response: Response = rpc.exchange(self.name, message, self.server_id)
+        response: Response = self.exchange(message)
         if response.status >= 400:
             return False
         if response.body and method != "CLOSE":
@@ -165,14 +167,42 @@ class Connection(socketserver.BaseRequestHandler):
             if len(buffer) > spec.limit:
                 return
 
+
+class Datagram(socketserver.BaseRequestHandler):
+    name: str
+    server_id: UUID
+    peers: Peers
+    rate: RateLimit
+
+    def handle(self):
+        data, sock = self.request
+        spec = ENDPOINTS[self.name]
+        host, port = sock.getsockname()[:2]
+        ip, source = self.client_address[:2]
+        if not data or len(data) > spec.limit or not self.rate.accept(ip):
+            return
+        assert isinstance(self.server, _ThreadingUDPServer)
+        conn = UdpConnection(self, self.server.unispy_param)
+        client = conn._client
+        assert isinstance(client, SocketClient)
+        client.datagram(data, host, port, self.peers)
+
+
+class Connection(socketserver.BaseRequestHandler):
+    name: str
+    server_id: UUID
+    peers: Peers
+    rate: RateLimit
+    tls: TlsAcceptor | None
+
     def handle(self):
         ip, port = self.client_address[:2]
         if not self.rate.accept(ip):
             return
-        self.spec = spec = ENDPOINTS[self.name]
+        spec = ENDPOINTS[self.name]
         host, local_port = self.request.getsockname()[:2]
         key = uuid4().hex
-        self.template = Request(
+        template = Request(
             method="OPEN",
             path=spec.path,
             client_ip=ip,
@@ -187,15 +217,12 @@ class Connection(socketserver.BaseRequestHandler):
             )
         except (OSError, ValueError):
             return
-        self.channel = Channel(stream)
-        self.peers.track(spec.family, key, self.channel)
         try:
-            self._run(stream)
-        except (OSError, ValueError, EOFError):
-            pass
+            assert isinstance(self.server, _ThreadingTcpServer)
+            conn = TcpConnection(self, self.server.unispy_param)
+            client = conn._client
+            assert isinstance(client, SocketClient)
+            client.serve(stream, template, self.peers)
         finally:
-            self.peers.track(spec.family, key, None)
-            if spec.transport not in ("ladder", "blaze"):
-                self._process("CLOSE")
             if self.tls:
                 stream.close()

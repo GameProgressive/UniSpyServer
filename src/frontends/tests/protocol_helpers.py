@@ -12,8 +12,8 @@ def in_session(handler_type, request_type):
 
     def run(db, request) -> Any:
         from core.contracts.dwc.services import ServiceName
-        from frontends.dwc.transport import dispatch
-        from frontends.runtime.rpc import ADAPTERS, adapted
+        from frontends.tests.replay import ADAPTERS, adapted
+        from frontends.tests.replay import console as dispatch
 
         service = {
             "terminal": ServiceName.GEN4
@@ -117,7 +117,8 @@ def _metadata(packet, request):
 def commands_in_session(listener, handlers):
     from types import SimpleNamespace
 
-    from frontends.runtime.commands import SERVICES, dispatch
+    from frontends.runtime.commands import SERVICES
+    from frontends.tests.replay import dispatch
 
     prefix, _ = SERVICES[ENDPOINTS[listener].module]
     endpoints = {f"{prefix}/{h.__name__}": h for h in handlers}

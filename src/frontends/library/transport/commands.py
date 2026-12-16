@@ -4,6 +4,8 @@ from typing import ClassVar
 
 from pydantic import BaseModel
 
+from frontends.library.abstractions.handler import CmdHandlerBase
+
 
 class RequestBase:
     model: ClassVar[type[BaseModel]]
@@ -26,7 +28,10 @@ class ResponseBase:
         return self._result
 
 
-class CmdHandlerBase:
+class PacketHandler(CmdHandlerBase):
+    _request: RequestBase
+    _result: BaseModel
+    _response: ResponseBase
     request_type: ClassVar[type[RequestBase]]
     response_type: ClassVar[type[ResponseBase]]
     result_type: ClassVar[type[BaseModel]]
@@ -43,33 +48,40 @@ class CmdHandlerBase:
         if cls.response_type.model is not cls.result_type:
             raise TypeError(f"Response and result disagree for {cls.__name__}")
 
-    def __init__(self, send):
+    def __init__(self, client, send):
+        self._client = client
         self.send = send
 
-    def _response_construct(self, raw):
+    def handle(self) -> None:
+        self._log_current_class()
+        self._request_check()
+        raw = self.send(self.path, self.fields)
+        if self.operation is not None and raw.get("operation") != self.operation:
+            raise ValueError("Unexpected command response")
         self._result = self.result_type.model_validate(raw)
         self._response = self.response_type(self._result)
+
+    def execute(self, path, fields):
+        self._request = self.request_type.gs_parse(fields)
+        self.path = path
+        self.operation = None
+        self.fields = self._request.data.model_dump(mode="json", exclude_unset=True)
+        self.handle()
         return self._response.build()
 
-    def handle(self, path, fields):
-        self._request = self.request_type.gs_parse(fields)
-        raw = self.send(
-            path, self._request.data.model_dump(mode="json", exclude_unset=True)
-        )
-        return self._response_construct(raw)
 
-
-class OperationHandler(CmdHandlerBase):
+class OperationHandler(PacketHandler):
     """One typed RPC per decoded operation. Never retry a mutation."""
 
     def dispatch(self, operation, name, packet, command, prefix):
         self._request = self.request_type.gs_parse(
             command.model_copy(update={"operation": operation})
         )
-        envelope = packet.model_dump(mode="json", exclude={"body"})
-        envelope.update(listener=name, data=self._request.data.model_dump(mode="json"))
-        raw = self.send(f"{prefix}/{operation}Handler", envelope)
-        if raw.get("operation") != operation:
-            raise ValueError("Unexpected command response")
-        result = self._response_construct(raw)
-        return result.model_dump(exclude={"operation"})
+        self.fields = packet.model_dump(mode="json", exclude={"body"})
+        self.fields.update(
+            listener=name, data=self._request.data.model_dump(mode="json")
+        )
+        self.path = f"{prefix}/{operation}Handler"
+        self.operation = operation
+        self.handle()
+        return self._response.build().model_dump(exclude={"operation"})

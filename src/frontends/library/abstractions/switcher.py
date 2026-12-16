@@ -22,7 +22,7 @@ class SwitcherBase:
         self._handlers = []
         self._requests = []
 
-    def handle(self):
+    def handle(self) -> object:
         try:
             self._process_raw_request()
             for name, raw in self._requests:

@@ -9,14 +9,13 @@ from uuid import NAMESPACE_URL, uuid5
 
 from core.configs import CONFIG, ServerConfig
 from core.contracts.listeners import ENDPOINTS, GROUPS, Endpoint, rpc_token
-from frontends.library.abstractions.client import ClientBase
 from frontends.library.abstractions.connections import ServerParams, WorkerMixin
 from frontends.library.abstractions.server_launcher import ServiceBase, ServicesFactory
 from frontends.library.network.http_handler import HttpService
 from frontends.library.network.http_wire import RateLimit
 from frontends.library.network.tcp_handler import TcpService
 from frontends.library.network.udp_handler import FullDatagramServer, UdpService
-from frontends.runtime.http import Client
+from frontends.runtime.rpc import GatewayClient
 from frontends.runtime.stream import Connection, Datagram, Peers, tls_for
 
 _BUNDLES = {
@@ -139,7 +138,7 @@ class RelayPorts(UdpService):
 
 
 class Service(ServiceBase):
-    http_client: type[Client] = Client
+    protocol_client: type[GatewayClient]
 
     def __init__(self, config: ServerConfig, routing: Peers):
         service = config.server_name
@@ -154,7 +153,7 @@ class Service(ServiceBase):
             else 120
         )
         if spec.transport == "http":
-            Http = type("Http", (self.http_client,), {"limiter": limit})
+            Http = type("Http", (self.protocol_client,), {"limiter": limit})
 
             super().__init__(config, Http, HttpService)
         elif spec.transport == "udp":
@@ -168,7 +167,7 @@ class Service(ServiceBase):
             class UDP(RelayPorts):
                 handler_cls = Packet
 
-            super().__init__(config, ClientBase, UDP)
+            super().__init__(config, self.protocol_client, UDP)
         else:
             acceptor = tls_for(spec)
 
@@ -182,7 +181,7 @@ class Service(ServiceBase):
             class TCP(TcpService):
                 handler_cls = SocketHandler
 
-            super().__init__(config, ClientBase, TCP)
+            super().__init__(config, self.protocol_client, TCP)
         server = self._network_server._server
         assert isinstance(server, WorkerMixin)
         server.idle_timeout = 30

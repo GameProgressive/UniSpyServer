@@ -1,12 +1,15 @@
 from core.contracts.routes import route_for
+from frontends.library.transport.dispatch import PacketSwitcher
 
+from ..abstractions.contracts import RequestBase
 from ..contracts.wire import exchange
 from .handlers import NASHandler
 
 
-class Switcher:
-    @staticmethod
-    def dispatch(name, packet, send):
+class Switcher(PacketSwitcher):
+    def handle(self):
+        name = RequestBase.listener(self.name).value
+        packet = self.packet
         return exchange(
-            name, packet, route_for(name, packet), NASHandler(send).dispatch
+            name, packet, route_for(name, packet), self.command(NASHandler).dispatch
         )

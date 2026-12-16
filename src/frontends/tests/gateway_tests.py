@@ -62,7 +62,10 @@ class GatewayTests(unittest.TestCase):
             self.assertEqual(response.status_code, 200)
             return response.json()["result"]
 
-        duplicate = rpc.adapted(
+        from frontends.runtime.registry import service_type
+        from frontends.tests.replay import adapted, client_for
+
+        duplicate = adapted(
             "PublicAPI",
             Request(
                 method="GET", path="/healthz", query="key=one&key=two", client_port=1024
@@ -72,17 +75,18 @@ class GatewayTests(unittest.TestCase):
         self.assertEqual(duplicate.status, 400)
         with patch.object(
             rpc,
-            "_send",
+            "send",
             side_effect=lambda route, envelope: client.post(
                 route, headers=auth, json=envelope
             ).json()["result"],
         ):
+            request = Request(method="GET", path="/healthz", client_port=1024)
+            peer = client_for(
+                service_type("PublicAPI").protocol_client, "PublicAPI", request
+            )
+            assert isinstance(peer, rpc.GatewayClient)
             self.assertEqual(
-                rpc.exchange(
-                    "PublicAPI",
-                    Request(method="GET", path="/healthz", client_port=1024),
-                    uuid4(),
-                ).body,
+                peer.exchange(request).body,
                 b'{"status":"ok"}',
             )
         with patch.dict(os.environ, UNISPY_GATEWAY_RPC_TOKEN=""):
@@ -154,8 +158,9 @@ class GatewayTests(unittest.TestCase):
                     return stream.read()
 
         with patch.object(
-            rpc,
+            rpc.GatewayClient,
             "exchange",
+            autospec=True,
             return_value=Response(body=b"OK", cookies=["one=1", "two=2"]),
         ) as send:
             self.assertIn(b"400", raw(b"Content-Length: 2\r\n\r\nxx"))
@@ -297,7 +302,7 @@ class BoundaryTests(unittest.TestCase):
         from core.contracts.dwc.http import Response as ConsoleResponse
         from core.contracts.dwc.services import ServiceName
         from frontends.dwc.protocols.terminal.contracts.terminal import crypt_gen4
-        from frontends.dwc.transport import dispatch
+        from frontends.tests.replay import console as dispatch
 
         frame = struct.pack("<IBB2xI", 320, 0xF0, 77, 1234) + bytes(308)
 

@@ -44,7 +44,7 @@ class DnasTransportTests(unittest.TestCase):
     def test_unknown_or_unauthorized(self):
         from unittest.mock import Mock
 
-        from frontends.runtime.rpc import adapted
+        from frontends.tests.replay import adapted
 
         post = Mock()
         result = adapted(

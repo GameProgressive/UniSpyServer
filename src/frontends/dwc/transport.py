@@ -5,39 +5,49 @@ import socket
 import socketserver
 import struct
 from time import monotonic
-from uuid import UUID
 
 from core.configs import CONFIG
 from core.contracts.dwc.http import MAX_REPLY, Request, Response
-from core.contracts.dwc.services import GENERATIONS, ServiceName, body_limit, target
+from core.contracts.dwc.services import (
+    GENERATIONS,
+    ServiceName,
+    body_limit,
+    check_packet,
+    target,
+)
 from core.contracts.routes import ROUTES
 from core.exceptions.general import UniSpyException
+from frontends.library.abstractions.client import ClientBase
 from frontends.library.network.backend_client import backend
 from frontends.library.network.envelope import bind_sender
 from frontends.library.network.http_handler import HttpClient, HttpHandler
 from frontends.library.network.http_wire import RateLimit, request_headers, send_reply
-
-__all__ = ["Client", "RateLimit", "TerminalHandler", "exchange", "request_headers"]
-
-
-def dispatch(service: ServiceName, request: Request, post) -> Response:
-    from core.contracts.dwc.services import check_packet
-    from frontends.dwc.registry import service_type
-
-    status = check_packet(service, request)
-    if status:
-        return Response(status=status)
-    return service_type(service).protocol_client.exchange(service.value, request, post)
+from frontends.library.network.tcp_handler import TcpConnection, _ThreadingTcpServer
+from frontends.library.transport.dispatch import PacketSwitcher
 
 
-def exchange(
-    service: ServiceName, request: Request, server_id: UUID, client_port: int
-) -> Response:
-    return dispatch(
-        target(service, request.path),
-        request,
-        bind_sender(_post, server_id, request.client_ip, client_port),
-    )
+class ConsoleClient(ClientBase):
+    switcher_type: type[PacketSwitcher]
+
+    def exchange(self, service: ServiceName, packet: Request, post):
+        from frontends.dwc.registry import service_type
+
+        service = target(service, packet.path)
+        status = check_packet(service, packet)
+        if status:
+            return Response(status=status)
+        # Shared ranking host can route to GTS or Plaza on this same connection.
+        switcher = service_type(service).protocol_client.switcher_type
+        return switcher(self, service.value, packet, post).handle()
+
+    def process(self, packet):
+        post = bind_sender(
+            _post,
+            self.server_config.server_id,
+            self.connection.remote_ip,
+            self.connection.remote_port,
+        )
+        return self.exchange(ServiceName(self.server_config.server_name), packet, post)
 
 
 def _post(path: str, envelope: dict) -> Response:
@@ -87,7 +97,7 @@ def _http_request(handler: HttpHandler, service: ServiceName, ip: str) -> Reques
     )
 
 
-class Client(HttpClient):
+class Client(ConsoleClient, HttpClient):
     limiter: RateLimit
 
     def on_http_request(self, handler: HttpHandler) -> None:
@@ -100,12 +110,7 @@ class Client(HttpClient):
                 reply = Response(status=405)
             else:
                 request = _http_request(handler, service, ip)
-                reply = exchange(
-                    service,
-                    request,
-                    self.server_config.server_id,
-                    self.connection.remote_port,
-                )
+                reply = self.process(request)
         except ValueError:
             reply = Response(status=400)
         except OverflowError:
@@ -135,31 +140,40 @@ def _receive(sock: socket.socket, size: int) -> bytes:
     return bytes(data)
 
 
+class TerminalClient(ConsoleClient):
+    def serve(self, sock):
+        service = ServiceName(self.server_config.server_name)
+        prefix = _receive(sock, 4)
+        length = struct.unpack("<I", prefix)[0]
+        if not 320 <= length <= 7820:
+            return
+        reply = self.process(
+            Request(
+                method="TCP",
+                path=GENERATIONS[service],
+                client_ip=self.connection.remote_ip,
+                body=prefix + _receive(sock, length - 4),
+            )
+        )
+        if reply.status == 200:
+            sock.settimeout(5)
+            self.connection.send(reply.body)
+
+
 class TerminalHandler(socketserver.BaseRequestHandler):
-    service: ServiceName
-    server_id: UUID
     limiter: RateLimit
 
     def handle(self) -> None:
-        ip = self.client_address[0]
-        if not self.limiter.accept(ip):
+        if not self.limiter.accept(self.client_address[0]):
             return
+        assert isinstance(self.server, _ThreadingTcpServer)
+        conn = TcpConnection(self, self.server.unispy_param)
+        client = conn._client
+        assert isinstance(client, TerminalClient)
         try:
-            prefix = _receive(self.request, 4)
-            length = struct.unpack("<I", prefix)[0]
-            if not 320 <= length <= 7820:
-                return
-            message = Request(
-                method="TCP",
-                path=GENERATIONS[self.service],
-                client_ip=ip,
-                body=prefix + _receive(self.request, length - 4),
-            )
-            reply = exchange(
-                self.service, message, self.server_id, self.client_address[1]
-            )
-            if reply.status == 200:
-                self.request.settimeout(5)
-                self.request.sendall(reply.body)
+            conn.on_connected()
+            client.serve(self.request)
         except (EOFError, OSError):
             return
+        finally:
+            conn.on_disconnected()

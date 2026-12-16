@@ -1,30 +1,34 @@
-"""One authenticated backend exchange per parsed packet. Never retry mutations."""
-
-from uuid import UUID
+"""Send commands on behalf of the connection that supplied the packet."""
 
 from core.contracts.gateway import Request, Response
 from core.contracts.listeners import ENDPOINTS
 from core.exceptions.general import UniSpyException
+from frontends.library.abstractions.client import ClientBase
 from frontends.library.network.envelope import bind_sender
-from frontends.library.transport.rest import send as _send
-
-from .commands import SERVICES, dispatch
-from .registry import service_type
-
-ADAPTERS = {k for k, v in ENDPOINTS.items() if v.module not in SERVICES}
+from frontends.library.transport.dispatch import PacketSwitcher
+from frontends.library.transport.rest import send
 
 
-def adapted(name: str, request: Request, send) -> Response:
-    if len(request.body) > ENDPOINTS[name].limit:
-        return Response(status=413)
-    return service_type(name).protocol_client.exchange(name, request, send)
+class GatewayClient(ClientBase):
+    switcher_type: type[PacketSwitcher]
 
+    def exchange(self, packet: Request) -> Response:
+        post = bind_sender(
+            send,
+            self.server_config.server_id,
+            self.connection.remote_ip,
+            self.connection.remote_port,
+        )
+        return self.dispatch_packet(packet, post)
 
-def exchange(name: str, request: Request, server_id: UUID) -> Response:
-    try:
-        send = bind_sender(_send, server_id, request.client_ip, request.client_port)
-        if ENDPOINTS[name].module in SERVICES:
-            return dispatch(name, request, send)
-        return adapted(name, request, send)
-    except (UniSpyException, ValueError, KeyError, TypeError, AttributeError):
-        return Response(status=502, close=True)
+    def dispatch_packet(self, packet: Request, post, channels=None) -> Response:
+        name = self.server_config.server_name
+        if len(packet.body) > ENDPOINTS[name].limit:
+            return Response(status=413)
+        try:
+            reply = self.switcher_type(self, name, packet, post, channels).handle()
+            if not isinstance(reply, Response):
+                raise TypeError("Expected a protocol response")
+            return reply
+        except (UniSpyException, ValueError, KeyError, TypeError, AttributeError):
+            return Response(status=502, close=True)

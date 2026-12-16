@@ -1,4 +1,4 @@
-from frontends.library.transport.commands import CmdHandlerBase as Base
+from frontends.library.transport.commands import PacketHandler as Base
 
 
 class CmdHandlerBase(Base):
@@ -6,4 +6,4 @@ class CmdHandlerBase(Base):
         data = fields.copy()
         if "data" in data:
             data["command"] = data.pop("data")
-        return self.handle(path, data)
+        return self.execute(path, data)

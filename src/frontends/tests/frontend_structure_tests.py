@@ -35,13 +35,13 @@ class StructureTests(TestCase):
         class Response(commands.ResponseBase):
             model = Packet
 
-        class Echo(commands.CmdHandlerBase):
+        class Echo(commands.PacketHandler):
             _request: Request
             _result: Packet
             _response: Response
 
         self.assertEqual(
-            Echo(lambda path, data: data).handle("/echo", {"value": "42"}),
+            Echo(None, lambda path, data: data).execute("/echo", {"value": "42"}),
             Packet(value=42),
         )
 
@@ -71,6 +71,40 @@ class StructureTests(TestCase):
                         "frontends.dwc.protocols."
                     )
                 )
+
+    def test_registered_protocol_clients(self):
+        from core.contracts.dwc.services import ServiceName
+        from core.contracts.listeners import ENDPOINTS
+        from frontends.dwc.registry import service_type as console
+        from frontends.library.abstractions.client import ClientBase
+        from frontends.library.abstractions.handler import CmdHandlerBase
+        from frontends.library.abstractions.switcher import SwitcherBase
+        from frontends.runtime.registry import service_type
+        from importlib import import_module
+
+        services = [service_type(name) for name in ENDPOINTS]
+        services.extend(console(service) for service in ServiceName)
+        modules = {}
+        for service in services:
+            client = service.protocol_client
+            package = service.__module__.rsplit(".", 1)[0]
+            self.assertTrue(issubclass(client, ClientBase))
+            self.assertEqual(client.__module__, package + ".client")
+            self.assertTrue(issubclass(client.switcher_type, SwitcherBase))
+            self.assertEqual(client.switcher_type.__module__, package + ".switcher")
+            self.assertIs(modules.setdefault(package, client), client)
+            handlers = vars(import_module(package + ".handlers"))
+            concrete = [
+                obj
+                for obj in handlers.values()
+                if isinstance(obj, type)
+                and obj.__module__ == package + ".handlers"
+                and obj.__name__.endswith("Handler")
+            ]
+            self.assertTrue(concrete, package)
+            for handler in concrete:
+                self.assertTrue(issubclass(handler, CmdHandlerBase), handler)
+        self.assertEqual(len(modules), len(set(modules.values())))
 
     def test_typed_command_handlers(self):
         from importlib import import_module

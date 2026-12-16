@@ -1,17 +1,7 @@
-from ..abstractions.contracts import RequestBase
+from frontends.runtime.stream import SocketClient as ProtocolClient
+
 from .switcher import Switcher
 
 
-class Client:
-    @staticmethod
-    def exchange(name, packet, send, channels=None):
-        from ..contracts.wire import exchange
-
-        return exchange(name, packet, send)
-
-    @staticmethod
-    def invoke(operation, name, packet, command, send, prefix):
-        listener = RequestBase.listener(name)
-        return Switcher.dispatch(
-            operation, listener.value, packet, command, send, prefix
-        )
+class Client(ProtocolClient):
+    switcher_type = Switcher

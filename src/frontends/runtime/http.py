@@ -7,7 +7,7 @@ from core.contracts.gateway import Request, Response
 from core.contracts.listeners import ENDPOINTS
 from frontends.library.network.http_handler import HttpClient, HttpHandler
 from frontends.library.network.http_wire import RateLimit, request_headers, send_reply
-from frontends.runtime import rpc
+from frontends.runtime.rpc import GatewayClient
 
 # Large telemetry uploads are buffered until the HTTP request is complete.
 _buffers = BoundedSemaphore(2)
@@ -42,13 +42,11 @@ def read_body(handler: HttpHandler, limit: int) -> bytes:
     raise OverflowError
 
 
-class Client(HttpClient):
+class Client(GatewayClient, HttpClient):
     limiter: RateLimit
 
     def dispatch(self, handler: HttpHandler, request: Request) -> Response | None:
-        return rpc.exchange(
-            self.server_config.server_name, request, self.server_config.server_id
-        )
+        return self.exchange(request)
 
     def _serve(self, handler: HttpHandler) -> Response | None:
         ip = self.connection.remote_ip

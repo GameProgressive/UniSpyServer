@@ -5,18 +5,17 @@ from threading import BoundedSemaphore
 
 from core.contracts.gateway import Request, Response
 from frontends.library.network.http_handler import HttpHandler
-from frontends.runtime import rpc
 
 _event_slots = BoundedSemaphore(32)
 
 
-def stream(server_id, handler: HttpHandler, request: Request) -> Response | None:
+def stream(client, handler: HttpHandler, request: Request) -> Response | None:
     # Never keep a database transaction open while waiting for an update.
     if not _event_slots.acquire(blocking=False):
         return Response(status=503)
     try:
         for index in range(12):
-            reply = rpc.exchange("PublicAPI", request, server_id)
+            reply = client.exchange(request)
             if reply.status != 200 or "ETag" not in reply.headers:
                 return reply if index == 0 else None
             if index == 0:
@@ -44,5 +43,5 @@ from frontends.runtime.http import Client
 class EventClient(Client):
     def dispatch(self, handler: HttpHandler, request: Request) -> Response | None:
         if request.path == "/v1/events" and request.method == "GET":
-            return stream(self.server_config.server_id, handler, request)
+            return stream(self, handler, request)
         return super().dispatch(handler, request)

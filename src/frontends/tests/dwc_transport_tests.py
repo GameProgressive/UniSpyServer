@@ -138,7 +138,9 @@ class SocketTests(unittest.TestCase):
     def launch(self, name):
         var = f"UNISPY_{launcher.LISTENERS[name][0]}_BIND"
         with patch.dict(os.environ, {var: "127.0.0.1:0"}):
-            service = launcher.Service(name)
+            from frontends.dwc.registry import service_type
+
+            service = service_type(name)(name)
         self.addCleanup(service.stop)
         service.start()
         return service.config.listening_port
@@ -147,8 +149,9 @@ class SocketTests(unittest.TestCase):
         port = self.launch(ServiceName.WAPP)
         url = f"http://127.0.0.1:{port}/asset?x=%2F"
         with patch.object(
-            transport,
+            transport.ConsoleClient,
             "exchange",
+            autospec=True,
             return_value=Response(
                 body=bytes(range(256)),
                 headers={
@@ -164,7 +167,7 @@ class SocketTests(unittest.TestCase):
             self.assertEqual(response.content, bytes(range(256)))
             self.assertEqual(response.headers["Server"], "WiiApp")
             self.assertEqual(response.headers["Content-Length"], "256")
-            msg = call.call_args.args[1]
+            msg = call.call_args.args[2]
             self.assertEqual(
                 (msg.method, msg.path, msg.query, msg.client_ip, msg.body),
                 ("POST", "/asset", "x=%2F", "127.0.0.1", b"a\xff"),
@@ -173,7 +176,7 @@ class SocketTests(unittest.TestCase):
 
     def test_reject_unbounded_posts_before_dispatch(self):
         port = self.launch(ServiceName.NAS)
-        with patch.object(transport, "exchange") as call:
+        with patch.object(transport.ConsoleClient, "exchange", autospec=True) as call:
             for headers, expected in [
                 (b"Content-Length: 0\r\nContent-Length: 0", 400),
                 (b"Transfer-Encoding: chunked", 400),
@@ -190,7 +193,10 @@ class SocketTests(unittest.TestCase):
         port = self.launch(ServiceName.GEN4)
         frame = struct.pack("<I", 320) + bytes(316)
         with patch.object(
-            transport, "exchange", return_value=Response(body=b"\x01\xfe")
+            transport.ConsoleClient,
+            "exchange",
+            autospec=True,
+            return_value=Response(body=b"\x01\xfe"),
         ) as call:
             with socket.create_connection(("127.0.0.1", port), timeout=2) as conn:
                 for part in (frame[:1], frame[1:5], frame[5:]):
@@ -198,7 +204,7 @@ class SocketTests(unittest.TestCase):
                 self.assertEqual(conn.makefile("rb").read(), b"\x01\xfe")
             call.assert_called_once()
             self.assertEqual(
-                call.call_args.args[:2],
+                call.call_args.args[1:3],
                 (ServiceName.GEN4, Request(method="TCP", path="/gen4", body=frame)),
             )
-            self.assertGreater(call.call_args.args[3], 0)
+            self.assertGreater(call.call_args.args[0].connection.remote_port, 0)

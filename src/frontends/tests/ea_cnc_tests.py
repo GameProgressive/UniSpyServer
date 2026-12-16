@@ -87,7 +87,7 @@ class WireTests(TestCase):
             self.assertFalse(send(bad))
         from unittest.mock import Mock
 
-        from frontends.runtime.rpc import adapted
+        from frontends.tests.replay import adapted
 
         post = Mock()
         rejected = adapted(

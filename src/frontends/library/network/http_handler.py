@@ -14,7 +14,11 @@ class HttpConnection(ConnectionBase):
     def dispatch(self) -> None:
         assert isinstance(self._client, HttpClient)
         assert isinstance(self.handler, HttpHandler)
-        self._client.on_http_request(self.handler)
+        try:
+            self._client.on_connected()
+            self._client.on_http_request(self.handler)
+        finally:
+            self._client.on_disconnected()
 
     def send(self, data: object) -> None:
         assert isinstance(data, HttpData)

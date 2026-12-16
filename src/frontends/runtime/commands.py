@@ -1,7 +1,7 @@
 """Map public wire messages to a closed set of typed command RPCs."""
 
 from core.contracts.ea import fesl_commands, theater_commands
-from core.contracts.gateway import Request, Response
+from core.contracts.gateway import Request
 from core.contracts.listeners import ENDPOINTS
 from core.contracts.routes import (
     EA_FESL,
@@ -31,22 +31,12 @@ SERVICES = {
 }
 
 
-def invoke(name: str, packet: Request, command, send):
+def invoke(name: str, packet: Request, command, switcher):
     prefix, api = SERVICES[ENDPOINTS[name].module]
     operation = api.identify(packet.method, packet.path, command)
     if operation is None:
         raise ValueError("Unknown command")
-    from .registry import service_type
-
-    return service_type(name).protocol_client.invoke(
-        operation, name, packet, command, send, prefix
-    )
+    return switcher.invoke(operation, name, packet, command, prefix)
 
 
 from frontends.ea.library.frames import ea_command as ea_command
-
-
-def dispatch(name: str, packet: Request, send, *, channels=None) -> Response:
-    from .registry import service_type
-
-    return service_type(name).protocol_client.exchange(name, packet, send, channels)

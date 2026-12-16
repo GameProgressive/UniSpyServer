@@ -8,7 +8,7 @@ from uuid import NAMESPACE_URL, uuid5
 
 from core.configs import CONFIG, ServerConfig
 from core.contracts.dwc.services import GENERATIONS, ServiceName, rpc_token
-from frontends.dwc.transport import Client, RateLimit, TerminalHandler
+from frontends.dwc.transport import RateLimit, TerminalHandler
 from frontends.library.abstractions.client import ClientBase
 from frontends.library.abstractions.connections import WorkerMixin
 from frontends.library.abstractions.server_launcher import ServiceBase, ServicesFactory
@@ -81,6 +81,8 @@ def configuration(name: ServiceName) -> ServerConfig:
 
 
 class Service(ServiceBase):
+    protocol_client: type[ClientBase]
+
     def __init__(self, name: ServiceName):
         config = configuration(name)
         prefix, _ = LISTENERS[name]
@@ -97,11 +99,11 @@ class Service(ServiceBase):
             class Terminal(TcpService):
                 handler_cls = Handler
 
-            super().__init__(config, ClientBase, Terminal)
+            super().__init__(config, self.protocol_client, Terminal)
         else:
-
-            class ListenerClient(Client):
-                limiter = rate
+            ListenerClient = type(
+                "ListenerClient", (self.protocol_client,), {"limiter": rate}
+            )
 
             super().__init__(config, ListenerClient, HttpService)
         server = self._network_server._server
