@@ -207,7 +207,10 @@ class WorldTests(unittest.TestCase):
             ready = self.tcp(user, 0x17)
             self.assertEqual([tag for tag, _, _ in packets(ready.body)], [26, 10])
             if user == "glen":
-                self.assertEqual(parse(ready.deliveries[0].body)[0], 8)
+                self.assertEqual(
+                    ready.deliveries[0].body,
+                    frame(8, pack("<H", 1) + fixed("127.0.0.1", 16) + bytes(64)),
+                )
         self.assertEqual(self.tcp("glen", 5, b"ok").body, frame(5, b"ok"))
         for tag, prefix in [(2, b""), (3, b"\x01\0"), (4, b"\x01\x02")]:
             sent = self.tcp("rita", tag, prefix + b"test").deliveries

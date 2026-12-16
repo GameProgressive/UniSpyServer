@@ -65,7 +65,13 @@ class Record(Message):
     payload: bytes = Field(max_length=8192, repr=False)
 
 
+class RelaySource(Message):
+    player_id: int = Field(ge=0, le=65535)
+    peer_ip: str = ""
+
+
 class Push(Delivery):
+    source: RelaySource | None = None
     tag: int | None = Field(default=None, ge=0, le=127)
 
 

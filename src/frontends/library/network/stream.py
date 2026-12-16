@@ -87,8 +87,7 @@ class SocketClient(GatewayClient):
             if response.body and len(response.body) <= 65507:
                 with suppress(OSError):
                     self.connection.send(response.body)
-            for recipient in response.deliveries:
-                peers.deliver(spec, host, recipient)
+            peers.deliver_all(spec, host, response.deliveries)
 
     def _process(self, method: str, body: bytes = b"") -> bool:
         message = self.template.model_copy(update={"method": method, "body": body})
@@ -97,8 +96,7 @@ class SocketClient(GatewayClient):
             return False
         if response.body and method != "CLOSE":
             self.channel.send(response.body)
-        for delivery in response.deliveries:
-            self.peers.deliver(self.spec, message.server_ip, delivery)
+        self.peers.deliver_all(self.spec, message.server_ip, response.deliveries)
         return not response.close
 
     def _run(self, stream: Stream):

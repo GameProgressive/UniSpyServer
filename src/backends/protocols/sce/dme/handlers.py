@@ -19,7 +19,7 @@ from backends.protocols.sce.medius import (
 )
 from core.contracts.gateway import Request
 from core.contracts.sce import dme_commands as api
-from core.contracts.sce.commands import Application, Record, record
+from core.contracts.sce.commands import Application, Record, RelaySource, record
 from core.contracts.sce.commands import Push as Delivery
 from core.contracts.sce.commands import Reply as Response
 from core.contracts.sce.medius import fixed
@@ -105,6 +105,10 @@ def _deliver(
     peers = storage.select_dme_clients_deliver(
         db, {"world": client["world_id"], "source": client["player_id"], "flag": flag}
     ).mappings()
+    source = RelaySource(
+        player_id=client["player_id"],
+        peer_ip=client["peer_ip"] if kind in (8, 9) else "",
+    )
     deliveries = []
     for peer in peers:
         if not (1 << peer["player_id"]) & mask:
@@ -117,6 +121,7 @@ def _deliver(
                         port=peer["udp_port"],
                         source_port=udp_port,
                         tag=kind,
+                        source=source,
                         body=payload,
                     )
                 )
@@ -127,6 +132,7 @@ def _deliver(
                 Delivery(
                     connection_id=target.connection_id,
                     tag=kind,
+                    source=source,
                     body=payload,
                 )
             )
@@ -134,10 +140,7 @@ def _deliver(
 
 
 def _notify(db: Session, client: RowMapping, joined: bool) -> list[Delivery]:
-    data = pack("<H", client["player_id"]) + fixed(client["peer_ip"], 16)
-    return _deliver(
-        db, client, 8 if joined else 9, data + (bytes(64) if joined else b""), 8
-    )
+    return _deliver(db, client, 8 if joined else 9, b"", 8)
 
 
 def _relay(
@@ -165,7 +168,7 @@ def _relay(
         db,
         client,
         3,
-        pack("<H", client["player_id"]) + payload,
+        payload,
         flag,
         mask=mask,
         udp_port=udp_port,

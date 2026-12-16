@@ -6,6 +6,7 @@ from typing import Protocol
 
 from core.contracts.gateway import Delivery
 from core.contracts.listeners import Endpoint
+from frontends.library.network.relay.routing import fanout
 
 
 class Stream(Protocol):
@@ -50,6 +51,12 @@ class Peers:
         host, port = sock.getsockname()[:2]
         with self._lock:
             self._sockets[endpoint.module, host, port] = sock
+
+    def deliver_all(
+        self, endpoint: Endpoint, server_ip: str, deliveries: list[Delivery]
+    ) -> None:
+        """Only dispatch recipients already authorized by the backend."""
+        fanout(deliveries, lambda delivery: self.deliver(endpoint, server_ip, delivery))
 
     def deliver(self, endpoint: Endpoint, server_ip: str, delivery: Delivery) -> None:
         with suppress(OSError):

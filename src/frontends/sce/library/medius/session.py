@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from core.contracts.gateway import Delivery, Request, Response
 from core.contracts.listeners import ENDPOINTS
-from core.contracts.sce.commands import Command, Reply
+from core.contracts.sce.commands import Command, Push, Reply
 from frontends.sce.library.medius.wire import (
     MAX_PAYLOAD,
     connect,
@@ -233,6 +233,21 @@ def _plain(reply: Reply) -> bytes:
     return b"".join(frame(item.tag, item.payload) for item in reply.records)
 
 
+def _push_body(push: Push) -> bytes:
+    """Encode the authenticated source before framing for the target socket."""
+    source = push.source
+    if source is None:
+        return push.body
+    prefix = pack("<H", source.player_id)
+    if push.tag == 3:
+        return prefix + push.body
+    if push.tag in (8, 9):
+        return (
+            prefix + fixed(source.peer_ip, 16) + (bytes(64) if push.tag == 8 else b"")
+        )
+    raise ValueError("Unexpected Medius relay tag")
+
+
 def _udp(name, packet, switcher):
     if packet.path == "/nat":
         if len(packet.body) != 4 or packet.body[-1] == 0xD4:
@@ -259,9 +274,9 @@ def _udp(name, packet, switcher):
         result.body += _plain(reply)
         for push in reply.deliveries:
             if push.tag is not None:
-                push.body = frame(push.tag, push.body)
+                push.body = frame(push.tag, _push_body(push))
             result.deliveries.append(
-                Delivery.model_validate(push.model_dump(exclude={"tag"}))
+                Delivery.model_validate(push.model_dump(exclude={"tag", "source"}))
             )
     return result
 
@@ -292,9 +307,9 @@ def exchange(name: str, packet: Request, switcher, channels=None) -> Response:
                 target = channels.get((service, delivery.connection_id))
                 if target is None:
                     continue
-                delivery.body = target.encode(delivery.tag, delivery.body)
+                delivery.body = target.encode(delivery.tag, _push_body(delivery))
             deliveries.append(
-                Delivery.model_validate(delivery.model_dump(exclude={"tag"}))
+                Delivery.model_validate(delivery.model_dump(exclude={"tag", "source"}))
             )
         return Response(
             body=reply.body,
