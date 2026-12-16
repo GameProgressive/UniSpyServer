@@ -15,6 +15,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  compose:
+    name: Compose deployment smoke test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash scripts/ci/compose.sh
+
   quality:
     name: Pyright and format regression checks
     runs-on: ubuntu-24.04

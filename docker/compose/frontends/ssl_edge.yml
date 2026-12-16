@@ -1,0 +1,24 @@
+name: unispy
+services:
+  ssl-edge:
+    profiles:
+    - ssl-edge
+    image: unispy-python
+    restart: always
+    stop_grace_period: 40s
+    volumes:
+    - ../../../${UNISPY_CONFIG_FILE:-common/config.json}:/unispy-server/common/config.json:ro
+    - ${UNISPY_SSL_EDGE_CERT_DIR:-/etc/unispy/ssl-edge}:/run/ssl-edge:ro
+    ports:
+    - 443:443
+    command: python -u -m frontends.ssl_edge.server_launcher
+    environment:
+      UNISPY_SSL_EDGE_BIND_ADDR: 0.0.0.0:443
+      UNISPY_SSL_EDGE_UPSTREAM_ADDR: web:80
+      UNISPY_SSL_EDGE_MODERN_CERT_FILE: /run/ssl-edge/fullchain.pem
+      UNISPY_SSL_EDGE_MODERN_KEY_FILE: /run/ssl-edge/privkey.pem
+    pull_policy: never
+networks:
+  default:
+    name: unispy
+    external: ${UNISPY_EXTERNAL_NETWORK:-false}

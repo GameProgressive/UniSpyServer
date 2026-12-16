@@ -106,6 +106,5 @@ the database and Redis as usual, apply the [migration](partner-auth.md), then
 run these commands from the repository root with Docker Compose v2.
 
 ```sh
-docker build -t unispy-python .
-docker compose -f docker-compose-unispy-server.yml --profile ssl-edge up -d
+docker compose -f docker/compose/compose.yml --profile ssl-edge up -d --build
 ```

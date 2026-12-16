@@ -1,0 +1,199 @@
+name: unispy
+services:
+  redis:
+    extends:
+      file: env.yml
+      service: redis
+  postgresql:
+    extends:
+      file: env.yml
+      service: postgresql
+  dnsmasq:
+    extends:
+      file: dnsmasq.yml
+      service: dnsmasq
+    profiles:
+    - dnsmasq
+  backends:
+    extends:
+      file: backend.yml
+      service: backends
+    depends_on:
+      redis: &healthy
+        condition: service_healthy
+      postgresql: *healthy
+  gamespy-chat:
+    extends:
+      file: frontends/gamespy.yml
+      service: gamespy-chat
+    depends_on:
+      backends: *healthy
+  gamespy-gcdkey:
+    extends:
+      file: frontends/gamespy.yml
+      service: gamespy-gcdkey
+    depends_on:
+      backends: *healthy
+  gamespy-gs:
+    extends:
+      file: frontends/gamespy.yml
+      service: gamespy-gs
+    depends_on:
+      backends: *healthy
+  gamespy-pcm:
+    extends:
+      file: frontends/gamespy.yml
+      service: gamespy-pcm
+    depends_on:
+      backends: *healthy
+  gamespy-psp:
+    extends:
+      file: frontends/gamespy.yml
+      service: gamespy-psp
+    depends_on:
+      backends: *healthy
+  gamespy-qr:
+    extends:
+      file: frontends/gamespy.yml
+      service: gamespy-qr
+    depends_on:
+      backends: *healthy
+  gamespy-sb:
+    extends:
+      file: frontends/gamespy.yml
+      service: gamespy-sb
+    depends_on:
+      backends: *healthy
+  gamespy-natneg:
+    extends:
+      file: frontends/gamespy.yml
+      service: gamespy-natneg
+    depends_on:
+      backends: *healthy
+  gamespy-web:
+    extends:
+      file: frontends/gamespy.yml
+      service: gamespy-web
+    depends_on:
+      backends: *healthy
+  dwc:
+    extends:
+      file: frontends/dwc.yml
+      service: dwc
+    depends_on:
+      backends: *healthy
+  ssl-edge:
+    extends:
+      file: frontends/ssl_edge.yml
+      service: ssl-edge
+    depends_on:
+      backends: *healthy
+      gamespy-web:
+        condition: service_started
+  gamespy-gtr:
+    extends:
+      file: frontends/gamespy.yml
+      service: gamespy-gtr
+    depends_on:
+      backends: *healthy
+  ea:
+    extends:
+      file: frontends/ea.yml
+      service: ea
+    depends_on:
+      backends: *healthy
+  sce:
+    extends:
+      file: frontends/sce.yml
+      service: sce
+    depends_on:
+      backends: *healthy
+  matchbot:
+    extends:
+      file: frontends/ea.yml
+      service: matchbot
+    depends_on:
+      backends: *healthy
+      gamespy-chat:
+        condition: service_started
+  urs:
+    extends:
+      file: frontends/gamespy.yml
+      service: urs
+    depends_on:
+      backends: *healthy
+  gamespy-pt:
+    extends:
+      file: frontends/gamespy.yml
+      service: gamespy-pt
+    depends_on:
+      backends: *healthy
+  gamespy-arcade:
+    extends:
+      file: frontends/gamespy.yml
+      service: gamespy-arcade
+    depends_on:
+      backends: *healthy
+  gamespy-bfmc:
+    extends:
+      file: frontends/gamespy.yml
+      service: gamespy-bfmc
+    depends_on:
+      backends: *healthy
+  gamespy-account_web:
+    extends:
+      file: frontends/gamespy.yml
+      service: gamespy-account_web
+    depends_on:
+      backends: *healthy
+  gamespy-brigades:
+    extends:
+      file: frontends/gamespy.yml
+      service: gamespy-brigades
+    depends_on:
+      backends: *healthy
+  gamespy-direct2game:
+    extends:
+      file: frontends/gamespy.yml
+      service: gamespy-direct2game
+    depends_on:
+      backends: *healthy
+  bioware:
+    extends:
+      file: frontends/bioware.yml
+      service: bioware
+    depends_on:
+      backends: *healthy
+  activision:
+    extends:
+      file: frontends/activision.yml
+      service: activision
+    depends_on:
+      backends: *healthy
+  team17:
+    extends:
+      file: frontends/team17.yml
+      service: team17
+    depends_on:
+      backends: *healthy
+  public_api:
+    extends:
+      file: frontends/public_api.yml
+      service: public_api
+    depends_on:
+      backends: *healthy
+  relay:
+    extends:
+      file: frontends/relay.yml
+      service: relay
+    depends_on:
+      backends: *healthy
+networks:
+  default:
+    name: unispy
+    external: ${UNISPY_EXTERNAL_NETWORK:-false}
+volumes:
+  postgres-data:
+    name: ${UNISPY_POSTGRES_VOLUME:-unispy_postgres_data}
+  redis-data:
+    name: ${UNISPY_REDIS_VOLUME:-unispy_redis_data}

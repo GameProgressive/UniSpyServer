@@ -1,6 +1,0 @@
-# Optional overlay for a new PostgreSQL volume. Apply after the environment file.
-services:
-  postgresql:
-    volumes:
-      - ./common/migrations/dwc.sql:/docker-entrypoint-initdb.d/03-dwc.sql:ro
-      - ./common/migrations/dwc:/docker-entrypoint-initdb.d/dwc:ro

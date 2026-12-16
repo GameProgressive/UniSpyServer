@@ -1,0 +1,23 @@
+name: unispy
+services:
+  public_api:
+    image: unispy-python
+    restart: unless-stopped
+    stop_grace_period: 40s
+    profiles:
+    - public_api
+    - publishers
+    volumes:
+    - ../../../${UNISPY_CONFIG_FILE:-common/config.json}:/unispy-server/common/config.json:ro
+    ports:
+    - 127.0.0.1:8114:8114
+    command: python -u -m frontends.public_api.protocols.service.applications.server_launcher
+    environment:
+      UNISPY_GATEWAY_RPC_TOKEN: null
+      UNISPY_GATEWAY_BIND_IP: 0.0.0.0
+      UNISPY_PUBLIC_API_BIND: 0.0.0.0:8114
+    pull_policy: never
+networks:
+  default:
+    name: unispy
+    external: ${UNISPY_EXTERNAL_NETWORK:-false}

@@ -119,20 +119,17 @@ routing, certificate chain and downloadable assets on the intended console.
 
 ## Compose
 
-On a new PostgreSQL volume only, use the DWC initialization overlay together
-with the existing environment file. The overlay mounts the migration and
-its relative includes. Existing volumes require the psql upgrade above.
+New volumes run common/init.sql including DWC. Existing volumes require the psql upgrade above.
 
 ```sh
-docker compose -f docker-compose-unispy-env.yml -f docker-compose-dwc-init.yml up -d
+docker compose -f docker/compose/env.yml up -d
 ```
 
 After setting the shared RPC token and service-specific variables in the
 runtime environment, start the optional profile.
 
 ```sh
-docker build -t unispy-python .
-docker compose -f docker-compose-unispy-server.yml --profile dwc up -d
+docker compose -f docker/compose/compose.yml --profile dwc up -d --build
 ```
 
 This profile publishes the default ports. Adjust mappings for your network

@@ -1,0 +1,69 @@
+name: unispy
+services:
+  ea:
+    image: unispy-python
+    restart: unless-stopped
+    stop_grace_period: 40s
+    profiles:
+    - ea
+    volumes:
+    - ../../../${UNISPY_CONFIG_FILE:-common/config.json}:/unispy-server/common/config.json:ro
+    - ${UNISPY_PROTOCOLS_EA_TLS_DIR:-/etc/unispy/protocols/ea}:/run/unispy/ea:ro
+    ports:
+    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:18270:18270
+    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:18051:18051
+    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:18275:18275
+    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:18275:18275/udp
+    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:18056:18056
+    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:18056:18056/udp
+    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:8100:8100
+    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:4325:4325
+    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:4321-4324:4321-4324/udp
+    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:8099:8099
+    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:42127:42127
+    command:
+    - /bin/sh
+    - -ec
+    - "if [ -z \"$${UNISPY_CNC_MANGLER_BIND:-}\" ]; then\n  ip=$$(python -c 'import socket; print(socket.gethostbyname(socket.gethostname()))')\n  export UNISPY_CNC_MANGLER_BIND=\"$$ip:4321\"\
+      \nfi\nexec python -u -m frontends.ea.server_launcher\n"
+    environment:
+      UNISPY_GATEWAY_RPC_TOKEN: null
+      UNISPY_GATEWAY_BIND_IP: 0.0.0.0
+      UNISPY_EA_SERVICES: ${UNISPY_EA_SERVICES:-Theater,CNCOnline,CNCLadder,CNCMangler,Crysis2}
+      UNISPY_CRYSIS2_DATAPATCH_KEY_HEX: null
+      UNISPY_CRYSIS2_DATAPATCH_SALT_HEX: null
+      UNISPY_CRYSIS2_ANTICHEAT_KEY_HEX: null
+      UNISPY_CRYSIS2_ANTICHEAT_SALT_HEX: null
+      UNISPY_FESL_LOGIN_CRYPTO_PRIVATE_KEY_FILE: null
+      UNISPY_FESL_TLS: ${UNISPY_FESL_TLS:-on}
+      UNISPY_FESL_TLS_CERT_FILE: /run/unispy/ea/fesl.crt
+      UNISPY_FESL_TLS_KEY_FILE: /run/unispy/ea/fesl.key
+      UNISPY_FESL_ALLOW_LEGACY: null
+      UNISPY_BLAZE_REDIRECTOR_TLS_CERT_FILE: /run/unispy/ea/blaze.crt
+      UNISPY_BLAZE_REDIRECTOR_TLS_KEY_FILE: /run/unispy/ea/blaze.key
+      UNISPY_BLAZE_REDIRECTOR_ALLOW_LEGACY: null
+      UNISPY_BLAZE_REDIRECTOR_MAX_FRAME_BYTES: null
+      UNISPY_CNC_MANGLER_BIND: null
+    pull_policy: never
+  matchbot:
+    image: unispy-python
+    restart: unless-stopped
+    stop_grace_period: 40s
+    profiles:
+    - matchbot
+    volumes:
+    - ../../../${UNISPY_CONFIG_FILE:-common/config.json}:/unispy-server/common/config.json:ro
+    command: python -u -m frontends.ea.matchbot
+    environment:
+      UNISPY_CNC_MATCHBOT_GAME: null
+      UNISPY_CNC_MATCHBOT_NICK: null
+      UNISPY_CNC_MATCHBOT_PROFILEID: null
+      UNISPY_CNC_MATCHBOT_GROUPID: null
+      UNISPY_CNC_MATCHBOT_SECRET_KEY: null
+      UNISPY_CNC_MATCHBOT_CDKEY: null
+      UNISPY_CNC_MATCHBOT_PEERCHAT: ${UNISPY_CNC_MATCHBOT_PEERCHAT:-chat:6667}
+    pull_policy: never
+networks:
+  default:
+    name: unispy
+    external: ${UNISPY_EXTERNAL_NETWORK:-false}

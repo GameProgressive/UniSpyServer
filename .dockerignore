@@ -1,0 +1,13 @@
+**
+!requirements.txt
+!requirements-relay.txt
+!src/
+!src/**
+src/.*
+**/__pycache__
+**/tests
+**/*.pyc
+**/*.pem
+**/*.key
+**/*.p12
+**/.env*
