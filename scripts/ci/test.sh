@@ -130,6 +130,7 @@ relay_frontend() {
     PYTHONPATH="$CI_WORK/frontends" UNISPY_RELAY_CONFIG="$CI_WORK/server.json" python -m frontends.gamespy.protocols.relay.applications.server_launcher >>"$CI_WORK/relay.log" 2>&1 &
     children+=("$!")
 }
+if [[ $MODE == auto || $MODE == mixed ]]; then export UNISPY_GATEWAY_RPC_TOKEN="$(openssl rand -hex 24)"; fi
 backend
 expected_online=11
 if [[ $MODE == direct ]]; then
@@ -206,9 +207,9 @@ if [[ $count != 4 ]]; then
     exit 1
 fi
 if [[ $MODE == auto ]]; then
-    for i in 2 3; do grep -q 'Encrypted peer path active' "$CI_WORK/player$i.log"; done
+    for i in 2 3; do grep -q 'QUIC peer path active' "$CI_WORK/player$i.log"; done
 elif [[ $MODE != direct ]]; then
-    if grep -q 'Encrypted peer path active' "$CI_WORK"/player*.log; then exit 1; fi
+    if grep -q 'QUIC peer path active' "$CI_WORK"/player*.log; then exit 1; fi
 fi
 psql -X -v ON_ERROR_STOP=1 -c "insert into gamespy.subprofiles(profile_id,unique_nick,namespace_id,partner_id,product_id) select id,'UniqueSeven',7,0,0 from gamespy.profiles where nick='sdkuser'"
 for kind in unique profile zero; do

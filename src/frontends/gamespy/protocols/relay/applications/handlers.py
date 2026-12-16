@@ -53,7 +53,13 @@ class NatHandler(RouteHandler):
 
 class AutoHandler(RouteHandler):
     def route(self, server, kind, leg, other, payload):
-        if server.allow_auto:
+        if server.allow_auto and payload.startswith(wire.PEER_VERSION):
+            cert = payload[len(wire.PEER_VERSION) :]
+            if (leg.role[1] == 0 and cert) or (
+                leg.role[1] == 1 and not 128 <= len(cert) <= 900
+            ):
+                return
+            leg.certificate = cert
             leg.consent = server.generation
             server.offer_path(leg.role, leg, other)
 
@@ -71,9 +77,11 @@ class GameHandler(LocalHandler):
         if game.adapter.tunnel:
             game.sequence = (game.sequence + 1) & 0xFFFFFFFF
             for kind, payload in fragments(game.sequence, data):
-                if game.path and game.path.active():
-                    game.adapter.tunnel.send_peer(game.path, kind, payload)
-                else:
+                if not (
+                    game.path
+                    and game.path.active()
+                    and game.adapter.tunnel.send_peer(game.path, kind, payload)
+                ):
                     game.adapter.tunnel.send(kind, game.role, payload)
 
 

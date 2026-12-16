@@ -26,5 +26,5 @@ def authorize(request: fnt.PathRequest) -> str:
             or str(peer.ip) == "255.255.255.255"
         ):
             return ""
-    material = b"unispy-peer/1\\0" + request.model_dump_json().encode()
+    material = b"unispy-peer/1\0" + request.model_dump_json().encode()
     return hmac.digest(rpc_token().encode(), material, "sha256").hex()

@@ -4,7 +4,7 @@ from aioquic.quic.events import ConnectionTerminated
 
 import core.contracts.gamespy.relay.wire as wire
 
-from .path import PeerPath
+from .path import Identity, PeerPath
 from .tunnel import Tunnel
 
 
@@ -13,37 +13,51 @@ class PlayerTunnel(Tunnel):
         super().__init__(*args, **kwargs)
         self.adapter = adapter
         self.ready = asyncio.Event()
+        self.identity = Identity() if adapter.auto else None
 
     def send_peer(self, path, kind, payload):
-        if self._transport is None:
-            return
-        self._transport.sendto(path.packet(kind, payload), path.addr)
+        return (
+            self._transport is not None
+            and path.active()
+            and path.send(self._transport, kind, payload)
+        )
 
     def datagram_received(self, data, addr):
         if not isinstance(data, bytes):
             return
-        if not data.startswith(wire.PREFIX):
-            return super().datagram_received(data, addr)
         if (
             self.adapter.tunnel is self
             and self.adapter.auto
-            and len(data) >= wire.HEAD.size
+            and addr[:2] != self._quic._network_paths[0].addr[:2]
         ):
-            _, cookie, index, _ = wire.HEAD.unpack_from(data)
-            game = self.adapter.games.get((cookie, 1 - index))
-            if game and game.path:
-                game.path.accept(data, addr, self._transport, game.deliver)
+            for game in self.adapter.games.values():
+                if game.path and game.path.accept(
+                    data, addr, self._transport, game.deliver
+                ):
+                    break
+            return
+        super().datagram_received(data, addr)
 
     async def check_paths(self):
+        assert self.identity is not None
+        rotate_at = asyncio.get_running_loop().time() + 6 * 86400
         while self.established:
             now = asyncio.get_running_loop().time()
+            if now >= rotate_at:
+                self.identity = Identity()
+                rotate_at = now + 6 * 86400
             for game in self.adapter.games.values():
                 if game.next_offer <= now and now - game.last < 115:
-                    self.send(wire.AUTO, game.role, b"")
-                    game.next_offer = now + (10 if game.path else 0.25)
+                    self.send(
+                        wire.AUTO,
+                        game.role,
+                        wire.PEER_VERSION
+                        + (self.identity.der if game.role[1] else b""),
+                    )
+                    game.next_offer = now + (8 if game.path else 0.3)
                 if game.path:
                     game.path.probe(self._transport)
-            await asyncio.sleep(0.2)
+            await asyncio.sleep(0.05)
 
     def quic_event_received(self, event):
         super().quic_event_received(event)
@@ -64,9 +78,22 @@ class PlayerTunnel(Tunnel):
         elif self.adapter.tunnel is self and kind == wire.AVAILABLE:
             self.adapter.qr.reply(role, payload)
         elif self.adapter.tunnel is self and role in self.adapter.games:
-            if kind == wire.PATH and self.adapter.auto and len(payload) == 70:
-                game = self.adapter.games[role]
-                if not game.path or game.path.offer != payload:
-                    game.path = PeerPath(role, payload)
+            game = self.adapter.games[role]
+            if kind == wire.PATH:
+                if (
+                    self.adapter.auto
+                    and self.identity is not None
+                    and payload.startswith(wire.PEER_VERSION)
+                ):
+                    offer = payload[len(wire.PEER_VERSION) :]
+                    if len(offer) < 38:
+                        return
+                    if game.path and game.path.offer == offer:
+                        game.path.renew()
+                    else:
+                        try:
+                            game.path = PeerPath(role, offer, self.identity)
+                        except ValueError:
+                            game.path = None
                 return
-            self.adapter.games[role].deliver(kind, payload)
+            game.deliver(kind, payload)

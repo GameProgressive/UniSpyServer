@@ -10,6 +10,5 @@ AUTO, PATH, AVAILABLE = range(5, 8)
 HEADER = struct.Struct("!BIB")  # kind, NATNEG cookie, client index
 
 
-PREFIX = b"\x00USP"
-HEAD = struct.Struct("!4sIBQ")
+PEER_VERSION = b"Q1"
 PROBE, ACK = 8, 9

@@ -12,7 +12,9 @@ class Leg(UdpForwarder):
         self.last = asyncio.get_running_loop().time()
         super().__init__()
         self.ready = False
-        self.offer = None
+        self.pending_grant = False
+        self.next_grant = 0.0
+        self.certificate = b""
         self.consent = None
 
     def datagram_received(self, data, addr):

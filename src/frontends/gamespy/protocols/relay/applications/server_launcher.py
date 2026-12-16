@@ -13,6 +13,7 @@ from frontends.library.network.relay.session import (
     expire,
 )
 
+from .policy import Policy
 from .server import Server
 
 
@@ -21,8 +22,10 @@ async def running(args):
     config = configuration(False, wire.ALPN)
     config.load_cert_chain(args.cert, args.key)
     legs = {}
+    policy = Policy() if args.mode == "auto" else None
     factory = partial(
         Server,
+        policy=policy,
         legs=legs,
         keys={read_key(p) for p in args.clients},
         port=args.nat_port,
@@ -41,6 +44,8 @@ async def running(args):
         cleaner.cancel()
         await asyncio.gather(cleaner, return_exceptions=True)
         server.close()
+        if policy:
+            await policy.http.aclose()
         for leg in legs.values():
             leg.close()
 

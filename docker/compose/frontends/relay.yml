@@ -7,6 +7,8 @@ services:
     command: python -u -m frontends.gamespy.protocols.relay.applications.server_launcher
     environment:
       UNISPY_RELAY_CONFIG: /run/relay/server.json
+      UNISPY_GATEWAY_RPC_TOKEN: null
+      UNISPY_RELAY_API_URL: ${UNISPY_RELAY_API_URL:-http://backends:8080}
       UNISPY_RELAY_NAT_HOST: gamespy-natneg
       UNISPY_RELAY_QR_HOST: gamespy-qr
     volumes:

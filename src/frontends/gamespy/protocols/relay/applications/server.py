@@ -1,9 +1,11 @@
 import asyncio
+import hashlib
 import secrets
 import socket
 
 from aioquic.quic.events import ConnectionTerminated
 
+import core.contracts.gamespy.relay.requests as fnt
 import core.contracts.gamespy.relay.wire as wire
 from frontends.library.network.relay.session import (
     TunnelConnection,
@@ -19,7 +21,17 @@ class Server(Tunnel):
     identity = None
 
     def __init__(
-        self, *args, keys, legs, port, allow_auto, qr_port, nat_host, qr_host, **kwargs
+        self,
+        *args,
+        keys,
+        legs,
+        port,
+        policy,
+        allow_auto,
+        qr_port,
+        nat_host,
+        qr_host,
+        **kwargs,
     ):
         super().__init__(*args, **kwargs)
         self.keys, self.legs, self.port = keys, legs, port
@@ -27,6 +39,7 @@ class Server(Tunnel):
         self.generation = secrets.token_bytes(16)
         self.nat_host, self.qr_host = nat_host, qr_host
         self.queries = set()
+        self.policy = policy
         self.client = None
 
     def quic_event_received(self, event):
@@ -56,8 +69,6 @@ class Server(Tunnel):
                 return
 
     def offer_path(self, role, leg, other):
-        # Only use the validated address observed by QUIC, never an address
-        # supplied in a game message. A relay-only client is never advertised.
         if not (
             leg.consent == self.generation
             and other
@@ -67,25 +78,64 @@ class Server(Tunnel):
             and other.ready
         ):
             return
-        remote = other.peer
+        left, right = (leg, other) if role[1] == 0 else (other, leg)
+        if left.pending_grant or asyncio.get_running_loop().time() < left.next_grant:
+            return
+        peers = []
         endpoints = []
-        for peer in (self, remote):
+        for member in (left, right):
+            peer = member.peer
             path = peer._quic._network_paths[0]
             if not path.is_validated or ":" in path.addr[0]:
                 return
-            endpoints.append(
-                socket.inet_aton(path.addr[0]) + path.addr[1].to_bytes(2, "big")
+            ip, port = path.addr[:2]
+            endpoints.append(socket.inet_aton(ip) + port.to_bytes(2, "big"))
+            peers.append(
+                fnt.Endpoint(
+                    ip=ip,
+                    port=port,
+                    generation=peer.generation.hex(),
+                    identity=hashlib.sha256(peer.identity).hexdigest(),
+                    ready=member.ready,
+                    consent=member.consent == peer.generation,
+                )
             )
-        pair = (self.generation, remote.generation, *endpoints)
-        if not leg.offer or not other.offer or leg.offer[0] != pair:
-            a, b = secrets.token_bytes(32), secrets.token_bytes(32)
-            leg.offer = pair, endpoints[1] + a + b
-            other.offer = (
-                (remote.generation, self.generation, *reversed(endpoints)),
-                endpoints[0] + b + a,
-            )
-        self.send(wire.PATH, role, leg.offer[1])
-        remote.send(wire.PATH, other.role, other.offer[1])
+        cert = right.certificate
+        if not cert or len(self.queries) >= 32:
+            return
+        left.pending_grant = True
+
+        async def request():
+            try:
+                grant = await self.policy.authorize(role[0], tuple(peers), cert)
+                for member, observed in zip((left, right), peers):
+                    if (
+                        self.legs.get(member.role) is not member
+                        or not member.peer
+                        or not member.peer._quic._network_paths[0].is_validated
+                        or member.peer.generation.hex() != observed.generation
+                        or member.peer._quic._network_paths[0].addr[:2]
+                        != (str(observed.ip), observed.port)
+                    ):
+                        return
+                if not grant or right.certificate != cert:
+                    return
+                left.peer.send(
+                    wire.PATH,
+                    left.role,
+                    wire.PEER_VERSION + endpoints[1] + grant + cert,
+                )
+                right.peer.send(
+                    wire.PATH, right.role, wire.PEER_VERSION + endpoints[0] + grant
+                )
+                left.next_grant = asyncio.get_running_loop().time() + 2
+            finally:
+                left.pending_grant = False
+
+        left.next_grant = asyncio.get_running_loop().time() + 0.5
+        task = asyncio.create_task(request())
+        self.queries.add(task)
+        task.add_done_callback(self.queries.discard)
 
     def receive(self, kind, role, payload):
         if kind == wire.HELLO:

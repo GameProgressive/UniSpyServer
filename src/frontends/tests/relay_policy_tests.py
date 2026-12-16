@@ -1,4 +1,5 @@
 import os
+from ipaddress import IPv4Address
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -10,7 +11,7 @@ class PolicyTests(TestCase):
     def test_authorization(self):
         def peer(n):
             return fnt.Endpoint(
-                ip="127.0.0.1",
+                ip=IPv4Address("127.0.0.1"),
                 port=4000 + n,
                 identity=str(n) * 64,
                 generation=str(n) * 32,
