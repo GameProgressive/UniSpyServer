@@ -3,96 +3,96 @@ from ..contracts import requests, responses, results
 
 
 class ConnectHandler(CmdHandlerBase):
-    request_type = requests.ConnectRequest
-    response_type = responses.ConnectResponse
+    _request: requests.ConnectRequest
+    _response: responses.ConnectResponse
     _result: results.ConnectResult
 
 
 class DisconnectHandler(CmdHandlerBase):
-    request_type = requests.DisconnectRequest
-    response_type = responses.DisconnectResponse
+    _request: requests.DisconnectRequest
+    _response: responses.DisconnectResponse
     _result: results.DisconnectResult
 
 
 class KeepAliveHandler(CmdHandlerBase):
-    request_type = requests.KeepAliveRequest
-    response_type = responses.KeepAliveResponse
+    _request: requests.KeepAliveRequest
+    _response: responses.KeepAliveResponse
     _result: results.KeepAliveResult
 
 
 class AuthorizeHandler(CmdHandlerBase):
-    request_type = requests.AuthorizeRequest
-    response_type = responses.AuthorizeResponse
+    _request: requests.AuthorizeRequest
+    _response: responses.AuthorizeResponse
     _result: results.AuthorizeResult
 
 
 class EchoHandler(CmdHandlerBase):
-    request_type = requests.EchoRequest
-    response_type = responses.EchoResponse
+    _request: requests.EchoRequest
+    _response: responses.EchoResponse
     _result: results.EchoResult
 
 
 class GetUniverseInformationHandler(CmdHandlerBase):
-    request_type = requests.GetUniverseInformationRequest
-    response_type = responses.GetUniverseInformationResponse
+    _request: requests.GetUniverseInformationRequest
+    _response: responses.GetUniverseInformationResponse
     _result: results.GetUniverseInformationResult
 
 
 class GetStatsHandler(CmdHandlerBase):
-    request_type = requests.GetStatsRequest
-    response_type = responses.GetStatsResponse
+    _request: requests.GetStatsRequest
+    _response: responses.GetStatsResponse
     _result: results.GetStatsResult
 
 
 class UpdateStatsHandler(CmdHandlerBase):
-    request_type = requests.UpdateStatsRequest
-    response_type = responses.UpdateStatsResponse
+    _request: requests.UpdateStatsRequest
+    _response: responses.UpdateStatsResponse
     _result: results.UpdateStatsResult
 
 
 class GetAccountHandler(CmdHandlerBase):
-    request_type = requests.GetAccountRequest
-    response_type = responses.GetAccountResponse
+    _request: requests.GetAccountRequest
+    _response: responses.GetAccountResponse
     _result: results.GetAccountResult
 
 
 class FindAccountHandler(CmdHandlerBase):
-    request_type = requests.FindAccountRequest
-    response_type = responses.FindAccountResponse
+    _request: requests.FindAccountRequest
+    _response: responses.FindAccountResponse
     _result: results.FindAccountResult
 
 
 class GetLeaderboardHandler(CmdHandlerBase):
-    request_type = requests.GetLeaderboardRequest
-    response_type = responses.GetLeaderboardResponse
+    _request: requests.GetLeaderboardRequest
+    _response: responses.GetLeaderboardResponse
     _result: results.GetLeaderboardResult
 
 
 class GetClanHandler(CmdHandlerBase):
-    request_type = requests.GetClanRequest
-    response_type = responses.GetClanResponse
+    _request: requests.GetClanRequest
+    _response: responses.GetClanResponse
     _result: results.GetClanResult
 
 
 class GetClanMembersHandler(CmdHandlerBase):
-    request_type = requests.GetClanMembersRequest
-    response_type = responses.GetClanMembersResponse
+    _request: requests.GetClanMembersRequest
+    _response: responses.GetClanMembersResponse
     _result: results.GetClanMembersResult
 
 
 class AnnouncementsHandler(CmdHandlerBase):
-    request_type = requests.AnnouncementsRequest
-    response_type = responses.AnnouncementsResponse
+    _request: requests.AnnouncementsRequest
+    _response: responses.AnnouncementsResponse
     _result: results.AnnouncementsResult
 
 
 class UniverseStatusHandler(CmdHandlerBase):
-    request_type = requests.UniverseStatusRequest
-    response_type = responses.UniverseStatusResponse
+    _request: requests.UniverseStatusRequest
+    _response: responses.UniverseStatusResponse
     _result: results.UniverseStatusResult
 
 
 class UnknownResourceHandler(CmdHandlerBase):
-    request_type = requests.UnknownResourceRequest
-    response_type = responses.UnknownResourceResponse
+    _request: requests.UnknownResourceRequest
+    _response: responses.UnknownResourceResponse
     _result: results.UnknownResourceResult

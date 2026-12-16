@@ -3,6 +3,6 @@ from ..contracts import requests, responses, results
 
 
 class CNCOnlineHandler(CmdHandlerBase):
-    request_type = requests.CNCOnlineRequest
-    response_type = responses.CNCOnlineResponse
+    _request: requests.CNCOnlineRequest
+    _response: responses.CNCOnlineResponse
     _result: results.CNCOnlineResult

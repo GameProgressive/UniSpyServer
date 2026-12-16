@@ -3,6 +3,6 @@ from ..contracts import requests, responses, results
 
 
 class Direct2GameHandler(CmdHandlerBase):
-    request_type = requests.Direct2GameRequest
-    response_type = responses.Direct2GameResponse
+    _request: requests.Direct2GameRequest
+    _response: responses.Direct2GameResponse
     _result: results.Direct2GameResult

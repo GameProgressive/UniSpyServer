@@ -3,78 +3,78 @@ from ..contracts import requests, responses, results
 
 
 class ConnectHandler(CmdHandlerBase):
-    request_type = requests.ConnectRequest
-    response_type = responses.ConnectResponse
+    _request: requests.ConnectRequest
+    _response: responses.ConnectResponse
     _result: results.ConnectResult
 
 
 class DisconnectHandler(CmdHandlerBase):
-    request_type = requests.DisconnectRequest
-    response_type = responses.DisconnectResponse
+    _request: requests.DisconnectRequest
+    _response: responses.DisconnectResponse
     _result: results.DisconnectResult
 
 
 class KeepAliveHandler(CmdHandlerBase):
-    request_type = requests.KeepAliveRequest
-    response_type = responses.KeepAliveResponse
+    _request: requests.KeepAliveRequest
+    _response: responses.KeepAliveResponse
     _result: results.KeepAliveResult
 
 
 class AuthorizeHandler(CmdHandlerBase):
-    request_type = requests.AuthorizeRequest
-    response_type = responses.AuthorizeResponse
+    _request: requests.AuthorizeRequest
+    _response: responses.AuthorizeResponse
     _result: results.AuthorizeResult
 
 
 class EchoHandler(CmdHandlerBase):
-    request_type = requests.EchoRequest
-    response_type = responses.EchoResponse
+    _request: requests.EchoRequest
+    _response: responses.EchoResponse
     _result: results.EchoResult
 
 
 class BeginSessionHandler(CmdHandlerBase):
-    request_type = requests.BeginSessionRequest
-    response_type = responses.BeginSessionResponse
+    _request: requests.BeginSessionRequest
+    _response: responses.BeginSessionResponse
     _result: results.BeginSessionResult
 
 
 class ConfirmSessionHandler(CmdHandlerBase):
-    request_type = requests.ConfirmSessionRequest
-    response_type = responses.ConfirmSessionResponse
+    _request: requests.ConfirmSessionRequest
+    _response: responses.ConfirmSessionResponse
     _result: results.ConfirmSessionResult
 
 
 class ServerVersionHandler(CmdHandlerBase):
-    request_type = requests.ServerVersionRequest
-    response_type = responses.ServerVersionResponse
+    _request: requests.ServerVersionRequest
+    _response: responses.ServerVersionResponse
     _result: results.ServerVersionResult
 
 
 class GetMyAddressHandler(CmdHandlerBase):
-    request_type = requests.GetMyAddressRequest
-    response_type = responses.GetMyAddressResponse
+    _request: requests.GetMyAddressRequest
+    _response: responses.GetMyAddressResponse
     _result: results.GetMyAddressResult
 
 
 class CreateAccountHandler(CmdHandlerBase):
-    request_type = requests.CreateAccountRequest
-    response_type = responses.CreateAccountResponse
+    _request: requests.CreateAccountRequest
+    _response: responses.CreateAccountResponse
     _result: results.CreateAccountResult
 
 
 class LoginHandler(CmdHandlerBase):
-    request_type = requests.LoginRequest
-    response_type = responses.LoginResponse
+    _request: requests.LoginRequest
+    _response: responses.LoginResponse
     _result: results.LoginResult
 
 
 class LogoutHandler(CmdHandlerBase):
-    request_type = requests.LogoutRequest
-    response_type = responses.LogoutResponse
+    _request: requests.LogoutRequest
+    _response: responses.LogoutResponse
     _result: results.LogoutResult
 
 
 class EndSessionHandler(CmdHandlerBase):
-    request_type = requests.EndSessionRequest
-    response_type = responses.EndSessionResponse
+    _request: requests.EndSessionRequest
+    _response: responses.EndSessionResponse
     _result: results.EndSessionResult

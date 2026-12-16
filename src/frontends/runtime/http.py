@@ -45,6 +45,11 @@ def read_body(handler: HttpHandler, limit: int) -> bytes:
 class Client(HttpClient):
     limiter: RateLimit
 
+    def dispatch(self, handler: HttpHandler, request: Request) -> Response | None:
+        return rpc.exchange(
+            self.server_config.server_name, request, self.server_config.server_id
+        )
+
     def _serve(self, handler: HttpHandler) -> Response | None:
         ip = self.connection.remote_ip
         if not self.limiter.accept(ip):
@@ -74,13 +79,7 @@ class Client(HttpClient):
                 server_ip=handler.connection.getsockname()[0],
                 server_port=self.server_config.listening_port,
             )
-            if name == "PublicAPI" and path == "/v1/events" and request.method == "GET":
-                from frontends.public_api.protocols.service.applications.events import (
-                    stream,
-                )
-
-                return stream(self.server_config.server_id, handler, request)
-            return rpc.exchange(name, request, self.server_config.server_id)
+            return self.dispatch(handler, request)
         finally:
             if large:
                 _buffers.release()

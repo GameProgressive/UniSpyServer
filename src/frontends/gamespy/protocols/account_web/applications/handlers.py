@@ -3,6 +3,6 @@ from ..contracts import requests, responses, results
 
 
 class AccountWebHandler(CmdHandlerBase):
-    request_type = requests.AccountWebRequest
-    response_type = responses.AccountWebResponse
+    _request: requests.AccountWebRequest
+    _response: responses.AccountWebResponse
     _result: results.AccountWebResult

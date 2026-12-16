@@ -36,12 +36,6 @@ def invoke(name: str, packet: Request, command, send):
     operation = api.identify(packet.method, packet.path, command)
     if operation is None:
         raise ValueError("Unknown command")
-    if (ENDPOINTS[name].module in {"mas", "mls", "muis"} and command.tag == 11) or (
-        ENDPOINTS[name].module == "dme" and command.tag not in (-1, 5)
-    ):
-        from frontends.sce.library.medius.application import decode
-
-        command = decode(command, operation)
     from .registry import service_type
 
     return service_type(name).protocol_client.invoke(
@@ -53,14 +47,6 @@ from frontends.ea.library.frames import ea_command as ea_command
 
 
 def dispatch(name: str, packet: Request, send, *, channels=None) -> Response:
-    if ENDPOINTS[name].module in {"mas", "mls", "muis", "dme"}:
-        from frontends.sce.library.medius.session import exchange
+    from .registry import service_type
 
-        return exchange(name, packet, send, channels)
-    if name in {"NP", "NPUDP"}:
-        from frontends.sce.protocols.np.contracts.wire import exchange as dispatch_np
-
-        return dispatch_np(name, packet, send)
-    from frontends.ea.library.frames import dispatch as exchange_ea
-
-    return exchange_ea(name, packet, send)
+    return service_type(name).protocol_client.exchange(name, packet, send, channels)

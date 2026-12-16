@@ -3,6 +3,6 @@ from ..contracts import requests, responses, results
 
 
 class PTHandler(CmdHandlerBase):
-    request_type = requests.PTRequest
-    response_type = responses.PTResponse
+    _request: requests.PTRequest
+    _response: responses.PTResponse
     _result: results.PTResult

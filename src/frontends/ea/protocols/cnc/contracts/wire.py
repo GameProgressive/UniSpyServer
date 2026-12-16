@@ -4,6 +4,8 @@ from urllib.parse import parse_qs
 from core.contracts.ea.packets import Ladder
 from core.contracts.gateway import Response
 
+_NUMERIC = (b"seed", b"slotNum", b"winningTeam", b"duration", b"ladderPort")
+_FLAGS = (b"sawDesync", b"sawGameEnd", b"disconEnd", b"isQM")
 _STATS = (
     b"playerID",
     b"locale",
@@ -85,7 +87,3 @@ def exchange(name, request, call):
         except ValueError:
             return Response(status=400)
     return call(clean, data)
-
-
-_NUMERIC = (b"seed", b"slotNum", b"winningTeam", b"duration", b"ladderPort")
-_FLAGS = (b"sawDesync", b"sawGameEnd", b"disconEnd", b"isQM")

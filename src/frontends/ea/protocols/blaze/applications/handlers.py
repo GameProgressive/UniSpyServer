@@ -3,6 +3,6 @@ from ..contracts import requests, responses, results
 
 
 class BlazeRedirectorHandler(CmdHandlerBase):
-    request_type = requests.BlazeRedirectorRequest
-    response_type = responses.BlazeRedirectorResponse
+    _request: requests.BlazeRedirectorRequest
+    _response: responses.BlazeRedirectorResponse
     _result: results.BlazeRedirectorResult

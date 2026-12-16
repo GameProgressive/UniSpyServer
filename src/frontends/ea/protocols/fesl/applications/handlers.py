@@ -3,96 +3,96 @@ from ..contracts import requests, responses, results
 
 
 class ConnectHandler(CmdHandlerBase):
-    request_type = requests.ConnectRequest
-    response_type = responses.ConnectResponse
+    _request: requests.ConnectRequest
+    _response: responses.ConnectResponse
     _result: results.ConnectResult
 
 
 class DisconnectHandler(CmdHandlerBase):
-    request_type = requests.DisconnectRequest
-    response_type = responses.DisconnectResponse
+    _request: requests.DisconnectRequest
+    _response: responses.DisconnectResponse
     _result: results.DisconnectResult
 
 
 class KeepAliveHandler(CmdHandlerBase):
-    request_type = requests.KeepAliveRequest
-    response_type = responses.KeepAliveResponse
+    _request: requests.KeepAliveRequest
+    _response: responses.KeepAliveResponse
     _result: results.KeepAliveResult
 
 
 class GetEntitlementsHandler(CmdHandlerBase):
-    request_type = requests.GetEntitlementsRequest
-    response_type = responses.GetEntitlementsResponse
+    _request: requests.GetEntitlementsRequest
+    _response: responses.GetEntitlementsResponse
     _result: results.GetEntitlementsResult
 
 
 class GetEntitlementCountHandler(CmdHandlerBase):
-    request_type = requests.GetEntitlementCountRequest
-    response_type = responses.GetEntitlementCountResponse
+    _request: requests.GetEntitlementCountRequest
+    _response: responses.GetEntitlementCountResponse
     _result: results.GetEntitlementCountResult
 
 
 class HelloHandler(CmdHandlerBase):
-    request_type = requests.HelloRequest
-    response_type = responses.HelloResponse
+    _request: requests.HelloRequest
+    _response: responses.HelloResponse
     _result: results.HelloResult
 
 
 class GoodbyeHandler(CmdHandlerBase):
-    request_type = requests.GoodbyeRequest
-    response_type = responses.GoodbyeResponse
+    _request: requests.GoodbyeRequest
+    _response: responses.GoodbyeResponse
     _result: results.GoodbyeResult
 
 
 class GetPingSitesHandler(CmdHandlerBase):
-    request_type = requests.GetPingSitesRequest
-    response_type = responses.GetPingSitesResponse
+    _request: requests.GetPingSitesRequest
+    _response: responses.GetPingSitesResponse
     _result: results.GetPingSitesResult
 
 
 class GetTelemetryTokenHandler(CmdHandlerBase):
-    request_type = requests.GetTelemetryTokenRequest
-    response_type = responses.GetTelemetryTokenResponse
+    _request: requests.GetTelemetryTokenRequest
+    _response: responses.GetTelemetryTokenResponse
     _result: results.GetTelemetryTokenResult
 
 
 class LoginHandler(CmdHandlerBase):
-    request_type = requests.LoginRequest
-    response_type = responses.LoginResponse
+    _request: requests.LoginRequest
+    _response: responses.LoginResponse
     _result: results.LoginResult
 
 
 class GameSpyPreAuthHandler(CmdHandlerBase):
-    request_type = requests.GameSpyPreAuthRequest
-    response_type = responses.GameSpyPreAuthResponse
+    _request: requests.GameSpyPreAuthRequest
+    _response: responses.GameSpyPreAuthResponse
     _result: results.GameSpyPreAuthResult
 
 
 class GetPersonasHandler(CmdHandlerBase):
-    request_type = requests.GetPersonasRequest
-    response_type = responses.GetPersonasResponse
+    _request: requests.GetPersonasRequest
+    _response: responses.GetPersonasResponse
     _result: results.GetPersonasResult
 
 
 class LoginPersonaHandler(CmdHandlerBase):
-    request_type = requests.LoginPersonaRequest
-    response_type = responses.LoginPersonaResponse
+    _request: requests.LoginPersonaRequest
+    _response: responses.LoginPersonaResponse
     _result: results.LoginPersonaResult
 
 
 class GetAccountHandler(CmdHandlerBase):
-    request_type = requests.GetAccountRequest
-    response_type = responses.GetAccountResponse
+    _request: requests.GetAccountRequest
+    _response: responses.GetAccountResponse
     _result: results.GetAccountResult
 
 
 class EntitleGameHandler(CmdHandlerBase):
-    request_type = requests.EntitleGameRequest
-    response_type = responses.EntitleGameResponse
+    _request: requests.EntitleGameRequest
+    _response: responses.EntitleGameResponse
     _result: results.EntitleGameResult
 
 
 class EntitleUserHandler(CmdHandlerBase):
-    request_type = requests.EntitleUserRequest
-    response_type = responses.EntitleUserResponse
+    _request: requests.EntitleUserRequest
+    _response: responses.EntitleUserResponse
     _result: results.EntitleUserResult

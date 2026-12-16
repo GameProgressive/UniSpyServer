@@ -1,4 +1,4 @@
-from ....abstractions.handler import CmdHandlerBase
+from ..abstractions.handler import CmdHandlerBase
 from ..contracts.responses import StatisticsResponse
 from ..contracts.results import StatisticsResult
 

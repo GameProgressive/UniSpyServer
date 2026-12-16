@@ -19,7 +19,7 @@ from backends.protocols.dwc.gts import battle
 from backends.protocols.dwc.gts.handlers import PokemonGTSHandler
 from backends.protocols.dwc.gts.requests import PokemonGTSRequest
 from core.contracts.dwc.http import Request, Response
-from frontends.dwc import pokemon
+from frontends.dwc.library import pokemon
 from frontends.tests.protocol_helpers import in_session
 
 run_gts = in_session(PokemonGTSHandler, PokemonGTSRequest)

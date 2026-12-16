@@ -1,7 +1,9 @@
 from frontends.gamespy.protocols.web_services.abstractions.contracts import RequestBase
-from frontends.gamespy.protocols.web_services.applications.client import Client
 from frontends.gamespy.protocols.web_services.modules.auth.abstractions.handler import (
     CmdHandlerBase,
+)
+from frontends.gamespy.protocols.web_services.modules.auth.applications.client import (
+    Client,
 )
 from frontends.gamespy.protocols.web_services.modules.auth.contracts.requests import (
     CreateUserAccountRequest,
@@ -36,8 +38,6 @@ class LoginProfileHandler(CmdHandlerBase):
         self._response_cls = LoginProfileResponse
 
 
-
-
 class LoginPs3CertHandler(CmdHandlerBase):
     _request: LoginPs3CertRequest
     _result: LoginPs3CertResult
@@ -45,8 +45,6 @@ class LoginPs3CertHandler(CmdHandlerBase):
 
     def __init__(self, client: Client, request: LoginPs3CertRequest) -> None:
         super().__init__(client, request)
-
-
 
 
 class LoginRemoteAuthHandler(CmdHandlerBase):
@@ -60,9 +58,6 @@ class LoginRemoteAuthHandler(CmdHandlerBase):
         self._response_cls = LoginRemoteAuthResponse
 
 
-
-
-
 class LoginUniqueNickHandler(CmdHandlerBase):
     _request: LoginUniqueNickRequest
     _result: LoginUniqueNickResult
@@ -70,7 +65,6 @@ class LoginUniqueNickHandler(CmdHandlerBase):
 
     def __init__(self, client: Client, request: LoginUniqueNickRequest) -> None:
         super().__init__(client, request)
-
 
 
 class CreateUserAccountHandler(CmdHandlerBase):

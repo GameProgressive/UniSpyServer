@@ -1,10 +1,7 @@
-from frontends.gamespy.library.abstractions.contracts import ResultBase, ResponseBase
+from frontends.gamespy.library.abstractions.contracts import ResponseBase
 from frontends.gamespy.library.network.http_data import HttpData
-from frontends.gamespy.protocols.web_services.abstractions.handler import CmdHandlerBase
 
-
-class SubmissionResult(ResultBase):
-    body: str
+from .results import SubmissionResult
 
 
 class SubmissionResponse(ResponseBase):
@@ -20,8 +17,3 @@ class SubmissionResponse(ResponseBase):
                 "Content-Length": len(body.encode()),
             },
         )
-
-
-class SubmissionHandler(CmdHandlerBase):
-    _result: SubmissionResult
-    _response: SubmissionResponse

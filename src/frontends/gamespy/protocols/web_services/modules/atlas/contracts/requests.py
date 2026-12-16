@@ -1,7 +1,9 @@
 """Translate SDK StatisticsService SOAP requests and responses."""
 
 from frontends.gamespy.library.network.http_data import HttpData
-from frontends.gamespy.protocols.web_services.abstractions.contracts import RequestBase
+from frontends.gamespy.protocols.web_services.modules.atlas.abstractions.contracts import (
+    RequestBase,
+)
 
 
 def parse_query(raw: HttpData) -> RequestBase:

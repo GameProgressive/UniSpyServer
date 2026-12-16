@@ -1,8 +1,10 @@
 from time import time
+
+from core.contracts.presence_connection_manager.enums import CommandName, LoginStatus
 from core.contracts.presence_connection_manager.social import SocialResult
-from core.contracts.presence_connection_manager.enums import LoginStatus, CommandName
 from frontends.gamespy.library.extentions.password_encoder import process_password
-from ..abstractions.handlers import LoginedHandlerBase
+
+from ..abstractions.handler import LoginedHandlerBase
 from .client import Client
 
 

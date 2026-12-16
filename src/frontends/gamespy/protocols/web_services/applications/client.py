@@ -12,6 +12,7 @@ from frontends.gamespy.library.network.http_handler import (
     HttpData,
     HttpHandler,
 )
+from frontends.gamespy.protocols.web_services.aggregates.enums import ServicePath
 from frontends.gamespy.protocols.web_services.applications.sake_files import handle_file
 
 
@@ -82,7 +83,7 @@ class Client(HttpClient):
         switcher.handle()
 
     def _create_switcher(self, buffer: bytes | HttpData) -> SwitcherBase:
-        import frontends.gamespy.protocols.web_services.modules.atlas.applications.switcher as altas
+        import frontends.gamespy.protocols.web_services.modules.atlas.applications.switcher as atlas
         import frontends.gamespy.protocols.web_services.modules.auth.applications.switcher as auth
         import frontends.gamespy.protocols.web_services.modules.sake.applications.switcher as sake
 
@@ -101,18 +102,15 @@ class Client(HttpClient):
             self._private_request = self._sensitive(http_raw)
             if not self._private_request:
                 self.log_network_receving(http_raw)
-        if (
-            "SakeStorageServer/StorageServer.asmx" in buffer.path
-            or "SakeStorageServer/Public/StorageServer.asmx" in buffer.path
-        ):
+        if ServicePath.SAKE in buffer.path or ServicePath.PUBLIC in buffer.path:
             return sake.Switcher(self, buffer)
-        elif "AuthService/AuthService.asmx" in buffer.path:
+        elif ServicePath.AUTH in buffer.path:
             return auth.Switcher(self, buffer)
         elif (
-            "/CompetitionService/CompetitionService.asmx" in buffer.path
-            or buffer.path == "/ATLAS/SubmissionService/2.0/SubmissionService.asmx"
-            or "/AtlasDataServices/GameConfig.asmx" in buffer.path
-            or buffer.path == "/ATLAS/DataService/2.0/StatisticsService.svc"
+            ServicePath.COMPETITION in buffer.path
+            or buffer.path == ServicePath.SUBMISSION
+            or ServicePath.CONFIG in buffer.path
+            or buffer.path == ServicePath.STATISTICS
         ):
-            return altas.Switcher(self, buffer)
+            return atlas.Switcher(self, buffer)
         raise UniSpyException("Unsupported web service")

@@ -6,8 +6,8 @@ from core.contracts.web_command import WebCommand
 
 def exchange(name, request, call):
     data = WebCommand()
+    body = request.body
     try:
-        body = request.body
         data.pairs = parse_qsl(
             request.query, keep_blank_values=True, errors="strict", max_num_fields=64
         )

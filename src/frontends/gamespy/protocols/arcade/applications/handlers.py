@@ -3,6 +3,6 @@ from ..contracts import requests, responses, results
 
 
 class ArcadeHandler(CmdHandlerBase):
-    request_type = requests.ArcadeRequest
-    response_type = responses.ArcadeResponse
+    _request: requests.ArcadeRequest
+    _response: responses.ArcadeResponse
     _result: results.ArcadeResult

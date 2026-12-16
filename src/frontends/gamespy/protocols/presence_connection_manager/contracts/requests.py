@@ -9,7 +9,7 @@ from frontends.gamespy.protocols.presence_connection_manager.abstractions.contra
 from frontends.gamespy.protocols.presence_connection_manager.aggregates.enums import (
     LoginType,
 )
-from frontends.gamespy.protocols.presence_search_player.aggregates.exceptions import (
+from frontends.gamespy.protocols.presence_connection_manager.aggregates.exceptions import (
     GPParseException,
 )
 

@@ -3,6 +3,6 @@ from ..contracts import requests, responses, results
 
 
 class DNASHandler(CmdHandlerBase):
-    request_type = requests.DNASRequest
-    response_type = responses.DNASResponse
+    _request: requests.DNASRequest
+    _response: responses.DNASResponse
     _result: results.DNASResult

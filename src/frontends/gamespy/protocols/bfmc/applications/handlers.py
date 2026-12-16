@@ -3,6 +3,6 @@ from ..contracts import requests, responses, results
 
 
 class BFMCHandler(CmdHandlerBase):
-    request_type = requests.BFMCRequest
-    response_type = responses.BFMCResponse
+    _request: requests.BFMCRequest
+    _response: responses.BFMCResponse
     _result: results.BFMCResult

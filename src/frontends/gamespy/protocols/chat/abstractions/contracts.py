@@ -8,7 +8,9 @@ from core.contracts.chat.base import ResultBase as ResultBase
 
 class RequestBase(shared.RequestBase, lib.RequestBase):
     @staticmethod
-    def gs_parse(raw_request: str) -> "RequestBase":
+    def gs_parse(raw_request: bytes | str | lib.HttpData) -> "RequestBase":
+        if not isinstance(raw_request, str):
+            raise ValueError("Expected an IRC line")
         # at most 2 colon character
         # we do not sure about all command
         # so i block this code here

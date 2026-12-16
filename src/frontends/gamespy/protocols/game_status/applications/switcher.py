@@ -48,9 +48,10 @@ class Switcher(SwitcherBase):
             self._requests.append((CommandName(name), raw_request))
 
     def _create_cmd_handlers(
-        self, name: CommandName, raw_request: str
+        self, name: object, raw_request: object
     ) -> CmdHandlerBase | None:
         assert isinstance(name, CommandName)
+        assert isinstance(raw_request, str)
         self._client = cast(Client, self._client)
         match name:
             case CommandName.AUTH:

@@ -1,6 +1,7 @@
 import re
 
 import core.contracts.chat.requests as fnt
+from frontends.gamespy.library.network.http_data import HttpData
 
 INVALID_CHARS = fnt.INVALID_CHARS
 from frontends.gamespy.library.extentions.string_extentions import (
@@ -29,7 +30,9 @@ from frontends.gamespy.protocols.chat.aggregates.exceptions import (
 
 class CdkeyRequest(fnt.CdkeyRequest, RequestBase):
     @staticmethod
-    def gs_parse(raw_request: str) -> "CdkeyRequest":
+    def gs_parse(raw_request: bytes | str | HttpData) -> "CdkeyRequest":
+        if not isinstance(raw_request, str):
+            raise ValueError("Expected an IRC line")
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
         data_dict["cdkey"] = data.irc.params[0]
@@ -39,7 +42,9 @@ class CdkeyRequest(fnt.CdkeyRequest, RequestBase):
 
 class CryptRequest(fnt.CryptRequest, RequestBase):
     @staticmethod
-    def gs_parse(raw_request: str) -> "CryptRequest":
+    def gs_parse(raw_request: bytes | str | HttpData) -> "CryptRequest":
+        if not isinstance(raw_request, str):
+            raise ValueError("Expected an IRC line")
         data = RequestBase.gs_parse(raw_request)
         if len(data.irc.params) < 3:
             raise ChatException(
@@ -55,7 +60,9 @@ class CryptRequest(fnt.CryptRequest, RequestBase):
 
 class InviteRequest(fnt.InviteRequest, RequestBase):
     @staticmethod
-    def gs_parse(raw_request: str) -> "InviteRequest":
+    def gs_parse(raw_request: bytes | str | HttpData) -> "InviteRequest":
+        if not isinstance(raw_request, str):
+            raise ValueError("Expected an IRC line")
         base = RequestBase.gs_parse(raw_request)
         args = base.irc.params.copy()
         if base.irc.trailing:
@@ -70,7 +77,9 @@ class InviteRequest(fnt.InviteRequest, RequestBase):
 
 class ListRequest(fnt.ListRequest, RequestBase):
     @staticmethod
-    def gs_parse(raw_request: str) -> "ListRequest":
+    def gs_parse(raw_request: bytes | str | HttpData) -> "ListRequest":
+        if not isinstance(raw_request, str):
+            raise ValueError("Expected an IRC line")
         data = RequestBase.gs_parse(raw_request)
         options = data.irc.params.copy()
         if data.irc.trailing:
@@ -92,7 +101,9 @@ class ListRequest(fnt.ListRequest, RequestBase):
 
 class ListLimitRequest(fnt.ListLimitRequest, RequestBase):
     @staticmethod
-    def gs_parse(raw_request: str) -> "ListLimitRequest":
+    def gs_parse(raw_request: bytes | str | HttpData) -> "ListLimitRequest":
+        if not isinstance(raw_request, str):
+            raise ValueError("Expected an IRC line")
         return ListLimitRequest.model_validate(
             ListRequest.gs_parse(raw_request).model_dump()
         )
@@ -100,7 +111,9 @@ class ListLimitRequest(fnt.ListLimitRequest, RequestBase):
 
 class LoginPreAuthRequest(fnt.LoginPreAuthRequest, RequestBase):
     @staticmethod
-    def gs_parse(raw_request: str) -> "LoginPreAuthRequest":
+    def gs_parse(raw_request: bytes | str | HttpData) -> "LoginPreAuthRequest":
+        if not isinstance(raw_request, str):
+            raise ValueError("Expected an IRC line")
         base = RequestBase.gs_parse(raw_request)
         if len(base.irc.params) < 2:
             raise ChatException("Missing LOGINPREAUTH parameters")
@@ -113,7 +126,9 @@ class LoginPreAuthRequest(fnt.LoginPreAuthRequest, RequestBase):
 
 class LoginRequest(fnt.LoginRequest, RequestBase):
     @staticmethod
-    def gs_parse(raw_request: str) -> "LoginRequest":
+    def gs_parse(raw_request: bytes | str | HttpData) -> "LoginRequest":
+        if not isinstance(raw_request, str):
+            raise ValueError("Expected an IRC line")
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
         data_dict["namespace_id"] = int(data.irc.params[0])
@@ -137,7 +152,9 @@ class LoginRequest(fnt.LoginRequest, RequestBase):
 
 class NickRequest(fnt.NickRequest, RequestBase):
     @staticmethod
-    def gs_parse(raw_request: str) -> "NickRequest":
+    def gs_parse(raw_request: bytes | str | HttpData) -> "NickRequest":
+        if not isinstance(raw_request, str):
+            raise ValueError("Expected an IRC line")
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
         if len(data.irc.params) == 1:
@@ -152,7 +169,9 @@ class NickRequest(fnt.NickRequest, RequestBase):
 
 class PingRequest(fnt.PingRequest, RequestBase):
     @staticmethod
-    def gs_parse(raw_request: str) -> "PingRequest":
+    def gs_parse(raw_request: bytes | str | HttpData) -> "PingRequest":
+        if not isinstance(raw_request, str):
+            raise ValueError("Expected an IRC line")
         data = RequestBase.gs_parse(raw_request)
         data = PingRequest(**data.model_dump())
         return data
@@ -160,7 +179,9 @@ class PingRequest(fnt.PingRequest, RequestBase):
 
 class PongRequest(fnt.PongRequest, RequestBase):
     @staticmethod
-    def gs_parse(raw_request: str) -> "PongRequest":
+    def gs_parse(raw_request: bytes | str | HttpData) -> "PongRequest":
+        if not isinstance(raw_request, str):
+            raise ValueError("Expected an IRC line")
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
         data_dict["echo_msg"] = data.irc.trailing
@@ -170,7 +191,9 @@ class PongRequest(fnt.PongRequest, RequestBase):
 
 class QuitRequest(fnt.QuitRequest, RequestBase):
     @staticmethod
-    def gs_parse(raw_request: str) -> "QuitRequest":
+    def gs_parse(raw_request: bytes | str | HttpData) -> "QuitRequest":
+        if not isinstance(raw_request, str):
+            raise ValueError("Expected an IRC line")
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
         data_dict["reason"] = data.irc.trailing
@@ -180,7 +203,9 @@ class QuitRequest(fnt.QuitRequest, RequestBase):
 
 class RegisterNickRequest(fnt.RegisterNickRequest, RequestBase):
     @staticmethod
-    def gs_parse(raw_request: str) -> "RegisterNickRequest":
+    def gs_parse(raw_request: bytes | str | HttpData) -> "RegisterNickRequest":
+        if not isinstance(raw_request, str):
+            raise ValueError("Expected an IRC line")
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
         data_dict["namespace_id"] = int(data.irc.params[0])
@@ -193,7 +218,9 @@ class RegisterNickRequest(fnt.RegisterNickRequest, RequestBase):
 
 class SetKeyRequest(fnt.SetKeyRequest, RequestBase):
     @staticmethod
-    def gs_parse(raw_request: str) -> "SetKeyRequest":
+    def gs_parse(raw_request: bytes | str | HttpData) -> "SetKeyRequest":
+        if not isinstance(raw_request, str):
+            raise ValueError("Expected an IRC line")
         data = RequestBase.gs_parse(raw_request)
         kvs = convert_kvstring_to_dictionary(data.irc.trailing)
         data_dict = data.model_dump()
@@ -204,7 +231,9 @@ class SetKeyRequest(fnt.SetKeyRequest, RequestBase):
 
 class UserIPRequest(fnt.UserIPRequest, RequestBase):
     @staticmethod
-    def gs_parse(raw_request: str) -> "UserIPRequest":
+    def gs_parse(raw_request: bytes | str | HttpData) -> "UserIPRequest":
+        if not isinstance(raw_request, str):
+            raise ValueError("Expected an IRC line")
         data = RequestBase.gs_parse(raw_request)
         data = UserIPRequest(**data.model_dump())
         return data
@@ -212,7 +241,9 @@ class UserIPRequest(fnt.UserIPRequest, RequestBase):
 
 class UserRequest(fnt.UserRequest, RequestBase):
     @staticmethod
-    def gs_parse(raw_request: str) -> "UserRequest":
+    def gs_parse(raw_request: bytes | str | HttpData) -> "UserRequest":
+        if not isinstance(raw_request, str):
+            raise ValueError("Expected an IRC line")
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
         if len(data.irc.params) == 3:
@@ -229,7 +260,9 @@ class UserRequest(fnt.UserRequest, RequestBase):
 
 class WhoIsRequest(fnt.WhoIsRequest, RequestBase):
     @staticmethod
-    def gs_parse(raw_request: str) -> "WhoIsRequest":
+    def gs_parse(raw_request: bytes | str | HttpData) -> "WhoIsRequest":
+        if not isinstance(raw_request, str):
+            raise ValueError("Expected an IRC line")
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
         data_dict["nick_name"] = data.irc.params[0]
@@ -239,7 +272,9 @@ class WhoIsRequest(fnt.WhoIsRequest, RequestBase):
 
 class WhoRequest(fnt.WhoRequest, RequestBase):
     @staticmethod
-    def gs_parse(raw_request: str) -> "WhoRequest":
+    def gs_parse(raw_request: bytes | str | HttpData) -> "WhoRequest":
+        if not isinstance(raw_request, str):
+            raise ValueError("Expected an IRC line")
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
         if "#" in data.irc.params[0]:
@@ -257,7 +292,9 @@ class WhoRequest(fnt.WhoRequest, RequestBase):
 
 class GetKeyRequest(fnt.GetKeyRequest, RequestBase):
     @staticmethod
-    def gs_parse(raw_request: str) -> "GetKeyRequest":
+    def gs_parse(raw_request: bytes | str | HttpData) -> "GetKeyRequest":
+        if not isinstance(raw_request, str):
+            raise ValueError("Expected an IRC line")
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
         data_dict["nick_name"] = data.irc.params[0]
@@ -273,7 +310,9 @@ class GetChannelKeyRequest(fnt.GetChannelKeyRequest, ChannelRequestBase):
     __doc__ = fnt.GetChannelKeyRequest.__doc__
 
     @staticmethod
-    def gs_parse(raw_request: str) -> "GetChannelKeyRequest":
+    def gs_parse(raw_request: bytes | str | HttpData) -> "GetChannelKeyRequest":
+        if not isinstance(raw_request, str):
+            raise ValueError("Expected an IRC line")
         data = ChannelRequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
         data_dict["cookie"] = data.irc.params[1]
@@ -286,7 +325,9 @@ class GetCKeyRequest(fnt.GetCKeyRequest, ChannelRequestBase):
     __doc__ = fnt.GetCKeyRequest.__doc__
 
     @staticmethod
-    def gs_parse(raw_request: str) -> "GetCKeyRequest":
+    def gs_parse(raw_request: bytes | str | HttpData) -> "GetCKeyRequest":
+        if not isinstance(raw_request, str):
+            raise ValueError("Expected an IRC line")
         data = ChannelRequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
         data_dict["nick_name"] = data.irc.params[1]
@@ -306,7 +347,9 @@ class GetCKeyRequest(fnt.GetCKeyRequest, ChannelRequestBase):
 
 class GetUdpRelayRequest(fnt.GetUdpRelayRequest, ChannelRequestBase):
     @staticmethod
-    def gs_parse(raw_request: str) -> "GetUdpRelayRequest":
+    def gs_parse(raw_request: bytes | str | HttpData) -> "GetUdpRelayRequest":
+        if not isinstance(raw_request, str):
+            raise ValueError("Expected an IRC line")
         return GetUdpRelayRequest(
             **ChannelRequestBase.gs_parse(raw_request).model_dump()
         )
@@ -314,7 +357,9 @@ class GetUdpRelayRequest(fnt.GetUdpRelayRequest, ChannelRequestBase):
 
 class JoinRequest(fnt.JoinRequest, ChannelRequestBase):
     @staticmethod
-    def gs_parse(raw_request: str) -> "JoinRequest":
+    def gs_parse(raw_request: bytes | str | HttpData) -> "JoinRequest":
+        if not isinstance(raw_request, str):
+            raise ValueError("Expected an IRC line")
         data = ChannelRequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
         if len(data.irc.params) >= 2:
@@ -325,7 +370,9 @@ class JoinRequest(fnt.JoinRequest, ChannelRequestBase):
 
 class KickRequest(fnt.KickRequest, ChannelRequestBase):
     @staticmethod
-    def gs_parse(raw_request: str) -> "KickRequest":
+    def gs_parse(raw_request: bytes | str | HttpData) -> "KickRequest":
+        if not isinstance(raw_request, str):
+            raise ValueError("Expected an IRC line")
         data = RequestBase.gs_parse(raw_request)
         if len(data.irc.params) not in (2, 3):
             raise MoreParametersException("Not enough parameters", "KICK")
@@ -342,7 +389,9 @@ class KickRequest(fnt.KickRequest, ChannelRequestBase):
 
 class ModeRequest(fnt.ModeRequest, ChannelRequestBase):
     @staticmethod
-    def gs_parse(raw_request: str) -> "ModeRequest":
+    def gs_parse(raw_request: bytes | str | HttpData) -> "ModeRequest":
+        if not isinstance(raw_request, str):
+            raise ValueError("Expected an IRC line")
         data = ChannelRequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
         mode_flags = []
@@ -388,7 +437,9 @@ class ModeRequest(fnt.ModeRequest, ChannelRequestBase):
 
 class NamesRequest(fnt.NamesRequest, ChannelRequestBase):
     @staticmethod
-    def gs_parse(raw_request: str) -> "NamesRequest":
+    def gs_parse(raw_request: bytes | str | HttpData) -> "NamesRequest":
+        if not isinstance(raw_request, str):
+            raise ValueError("Expected an IRC line")
         data = ChannelRequestBase.gs_parse(raw_request)
         data = NamesRequest(**data.model_dump())
         return data
@@ -396,7 +447,9 @@ class NamesRequest(fnt.NamesRequest, ChannelRequestBase):
 
 class PartRequest(fnt.PartRequest, ChannelRequestBase):
     @staticmethod
-    def gs_parse(raw_request: str) -> "PartRequest":
+    def gs_parse(raw_request: bytes | str | HttpData) -> "PartRequest":
+        if not isinstance(raw_request, str):
+            raise ValueError("Expected an IRC line")
         data = ChannelRequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
         data_dict["reason"] = data.irc.trailing
@@ -408,7 +461,9 @@ class SetChannelKeyRequest(fnt.SetChannelKeyRequest, ChannelRequestBase):
     __doc__ = fnt.SetChannelKeyRequest.__doc__
 
     @staticmethod
-    def gs_parse(raw_request: str) -> "SetChannelKeyRequest":
+    def gs_parse(raw_request: bytes | str | HttpData) -> "SetChannelKeyRequest":
+        if not isinstance(raw_request, str):
+            raise ValueError("Expected an IRC line")
         data = ChannelRequestBase.gs_parse(raw_request)
         if data.irc.trailing is None:
             raise ChatException("Channel keys and values are missing.")
@@ -430,7 +485,9 @@ class SetCKeyRequest(fnt.SetCKeyRequest, ChannelRequestBase):
     __doc__ = fnt.SetCKeyRequest.__doc__
 
     @staticmethod
-    def gs_parse(raw_request: str) -> "SetCKeyRequest":
+    def gs_parse(raw_request: bytes | str | HttpData) -> "SetCKeyRequest":
+        if not isinstance(raw_request, str):
+            raise ValueError("Expected an IRC line")
         data = ChannelRequestBase.gs_parse(raw_request)
         if data.irc.params is None:
             raise ChatException("The cmdParams from SETCKEY request are missing.")
@@ -454,7 +511,9 @@ class SetCKeyRequest(fnt.SetCKeyRequest, ChannelRequestBase):
 
 class SetGroupRequest(fnt.SetGroupRequest, ChannelRequestBase):
     @staticmethod
-    def gs_parse(raw_request: str) -> "SetGroupRequest":
+    def gs_parse(raw_request: bytes | str | HttpData) -> "SetGroupRequest":
+        if not isinstance(raw_request, str):
+            raise ValueError("Expected an IRC line")
         data = ChannelRequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
         data_dict["group_name"] = data.irc.params[0]
@@ -464,7 +523,9 @@ class SetGroupRequest(fnt.SetGroupRequest, ChannelRequestBase):
 
 class TopicRequest(fnt.TopicRequest, ChannelRequestBase):
     @staticmethod
-    def gs_parse(raw_request: str) -> "TopicRequest":
+    def gs_parse(raw_request: bytes | str | HttpData) -> "TopicRequest":
+        if not isinstance(raw_request, str):
+            raise ValueError("Expected an IRC line")
         data = ChannelRequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
         if data.irc.trailing is None:
@@ -479,7 +540,9 @@ class TopicRequest(fnt.TopicRequest, ChannelRequestBase):
 
 class AtmRequest(fnt.AtmRequest, ChannelMessageRequestBase):
     @staticmethod
-    def gs_parse(raw_request: str) -> "AtmRequest":
+    def gs_parse(raw_request: bytes | str | HttpData) -> "AtmRequest":
+        if not isinstance(raw_request, str):
+            raise ValueError("Expected an IRC line")
         data = ChannelMessageRequestBase.gs_parse(raw_request)
         data = AtmRequest(**data.model_dump())
         return data
@@ -487,7 +550,9 @@ class AtmRequest(fnt.AtmRequest, ChannelMessageRequestBase):
 
 class NoticeRequest(fnt.NoticeRequest, ChannelMessageRequestBase):
     @staticmethod
-    def gs_parse(raw_request: str) -> "NoticeRequest":
+    def gs_parse(raw_request: bytes | str | HttpData) -> "NoticeRequest":
+        if not isinstance(raw_request, str):
+            raise ValueError("Expected an IRC line")
         data = ChannelMessageRequestBase.gs_parse(raw_request)
         data = NoticeRequest(**data.model_dump())
         return data
@@ -495,7 +560,9 @@ class NoticeRequest(fnt.NoticeRequest, ChannelMessageRequestBase):
 
 class PrivateRequest(fnt.PrivateRequest, ChannelMessageRequestBase):
     @staticmethod
-    def gs_parse(raw_request: str) -> "PrivateRequest":
+    def gs_parse(raw_request: bytes | str | HttpData) -> "PrivateRequest":
+        if not isinstance(raw_request, str):
+            raise ValueError("Expected an IRC line")
         data = ChannelMessageRequestBase.gs_parse(raw_request)
         data = PrivateRequest(**data.model_dump())
         return data
@@ -503,7 +570,9 @@ class PrivateRequest(fnt.PrivateRequest, ChannelMessageRequestBase):
 
 class UtmRequest(fnt.UtmRequest, ChannelMessageRequestBase):
     @staticmethod
-    def gs_parse(raw_request: str) -> "UtmRequest":
+    def gs_parse(raw_request: bytes | str | HttpData) -> "UtmRequest":
+        if not isinstance(raw_request, str):
+            raise ValueError("Expected an IRC line")
         data = ChannelMessageRequestBase.gs_parse(raw_request)
         data = UtmRequest(**data.model_dump())
         return data

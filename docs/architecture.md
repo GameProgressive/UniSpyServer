@@ -90,7 +90,14 @@ locally. NAS issues scoped grants through the partner authentication service.
 
 ## Additional protocol listeners
 
-The [protocol gateway](protocols.md) accepts only the named listeners in
+Protocols live under `frontends/<family>/protocols/<module>`. Each leaf
+owns abstractions, aggregates, applications and contracts following the
+Presence Search Player layout. Its directory.py implements PSP searches
+only. Shared Query Report and SOAP sockets belong to the parent service.
+Server Browser has separate versioned listeners. Transport-only SSL Edge
+and relay processes remain separate from game protocols.
+
+The [listener runtime](protocols.md) accepts only the named listeners in
 `core.contracts.listeners`. Socket framing, TLS, peer addresses and bounded
 reads live in the frontend. The frontend assigns opaque connection IDs and
 sends a binary-safe shared model to an authenticated internal endpoint.
@@ -100,6 +107,21 @@ must be live handles in the same frontend group. UDP replies use sockets
 already bound for that protocol. Run cooperating listeners together.
 The separate [URS](publishers/urs.md) reactor forwards admitted datagrams
 locally after a trusted allocation.
+
+The runtime resolves service classes from the listener registry. The
+service client selects a switcher. Each handler declares its request,
+result and response types. Stateful protocols inject a connection-bound
+REST sender so one socket can carry several independently validated commands.
+Medius channel state and codecs live in `frontends/sce/library/medius`.
+DWC has its own listener registry and shared Pokémon codecs.
+
+The publishers Compose profile runs `python -m frontends.deployments.publishers`.
+This group starts GameSpy, BioWare, Activision, Team17 and Public API
+listeners without owning their protocol code. The combined launcher and
+the existing service selection environment variables remain available.
+For a standalone module use, for example,
+`python -m frontends.ea.protocols.fesl.applications.server_launcher`.
+This starts all listeners belonging to that module.
 
 ## Backend protocol packages
 

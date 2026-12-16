@@ -23,7 +23,7 @@ from core.contracts.dwc.rankings import (
     TitleKey,
     Upload,
 )
-from frontends.dwc.rankings import decode
+from frontends.dwc.protocols.gamestats2.contracts.rankings import decode
 from frontends.tests.protocol_helpers import in_session
 
 handle = in_session(GameStats2Handler, GameStats2Request)

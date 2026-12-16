@@ -296,15 +296,15 @@ class BoundaryTests(unittest.TestCase):
         from core.contracts.dwc.http import Request as ConsoleRequest
         from core.contracts.dwc.http import Response as ConsoleResponse
         from core.contracts.dwc.services import ServiceName
-        from frontends.dwc.terminal import crypt_gen4
+        from frontends.dwc.protocols.terminal.contracts.terminal import crypt_gen4
         from frontends.dwc.transport import dispatch
 
         frame = struct.pack("<IBB2xI", 320, 0xF0, 77, 1234) + bytes(308)
 
         def post(path, envelope):
             self.assertNotIn("body", envelope)
-            self.assertEqual(envelope["data"]["pid"], 1234)
-            self.assertEqual(envelope["data"]["op"], 0xF0)
+            self.assertEqual(envelope["command"]["pid"], 1234)
+            self.assertEqual(envelope["command"]["op"], 0xF0)
             return ConsoleResponse(body=b"OK")
 
         response = dispatch(

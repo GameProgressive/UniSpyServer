@@ -1,9 +1,13 @@
 from frontends.gamespy.library.network.http_data import HttpData
-from frontends.gamespy.protocols.web_services.abstractions.contracts import RequestBase
-from frontends.gamespy.protocols.web_services.abstractions.handler import CmdHandlerBase
 from frontends.gamespy.protocols.web_services.applications import switcher as web
-from frontends.gamespy.protocols.web_services.applications.submission import (
+from frontends.gamespy.protocols.web_services.applications.handlers import (
     SubmissionHandler,
+)
+from frontends.gamespy.protocols.web_services.contracts.requests import (
+    SubmissionRequest,
+)
+from frontends.gamespy.protocols.web_services.modules.atlas.abstractions.handler import (
+    CmdHandlerBase,
 )
 
 from ..contracts.requests import parse_query
@@ -17,7 +21,7 @@ class Switcher(web.Switcher):
         if name in ("GetPlayerStats", "GetGameStats", "GetTeamStats"):
             return StatisticsHandler(self._client, parse_query(raw_request))
         if name in ("CreateSession", "SetReportIntention", "SubmitReportData"):
-            request = RequestBase.gs_parse(raw_request)
+            request = SubmissionRequest.gs_parse(raw_request)
             if name == "SubmitReportData":
                 from hashlib import sha256
                 from uuid import UUID

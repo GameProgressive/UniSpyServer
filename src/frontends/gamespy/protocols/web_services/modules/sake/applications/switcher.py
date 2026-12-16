@@ -1,8 +1,11 @@
 import frontends.gamespy.protocols.web_services.applications.switcher as web
 from frontends.gamespy.library.abstractions.handler import CmdHandlerBase
 from frontends.gamespy.library.network.http_data import HttpData
-from frontends.gamespy.protocols.web_services.applications.submission import (
+from frontends.gamespy.protocols.web_services.applications.handlers import (
     SubmissionHandler,
+)
+from frontends.gamespy.protocols.web_services.contracts.requests import (
+    SubmissionRequest,
 )
 from frontends.gamespy.protocols.web_services.modules.sake.aggregates.enums import (
     CommandName,
@@ -45,7 +48,7 @@ class Switcher(web.Switcher):
     ) -> CmdHandlerBase | None:
         if name == "ExecuteAdapter":
             return SubmissionHandler(
-                self._client, web.RequestBase.gs_parse(raw_request)
+                self._client, SubmissionRequest.gs_parse(raw_request)
             )
         cmd = CommandName("GetRandomRecords" if name == "GetRandomRecord" else name)
         try:

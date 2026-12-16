@@ -1,8 +1,8 @@
 import frontends.gamespy.library.abstractions.handler as lib
-from frontends.gamespy.protocols.query_report.applications.client import Client
 from frontends.gamespy.protocols.query_report.v1.abstractions.contracts import (
     RequestBase,
 )
+from frontends.gamespy.protocols.query_report.v1.applications.client import Client
 
 
 class CmdHandlerBase(lib.CmdHandlerBase):

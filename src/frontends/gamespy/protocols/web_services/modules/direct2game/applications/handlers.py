@@ -1,6 +1,8 @@
-from frontends.gamespy.protocols.web_services.applications.client import Client
 from frontends.gamespy.protocols.web_services.modules.direct2game.abstractions.handler import (
     CmdHandlerBase,
+)
+from frontends.gamespy.protocols.web_services.modules.direct2game.applications.client import (
+    Client,
 )
 from frontends.gamespy.protocols.web_services.modules.direct2game.contracts.requests import (
     GetPurchaseHistoryRequest,

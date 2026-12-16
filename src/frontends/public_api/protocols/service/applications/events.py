@@ -36,3 +36,13 @@ def stream(server_id, handler: HttpHandler, request: Request) -> Response | None
     finally:
         _event_slots.release()
     return None
+
+
+from frontends.runtime.http import Client
+
+
+class EventClient(Client):
+    def dispatch(self, handler: HttpHandler, request: Request) -> Response | None:
+        if request.path == "/v1/events" and request.method == "GET":
+            return stream(self.server_config.server_id, handler, request)
+        return super().dispatch(handler, request)

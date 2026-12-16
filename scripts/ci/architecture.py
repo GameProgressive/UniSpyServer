@@ -145,8 +145,60 @@ def protocol_violations():
                 yield f"{path}:{node.lineno} move storage calls to data.py"
 
 
+def frontend_violations():
+    root = SRC / "frontends"
+    for legacy in ("gateway", "publishers"):
+        if any((root / legacy).rglob("*.py")):
+            yield f"{legacy} must not own protocol implementations"
+    reference = root / "gamespy/protocols/presence_search_player"
+    required = {
+        f.relative_to(reference)
+        for f in reference.glob("*/*.py")
+        if f.name != "directory.py"
+    }
+    if len(required) < 11:
+        yield "Incomplete Presence Search Player reference layout"
+    # Versioned protocols share their top-level launcher.
+    services = set(root.glob("*/protocols/*/applications"))
+    for backend in (SRC / "backends/protocols").glob("*/*/requests.py"):
+        family, module = backend.parts[-3:-1]
+        services.add(root / family / "protocols" / module / "applications")
+    for sub in ("query_report/v?", "server_browser/v?", "web_services/modules/*"):
+        services.update(
+            p / "applications"
+            for p in (root / "gamespy/protocols").glob(sub)
+            if p.is_dir() and not p.name.startswith("_")
+        )
+    for apps in sorted(services):
+        service = apps.parent
+        if service.name in {"server_browser", "query_report"}:
+            for version in ("v1", "v2"):
+                if not (service / version).is_dir():
+                    yield f"{service} missing {version}"
+            continue
+        for name in required | {Path("__init__.py")}:
+            path = service / name
+            if not path.is_file():
+                yield f"{path} missing frontend layer"
+            elif name.name != "__init__.py":
+                tree = ast.parse(path.read_bytes())
+                if not any(not isinstance(n, ast.Expr) for n in tree.body):
+                    yield f"{path} empty frontend layer"
+                if any(
+                    isinstance(n, ast.ClassDef) and n.name == "FrameHandler"
+                    for n in ast.walk(tree)
+                ):
+                    yield f"{path} use command handlers"
+    for path in root.glob("*/protocols/**/*.py"):
+        if {"aggregation", "aggregations"}.intersection(path.parts) or (
+            path.parent.name == "abstractions"
+            and path.name in {"contract.py", "handlers.py"}
+        ):
+            yield f"{path} noncanonical protocol path"
+
+
 if __name__ == "__main__":
-    errors = [*violations(), *protocol_violations()]
+    errors = [*violations(), *protocol_violations(), *frontend_violations()]
     if errors:
         raise SystemExit("\n".join(errors))
     print("Runtime package boundaries verified")

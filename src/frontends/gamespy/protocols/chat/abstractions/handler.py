@@ -8,6 +8,7 @@ from core.contracts.chat.channel import (
 from frontends.gamespy.library.abstractions.client import ClientBase
 from frontends.gamespy.library.configs import CONFIG
 from frontends.gamespy.library.network.backend_client import backend
+from frontends.gamespy.library.network.http_data import HttpData
 from frontends.gamespy.protocols.chat.abstractions.contracts import (
     ChatChannelCaches,
     RequestBase,
@@ -51,7 +52,9 @@ class PostLoginHandlerBase(CmdHandlerBase):
 
 class ChannelRequestBase(shared.ChannelRequestBase, RequestBase):
     @staticmethod
-    def gs_parse(raw_request: str) -> "ChannelRequestBase":
+    def gs_parse(raw_request: bytes | str | HttpData) -> "ChannelRequestBase":
+        if not isinstance(raw_request, str):
+            raise ValueError("Expected an IRC line")
         data = RequestBase.gs_parse(raw_request)
         if len(data.irc.params) < 1:
             raise ChatException("Channel name is missing.")
@@ -130,7 +133,9 @@ class ChannelHandlerBase(PostLoginHandlerBase):
 
 class ChannelMessageRequestBase(shared.ChannelMessageRequestBase, ChannelRequestBase):
     @staticmethod
-    def gs_parse(raw_request: str) -> "ChannelMessageRequestBase":
+    def gs_parse(raw_request: bytes | str | HttpData) -> "ChannelMessageRequestBase":
+        if not isinstance(raw_request, str):
+            raise ValueError("Expected an IRC line")
         data = ChannelRequestBase.gs_parse(raw_request)
         message = data.irc.trailing
         if "#" in data.channel_name:

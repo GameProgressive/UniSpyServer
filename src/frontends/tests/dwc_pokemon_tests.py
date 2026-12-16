@@ -21,8 +21,8 @@ from backends.protocols.dwc.terminal.requests import PokemonGlobalTerminalReques
 from backends.protocols.dwc.vldt.handlers import PokemonValidationHandler
 from backends.protocols.dwc.vldt.requests import PokemonValidationRequest
 from core.contracts.dwc.http import Request, Response
-from frontends.dwc import pokemon
-from frontends.dwc.terminal import crypt_gen4
+from frontends.dwc.library import pokemon
+from frontends.dwc.protocols.terminal.contracts.terminal import crypt_gen4
 from frontends.tests.protocol_helpers import in_session
 
 run_plaza = in_session(PokemonPlazaHandler, PokemonPlazaRequest)

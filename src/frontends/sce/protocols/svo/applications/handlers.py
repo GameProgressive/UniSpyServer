@@ -3,6 +3,6 @@ from ..contracts import requests, responses, results
 
 
 class SVOHandler(CmdHandlerBase):
-    request_type = requests.SVORequest
-    response_type = responses.SVOResponse
+    _request: requests.SVORequest
+    _response: responses.SVOResponse
     _result: results.SVOResult

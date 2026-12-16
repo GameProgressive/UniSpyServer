@@ -7,8 +7,8 @@ from core.contracts.web_command import WebCommand
 
 def exchange(name, request, call):
     data = WebCommand()
+    body = request.body
     try:
-        body = request.body
         if len(body) > 16384:
             return Response(status=413)
         body = b""

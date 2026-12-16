@@ -6,8 +6,8 @@ from core.contracts.web_command import WebCommand
 
 def exchange(name, request, call):
     data = WebCommand()
+    body = request.body
     try:
-        body = request.body
         import json
 
         body = b""

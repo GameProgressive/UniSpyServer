@@ -6,8 +6,8 @@ from frontends.library.transport.xml import operation
 
 def exchange(name, request, call):
     data = WebCommand()
+    body = request.body
     try:
-        body = request.body
         if not request.path.startswith("/internal/"):
             body = b""
             if request.method == "POST":

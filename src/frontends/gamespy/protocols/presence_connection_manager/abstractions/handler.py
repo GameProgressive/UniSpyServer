@@ -6,12 +6,12 @@ from frontends.gamespy.protocols.presence_connection_manager.abstractions.contra
 from frontends.gamespy.protocols.presence_connection_manager.aggregates.enums import (
     LoginStatus,
 )
-from frontends.gamespy.protocols.presence_connection_manager.applications.client import (
-    Client,
-)
-from frontends.gamespy.protocols.presence_search_player.aggregates.exceptions import (
+from frontends.gamespy.protocols.presence_connection_manager.aggregates.exceptions import (
     EXCEPTIONS,
     GPException,
+)
+from frontends.gamespy.protocols.presence_connection_manager.applications.client import (
+    Client,
 )
 
 

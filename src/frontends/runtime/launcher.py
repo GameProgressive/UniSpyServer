@@ -139,6 +139,8 @@ class RelayPorts(UdpService):
 
 
 class Service(ServiceBase):
+    http_client: type[Client] = Client
+
     def __init__(self, config: ServerConfig, routing: Peers):
         service = config.server_name
         spec = ENDPOINTS[service]
@@ -152,9 +154,7 @@ class Service(ServiceBase):
             else 120
         )
         if spec.transport == "http":
-
-            class Http(Client):
-                limiter = limit
+            Http = type("Http", (self.http_client,), {"limiter": limit})
 
             super().__init__(config, Http, HttpService)
         elif spec.transport == "udp":

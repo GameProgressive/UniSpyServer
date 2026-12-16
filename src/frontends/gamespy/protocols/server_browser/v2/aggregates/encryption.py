@@ -152,10 +152,10 @@ class EnctypeX(EncryptBase):
 
         return random_sum, key_position, swap_index
 
-    def encrypt(self, plain_text: bytes):
+    def encrypt(self, data: bytes):
         # skip first 14 bytes
-        head_buffer = plain_text[:14]
-        body_buffer = plain_text[14:]
+        head_buffer = data[:14]
+        body_buffer = data[14:]
         cipher_body = bytearray(body_buffer)
         for i in range(len(body_buffer)):
             c = self.byte_shift(Byte(body_buffer[i]))

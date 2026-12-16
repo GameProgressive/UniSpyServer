@@ -1,12 +1,14 @@
 from typing import TYPE_CHECKING, cast
 
 from frontends.gamespy.library.abstractions.switcher import SwitcherBase
-from frontends.gamespy.protocols.query_report.aggregates.exceptions import QRException
-from frontends.gamespy.protocols.query_report.applications.client import Client
 from frontends.gamespy.protocols.query_report.v2.abstractions.handler import (
     CmdHandlerBase,
 )
 from frontends.gamespy.protocols.query_report.v2.aggregates.enums import CommndName
+from frontends.gamespy.protocols.query_report.v2.aggregates.exceptions import (
+    QRException,
+)
+from frontends.gamespy.protocols.query_report.v2.applications.client import Client
 from frontends.gamespy.protocols.query_report.v2.applications.handlers import (
     AvailableHandler,
     ChallengeHanler,
@@ -39,9 +41,10 @@ class Switcher(SwitcherBase):
         self._requests.append((CommndName(name), raw_request))
 
     def _create_cmd_handlers(
-        self, name: CommndName, raw_request: bytes
+        self, name: object, raw_request: object
     ) -> CmdHandlerBase | None:
         assert isinstance(name, CommndName)
+        assert isinstance(raw_request, bytes)
         if TYPE_CHECKING:
             self._client = cast(Client, self._client)
         match name:

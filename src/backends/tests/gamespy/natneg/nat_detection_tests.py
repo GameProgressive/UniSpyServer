@@ -1,9 +1,8 @@
 import unittest
-from datetime import datetime
 
 from backends.library.database.pg_orm import InitPacketCaches
 from backends.protocols.gamespy.natneg.helpers import NatProtocolHelper
-from frontends.gamespy.protocols.natneg.aggregations.enums import (
+from frontends.gamespy.protocols.natneg.aggregates.enums import (
     NatClientIndex,
     NatPortType,
     NatType,
@@ -82,7 +81,6 @@ class NatDetectionTests(unittest.TestCase):
                 public_port=1,
                 private_ip="192.168.1.1",
                 private_port=0,
-
             ),
             InitPacketCaches(
                 port_type=NatPortType.NN1,
@@ -94,7 +92,6 @@ class NatDetectionTests(unittest.TestCase):
                 public_port=2,
                 private_ip="192.168.1.1",
                 private_port=0,
-
             ),
             InitPacketCaches(
                 port_type=NatPortType.NN2,
@@ -106,7 +103,6 @@ class NatDetectionTests(unittest.TestCase):
                 public_port=2,
                 private_ip="192.168.1.1",
                 private_port=2,
-
             ),
             InitPacketCaches(
                 port_type=NatPortType.NN3,
@@ -118,7 +114,6 @@ class NatDetectionTests(unittest.TestCase):
                 public_port=2,
                 private_ip="192.168.1.1",
                 private_port=2,
-
             ),
         ]
 

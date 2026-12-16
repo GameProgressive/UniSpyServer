@@ -1,6 +1,8 @@
-from frontends.gamespy.protocols.web_services.applications.client import Client
 from frontends.gamespy.protocols.web_services.modules.sake.abstractions.handler import (
     CmdHandlerBase,
+)
+from frontends.gamespy.protocols.web_services.modules.sake.applications.client import (
+    Client,
 )
 from frontends.gamespy.protocols.web_services.modules.sake.contracts.requests import (
     CreateRecordRequest,

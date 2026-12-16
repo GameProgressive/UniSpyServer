@@ -3,6 +3,6 @@ from ..contracts import requests, responses, results
 
 
 class BrigadesHandler(CmdHandlerBase):
-    request_type = requests.BrigadesRequest
-    response_type = responses.BrigadesResponse
+    _request: requests.BrigadesRequest
+    _response: responses.BrigadesResponse
     _result: results.BrigadesResult

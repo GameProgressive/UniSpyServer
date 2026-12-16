@@ -3,6 +3,7 @@ import socketserver
 import threading
 import unittest
 from types import SimpleNamespace
+from typing import cast
 from unittest.mock import Mock, patch
 
 import requests
@@ -58,7 +59,7 @@ class NetworkTests(unittest.TestCase):
 
         def dispatch(line):
             received.append(line)
-            conn._client.crypto = SimpleNamespace(
+            cast(Mock, conn._client).crypto = SimpleNamespace(
                 decrypt=lambda data: bytes(b ^ 1 for b in data)
             )
 
@@ -73,7 +74,7 @@ class NetworkTests(unittest.TestCase):
         conn = self.connection("GameStatus")
         cipher = GSCrypt()
         received = []
-        conn._client.on_received.side_effect = lambda data: received.append(
+        cast(Mock, conn._client).on_received.side_effect = lambda data: received.append(
             cipher.decrypt(data)
         )
         frames = [b"\\auth\\1\\final\\", b"\\newgame\\2\\final\\"]

@@ -110,7 +110,18 @@ class Service(ServiceBase):
 
 
 def services(standalone: bool = False) -> list[Service]:
-    names = selected(standalone)
+    return build(selected(standalone), standalone)
+
+
+def launch(cls):
+    ServicesFactory(
+        build([ServiceName(item.value) for item in cls.listeners], True)
+    ).start()
+
+
+def build(names, standalone):
+    from frontends.dwc.registry import service_type
+
     if not names and standalone:
         raise ValueError("No DWC services selected")
     if names:
@@ -118,7 +129,7 @@ def services(standalone: bool = False) -> list[Service]:
     with ExitStack() as cleanup:
         result = []
         for name in names:
-            listener = Service(name)
+            listener = service_type(name)(name)
             cleanup.callback(listener.stop)
             result.append(listener)
         cleanup.pop_all()

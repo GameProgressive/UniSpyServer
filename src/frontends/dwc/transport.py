@@ -10,7 +10,7 @@ from uuid import UUID
 from core.configs import CONFIG
 from core.contracts.dwc.http import MAX_REPLY, Request, Response
 from core.contracts.dwc.services import GENERATIONS, ServiceName, body_limit, target
-from core.contracts.routes import ROUTES, route_for
+from core.contracts.routes import ROUTES
 from core.exceptions.general import UniSpyException
 from frontends.library.network.backend_client import backend
 from frontends.library.network.envelope import bind_sender
@@ -22,60 +22,12 @@ __all__ = ["Client", "RateLimit", "TerminalHandler", "exchange", "request_header
 
 def dispatch(service: ServiceName, request: Request, post) -> Response:
     from core.contracts.dwc.services import check_packet
-    from frontends.dwc import pokemon, terminal
+    from frontends.dwc.registry import service_type
 
     status = check_packet(service, request)
     if status:
         return Response(status=status)
-    path = route_for(service, request)
-    envelope = request.model_dump(mode="json")
-    if service == ServiceName.WC24:
-        from frontends.dwc.mail import prepare as prepare_mail
-
-        return post(path, prepare_mail(request))
-    if service in (ServiceName.DLS1, ServiceName.GAMESYNC, ServiceName.MKW):
-        from frontends.dwc.web import prepare
-
-        clean, data = prepare(service.value, request)
-        return post(
-            path, dict(clean.model_dump(mode="json"), data=data.model_dump(mode="json"))
-        )
-    if service == ServiceName.NAS:
-        from core.contracts.dwc.form import decode_dwc_form
-
-        del envelope["body"]
-        if request.method == "POST":
-            try:
-                envelope["fields"] = decode_dwc_form(request.body)
-            except ValueError:
-                envelope["fields"] = None
-    if service == ServiceName.STATS:
-        from frontends.dwc import rankings
-
-        return rankings.exchange(request, path, post)
-    if service in GENERATIONS:
-        del envelope["body"]
-        return terminal.exchange(
-            request,
-            lambda data: post(path, dict(envelope, data=data.model_dump(mode="json"))),
-        )
-    if service in (ServiceName.GTS, ServiceName.PLAZA):
-        query = pokemon.parse(request)
-        if isinstance(query, Response):
-            return query
-        del envelope["query"]
-        envelope["data"] = query.model_dump(mode="json")
-    if service == ServiceName.VLDT:
-        records = (
-            pokemon.records(request)
-            if request.path == "/pokemon/validate" and request.method == "POST"
-            else []
-        )
-        if isinstance(records, Response):
-            return records
-        del envelope["body"]
-        envelope["records"] = [r.model_dump() if r else None for r in records]
-    return post(path, envelope)
+    return service_type(service).protocol_client.exchange(service.value, request, post)
 
 
 def exchange(

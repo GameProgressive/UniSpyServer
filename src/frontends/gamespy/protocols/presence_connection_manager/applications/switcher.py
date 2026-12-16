@@ -11,6 +11,9 @@ from frontends.gamespy.protocols.presence_connection_manager.abstractions.handle
 from frontends.gamespy.protocols.presence_connection_manager.aggregates.enums import (
     CommandName,
 )
+from frontends.gamespy.protocols.presence_connection_manager.aggregates.exceptions import (
+    GPParseException,
+)
 from frontends.gamespy.protocols.presence_connection_manager.applications.client import (
     Client,
 )
@@ -43,9 +46,6 @@ from frontends.gamespy.protocols.presence_connection_manager.contracts.requests 
     RegisterNickRequest,
     RemoveBlockRequest,
     StatusRequest,
-)
-from frontends.gamespy.protocols.presence_search_player.aggregates.exceptions import (
-    GPParseException,
 )
 
 

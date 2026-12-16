@@ -1,4 +1,1 @@
-# from .aggregations.enums import (
-#     NatClientIndex,
-
-# )
+"""GameSpy NAT negotiation."""

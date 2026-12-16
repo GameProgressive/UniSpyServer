@@ -10,6 +10,9 @@ from frontends.gamespy.protocols.server_browser.v1.aggregates.enums import (
     CommandName,
     Modifier,
 )
+from frontends.gamespy.protocols.server_browser.v1.aggregates.exceptions import (
+    SBException,
+)
 from frontends.gamespy.protocols.server_browser.v1.applications.client import Client
 from frontends.gamespy.protocols.server_browser.v1.applications.handlers import (
     GroupListHandler,
@@ -18,9 +21,6 @@ from frontends.gamespy.protocols.server_browser.v1.applications.handlers import 
 )
 from frontends.gamespy.protocols.server_browser.v1.contracts.requests import (
     ServerListRequest,
-)
-from frontends.gamespy.protocols.server_browser.v2.aggregates.exceptions import (
-    SBException,
 )
 
 

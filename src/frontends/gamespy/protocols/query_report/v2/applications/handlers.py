@@ -1,9 +1,9 @@
 from typing import final
 
-from frontends.gamespy.protocols.query_report.applications.client import Client
 from frontends.gamespy.protocols.query_report.v2.abstractions.handler import (
     CmdHandlerBase,
 )
+from frontends.gamespy.protocols.query_report.v2.applications.client import Client
 from frontends.gamespy.protocols.query_report.v2.contracts.requests import (
     AvaliableRequest,
     ChallengeRequest,

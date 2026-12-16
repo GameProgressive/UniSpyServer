@@ -3,6 +3,6 @@ from ..contracts import requests, responses, results
 
 
 class CNCManglerHandler(CmdHandlerBase):
-    request_type = requests.CNCManglerRequest
-    response_type = responses.CNCManglerResponse
+    _request: requests.CNCManglerRequest
+    _response: responses.CNCManglerResponse
     _result: results.CNCManglerResult

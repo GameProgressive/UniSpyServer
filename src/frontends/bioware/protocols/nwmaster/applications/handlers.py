@@ -3,6 +3,6 @@ from ..contracts import requests, responses, results
 
 
 class NWMasterHandler(CmdHandlerBase):
-    request_type = requests.NWMasterRequest
-    response_type = responses.NWMasterResponse
+    _request: requests.NWMasterRequest
+    _response: responses.NWMasterResponse
     _result: results.NWMasterResult
