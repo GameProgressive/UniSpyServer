@@ -4,7 +4,7 @@ NWMaster supports the BioWare UDP protocol used by Neverwinter Nights 1 and 2. A
 
 ## Listener
 
-Run `python -m frontends.publishers.server_launcher` with `src` on the Python path. For a local test with both game ports, configure the frontend as follows.
+Run `python -m frontends.deployments.publishers` with `src` on the Python path. For a local test with both game ports, configure the frontend as follows.
 
 ```sh
 export UNISPY_PUBLISHERS_SERVICES=NWMaster

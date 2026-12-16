@@ -1,0 +1,1 @@
+"""activision th listener protocol."""

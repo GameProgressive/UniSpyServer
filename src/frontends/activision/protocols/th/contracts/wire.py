@@ -139,7 +139,7 @@ class Upload(Metadata):
         )
 
 
-def exchange(request: Request, call) -> Response:
+def exchange(name, request: Request, call) -> Response:
     command = Command()
     body = b""
     if request.path == UPLOAD and request.method == "POST":

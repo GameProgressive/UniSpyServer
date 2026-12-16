@@ -199,6 +199,16 @@ class Service(ServiceBase):
 
 def services(group: str, standalone: bool = False) -> list[Service]:
     chosen = selected(group, standalone)
+    return build(chosen, group, standalone)
+
+
+def launch(cls):
+    ServicesFactory(
+        build([item.value for item in cls.listeners], cls.__name__, True)
+    ).start()
+
+
+def build(chosen, group, standalone):
     if not chosen and standalone:
         raise ValueError(f"No {group} services selected")
     if chosen:
@@ -208,7 +218,9 @@ def services(group: str, standalone: bool = False) -> list[Service]:
     with ExitStack() as cleanup:
         for name in chosen:
             for config in endpoints(name):
-                server = Service(config, routing)
+                from .registry import service_type
+
+                server = service_type(name)(config, routing)
                 cleanup.callback(server.stop)
                 result.append(server)
         cleanup.pop_all()

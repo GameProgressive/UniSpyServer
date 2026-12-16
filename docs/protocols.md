@@ -29,7 +29,7 @@ python -m uvicorn backends.routers.home:app --host 127.0.0.1 --port 8080
 ```sh
 python -m frontends.ea.server_launcher
 python -m frontends.sce.server_launcher
-python -m frontends.publishers.server_launcher
+python -m frontends.deployments.publishers
 ```
 
 Alternatively the direct-mode combined launcher `python src/frontends/app.py` adds explicitly selected listeners to GameSpy. It starts none of the new groups by default unless configured in the JSON server map. Standalone group launchers use the configured listeners or all listeners if no selection exists. Setting a group variable to `all` includes TLS services. Supply certificates before starting NP or Blaze. Configure FESL TLS when credentials cross a network.

@@ -217,7 +217,7 @@ services:
       - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:8112:8112"
       - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:8113:8113"
       - "127.0.0.1:8114:8114"
-    command: python -u -m frontends.publishers.server_launcher
+    command: python -u -m frontends.deployments.publishers
 
   matchbot:
     <<: *listener

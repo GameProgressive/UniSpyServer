@@ -1,0 +1,1 @@
+"""gamespy brigades listener protocol."""

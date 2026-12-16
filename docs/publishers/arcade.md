@@ -3,7 +3,7 @@
 Apply `common/migrations/publishers.sql` after the shared protocol schemas. Start the authenticated gateway with the same backend configuration as the other protocols.
 
 ```sh
-UNISPY_PUBLISHERS_SERVICES=PT,Arcade PYTHONPATH=src python -m frontends.publishers.server_launcher
+UNISPY_PUBLISHERS_SERVICES=PT,Arcade PYTHONPATH=src python -m frontends.deployments.publishers
 ```
 
 The default ports are 8085 for PT and 8110 for Arcade. Override `UNISPY_PT_BIND` and `UNISPY_ARCADE_BIND` on the frontend. Hosts matter for preserved documents, search and ladder APIs. Forward the original `Host` header. Some clients include credentials in URLs. Keep the listener and its RPC transport on a private network, terminate TLS where supported, and exclude query strings and bodies from access logs.

@@ -3,7 +3,7 @@
 Apply `common/migrations/publishers.sql` after the shared protocol schema upgrade. Set the same private `UNISPY_GATEWAY_RPC_TOKEN` for the backend and frontend. The base installation supplies short, synthetic welcome messages and empty Underground vaults. Publish only content you can distribute.
 
 ```sh
-UNISPY_PUBLISHERS_SERVICES=TonyHawk,Team17 PYTHONPATH=src python -m frontends.publishers.server_launcher
+UNISPY_PUBLISHERS_SERVICES=TonyHawk,Team17 PYTHONPATH=src python -m frontends.deployments.publishers
 curl -H 'Host: www.thugonline.com' http://127.0.0.1:8112/levels/dir_list.txt
 curl -H 'Host: www.team17.com' http://127.0.0.1:8113/gamespy/web/motd/1073/english
 ```

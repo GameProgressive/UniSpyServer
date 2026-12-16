@@ -1,0 +1,26 @@
+from urllib.parse import parse_qsl
+from xml.etree import ElementTree as ET
+
+from core.contracts.web_command import WebCommand
+
+
+def exchange(name, request, call):
+    data = WebCommand()
+    try:
+        body = request.body
+        import json
+
+        body = b""
+        if request.method == "POST" and request.path == "/v1/claims":
+            try:
+                obj = json.loads(request.body)
+                if isinstance(obj, dict):
+                    data.claim = obj
+            except (ValueError, RecursionError):
+                pass
+        data.pairs = parse_qsl(
+            request.query, keep_blank_values=True, errors="strict", max_num_fields=32
+        )
+    except (ValueError, ET.ParseError):
+        data.pairs = None
+    return call(request.model_copy(update={"query": "", "body": body}), data)

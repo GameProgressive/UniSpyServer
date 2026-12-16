@@ -14,12 +14,17 @@ from .commands import SERVICES, dispatch
 
 
 def adapted(name: str, request: Request, send) -> Response:
+    from core.contracts.listeners import GROUPS
     from core.contracts.sce.dnas import Result
 
-    from . import dnas, nwmaster, tonyhawk
+    from . import dnas
+    from .registry import service_type
 
     if len(request.body) > ENDPOINTS[name].limit:
         return Response(status=413)
+
+    if ENDPOINTS[name].family in GROUPS["publishers"]:
+        return service_type(name).protocol_client.exchange(name, request, send)
 
     def call(packet, data):
         envelope = packet.model_dump(mode="json")
@@ -31,25 +36,19 @@ def adapted(name: str, request: Request, send) -> Response:
         from . import svo
 
         return svo.exchange(request, call)
-    if name == "Arcade":
-        from . import arcade
-
-        return arcade.exchange(request, call)
     if name in web.SERVICES:
         return web.exchange(name, request, call)
     if name in EA_PACKETS:
         from . import ea_packets
 
         return ea_packets.exchange(name, request, call)
-    if name == "TonyHawk":
-        return tonyhawk.exchange(request, call)
     if name == "DNAS":
         return dnas.exchange(request, call)
-    return nwmaster.exchange(request, call)
+    raise ValueError("Unsupported listener")
 
 
 EA_PACKETS = {"CNCLadder", "CNCOnline", "CNCMangler", "BlazeRedirector"}
-ADAPTERS = {"Arcade"} | (
+ADAPTERS = {"Arcade", "Team17"} | (
     web.SERVICES | EA_PACKETS | {"SVO", "SVOExtra", "NWMaster", "DNAS", "TonyHawk"}
 )
 

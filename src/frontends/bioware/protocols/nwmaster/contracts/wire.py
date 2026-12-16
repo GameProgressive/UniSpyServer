@@ -168,7 +168,7 @@ def parse(packet: bytes) -> Command:
     return cmd
 
 
-def exchange(request: Request, send) -> Response:
+def exchange(name, request: Request, send) -> Response:
     try:
         cmd = parse(request.body)
     except (ValueError, struct.error):

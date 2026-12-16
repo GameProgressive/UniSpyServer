@@ -61,7 +61,7 @@ def query(raw: str):
     return pairs, values
 
 
-def exchange(request: Request, call) -> Response:
+def exchange(name, request: Request, call) -> Response:
     try:
         pairs, params = query(request.query)
         data = ArcadeFields(pairs=pairs, params=params, size=len(request.body))
