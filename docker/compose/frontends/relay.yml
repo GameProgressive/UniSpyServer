@@ -3,16 +3,26 @@ services:
   relay:
     image: unispy-python
     pull_policy: never
-    profiles:
-    - relay
+    profiles: [relay]
+    command: python -u -m frontends.relay.server
+    environment:
+      UNISPY_RELAY_CONFIG: /run/relay/server.json
+      UNISPY_RELAY_NAT_HOST: gamespy-natneg
+      UNISPY_RELAY_QR_HOST: gamespy-qr
+    volumes:
+    - ${UNISPY_RELAY_DIR:-/etc/unispy/relay}:/run/relay:ro
+    ports:
+    - ${UNISPY_RELAY_HOST:-127.0.0.1}:4433:4433/udp
+  relay-player:
+    image: unispy-python
+    pull_policy: never
+    profiles: [relay-player]
+    network_mode: host
     command: python -u -m frontends.app
     environment:
       UNISPY_RELAY_CONFIG: /run/player/player.json
     volumes:
     - ${UNISPY_PLAYER_DIR:-/etc/unispy/player}:/run/player:ro
-    ports:
-    - 127.0.0.1:37900:27900/udp
-    - 127.0.0.1:37901:27901/udp
 networks:
   default:
     name: unispy

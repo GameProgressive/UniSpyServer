@@ -1,3 +1,4 @@
+import os
 from contextlib import asynccontextmanager
 
 import uvicorn
@@ -10,7 +11,6 @@ from sqlalchemy.exc import SQLAlchemyError
 from backends.library.abstractions.contracts import ErrorResponse
 from backends.library.database.pg_orm import get_engine, init_database
 from backends.protocols.dwc import storage as dwc
-from backends.relay.lifecycle import managed_relay
 from backends.routers.activision.registry import router as activision_router
 from backends.routers.bioware.registry import router as bioware_router
 from backends.routers.common import partner_auth, services
@@ -32,9 +32,9 @@ async def lifespan(app: FastAPI):
     init_registry()
     dwc.check_storage()
     try:
-        async with managed_relay() as mode:
-            app.state.relay_mode = mode
-            yield
+        # Only the direct-mode selection policy belongs to the API.
+        app.state.relay_mode = os.getenv("UNISPY_NATNEG_MODE")
+        yield
     finally:
         leases.close()
         get_engine().dispose()

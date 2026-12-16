@@ -39,17 +39,23 @@ PostgreSQL and Redis. Readiness uses POST /health/ready and checks both.
 | ea, sce, dwc | One launcher per family |
 | ssl-edge, matchbot | SSL Edge with GameSpy Web, or MatchBot with GameSpy Chat |
 | gtr, urs, dnsmasq | Game traffic relay, URS or local DNS |
-| relay | QUIC player adapter |
+| relay | QUIC server frontend, GameSpy QR and NATNEG |
+| relay-player | Local player adapter on a separate Linux host |
 
 Configure [protocol credentials](../docs/protocols-compose.md),
 [DWC](../docs/dwc/README.md) and [SSL Edge](../docs/ssl-edge.md) before
 enabling their profiles. The wildcard profile requires all credentials.
-For QUIC, set UNISPY_RELAY_CONFIG to the backend container path of the
-server JSON and bind to 0.0.0.0 on UDP 4433. Place player.json and keys in
-UNISPY_PLAYER_DIR, referenced inside the container under /run/player.
-Use player mode relay or auto, bind 0.0.0.0 and point the player to
-backends on the Compose network. Local UDP 37900 and 37901 forward to
-27900 and 27901 to avoid collisions with GameSpy.
+For [QUIC](../docs/quic-relay.md), move server.json and the server keys
+into UNISPY_RELAY_DIR. Use paths under /run/relay, bind 0.0.0.0 on UDP
+4433 and set UNISPY_RELAY_HOST to the host address. The backend no longer
+opens this port. Set UNISPY_NATNEG_MODE=direct to disable GTR selection.
+
+Run the player adapter on the game machine. Place player.json and its keys
+in UNISPY_PLAYER_DIR with container paths under /run/player. Use Linux host
+networking and IPv4 loopback. Build the image with `docker compose build backends`
+and start only `docker compose up -d relay-player`. For a same-host test use
+unused player ports (e.g. 37900 and 37901) to avoid collisions with GameSpy.
+On platforms without host networking, use the Python launcher.
 
 ## Data and upgrades
 

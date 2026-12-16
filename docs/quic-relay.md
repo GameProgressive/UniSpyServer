@@ -29,13 +29,13 @@ Install requirements-relay.txt alongside the usual dependencies. Set
 key and certificate files. Leaving the variable unset preserves legacy behavior.
 An unreadable or invalid file fails startup.
 
-| Mode | Backend | Player |
+| Mode | Relay frontend | Player |
 | --- | --- | --- |
-| direct | Original NATNEG, without GTR selection. No QUIC listener. | Original full frontend, no local tunnel. |
+| direct | Leave the relay stopped. Set UNISPY_NATNEG_MODE=direct on the API to skip GTR selection. | Original full frontend, no local tunnel. |
 | relay | QUIC relay only | Local adapter, no peer disclosure or direct probes |
 | auto | Permit encrypted IPv4 peer paths | Local adapter, opt in to peer probes |
 
-Backend example (backend-relay.json):
+Relay frontend example (server.json):
 
 ```json
 {
@@ -56,15 +56,17 @@ Player example (player.json):
 }
 ```
 
-Run from the repository root with PYTHONPATH set to src. Start the first two
-commands on the server in separate terminals with the normal UNISPY_CONFIG.
-Keep the original GameSpy frontend's local NATNEG and QR listeners available
-to the backend. Use one Uvicorn worker per relay port. Do not also launch the
-standalone relay on that port.
+Run from the repository root with PYTHONPATH set to src. Start the API and GameSpy frontend with
+the normal UNISPY_CONFIG. The separate QUIC frontend owns player tunnels.
+It contacts the NATNEG and QR frontends on loopback by default. Use
+UNISPY_RELAY_NAT_HOST and UNISPY_RELAY_QR_HOST for separate frontend hosts.
+Move any previous API relay certificate paths and client allowlist to the
+relay process. Never distribute server secrets to players.
 
 ```bash
-UNISPY_RELAY_CONFIG=backend-relay.json python -m uvicorn backends.routers.home:app --port 8080
+python -m uvicorn backends.routers.home:app --port 8080
 env -u UNISPY_RELAY_CONFIG python -m frontends.app
+UNISPY_RELAY_CONFIG=server.json python -m frontends.relay.server
 ```
 
 Run on each player machine with its own transport key. The adapter needs
@@ -116,7 +118,7 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost \
 openssl rand -hex 32 > "$d/a"
 openssl rand -hex 32 > "$d/b"
 
-python -m backends.relay.server --cert "$d/cert" --key "$d/key" \
+python -m frontends.relay.server --cert "$d/cert" --key "$d/key" \
   --clients "$d/a" "$d/b" &
 relay=$!
 sleep 1

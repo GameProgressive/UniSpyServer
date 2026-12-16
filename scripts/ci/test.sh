@@ -91,7 +91,7 @@ export UNISPY_AUTH_KEY="$bin/auth.pem"
         Chat/{chatCallbacks,chatChannel,chatCrypt,chatHandlers,chatMain,chatSocket}.c -o "$bin/chat-login" -lm
 )
 backend() {
-    PYTHONPATH="$CI_WORK/backends" UNISPY_RELAY_CONFIG="$CI_WORK/server.json" python -m uvicorn backends.routers.home:app --port 8080 >>"$CI_WORK/backend.log" 2>&1 &
+    PYTHONPATH="$CI_WORK/backends" UNISPY_NATNEG_MODE="$MODE" python -m uvicorn backends.routers.home:app --port 8080 >>"$CI_WORK/backend.log" 2>&1 &
     children+=("$!")
     post_internal health/ready '{}' --retry 20 --retry-connrefused --retry-delay 1 >/dev/null
 }
@@ -124,6 +124,11 @@ INSERT INTO common.partner_rules(issuer, partner_id, namespace_id, game_names)
 VALUES ('nas', 11, 16, ARRAY['gmtest']);
 SQL
 fi
+relay_frontend() {
+    relay_index=${#children[@]}
+    PYTHONPATH="$CI_WORK/frontends" UNISPY_RELAY_CONFIG="$CI_WORK/server.json" python -m frontends.relay.server >>"$CI_WORK/relay.log" 2>&1 &
+    children+=("$!")
+}
 backend
 expected_online=11
 if [[ $MODE == direct ]]; then
@@ -159,6 +164,7 @@ players() {
     done
 }
 if [[ $MODE != direct ]]; then
+    relay_frontend
     players
     export UNISPY_RELAY_PAIR=1 UNISPY_RELAY_QR=1
 fi
@@ -169,15 +175,19 @@ if [[ $MODE == restart ]]; then
         children+=("$!")
     done
     for role in 0 1; do wait_log "$CI_WORK/pair$role.log" 'large datagrams'; done
+    kill -KILL "${children[relay_index]}"
+    wait "${children[relay_index]}" || true
+    children[relay_index]=''
     kill -KILL "${children[0]}"
     wait "${children[0]}" || true
     children[0]=''
     backend
+    relay_frontend
     for role in 0 1; do
         wait "${pair[role]}"
         [[ $(grep -c 'large datagrams' "$CI_WORK/pair$role.log") == 2 ]]
     done
-    echo 'PASS relay backend restart' | tee -a "$report/sdk.txt"
+    echo 'PASS relay frontend and backend restart' | tee -a "$report/sdk.txt"
     exit 0
 fi
 bash "$sdk/Samples/headless/run-live.sh" "$bin" >"$CI_WORK/sdk.log" 2>&1

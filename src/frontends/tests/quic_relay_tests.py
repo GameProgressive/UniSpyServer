@@ -3,7 +3,6 @@
 import unittest
 from unittest.mock import Mock, patch
 
-from backends.relay.server import Server
 from core.relay.wire import (
     FRAGMENT,
     GAME,
@@ -15,6 +14,7 @@ from core.relay.wire import (
     nat_role,
 )
 from frontends.relay.client import Adapter, Game
+from frontends.relay.server import Server
 
 
 class RelayTests(unittest.TestCase):
@@ -58,8 +58,13 @@ class RelayTests(unittest.TestCase):
     def test_wrong_connection_cannot_send(self):
         server = Mock(identity=b"client")
         peer = Mock()
+        from frontends.relay.server import RelayClient
+        from frontends.relay.sessions import open_client
+
+        server.client = open_client(RelayClient, "Relay", ("127.0.0.1", 1234), Mock())
+        server.client.server = server
         server.legs = {(12, 0): Mock(peer=Mock()), (12, 1): Mock(peer=peer)}
-        with patch("backends.relay.server.asyncio.get_running_loop"):
+        with patch("frontends.relay.server.asyncio.get_running_loop"):
             Server.receive(server, GAME, (12, 0), b"x")
         peer.send.assert_not_called()
 

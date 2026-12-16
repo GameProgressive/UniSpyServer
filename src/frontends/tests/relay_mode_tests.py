@@ -7,11 +7,11 @@ from unittest.mock import Mock, patch
 
 from pydantic import ValidationError
 
-from backends.relay.server import Server
 from core.relay.settings import Player, Relay, load
 from core.relay.wire import AVAILABLE, GAME, PATH
 from frontends.relay.client import Adapter, Client, Game
 from frontends.relay.path import PeerPath
+from frontends.relay.server import Server
 
 
 class ModeTests(unittest.TestCase):
@@ -75,9 +75,13 @@ class ModeTests(unittest.TestCase):
             b.accept(udp.sendto.call_args.args[0], b.addr, udp, Mock())
             a.accept(udp.sendto.call_args.args[0], a.addr, udp, Mock())
             self.assertTrue(a.active())
-            game = Mock(path=a, sources={1: a.addr}, sequence=0)
             with patch("frontends.relay.client.asyncio.get_running_loop"):
-                Game.datagram_received(game, b"first", a.addr)
+                game = Game(Mock(), (42, 0))
+                game.task = Mock()
+                self.addCleanup(game.close)
+                game.path = a
+                game.sources[1] = a.addr
+                game.datagram_received(b"first", a.addr)
                 game.adapter.tunnel.send_peer.assert_called_once()
                 now.return_value = 14
                 Game.datagram_received(game, b"second", a.addr)

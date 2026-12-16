@@ -12,10 +12,8 @@ from functools import partial
 from aioquic.asyncio import connect
 from aioquic.quic.events import ConnectionTerminated
 
-from frontends.relay.path import PeerPath, HEAD, PREFIX
 from core.relay.wire import (
     AUTO,
-    PATH,
     AVAILABLE,
     FRAGMENT,
     GAME,
@@ -23,6 +21,7 @@ from core.relay.wire import (
     MAGIC,
     MAX_PAYLOAD,
     NAT,
+    PATH,
     READY,
     Reassembly,
     Tunnel,
@@ -32,12 +31,56 @@ from core.relay.wire import (
     nat_role,
     read_key,
 )
+from frontends.library.abstractions.client import ClientBase
+from frontends.library.transport.local import LocalHandler, LocalSwitcher
+from frontends.relay.path import HEAD, PREFIX, PeerPath
+from frontends.relay.sessions import open_client
+
+
+class GameHandler(LocalHandler):
+    def execute(self, game, data):
+        game.last = asyncio.get_running_loop().time()
+        if game.adapter.tunnel:
+            game.sequence = (game.sequence + 1) & 0xFFFFFFFF
+            for kind, payload in fragments(game.sequence, data):
+                if game.path and game.path.active():
+                    game.adapter.tunnel.send_peer(game.path, kind, payload)
+                else:
+                    game.adapter.tunnel.send(kind, game.role, payload)
+
+
+class NegotiationHandler(LocalHandler):
+    def execute(self, game, data):
+        game.last = asyncio.get_running_loop().time()
+        game.adapter.tunnel.send(NAT, game.role, data)
+
+
+class GameSwitcher(LocalSwitcher):
+    def __init__(self, client, data, kind):
+        super().__init__(client, data)
+        self.kind = kind
+
+    def handle(self):
+        assert isinstance(self._client, GameClient)
+        handler = NegotiationHandler if self.kind == NAT else GameHandler
+        self.run(handler, self._client.game, self._raw_request)
+
+
+class GameClient(ClientBase):
+    game: "Game"
+
+    def receive(self, kind, data):
+        GameSwitcher(self, data, kind).handle()
 
 
 class Game(asyncio.DatagramProtocol):
+    task: asyncio.Task
+    path: PeerPath | None
+
     def __init__(self, adapter, role):
         self.adapter, self.role = adapter, role
         self.sources = {}
+        self.clients = {}
         self.path = None
         self.next_offer = 0
         self.inits = {}
@@ -52,14 +95,23 @@ class Game(asyncio.DatagramProtocol):
     def datagram_received(self, data, addr):
         if addr != self.sources.get(0, self.sources.get(1)):
             return
-        self.last = asyncio.get_running_loop().time()
-        if self.adapter.tunnel:
-            self.sequence = (self.sequence + 1) & 0xFFFFFFFF
-            for kind, payload in fragments(self.sequence, data):
-                if self.path and self.path.active():
-                    self.adapter.tunnel.send_peer(self.path, kind, payload)
-                else:
-                    self.adapter.tunnel.send(kind, self.role, payload)
+        self.participant(addr).receive(GAME, data)
+
+    def participant(self, addr):
+        if addr not in self.clients:
+            client = open_client(
+                GameClient,
+                "Player",
+                addr,
+                lambda data: self.transport.sendto(data, addr),
+            )
+            client.game = self
+            client.connection.ip_endpoint = (
+                f"{self.role}/{client.connection.ip_endpoint}"
+            )
+            client.on_connected()
+            self.clients[addr] = client
+        return self.clients[addr]
 
     def deliver(self, kind, data):
         if not self.transport:
@@ -73,7 +125,7 @@ class Game(asyncio.DatagramProtocol):
         if kind == GAME:
             target = self.sources.get(0, self.sources.get(1))
             if target:
-                self.transport.sendto(data, target)
+                self.participant(target).connection.send(data)
         elif kind == NAT and len(data) >= 13 and data.startswith(MAGIC):
             if int.from_bytes(data[8:12], "big") != self.role[0]:
                 return
@@ -96,6 +148,9 @@ class Game(asyncio.DatagramProtocol):
                 self.adapter.transport.sendto(data, target)
 
     def close(self):
+        for client in self.clients.values():
+            client.on_disconnected()
+        self.clients.clear()
         self.task.cancel()
         if self.transport:
             self.transport.close()
@@ -168,8 +223,7 @@ class Adapter(asyncio.DatagramProtocol):
             game.sources[data[12]] = addr
             game.inits[data[12]] = data
         if game and addr in game.sources.values():
-            game.last = loop.time()
-            self.tunnel.send(NAT, role, data)
+            game.participant(addr).receive(NAT, data)
 
 
 class Client(Tunnel):

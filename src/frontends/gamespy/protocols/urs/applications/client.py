@@ -25,7 +25,9 @@ class Control(HttpClient):
             self.credential,
         ):
             return _reply({"error": "unauthorized"}, 401)
-        return Switcher(self, h).handle()
+        response = Switcher(self, h).handle()
+        assert isinstance(response, Response)
+        return response
 
     def on_http_request(self, handler: HttpHandler) -> None:
         try:

@@ -1,24 +1,26 @@
-"""Encrypted relay. The only UDP control destination is the local NATNEG service."""
+"""Encrypted relay. Only configured frontend listeners receive control traffic."""
 
 import argparse
 import asyncio
+import os
 import secrets
 import socket
 from contextlib import asynccontextmanager
 from functools import partial
 
-from aioquic.asyncio import serve
+from aioquic.asyncio.server import serve
 from aioquic.quic.events import ConnectionTerminated
 
+from core.relay.settings import Relay, load
 from core.relay.wire import (
     AUTO,
     AVAILABLE,
-    PATH,
     FRAGMENT,
     GAME,
     HELLO,
     MAGIC,
     NAT,
+    PATH,
     READY,
     Tunnel,
     configuration,
@@ -26,9 +28,14 @@ from core.relay.wire import (
     nat_role,
     read_key,
 )
+from frontends.library.abstractions.client import ClientBase
+from frontends.library.transport.local import LocalHandler, LocalSwitcher
+from frontends.relay.sessions import open_client
 
 
 class Leg(asyncio.DatagramProtocol):
+    task: asyncio.Task
+
     def __init__(self, owner, role, peer):
         self.owner, self.role, self.peer = owner, role, peer
         self.last = asyncio.get_running_loop().time()
@@ -70,21 +77,102 @@ class Leg(asyncio.DatagramProtocol):
             self.transport.close()
 
 
+class AvailabilityHandler(LocalHandler):
+    def execute(self, server, role, payload):
+        if (
+            len(server.queries) < 32
+            and 7 <= len(payload) <= 70
+            and payload[0] == 9
+            and payload[-1] == 0
+        ):
+            task = asyncio.create_task(server.available(role, payload))
+            server.queries.add(task)
+            task.add_done_callback(server.queries.discard)
+        return
+
+
+class RouteHandler(LocalHandler):
+    def execute(self, server, kind, role, payload):
+        leg = server.legs.get(role)
+        other = server.legs.get((role[0], 1 - role[1]))
+        loop = asyncio.get_running_loop()
+        if kind == NAT:
+            if nat_role(payload) != role:
+                return
+            if leg is None:
+                if payload[7] != 0 or len(server.legs) >= 4096:
+                    return
+                if other and other.owner == server.identity:
+                    return
+                leg = server.legs[role] = Leg(server.identity, role, server)
+                leg.task = loop.create_task(
+                    loop.create_datagram_endpoint(
+                        lambda: leg, remote_addr=(server.nat_host, server.port)
+                    )
+                )
+        if not leg or leg.peer is not server:
+            return
+        leg.last = loop.time()
+        if kind == AUTO and server.allow_auto:
+            leg.consent = server.generation
+            server.offer_path(role, leg, other)
+        elif kind == NAT:
+            leg.control(payload)
+        elif (
+            kind in (GAME, FRAGMENT)
+            and leg.ready
+            and other
+            and other.ready
+            and other.peer
+        ):
+            other.last = leg.last
+            other.peer.send(kind, other.role, payload)
+
+
+class RelaySwitcher(LocalSwitcher):
+    def __init__(self, client, kind, role, payload):
+        super().__init__(client, payload)
+        self.kind = kind
+        self.role = role
+
+    def handle(self):
+        assert isinstance(self._client, RelayClient)
+        server = self._client.server
+        if self.kind == AVAILABLE:
+            self.run(AvailabilityHandler, server, self.role, self._raw_request)
+        elif self.kind in (NAT, AUTO, GAME, FRAGMENT):
+            self.run(RouteHandler, server, self.kind, self.role, self._raw_request)
+
+
+class RelayClient(ClientBase):
+    server: "Server"
+
+    def receive(self, kind, role, payload):
+        RelaySwitcher(self, kind, role, payload).handle()
+
+
 class Server(Tunnel):
     epoch = secrets.token_bytes(16)
     identity = None
 
-    def __init__(self, *args, keys, legs, port, allow_auto, qr_port, **kwargs):
+    def __init__(
+        self, *args, keys, legs, port, allow_auto, qr_port, nat_host, qr_host, **kwargs
+    ):
         super().__init__(*args, **kwargs)
         self.keys, self.legs, self.port = keys, legs, port
         self.allow_auto, self.qr_port = allow_auto, qr_port
         self.generation = secrets.token_bytes(16)
+        self.nat_host, self.qr_host = nat_host, qr_host
         self.queries = set()
+        self.client = None
 
     def quic_event_received(self, event):
         super().quic_event_received(event)
         if isinstance(event, ConnectionTerminated):
             self.established = False
+            if self.client is not None:
+                self.client.on_disconnected()
+                self.client = None
             for task in self.queries:
                 task.cancel()
             for leg in self.legs.values():
@@ -96,7 +184,7 @@ class Server(Tunnel):
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
             sock.setblocking(False)
             try:
-                sock.connect(("127.0.0.1", self.qr_port))
+                await loop.sock_connect(sock, (self.qr_host, self.qr_port))
                 await loop.sock_sendall(sock, payload)
                 reply = await asyncio.wait_for(loop.sock_recv(sock, 64), 1)
                 if reply.startswith(bytes.fromhex("fefd09")):
@@ -141,6 +229,11 @@ class Server(Tunnel):
             if payload not in self.keys or self.identity not in (None, payload):
                 self.close(error_code=1)
                 return
+            if self.client is None:
+                remote = self._quic._network_paths[0].addr
+                self.client = open_client(RelayClient, "Relay", remote, self.send)
+                self.client.server = self
+                self.client.on_connected()
             self.identity = payload
             for leg in self.legs.values():
                 if leg.owner == payload:
@@ -149,51 +242,8 @@ class Server(Tunnel):
             return
         if self.identity is None:
             return
-        if kind == AVAILABLE:
-            if (
-                len(self.queries) < 32
-                and 7 <= len(payload) <= 70
-                and payload[0] == 9
-                and payload[-1] == 0
-            ):
-                task = asyncio.create_task(self.available(role, payload))
-                self.queries.add(task)
-                task.add_done_callback(self.queries.discard)
-            return
-        leg = self.legs.get(role)
-        other = self.legs.get((role[0], 1 - role[1]))
-        loop = asyncio.get_running_loop()
-        if kind == NAT:
-            if nat_role(payload) != role:
-                return
-            if leg is None:
-                if payload[7] != 0 or len(self.legs) >= 4096:
-                    return
-                if other and other.owner == self.identity:
-                    return
-                leg = self.legs[role] = Leg(self.identity, role, self)
-                leg.task = loop.create_task(
-                    loop.create_datagram_endpoint(
-                        lambda: leg, remote_addr=("127.0.0.1", self.port)
-                    )
-                )
-        if not leg or leg.peer is not self:
-            return
-        leg.last = loop.time()
-        if kind == AUTO and self.allow_auto:
-            leg.consent = self.generation
-            self.offer_path(role, leg, other)
-        elif kind == NAT:
-            leg.control(payload)
-        elif (
-            kind in (GAME, FRAGMENT)
-            and leg.ready
-            and other
-            and other.ready
-            and other.peer
-        ):
-            other.last = leg.last
-            other.peer.send(kind, other.role, payload)
+        if self.client is not None:
+            self.client.receive(kind, role, payload)
 
 
 @asynccontextmanager
@@ -208,6 +258,8 @@ async def running(args):
         port=args.nat_port,
         allow_auto=args.mode == "auto",
         qr_port=args.qr_port,
+        nat_host=os.getenv("UNISPY_RELAY_NAT_HOST", "127.0.0.1"),
+        qr_host=os.getenv("UNISPY_RELAY_QR_HOST", "127.0.0.1"),
     )
     server = await serve(
         args.bind, args.port, configuration=config, create_protocol=factory, retry=True
@@ -229,6 +281,12 @@ async def main(args):
 
 
 if __name__ == "__main__":
+    if "UNISPY_RELAY_CONFIG" in os.environ:
+        settings = load(Relay)
+        if settings.mode == "direct":
+            raise SystemExit("The relay frontend requires relay or auto mode")
+        asyncio.run(main(settings))
+        raise SystemExit(0)
     parser = argparse.ArgumentParser()
     parser.add_argument("--bind", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=4433)

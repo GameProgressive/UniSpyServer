@@ -9,7 +9,6 @@ services:
     - ../../log:/root/Downloads/unispy_server/log
     ports:
     - ${UNISPY_BACKEND_HOST:-127.0.0.1}:8080:8080
-    - ${UNISPY_RELAY_HOST:-127.0.0.1}:4433:4433/udp
     command: uvicorn --host 0.0.0.0 --port 8080 backends.routers.home:app
     healthcheck:
       test: 'curl --fail --silent --show-error -H ''Content-Type: application/json'' --data ''{"info":{"server_id":"00000000-0000-4000-8000-000000000001","client_ip":"127.0.0.1","client_port":8080},"data":{}}''
@@ -144,7 +143,7 @@ services:
       UNISPY_NWMASTER_SERVER_TTL_SECS: null
       UNISPY_NWMASTER_MAX_PRESENCE: null
       UNISPY_NWMASTER_UNREGISTERED_PRESENCE_TTL_SECS: null
-      UNISPY_RELAY_CONFIG: null
+      UNISPY_NATNEG_MODE: null
     build:
       context: ../..
       dockerfile: docker/Dockerfile

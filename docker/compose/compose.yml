@@ -187,7 +187,14 @@ services:
       file: frontends/relay.yml
       service: relay
     depends_on:
-      backends: *healthy
+      gamespy-natneg:
+        condition: service_started
+      gamespy-qr:
+        condition: service_started
+  relay-player:
+    extends:
+      file: frontends/relay.yml
+      service: relay-player
 networks:
   default:
     name: unispy

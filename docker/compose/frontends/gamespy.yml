@@ -74,6 +74,7 @@ services:
     pull_policy: never
     profiles:
     - gamespy
+    - relay
   gamespy-sb:
     image: unispy-python
     restart: always
@@ -97,6 +98,7 @@ services:
     pull_policy: never
     profiles:
     - gamespy
+    - relay
   gamespy-web:
     image: unispy-python
     restart: always
