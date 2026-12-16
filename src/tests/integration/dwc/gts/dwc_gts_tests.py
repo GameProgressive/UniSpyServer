@@ -1,4 +1,3 @@
-from core.settings import runtime_options
 import secrets
 import struct
 import unittest
@@ -7,16 +6,26 @@ from threading import Barrier
 from unittest.mock import patch
 from urllib.parse import urlencode
 
+import sqlalchemy as sa
 from sqlalchemy import text
+from sqlalchemy.dialects import postgresql as pg
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
+from backends.library.database.protocols.dwc import (
+    DwcGtsHistory,
+    DwcGtsPending,
+    DwcGtsProfiles,
+    DwcGtsRecords,
+    DwcPkmnWrapperTokens,
+)
 from backends.protocols.dwc import gts
 from backends.protocols.dwc import pokemon as tokens
 from backends.protocols.dwc.gts import battle
 from backends.protocols.dwc.gts.handlers import PokemonGTSHandler
 from backends.protocols.dwc.gts.requests import PokemonGTSRequest
 from core.contracts.dwc.http import Request, Response
+from core.settings import runtime_options
 from frontends.dwc.library import pokemon
 from tests.integration.support.protocol_helpers import in_session
 
@@ -114,7 +123,10 @@ class GtsTests(unittest.TestCase):
         self.assertEqual(self.request(info, q).body, b"error: token not found")
         q = self.signed(4, 8, info, b"")
         self.db.execute(
-            text("UPDATE dwc.pkmn_wrapper_tokens SET expires_at=0 WHERE pid=8")
+            sa.update(DwcPkmnWrapperTokens)
+            .values({"expires_at": 0})
+            .where(DwcPkmnWrapperTokens.pid == sa.literal(8))
+            .execution_options(synchronize_session=False)
         )
         self.assertEqual(self.request(info, q).body, b"error: token expired  ")
         runtime_options.pop("UNISPY_PKMN_GTS_GEN4_KEY")
@@ -130,8 +142,13 @@ class GtsTests(unittest.TestCase):
             self.call(gen, 43, "common/setProfile", b"", 400)
         self.assertEqual(
             self.db.scalar(
-                text(
-                    "SELECT count(*) FROM dwc.gts_profiles WHERE pid=43 AND body IS NOT NULL"
+                sa.select(sa.func.count())
+                .select_from(DwcGtsProfiles)
+                .where(
+                    sa.and_(
+                        (DwcGtsProfiles.pid == sa.literal(43)),
+                        DwcGtsProfiles.body.is_not(None),
+                    )
                 )
             ),
             2,
@@ -190,7 +207,9 @@ class GtsTests(unittest.TestCase):
                 self.assertEqual(self.call(gen, owner, "get"), b"\x05\x00")
         self.assertEqual(
             self.db.scalar(
-                text("SELECT count(*) FROM dwc.gts_history WHERE pid=4294967295")
+                sa.select(sa.func.count())
+                .select_from(DwcGtsHistory)
+                .where(DwcGtsHistory.pid == sa.literal(4294967295.0))
             ),
             6,
         )
@@ -202,7 +221,12 @@ class GtsTests(unittest.TestCase):
         self.assertEqual(self.call(4, 50, "post", bytes(292)), b"\x0c\x00")
         post = _packet(4, 25, 133, 4)
         self.assertEqual(self.call(4, 50, "post", post), _OK)
-        self.db.execute(text("UPDATE dwc.gts_pending SET created_at=0 WHERE pid=50"))
+        self.db.execute(
+            sa.update(DwcGtsPending)
+            .values({"created_at": 0})
+            .where(DwcGtsPending.pid == sa.literal(50))
+            .execution_options(synchronize_session=False)
+        )
         self.assertEqual(self.call(4, 50, "post_finish", bytes(8)), _REFUSED)
         for mode in ("return", "result"):
             self.call(4, 50, "post", post)
@@ -256,7 +280,10 @@ class GtsTests(unittest.TestCase):
             self.assertEqual(self.request(info, q).body, _OK)
             self.signed(5, 7, info, b"")
             self.db.execute(
-                text("UPDATE dwc.pkmn_wrapper_tokens SET expires_at=0 WHERE pid=7")
+                sa.update(DwcPkmnWrapperTokens)
+                .values({"expires_at": 0})
+                .where(DwcPkmnWrapperTokens.pid == sa.literal(7))
+                .execution_options(synchronize_session=False)
             )
             self.signed(5, 8, info, b"")
 
@@ -284,7 +311,10 @@ class GtsTests(unittest.TestCase):
                 self.call(4, pid, "exchange", _packet(4, 133, 25, pid, 1)), listing
             )
             self.db.execute(
-                text("UPDATE dwc.gts_records SET locked_until=0 WHERE pid=1")
+                sa.update(DwcGtsRecords)
+                .values({"locked_until": 0})
+                .where(DwcGtsRecords.pid == sa.literal(1))
+                .execution_options(synchronize_session=False)
             )
         self.assertEqual(self.call(4, 2, "exchange_finish", bytes(8)), _REFUSED)
         self.assertEqual(self.call(4, 3, "exchange_finish", bytes(8)), _OK)
@@ -298,18 +328,15 @@ class GtsTests(unittest.TestCase):
         def clean():
             self.db.rollback()
             with Session(get_engine()) as db, db.begin():
-                for table in (
-                    "pkmn_wrapper_tokens",
-                    "gts_records",
-                    "gts_history",
-                    "gts_profiles",
-                    "gts_pending",
+                for model in (
+                    DwcPkmnWrapperTokens,
+                    DwcGtsRecords,
+                    DwcGtsHistory,
+                    DwcGtsProfiles,
+                    DwcGtsPending,
                 ):
                     db.execute(
-                        text(
-                            f"DELETE FROM dwc.{table} WHERE pid BETWEEN :first AND :last"
-                        ),
-                        {"first": owner, "last": buyers[-1]},
+                        sa.delete(model).where(model.pid.between(owner, buyers[-1]))
                     )
 
         self.addCleanup(clean)
@@ -347,10 +374,20 @@ class GtsTests(unittest.TestCase):
     def test_finalization_conflict_and_savepoint_rollback_preserve_pending(self):
         self.call(4, 77, "post", _packet(4, 25, 133, 9))
         self.db.execute(
-            text("""
-            INSERT INTO dwc.gts_records (generation,pid,body,deposited_at)
-            SELECT generation,pid,body,created_at FROM dwc.gts_pending WHERE pid=77
-        """)
+            pg.insert(DwcGtsRecords)
+            .from_select(
+                ["generation", "pid", "body", "deposited_at"],
+                sa.select(
+                    DwcGtsPending.generation,
+                    DwcGtsPending.pid,
+                    DwcGtsPending.body,
+                    DwcGtsPending.created_at,
+                )
+                .select_from(DwcGtsPending)
+                .where(DwcGtsPending.pid == sa.literal(77)),
+                include_defaults=False,
+            )
+            .execution_options(dml_strategy="orm")
         )
         for _ in range(2):
             self.assertEqual(self.call(4, 77, "post_finish", bytes(8)), b"\x05\x00")
@@ -363,7 +400,12 @@ class GtsTests(unittest.TestCase):
             raise RuntimeError("rollback")
         self.assertEqual(self.call(4, 77, "get"), original)
         self.assertEqual(
-            self.db.scalar(text("SELECT count(*) FROM dwc.gts_history WHERE pid=77")), 0
+            self.db.scalar(
+                sa.select(sa.func.count())
+                .select_from(DwcGtsHistory)
+                .where(DwcGtsHistory.pid == sa.literal(77))
+            ),
+            0,
         )
         self.assertEqual(self.call(4, 78, "exchange_finish", bytes(8)), _OK)
         self.assertEqual(self.call(4, 77, "result")[0], 10)

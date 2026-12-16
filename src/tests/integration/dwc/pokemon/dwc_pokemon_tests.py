@@ -1,16 +1,24 @@
 """Synthetic Pokémon service packets. The database transaction rolls back per test."""
 
-from core.settings import runtime_options
 import json
 import struct
 import unittest
 from unittest.mock import patch
 from urllib.parse import urlencode
 
-from sqlalchemy import text
+import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql as pg
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
+from backends.library.database.protocols.dwc import (
+    DwcPkmnGamesyncPlayers,
+    DwcPkmnGamesyncSessions,
+    DwcPkmnPlazaSubmissions,
+    DwcPkmnTerminalVideos,
+    DwcPkmnTrainerPeriods,
+    DwcPkmnTrainerScores,
+)
 from backends.protocols.dwc import gamesync, terminal, vldt
 from backends.protocols.dwc.gamesync.handlers import PokemonGameSyncHandler
 from backends.protocols.dwc.gamesync.requests import PokemonGameSyncRequest
@@ -21,6 +29,7 @@ from backends.protocols.dwc.terminal.requests import PokemonGlobalTerminalReques
 from backends.protocols.dwc.vldt.handlers import PokemonValidationHandler
 from backends.protocols.dwc.vldt.requests import PokemonValidationRequest
 from core.contracts.dwc.http import Request, Response
+from core.settings import runtime_options
 from frontends.dwc.library import pokemon
 from frontends.dwc.protocols.terminal.contracts.terminal import crypt_gen4
 from tests.integration.support.protocol_helpers import in_session
@@ -192,10 +201,11 @@ class PokemonTests(unittest.TestCase):
         )
         self.assertEqual(self.sync("account.playstatus", owner).body[128:], b"\1\0")
         self.db.execute(
-            text(
-                "UPDATE dwc.pkmn_gamesync_players SET download_payload=:payload WHERE gsid='57MQYEFXLE'"
-            ),
-            {"payload": b"dream"},
+            sa.update(DwcPkmnGamesyncPlayers)
+            .values({"download_payload": sa.bindparam("p_payload")})
+            .where(DwcPkmnGamesyncPlayers.gsid == sa.literal("57MQYEFXLE"))
+            .execution_options(synchronize_session=False),
+            {"p_payload": b"dream"},
         )
         self.assertEqual(
             self.sync("savedata.download", owner).body, bytes(128) + b"dream"
@@ -231,9 +241,10 @@ class PokemonTests(unittest.TestCase):
         )
         self.assertEqual(self.sync("account.playstatus", "bogus").status, 401)
         self.db.execute(
-            text(
-                "UPDATE dwc.pkmn_gamesync_sessions SET expires_at=now() WHERE owner_id='one'"
-            )
+            sa.update(DwcPkmnGamesyncSessions)
+            .values({"expires_at": sa.func.now()})
+            .where(DwcPkmnGamesyncSessions.owner_id == sa.literal("one"))
+            .execution_options(synchronize_session=False)
         )
         self.assertEqual(self.sync("account.playstatus", owner).status, 401)
 
@@ -267,9 +278,14 @@ class PokemonTests(unittest.TestCase):
             self.plaza_request("submitQuestionnaire", bytes(44)).status, 400
         )
         row = self.db.execute(
-            text(
-                "SELECT serial,question,answer,ot FROM dwc.pkmn_plaza_submissions WHERE pid=95"
+            sa.select(
+                DwcPkmnPlazaSubmissions.serial,
+                DwcPkmnPlazaSubmissions.question,
+                DwcPkmnPlazaSubmissions.answer,
+                DwcPkmnPlazaSubmissions.ot,
             )
+            .select_from(DwcPkmnPlazaSubmissions)
+            .where(DwcPkmnPlazaSubmissions.pid == sa.literal(95))
         ).one()
         self.assertEqual(tuple(row), (4, 5, 1, 42))
 
@@ -413,8 +429,13 @@ class PokemonTests(unittest.TestCase):
         self.assertEqual(self.send_frame(4, 0xDB, serial), b"\2\0")
         self.assertEqual(
             self.db.scalar(
-                text(
-                    "SELECT count(*) FROM dwc.pkmn_terminal_videos WHERE views=1 AND saves=1"
+                sa.select(sa.func.count())
+                .select_from(DwcPkmnTerminalVideos)
+                .where(
+                    sa.and_(
+                        (DwcPkmnTerminalVideos.views == sa.literal(1)),
+                        (DwcPkmnTerminalVideos.saves == sa.literal(1)),
+                    )
                 )
             ),
             2,
@@ -423,11 +444,34 @@ class PokemonTests(unittest.TestCase):
     def test_terminal_trainer_rankings(self):
         self.assertEqual(self.send_frame(4, 0xF0, b""), b"\2\0")
         self.db.execute(
-            text("""
-            INSERT INTO dwc.pkmn_trainer_periods (starts_at,ends_at,record_types)
-            VALUES (now()-interval '2 weeks', now()-interval '1 week', ARRAY[1,2,3]),
-                   (now()-interval '1 week', now()+interval '1 week', ARRAY[4,5,6])
-        """)
+            pg.insert(DwcPkmnTrainerPeriods)
+            .values(
+                [
+                    {
+                        "starts_at": (
+                            sa.func.now() - sa.cast(sa.literal("2 weeks"), pg.INTERVAL)
+                        ),
+                        "ends_at": (
+                            sa.func.now() - sa.cast(sa.literal("1 week"), pg.INTERVAL)
+                        ),
+                        "record_types": pg.array(
+                            [sa.literal(1), sa.literal(2), sa.literal(3)]
+                        ),
+                    },
+                    {
+                        "starts_at": (
+                            sa.func.now() - sa.cast(sa.literal("1 week"), pg.INTERVAL)
+                        ),
+                        "ends_at": (
+                            sa.func.now() + sa.cast(sa.literal("1 week"), pg.INTERVAL)
+                        ),
+                        "record_types": pg.array(
+                            [sa.literal(4), sa.literal(5), sa.literal(6)]
+                        ),
+                    },
+                ]
+            )
+            .execution_options(dml_strategy="orm")
         )
         self.assertEqual(self.send_frame(4, 0xF0, b""), b"\0\0\4\5\6\x1c")
         self.assertEqual(self.send_frame(4, 0xF1, bytes(36)), b"\2\0")
@@ -443,7 +487,9 @@ class PokemonTests(unittest.TestCase):
             )
             self.assertEqual(
                 self.db.scalar(
-                    text("SELECT sum(score) FROM dwc.pkmn_trainer_scores WHERE pid=77")
+                    sa.select(sa.func.sum(DwcPkmnTrainerScores.score))
+                    .select_from(DwcPkmnTrainerScores)
+                    .where(DwcPkmnTrainerScores.pid == sa.literal(77))
                 ),
                 value * 3,
             )

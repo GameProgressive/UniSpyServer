@@ -1,142 +1,329 @@
-from sqlalchemy import text
-from sqlalchemy.orm import Session
+import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql as pg
+from sqlalchemy.orm import Session, aliased
+
+from backends.library.database.protocols.dwc import (
+    DwcMkwActive,
+    DwcMkwCompetitions,
+    DwcMkwContests,
+    DwcMkwDownloads,
+    DwcMkwLocalizations,
+    DwcMkwRegions,
+)
 
 
 def select_mkw_active(db: Session, params):
+    ghosts_alias = aliased(DwcMkwDownloads, name="ghosts")
     return db.execute(
-        text("""
-        SELECT a.course_id,a.event_id,a.active_from,a.active_until,l.details,c.rkc_payload,
-               tracks.payload AS tracks,ghosts.payload AS ghosts
-        FROM dwc.mkw_active a JOIN dwc.mkw_localizations l USING (game_id,competition_id,region,language)
-        JOIN dwc.mkw_competitions c USING (game_id,competition_id)
-        LEFT JOIN dwc.mkw_downloads tracks ON tracks.game_id=a.game_id AND tracks.file_name=:tracks
-        LEFT JOIN dwc.mkw_downloads ghosts ON ghosts.game_id=a.game_id AND ghosts.file_name=:ghosts
-        WHERE a.game_id=:game AND a.region=:region AND a.language=:language
-    """),
+        sa.select(
+            DwcMkwActive.course_id,
+            DwcMkwActive.event_id,
+            DwcMkwActive.active_from,
+            DwcMkwActive.active_until,
+            DwcMkwLocalizations.details,
+            DwcMkwCompetitions.rkc_payload,
+            DwcMkwDownloads.payload.label("tracks"),
+            ghosts_alias.payload.label("ghosts"),
+        )
+        .select_from(
+            sa.join(
+                sa.join(
+                    sa.join(
+                        sa.join(
+                            DwcMkwActive,
+                            DwcMkwLocalizations,
+                            sa.and_(
+                                DwcMkwActive.game_id == DwcMkwLocalizations.game_id,
+                                DwcMkwActive.competition_id
+                                == DwcMkwLocalizations.competition_id,
+                                DwcMkwActive.region == DwcMkwLocalizations.region,
+                                DwcMkwActive.language == DwcMkwLocalizations.language,
+                            ),
+                        ),
+                        DwcMkwCompetitions,
+                        sa.and_(
+                            DwcMkwActive.game_id == DwcMkwCompetitions.game_id,
+                            DwcMkwActive.competition_id
+                            == DwcMkwCompetitions.competition_id,
+                        ),
+                    ),
+                    DwcMkwDownloads,
+                    sa.and_(
+                        (DwcMkwDownloads.game_id == DwcMkwActive.game_id),
+                        (DwcMkwDownloads.file_name == sa.bindparam("tracks")),
+                    ),
+                    isouter=True,
+                ),
+                ghosts_alias,
+                sa.and_(
+                    (ghosts_alias.game_id == DwcMkwActive.game_id),
+                    (ghosts_alias.file_name == sa.bindparam("ghosts")),
+                ),
+                isouter=True,
+            )
+        )
+        .where(
+            sa.and_(
+                (DwcMkwActive.game_id == sa.bindparam("game")),
+                (DwcMkwActive.region == sa.bindparam("region")),
+                (DwcMkwActive.language == sa.bindparam("language")),
+            )
+        ),
         params,
     )
 
 
 def select_mkw_downloads(db: Session, params):
     return db.execute(
-        text("""
-            SELECT payload,content_type,updated_at FROM dwc.mkw_downloads
-            WHERE game_id=:game AND file_name=:name
-        """),
+        sa.select(
+            DwcMkwDownloads.payload,
+            DwcMkwDownloads.content_type,
+            DwcMkwDownloads.updated_at,
+        )
+        .select_from(DwcMkwDownloads)
+        .where(
+            sa.and_(
+                (DwcMkwDownloads.game_id == sa.bindparam("game")),
+                (DwcMkwDownloads.file_name == sa.bindparam("name")),
+            )
+        ),
         params,
     )
 
 
 def delete_mkw_downloads(db: Session, params):
     return db.execute(
-        text("DELETE FROM dwc.mkw_downloads WHERE game_id=:game AND file_name=:name"),
+        sa.delete(DwcMkwDownloads)
+        .where(
+            sa.and_(
+                (DwcMkwDownloads.game_id == sa.bindparam("game")),
+                (DwcMkwDownloads.file_name == sa.bindparam("name")),
+            )
+        )
+        .execution_options(synchronize_session=False),
         params,
     )
 
 
 def insert_mkw_downloads(db: Session, params):
+    incoming = pg.insert(DwcMkwDownloads).values(
+        {
+            "game_id": sa.bindparam("game"),
+            "file_name": sa.bindparam("name"),
+            "payload": sa.bindparam("payload"),
+            "content_type": sa.bindparam("type"),
+        }
+    )
     return db.execute(
-        text("""
-            INSERT INTO dwc.mkw_downloads(game_id,file_name,payload,content_type)
-            VALUES (:game,:name,:payload,:type) ON CONFLICT (game_id,file_name)
-            DO UPDATE SET payload=excluded.payload,content_type=excluded.content_type,updated_at=now()
-        """),
+        incoming.on_conflict_do_update(
+            index_elements=["game_id", "file_name"],
+            set_={
+                "payload": incoming.excluded.payload,
+                "content_type": incoming.excluded.content_type,
+                "updated_at": sa.func.now(),
+            },
+        ).execution_options(dml_strategy="orm"),
         params,
     )
 
 
 def select_activate(db: Session, params):
     return db.execute(
-        text("SELECT pg_advisory_xact_lock(hashtextextended(:locale,0))"), params
+        sa.select(
+            sa.func.pg_advisory_xact_lock(
+                sa.func.hashtextextended(sa.bindparam("locale"), sa.literal(0))
+            )
+        ),
+        params,
     )
 
 
 def insert_mkw_active(db: Session, params):
+    incoming = pg.insert(DwcMkwActive).values(
+        {
+            "game_id": sa.bindparam("game"),
+            "competition_id": sa.bindparam("id"),
+            "region": sa.bindparam("region"),
+            "language": sa.bindparam("language"),
+            "course_id": sa.bindparam("course"),
+            "event_id": sa.bindparam("event"),
+            "active_from": sa.bindparam("start"),
+            "active_until": sa.bindparam("end"),
+        }
+    )
     return db.execute(
-        text("""
-        INSERT INTO dwc.mkw_active(game_id,competition_id,region,language,course_id,event_id,active_from,active_until)
-        VALUES (:game,:id,:region,:language,:course,:event,:start,:end)
-        ON CONFLICT (game_id,region,language) DO UPDATE SET competition_id=excluded.competition_id,
-            course_id=excluded.course_id,event_id=excluded.event_id,active_from=excluded.active_from,
-            active_until=excluded.active_until
-    """),
+        incoming.on_conflict_do_update(
+            index_elements=["game_id", "region", "language"],
+            set_={
+                "competition_id": incoming.excluded.competition_id,
+                "course_id": incoming.excluded.course_id,
+                "event_id": incoming.excluded.event_id,
+                "active_from": incoming.excluded.active_from,
+                "active_until": incoming.excluded.active_until,
+            },
+        ).execution_options(dml_strategy="orm"),
         params,
     )
 
 
 def select_mkw_localizations(db: Session, params):
     return db.scalar(
-        text("""
-            SELECT competition_id FROM dwc.mkw_localizations
-            WHERE game_id=:game AND region=:region AND language=:language
-            ORDER BY (competition_id<=:anchor),competition_id LIMIT 1
-        """),
+        sa.select(DwcMkwLocalizations.competition_id)
+        .select_from(DwcMkwLocalizations)
+        .where(
+            sa.and_(
+                (DwcMkwLocalizations.game_id == sa.bindparam("game")),
+                (DwcMkwLocalizations.region == sa.bindparam("region")),
+                (DwcMkwLocalizations.language == sa.bindparam("language")),
+            )
+        )
+        .order_by(
+            (DwcMkwLocalizations.competition_id <= sa.bindparam("anchor")),
+            DwcMkwLocalizations.competition_id,
+        )
+        .limit(sa.literal(1)),
         params,
     )
 
 
 def select_mkw_localizations_activate(db: Session, params):
     return db.execute(
-        text("""
-        SELECT l.details,c.rkc_payload,c.rkc_source,c.max_time_ms FROM dwc.mkw_localizations l
-        JOIN dwc.mkw_competitions c USING (game_id,competition_id)
-        WHERE game_id=:game AND competition_id=:id AND region=:region AND language=:language
-        FOR SHARE OF l,c
-    """),
+        sa.select(
+            DwcMkwLocalizations.details,
+            DwcMkwCompetitions.rkc_payload,
+            DwcMkwCompetitions.rkc_source,
+            DwcMkwCompetitions.max_time_ms,
+        )
+        .select_from(
+            sa.join(
+                DwcMkwLocalizations,
+                DwcMkwCompetitions,
+                sa.and_(
+                    DwcMkwLocalizations.game_id == DwcMkwCompetitions.game_id,
+                    DwcMkwLocalizations.competition_id
+                    == DwcMkwCompetitions.competition_id,
+                ),
+            )
+        )
+        .where(
+            sa.and_(
+                (DwcMkwLocalizations.game_id == sa.bindparam("game")),
+                (DwcMkwLocalizations.competition_id == sa.bindparam("id")),
+                (DwcMkwLocalizations.region == sa.bindparam("region")),
+                (DwcMkwLocalizations.language == sa.bindparam("language")),
+            )
+        )
+        .with_for_update(read=True, of=[DwcMkwLocalizations, DwcMkwCompetitions]),
         params,
     )
 
 
 def select_mkw_active_activate(db: Session, params):
     return db.scalar(
-        text("""
-                SELECT competition_id FROM dwc.mkw_active WHERE game_id=:game AND region=:region AND language=:language
-            """),
+        sa.select(DwcMkwActive.competition_id)
+        .select_from(DwcMkwActive)
+        .where(
+            sa.and_(
+                (DwcMkwActive.game_id == sa.bindparam("game")),
+                (DwcMkwActive.region == sa.bindparam("region")),
+                (DwcMkwActive.language == sa.bindparam("language")),
+            )
+        ),
         params,
     )
 
 
 def insert_mkw_regions(db: Session, params):
+    incoming = pg.insert(DwcMkwRegions).values(
+        {
+            "game_id": sa.bindparam("game"),
+            "region_id": sa.bindparam("region"),
+            "region_name": sa.bindparam("name"),
+        }
+    )
     return db.execute(
-        text("""
-            INSERT INTO dwc.mkw_regions(game_id,region_id,region_name) VALUES (:game,:region,:name)
-            ON CONFLICT (game_id,region_id) DO UPDATE SET region_name=excluded.region_name
-        """),
+        incoming.on_conflict_do_update(
+            index_elements=["game_id", "region_id"],
+            set_={"region_name": incoming.excluded.region_name},
+        ).execution_options(dml_strategy="orm"),
         params,
     )
 
 
 def insert_mkw_contests(db: Session, params):
+    incoming = pg.insert(DwcMkwContests).values(
+        {
+            "game_id": sa.bindparam("game"),
+            "region_id": sa.bindparam("region"),
+            "course_id": sa.bindparam("course"),
+            "contest_message": sa.bindparam("contest"),
+            "special_message": sa.bindparam("special"),
+            "ghosts": sa.cast(
+                sa.type_coerce(sa.bindparam("ghosts"), sa.Text), pg.JSONB
+            ),
+        }
+    )
     return db.execute(
-        text("""
-            INSERT INTO dwc.mkw_contests(game_id,region_id,course_id,contest_message,special_message,ghosts)
-            VALUES (:game,:region,:course,:contest,:special,CAST(:ghosts AS jsonb))
-            ON CONFLICT (game_id,region_id,course_id) DO UPDATE SET contest_message=excluded.contest_message,
-                special_message=excluded.special_message,ghosts=excluded.ghosts
-        """),
+        incoming.on_conflict_do_update(
+            index_elements=["game_id", "region_id", "course_id"],
+            set_={
+                "contest_message": incoming.excluded.contest_message,
+                "special_message": incoming.excluded.special_message,
+                "ghosts": incoming.excluded.ghosts,
+            },
+        ).execution_options(dml_strategy="orm"),
         params,
     )
 
 
 def insert_mkw_competitions(db: Session, params):
+    incoming = pg.insert(DwcMkwCompetitions).values(
+        {
+            "game_id": sa.bindparam("game"),
+            "competition_id": sa.bindparam("id"),
+            "rkc_payload": sa.bindparam("payload"),
+            "rkc_source": sa.bindparam("source"),
+            "max_time_ms": sa.bindparam("limit"),
+        }
+    )
     return db.execute(
-        text("""
-            INSERT INTO dwc.mkw_competitions(game_id,competition_id,rkc_payload,rkc_source,max_time_ms)
-            VALUES (:game,:id,:payload,:source,:limit) ON CONFLICT (game_id,competition_id)
-            DO UPDATE SET rkc_payload=excluded.rkc_payload,rkc_source=excluded.rkc_source,max_time_ms=excluded.max_time_ms
-        """),
+        incoming.on_conflict_do_update(
+            index_elements=["game_id", "competition_id"],
+            set_={
+                "rkc_payload": incoming.excluded.rkc_payload,
+                "rkc_source": incoming.excluded.rkc_source,
+                "max_time_ms": incoming.excluded.max_time_ms,
+            },
+        ).execution_options(dml_strategy="orm"),
         params,
     )
 
 
 def insert_mkw_localizations(db: Session, params):
+    incoming = pg.insert(DwcMkwLocalizations).from_select(
+        ["game_id", "competition_id", "region", "language", "details"],
+        sa.select(
+            DwcMkwCompetitions.game_id,
+            DwcMkwCompetitions.competition_id,
+            sa.bindparam("region"),
+            sa.bindparam("language"),
+            sa.cast(sa.type_coerce(sa.bindparam("details"), sa.Text), pg.JSONB),
+        )
+        .select_from(DwcMkwCompetitions)
+        .where(
+            sa.and_(
+                (DwcMkwCompetitions.game_id == sa.bindparam("game")),
+                (DwcMkwCompetitions.competition_id == sa.bindparam("id")),
+            )
+        ),
+        include_defaults=False,
+    )
     return db.scalar(
-        text("""
-            INSERT INTO dwc.mkw_localizations(game_id,competition_id,region,language,details)
-            SELECT game_id,competition_id,:region,:language,CAST(:details AS jsonb)
-            FROM dwc.mkw_competitions WHERE game_id=:game AND competition_id=:id
-            ON CONFLICT (game_id,competition_id,region,language) DO UPDATE SET details=excluded.details
-            RETURNING competition_id
-        """),
+        incoming.on_conflict_do_update(
+            index_elements=["game_id", "competition_id", "region", "language"],
+            set_={"details": incoming.excluded.details},
+        )
+        .returning(DwcMkwLocalizations.competition_id)
+        .execution_options(dml_strategy="orm"),
         params,
     )

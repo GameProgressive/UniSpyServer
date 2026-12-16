@@ -1,18 +1,19 @@
 """Team17 transactional publication and exact GET/HEAD lookup."""
 
-from core.settings import runtime_options
 import json
 import unittest
 
-from sqlalchemy import text
+import sqlalchemy as sa
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
+from backends.library.database.protocols.team17 import Team17Titles
 from backends.protocols.team17 import content
 from backends.protocols.team17.content.handlers import Team17Handler
 from backends.protocols.team17.content.requests import Team17Request
 from core.contracts.gateway import Request
+from core.settings import runtime_options
 from tests.integration.support.protocol_helpers import in_session
 
 run_content = in_session(Team17Handler, Team17Request)
@@ -130,7 +131,9 @@ class Team17DatabaseTests(unittest.TestCase):
             self.publish([_TITLE], [*batch, {**_RESOURCE, "title_key": "missing"}])
         self.assertIsNone(
             self.db.scalar(
-                text("SELECT title_key FROM team17.titles WHERE title_key='test-title'")
+                sa.select(Team17Titles.title_key)
+                .select_from(Team17Titles)
+                .where(Team17Titles.title_key == sa.literal("test-title"))
             )
         )
         self.assertEqual(self.get("/batch/0").status, 404)

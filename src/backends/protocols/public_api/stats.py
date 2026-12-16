@@ -3,23 +3,46 @@
 import math
 from datetime import UTC, datetime
 
-from sqlalchemy import text
+import sqlalchemy as sa
 from sqlalchemy.orm import Session
+
+from backends.library.database.atlas import AtlasStatistic
+from backends.library.database.gamespy import Profiles, Users
+from backends.library.database.protocols.dwc import DwcMkwActive, DwcMkwLocalizations
+from backends.library.database.protocols.public_api import (
+    PublicApiGames,
+    PublicApiServers,
+)
 
 
 def countries(db: Session, online: bool):
-    base = """SELECT p.extra_info->>'country' AS code FROM gamespy.profiles p
-        JOIN gamespy.users u ON p.user_id=u.id WHERE NOT (u.deleted OR u.banned)"""
+    from backends.library.database.protocols.ea import EaFeslAccounts, EaFeslSessions
+
+    base = (
+        sa.select(Profiles.extra_info["country"].astext.label("code"))
+        .join(Users, Users.id == Profiles.user_id)
+        .where(~Users.deleted, ~Users.banned)
+    )
     if online:
-        base += """ AND p.status<>0 UNION ALL SELECT country FROM ea.fesl_accounts a
-            WHERE EXISTS (SELECT 1 FROM ea.fesl_sessions s WHERE s.user_id=a.user_id AND s.expires_at>now())"""
-    rows = db.execute(
-        text(
-            """SELECT CASE WHEN code ~ '^[A-Za-z]{2}$' THEN upper(code) ELSE '??' END AS region, count(*) AS n
-          FROM ("""
-            + base
-            + """) r GROUP BY 1 ORDER BY n DESC,region"""
+        active = (
+            sa.select(EaFeslSessions.user_id)
+            .where(
+                EaFeslSessions.user_id == EaFeslAccounts.user_id,
+                EaFeslSessions.expires_at > sa.func.now(),
+            )
+            .exists()
         )
+        base = base.where(sa.cast(Profiles.status, sa.Integer) != 0).union_all(
+            sa.select(EaFeslAccounts.country).where(active)
+        )
+    people = base.subquery()
+    region = sa.case(
+        (people.c.code.regexp_match("^[A-Za-z]{2}$"), sa.func.upper(people.c.code)),
+        else_="??",
+    ).label("region")
+    count = sa.func.count().label("n")
+    rows = db.execute(
+        sa.select(region, count).group_by(region).order_by(count.desc(), region)
     )
     counts = {r.region: r.n for r in rows}
     total = sum(counts.values())
@@ -37,9 +60,14 @@ def countries(db: Session, online: bool):
 
 def overview(db: Session):
     row = db.execute(
-        text("""SELECT (SELECT count(*) FROM public_api.servers),
-        (SELECT count(*) FROM gamespy.users WHERE NOT (deleted OR banned)),
-        (SELECT count(*) FROM public_api.games)""")
+        sa.select(
+            sa.select(sa.func.count()).select_from(PublicApiServers).scalar_subquery(),
+            sa.select(sa.func.count())
+            .select_from(Users)
+            .where(sa.not_(sa.or_(Users.deleted, Users.banned)))
+            .scalar_subquery(),
+            sa.select(sa.func.count()).select_from(PublicApiGames).scalar_subquery(),
+        )
     ).one()
     return {
         "gameServersOnline": row[0],
@@ -51,10 +79,36 @@ def overview(db: Session):
 
 def competitions(db: Session, now: datetime):
     rows = db.execute(
-        text("""SELECT DISTINCT ON (game_id,event_id,region) game_id,event_id,region,active_from,active_until,
-        details->>'title' AS title FROM dwc.mkw_active JOIN dwc.mkw_localizations
-        USING (game_id, competition_id, region, language)
-        ORDER BY game_id,event_id,region,(lower(language)='en') DESC, language""")
+        sa.select(
+            DwcMkwActive.game_id,
+            DwcMkwActive.event_id,
+            DwcMkwActive.region,
+            DwcMkwActive.active_from,
+            DwcMkwActive.active_until,
+            DwcMkwLocalizations.details.op("->>", return_type=sa.Text)(
+                sa.literal("title")
+            ).label("title"),
+        )
+        .select_from(
+            sa.join(
+                DwcMkwActive,
+                DwcMkwLocalizations,
+                sa.and_(
+                    DwcMkwActive.game_id == DwcMkwLocalizations.game_id,
+                    DwcMkwActive.competition_id == DwcMkwLocalizations.competition_id,
+                    DwcMkwActive.region == DwcMkwLocalizations.region,
+                    DwcMkwActive.language == DwcMkwLocalizations.language,
+                ),
+            )
+        )
+        .distinct(DwcMkwActive.game_id, DwcMkwActive.event_id, DwcMkwActive.region)
+        .order_by(
+            DwcMkwActive.game_id,
+            DwcMkwActive.event_id,
+            DwcMkwActive.region,
+            (sa.func.lower(DwcMkwActive.language) == sa.literal("en")).desc(),
+            DwcMkwActive.language,
+        )
     )
     result = []
     for r in rows:
@@ -83,27 +137,37 @@ def competitions(db: Session, now: datetime):
     return {"competitions": result}
 
 
-_RANKED = """
-WITH latest AS (
-    SELECT DISTINCT ON (a.owner_id) a.owner_id,a.rating,a.wins,a.played,p.nick,
-        CASE WHEN p.extra_info->>'country' ~ '^[A-Za-z]{2}$' THEN upper(p.extra_info->>'country') ELSE '' END AS region,
-        greatest(0,current_date-u.created_date::date) AS joined,greatest(0,current_date-u.last_online::date) AS seen
-    FROM gamespy.atlas_statistics a JOIN gamespy.profiles p ON p.id=a.owner_id
-    JOIN gamespy.users u ON u.id=p.user_id
-    WHERE a.scope='Player' AND a.game_id=:game AND a.category=:category AND NOT (u.banned OR u.deleted)
-    ORDER BY a.owner_id, a.version DESC
-), ranked AS (
-    SELECT row_number() OVER (ORDER BY rating DESC,wins DESC,owner_id) AS rank,* FROM latest
-)
-"""
-
-
 def leaderboard(db: Session, slug: str, player: str | None, query: dict[str, str]):
     game = db.execute(
-        text("""SELECT g.game_id,g.title,a.category FROM public_api.games g
-        JOIN gamespy.atlas_statistics a USING(game_id)
-        WHERE g.slug=:slug AND a.scope='Player' AND a.category IN ('Ranked_1v1','Overall','Ranked_2v2')
-        ORDER BY CASE a.category WHEN 'Ranked_1v1' THEN 0 WHEN 'Overall' THEN 1 ELSE 2 END LIMIT 1"""),
+        sa.select(PublicApiGames.game_id, PublicApiGames.title, AtlasStatistic.category)
+        .select_from(
+            sa.join(
+                PublicApiGames,
+                AtlasStatistic,
+                PublicApiGames.game_id == AtlasStatistic.game_id,
+            )
+        )
+        .where(
+            sa.and_(
+                (PublicApiGames.slug == sa.bindparam("slug")),
+                (AtlasStatistic.scope == sa.literal("Player")),
+                AtlasStatistic.category.in_(
+                    [
+                        sa.literal("Ranked_1v1"),
+                        sa.literal("Overall"),
+                        sa.literal("Ranked_2v2"),
+                    ]
+                ),
+            )
+        )
+        .order_by(
+            sa.case(
+                (AtlasStatistic.category == "Ranked_1v1", sa.literal(0)),
+                (AtlasStatistic.category == "Overall", sa.literal(1)),
+                else_=sa.literal(2),
+            )
+        )
+        .limit(sa.literal(1)),
         {"slug": slug},
     ).first()
     if not game:
@@ -127,11 +191,96 @@ def leaderboard(db: Session, slug: str, player: str | None, query: dict[str, str
             "lastSeenDays": r.seen,
         }
 
+    latest_cte = (
+        sa.select(
+            AtlasStatistic.owner_id,
+            AtlasStatistic.rating,
+            AtlasStatistic.wins,
+            AtlasStatistic.played,
+            Profiles.nick,
+            sa.case(
+                (
+                    Profiles.extra_info.op("->>", return_type=sa.Text)(
+                        sa.literal("country")
+                    ).op("~")(sa.literal("^[A-Za-z]{2}$")),
+                    sa.func.upper(
+                        Profiles.extra_info.op("->>", return_type=sa.Text)(
+                            sa.literal("country")
+                        )
+                    ),
+                ),
+                else_=sa.literal(""),
+            ).label("region"),
+            sa.func.greatest(
+                sa.literal(0),
+                (sa.func.current_date() - sa.cast(Users.created_date, sa.Date)),
+            ).label("joined"),
+            sa.func.greatest(
+                sa.literal(0),
+                (sa.func.current_date() - sa.cast(Users.last_online, sa.Date)),
+            ).label("seen"),
+        )
+        .select_from(
+            sa.join(
+                sa.join(
+                    AtlasStatistic, Profiles, (Profiles.id == AtlasStatistic.owner_id)
+                ),
+                Users,
+                (Users.id == Profiles.user_id),
+            )
+        )
+        .distinct(AtlasStatistic.owner_id)
+        .where(
+            sa.and_(
+                (AtlasStatistic.scope == sa.literal("Player")),
+                (AtlasStatistic.game_id == sa.bindparam("game")),
+                (AtlasStatistic.category == sa.bindparam("category")),
+                sa.not_(sa.or_(Users.banned, Users.deleted)),
+            )
+        )
+        .order_by(AtlasStatistic.owner_id, AtlasStatistic.version.desc())
+        .cte("latest")
+    )
+    ranked_cte = (
+        sa.select(
+            sa.func.row_number()
+            .over(
+                order_by=[
+                    latest_cte.c.rating.desc(),
+                    latest_cte.c.wins.desc(),
+                    latest_cte.c.owner_id,
+                ]
+            )
+            .label("rank"),
+            latest_cte.c.owner_id,
+            latest_cte.c.rating,
+            latest_cte.c.wins,
+            latest_cte.c.played,
+            latest_cte.c.nick,
+            latest_cte.c.region,
+            latest_cte.c.joined,
+            latest_cte.c.seen,
+        )
+        .select_from(latest_cte)
+        .cte("ranked")
+    )
     if player is not None:
         if not player.isdecimal() or int(player) > 2147483647:
             return None
         r = db.execute(
-            text(_RANKED + " SELECT * FROM ranked WHERE owner_id=:id"),
+            sa.select(
+                ranked_cte.c.rank,
+                ranked_cte.c.owner_id,
+                ranked_cte.c.rating,
+                ranked_cte.c.wins,
+                ranked_cte.c.played,
+                ranked_cte.c.nick,
+                ranked_cte.c.region,
+                ranked_cte.c.joined,
+                ranked_cte.c.seen,
+            )
+            .select_from(ranked_cte)
+            .where(ranked_cte.c.owner_id == sa.bindparam("id")),
             {**params, "id": int(player)},
         ).first()
         if r is None:
@@ -148,16 +297,42 @@ def leaderboard(db: Session, slug: str, player: str | None, query: dict[str, str
     search = query.get("search", "").strip()
     if len(search) > 128:
         raise ValueError
-    filtered = " FROM ranked WHERE strpos(lower(nick), lower(:search)) > 0"
     values = {**params, "search": search, "offset": page * size, "limit": size}
-    total = db.scalar(text(_RANKED + " SELECT count(*)" + filtered), values)
-    rows = db.execute(
-        text(
-            _RANKED
-            + " SELECT *"
-            + filtered
-            + " ORDER BY rank LIMIT :limit OFFSET :offset"
+    total = db.scalar(
+        sa.select(sa.func.count())
+        .select_from(ranked_cte)
+        .where(
+            sa.func.strpos(
+                sa.func.lower(ranked_cte.c.nick),
+                sa.func.lower(sa.bindparam("search")),
+            )
+            > sa.literal(0)
         ),
+        values,
+    )
+    rows = db.execute(
+        sa.select(
+            ranked_cte.c.rank,
+            ranked_cte.c.owner_id,
+            ranked_cte.c.rating,
+            ranked_cte.c.wins,
+            ranked_cte.c.played,
+            ranked_cte.c.nick,
+            ranked_cte.c.region,
+            ranked_cte.c.joined,
+            ranked_cte.c.seen,
+        )
+        .select_from(ranked_cte)
+        .where(
+            sa.func.strpos(
+                sa.func.lower(ranked_cte.c.nick),
+                sa.func.lower(sa.bindparam("search")),
+            )
+            > sa.literal(0)
+        )
+        .order_by(ranked_cte.c.rank)
+        .limit(sa.bindparam("limit"))
+        .offset(sa.bindparam("offset")),
         values,
     )
     return {

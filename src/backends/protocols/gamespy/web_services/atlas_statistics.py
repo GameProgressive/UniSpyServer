@@ -5,7 +5,6 @@ from sqlalchemy.orm import Session
 
 from backends.library.database.atlas import AtlasStatistic as Stat
 from backends.library.database.atlas import AtlasStatQuery
-from backends.library.database.engine import get_engine
 from core.contracts.web_services.altas.statistics import (
     SCOPES,
     Scope,
@@ -95,9 +94,7 @@ def standings(
     return StatisticsResult(action=action, category=category, rows=rows)
 
 
-def statistics(
-    request: StatisticsRequest, session: Session | None = None
-) -> StatisticsResult:
+def statistics(request: StatisticsRequest, session: Session) -> StatisticsResult:
     query = request.request_dict
     try:
         if "queryid" in query and not query["queryid"]:
@@ -107,9 +104,6 @@ def statistics(
         token = {k.lower(): v for k, v in headers.items()}.get("sessiontoken")
         if not isinstance(token, str):
             return StatisticsResult(action=request.command_name, status=90)
-        if session is not None:
-            return standings(session, request, parsed, token)
-        with Session(get_engine()) as db:
-            return standings(db, request, parsed, token)
+        return standings(session, request, parsed, token)
     except (TypeError, ValueError):
         return StatisticsResult(action=request.command_name, status=2)

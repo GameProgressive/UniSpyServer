@@ -4,8 +4,10 @@ import json
 from pathlib import Path
 
 import psycopg
+import sqlalchemy as sa
 
 from .migration_files import MigrationError
+from .migration_models import Attribute, Constraint, Namespace, Relation, execute
 
 MOVED = (
     "gamespy.chat_channel_caches",
@@ -18,21 +20,38 @@ MOVED = (
 
 
 def catalog(conn: psycopg.Connection) -> dict[str, str]:
-    return dict(
-        conn.execute("""
-        SELECT n.nspname||'.'||c.relname,
-               string_agg(a.attname || ':' || format_type(a.atttypid,a.atttypmod)
-                 || CASE WHEN a.attnotnull THEN '!' ELSE '' END
-                 || coalesce('#' || array_position(pk.conkey,a.attnum)::text,''),
-                 ',' ORDER BY a.attname COLLATE "C")
-        FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
-        JOIN pg_attribute a ON a.attrelid=c.oid
-        LEFT JOIN pg_constraint pk ON pk.conrelid=c.oid AND pk.contype='p'
-        WHERE c.relkind IN ('r','p','v') AND n.nspname NOT LIKE 'pg_%'
-          AND n.nspname <> 'information_schema' AND a.attnum>0 AND NOT a.attisdropped
-        GROUP BY 1
-    """).fetchall()
+    query = (
+        sa.select(
+            Namespace.nspname,
+            Relation.relname,
+            Attribute.attname,
+            sa.func.format_type(Attribute.atttypid, Attribute.atttypmod),
+            Attribute.attnotnull,
+            sa.func.array_position(Constraint.conkey, Attribute.attnum),
+        )
+        .select_from(Relation)
+        .join(Namespace, Namespace.oid == Relation.relnamespace)
+        .join(Attribute, Attribute.attrelid == Relation.oid)
+        .outerjoin(
+            Constraint,
+            sa.and_(Constraint.conrelid == Relation.oid, Constraint.contype == "p"),
+        )
+        .where(
+            Relation.relkind.in_(("r", "p", "v")),
+            ~Namespace.nspname.like("pg_%"),
+            Namespace.nspname != "information_schema",
+            Attribute.attnum > 0,
+            ~Attribute.attisdropped,
+        )
+        .order_by(Attribute.attname.collate("C"))
     )
+    columns: dict[str, list[str]] = {}
+    for schema, table, name, kind, required, position in execute(conn, query):
+        suffix = "!" if required else ""
+        if position is not None:
+            suffix += f"#{position}"
+        columns.setdefault(f"{schema}.{table}", []).append(f"{name}:{kind}{suffix}")
+    return {table: ",".join(fields) for table, fields in columns.items()}
 
 
 def recognize(root: Path, tables: dict[str, str]) -> tuple[set[int], list[str]]:

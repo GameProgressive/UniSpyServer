@@ -1,4 +1,3 @@
-from core.settings import runtime_options
 import base64
 import hashlib
 import struct
@@ -7,14 +6,22 @@ from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
 from uuid import uuid4
 
-from sqlalchemy import text
+import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql as pg
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
+from backends.library.database.protocols.dwc import (
+    DwcGamestats2Bans,
+    DwcGamestats2Challenges,
+    DwcGamestats2Rankings,
+    DwcGamestats2Titles,
+)
 from backends.protocols.dwc.gamestats2.handlers import GameStats2Handler
 from backends.protocols.dwc.gamestats2.requests import GameStats2Request
 from core.contracts.dwc.http import Request, Response
+from core.settings import runtime_options
 from frontends.tests.dwc.gamestats2.dwc_gamestats2_fixtures import (
     _KEY,
     _SALT,
@@ -53,10 +60,15 @@ class RankingTests(unittest.TestCase):
             )
         )
         self.db.execute(
-            text(
-                "INSERT INTO dwc.gamestats2_titles (gamename, ranking_key) VALUES (:name, :key)"
-            ),
-            {"name": self.title.upper(), "key": _KEY},
+            pg.insert(DwcGamestats2Titles)
+            .values(
+                {
+                    "gamename": sa.bindparam("p_name"),
+                    "ranking_key": sa.bindparam("p_key"),
+                }
+            )
+            .execution_options(dml_strategy="orm"),
+            {"p_name": self.title.upper(), "p_key": _KEY},
         )
 
     def challenge(self, endpoint: str, pid: int) -> str:
@@ -133,10 +145,16 @@ class RankingTests(unittest.TestCase):
         raw = self.exchange("get2", 20, _query(mode=2))
         self.assertEqual(struct.unpack_from("<I", raw, 40)[0], 10)
         self.db.execute(
-            text(
-                "UPDATE dwc.gamestats2_rankings SET updated_at = 0 WHERE title = :title AND pid = 10"
-            ),
-            {"title": self.title},
+            sa.update(DwcGamestats2Rankings)
+            .values({"updated_at": 0})
+            .where(
+                sa.and_(
+                    (DwcGamestats2Rankings.title == sa.bindparam("p_title")),
+                    (DwcGamestats2Rankings.pid == sa.literal(10)),
+                )
+            )
+            .execution_options(synchronize_session=False),
+            {"p_title": self.title},
         )
         self.assertEqual(len(self.exchange("get2", 20, _query(since=2))), 36)
 
@@ -168,10 +186,16 @@ class RankingTests(unittest.TestCase):
         ):
             self.assertEqual(csv(bad).status, 400)
         self.db.execute(
-            text(
-                "INSERT INTO dwc.gamestats2_bans (title,pid,region_mask) VALUES (:title,10,4)"
-            ),
-            {"title": self.title},
+            pg.insert(DwcGamestats2Bans)
+            .values(
+                {
+                    "title": sa.bindparam("p_title"),
+                    "pid": 10,
+                    "region_mask": 4,
+                }
+            )
+            .execution_options(dml_strategy="orm"),
+            {"p_title": self.title},
         )
         self.assertEqual(len(csv().body.splitlines()), 1)
         self.assertEqual(len(self.exchange("get2", 20, _query())), 36)
@@ -199,10 +223,11 @@ class RankingTests(unittest.TestCase):
         self.assertEqual(submit("get2", correct), 403)
         expired = self.challenge("get2", 20)
         self.db.execute(
-            text(
-                "UPDATE dwc.gamestats2_challenges SET expires_at = 0 WHERE title=:title"
-            ),
-            {"title": self.title},
+            sa.update(DwcGamestats2Challenges)
+            .values({"expires_at": 0})
+            .where(DwcGamestats2Challenges.title == sa.bindparam("p_title"))
+            .execution_options(synchronize_session=False),
+            {"p_title": self.title},
         )
         self.assertEqual(submit("get2", expired), 403)
         self.exchange("get2", 20, "!!!", 400)
@@ -211,10 +236,13 @@ class RankingTests(unittest.TestCase):
         endpoint = _request(self.title, "client/get2", "pid=1")
         self.assertEqual(handle(self.db, endpoint).status, 200)
         self.db.execute(
-            text(
-                "UPDATE dwc.gamestats2_titles SET enabled=false WHERE lower(gamename)=:title"
-            ),
-            {"title": self.title},
+            sa.update(DwcGamestats2Titles)
+            .values({"enabled": sa.false()})
+            .where(
+                sa.func.lower(DwcGamestats2Titles.gamename) == sa.bindparam("p_title")
+            )
+            .execution_options(synchronize_session=False),
+            {"p_title": self.title},
         )
         self.assertEqual(handle(self.db, endpoint).status, 404)
         runtime_options[_ENV + "TITLES"] = f"{self.title.upper()}:{_KEY}"
@@ -273,11 +301,17 @@ class RankingTests(unittest.TestCase):
                 self.assertEqual(sorted(pool.map(send, range(3))), [200, 403, 403])
         finally:
             self.db.execute(
-                text("DELETE FROM dwc.gamestats2_challenges WHERE title=:title"),
+                sa.delete(DwcGamestats2Challenges)
+                .where(DwcGamestats2Challenges.title == sa.bindparam("title"))
+                .execution_options(synchronize_session=False),
                 {"title": self.title},
             )
             self.db.execute(
-                text("DELETE FROM dwc.gamestats2_titles WHERE lower(gamename)=:title"),
+                sa.delete(DwcGamestats2Titles)
+                .where(
+                    sa.func.lower(DwcGamestats2Titles.gamename) == sa.bindparam("title")
+                )
+                .execution_options(synchronize_session=False),
                 {"title": self.title},
             )
             self.db.commit()

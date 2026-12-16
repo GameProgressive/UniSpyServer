@@ -1,6 +1,5 @@
 """Nintendo DLS1 title policies, downloadable content and NAS day selection."""
 
-from core.settings import runtime_options
 import base64
 import hashlib
 import hmac
@@ -12,7 +11,6 @@ from typing import Annotated, Literal
 from urllib.parse import quote, unquote
 
 from pydantic import BaseModel, Field
-from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 import core.contracts.dwc.dls1_requests as fnt
@@ -20,6 +18,7 @@ from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.dwc.admin import authorized
 from backends.protocols.dwc.nas import login_devtime
 from core.contracts.dwc.http import MAX_REPLY, Request, Response
+from core.settings import runtime_options
 
 from . import data as storage
 from .requests import DLS1Request
@@ -187,17 +186,6 @@ def _ordinal(db: Session, token: str) -> int | None:
 
 
 # The same availability and attribute predicates govern all three actions.
-_AVAILABLE = """
-    FROM dwc.dls1_content
-    WHERE environment = :env AND gamecd = :code
-        AND (starts_at IS NULL OR starts_at <= :now)
-        AND (ends_at IS NULL OR ends_at >= :now)
-        AND (:a = '' OR attr1 = :a)
-        AND (:b = '' OR attr2 = :b)
-        AND (:c = '' OR attr3 = :c)
-"""
-
-
 def _download(db: Session, env: str, request: fnt.DLS1Request) -> Response:
     if len(request.body) > 2 * 1024**2:
         return Response(status=413)
@@ -238,7 +226,7 @@ def _download(db: Session, env: str, request: fnt.DLS1Request) -> Response:
         count = (
             1
             if policy and policy.force_single_count
-            else storage.select_download(db, _AVAILABLE, args)
+            else storage.select_download(db, args)
         )
         return Response(body=str(count).encode(), headers=headers)
     if action == "contents":
@@ -246,9 +234,7 @@ def _download(db: Session, env: str, request: fnt.DLS1Request) -> Response:
         headers["Content-Type"] = "application/x-dsdl"
         body = None
         if _valid_filename(name):
-            body = storage.select_download_download(
-                db, _AVAILABLE, {**args, "name": name}
-            )
+            body = storage.select_download_download(db, {**args, "name": name})
         if body is None:
             return Response(status=404, headers=headers)
         headers["Content-Disposition"] = (
@@ -271,35 +257,21 @@ def _listing(
     headers: dict[str, str],
     single: bool,
 ) -> Response:
-    query = (
-        "SELECT filename, description, attr1, attr2, attr3, octet_length(body) "
-        + _AVAILABLE
-    )
     if single:
         day = _ordinal(db, fields.get("token", ""))
-        if day is None:
-            sql = text(query + " ORDER BY random() LIMIT 1")
-        else:
-            # A zero-based ordinal cannot select beyond its own index.
-            # Only a shorter list needs wrapping. Fetch at most 366 entries.
-            sql = text(query + " ORDER BY filename LIMIT :stop")
-            args["stop"] = day + 1
-        rows = storage.query_listing_listing(db, sql, args).all()
+        rows = storage.single_listing(db, args, day).all()
         if not rows:
             return Response(body=b"\r\n", headers=headers)
         line = "\t".join(map(str, rows[(day or 0) % len(rows)]))
         return Response(body=(line + "\r\n").encode(), headers=headers)
 
-    sql = text(
-        query + " ORDER BY filename LIMIT :size OFFSET :start"
-    ).execution_options(yield_per=256)
     page = {
         **args,
         "size": _page(fields.get("num", ""), None),
         "start": _page(fields.get("offset", ""), 0),
     }
     output = BytesIO()
-    with storage.query_listing(db, sql, page) as rows:
+    with storage.query_listing(db, page) as rows:
         for row in rows:
             output.write(("\t".join(map(str, row)) + "\r\n").encode())
             if output.tell() > MAX_REPLY:

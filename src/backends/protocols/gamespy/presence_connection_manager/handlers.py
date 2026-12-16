@@ -150,7 +150,7 @@ class LoginHandler(HandlerBase):
         from .tickets import issue
 
         req = self._request.data
-        ticket = issue(req, self._data)
+        ticket = issue(req, self._data, self._session)
         if ticket is None:
             raise GPLoginBadPasswordException()
         proof = generate_proof(
@@ -186,7 +186,7 @@ class LogoutHandler(HandlerBase):
         from .tickets import revoke
 
         if self._request.data.ticket:
-            revoke(self._request.data.ticket)
+            revoke(self._request.data.ticket, self._session)
         data.update_online_status(
             subprofile_id=self._request.data.subprofile_id,
             status=LoginStatus.DISCONNECTED,

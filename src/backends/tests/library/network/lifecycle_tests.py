@@ -1,23 +1,33 @@
 """Regression tests for backend transactions and service registration."""
 
-from core.settings import runtime_options
 import asyncio
 import unittest
 from unittest.mock import Mock, patch
 from uuid import uuid4
 
-from sqlalchemy import create_engine, text
+from sqlalchemy import Integer, create_engine, func, select
 from sqlalchemy.exc import OperationalError
+from sqlalchemy.orm import DeclarativeBase, Session, mapped_column
 
 from backends.library.abstractions.contracts import RequestBase
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.library.networks.websocket_manager import WebsocketManager
 from backends.routers import home
+from core.settings import runtime_options
+
+
+class TestBase(DeclarativeBase):
+    pass
+
+
+class Record(TestBase):
+    __tablename__ = "records"
+    id = mapped_column(Integer, primary_key=True)
 
 
 class WriteHandler(HandlerBase):
     def _data_operate(self):
-        self._session.execute(text("INSERT INTO records VALUES (1)"))
+        self._session.add(Record(id=1))
         self._session.flush()
 
 
@@ -25,20 +35,21 @@ class LifecycleTests(unittest.TestCase):
     def write(self, fail):
         engine = create_engine("sqlite://")
         self.addCleanup(engine.dispose)
-        with engine.begin() as connection:
-            connection.execute(text("CREATE TABLE records (id INTEGER)"))
+        TestBase.metadata.create_all(engine)
         handler = WriteHandler(RequestBase.model_construct())
         with patch(
             "backends.library.abstractions.handler_base.get_engine", return_value=engine
         ):
             if fail:
-                with patch.object(handler, "_result_construct", side_effect=ValueError):
-                    with self.assertRaises(ValueError):
-                        handler.handle()
+                with (
+                    patch.object(handler, "_result_construct", side_effect=ValueError),
+                    self.assertRaises(ValueError),
+                ):
+                    handler.handle()
             else:
                 handler.handle()
-        with engine.connect() as connection:
-            return connection.scalar(text("SELECT COUNT(*) FROM records"))
+        with Session(engine) as session:
+            return session.scalar(select(func.count()).select_from(Record))
 
     def test_commit(self):
         self.assertEqual(self.write(False), 1)
@@ -73,7 +84,9 @@ class LifecycleTests(unittest.TestCase):
         )
         self.assertEqual(home.readiness(body), {"status": "ready"})
         db.side_effect = OperationalError(None, None, Exception())
-        self.assertEqual(getattr(home.readiness(body), "status_code"), 503)
+        response = home.readiness(body)
+        assert not isinstance(response, dict)
+        self.assertEqual(response.status_code, 503)
         self.assertEqual(home.health(body), {"status": "ok"})
 
 

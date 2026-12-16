@@ -1,6 +1,5 @@
 """Wii mail and download integration tests against disposable PostgreSQL."""
 
-from core.settings import runtime_options
 import base64
 import json
 import unittest
@@ -8,13 +7,15 @@ from typing import Literal
 from unittest.mock import patch
 from urllib.parse import urlencode
 
-from sqlalchemy import text
+import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
+from backends.library.database.protocols.dwc import DwcWc24Accounts
 from backends.protocols.dwc.wc24.handlers import WiiConnect24Handler
 from backends.protocols.dwc.wc24.requests import WiiConnect24Request
 from core.contracts.dwc.http import Request
+from core.settings import runtime_options
 from tests.integration.support.protocol_helpers import in_session
 
 handle = in_session(WiiConnect24Handler, WiiConnect24Request)
@@ -85,7 +86,9 @@ class WiiConnectTests(unittest.TestCase):
         self.assertNotEqual(
             sender["passwd"],
             self.db.scalar(
-                text("SELECT password_hash FROM dwc.wc24_accounts WHERE mlid=:id"),
+                sa.select(DwcWc24Accounts.password_hash)
+                .select_from(DwcWc24Accounts)
+                .where(DwcWc24Accounts.mlid == sa.bindparam("id")),
                 {"id": SENDER},
             ),
         )

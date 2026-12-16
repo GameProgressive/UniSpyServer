@@ -1,4 +1,3 @@
-from core.settings import runtime_options
 import unittest
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
@@ -25,6 +24,7 @@ from backends.protocols.gamespy.presence_connection_manager import tickets
 from backends.protocols.gamespy.web_services.data import issue_session
 from core.configs import CONFIG
 from core.log_manager import LogWriter
+from core.settings import runtime_options
 from frontends.gamespy.library.abstractions.connections import ServerParams
 from frontends.gamespy.library.network.backend_client import backend
 from frontends.gamespy.library.network.http_handler import HttpConnection
@@ -221,8 +221,14 @@ class SakeRecordsTests(unittest.TestCase):
             headers={},
             expected="LoginTicketInvalid",
         )
-        tickets.save(ticket, self.owners[0], 60)
-        self.addCleanup(tickets.revoke, ticket)
+        with Session(get_engine()) as session, session.begin():
+            tickets.save(ticket, self.owners[0], session, ttl=60)
+
+        def cleanup_ticket():
+            with Session(get_engine()) as session, session.begin():
+                tickets.revoke(ticket, session)
+
+        self.addCleanup(cleanup_ticket)
         self.request("CreateRecord", score(5), credentials=credentials, headers={})
         self.assertEqual(
             self.request("GetMyRecords", FIELDS).findtext(".//intValue/value"), "5"

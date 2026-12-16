@@ -1,19 +1,26 @@
 """Synthetic Medius clients exercising the MLS and DME over the same database."""
 
-from core.settings import runtime_options
 import time
 import unittest
 from struct import pack, unpack_from
 from unittest.mock import patch
 
-from sqlalchemy import text
+import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql as pg
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
+from backends.library.database.protocols.sce import (
+    SceDmeClients,
+    SceMasAccounts,
+    SceMasSessions,
+    SceMlsConnections,
+)
 from backends.protocols.sce.medius import token_hash
 from backends.routers.sce.dme import COMMANDS as DME_COMMANDS
 from backends.routers.sce.mls import COMMANDS as MLS_COMMANDS
 from core.contracts.gateway import Request
+from core.settings import runtime_options
 from frontends.sce.library.medius.session import key_pair
 from frontends.sce.library.medius.wire import (
     fixed,
@@ -65,21 +72,30 @@ class WorldTests(unittest.TestCase):
         self.addCleanup(env.stop)
         for name in ("rita", "glen", "otto"):
             account = self.db.scalar(
-                text(
-                    "INSERT INTO sce.mas_accounts(username,password) VALUES (:user,'test') RETURNING accountid"
-                ),
-                {"user": name},
+                pg.insert(SceMasAccounts)
+                .values({"username": sa.bindparam("p_user"), "password": "test"})
+                .returning(SceMasAccounts.accountid)
+                .execution_options(dml_strategy="orm"),
+                {"p_user": name},
             )
             self.users[name] = account
             self.db.execute(
-                text(
-                    "INSERT INTO sce.mas_sessions(token_hash,accountid,app_id,session_key,expires_at) VALUES (:token,:id,10683,:key,:expiry)"
-                ),
+                pg.insert(SceMasSessions)
+                .values(
+                    {
+                        "token_hash": sa.bindparam("p_token"),
+                        "accountid": sa.bindparam("p_id"),
+                        "app_id": 10683,
+                        "session_key": sa.bindparam("p_key"),
+                        "expires_at": sa.bindparam("p_expiry"),
+                    }
+                )
+                .execution_options(dml_strategy="orm"),
                 {
-                    "token": token_hash(f"a-{name}"),
-                    "id": account,
-                    "key": f"s-{name}",
-                    "expiry": int(time.time()) + 500,
+                    "p_token": token_hash(f"a-{name}"),
+                    "p_id": account,
+                    "p_key": f"s-{name}",
+                    "p_expiry": int(time.time()) + 500,
                 },
             )
             self.login(name)
@@ -163,8 +179,11 @@ class WorldTests(unittest.TestCase):
             _, result = self.app("rita", 0x3B01, pack("<ii64s", mode, target, b"hello"))
             self.assertFalse(result.deliveries)
         self.db.execute(
-            text("UPDATE sce.mls_connections SET app_id=app_id+1 WHERE accountid=:id"),
-            {"id": self.users["otto"]},
+            sa.update(SceMlsConnections)
+            .values({"app_id": (SceMlsConnections.app_id + sa.literal(1))})
+            .where(SceMlsConnections.accountid == sa.bindparam("p_id"))
+            .execution_options(synchronize_session=False),
+            {"p_id": self.users["otto"]},
         )
         _, result = self.app(
             "rita", 0x3B01, pack("<ii64s", 1, self.users["otto"], b"private")
@@ -328,22 +347,34 @@ class WorldTests(unittest.TestCase):
             self.assertEqual(decoded[149:166], fixed("s-rita", 17))
         self.assertTrue(
             self.db.scalar(
-                text(
-                    "SELECT ready AND server_session AND server_authenticated FROM sce.dme_clients WHERE connection_id='dmerita'"
+                sa.select(
+                    sa.and_(
+                        SceDmeClients.ready,
+                        SceDmeClients.server_session,
+                        SceDmeClients.server_authenticated,
+                    )
                 )
+                .select_from(SceDmeClients)
+                .where(SceDmeClients.connection_id == sa.literal("dmerita"))
             )
         )
         end = send(frame(11, *seal(peer, pack("<H21x", 0x0503))))
         self.assertFalse(end.body)
         self.assertFalse(
             self.db.scalar(
-                text(
-                    "SELECT server_session OR server_authenticated FROM sce.dme_clients WHERE connection_id='dmerita'"
+                sa.select(
+                    sa.or_(
+                        SceDmeClients.server_session, SceDmeClients.server_authenticated
+                    )
                 )
+                .select_from(SceDmeClients)
+                .where(SceDmeClients.connection_id == sa.literal("dmerita"))
             )
         )
         self.db.execute(
-            text("DELETE FROM sce.mas_sessions WHERE accountid=:id"),
+            sa.delete(SceMasSessions)
+            .where(SceMasSessions.accountid == sa.bindparam("id"))
+            .execution_options(synchronize_session=False),
             {"id": self.users["rita"]},
         )
         self.assertTrue(send(frame(5, *seal(peer, b"late"))).close)

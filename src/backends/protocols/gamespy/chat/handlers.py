@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 import backends.library.abstractions.handler_base as hb
 from backends.library.abstractions.contracts import OKResponse
+from backends.library.database.engine import get_engine
 from backends.library.database.pg_orm import (
     ChatChannelCaches,
     ChatChannelUserCaches,
@@ -397,7 +398,7 @@ class LoginPreAuthHandler(HandlerBase):
         )
 
         req = self._request.data
-        profile_id = resolve(req.auth_token)
+        profile_id = resolve(req.auth_token, self._session)
         if profile_id is not None:
             # Preserve the GP ticket flow for clients already authenticated by GP.
             profile = data.active_profile(self._session, profile_id)
@@ -1076,8 +1077,11 @@ class PrivateHandler(MessageHandlerBase):
 class MessageBroadcastHandler:
     @staticmethod
     def broadcast_local(request: WebsocketMessage) -> None:
-        users = data.get_channel_user_list_by_channel_name(request.message.target_name)
-        ids = routing.channel_servers(users)
+        with Session(get_engine()) as session:
+            users = data.get_channel_user_list_by_channel_name(
+                request.message.target_name, session
+            )
+            ids = routing.channel_servers(users)
         get_manager().broadcast(request, [str(server) for server in ids])
 
     @staticmethod
@@ -1096,5 +1100,5 @@ class MessageBroadcastHandler:
                 )
             else:
                 MessageBroadcastHandler.broadcast_local(request)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - isolate broker callbacks
             GLOBAL_LOGGER.error(str(e))

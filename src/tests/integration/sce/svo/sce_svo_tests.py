@@ -1,17 +1,18 @@
 """Warhawk SVO header, bootstrap, login and logout tests."""
 
-from core.settings import runtime_options
 import unittest
 from unittest.mock import patch
 from xml.etree import ElementTree
 
-from sqlalchemy import text
+import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
+from backends.library.database.protocols.sce import SceSvoAccounts, SceSvoSessions
 from backends.protocols.sce.svo.handlers import SVOHandler
 from backends.protocols.sce.svo.requests import SVORequest
 from core.contracts.gateway import Request
+from core.settings import runtime_options
 from tests.integration.support.protocol_helpers import in_session
 
 handle = in_session(SVOHandler, SVORequest)
@@ -131,7 +132,7 @@ class SVOTests(unittest.TestCase):
                 )
                 self.assertEqual(len(token), 72)
                 self.assertEqual(
-                    db.scalar(text("SELECT count(*) FROM sce.svo_sessions")), 1
+                    db.scalar(sa.select(sa.func.count()).select_from(SceSvoSessions)), 1
                 )
                 out = handle(
                     db,
@@ -143,11 +144,13 @@ class SVOTests(unittest.TestCase):
                 )
                 self.assertIn(b"ExitAll", out.body)
                 self.assertEqual(
-                    db.scalar(text("SELECT count(*) FROM sce.svo_sessions")), 0
+                    db.scalar(sa.select(sa.func.count()).select_from(SceSvoSessions)), 0
                 )
             self.assertEqual(
                 db.scalar(
-                    text("SELECT count(*) FROM sce.svo_accounts WHERE app_id=23")
+                    sa.select(sa.func.count())
+                    .select_from(SceSvoAccounts)
+                    .where(SceSvoAccounts.app_id == sa.literal(23))
                 ),
                 1,
             )

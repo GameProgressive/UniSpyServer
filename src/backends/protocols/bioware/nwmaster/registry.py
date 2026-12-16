@@ -82,6 +82,5 @@ def registry(db: Session, request: Request, cmd: Command) -> bytes:
     if keys:
         storage.delete_biomaster_presence_2(db, {**peer, "keys": keys})
     # Names come exclusively from the two literal update layouts above.
-    assignments = "".join(f", {name}=:{name}" for name in changes)
-    storage.update_biomaster_servers(db, assignments, {**peer, **changes})
+    storage.update_biomaster_servers(db, changes, peer)
     return b""

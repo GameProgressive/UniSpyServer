@@ -1,16 +1,25 @@
-from core.settings import runtime_options
 import hashlib
 import json
 import unittest
 from unittest.mock import patch
 
-from sqlalchemy import text
+import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql as pg
 from sqlalchemy.orm import Session
 
+from backends.library.database.atlas import AtlasStatistic
 from backends.library.database.engine import get_engine
+from backends.library.database.gamespy import (
+    Games,
+    GameServerCaches,
+    Profiles,
+    SubProfiles,
+    Users,
+)
 from backends.protocols.public_api.service.handlers import CatalogHandler
 from backends.protocols.public_api.service.requests import CatalogRequest
 from core.contracts.gateway import Request
+from core.settings import runtime_options
 from tests.integration.support.protocol_helpers import in_session
 
 handle = in_session(CatalogHandler, CatalogRequest)
@@ -23,21 +32,55 @@ class PublicTests(unittest.TestCase):
     def setUp(self):
         self.db = self.enterContext(Session(get_engine()))
         self.db.execute(
-            text(
-                """INSERT INTO gamespy.games(game_id,game_name,secret_key,description) VALUES (999976,'testpublic','private-title-key','Sample')"""
+            pg.insert(Games)
+            .values(
+                {
+                    "game_id": 999976,
+                    "game_name": "testpublic",
+                    "secret_key": "private-title-key",
+                    "description": "Sample",
+                }
             )
+            .execution_options(dml_strategy="orm")
+        )
+        u_cte = (
+            pg.insert(Users)
+            .values(
+                {
+                    "email": "testpublic@example.test",
+                    "password": sa.func.md5(sa.literal("valid")),
+                }
+            )
+            .returning(Users.id)
+            .execution_options(dml_strategy="raw")
+            .cte("u")
         )
         self.pid = self.db.scalar(
-            text("""
-            WITH u AS (INSERT INTO gamespy.users(email,password) VALUES ('testpublic@example.test',md5('valid')) RETURNING id)
-            INSERT INTO gamespy.profiles(user_id,nick,status,extra_info) SELECT id,'TestPublic',1,'{"country":"cn"}' FROM u RETURNING id
-            """)
+            pg.insert(Profiles)
+            .from_select(
+                ["user_id", "nick", "status", "extra_info"],
+                sa.select(
+                    u_cte.c.id,
+                    sa.literal("TestPublic"),
+                    sa.literal(1),
+                    sa.literal({"country": "cn"}, type_=pg.JSONB),
+                ).select_from(u_cte),
+                include_defaults=False,
+            )
+            .returning(Profiles.id)
+            .execution_options(dml_strategy="orm")
         )
         self.db.execute(
-            text(
-                "INSERT INTO gamespy.subprofiles(profile_id,unique_nick,game_name) VALUES (:id,'TestUnique','testpublic')"
-            ),
-            {"id": self.pid},
+            pg.insert(SubProfiles)
+            .values(
+                {
+                    "profile_id": sa.bindparam("p_id"),
+                    "unique_nick": "TestUnique",
+                    "game_name": "testpublic",
+                }
+            )
+            .execution_options(dml_strategy="orm"),
+            {"p_id": self.pid},
         )
 
     def call(self, url, method="GET", data=None, headers=None, status=200):
@@ -65,11 +108,26 @@ class PublicTests(unittest.TestCase):
 
     def test_browser(self):
         server = self.db.scalar(
-            text("""INSERT INTO gamespy.game_server_caches
-            (server_id,host_ip_address,game_name,query_report_port,status,data,available)
-            VALUES (gen_random_uuid(),'192.0.2.234','testpublic',5000,0,
-            '{"password":"private-host","player_0":"Joe","score_0":"5","hostip":"192.0.2.234","admin":"private-host"}',true)
-            RETURNING id""")
+            pg.insert(GameServerCaches)
+            .values(
+                {
+                    "server_id": sa.func.gen_random_uuid(),
+                    "host_ip_address": "192.0.2.234",
+                    "game_name": "testpublic",
+                    "query_report_port": 5000,
+                    "status": sa.literal(0),
+                    "data": {
+                        "password": "private-host",
+                        "player_0": "Joe",
+                        "score_0": "5",
+                        "hostip": "192.0.2.234",
+                        "admin": "private-host",
+                    },
+                    "available": sa.true(),
+                }
+            )
+            .returning(GameServerCaches.id)
+            .execution_options(dml_strategy="orm")
         )
         self.assertTrue(self.call("/v1/games")["games"])
         self.assertEqual(self.call("/v1/games/testpublic")["liveServerCount"], 1)
@@ -85,9 +143,31 @@ class PublicTests(unittest.TestCase):
 
     def test_board(self):
         self.db.execute(
-            text("""INSERT INTO gamespy.atlas_statistics(game_id,version,category,scope,owner_id,rating,wins)
-            VALUES (999976,1,'Overall','Player',:id,1100,3),(999976,2,'Overall','Player',:id,1200,6)"""),
-            {"id": self.pid},
+            pg.insert(AtlasStatistic)
+            .values(
+                [
+                    {
+                        "game_id": 999976,
+                        "version": 1,
+                        "category": "Overall",
+                        "scope": "Player",
+                        "owner_id": sa.bindparam("p_id"),
+                        "rating": 1100,
+                        "wins": 3,
+                    },
+                    {
+                        "game_id": 999976,
+                        "version": 2,
+                        "category": "Overall",
+                        "scope": "Player",
+                        "owner_id": sa.bindparam("p_id"),
+                        "rating": 1200,
+                        "wins": 6,
+                    },
+                ]
+            )
+            .execution_options(dml_strategy="orm"),
+            {"p_id": self.pid},
         )
         base = "/v1/leaderboards/testpublic"
         board = self.call(base + "?search=public&page_size=101")
@@ -124,6 +204,10 @@ class PublicTests(unittest.TestCase):
         request.headers["last-event-id"] = first.headers["ETag"].strip('"')
         self.assertIn(b"heartbeat", handle(self.db, request).body)
         self.db.execute(
-            text("UPDATE gamespy.profiles SET status=0 WHERE id=:id"), {"id": self.pid}
+            sa.update(Profiles)
+            .values({"status": sa.literal(0)})
+            .where(Profiles.id == sa.bindparam("p_id"))
+            .execution_options(synchronize_session=False),
+            {"p_id": self.pid},
         )
         self.assertIn(b"event: change", handle(self.db, request).body)

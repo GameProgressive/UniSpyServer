@@ -1,17 +1,30 @@
 """PT SDK compatibility and usage classification."""
 
-from core.settings import runtime_options
 import unittest
 from urllib.parse import urlencode
 
-from sqlalchemy import text
+import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql as pg
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
+from backends.library.database.gamespy import Users
+from backends.library.database.protocols.gamespy import (
+    GamespyPtCurrentVersions,
+    GamespyPtFileMirrors,
+    GamespyPtFiles,
+    GamespyPtPatchRoutes,
+    GamespyPtProducts,
+    GamespyPtSubscriptions,
+    GamespyPtUsageEvents,
+    GamespyPtUsageHourly,
+    GamespyPtVersions,
+)
 from backends.protocols.gamespy import pt
 from backends.protocols.gamespy.pt.handlers import PTHandler
 from backends.protocols.gamespy.pt.requests import PTRequest
 from core.contracts.gateway import Request
+from core.settings import runtime_options
 from tests.integration.support.protocol_helpers import in_session
 
 run_pt = in_session(PTHandler, PTRequest)
@@ -44,23 +57,76 @@ class PTTests(unittest.TestCase):
 
     def test_version_and_usage(self):
         self.db.execute(
-            text("""
-            INSERT INTO gamespy.pt_current_versions (product_id,distribution_id,any_distribution,version_unique_id)
-            VALUES (1,0,true,'2'), (1,3,false,'3')
-        """)
-        )
-        self.db.execute(
-            text("""
-            INSERT INTO gamespy.pt_patch_routes
-            (product_id,distribution_id,any_distribution,start_version,any_start_version,end_version,mandatory,file_id,download_url)
-            VALUES (1,0,true,'',true,'2',false,4,NULL),
-            (1,3,false,'',true,'3',false,5,NULL),(1,0,true,'1',false,'3',true,6,'https://example.invalid/p')
-        """)
-        )
-        self.db.execute(
-            text(
-                "INSERT INTO gamespy.pt_versions(product_id,version_unique_id,display_name) VALUES (1,'3','Third')"
+            pg.insert(GamespyPtCurrentVersions)
+            .values(
+                [
+                    {
+                        "product_id": 1,
+                        "distribution_id": 0,
+                        "any_distribution": sa.true(),
+                        "version_unique_id": "2",
+                    },
+                    {
+                        "product_id": 1,
+                        "distribution_id": 3,
+                        "any_distribution": sa.false(),
+                        "version_unique_id": "3",
+                    },
+                ]
             )
+            .execution_options(dml_strategy="orm")
+        )
+        self.db.execute(
+            pg.insert(GamespyPtPatchRoutes)
+            .values(
+                [
+                    {
+                        "product_id": 1,
+                        "distribution_id": 0,
+                        "any_distribution": sa.true(),
+                        "start_version": "",
+                        "any_start_version": sa.true(),
+                        "end_version": "2",
+                        "mandatory": sa.false(),
+                        "file_id": 4,
+                        "download_url": sa.null(),
+                    },
+                    {
+                        "product_id": 1,
+                        "distribution_id": 3,
+                        "any_distribution": sa.false(),
+                        "start_version": "",
+                        "any_start_version": sa.true(),
+                        "end_version": "3",
+                        "mandatory": sa.false(),
+                        "file_id": 5,
+                        "download_url": sa.null(),
+                    },
+                    {
+                        "product_id": 1,
+                        "distribution_id": 0,
+                        "any_distribution": sa.true(),
+                        "start_version": "1",
+                        "any_start_version": sa.false(),
+                        "end_version": "3",
+                        "mandatory": sa.true(),
+                        "file_id": 6,
+                        "download_url": "https://example.invalid/p",
+                    },
+                ]
+            )
+            .execution_options(dml_strategy="orm")
+        )
+        self.db.execute(
+            pg.insert(GamespyPtVersions)
+            .values(
+                {
+                    "product_id": 1,
+                    "version_unique_id": "3",
+                    "display_name": "Third",
+                }
+            )
+            .execution_options(dml_strategy="orm")
         )
         self.assertEqual(
             self.get(productid=1, versionuniqueid="1", distid=3).body,
@@ -68,7 +134,10 @@ class PTTests(unittest.TestCase):
         )
         self.assertIn(b"\\fpfileid\\4", self.get(productid=1, versionuniqueid="1").body)
         self.assertEqual(
-            self.db.scalar(text("SELECT count(*) FROM gamespy.pt_usage_events")), 0
+            self.db.scalar(
+                sa.select(sa.func.count()).select_from(GamespyPtUsageEvents)
+            ),
+            0,
         )
         params = {
             "productid": 1,
@@ -83,26 +152,33 @@ class PTTests(unittest.TestCase):
         self.get("/motd/motd.asp", productid=1, versionuniqueid="3")
         self.assertEqual(
             self.db.scalars(
-                text("SELECT event_kind FROM gamespy.pt_usage_events ORDER BY event_id")
+                sa.select(GamespyPtUsageEvents.event_kind)
+                .select_from(GamespyPtUsageEvents)
+                .order_by(GamespyPtUsageEvents.event_id)
             ).all(),
             ["install", "use", "upgrade", "use"],
         )
         totals = self.db.execute(
-            text(
-                "SELECT sum(installs),sum(upgrades),sum(uses) FROM gamespy.pt_usage_hourly"
-            )
+            sa.select(
+                sa.func.sum(GamespyPtUsageHourly.installs),
+                sa.func.sum(GamespyPtUsageHourly.upgrades),
+                sa.func.sum(GamespyPtUsageHourly.uses),
+            ).select_from(GamespyPtUsageHourly)
         ).one()
         self.assertEqual(tuple(totals), (1, 1, 4))
         self.assertEqual(
             self.db.scalar(
-                text("SELECT gamename FROM gamespy.pt_products WHERE product_id=1")
+                sa.select(GamespyPtProducts.gamename)
+                .select_from(GamespyPtProducts)
+                .where(GamespyPtProducts.product_id == sa.literal(1))
             ),
             "title",
         )
         self.db.execute(
-            text(
-                "UPDATE gamespy.pt_versions SET internal=true WHERE version_unique_id='1'"
-            )
+            sa.update(GamespyPtVersions)
+            .values({"internal": sa.true()})
+            .where(GamespyPtVersions.version_unique_id == sa.literal("1"))
+            .execution_options(synchronize_session=False)
         )
         self.assertEqual(
             self.get(productid=1, versionuniqueid="1").body, b"\\newver\\0\\final\\"
@@ -111,14 +187,46 @@ class PTTests(unittest.TestCase):
     def test_file_lookup(self):
         path = "/dlfileraw.asp"
         self.db.execute(
-            text(
-                "INSERT INTO gamespy.pt_files VALUES (4,'','Any','5 KB'),(4,'sample','Sample','6 KB')"
+            pg.insert(GamespyPtFiles)
+            .values(
+                [
+                    {
+                        "file_id": 4,
+                        "gamename": "",
+                        "description": "Any",
+                        "size": "5 KB",
+                    },
+                    {
+                        "file_id": 4,
+                        "gamename": "sample",
+                        "description": "Sample",
+                        "size": "6 KB",
+                    },
+                ]
             )
+            .execution_options(dml_strategy="orm")
         )
         self.db.execute(
-            text("""
-            INSERT INTO gamespy.pt_file_mirrors VALUES (4,'sample',2,'B','https://b.invalid'),(4,'sample',1,'A','https://a.invalid')
-        """)
+            pg.insert(GamespyPtFileMirrors)
+            .values(
+                [
+                    {
+                        "file_id": 4,
+                        "gamename": "sample",
+                        "display_order": 2,
+                        "name": "B",
+                        "url": "https://b.invalid",
+                    },
+                    {
+                        "file_id": 4,
+                        "gamename": "sample",
+                        "display_order": 1,
+                        "name": "A",
+                        "url": "https://a.invalid",
+                    },
+                ]
+            )
+            .execution_options(dml_strategy="orm")
         )
         self.assertEqual(
             self.get(path, file=4, gamename=" SAMPLE ").body,
@@ -126,19 +234,26 @@ class PTTests(unittest.TestCase):
         )
         self.assertEqual(self.get(path, file=4).body, b"Any\r\n5 KB\r\n")
         self.assertEqual(self.get(path, file=5).status, 404)
-        self.db.execute(text("UPDATE gamespy.pt_files SET description=repeat('x',254)"))
+        self.db.execute(
+            sa.update(GamespyPtFiles)
+            .values({"description": sa.func.repeat(sa.literal("x"), sa.literal(254))})
+            .execution_options(synchronize_session=False)
+        )
         self.assertEqual(self.get(path, file=4).status, 500)
 
     def test_subscription(self):
         path = "/motd/validate.asp"
         uid = self.db.scalar(
-            text(
-                "INSERT INTO gamespy.users(email,password) VALUES ('pt@example.invalid','') RETURNING id"
-            )
+            pg.insert(Users)
+            .values({"email": "pt@example.invalid", "password": ""})
+            .returning(Users.id)
+            .execution_options(dml_strategy="orm")
         )
         self.db.execute(
-            text("INSERT INTO gamespy.pt_subscriptions(user_id,tier) VALUES (:uid,1)"),
-            {"uid": uid},
+            pg.insert(GamespyPtSubscriptions)
+            .values({"user_id": sa.bindparam("p_uid"), "tier": 1})
+            .execution_options(dml_strategy="orm"),
+            {"p_uid": uid},
         )
         self.assertEqual(
             self.get(path, userid=uid, email="PT@example.invalid", cookie=61).body,
@@ -148,7 +263,11 @@ class PTTests(unittest.TestCase):
             self.get(path, userid=uid, email="other@example.invalid").body,
             b"\\isreg\\0",
         )
-        self.db.execute(text("UPDATE gamespy.pt_subscriptions SET expires_at=now()"))
+        self.db.execute(
+            sa.update(GamespyPtSubscriptions)
+            .values({"expires_at": sa.func.now()})
+            .execution_options(synchronize_session=False)
+        )
         self.assertEqual(
             self.get(path, userid=uid, email="pt@example.invalid").body, b"\\isreg\\0"
         )
@@ -166,5 +285,8 @@ class PTTests(unittest.TestCase):
                 self.get(path, productid=1, versionuniqueid="x" * 1025).status, 400
             )
         self.assertEqual(
-            self.db.scalar(text("SELECT count(*) FROM gamespy.pt_usage_events")), 0
+            self.db.scalar(
+                sa.select(sa.func.count()).select_from(GamespyPtUsageEvents)
+            ),
+            0,
         )

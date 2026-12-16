@@ -1,6 +1,9 @@
+#!/usr/bin/env python3
 from fastapi import APIRouter
+from sqlalchemy.orm import Session
 
 from backends.library.abstractions.contracts import RESPONSES_DEF
+from backends.library.database.engine import get_engine
 from backends.protocols.gamespy.web_services.handlers import (
     CreateRecordHandler,
     CreateUserAccountHandler,
@@ -184,7 +187,8 @@ def get_record_count(request: GetRecordCountRequest) -> GetRecordCountResponse:
 
 @router.post(f"{WEB_SERVICES}/SubmissionHandler")
 def submit_game_data(request: WebRequestBase):
-    return submit(request)
+    with Session(get_engine()) as session, session.begin():
+        return submit(request, session)
 
 
 if __name__ == "__main__":

@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from typing import cast
 from uuid import UUID
 
-from sqlalchemy import text
+import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
 from backends.library.database.pg_orm import (
@@ -237,7 +237,12 @@ class PeerChatMembership:
             nick_name=self.user.nick_name
         ).with_for_update().one()
         self.db.execute(
-            text("SELECT pg_advisory_xact_lock(17321, hashtext(:name))"), {"name": name}
+            sa.select(
+                sa.func.pg_advisory_xact_lock(
+                    sa.literal(17321), sa.func.hashtext(sa.bindparam("name"))
+                )
+            ),
+            {"name": name},
         )
         rooms = self.db.query(ChatChannelUserCaches).filter_by(
             nick_name=self.user.nick_name

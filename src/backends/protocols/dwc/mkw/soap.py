@@ -5,11 +5,20 @@ import re
 import time
 from xml.etree import ElementTree as ET
 
-from sqlalchemy import text
+import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql as pg
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 import core.contracts.dwc.mkw_requests as fnt
+from backends.library.database.gamespy import Friendlist
+from backends.library.database.protocols.dwc import (
+    DwcMkwActive,
+    DwcMkwCompetitions,
+    DwcMkwContests,
+    DwcMkwRankings,
+    DwcMkwRegions,
+)
 from core.contracts.dwc.http import Response
 
 RANKINGS = {"GetTopTenRankings", "GetTenAboveRankings", "GetFriendRankings"}
@@ -49,12 +58,33 @@ def _scope(
         return course, 0, 0
     now = int(time.time())
     rows = db.execute(
-        text("""
-        SELECT a.course_id,a.event_id,a.active_from,a.active_until,c.max_time_ms
-        FROM dwc.mkw_active a JOIN dwc.mkw_competitions c USING (game_id,competition_id)
-        WHERE a.game_id=:game AND (a.course_id=:course OR a.event_id=:alias)
-        FOR SHARE OF a,c
-    """),
+        sa.select(
+            DwcMkwActive.course_id,
+            DwcMkwActive.event_id,
+            DwcMkwActive.active_from,
+            DwcMkwActive.active_until,
+            DwcMkwCompetitions.max_time_ms,
+        )
+        .select_from(
+            sa.join(
+                DwcMkwActive,
+                DwcMkwCompetitions,
+                sa.and_(
+                    DwcMkwActive.game_id == DwcMkwCompetitions.game_id,
+                    DwcMkwActive.competition_id == DwcMkwCompetitions.competition_id,
+                ),
+            )
+        )
+        .where(
+            sa.and_(
+                (DwcMkwActive.game_id == sa.bindparam("game")),
+                sa.or_(
+                    (DwcMkwActive.course_id == sa.bindparam("course")),
+                    (DwcMkwActive.event_id == sa.bindparam("alias")),
+                ),
+            )
+        )
+        .with_for_update(read=True, of=[DwcMkwActive, DwcMkwCompetitions]),
         {"game": game, "course": course, "alias": course - 63 if reading else 0},
     ).all()
     if not rows:
@@ -103,15 +133,34 @@ def _submit(
             raise ValueError
     # Validate the complete batch before writing. A faster score invalidates
     # the previous SAKE ghost reference, a tie leaves it in place.
+    incoming = pg.insert(DwcMkwRankings).values(
+        {
+            "game_id": sa.bindparam("game"),
+            "region_id": sa.bindparam("region"),
+            "course_id": sa.bindparam("course"),
+            "event_id": sa.bindparam("event"),
+            "profile_id": sa.bindparam("profile"),
+            "time_ms": sa.bindparam("score"),
+            "user_data": sa.bindparam("data"),
+        }
+    )
     db.execute(
-        text("""
-        INSERT INTO dwc.mkw_rankings AS previous
-          (game_id,region_id,course_id,event_id,profile_id,time_ms,user_data)
-        VALUES (:game,:region,:course,:event,:profile,:score,:data)
-        ON CONFLICT (game_id,region_id,course_id,event_id,profile_id)
-        DO UPDATE SET time_ms=excluded.time_ms,user_data=excluded.user_data,ghost_file=NULL,updated_at=now()
-        WHERE excluded.time_ms<previous.time_ms
-    """),
+        incoming.on_conflict_do_update(
+            index_elements=[
+                "game_id",
+                "region_id",
+                "course_id",
+                "event_id",
+                "profile_id",
+            ],
+            set_={
+                "time_ms": incoming.excluded.time_ms,
+                "user_data": incoming.excluded.user_data,
+                "ghost_file": sa.null(),
+                "updated_at": sa.func.now(),
+            },
+            where=(incoming.excluded.time_ms < DwcMkwRankings.time_ms),
+        ).execution_options(dml_strategy="orm"),
         [
             {
                 "game": game,
@@ -139,20 +188,31 @@ def _ghost(db: Session, node: ET.Element, game: int, region: int, course: int) -
     ):
         raise ValueError
     if not db.scalar(
-        text("""
-        UPDATE dwc.mkw_rankings SET ghost_file=:file
-        WHERE game_id=:game AND region_id=:region AND course_id=:course
-          AND event_id=:event AND profile_id=:profile AND time_ms=:score
-        RETURNING profile_id
-    """),
+        sa.update(DwcMkwRankings)
+        .values({"ghost_file": sa.bindparam("p_file")})
+        .where(
+            sa.and_(
+                (DwcMkwRankings.game_id == sa.bindparam("p_game")),
+                (DwcMkwRankings.region_id == sa.bindparam("p_region")),
+                (DwcMkwRankings.course_id == sa.bindparam("p_course")),
+                (DwcMkwRankings.event_id == sa.bindparam("p_event")),
+                (DwcMkwRankings.profile_id == sa.bindparam("p_profile")),
+                (DwcMkwRankings.time_ms == sa.bindparam("p_score")),
+            )
+        )
+        .returning(DwcMkwRankings.profile_id)
+        .execution_options(synchronize_session=False),
         {
-            "file": file_id,
-            "game": game,
-            "region": region,
-            "course": course,
-            "event": scope[1],
-            "profile": profile,
-            "score": score,
+            f"p_{k}": v
+            for k, v in {
+                "file": file_id,
+                "game": game,
+                "region": region,
+                "course": course,
+                "event": scope[1],
+                "profile": profile,
+                "score": score,
+            }.items()
         },
     ):
         raise ValueError
@@ -172,22 +232,75 @@ def _rankings(
     if scope:
         # Calculate worldwide/regional positions before narrowing the result
         # to friends or to a window around the requesting profile.
-        rows = db.execute(
-            text("""
-            WITH ranked AS (
-                SELECT profile_id, row_number() OVER (ORDER BY time_ms,updated_at,profile_id) AS position,
-                       time_ms,user_data
-                FROM dwc.mkw_rankings
-                WHERE game_id=:game AND region_id=:region AND course_id=:course AND event_id=:event
+        ranked_cte = (
+            sa.select(
+                DwcMkwRankings.profile_id,
+                sa.func.row_number()
+                .over(
+                    order_by=[
+                        DwcMkwRankings.time_ms,
+                        DwcMkwRankings.updated_at,
+                        DwcMkwRankings.profile_id,
+                    ]
+                )
+                .label("position"),
+                DwcMkwRankings.time_ms,
+                DwcMkwRankings.user_data,
             )
-            SELECT * FROM ranked WHERE
-                (:action='GetTopTenRankings' AND position<=10)
-                OR (:action='GetTenAboveRankings' AND
-                    abs(position-(SELECT position FROM ranked WHERE profile_id=:profile))<=10)
-                OR (:action='GetFriendRankings' AND (profile_id=:profile OR profile_id IN
-                    (SELECT target_id FROM gamespy.friend_list WHERE profile_id=:profile)))
-            ORDER BY position
-        """),
+            .select_from(DwcMkwRankings)
+            .where(
+                sa.and_(
+                    (DwcMkwRankings.game_id == sa.bindparam("game")),
+                    (DwcMkwRankings.region_id == sa.bindparam("region")),
+                    (DwcMkwRankings.course_id == sa.bindparam("course")),
+                    (DwcMkwRankings.event_id == sa.bindparam("event")),
+                )
+            )
+            .cte("ranked")
+        )
+        rows = db.execute(
+            sa.select(
+                ranked_cte.c.profile_id,
+                ranked_cte.c.position,
+                ranked_cte.c.time_ms,
+                ranked_cte.c.user_data,
+            )
+            .select_from(ranked_cte)
+            .where(
+                sa.or_(
+                    sa.and_(
+                        (sa.bindparam("action") == sa.literal("GetTopTenRankings")),
+                        (ranked_cte.c.position <= sa.literal(10)),
+                    ),
+                    sa.and_(
+                        (sa.bindparam("action") == sa.literal("GetTenAboveRankings")),
+                        (
+                            sa.func.abs(
+                                ranked_cte.c.position
+                                - sa.select(ranked_cte.c.position)
+                                .select_from(ranked_cte)
+                                .where(
+                                    ranked_cte.c.profile_id == sa.bindparam("profile")
+                                )
+                                .scalar_subquery()
+                            )
+                            <= sa.literal(10)
+                        ),
+                    ),
+                    sa.and_(
+                        (sa.bindparam("action") == sa.literal("GetFriendRankings")),
+                        sa.or_(
+                            (ranked_cte.c.profile_id == sa.bindparam("profile")),
+                            ranked_cte.c.profile_id.in_(
+                                sa.select(Friendlist.target_id)
+                                .select_from(Friendlist)
+                                .where(Friendlist.profile_id == sa.bindparam("profile"))
+                            ),
+                        ),
+                    ),
+                )
+            )
+            .order_by(ranked_cte.c.position),
             {
                 "game": game,
                 "region": region,
@@ -217,9 +330,10 @@ def _run(
     game = _number(node, "gameid")
     if action == "GetRegionalData":
         regions = db.execute(
-            text(
-                "SELECT region_id,region_name FROM dwc.mkw_regions WHERE game_id=:game ORDER BY region_id"
-            ),
+            sa.select(DwcMkwRegions.region_id, DwcMkwRegions.region_name)
+            .select_from(DwcMkwRegions)
+            .where(DwcMkwRegions.game_id == sa.bindparam("game"))
+            .order_by(DwcMkwRegions.region_id),
             {"game": game},
         ).all() or [(0, "Worldwide")]
         ET.SubElement(result, "regioncount").text = str(len(regions))
@@ -236,10 +350,19 @@ def _run(
     course = _number(node, "courseid")
     if action == "GetContestData":
         record = db.execute(
-            text("""
-            SELECT contest_message,special_message,ghosts FROM dwc.mkw_contests
-            WHERE game_id=:game AND region_id=:region AND course_id=:course
-        """),
+            sa.select(
+                DwcMkwContests.contest_message,
+                DwcMkwContests.special_message,
+                DwcMkwContests.ghosts,
+            )
+            .select_from(DwcMkwContests)
+            .where(
+                sa.and_(
+                    (DwcMkwContests.game_id == sa.bindparam("game")),
+                    (DwcMkwContests.region_id == sa.bindparam("region")),
+                    (DwcMkwContests.course_id == sa.bindparam("course")),
+                )
+            ),
             {"game": game, "region": region, "course": course},
         ).first()
         if not record:

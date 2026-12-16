@@ -4,11 +4,14 @@ import threading
 from uuid import UUID, uuid4
 
 import psycopg
+import sqlalchemy as sa
 from psycopg import sql
-from sqlalchemy import text
+from sqlalchemy.dialects import postgresql as pg
 from sqlalchemy.engine import Connection
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from backends.library.database.protocols.common import CommonBrokerEvents
 from core.broker import BrockerBase
 
 from ..database.engine import get_engine
@@ -22,16 +25,24 @@ class PostgresBroker(BrockerBase):
         prune(db, "common.broker_events")
         params = {"topic": topic, "id": str(uuid4()), "payload": message}
         db.execute(
-            text("""
-            INSERT INTO common.broker_events (id, topic, payload)
-            VALUES (:id, :topic, :payload)
-        """),
+            pg.insert(CommonBrokerEvents)
+            .values(
+                {
+                    "id": sa.bindparam("id"),
+                    "topic": sa.bindparam("topic"),
+                    "payload": sa.bindparam("payload"),
+                }
+            )
+            .execution_options(dml_strategy="orm"),
             params,
         )
-        db.execute(text("SELECT pg_notify(:topic, :id)"), params)
+        db.execute(
+            sa.select(sa.func.pg_notify(sa.bindparam("topic"), sa.bindparam("id"))),
+            params,
+        )
 
     def publish_message(self, message: str) -> None:
-        with get_engine().begin() as db:
+        with Session(get_engine()) as db, db.begin():
             self.publish_in(db, self._name, message)
 
     def _connect(self) -> psycopg.Connection:
@@ -73,21 +84,23 @@ class PostgresBroker(BrockerBase):
                                 event_id = UUID(notice.payload)
                             except ValueError:
                                 continue
-                            row = conn.execute(
-                                """
-                                SELECT payload FROM common.broker_events
-                                WHERE id = %s AND topic = %s AND expires_at > clock_timestamp()
-                            """,
-                                (event_id, self._name),
-                            ).fetchone()
-                            if row and not self._stop.is_set():
+                            with Session(get_engine()) as session:
+                                payload = session.scalar(
+                                    sa.select(CommonBrokerEvents.payload).where(
+                                        CommonBrokerEvents.id == event_id,
+                                        CommonBrokerEvents.topic == self._name,
+                                        CommonBrokerEvents.expires_at
+                                        > sa.func.clock_timestamp(),
+                                    )
+                                )
+                            if payload is not None and not self._stop.is_set():
                                 try:
-                                    self.receive_message(row[0])
+                                    self.receive_message(payload)
                                 except Exception as exc:  # noqa: BLE001 - isolate application callbacks
                                     self._logger.error(
                                         f"Broker callback failed: {type(exc).__name__}"
                                     )
-            except psycopg.Error as exc:
+            except (psycopg.Error, SQLAlchemyError) as exc:
                 self._logger.error(f"PostgreSQL listener: {type(exc).__name__}")
                 self._stop.wait(1)
         conn.close()

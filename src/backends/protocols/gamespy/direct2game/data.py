@@ -1,105 +1,284 @@
-from sqlalchemy import text
+import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql as pg
 from sqlalchemy.orm import Session
+
+from backends.library.database.gamespy import Games
+from backends.library.database.protocols.gamespy import (
+    GamespyDirect2gameAccounts,
+    GamespyDirect2gameDownloads,
+    GamespyDirect2gameEntitlements,
+    GamespyDirect2gameItems,
+    GamespyDirect2gameOrders,
+    GamespyDirect2gameOwned,
+    GamespyDirect2gameStores,
+)
 
 
 def select_direct2game_orders(db: Session, params):
     return db.execute(
-        text("""
-        SELECT g.game_id,g.game_name FROM gamespy.direct2game_orders o
-        JOIN gamespy.games g USING(game_id) WHERE o.root_order_id=:root
-            AND o.profile_id=:actor AND o.purchased_at IS NOT NULL AND NOT g.disabled
-    """),
+        sa.select(Games.game_id, Games.game_name)
+        .select_from(
+            sa.join(
+                GamespyDirect2gameOrders,
+                Games,
+                GamespyDirect2gameOrders.game_id == Games.game_id,
+            )
+        )
+        .where(
+            sa.and_(
+                (GamespyDirect2gameOrders.root_order_id == sa.bindparam("root")),
+                (GamespyDirect2gameOrders.profile_id == sa.bindparam("actor")),
+                GamespyDirect2gameOrders.purchased_at.is_not(None),
+                sa.not_(Games.disabled),
+            )
+        ),
         params,
     )
 
 
 def select_direct2game_stores(db: Session, params):
     return db.scalar(
-        text("""
-            SELECT 1 FROM gamespy.direct2game_stores
-            WHERE game_id=:game AND status_id=10 LIMIT 1 FOR SHARE
-        """),
+        sa.select(sa.literal(1))
+        .select_from(GamespyDirect2gameStores)
+        .where(
+            sa.and_(
+                (GamespyDirect2gameStores.game_id == sa.bindparam("game")),
+                (GamespyDirect2gameStores.status_id == sa.literal(10)),
+            )
+        )
+        .limit(sa.literal(1))
+        .with_for_update(read=True),
         params,
     )
 
 
 def select_direct2game_accounts(db: Session, params):
     return db.execute(
-        text("""
-        SELECT valid AND expires_at>now() AS active,status_code
-        FROM gamespy.direct2game_accounts
-        WHERE profile_id=:actor AND game_id=:game AND account_id=:account FOR SHARE
-    """),
+        sa.select(
+            sa.and_(
+                GamespyDirect2gameAccounts.valid,
+                (GamespyDirect2gameAccounts.expires_at > sa.func.now()),
+            ).label("active"),
+            GamespyDirect2gameAccounts.status_code,
+        )
+        .select_from(GamespyDirect2gameAccounts)
+        .where(
+            sa.and_(
+                (GamespyDirect2gameAccounts.profile_id == sa.bindparam("actor")),
+                (GamespyDirect2gameAccounts.game_id == sa.bindparam("game")),
+                (GamespyDirect2gameAccounts.account_id == sa.bindparam("account")),
+            )
+        )
+        .with_for_update(read=True),
         params,
     )
 
 
 def select_direct2game_items(db: Session, params):
     return db.execute(
-        text("""
-        SELECT i.*,s.status_id FROM gamespy.direct2game_items i
-        JOIN gamespy.direct2game_stores s USING(game_id,version,region,access_token)
-        WHERE i.game_id=:game AND i.item_id=ANY(:ids)
-        ORDER BY i.item_id FOR SHARE
-    """),
+        sa.select(
+            GamespyDirect2gameItems.game_id,
+            GamespyDirect2gameItems.version,
+            GamespyDirect2gameItems.region,
+            GamespyDirect2gameItems.access_token,
+            GamespyDirect2gameItems.item_id,
+            GamespyDirect2gameItems.external_id,
+            GamespyDirect2gameItems.name,
+            GamespyDirect2gameItems.price_cents,
+            GamespyDirect2gameItems.tax_cents,
+            GamespyDirect2gameItems.culture_code,
+            GamespyDirect2gameItems.currency_code,
+            GamespyDirect2gameItems.release_date,
+            GamespyDirect2gameItems.file_size_bytes,
+            GamespyDirect2gameItems.publisher,
+            GamespyDirect2gameItems.developer,
+            GamespyDirect2gameItems.summary,
+            GamespyDirect2gameItems.package_id,
+            GamespyDirect2gameItems.categories,
+            GamespyDirect2gameItems.images,
+            GamespyDirect2gameItems.extensions,
+            GamespyDirect2gameStores.status_id,
+        )
+        .select_from(
+            sa.join(
+                GamespyDirect2gameItems,
+                GamespyDirect2gameStores,
+                sa.and_(
+                    GamespyDirect2gameItems.game_id == GamespyDirect2gameStores.game_id,
+                    GamespyDirect2gameItems.version == GamespyDirect2gameStores.version,
+                    GamespyDirect2gameItems.region == GamespyDirect2gameStores.region,
+                    GamespyDirect2gameItems.access_token
+                    == GamespyDirect2gameStores.access_token,
+                ),
+            )
+        )
+        .where(
+            sa.and_(
+                (GamespyDirect2gameItems.game_id == sa.bindparam("game")),
+                (GamespyDirect2gameItems.item_id == sa.any_(sa.bindparam("ids"))),
+            )
+        )
+        .order_by(GamespyDirect2gameItems.item_id)
+        .with_for_update(read=True),
         params,
     )
 
 
 def insert_direct2game_orders(db: Session, params):
     return db.execute(
-        text("""
-        INSERT INTO gamespy.direct2game_orders(root_order_id,profile_id,game_id,quote,quote_status,line_status)
-        VALUES(:root,:actor,:game,CAST(:quote AS jsonb),:status,:lines) RETURNING quoted_at
-    """),
+        pg.insert(GamespyDirect2gameOrders)
+        .values(
+            {
+                "root_order_id": sa.bindparam("root"),
+                "profile_id": sa.bindparam("actor"),
+                "game_id": sa.bindparam("game"),
+                "quote": sa.cast(
+                    sa.type_coerce(sa.bindparam("quote"), sa.Text), pg.JSONB
+                ),
+                "quote_status": sa.bindparam("status"),
+                "line_status": sa.bindparam("lines"),
+            }
+        )
+        .returning(GamespyDirect2gameOrders.quoted_at)
+        .execution_options(dml_strategy="orm"),
         params,
     )
 
 
 def select_direct2game_downloads(db: Session, params):
     return db.execute(
-        text("""
-            SELECT item_id,download_url_id,file_id,sequence,asset_type,version,name
-            FROM gamespy.direct2game_downloads WHERE game_id=:game AND item_id=ANY(:ids)
-            ORDER BY item_id,sequence,download_url_id FOR SHARE
-        """),
+        sa.select(
+            GamespyDirect2gameDownloads.item_id,
+            GamespyDirect2gameDownloads.download_url_id,
+            GamespyDirect2gameDownloads.file_id,
+            GamespyDirect2gameDownloads.sequence,
+            GamespyDirect2gameDownloads.asset_type,
+            GamespyDirect2gameDownloads.version,
+            GamespyDirect2gameDownloads.name,
+        )
+        .select_from(GamespyDirect2gameDownloads)
+        .where(
+            sa.and_(
+                (GamespyDirect2gameDownloads.game_id == sa.bindparam("game")),
+                (GamespyDirect2gameDownloads.item_id == sa.any_(sa.bindparam("ids"))),
+            )
+        )
+        .order_by(
+            GamespyDirect2gameDownloads.item_id,
+            GamespyDirect2gameDownloads.sequence,
+            GamespyDirect2gameDownloads.download_url_id,
+        )
+        .with_for_update(read=True),
         params,
     )
 
 
 def select_direct2game_entitlements(db: Session, params):
     return db.execute(
-        text("""
-            SELECT * FROM gamespy.direct2game_entitlements
-            WHERE profile_id=:actor AND game_id=:game AND item_id=ANY(:ids)
-            ORDER BY item_id FOR SHARE
-        """),
+        sa.select(
+            GamespyDirect2gameEntitlements.profile_id,
+            GamespyDirect2gameEntitlements.game_id,
+            GamespyDirect2gameEntitlements.item_id,
+            GamespyDirect2gameEntitlements.quantity,
+            GamespyDirect2gameEntitlements.enabled,
+            GamespyDirect2gameEntitlements.licenses,
+            GamespyDirect2gameEntitlements.included_items,
+            GamespyDirect2gameEntitlements.activation_code,
+        )
+        .select_from(GamespyDirect2gameEntitlements)
+        .where(
+            sa.and_(
+                (GamespyDirect2gameEntitlements.profile_id == sa.bindparam("actor")),
+                (GamespyDirect2gameEntitlements.game_id == sa.bindparam("game")),
+                (
+                    GamespyDirect2gameEntitlements.item_id
+                    == sa.any_(sa.bindparam("ids"))
+                ),
+            )
+        )
+        .order_by(GamespyDirect2gameEntitlements.item_id)
+        .with_for_update(read=True),
         params,
     )
 
 
 def update_direct2game_orders(db: Session, params):
     return db.execute(
-        text("""
-        UPDATE gamespy.direct2game_orders
-        SET purchased_at=coalesce(purchased_at,now()),purchase=CAST(:receipt AS jsonb),
-            purchase_status=:status,owned_ids=:owned WHERE root_order_id=:root
-    """),
-        params,
+        sa.update(GamespyDirect2gameOrders)
+        .values(
+            {
+                "purchased_at": sa.func.coalesce(
+                    GamespyDirect2gameOrders.purchased_at, sa.func.now()
+                ),
+                "purchase": sa.cast(
+                    sa.type_coerce(params["receipt"], sa.Text),
+                    pg.JSONB,
+                ),
+                "purchase_status": params["status"],
+                "owned_ids": params["owned"],
+            }
+        )
+        .where(GamespyDirect2gameOrders.root_order_id == params["root"])
+        .execution_options(synchronize_session=False)
     )
 
 
 def select_direct2game_orders_place(db: Session, params):
     return db.execute(
-        text("""
-        SELECT * FROM gamespy.direct2game_orders
-        WHERE profile_id=:actor AND game_id=:game AND quote=CAST(:order AS jsonb)
-          AND (:root='' OR root_order_id=:root)
-          AND (purchase_status IS NOT NULL OR quoted_at>now()-interval '30 minutes')
-        ORDER BY CASE WHEN purchase_status IN (1,61) THEN 2
-                      WHEN purchase_status IS NULL THEN 1 ELSE 0 END DESC,
-                 quoted_at DESC,root_order_id DESC LIMIT 1 FOR UPDATE
-    """),
+        sa.select(
+            GamespyDirect2gameOrders.root_order_id,
+            GamespyDirect2gameOrders.profile_id,
+            GamespyDirect2gameOrders.game_id,
+            GamespyDirect2gameOrders.quoted_at,
+            GamespyDirect2gameOrders.quote,
+            GamespyDirect2gameOrders.quote_status,
+            GamespyDirect2gameOrders.line_status,
+            GamespyDirect2gameOrders.purchase,
+            GamespyDirect2gameOrders.purchased_at,
+            GamespyDirect2gameOrders.purchase_status,
+            GamespyDirect2gameOrders.owned_ids,
+        )
+        .select_from(GamespyDirect2gameOrders)
+        .where(
+            sa.and_(
+                (GamespyDirect2gameOrders.profile_id == sa.bindparam("actor")),
+                (GamespyDirect2gameOrders.game_id == sa.bindparam("game")),
+                (
+                    GamespyDirect2gameOrders.quote
+                    == sa.cast(sa.type_coerce(sa.bindparam("order"), sa.Text), pg.JSONB)
+                ),
+                sa.or_(
+                    (sa.bindparam("root") == sa.literal("")),
+                    (GamespyDirect2gameOrders.root_order_id == sa.bindparam("root")),
+                ),
+                sa.or_(
+                    GamespyDirect2gameOrders.purchase_status.is_not(None),
+                    (
+                        GamespyDirect2gameOrders.quoted_at
+                        > (
+                            sa.func.now()
+                            - sa.cast(sa.literal("30 minutes"), pg.INTERVAL)
+                        )
+                    ),
+                ),
+            )
+        )
+        .order_by(
+            sa.case(
+                (
+                    GamespyDirect2gameOrders.purchase_status.in_(
+                        [sa.literal(1), sa.literal(61)]
+                    ),
+                    sa.literal(2),
+                ),
+                (GamespyDirect2gameOrders.purchase_status.is_(None), sa.literal(1)),
+                else_=sa.literal(0),
+            ).desc(),
+            GamespyDirect2gameOrders.quoted_at.desc(),
+            GamespyDirect2gameOrders.root_order_id.desc(),
+        )
+        .limit(sa.literal(1))
+        .with_for_update(),
         params,
     )
 
@@ -114,91 +293,275 @@ def query_placed_placed(db: Session, query, params):
 
 def select_direct2game_orders_history(db: Session, params):
     return db.execute(
-        text("""
-        SELECT * FROM gamespy.direct2game_orders
-        WHERE profile_id=:actor AND game_id=:game AND purchased_at IS NOT NULL
-          AND EXISTS(SELECT FROM gamespy.direct2game_stores WHERE game_id=:game AND access_token=:token)
-        ORDER BY purchased_at,root_order_id
-    """),
+        sa.select(
+            GamespyDirect2gameOrders.root_order_id,
+            GamespyDirect2gameOrders.profile_id,
+            GamespyDirect2gameOrders.game_id,
+            GamespyDirect2gameOrders.quoted_at,
+            GamespyDirect2gameOrders.quote,
+            GamespyDirect2gameOrders.quote_status,
+            GamespyDirect2gameOrders.line_status,
+            GamespyDirect2gameOrders.purchase,
+            GamespyDirect2gameOrders.purchased_at,
+            GamespyDirect2gameOrders.purchase_status,
+            GamespyDirect2gameOrders.owned_ids,
+        )
+        .select_from(GamespyDirect2gameOrders)
+        .where(
+            sa.and_(
+                (GamespyDirect2gameOrders.profile_id == sa.bindparam("actor")),
+                (GamespyDirect2gameOrders.game_id == sa.bindparam("game")),
+                GamespyDirect2gameOrders.purchased_at.is_not(None),
+                sa.select(sa.literal(1))
+                .select_from(GamespyDirect2gameStores)
+                .where(
+                    sa.and_(
+                        (GamespyDirect2gameStores.game_id == sa.bindparam("game")),
+                        (
+                            GamespyDirect2gameStores.access_token
+                            == sa.bindparam("token")
+                        ),
+                    )
+                )
+                .exists(),
+            )
+        )
+        .order_by(
+            GamespyDirect2gameOrders.purchased_at,
+            GamespyDirect2gameOrders.root_order_id,
+        ),
         params,
     )
 
 
 def select_direct2game_stores_browse(db: Session, params):
     return db.execute(
-        text("""
-        SELECT status_id,extensions FROM gamespy.direct2game_stores
-        WHERE game_id=:game AND version=:version AND region=:region AND access_token=:token
-    """),
+        sa.select(
+            GamespyDirect2gameStores.status_id, GamespyDirect2gameStores.extensions
+        )
+        .select_from(GamespyDirect2gameStores)
+        .where(
+            sa.and_(
+                (GamespyDirect2gameStores.game_id == sa.bindparam("game")),
+                (GamespyDirect2gameStores.version == sa.bindparam("version")),
+                (GamespyDirect2gameStores.region == sa.bindparam("region")),
+                (GamespyDirect2gameStores.access_token == sa.bindparam("token")),
+            )
+        ),
         params,
     )
 
 
 def select_direct2game_items_browse(db: Session, params):
+    c_ref = (
+        sa.func.unnest(GamespyDirect2gameItems.categories)
+        .table_valued("c")
+        .render_derived()
+    )
     return db.execute(
-        text("""
-        SELECT * FROM gamespy.direct2game_items
-        WHERE game_id=:game AND version=:version AND region=:region AND access_token=:token
-            AND (CAST(:item AS bigint) IS NULL OR item_id=:item)
-            AND (CAST(:category AS text) IS NULL OR EXISTS(
-                SELECT FROM unnest(categories) c WHERE lower(c)=lower(:category)))
-        ORDER BY item_id
-    """),
+        sa.select(
+            GamespyDirect2gameItems.game_id,
+            GamespyDirect2gameItems.version,
+            GamespyDirect2gameItems.region,
+            GamespyDirect2gameItems.access_token,
+            GamespyDirect2gameItems.item_id,
+            GamespyDirect2gameItems.external_id,
+            GamespyDirect2gameItems.name,
+            GamespyDirect2gameItems.price_cents,
+            GamespyDirect2gameItems.tax_cents,
+            GamespyDirect2gameItems.culture_code,
+            GamespyDirect2gameItems.currency_code,
+            GamespyDirect2gameItems.release_date,
+            GamespyDirect2gameItems.file_size_bytes,
+            GamespyDirect2gameItems.publisher,
+            GamespyDirect2gameItems.developer,
+            GamespyDirect2gameItems.summary,
+            GamespyDirect2gameItems.package_id,
+            GamespyDirect2gameItems.categories,
+            GamespyDirect2gameItems.images,
+            GamespyDirect2gameItems.extensions,
+        )
+        .select_from(GamespyDirect2gameItems)
+        .where(
+            sa.and_(
+                (GamespyDirect2gameItems.game_id == sa.bindparam("game")),
+                (GamespyDirect2gameItems.version == sa.bindparam("version")),
+                (GamespyDirect2gameItems.region == sa.bindparam("region")),
+                (GamespyDirect2gameItems.access_token == sa.bindparam("token")),
+                sa.or_(
+                    sa.cast(sa.bindparam("item"), sa.BigInteger).is_(None),
+                    (GamespyDirect2gameItems.item_id == sa.bindparam("item")),
+                ),
+                sa.or_(
+                    sa.cast(sa.bindparam("category"), sa.Text).is_(None),
+                    sa.select(sa.literal(1))
+                    .select_from(c_ref)
+                    .where(
+                        sa.func.lower(c_ref.c.c)
+                        == sa.func.lower(sa.bindparam("category"))
+                    )
+                    .exists(),
+                ),
+            )
+        )
+        .order_by(GamespyDirect2gameItems.item_id),
         params,
     )
 
 
 def select_direct2game_stores_accounts(db: Session, params):
     return db.scalar(
-        text(
-            "SELECT 1 FROM gamespy.direct2game_stores WHERE game_id=:game AND status_id=10 LIMIT 1"
-        ),
+        sa.select(sa.literal(1))
+        .select_from(GamespyDirect2gameStores)
+        .where(
+            sa.and_(
+                (GamespyDirect2gameStores.game_id == sa.bindparam("game")),
+                (GamespyDirect2gameStores.status_id == sa.literal(10)),
+            )
+        )
+        .limit(sa.literal(1)),
         params,
     )
 
 
 def select_direct2game_accounts_accounts(db: Session, params):
     return db.execute(
-        text("""
-        SELECT account_id,label,expires_at,(valid AND expires_at>now()) AS usable,is_default
-        FROM gamespy.direct2game_accounts WHERE game_id=:game AND profile_id=:actor
-          AND (NOT :valid OR (valid AND expires_at>now()))
-        ORDER BY is_default DESC,account_id
-    """),
+        sa.select(
+            GamespyDirect2gameAccounts.account_id,
+            GamespyDirect2gameAccounts.label,
+            GamespyDirect2gameAccounts.expires_at,
+            sa.and_(
+                GamespyDirect2gameAccounts.valid,
+                (GamespyDirect2gameAccounts.expires_at > sa.func.now()),
+            ).label("usable"),
+            GamespyDirect2gameAccounts.is_default,
+        )
+        .select_from(GamespyDirect2gameAccounts)
+        .where(
+            sa.and_(
+                (GamespyDirect2gameAccounts.game_id == sa.bindparam("game")),
+                (GamespyDirect2gameAccounts.profile_id == sa.bindparam("actor")),
+                sa.or_(
+                    sa.not_(sa.bindparam("valid")),
+                    sa.and_(
+                        GamespyDirect2gameAccounts.valid,
+                        (GamespyDirect2gameAccounts.expires_at > sa.func.now()),
+                    ),
+                ),
+            )
+        )
+        .order_by(
+            GamespyDirect2gameAccounts.is_default.desc(),
+            GamespyDirect2gameAccounts.account_id,
+        ),
         params,
     )
 
 
 def select_direct2game_downloads_download(db: Session, params):
     return db.execute(
-        text("""
-        SELECT d.url,d.headers FROM gamespy.direct2game_downloads d
-        JOIN gamespy.direct2game_owned o USING(game_id,item_id)
-        WHERE d.game_id=:game AND o.profile_id=:actor AND d.file_id=:file
-    """),
+        sa.select(GamespyDirect2gameDownloads.url, GamespyDirect2gameDownloads.headers)
+        .select_from(
+            sa.join(
+                GamespyDirect2gameDownloads,
+                GamespyDirect2gameOwned,
+                sa.and_(
+                    GamespyDirect2gameDownloads.game_id
+                    == GamespyDirect2gameOwned.game_id,
+                    GamespyDirect2gameDownloads.item_id
+                    == GamespyDirect2gameOwned.item_id,
+                ),
+            )
+        )
+        .where(
+            sa.and_(
+                (GamespyDirect2gameDownloads.game_id == sa.bindparam("game")),
+                (GamespyDirect2gameOwned.profile_id == sa.bindparam("actor")),
+                (GamespyDirect2gameDownloads.file_id == sa.bindparam("file")),
+            )
+        ),
         params,
     )
 
 
 def select_direct2game_items_activation(db: Session, params):
     return db.execute(
-        text("""
-        SELECT i.item_id,e.activation_code FROM gamespy.direct2game_items i
-        JOIN gamespy.direct2game_owned o USING(game_id,item_id)
-        JOIN gamespy.direct2game_entitlements e USING(game_id,item_id,profile_id)
-        WHERE i.game_id=:game AND o.profile_id=:actor AND i.package_id=:package
-            AND e.enabled AND e.activation_code IS NOT NULL
-    """),
+        sa.select(
+            GamespyDirect2gameItems.item_id,
+            GamespyDirect2gameEntitlements.activation_code,
+        )
+        .select_from(
+            sa.join(
+                sa.join(
+                    GamespyDirect2gameItems,
+                    GamespyDirect2gameOwned,
+                    sa.and_(
+                        GamespyDirect2gameItems.game_id
+                        == GamespyDirect2gameOwned.game_id,
+                        GamespyDirect2gameItems.item_id
+                        == GamespyDirect2gameOwned.item_id,
+                    ),
+                ),
+                GamespyDirect2gameEntitlements,
+                sa.and_(
+                    GamespyDirect2gameItems.game_id
+                    == GamespyDirect2gameEntitlements.game_id,
+                    GamespyDirect2gameItems.item_id
+                    == GamespyDirect2gameEntitlements.item_id,
+                    GamespyDirect2gameOwned.profile_id
+                    == GamespyDirect2gameEntitlements.profile_id,
+                ),
+            )
+        )
+        .where(
+            sa.and_(
+                (GamespyDirect2gameItems.game_id == sa.bindparam("game")),
+                (GamespyDirect2gameOwned.profile_id == sa.bindparam("actor")),
+                (GamespyDirect2gameItems.package_id == sa.bindparam("package")),
+                GamespyDirect2gameEntitlements.enabled,
+                GamespyDirect2gameEntitlements.activation_code.is_not(None),
+            )
+        ),
         params,
     )
 
 
 def select_direct2game_downloads_updates(db: Session, params):
     return db.execute(
-        text("""
-        SELECT d.* FROM gamespy.direct2game_downloads d
-        JOIN gamespy.direct2game_owned o USING(game_id,item_id)
-        WHERE d.game_id=:game AND o.profile_id=:actor ORDER BY d.item_id,d.download_url_id
-    """),
+        sa.select(
+            GamespyDirect2gameDownloads.game_id,
+            GamespyDirect2gameDownloads.item_id,
+            GamespyDirect2gameDownloads.download_url_id,
+            GamespyDirect2gameDownloads.file_id,
+            GamespyDirect2gameDownloads.sequence,
+            GamespyDirect2gameDownloads.name,
+            GamespyDirect2gameDownloads.asset_type,
+            GamespyDirect2gameDownloads.version,
+            GamespyDirect2gameDownloads.url,
+            GamespyDirect2gameDownloads.headers,
+            GamespyDirect2gameDownloads.requirement,
+        )
+        .select_from(
+            sa.join(
+                GamespyDirect2gameDownloads,
+                GamespyDirect2gameOwned,
+                sa.and_(
+                    GamespyDirect2gameDownloads.game_id
+                    == GamespyDirect2gameOwned.game_id,
+                    GamespyDirect2gameDownloads.item_id
+                    == GamespyDirect2gameOwned.item_id,
+                ),
+            )
+        )
+        .where(
+            sa.and_(
+                (GamespyDirect2gameDownloads.game_id == sa.bindparam("game")),
+                (GamespyDirect2gameOwned.profile_id == sa.bindparam("actor")),
+            )
+        )
+        .order_by(
+            GamespyDirect2gameDownloads.item_id,
+            GamespyDirect2gameDownloads.download_url_id,
+        ),
         params,
     )

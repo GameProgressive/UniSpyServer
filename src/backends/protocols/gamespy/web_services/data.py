@@ -20,9 +20,6 @@ from backends.library.database.pg_orm import (
 from backends.library.database.sake import SakeRating, SakeTablePolicy
 from backends.protocols.gamespy.partner import allows_title, local_accounts
 from backends.protocols.gamespy.presence_connection_manager.tickets import resolve
-from core.contracts.web_services.auth.exceptions import (
-    AuthException,
-)
 from core.contracts.web_services.sake.enums import SakeCode
 from core.contracts.web_services.sake.exceptions import (
     SakeException,
@@ -53,13 +50,7 @@ def is_user_exist(
         .first()
     )
 
-    if result is None:
-        return False
-    else:
-        return True
-
-    if result is None:
-        raise AuthException("No account exists with the provided email address.")
+    return result is not None
 
 
 def authenticate_profile(
@@ -205,7 +196,7 @@ def _owner(session: Session, req) -> int:
             )
         ):
             raise SakeException(SakeCode.SECRET_KEY_INVALID.value, req.command_name)
-        profile_id = resolve(ticket)
+        profile_id = resolve(ticket, session)
         owner = session.scalar(
             select(Profiles.id)
             .join(Users)

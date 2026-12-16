@@ -1,17 +1,18 @@
 """Game ownership, routing, admission and datagram compatibility."""
 
-from core.settings import runtime_options
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 
-from sqlalchemy import text
+import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
+from backends.library.database.protocols.ea import EaTheaterGames, EaTheaterPlayers
 from backends.routers.ea.theater import COMMANDS as Theater_COMMANDS
 from core.contracts.ea.frames import HEADER, decode, encode
 from core.contracts.gateway import Request
+from core.settings import runtime_options
 from tests.integration.support.protocol_helpers import commands_in_session
 
 handle = commands_in_session("Theater", Theater_COMMANDS)
@@ -125,16 +126,20 @@ class TheaterTests(unittest.TestCase):
         self.assertFalse(self.send(self.client, "EGAM", GID=gid, PID=1).close)
         handle(self.db, self.client.model_copy(update={"method": "CLOSE"}))
         self.assertEqual(
-            self.db.scalar(text("SELECT COUNT(*) FROM ea.theater_players")), 0
+            self.db.scalar(sa.select(sa.func.count()).select_from(EaTheaterPlayers)), 0
         )
         self.send(self.client, "EGAM", GID=gid, PID=1)
-        self.db.execute(text("UPDATE ea.theater_games SET expires_at=now()"))
+        self.db.execute(
+            sa.update(EaTheaterGames)
+            .values({"expires_at": sa.func.now()})
+            .execution_options(synchronize_session=False)
+        )
         ping = handle(self.db, self.host.model_copy(update={"method": "TICK"}))
         self.assertEqual(decode(ping.body).kind, "PING")
         self.assertTrue(self.send(self.client, "GDAT", GID=gid).close)
         handle(self.db, self.host.model_copy(update={"method": "CLOSE"}))
         self.assertEqual(
-            self.db.scalar(text("SELECT COUNT(*) FROM ea.theater_players")), 0
+            self.db.scalar(sa.select(sa.func.count()).select_from(EaTheaterPlayers)), 0
         )
 
     def test_game_capacity(self):
@@ -167,8 +172,13 @@ class TheaterTests(unittest.TestCase):
                 results = list(pool.map(join, ["player1", "player2"]))
             self.assertEqual(sum(results), 1)
             owner = self.db.scalar(
-                text(
-                    "SELECT owner FROM ea.theater_players WHERE game_id=:gid AND pid='9'"
+                sa.select(EaTheaterPlayers.owner)
+                .select_from(EaTheaterPlayers)
+                .where(
+                    sa.and_(
+                        (EaTheaterPlayers.game_id == sa.bindparam("gid")),
+                        (EaTheaterPlayers.pid == sa.literal("9")),
+                    )
                 ),
                 {"gid": int(gid)},
             )

@@ -6,8 +6,14 @@ to select the destination. Never execute SQL from the input file.
 
 import io
 import sys
+from pathlib import Path
 
-import psycopg
+import sqlalchemy as sa
+from sqlalchemy.orm import Session
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from backends.library.database.gamespy import Partner
 
 TABLES = {
     "COPY unispy.games (gameid, gamename, secretkey, description, disabled) FROM stdin;": "COPY gamespy.games (game_id, game_name, secret_key, description, disabled) FROM STDIN",
@@ -18,7 +24,10 @@ TABLES = {
 
 def main():
     pending = dict(TABLES)
-    with psycopg.connect("") as connection, connection.cursor() as cursor:
+    with Session(sa.create_engine("postgresql+psycopg://")) as db, db.begin():
+        driver = db.connection().connection.driver_connection
+        if driver is None:
+            raise RuntimeError("Catalog import requires a PostgreSQL connection")
         for line in sys.stdin:
             statement = pending.pop(line.rstrip("\n"), None)
             if statement is None:
@@ -30,15 +39,23 @@ def main():
                 data.write(row)
             else:
                 raise ValueError("Incomplete catalog COPY block")
-            with cursor.copy(statement) as copy:
+            with (
+                driver.cursor() as cursor,
+                cursor.copy(statement) as copy,
+            ):
                 copy.write(data.getvalue())
         if pending:
             raise ValueError("Expected games, grouplist and partner from a P0 dump")
-        cursor.execute("""
-            SELECT setval(pg_get_serial_sequence('gamespy.partner', 'partner_id'),
-                          COALESCE(max(partner_id), 1), max(partner_id) IS NOT NULL)
-            FROM gamespy.partner
-        """)
+        last = sa.func.max(Partner.partner_id)
+        db.execute(
+            sa.select(
+                sa.func.setval(
+                    sa.func.pg_get_serial_sequence("gamespy.partner", "partner_id"),
+                    sa.func.coalesce(last, 1),
+                    last.is_not(None),
+                )
+            )
+        )
 
 
 if __name__ == "__main__":

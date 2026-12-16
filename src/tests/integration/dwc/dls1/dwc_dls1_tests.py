@@ -1,6 +1,5 @@
 """DLS1 content publication and download against real PostgreSQL and NAS."""
 
-from core.settings import runtime_options
 import base64
 import json
 import secrets
@@ -9,16 +8,19 @@ import unittest
 from unittest.mock import patch
 from urllib.parse import urlencode
 
-from sqlalchemy import text
+import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql as pg
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
+from backends.library.database.protocols.dwc import DwcDls1Content
 from backends.protocols.dwc.dls1.handlers import DLS1Handler
 from backends.protocols.dwc.dls1.requests import DLS1Request
 from backends.protocols.dwc.nas.handlers import NASHandler
 from backends.protocols.dwc.nas.requests import NASRequest
 from core.contracts.dwc.form import decode_dwc_form, encode_dwc_form
 from core.contracts.dwc.http import Request, Response
+from core.settings import runtime_options
 from tests.integration.support.protocol_helpers import in_session
 
 run_nas = in_session(NASHandler, NASRequest)
@@ -117,13 +119,39 @@ class Dls1Tests(unittest.TestCase):
         self.assertEqual(self.download("contents", contents="gift1").status, 404)
 
     def test_large_list_streaming_and_upload_limits(self):
+        i = (
+            sa.func.generate_series(sa.literal(1), sa.literal(302))
+            .table_valued("i")
+            .render_derived()
+        )
         self.db.execute(
-            text("""
-            INSERT INTO dwc.dls1_content
-                (environment, gamecd, filename, description, attr1, attr2, attr3, body)
-            SELECT 'development', 'TEST', lpad(i::text, 3, '0'), 'Gift', '', '', '', 'x'
-            FROM generate_series(1, 302) AS i
-        """)
+            pg.insert(DwcDls1Content)
+            .from_select(
+                [
+                    "environment",
+                    "gamecd",
+                    "filename",
+                    "description",
+                    "attr1",
+                    "attr2",
+                    "attr3",
+                    "body",
+                ],
+                sa.select(
+                    sa.literal("development"),
+                    sa.literal("TEST"),
+                    sa.func.lpad(
+                        sa.cast(i.c.i, sa.Text), sa.literal(3), sa.literal("0")
+                    ),
+                    sa.literal("Gift"),
+                    sa.literal(""),
+                    sa.literal(""),
+                    sa.literal(""),
+                    sa.literal(b"x"),
+                ).select_from(i),
+                include_defaults=False,
+            )
+            .execution_options(dml_strategy="orm")
         )
         self.assertEqual(self.download("count").body, b"302")
         self.assertEqual(len(self.download("list").body.splitlines()), 302)

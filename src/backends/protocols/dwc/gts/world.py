@@ -1,8 +1,15 @@
 """World Exchange state machine. Each call runs inside the DWC request transaction."""
 
-from sqlalchemy import text
+import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql as pg
 from sqlalchemy.orm import Session
 
+from backends.library.database.protocols.dwc import (
+    DwcGtsHistory,
+    DwcGtsPending,
+    DwcGtsProfiles,
+    DwcGtsRecords,
+)
 from backends.protocols.dwc.pokemon import plain
 from core.contracts.dwc.http import Response
 from core.contracts.dwc.pokemon import Query
@@ -30,25 +37,68 @@ def _search(
     prefix = _OK if generation == 5 else b""
     if count == 0:
         return prefix
+    incoming = pg.insert(DwcGtsProfiles).values(
+        {
+            "generation": sa.bindparam("g"),
+            "pid": sa.bindparam("pid"),
+            "last_search": sa.bindparam("now"),
+            "updated_at": sa.bindparam("now"),
+        }
+    )
     db.execute(
-        text("""
-        INSERT INTO dwc.gts_profiles (generation,pid,last_search,updated_at)
-        VALUES (:g,:pid,:now,:now)
-        ON CONFLICT (generation,pid) DO UPDATE SET last_search=:now, updated_at=:now
-    """),
+        incoming.on_conflict_do_update(
+            index_elements=["generation", "pid"],
+            set_={
+                "last_search": sa.bindparam("now"),
+                "updated_at": sa.bindparam("now"),
+            },
+        ).execution_options(dml_strategy="orm"),
         {"g": generation, "pid": pid, "now": now},
     )
     rows = db.scalars(
-        text("""
-        SELECT body FROM dwc.gts_records
-        WHERE generation=:g AND pid<>:pid AND NOT exchanged
-          AND get_byte(body,236)+get_byte(body,237)*256=:species
-          AND (:gender=3 OR get_byte(body,238)=:gender)
-          AND get_byte(body,239) BETWEEN :minimum AND :maximum
-          AND (:country=0 OR get_byte(body,:offset)=:country)
-          AND (locked_until IS NULL OR locked_until<:now OR locked_by=:pid)
-        ORDER BY deposited_at DESC, trade_id DESC LIMIT :limit
-    """),
+        sa.select(DwcGtsRecords.body)
+        .select_from(DwcGtsRecords)
+        .where(
+            sa.and_(
+                (DwcGtsRecords.generation == sa.bindparam("g")),
+                (DwcGtsRecords.pid != sa.bindparam("pid")),
+                sa.not_(DwcGtsRecords.exchanged),
+                (
+                    (
+                        sa.func.get_byte(DwcGtsRecords.body, sa.literal(236))
+                        + (
+                            sa.func.get_byte(DwcGtsRecords.body, sa.literal(237))
+                            * sa.literal(256)
+                        )
+                    )
+                    == sa.bindparam("species")
+                ),
+                sa.or_(
+                    (sa.bindparam("gender") == sa.literal(3)),
+                    (
+                        sa.func.get_byte(DwcGtsRecords.body, sa.literal(238))
+                        == sa.bindparam("gender")
+                    ),
+                ),
+                sa.func.get_byte(DwcGtsRecords.body, sa.literal(239)).between(
+                    sa.bindparam("minimum"), sa.bindparam("maximum")
+                ),
+                sa.or_(
+                    (sa.bindparam("country") == sa.literal(0)),
+                    (
+                        sa.func.get_byte(DwcGtsRecords.body, sa.bindparam("offset"))
+                        == sa.bindparam("country")
+                    ),
+                ),
+                sa.or_(
+                    DwcGtsRecords.locked_until.is_(None),
+                    (DwcGtsRecords.locked_until < sa.bindparam("now")),
+                    (DwcGtsRecords.locked_by == sa.bindparam("pid")),
+                ),
+            )
+        )
+        .order_by(DwcGtsRecords.deposited_at.desc(), DwcGtsRecords.trade_id.desc())
+        .limit(sa.bindparam("limit")),
         {
             "g": generation,
             "pid": pid,
@@ -73,24 +123,46 @@ def _save_pending(
     now: int,
     trade_id: int | None = None,
 ) -> None:
+    expired_cte = (
+        sa.select(DwcGtsPending.generation, DwcGtsPending.pid, DwcGtsPending.exchange)
+        .select_from(DwcGtsPending)
+        .where(DwcGtsPending.created_at < sa.bindparam("cutoff"))
+        .order_by(DwcGtsPending.created_at)
+        .limit(sa.literal(512))
+        .with_for_update(skip_locked=True)
+        .cte("expired")
+    )
+    e = expired_cte.alias("e")
     db.execute(
-        text("""
-        WITH expired AS (
-            SELECT generation,pid,exchange FROM dwc.gts_pending
-            WHERE created_at<:cutoff ORDER BY created_at LIMIT 512 FOR UPDATE SKIP LOCKED
+        sa.delete(DwcGtsPending)
+        .where(
+            sa.tuple_(
+                DwcGtsPending.generation, DwcGtsPending.pid, DwcGtsPending.exchange
+            )
+            == sa.tuple_(e.c.generation, e.c.pid, e.c.exchange)
         )
-        DELETE FROM dwc.gts_pending p USING expired e
-        WHERE (p.generation,p.pid,p.exchange)=(e.generation,e.pid,e.exchange)
-    """),
+        .execution_options(synchronize_session=False),
         {"cutoff": now - _PENDING_SECONDS},
     )
+    incoming = pg.insert(DwcGtsPending).values(
+        {
+            "generation": sa.bindparam("g"),
+            "pid": sa.bindparam("pid"),
+            "exchange": sa.bindparam("exchange"),
+            "trade_id": sa.bindparam("trade"),
+            "body": sa.bindparam("body"),
+            "created_at": sa.bindparam("now"),
+        }
+    )
     db.execute(
-        text("""
-        INSERT INTO dwc.gts_pending (generation,pid,exchange,trade_id,body,created_at)
-        VALUES (:g,:pid,:exchange,:trade,:body,:now)
-        ON CONFLICT (generation,pid,exchange) DO UPDATE SET
-            trade_id=excluded.trade_id, body=excluded.body, created_at=excluded.created_at
-    """),
+        incoming.on_conflict_do_update(
+            index_elements=["generation", "pid", "exchange"],
+            set_={
+                "trade_id": incoming.excluded.trade_id,
+                "body": incoming.excluded.body,
+                "created_at": incoming.excluded.created_at,
+            },
+        ).execution_options(dml_strategy="orm"),
         {
             "g": generation,
             "pid": pid,
@@ -119,9 +191,14 @@ def _offer(
     offered = Criteria(*data.criteria)
     if not exchange:
         if db.scalar(
-            text("""
-            SELECT 1 FROM dwc.gts_records WHERE generation=:g AND pid=:pid
-        """),
+            sa.select(sa.literal(1))
+            .select_from(DwcGtsRecords)
+            .where(
+                sa.and_(
+                    (DwcGtsRecords.generation == sa.bindparam("g")),
+                    (DwcGtsRecords.pid == sa.bindparam("pid")),
+                )
+            ),
             {"g": generation, "pid": pid},
         ):
             return _ERROR
@@ -138,14 +215,31 @@ def _offer(
     # Recheck the listing after waiting for other buyers. Rows created after
     # this player's last search are ineligible, even when the PID matches.
     target = db.execute(
-        text("""
-        SELECT r.trade_id, r.body FROM dwc.gts_records r
-        JOIN dwc.gts_profiles p ON p.generation=r.generation AND p.pid=:pid
-        WHERE r.generation=:g AND r.pid=:target AND NOT r.exchanged
-          AND r.deposited_at<=p.last_search
-          AND (r.locked_until IS NULL OR r.locked_until<:now OR r.locked_by=:pid)
-        FOR UPDATE OF r
-    """),
+        sa.select(DwcGtsRecords.trade_id, DwcGtsRecords.body)
+        .select_from(
+            sa.join(
+                DwcGtsRecords,
+                DwcGtsProfiles,
+                sa.and_(
+                    (DwcGtsProfiles.generation == DwcGtsRecords.generation),
+                    (DwcGtsProfiles.pid == sa.bindparam("pid")),
+                ),
+            )
+        )
+        .where(
+            sa.and_(
+                (DwcGtsRecords.generation == sa.bindparam("g")),
+                (DwcGtsRecords.pid == sa.bindparam("target")),
+                sa.not_(DwcGtsRecords.exchanged),
+                (DwcGtsRecords.deposited_at <= DwcGtsProfiles.last_search),
+                sa.or_(
+                    DwcGtsRecords.locked_until.is_(None),
+                    (DwcGtsRecords.locked_until < sa.bindparam("now")),
+                    (DwcGtsRecords.locked_by == sa.bindparam("pid")),
+                ),
+            )
+        )
+        .with_for_update(of=[DwcGtsRecords]),
         {"g": generation, "pid": pid, "target": target_pid, "now": now},
     ).first()
     if target is None:
@@ -160,11 +254,23 @@ def _offer(
     ):
         return _INVALID
     db.execute(
-        text("""
-        UPDATE dwc.gts_records SET locked_by=:pid, locked_until=:until
-        WHERE trade_id=:trade
-    """),
-        {"pid": pid, "until": now + _RESERVATION_SECONDS, "trade": target.trade_id},
+        sa.update(DwcGtsRecords)
+        .values(
+            {
+                "locked_by": sa.bindparam("p_pid"),
+                "locked_until": sa.bindparam("p_until"),
+            }
+        )
+        .where(DwcGtsRecords.trade_id == sa.bindparam("p_trade"))
+        .execution_options(synchronize_session=False),
+        {
+            f"p_{k}": v
+            for k, v in {
+                "pid": pid,
+                "until": now + _RESERVATION_SECONDS,
+                "trade": target.trade_id,
+            }.items()
+        },
     )
     _save_pending(db, generation, pid, record, now, target.trade_id)
     return listing
@@ -178,14 +284,28 @@ def _finish(
         return plain(f"invalid worldexchange {op} body", 400)
     # Keep pending rows on a conflict so the client may retry before expiry.
     key = {"g": generation, "pid": pid, "exchange": exchange}
-    discard = text(
-        "DELETE FROM dwc.gts_pending WHERE generation=:g AND pid=:pid AND exchange=:exchange"
+    discard = (
+        sa.delete(DwcGtsPending)
+        .where(
+            sa.and_(
+                (DwcGtsPending.generation == sa.bindparam("g")),
+                (DwcGtsPending.pid == sa.bindparam("pid")),
+                (DwcGtsPending.exchange == sa.bindparam("exchange")),
+            )
+        )
+        .execution_options(synchronize_session=False)
     )
     pending = db.execute(
-        text("""
-        SELECT body,created_at,trade_id FROM dwc.gts_pending
-        WHERE generation=:g AND pid=:pid AND exchange=:exchange FOR UPDATE
-    """),
+        sa.select(DwcGtsPending.body, DwcGtsPending.created_at, DwcGtsPending.trade_id)
+        .select_from(DwcGtsPending)
+        .where(
+            sa.and_(
+                (DwcGtsPending.generation == sa.bindparam("g")),
+                (DwcGtsPending.pid == sa.bindparam("pid")),
+                (DwcGtsPending.exchange == sa.bindparam("exchange")),
+            )
+        )
+        .with_for_update(),
         key,
     ).first()
     if pending is None:
@@ -195,11 +315,18 @@ def _finish(
         return _UNAVAILABLE
     if not exchange:
         inserted = db.scalar(
-            text("""
-            INSERT INTO dwc.gts_records (generation,pid,body,deposited_at)
-            VALUES (:g,:pid,:body,:created)
-            ON CONFLICT (generation,pid) DO NOTHING RETURNING trade_id
-        """),
+            pg.insert(DwcGtsRecords)
+            .values(
+                {
+                    "generation": sa.bindparam("g"),
+                    "pid": sa.bindparam("pid"),
+                    "body": sa.bindparam("body"),
+                    "deposited_at": sa.bindparam("created"),
+                }
+            )
+            .on_conflict_do_nothing(index_elements=["generation", "pid"])
+            .returning(DwcGtsRecords.trade_id)
+            .execution_options(dml_strategy="orm"),
             {
                 "g": generation,
                 "pid": pid,
@@ -215,10 +342,17 @@ def _finish(
     # A buyer may finish after the reservation window provided nobody
     # superseded it. DELETE atomically checks ownership and consumes the listing.
     target = db.execute(
-        text("""
-        DELETE FROM dwc.gts_records WHERE generation=:g AND trade_id=:trade
-        AND locked_by=:pid AND NOT exchanged RETURNING pid, body, deposited_at
-    """),
+        sa.delete(DwcGtsRecords)
+        .where(
+            sa.and_(
+                (DwcGtsRecords.generation == sa.bindparam("g")),
+                (DwcGtsRecords.trade_id == sa.bindparam("trade")),
+                (DwcGtsRecords.locked_by == sa.bindparam("pid")),
+                sa.not_(DwcGtsRecords.exchanged),
+            )
+        )
+        .returning(DwcGtsRecords.pid, DwcGtsRecords.body, DwcGtsRecords.deposited_at)
+        .execution_options(synchronize_session=False),
         {"g": generation, "trade": pending.trade_id, "pid": pid},
     ).first()
     if target is None:
@@ -226,10 +360,17 @@ def _finish(
     original = bytes(target.body)
     traded = records.trade(generation, bytes(pending.body), original, now)
     db.execute(
-        text("""
-        INSERT INTO dwc.gts_records (generation,pid,body,deposited_at,exchanged)
-        VALUES (:g,:pid,:body,:deposited,true)
-    """),
+        pg.insert(DwcGtsRecords)
+        .values(
+            {
+                "generation": sa.bindparam("g"),
+                "pid": sa.bindparam("pid"),
+                "body": sa.bindparam("body"),
+                "deposited_at": sa.bindparam("deposited"),
+                "exchanged": sa.true(),
+            }
+        )
+        .execution_options(dml_strategy="orm"),
         {
             "g": generation,
             "pid": target.pid,
@@ -238,11 +379,30 @@ def _finish(
         },
     )
     db.execute(
-        text("""
-        INSERT INTO dwc.gts_history (trade_id,generation,pid,partner_pid,action,body,created_at)
-        VALUES (:trade,:g,:owner,:pid,'offered',:original,:now),
-               (:trade,:g,:owner,:pid,'received',:traded,:now)
-    """),
+        pg.insert(DwcGtsHistory)
+        .values(
+            [
+                {
+                    "trade_id": sa.bindparam("trade"),
+                    "generation": sa.bindparam("g"),
+                    "pid": sa.bindparam("owner"),
+                    "partner_pid": sa.bindparam("pid"),
+                    "action": sa.literal("offered"),
+                    "body": sa.bindparam("original"),
+                    "created_at": sa.bindparam("now"),
+                },
+                {
+                    "trade_id": sa.bindparam("trade"),
+                    "generation": sa.bindparam("g"),
+                    "pid": sa.bindparam("owner"),
+                    "partner_pid": sa.bindparam("pid"),
+                    "action": sa.literal("received"),
+                    "body": sa.bindparam("traded"),
+                    "created_at": sa.bindparam("now"),
+                },
+            ]
+        )
+        .execution_options(dml_strategy="orm"),
         {
             "trade": pending.trade_id,
             "g": generation,
@@ -268,33 +428,77 @@ def _listing(
     values = {"g": generation, "pid": pid, "now": now}
     if action == "return":
         removed = db.scalar(
-            text("""
-            DELETE FROM dwc.gts_records WHERE generation=:g AND pid=:pid AND NOT exchanged
-            AND (locked_until IS NULL OR locked_until<:now) RETURNING trade_id
-        """),
+            sa.delete(DwcGtsRecords)
+            .where(
+                sa.and_(
+                    (DwcGtsRecords.generation == sa.bindparam("g")),
+                    (DwcGtsRecords.pid == sa.bindparam("pid")),
+                    sa.not_(DwcGtsRecords.exchanged),
+                    sa.or_(
+                        DwcGtsRecords.locked_until.is_(None),
+                        (DwcGtsRecords.locked_until < sa.bindparam("now")),
+                    ),
+                )
+            )
+            .returning(DwcGtsRecords.trade_id)
+            .execution_options(synchronize_session=False),
             values,
         )
         return _OK if removed else _UNAVAILABLE
     if action == "delete":
-        removed = db.scalar(
-            text("""
-            WITH removed AS (
-                DELETE FROM dwc.gts_records WHERE generation=:g AND pid=:pid AND exchanged
-                RETURNING trade_id,generation,pid,body
+        removed_cte = (
+            sa.delete(DwcGtsRecords)
+            .where(
+                sa.and_(
+                    (DwcGtsRecords.generation == sa.bindparam("g")),
+                    (DwcGtsRecords.pid == sa.bindparam("pid")),
+                    DwcGtsRecords.exchanged,
+                )
             )
-            INSERT INTO dwc.gts_history (trade_id,generation,pid,body,action,created_at)
-            SELECT trade_id,generation,pid,body,'withdrawn',:now FROM removed RETURNING id
-        """),
+            .returning(
+                DwcGtsRecords.trade_id,
+                DwcGtsRecords.generation,
+                DwcGtsRecords.pid,
+                DwcGtsRecords.body,
+            )
+            .execution_options(synchronize_session=False)
+            .cte("removed")
+        )
+        removed = db.scalar(
+            pg.insert(DwcGtsHistory)
+            .from_select(
+                ["trade_id", "generation", "pid", "body", "action", "created_at"],
+                sa.select(
+                    removed_cte.c.trade_id,
+                    removed_cte.c.generation,
+                    removed_cte.c.pid,
+                    removed_cte.c.body,
+                    sa.literal("withdrawn"),
+                    sa.bindparam("now"),
+                ).select_from(removed_cte),
+                include_defaults=False,
+            )
+            .returning(DwcGtsHistory.id)
+            .execution_options(dml_strategy="orm"),
             values,
         )
         if removed:
             return _OK
         return b"\x03\x00" if generation == 4 else _MISSING
     row = db.execute(
-        text("""
-        SELECT trade_id,body,exchanged,deposited_at FROM dwc.gts_records
-        WHERE generation=:g AND pid=:pid
-    """),
+        sa.select(
+            DwcGtsRecords.trade_id,
+            DwcGtsRecords.body,
+            DwcGtsRecords.exchanged,
+            DwcGtsRecords.deposited_at,
+        )
+        .select_from(DwcGtsRecords)
+        .where(
+            sa.and_(
+                (DwcGtsRecords.generation == sa.bindparam("g")),
+                (DwcGtsRecords.pid == sa.bindparam("pid")),
+            )
+        ),
         values,
     ).first()
     if row is None:
@@ -303,10 +507,15 @@ def _listing(
         return bytes(row.body)
     if fled_after is not None and row.deposited_at + fled_after <= now:
         removed = db.scalar(
-            text("""
-            DELETE FROM dwc.gts_records WHERE trade_id=:trade AND NOT exchanged
-            RETURNING trade_id
-        """),
+            sa.delete(DwcGtsRecords)
+            .where(
+                sa.and_(
+                    (DwcGtsRecords.trade_id == sa.bindparam("trade")),
+                    sa.not_(DwcGtsRecords.exchanged),
+                )
+            )
+            .returning(DwcGtsRecords.trade_id)
+            .execution_options(synchronize_session=False),
             {"trade": row.trade_id},
         )
         return b"\x03\x00" if removed else _ERROR
@@ -324,7 +533,7 @@ def handle(
 ) -> bytes | Response:
     # Serialize a player's two-step operations even before any rows exist.
     db.execute(
-        text("SELECT pg_advisory_xact_lock(:lock)"),
+        sa.select(sa.func.pg_advisory_xact_lock(sa.bindparam("lock"))),
         {"lock": (0x4754 << 40) | (generation << 32) | pid},
     )
     if action == "search":

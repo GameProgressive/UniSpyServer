@@ -1,6 +1,6 @@
-from backends.services.relay.leases import execute
 import core.contracts.relay_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
+from backends.services.relay.leases import execute
 
 from .data import authorize
 from .requests import AuthorizeRequest, LeaseRequest
@@ -22,4 +22,6 @@ class LeaseHandler(HandlerBase[LeaseRequest]):
     response: LeaseResponse
 
     def _data_operate(self) -> None:
-        self._result = execute(self._request.info.server_id, self._request.data)
+        self._result = execute(
+            self._request.info.server_id, self._request.data, self._session
+        )

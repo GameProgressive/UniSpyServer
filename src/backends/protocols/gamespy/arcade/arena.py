@@ -1,6 +1,5 @@
 """Read Arcade standings from Atlas player statistics or published team snapshots."""
 
-from core.settings import runtime_options
 from urllib.parse import urlencode
 
 from sqlalchemy.exc import SQLAlchemyError
@@ -10,6 +9,7 @@ import core.contracts.gamespy.arcade_requests as fnt
 from backends.protocols.gamespy.partner import allows_title
 from backends.protocols.gamespy.presence_connection_manager.tickets import resolve
 from core.contracts.gateway import Response
+from core.settings import runtime_options
 
 from . import data as storage
 from .common import content, number, redirect
@@ -87,7 +87,7 @@ def ratings(
     if not ticket:
         return Response(status=400)
     try:
-        pid = resolve(ticket)
+        pid = resolve(ticket, db)
     except SQLAlchemyError:
         return Response(status=503)
     if not pid or not allows_title(db, pid, "redalert3pc"):

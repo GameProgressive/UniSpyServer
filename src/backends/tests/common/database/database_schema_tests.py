@@ -236,9 +236,6 @@ class SchemaTests(unittest.TestCase):
     def test_protocol_leases(self):
         from uuid import uuid4
 
-        from sqlalchemy import delete
-
-        from backends.library.database.common import FrontendInfo
         from backends.services import register
         from core.configs import ServerConfig
 
@@ -253,25 +250,25 @@ class SchemaTests(unittest.TestCase):
         self.assertEqual(config.protocol, "gamespy")
         dwc = config.model_copy(update={"protocol": "dwc"})
 
+        from sqlalchemy.orm import Session
+
+        session = self.enterContext(Session(get_engine()))
+
         def states():
             return {
                 row["protocol"]: row["online"]
-                for row in register.list_services()
+                for row in register.list_services(db=session)
                 if row["server_id"] == server
             }
 
-        try:
-            register.register_services(config, "127.0.0.1", old)
-            register.register_services(dwc, "127.0.0.1", nintendo)
-            register.register_services(config, "127.0.0.1", current)
-            self.assertFalse(register.unregister(server, "Test", old))
-            self.assertEqual(states(), {"gamespy": True, "dwc": True})
-            self.assertTrue(register.unregister(server, "Test", nintendo, "dwc"))
-            self.assertEqual(states(), {"gamespy": True, "dwc": False})
-            self.assertTrue(register.unregister(server, "Test", current))
-            self.assertEqual(states(), {"gamespy": False, "dwc": False})
-        finally:
-            with get_engine().begin() as conn:
-                conn.execute(
-                    delete(FrontendInfo).where(FrontendInfo.server_id == server)
-                )
+        register.register_services(config, "127.0.0.1", old, db=session)
+        register.register_services(dwc, "127.0.0.1", nintendo, db=session)
+        register.register_services(config, "127.0.0.1", current, db=session)
+        self.assertFalse(register.unregister(server, "Test", old, db=session))
+        self.assertEqual(states(), {"gamespy": True, "dwc": True})
+        self.assertTrue(
+            register.unregister(server, "Test", nintendo, "dwc", db=session)
+        )
+        self.assertEqual(states(), {"gamespy": True, "dwc": False})
+        self.assertTrue(register.unregister(server, "Test", current, db=session))
+        self.assertEqual(states(), {"gamespy": False, "dwc": False})

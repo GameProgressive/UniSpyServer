@@ -1,18 +1,23 @@
 """Account recovery requests never return, queue or send a password."""
 
-from core.settings import runtime_options
 import unittest
 from unittest.mock import patch
 from urllib.parse import urlencode
 from uuid import uuid4
 
-from sqlalchemy import text
+import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql as pg
 from sqlalchemy.orm import Session
 
 from backends.library.database.pg_orm import Users, get_engine
+from backends.library.database.protocols.gamespy import (
+    GamespyAccountWebPages,
+    GamespyAccountWebQueue,
+)
 from backends.protocols.gamespy.account_web.handlers import AccountWebHandler
 from backends.protocols.gamespy.account_web.requests import AccountWebRequest
 from core.contracts.gateway import Request
+from core.settings import runtime_options
 from tests.integration.support.protocol_helpers import in_session
 
 handle = in_session(AccountWebHandler, AccountWebRequest)
@@ -54,7 +59,13 @@ class AccountWebTests(unittest.TestCase):
         self.assertEqual(result.body, self.post("missing@example.test").body)
         self.assertEqual(self.post(self.user.email).status, 429)
         rows = self.db.execute(
-            text("SELECT * FROM gamespy.account_web_queue WHERE user_id=:uid"),
+            sa.select(
+                GamespyAccountWebQueue.request_id,
+                GamespyAccountWebQueue.user_id,
+                GamespyAccountWebQueue.requested_at,
+            )
+            .select_from(GamespyAccountWebQueue)
+            .where(GamespyAccountWebQueue.user_id == sa.bindparam("uid")),
             {"uid": self.user.id},
         ).all()
         self.assertEqual(len(rows), 1)
@@ -81,9 +92,15 @@ class AccountWebTests(unittest.TestCase):
 
     def test_operator_assets_and_unsupported_requests(self):
         self.db.execute(
-            text("""INSERT INTO gamespy.account_web_pages(path,body)
-             VALUES('login-gamespy/_omniture/s_code.js',:data)"""),
-            {"data": b"// sample"},
+            pg.insert(GamespyAccountWebPages)
+            .values(
+                {
+                    "path": "login-gamespy/_omniture/s_code.js",
+                    "body": sa.bindparam("p_data"),
+                }
+            )
+            .execution_options(dml_strategy="orm"),
+            {"p_data": b"// sample"},
         )
         req = Request(method="GET", path="/_omniture/s_code.js")
         self.assertEqual(handle(self.db, req).body, b"// sample")

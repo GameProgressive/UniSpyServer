@@ -4,8 +4,10 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
 import backends.services.requests as req
+from backends.library.database.engine import get_engine
 from backends.library.utils.misc import check_public_ip
 from backends.services.register import (
     LeaseConflict,
@@ -38,9 +40,14 @@ def services(body: req.DiscoveryRequest, request: Request) -> list[dict]:
     if name is not None and server_name is not None and name != server_name:
         raise HTTPException(400, "Conflicting service names")
     try:
-        return list_services(
-            protocol, name if name is not None else server_name, online, server_id
-        )
+        with Session(get_engine()) as session:
+            return list_services(
+                protocol,
+                name if name is not None else server_name,
+                online,
+                server_id,
+                db=session,
+            )
     except SQLAlchemyError as exc:
         raise HTTPException(503, "Registry unavailable") from exc
 
@@ -51,7 +58,8 @@ def _activate(
     external_ip = _client_ip(request, config)
     fn = heartbeat_services if renew else register_services
     try:
-        return fn(config, external_ip, instance or config.server_id)
+        with Session(get_engine()) as session, session.begin():
+            return fn(config, external_ip, instance or config.server_id, session)
     except LeaseConflict as exc:
         raise HTTPException(409, str(exc)) from exc
     except SQLAlchemyError as exc:
@@ -74,10 +82,15 @@ def remove_service(request: Request, body: req.RemovalRequest) -> dict[str, bool
     config, instance = body.data.config, body.data.instance
     _client_ip(request, config)
     try:
-        return {
-            "removed": unregister(
-                config.server_id, config.server_name, instance, config.protocol
-            )
-        }
+        with Session(get_engine()) as session, session.begin():
+            return {
+                "removed": unregister(
+                    config.server_id,
+                    config.server_name,
+                    instance,
+                    config.protocol,
+                    db=session,
+                )
+            }
     except SQLAlchemyError as exc:
         raise HTTPException(503, "Registry unavailable") from exc

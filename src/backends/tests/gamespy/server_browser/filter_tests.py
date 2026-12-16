@@ -1,39 +1,59 @@
-from sqlalchemy import create_engine, text
+#!/usr/bin/env python3
+from sqlalchemy import column, select, values
+from sqlalchemy.orm import Session
 
 from backends.library.database.pg_orm import get_engine
 
 if __name__ == "__main__":
-    # Define the SQL query with the CTE
-    query = text("""
-    WITH game_data AS (
-        SELECT * FROM (
-            VALUES
-            ('1', '2.00', 800, 'gmtmap2', 'openplaying', 'gmtest2', 
-            'arena', 'Server 1', '25000', '172.19.0.4', 2, 
-            1, 0, 11111, 1, 40, 
-            32, 8, 1),
-            
-            ('1', '2.00', 600, 'gmtmap2', 'openplaying', 'gmtest2', 
-            'arena', 'Server 2', '25000', '172.19.0.4', 2, 
-            1, 0, 11111, 1, 40, 
-            32, 4, 1)
-        ) AS t (
-            natneg, gamever, gravity, mapname, gamemode, gamename, 
-            gametype, hostname, hostport, localip0, numteams, 
-            teamplay, fraglimit, localport, rankingon, timelimit, 
-            maxplayers, numplayers, statechanged
-        )
+    names = (
+        "natneg",
+        "gamever",
+        "gravity",
+        "mapname",
+        "gamemode",
+        "gamename",
+        "gametype",
+        "hostname",
+        "hostport",
+        "localip0",
+        "numteams",
+        "teamplay",
+        "fraglimit",
+        "localport",
+        "rankingon",
+        "timelimit",
+        "maxplayers",
+        "numplayers",
+        "statechanged",
     )
-    SELECT *
-    FROM game_data
-    WHERE timelimit > 30;
-    """)
-
-    # Execute the query
-    engine = get_engine()
-    with engine.connect() as connection:
-        result = connection.execute(query)
-        for row in result:
+    games = values(*(column(name) for name in names), name="game_data").data(
+        [
+            (
+                "1",
+                "2.00",
+                gravity,
+                "gmtmap2",
+                "openplaying",
+                "gmtest2",
+                "arena",
+                host,
+                "25000",
+                "172.19.0.4",
+                2,
+                1,
+                0,
+                11111,
+                1,
+                40,
+                32,
+                players,
+                1,
+            )
+            for gravity, host, players in ((800, "Server 1", 8), (600, "Server 2", 4))
+        ]
+    )
+    with Session(get_engine()) as session:
+        for row in session.execute(select(games).where(games.c.timelimit > 30)):
             print(row)
 
 

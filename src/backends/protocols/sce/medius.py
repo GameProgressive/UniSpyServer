@@ -3,10 +3,12 @@
 import hashlib
 import time
 
+import sqlalchemy as sa
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import text
+from sqlalchemy.dialects import postgresql as pg
 from sqlalchemy.orm import Session
 
+from backends.library.database.protocols.sce import SceMasSessions, SceMediusConnections
 from core.contracts.gateway import Request
 
 
@@ -20,8 +22,16 @@ def authenticate(
     if not session_key or not access_key:
         return None
     return db.scalar(
-        text("""SELECT accountid FROM sce.mas_sessions WHERE token_hash=:token
-                AND app_id=:app AND session_key=:key AND expires_at>:now"""),
+        sa.select(SceMasSessions.accountid)
+        .select_from(SceMasSessions)
+        .where(
+            sa.and_(
+                (SceMasSessions.token_hash == sa.bindparam("token")),
+                (SceMasSessions.app_id == sa.bindparam("app")),
+                (SceMasSessions.session_key == sa.bindparam("key")),
+                (SceMasSessions.expires_at > sa.bindparam("now")),
+            )
+        ),
         {
             "token": token_hash(access_key),
             "app": app_id,
@@ -33,7 +43,9 @@ def authenticate(
 
 def revoke(db: Session, access_key: str) -> None:
     db.execute(
-        text("DELETE FROM sce.mas_sessions WHERE token_hash=:token"),
+        sa.delete(SceMasSessions)
+        .where(SceMasSessions.token_hash == sa.bindparam("token"))
+        .execution_options(synchronize_session=False),
         {"token": token_hash(access_key)},
     )
 
@@ -55,10 +67,19 @@ class Channel(BaseModel):
     established: bool = False
 
     def save(self, db: Session) -> None:
+        incoming = pg.insert(SceMediusConnections).values(
+            {
+                "service": sa.bindparam("service"),
+                "connection_id": sa.bindparam("cid"),
+                "client_index": sa.bindparam("idx", type_=sa.Integer),
+                "state": sa.bindparam("state"),
+            }
+        )
         db.execute(
-            text("""INSERT INTO sce.medius_connections(service,connection_id,client_index,state)
-                 VALUES(:service,:cid,:idx,:state) ON CONFLICT(service,connection_id)
-                 DO UPDATE SET state=excluded.state,touched_at=now()"""),
+            incoming.on_conflict_do_update(
+                index_elements=["service", "connection_id"],
+                set_={"state": incoming.excluded.state, "touched_at": sa.func.now()},
+            ).execution_options(dml_strategy="orm"),
             {
                 "service": self.service,
                 "cid": self.connection_id,
@@ -69,17 +90,27 @@ class Channel(BaseModel):
 
     def drop(self, db: Session) -> None:
         db.execute(
-            text(
-                "DELETE FROM sce.medius_connections WHERE service=:service AND connection_id=:cid"
-            ),
+            sa.delete(SceMediusConnections)
+            .where(
+                sa.and_(
+                    (SceMediusConnections.service == sa.bindparam("service")),
+                    (SceMediusConnections.connection_id == sa.bindparam("cid")),
+                )
+            )
+            .execution_options(synchronize_session=False),
             {"service": self.service, "cid": self.connection_id},
         )
 
 
 def load_by_id(db: Session, connection_id: str, service: str) -> Channel | None:
     state = db.scalar(
-        text(
-            "SELECT state FROM sce.medius_connections WHERE service=:service AND connection_id=:cid"
+        sa.select(SceMediusConnections.state)
+        .select_from(SceMediusConnections)
+        .where(
+            sa.and_(
+                (SceMediusConnections.service == sa.bindparam("service")),
+                (SceMediusConnections.connection_id == sa.bindparam("cid")),
+            )
         ),
         {"service": service, "cid": connection_id},
     )
@@ -91,9 +122,16 @@ def load(db: Session, request: Request, service: str) -> Channel:
         raise ValueError("Missing connection id")
     params = {"service": service, "cid": request.connection_id}
     state = db.scalar(
-        text("""UPDATE sce.medius_connections SET touched_at=now()
-            WHERE service=:service AND connection_id=:cid RETURNING state"""),
-        params,
+        sa.update(SceMediusConnections)
+        .values({"touched_at": sa.func.now()})
+        .where(
+            sa.and_(
+                (SceMediusConnections.service == params["service"]),
+                (SceMediusConnections.connection_id == params["cid"]),
+            )
+        )
+        .returning(SceMediusConnections.state)
+        .execution_options(synchronize_session=False)
     )
     if state:
         ch = Channel.model_validate_json(state)
@@ -101,20 +139,51 @@ def load(db: Session, request: Request, service: str) -> Channel:
         # Allocate the first vacant index under a per-service lock. An index is
         # leased until CLOSE, or reclaimed after an abandoned socket times out.
         db.execute(
-            text(
-                "SELECT pg_advisory_xact_lock(hashtext('sce.medius'),hashtext(:service))"
+            sa.select(
+                sa.func.pg_advisory_xact_lock(
+                    sa.func.hashtext(sa.literal("sce.medius")),
+                    sa.func.hashtext(sa.bindparam("service")),
+                )
             ),
             params,
         )
         db.execute(
-            text("""DELETE FROM sce.medius_connections WHERE service=:service
-                AND touched_at<now()-interval '30 minutes'"""),
+            sa.delete(SceMediusConnections)
+            .where(
+                sa.and_(
+                    (SceMediusConnections.service == sa.bindparam("service")),
+                    (
+                        SceMediusConnections.touched_at
+                        < (
+                            sa.func.now()
+                            - sa.cast(sa.literal("30 minutes"), pg.INTERVAL)
+                        )
+                    ),
+                )
+            )
+            .execution_options(synchronize_session=False),
             params,
         )
+        used_cte = (
+            sa.select(SceMediusConnections.client_index.label("n"))
+            .select_from(SceMediusConnections)
+            .where(SceMediusConnections.service == sa.bindparam("service"))
+            .cte("used")
+        )
+        candidate = sa.union_all(
+            sa.select(sa.literal(-1).label("n")),
+            sa.select(used_cte.c.n).select_from(used_cte),
+        ).subquery("candidate")
         idx = db.scalar(
-            text("""WITH used AS (SELECT client_index AS n FROM sce.medius_connections WHERE service=:service)
-                SELECT min(n+1) FROM (SELECT -1 AS n UNION ALL SELECT n FROM used) AS candidate
-                WHERE n+1 NOT IN (SELECT n FROM used)"""),
+            sa.select(sa.func.min(candidate.c.n + sa.literal(1)))
+            .select_from(candidate)
+            .where(
+                sa.not_(
+                    (candidate.c.n + sa.literal(1)).in_(
+                        sa.select(used_cte.c.n).select_from(used_cte)
+                    )
+                )
+            ),
             params,
         )
         if idx is None or idx > 65534:
@@ -126,9 +195,9 @@ def load(db: Session, request: Request, service: str) -> Channel:
     if not ch.established:
         ch.count = int(
             db.scalar(
-                text(
-                    "SELECT count(*) FROM sce.medius_connections WHERE service=:service"
-                ),
+                sa.select(sa.func.count())
+                .select_from(SceMediusConnections)
+                .where(SceMediusConnections.service == sa.bindparam("service")),
                 params,
             )
             or 1

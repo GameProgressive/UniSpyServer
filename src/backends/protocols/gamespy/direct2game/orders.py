@@ -6,8 +6,11 @@ from datetime import datetime
 from uuid import uuid4
 from xml.etree import ElementTree as ET
 
-from sqlalchemy import RowMapping, text
+import sqlalchemy as sa
+from sqlalchemy import RowMapping
 from sqlalchemy.orm import Session
+
+from backends.library.database.protocols.gamespy import GamespyDirect2gameOrders
 
 from . import data as storage
 from .catalog import FREE_ACCOUNT
@@ -215,10 +218,31 @@ def placed(
     refresh: bool = True,
 ) -> bool:
     params = {"root": root, "actor": actor, "game": game}
-    query = text("""
-        SELECT * FROM gamespy.direct2game_orders WHERE root_order_id=:root
-        AND profile_id=:actor AND game_id=:game AND purchase_status IS NOT NULL FOR UPDATE
-    """)
+    query = (
+        sa.select(
+            GamespyDirect2gameOrders.root_order_id,
+            GamespyDirect2gameOrders.profile_id,
+            GamespyDirect2gameOrders.game_id,
+            GamespyDirect2gameOrders.quoted_at,
+            GamespyDirect2gameOrders.quote,
+            GamespyDirect2gameOrders.quote_status,
+            GamespyDirect2gameOrders.line_status,
+            GamespyDirect2gameOrders.purchase,
+            GamespyDirect2gameOrders.purchased_at,
+            GamespyDirect2gameOrders.purchase_status,
+            GamespyDirect2gameOrders.owned_ids,
+        )
+        .select_from(GamespyDirect2gameOrders)
+        .where(
+            sa.and_(
+                (GamespyDirect2gameOrders.root_order_id == sa.bindparam("root")),
+                (GamespyDirect2gameOrders.profile_id == sa.bindparam("actor")),
+                (GamespyDirect2gameOrders.game_id == sa.bindparam("game")),
+                GamespyDirect2gameOrders.purchase_status.is_not(None),
+            )
+        )
+        .with_for_update()
+    )
     row = storage.query_placed(db, query, params).mappings().first()
     if not row:
         return False

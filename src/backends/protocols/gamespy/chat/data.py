@@ -15,7 +15,6 @@ from backends.library.database.pg_orm import (
     Profiles,
     SubProfiles,
     Users,
-    get_engine,
 )
 from backends.protocols.gamespy.partner import local_accounts
 from core.contracts.chat.enums import ChannelMode
@@ -206,15 +205,13 @@ def get_channel_by_name(
 
 
 def get_channel_user_list_by_channel_name(
-    channel_name: str,
+    channel_name: str, session: Session
 ) -> list[ChatChannelUserCaches]:
-    with Session(get_engine()) as session:
-        chan_users = (
-            session.query(ChatChannelUserCaches)
-            .where(ChatChannelUserCaches.channel_name == channel_name)
-            .all()
-        )
-    return chan_users
+    return (
+        session.query(ChatChannelUserCaches)
+        .where(ChatChannelUserCaches.channel_name == channel_name)
+        .all()
+    )
 
 
 def get_channel_by_name_and_ip_port(
@@ -254,8 +251,6 @@ def check_channel_user_trash_data(
             raise NoSuchNickException(
                 "There are two same channel user cache in database"
             )
-
-    # session.commit()
 
 
 def get_channel_user_cache_by_nick_name(
@@ -570,28 +565,11 @@ def clean_expired_channel_user_cache(session: Session):
     session.flush()
 
 
-def _flush_chat_database():
-    """
-    be caution with this function
-    this function will remove all datatable for chat
-    """
-    with Session(get_engine()) as session:
-        session.query(ChatChannelUserCaches).delete()
-        session.query(ChatUserCaches).delete()
-        session.query(ChatChannelCaches).delete()
-        session.commit()
-
-
-if __name__ == "__main__":
-    _flush_chat_database()
-    #
-    #     result = (
-    #         session.query(ChatUserCaches)
-    #         .where(ChatUserCaches.nick_name == "172.19.0.5:52986")
-    #         .first()
-    #     )
-    #     result.nick_name = "changed"
-    #     session.commit()
+def _flush_chat_database(session: Session) -> None:
+    """Remove all chat records. Only used by the maintenance entry point."""
+    session.query(ChatChannelUserCaches).delete()
+    session.query(ChatUserCaches).delete()
+    session.query(ChatChannelCaches).delete()
 
 
 def active_profile(session: Session, profile_id):
@@ -636,3 +614,9 @@ def flush_nick(session: Session, old: str, new: str) -> None:
         if getattr(exc.orig, "sqlstate", getattr(exc.orig, "pgcode", None)) != "23505":
             raise
         raise NickNameInUseException(old, new, "Nickname in use") from exc
+
+
+if __name__ == "__main__":
+    from .flush import main
+
+    main()

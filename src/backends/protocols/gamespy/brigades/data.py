@@ -3,8 +3,19 @@
 from datetime import datetime
 from xml.etree.ElementTree import Element
 
-from sqlalchemy import Row, text
-from sqlalchemy.orm import Session
+import sqlalchemy as sa
+from sqlalchemy import Row
+from sqlalchemy.dialects import postgresql as pg
+from sqlalchemy.orm import Session, aliased
+
+from backends.library.database.gamespy import Profiles, Users
+from backends.library.database.protocols.gamespy import (
+    GamespyBrigadesGroups,
+    GamespyBrigadesHistory,
+    GamespyBrigadesMembers,
+    GamespyBrigadesMessages,
+    GamespyBrigadesRoles,
+)
 
 from .soap import Rejected, child, number, string
 
@@ -61,15 +72,36 @@ class Store:
         self.actor = actor
         self.bid = 0
 
-    def run(self, sql: str, **kw):
+    def run(self, statement, **kw):
         return self.db.execute(
-            text(sql), {"game": self.game, "actor": self.actor, "bid": self.bid, **kw}
+            statement, {"game": self.game, "actor": self.actor, "bid": self.bid, **kw}
         )
 
     def group(self, bid: int) -> Row:
         self.bid = bid
-        row = self.run("""SELECT * FROM gamespy.brigades_groups WHERE brigade_id=:bid AND game_id=:game
-                        AND disbanded_at IS NULL""").first()
+        row = self.run(
+            sa.select(
+                GamespyBrigadesGroups.brigade_id,
+                GamespyBrigadesGroups.game_id,
+                GamespyBrigadesGroups.name,
+                GamespyBrigadesGroups.tag,
+                GamespyBrigadesGroups.url,
+                GamespyBrigadesGroups.creator_id,
+                GamespyBrigadesGroups.leader_id,
+                GamespyBrigadesGroups.recruiting,
+                GamespyBrigadesGroups.motd,
+                GamespyBrigadesGroups.created_at,
+                GamespyBrigadesGroups.disbanded_at,
+            )
+            .select_from(GamespyBrigadesGroups)
+            .where(
+                sa.and_(
+                    (GamespyBrigadesGroups.brigade_id == sa.bindparam("bid")),
+                    (GamespyBrigadesGroups.game_id == sa.bindparam("game")),
+                    GamespyBrigadesGroups.disbanded_at.is_(None),
+                )
+            )
+        ).first()
         if not row:
             raise Rejected(6)
         return row
@@ -77,8 +109,15 @@ class Store:
     def nickname(self, profile: int) -> str:
         return (
             self.run(
-                """SELECT p.nick FROM gamespy.profiles p JOIN gamespy.users u ON u.id=p.user_id
-                         WHERE p.id=:id AND NOT u.deleted AND NOT u.banned""",
+                sa.select(Profiles.nick)
+                .select_from(sa.join(Profiles, Users, (Users.id == Profiles.user_id)))
+                .where(
+                    sa.and_(
+                        (Profiles.id == sa.bindparam("id")),
+                        sa.not_(Users.deleted),
+                        sa.not_(Users.banned),
+                    )
+                ),
                 id=profile,
             ).scalar()
             or ""
@@ -96,9 +135,21 @@ class Store:
         target_name: str = "",
     ):
         self.run(
-            """INSERT INTO gamespy.brigades_history
-            (brigade_id,actor_id,target_id,access_level,action,notes,actor_name,target_name,match_id)
-            VALUES (:bid,:actor,:target,:access,:action,:notes,:source,:name,:match)""",
+            pg.insert(GamespyBrigadesHistory)
+            .values(
+                {
+                    "brigade_id": sa.bindparam("bid"),
+                    "actor_id": sa.bindparam("actor"),
+                    "target_id": sa.bindparam("target"),
+                    "access_level": sa.bindparam("access"),
+                    "action": sa.bindparam("action"),
+                    "notes": sa.bindparam("notes"),
+                    "actor_name": sa.bindparam("source"),
+                    "target_name": sa.bindparam("name"),
+                    "match_id": sa.bindparam("match"),
+                }
+            )
+            .execution_options(dml_strategy="orm"),
             target=target,
             access=access,
             action=action,
@@ -115,17 +166,92 @@ class Store:
         if match and not reference:
             raise Rejected(30)
         rows = self.run(
-            """
-            SELECT h.* FROM gamespy.brigades_history h
-            JOIN gamespy.brigades_groups b ON h.brigade_id=b.brigade_id
-            LEFT JOIN gamespy.brigades_members m ON m.brigade_id=b.brigade_id AND m.profile_id=:actor
-            WHERE b.game_id=:game AND b.disbanded_at IS NULL
-              AND ((:ref>0 AND h.match_id=:ref) OR (:ref=0 AND b.brigade_id=:bid))
-              AND (:target=0 OR h.target_id=:target)
-              AND (h.access_level & :level)<>0
-              AND (h.access_level & CASE WHEN b.leader_id=:actor THEN 14
-                                      WHEN (m.status & 1)<>0 THEN 12 ELSE 8 END)<>0
-            ORDER BY h.entry_id LIMIT 512""",
+            sa.select(
+                GamespyBrigadesHistory.entry_id,
+                GamespyBrigadesHistory.brigade_id,
+                GamespyBrigadesHistory.actor_id,
+                GamespyBrigadesHistory.target_id,
+                GamespyBrigadesHistory.access_level,
+                GamespyBrigadesHistory.action,
+                GamespyBrigadesHistory.notes,
+                GamespyBrigadesHistory.actor_name,
+                GamespyBrigadesHistory.target_name,
+                GamespyBrigadesHistory.match_id,
+                GamespyBrigadesHistory.created_at,
+            )
+            .select_from(
+                sa.join(
+                    sa.join(
+                        GamespyBrigadesHistory,
+                        GamespyBrigadesGroups,
+                        (
+                            GamespyBrigadesHistory.brigade_id
+                            == GamespyBrigadesGroups.brigade_id
+                        ),
+                    ),
+                    GamespyBrigadesMembers,
+                    sa.and_(
+                        (
+                            GamespyBrigadesMembers.brigade_id
+                            == GamespyBrigadesGroups.brigade_id
+                        ),
+                        (GamespyBrigadesMembers.profile_id == sa.bindparam("actor")),
+                    ),
+                    isouter=True,
+                )
+            )
+            .where(
+                sa.and_(
+                    (GamespyBrigadesGroups.game_id == sa.bindparam("game")),
+                    GamespyBrigadesGroups.disbanded_at.is_(None),
+                    sa.or_(
+                        sa.and_(
+                            (sa.bindparam("ref") > sa.literal(0)),
+                            (GamespyBrigadesHistory.match_id == sa.bindparam("ref")),
+                        ),
+                        sa.and_(
+                            (sa.bindparam("ref") == sa.literal(0)),
+                            (GamespyBrigadesGroups.brigade_id == sa.bindparam("bid")),
+                        ),
+                    ),
+                    sa.or_(
+                        (sa.bindparam("target") == sa.literal(0)),
+                        (GamespyBrigadesHistory.target_id == sa.bindparam("target")),
+                    ),
+                    (
+                        GamespyBrigadesHistory.access_level.op("&")(
+                            sa.bindparam("level")
+                        )
+                        != sa.literal(0)
+                    ),
+                    (
+                        GamespyBrigadesHistory.access_level.op("&")(
+                            sa.case(
+                                (
+                                    (
+                                        GamespyBrigadesGroups.leader_id
+                                        == sa.bindparam("actor")
+                                    ),
+                                    sa.literal(14),
+                                ),
+                                (
+                                    (
+                                        GamespyBrigadesMembers.status.op("&")(
+                                            sa.literal(1)
+                                        )
+                                        != sa.literal(0)
+                                    ),
+                                    sa.literal(12),
+                                ),
+                                else_=sa.literal(8),
+                            )
+                        )
+                        != sa.literal(0)
+                    ),
+                )
+            )
+            .order_by(GamespyBrigadesHistory.entry_id)
+            .limit(sa.literal(512)),
             ref=reference,
             target=target,
             level=level,
@@ -151,9 +277,34 @@ class Store:
 
     def membership(self, profile: int):
         return self.run(
-            """SELECT m.*,r.entitlements FROM gamespy.brigades_members m
-                        JOIN gamespy.brigades_roles r USING(brigade_id,role_id)
-                        WHERE m.brigade_id=:bid AND m.profile_id=:id""",
+            sa.select(
+                GamespyBrigadesMembers.member_id,
+                GamespyBrigadesMembers.brigade_id,
+                GamespyBrigadesMembers.role_id,
+                GamespyBrigadesMembers.profile_id,
+                GamespyBrigadesMembers.nickname,
+                GamespyBrigadesMembers.title,
+                GamespyBrigadesMembers.status,
+                GamespyBrigadesMembers.added_at,
+                GamespyBrigadesRoles.entitlements,
+            )
+            .select_from(
+                sa.join(
+                    GamespyBrigadesMembers,
+                    GamespyBrigadesRoles,
+                    sa.and_(
+                        GamespyBrigadesMembers.brigade_id
+                        == GamespyBrigadesRoles.brigade_id,
+                        GamespyBrigadesMembers.role_id == GamespyBrigadesRoles.role_id,
+                    ),
+                )
+            )
+            .where(
+                sa.and_(
+                    (GamespyBrigadesMembers.brigade_id == sa.bindparam("bid")),
+                    (GamespyBrigadesMembers.profile_id == sa.bindparam("id")),
+                )
+            ),
             id=profile,
         ).first()
 
@@ -167,9 +318,28 @@ class Store:
 
     def _available(self, profile: int):
         existing = self.run(
-            """SELECT 1 FROM gamespy.brigades_members m JOIN gamespy.brigades_groups g
-            USING(brigade_id) WHERE profile_id=:profile AND game_id=:game AND disbanded_at IS NULL
-            AND brigade_id<>:bid AND (status & 13)<>0 LIMIT 1""",
+            sa.select(sa.literal(1))
+            .select_from(
+                sa.join(
+                    GamespyBrigadesMembers,
+                    GamespyBrigadesGroups,
+                    GamespyBrigadesMembers.brigade_id
+                    == GamespyBrigadesGroups.brigade_id,
+                )
+            )
+            .where(
+                sa.and_(
+                    (GamespyBrigadesMembers.profile_id == sa.bindparam("profile")),
+                    (GamespyBrigadesGroups.game_id == sa.bindparam("game")),
+                    GamespyBrigadesGroups.disbanded_at.is_(None),
+                    (GamespyBrigadesMembers.brigade_id != sa.bindparam("bid")),
+                    (
+                        GamespyBrigadesMembers.status.op("&")(sa.literal(13))
+                        != sa.literal(0)
+                    ),
+                )
+            )
+            .limit(sa.literal(1)),
             profile=profile,
         ).scalar()
         if existing:
@@ -178,7 +348,14 @@ class Store:
     def _default(self) -> int:
         return (
             self.run(
-                "SELECT role_id FROM gamespy.brigades_roles WHERE brigade_id=:bid AND is_default"
+                sa.select(GamespyBrigadesRoles.role_id)
+                .select_from(GamespyBrigadesRoles)
+                .where(
+                    sa.and_(
+                        (GamespyBrigadesRoles.brigade_id == sa.bindparam("bid")),
+                        GamespyBrigadesRoles.is_default,
+                    )
+                )
             ).scalar()
             or 2
         )
@@ -187,11 +364,26 @@ class Store:
         nick = self.nickname(profile)
         if not nick:
             raise Rejected(11)
+        incoming = pg.insert(GamespyBrigadesMembers).values(
+            {
+                "brigade_id": sa.bindparam("bid"),
+                "role_id": sa.bindparam("role"),
+                "profile_id": sa.bindparam("profile"),
+                "nickname": sa.bindparam("nick"),
+                "status": sa.bindparam("status"),
+            }
+        )
         self.run(
-            """INSERT INTO gamespy.brigades_members(brigade_id,role_id,profile_id,nickname,status)
-            VALUES(:bid,:role,:profile,:nick,:status)
-            ON CONFLICT(brigade_id,profile_id) DO UPDATE SET role_id=excluded.role_id,
-                nickname=excluded.nickname,status=excluded.status,title='',added_at=now()""",
+            incoming.on_conflict_do_update(
+                index_elements=["brigade_id", "profile_id"],
+                set_={
+                    "role_id": incoming.excluded.role_id,
+                    "nickname": incoming.excluded.nickname,
+                    "status": incoming.excluded.status,
+                    "title": sa.literal(""),
+                    "added_at": sa.func.now(),
+                },
+            ).execution_options(dml_strategy="orm"),
             profile=profile,
             role=role,
             nick=nick,
@@ -227,28 +419,89 @@ class Store:
             "recruiting": recruiting,
         }
         conflict = self.run(
-            """SELECT lower(name)=lower(:name) FROM gamespy.brigades_groups
-            WHERE game_id=:game AND brigade_id<>:bid AND disbanded_at IS NULL
-              AND (lower(name)=lower(:name) OR lower(tag)=lower(:tag)) LIMIT 1""",
+            sa.select(
+                sa.func.lower(GamespyBrigadesGroups.name)
+                == sa.func.lower(sa.bindparam("name"))
+            )
+            .select_from(GamespyBrigadesGroups)
+            .where(
+                sa.and_(
+                    (GamespyBrigadesGroups.game_id == sa.bindparam("game")),
+                    (GamespyBrigadesGroups.brigade_id != sa.bindparam("bid")),
+                    GamespyBrigadesGroups.disbanded_at.is_(None),
+                    sa.or_(
+                        (
+                            sa.func.lower(GamespyBrigadesGroups.name)
+                            == sa.func.lower(sa.bindparam("name"))
+                        ),
+                        (
+                            sa.func.lower(GamespyBrigadesGroups.tag)
+                            == sa.func.lower(sa.bindparam("tag"))
+                        ),
+                    ),
+                )
+            )
+            .limit(sa.literal(1)),
             **args,
         ).first()
         if conflict:
             raise Rejected(4 if conflict[0] else 5)
         if bid:
             self.run(
-                """UPDATE gamespy.brigades_groups SET tag=:tag,url=:url,recruiting=:recruiting,
-                motd=:motd WHERE brigade_id=:bid""",
+                sa.update(GamespyBrigadesGroups)
+                .values(
+                    {
+                        "tag": sa.bindparam("tag"),
+                        "url": sa.bindparam("url"),
+                        "recruiting": sa.bindparam("recruiting"),
+                        "motd": sa.bindparam("motd"),
+                    }
+                )
+                .where(GamespyBrigadesGroups.brigade_id == sa.bindparam("bid"))
+                .execution_options(synchronize_session=False),
                 **args,
             )
         else:
             self.bid = self.run(
-                """INSERT INTO gamespy.brigades_groups
-                (game_id,name,tag,url,creator_id,leader_id,recruiting,motd)
-                VALUES(:game,:name,:tag,:url,:actor,:actor,:recruiting,:motd) RETURNING brigade_id""",
+                pg.insert(GamespyBrigadesGroups)
+                .values(
+                    {
+                        "game_id": sa.bindparam("game"),
+                        "name": sa.bindparam("name"),
+                        "tag": sa.bindparam("tag"),
+                        "url": sa.bindparam("url"),
+                        "creator_id": sa.bindparam("actor"),
+                        "leader_id": sa.bindparam("actor"),
+                        "recruiting": sa.bindparam("recruiting"),
+                        "motd": sa.bindparam("motd"),
+                    }
+                )
+                .returning(GamespyBrigadesGroups.brigade_id)
+                .execution_options(dml_strategy="orm"),
                 **args,
             ).scalar_one()
-            self.run("""INSERT INTO gamespy.brigades_roles (brigade_id,role_id,name,is_default,entitlements)
-                VALUES (:bid,1,'Leader',false,'{1,2,3,4,5,6,7,8}'),(:bid,2,'Member',true,'{7}')""")
+            self.run(
+                pg.insert(GamespyBrigadesRoles)
+                .values(
+                    [
+                        {
+                            "brigade_id": sa.bindparam("bid"),
+                            "role_id": sa.literal(1),
+                            "name": sa.literal("Leader"),
+                            "is_default": sa.false(),
+                            "entitlements": list(range(1, 9)),
+                        },
+                        {
+                            "brigade_id": sa.bindparam("bid"),
+                            "role_id": sa.literal(2),
+                            "name": sa.literal("Member"),
+                            "is_default": sa.true(),
+                            "entitlements": [7],
+                        },
+                    ]
+                )
+                .execution_options(dml_strategy="orm")
+            )
             self._add(self.actor, ACTIVE | LEADER, 1)
         self.record("BrigadeUpdate" if bid else "BrigadeCreate", self.actor, access=15)
         return [{"BrigadeID": self.bid}]
@@ -256,9 +509,40 @@ class Store:
     def search(self, action: str, node: Element) -> list[dict]:
         if action == "BrigadesByProfileIDGet":
             rows = self.run(
-                """SELECT g.* FROM gamespy.brigades_groups g
-                JOIN gamespy.brigades_members m USING(brigade_id) WHERE game_id=:game AND
-                disbanded_at IS NULL AND profile_id=:target AND (status & 3)<>0 ORDER BY brigade_id LIMIT 512""",
+                sa.select(
+                    GamespyBrigadesGroups.brigade_id,
+                    GamespyBrigadesGroups.game_id,
+                    GamespyBrigadesGroups.name,
+                    GamespyBrigadesGroups.tag,
+                    GamespyBrigadesGroups.url,
+                    GamespyBrigadesGroups.creator_id,
+                    GamespyBrigadesGroups.leader_id,
+                    GamespyBrigadesGroups.recruiting,
+                    GamespyBrigadesGroups.motd,
+                    GamespyBrigadesGroups.created_at,
+                    GamespyBrigadesGroups.disbanded_at,
+                )
+                .select_from(
+                    sa.join(
+                        GamespyBrigadesGroups,
+                        GamespyBrigadesMembers,
+                        GamespyBrigadesGroups.brigade_id
+                        == GamespyBrigadesMembers.brigade_id,
+                    )
+                )
+                .where(
+                    sa.and_(
+                        (GamespyBrigadesGroups.game_id == sa.bindparam("game")),
+                        GamespyBrigadesGroups.disbanded_at.is_(None),
+                        (GamespyBrigadesMembers.profile_id == sa.bindparam("target")),
+                        (
+                            GamespyBrigadesMembers.status.op("&")(sa.literal(3))
+                            != sa.literal(0)
+                        ),
+                    )
+                )
+                .order_by(GamespyBrigadesGroups.brigade_id)
+                .limit(sa.literal(512)),
                 target=number(node, "TargetProfileID"),
             ).all()
             if not rows:
@@ -276,12 +560,47 @@ class Store:
             if bid:
                 self.group(bid)
             rows = self.run(
-                """SELECT m.* FROM gamespy.brigades_members m
-                JOIN gamespy.brigades_groups g USING(brigade_id)
-                JOIN gamespy.profiles p ON p.id=m.profile_id
-                WHERE game_id=:game AND disbanded_at IS NULL AND (:bid=0 OR brigade_id=:bid)
-                AND strpos(lower(p.nick),lower(:pattern))>0
-                ORDER BY member_id LIMIT :lim""",
+                sa.select(
+                    GamespyBrigadesMembers.member_id,
+                    GamespyBrigadesMembers.brigade_id,
+                    GamespyBrigadesMembers.role_id,
+                    GamespyBrigadesMembers.profile_id,
+                    GamespyBrigadesMembers.nickname,
+                    GamespyBrigadesMembers.title,
+                    GamespyBrigadesMembers.status,
+                    GamespyBrigadesMembers.added_at,
+                )
+                .select_from(
+                    sa.join(
+                        sa.join(
+                            GamespyBrigadesMembers,
+                            GamespyBrigadesGroups,
+                            GamespyBrigadesMembers.brigade_id
+                            == GamespyBrigadesGroups.brigade_id,
+                        ),
+                        Profiles,
+                        (Profiles.id == GamespyBrigadesMembers.profile_id),
+                    )
+                )
+                .where(
+                    sa.and_(
+                        (GamespyBrigadesGroups.game_id == sa.bindparam("game")),
+                        GamespyBrigadesGroups.disbanded_at.is_(None),
+                        sa.or_(
+                            (sa.bindparam("bid") == sa.literal(0)),
+                            (GamespyBrigadesMembers.brigade_id == sa.bindparam("bid")),
+                        ),
+                        (
+                            sa.func.strpos(
+                                sa.func.lower(Profiles.nick),
+                                sa.func.lower(sa.bindparam("pattern")),
+                            )
+                            > sa.literal(0)
+                        ),
+                    )
+                )
+                .order_by(GamespyBrigadesMembers.member_id)
+                .limit(sa.bindparam("lim")),
                 pattern=pattern,
                 lim=limit,
             ).all()
@@ -304,11 +623,61 @@ class Store:
         if created and created.tzinfo is None:
             raise ValueError
         rows = self.run(
-            """SELECT * FROM gamespy.brigades_groups WHERE game_id=:game AND disbanded_at IS NULL
-            AND (:id=0 OR brigade_id=:id) AND (:recruiting=-1 OR recruiting=:recruiting)
-            AND (CAST(:created AS timestamptz) IS NULL OR created_at>=:created)
-            AND (strpos(lower(name),lower(:pattern))>0 OR strpos(lower(tag),lower(:pattern))>0)
-            ORDER BY brigade_id LIMIT :lim""",
+            sa.select(
+                GamespyBrigadesGroups.brigade_id,
+                GamespyBrigadesGroups.game_id,
+                GamespyBrigadesGroups.name,
+                GamespyBrigadesGroups.tag,
+                GamespyBrigadesGroups.url,
+                GamespyBrigadesGroups.creator_id,
+                GamespyBrigadesGroups.leader_id,
+                GamespyBrigadesGroups.recruiting,
+                GamespyBrigadesGroups.motd,
+                GamespyBrigadesGroups.created_at,
+                GamespyBrigadesGroups.disbanded_at,
+            )
+            .select_from(GamespyBrigadesGroups)
+            .where(
+                sa.and_(
+                    (GamespyBrigadesGroups.game_id == sa.bindparam("game")),
+                    GamespyBrigadesGroups.disbanded_at.is_(None),
+                    sa.or_(
+                        (sa.bindparam("id") == sa.literal(0)),
+                        (GamespyBrigadesGroups.brigade_id == sa.bindparam("id")),
+                    ),
+                    sa.or_(
+                        (sa.bindparam("recruiting") == sa.literal(-1)),
+                        (
+                            GamespyBrigadesGroups.recruiting
+                            == sa.bindparam("recruiting")
+                        ),
+                    ),
+                    sa.or_(
+                        sa.cast(
+                            sa.bindparam("created"), sa.DateTime(timezone=True)
+                        ).is_(None),
+                        (GamespyBrigadesGroups.created_at >= sa.bindparam("created")),
+                    ),
+                    sa.or_(
+                        (
+                            sa.func.strpos(
+                                sa.func.lower(GamespyBrigadesGroups.name),
+                                sa.func.lower(sa.bindparam("pattern")),
+                            )
+                            > sa.literal(0)
+                        ),
+                        (
+                            sa.func.strpos(
+                                sa.func.lower(GamespyBrigadesGroups.tag),
+                                sa.func.lower(sa.bindparam("pattern")),
+                            )
+                            > sa.literal(0)
+                        ),
+                    ),
+                )
+            )
+            .order_by(GamespyBrigadesGroups.brigade_id)
+            .limit(sa.bindparam("lim")),
             id=bid,
             recruiting=recruiting,
             created=created,
@@ -345,8 +714,19 @@ class Store:
             if action == "RequestJoin" and group.recruiting >= 2:
                 raise Rejected(9)
             if (
-                self.run("""SELECT count(*) FROM gamespy.brigades_members
-                           WHERE brigade_id=:bid AND (status & 13)<>0""").scalar_one()
+                self.run(
+                    sa.select(sa.func.count())
+                    .select_from(GamespyBrigadesMembers)
+                    .where(
+                        sa.and_(
+                            (GamespyBrigadesMembers.brigade_id == sa.bindparam("bid")),
+                            (
+                                GamespyBrigadesMembers.status.op("&")(sa.literal(13))
+                                != sa.literal(0)
+                            ),
+                        )
+                    )
+                ).scalar_one()
                 >= 64
             ):
                 raise Rejected(12)
@@ -374,12 +754,17 @@ class Store:
             if action.endswith("Accept"):
                 self._available(target)
                 self.run(
-                    "UPDATE gamespy.brigades_members SET status=1 WHERE member_id=:id",
+                    sa.update(GamespyBrigadesMembers)
+                    .values({"status": sa.literal(1)})
+                    .where(GamespyBrigadesMembers.member_id == sa.bindparam("id"))
+                    .execution_options(synchronize_session=False),
                     id=member.member_id,
                 )
             else:
                 self.run(
-                    "DELETE FROM gamespy.brigades_members WHERE member_id=:id",
+                    sa.delete(GamespyBrigadesMembers)
+                    .where(GamespyBrigadesMembers.member_id == sa.bindparam("id"))
+                    .execution_options(synchronize_session=False),
                     id=member.member_id,
                 )
         else:
@@ -395,8 +780,12 @@ class Store:
                 else KICKED
             )
             self.run(
-                """UPDATE gamespy.brigades_members SET status=:status,role_id=:role
-                        WHERE member_id=:id""",
+                sa.update(GamespyBrigadesMembers)
+                .values(
+                    {"status": sa.bindparam("status"), "role_id": sa.bindparam("role")}
+                )
+                .where(GamespyBrigadesMembers.member_id == sa.bindparam("id"))
+                .execution_options(synchronize_session=False),
                 status=status,
                 role=self._default(),
                 id=member.member_id,
@@ -408,15 +797,41 @@ class Store:
             if not self.membership(self.actor):
                 raise Rejected(11)
             self.run(
-                """UPDATE gamespy.brigades_members SET nickname=:nick
-                        WHERE brigade_id=:bid AND profile_id=:actor""",
+                sa.update(GamespyBrigadesMembers)
+                .values({"nickname": sa.bindparam("nick")})
+                .where(
+                    sa.and_(
+                        (GamespyBrigadesMembers.brigade_id == sa.bindparam("bid")),
+                        (GamespyBrigadesMembers.profile_id == sa.bindparam("actor")),
+                    )
+                )
+                .execution_options(synchronize_session=False),
                 nick=self.nickname(self.actor),
             )
             self.record(action, self.actor)
             return
         member = self.run(
-            """SELECT * FROM gamespy.brigades_members WHERE member_id=:member
-                           AND brigade_id=:bid AND (status & 1)<>0""",
+            sa.select(
+                GamespyBrigadesMembers.member_id,
+                GamespyBrigadesMembers.brigade_id,
+                GamespyBrigadesMembers.role_id,
+                GamespyBrigadesMembers.profile_id,
+                GamespyBrigadesMembers.nickname,
+                GamespyBrigadesMembers.title,
+                GamespyBrigadesMembers.status,
+                GamespyBrigadesMembers.added_at,
+            )
+            .select_from(GamespyBrigadesMembers)
+            .where(
+                sa.and_(
+                    (GamespyBrigadesMembers.member_id == sa.bindparam("member")),
+                    (GamespyBrigadesMembers.brigade_id == sa.bindparam("bid")),
+                    (
+                        GamespyBrigadesMembers.status.op("&")(sa.literal(1))
+                        != sa.literal(0)
+                    ),
+                )
+            ),
             member=number(node, "BrigadeMemberID"),
         ).first()
         if not member:
@@ -425,15 +840,29 @@ class Store:
             if group.leader_id != self.actor:
                 raise Rejected(20)
             self.run(
-                "UPDATE gamespy.brigades_members SET role_id=:role,status=1 WHERE brigade_id=:bid AND profile_id=:actor",
+                sa.update(GamespyBrigadesMembers)
+                .values({"role_id": sa.bindparam("role"), "status": sa.literal(1)})
+                .where(
+                    sa.and_(
+                        (GamespyBrigadesMembers.brigade_id == sa.bindparam("bid")),
+                        (GamespyBrigadesMembers.profile_id == sa.bindparam("actor")),
+                    )
+                )
+                .execution_options(synchronize_session=False),
                 role=self._default(),
             )
             self.run(
-                "UPDATE gamespy.brigades_members SET role_id=1,status=17 WHERE member_id=:member",
+                sa.update(GamespyBrigadesMembers)
+                .values({"role_id": sa.literal(1), "status": sa.literal(17)})
+                .where(GamespyBrigadesMembers.member_id == sa.bindparam("member"))
+                .execution_options(synchronize_session=False),
                 member=member.member_id,
             )
             self.run(
-                "UPDATE gamespy.brigades_groups SET leader_id=:leader WHERE brigade_id=:bid",
+                sa.update(GamespyBrigadesGroups)
+                .values({"leader_id": sa.bindparam("leader")})
+                .where(GamespyBrigadesGroups.brigade_id == sa.bindparam("bid"))
+                .execution_options(synchronize_session=False),
                 leader=member.profile_id,
             )
         else:
@@ -442,13 +871,24 @@ class Store:
             if member.status & LEADER or role == 1:
                 raise Rejected(21)
             if not self.run(
-                "SELECT 1 FROM gamespy.brigades_roles WHERE brigade_id=:bid AND role_id=:role",
+                sa.select(sa.literal(1))
+                .select_from(GamespyBrigadesRoles)
+                .where(
+                    sa.and_(
+                        (GamespyBrigadesRoles.brigade_id == sa.bindparam("bid")),
+                        (GamespyBrigadesRoles.role_id == sa.bindparam("role")),
+                    )
+                ),
                 role=role,
             ).scalar():
                 raise Rejected(6)
             self.run(
-                """UPDATE gamespy.brigades_members SET role_id=:role,title=:title
-                        WHERE member_id=:member""",
+                sa.update(GamespyBrigadesMembers)
+                .values(
+                    {"role_id": sa.bindparam("role"), "title": sa.bindparam("title")}
+                )
+                .where(GamespyBrigadesMembers.member_id == sa.bindparam("member"))
+                .execution_options(synchronize_session=False),
                 role=role,
                 title=string(node, "CustomTitle", "", 128),
                 member=member.member_id,
@@ -457,7 +897,17 @@ class Store:
 
     def roles(self, action: str, node: Element) -> list[dict]:
         roles = self.run(
-            "SELECT * FROM gamespy.brigades_roles WHERE brigade_id=:bid ORDER BY role_id LIMIT 512"
+            sa.select(
+                GamespyBrigadesRoles.brigade_id,
+                GamespyBrigadesRoles.role_id,
+                GamespyBrigadesRoles.name,
+                GamespyBrigadesRoles.is_default,
+                GamespyBrigadesRoles.entitlements,
+            )
+            .select_from(GamespyBrigadesRoles)
+            .where(GamespyBrigadesRoles.brigade_id == sa.bindparam("bid"))
+            .order_by(GamespyBrigadesRoles.role_id)
+            .limit(sa.literal(512))
         ).all()
         if action == "RoleListByBrigadeIDGet":
             return [
@@ -505,13 +955,34 @@ class Store:
                 role = max(r.role_id for r in roles) + 1
             if default:
                 self.run(
-                    "UPDATE gamespy.brigades_roles SET is_default=false WHERE brigade_id=:bid AND is_default"
+                    sa.update(GamespyBrigadesRoles)
+                    .values({"is_default": sa.false()})
+                    .where(
+                        sa.and_(
+                            (GamespyBrigadesRoles.brigade_id == sa.bindparam("bid")),
+                            GamespyBrigadesRoles.is_default,
+                        )
+                    )
+                    .execution_options(synchronize_session=False)
                 )
+            incoming = pg.insert(GamespyBrigadesRoles).values(
+                {
+                    "brigade_id": sa.bindparam("bid"),
+                    "role_id": sa.bindparam("role"),
+                    "name": sa.bindparam("name"),
+                    "is_default": sa.bindparam("flag"),
+                    "entitlements": sa.bindparam("rights"),
+                }
+            )
             self.run(
-                """INSERT INTO gamespy.brigades_roles (brigade_id,role_id,name,is_default,entitlements)
-                VALUES(:bid,:role,:name,:flag,:rights)
-                ON CONFLICT (brigade_id,role_id) DO UPDATE SET name=excluded.name,
-                is_default=excluded.is_default,entitlements=excluded.entitlements""",
+                incoming.on_conflict_do_update(
+                    index_elements=["brigade_id", "role_id"],
+                    set_={
+                        "name": incoming.excluded.name,
+                        "is_default": incoming.excluded.is_default,
+                        "entitlements": incoming.excluded.entitlements,
+                    },
+                ).execution_options(dml_strategy="orm"),
                 role=role,
                 name=name,
                 flag=default,
@@ -519,7 +990,15 @@ class Store:
             )
             if not default and existing and existing.is_default:
                 self.run(
-                    "UPDATE gamespy.brigades_roles SET is_default=true WHERE brigade_id=:bid AND role_id=2"
+                    sa.update(GamespyBrigadesRoles)
+                    .values({"is_default": sa.true()})
+                    .where(
+                        sa.and_(
+                            (GamespyBrigadesRoles.brigade_id == sa.bindparam("bid")),
+                            (GamespyBrigadesRoles.role_id == sa.literal(2)),
+                        )
+                    )
+                    .execution_options(synchronize_session=False)
                 )
             self.record(action)
             return [{"RoleID": role}]
@@ -527,18 +1006,40 @@ class Store:
             raise Rejected(6)
         if action == "RoleRemove":
             self.run(
-                """UPDATE gamespy.brigades_members SET role_id=:new WHERE brigade_id=:bid
-                        AND role_id=:role""",
+                sa.update(GamespyBrigadesMembers)
+                .values({"role_id": sa.bindparam("new")})
+                .where(
+                    sa.and_(
+                        (GamespyBrigadesMembers.brigade_id == sa.bindparam("bid")),
+                        (GamespyBrigadesMembers.role_id == sa.bindparam("role")),
+                    )
+                )
+                .execution_options(synchronize_session=False),
                 role=role,
                 new=2 if existing.is_default else self._default(),
             )
             self.run(
-                "DELETE FROM gamespy.brigades_roles WHERE brigade_id=:bid AND role_id=:role",
+                sa.delete(GamespyBrigadesRoles)
+                .where(
+                    sa.and_(
+                        (GamespyBrigadesRoles.brigade_id == sa.bindparam("bid")),
+                        (GamespyBrigadesRoles.role_id == sa.bindparam("role")),
+                    )
+                )
+                .execution_options(synchronize_session=False),
                 role=role,
             )
             if existing.is_default:
                 self.run(
-                    "UPDATE gamespy.brigades_roles SET is_default=true WHERE brigade_id=:bid AND role_id=2"
+                    sa.update(GamespyBrigadesRoles)
+                    .values({"is_default": sa.true()})
+                    .where(
+                        sa.and_(
+                            (GamespyBrigadesRoles.brigade_id == sa.bindparam("bid")),
+                            (GamespyBrigadesRoles.role_id == sa.literal(2)),
+                        )
+                    )
+                    .execution_options(synchronize_session=False)
                 )
         else:
             entitlement = number(node, "EntitlementID")
@@ -552,7 +1053,15 @@ class Store:
             else:
                 current.add(entitlement)
             self.run(
-                "UPDATE gamespy.brigades_roles SET entitlements=:rights WHERE brigade_id=:bid AND role_id=:role",
+                sa.update(GamespyBrigadesRoles)
+                .values({"entitlements": sa.bindparam("rights")})
+                .where(
+                    sa.and_(
+                        (GamespyBrigadesRoles.brigade_id == sa.bindparam("bid")),
+                        (GamespyBrigadesRoles.role_id == sa.bindparam("role")),
+                    )
+                )
+                .execution_options(synchronize_session=False),
                 role=role,
                 rights=sorted(current),
             )
@@ -564,12 +1073,36 @@ class Store:
         to = 0
         if action == "BrigadeMemberMessageSend":
             to = number(node, "ToProfileID")
+            b_alias = aliased(GamespyBrigadesMembers, name="b")
             bid = self.run(
-                """SELECT g.brigade_id FROM gamespy.brigades_groups g
-                JOIN gamespy.brigades_members a ON g.brigade_id=a.brigade_id
-                JOIN gamespy.brigades_members b ON g.brigade_id=b.brigade_id
-                WHERE g.game_id=:game AND g.disbanded_at IS NULL AND a.profile_id=:actor
-                  AND b.profile_id=:target AND (a.status & 1)<>0 AND (b.status & 1)<>0""",
+                sa.select(GamespyBrigadesGroups.brigade_id)
+                .select_from(
+                    sa.join(
+                        sa.join(
+                            GamespyBrigadesGroups,
+                            GamespyBrigadesMembers,
+                            (
+                                GamespyBrigadesGroups.brigade_id
+                                == GamespyBrigadesMembers.brigade_id
+                            ),
+                        ),
+                        b_alias,
+                        (GamespyBrigadesGroups.brigade_id == b_alias.brigade_id),
+                    )
+                )
+                .where(
+                    sa.and_(
+                        (GamespyBrigadesGroups.game_id == sa.bindparam("game")),
+                        GamespyBrigadesGroups.disbanded_at.is_(None),
+                        (GamespyBrigadesMembers.profile_id == sa.bindparam("actor")),
+                        (b_alias.profile_id == sa.bindparam("target")),
+                        (
+                            GamespyBrigadesMembers.status.op("&")(sa.literal(1))
+                            != sa.literal(0)
+                        ),
+                        (b_alias.status.op("&")(sa.literal(1)) != sa.literal(0)),
+                    )
+                ),
                 target=to,
             ).scalar()
             if not bid:
@@ -577,9 +1110,35 @@ class Store:
             self.bid = bid
         self.require(7)
         self.run(
-            """INSERT INTO gamespy.brigades_messages(brigade_id,sender_id,recipient_id,body)
-                    SELECT brigade_id,:actor,profile_id,:body FROM gamespy.brigades_members
-                    WHERE brigade_id=:bid AND (status & 1)<>0 AND (:target=0 OR profile_id=:target)""",
+            pg.insert(GamespyBrigadesMessages)
+            .from_select(
+                ["brigade_id", "sender_id", "recipient_id", "body"],
+                sa.select(
+                    GamespyBrigadesMembers.brigade_id,
+                    sa.bindparam("actor"),
+                    GamespyBrigadesMembers.profile_id,
+                    sa.bindparam("body"),
+                )
+                .select_from(GamespyBrigadesMembers)
+                .where(
+                    sa.and_(
+                        (GamespyBrigadesMembers.brigade_id == sa.bindparam("bid")),
+                        (
+                            GamespyBrigadesMembers.status.op("&")(sa.literal(1))
+                            != sa.literal(0)
+                        ),
+                        sa.or_(
+                            (sa.bindparam("target") == sa.literal(0)),
+                            (
+                                GamespyBrigadesMembers.profile_id
+                                == sa.bindparam("target")
+                            ),
+                        ),
+                    )
+                ),
+                include_defaults=False,
+            )
+            .execution_options(dml_strategy="orm"),
             body=message,
             target=to,
         )
@@ -588,7 +1147,13 @@ class Store:
         # Serialize writes affecting the per-game one-membership limit. Every
         # group operation below checks its immutable game id before any writes.
         if not action.endswith(("Get", "Search")):
-            self.run("SELECT pg_advisory_xact_lock(20808,CAST(:game AS integer))")
+            self.run(
+                sa.select(
+                    sa.func.pg_advisory_xact_lock(
+                        sa.literal(20808), sa.cast(sa.bindparam("game"), sa.Integer)
+                    )
+                )
+            )
         if action == "BrigadeUpdate":
             return self.save(node)
         if action in ("PlayerSearch", "BrigadeSearch", "BrigadesByProfileIDGet"):
@@ -600,10 +1165,35 @@ class Store:
             ]
         if action == "BrigadeMemberBrigadeListByStatusGet":
             rows = self.run(
-                """SELECT name,brigade_id,status,added_at FROM gamespy.brigades_members
-               JOIN gamespy.brigades_groups USING(brigade_id)
-               WHERE profile_id=:actor AND game_id=:game AND disbanded_at IS NULL
-               AND (status & 12 & :statuses)<>0 ORDER BY brigade_id LIMIT 512""",
+                sa.select(
+                    GamespyBrigadesGroups.name,
+                    GamespyBrigadesMembers.brigade_id,
+                    GamespyBrigadesMembers.status,
+                    GamespyBrigadesMembers.added_at,
+                )
+                .select_from(
+                    sa.join(
+                        GamespyBrigadesMembers,
+                        GamespyBrigadesGroups,
+                        GamespyBrigadesMembers.brigade_id
+                        == GamespyBrigadesGroups.brigade_id,
+                    )
+                )
+                .where(
+                    sa.and_(
+                        (GamespyBrigadesMembers.profile_id == sa.bindparam("actor")),
+                        (GamespyBrigadesGroups.game_id == sa.bindparam("game")),
+                        GamespyBrigadesGroups.disbanded_at.is_(None),
+                        (
+                            GamespyBrigadesMembers.status.op("&")(sa.literal(12)).op(
+                                "&"
+                            )(sa.bindparam("statuses"))
+                            != sa.literal(0)
+                        ),
+                    )
+                )
+                .order_by(GamespyBrigadesMembers.brigade_id)
+                .limit(sa.literal(512)),
                 statuses=number(node, "Statuses", 12),
             )
             return [
@@ -631,8 +1221,28 @@ class Store:
             return self.roles(action, node)
         if action in ("BrigadeMembersByBrigadeIDGet", "BrigadeMemberListByStatusGet"):
             rows = self.run(
-                """SELECT * FROM gamespy.brigades_members
-                    WHERE brigade_id=:bid AND (status & :mask)<>0 ORDER BY member_id LIMIT 512""",
+                sa.select(
+                    GamespyBrigadesMembers.member_id,
+                    GamespyBrigadesMembers.brigade_id,
+                    GamespyBrigadesMembers.role_id,
+                    GamespyBrigadesMembers.profile_id,
+                    GamespyBrigadesMembers.nickname,
+                    GamespyBrigadesMembers.title,
+                    GamespyBrigadesMembers.status,
+                    GamespyBrigadesMembers.added_at,
+                )
+                .select_from(GamespyBrigadesMembers)
+                .where(
+                    sa.and_(
+                        (GamespyBrigadesMembers.brigade_id == sa.bindparam("bid")),
+                        (
+                            GamespyBrigadesMembers.status.op("&")(sa.bindparam("mask"))
+                            != sa.literal(0)
+                        ),
+                    )
+                )
+                .order_by(GamespyBrigadesMembers.member_id)
+                .limit(sa.literal(512)),
                 mask=number(node, "Statuses", 127),
             ).all()
             if not rows:
@@ -642,7 +1252,10 @@ class Store:
             if group.leader_id != self.actor:
                 raise Rejected(20)
             self.run(
-                "UPDATE gamespy.brigades_groups SET disbanded_at=now() WHERE brigade_id=:bid"
+                sa.update(GamespyBrigadesGroups)
+                .values({"disbanded_at": sa.func.now()})
+                .where(GamespyBrigadesGroups.brigade_id == sa.bindparam("bid"))
+                .execution_options(synchronize_session=False)
             )
             self.record(action)
         elif action == "BrigadeMemberPerformAction":
@@ -662,7 +1275,14 @@ class Store:
 
 def select_brigades_groups(db: Session, params):
     return db.scalar(
-        text("""SELECT game_id FROM gamespy.brigades_groups WHERE brigade_id=:bid
-                    AND disbanded_at IS NULL FOR UPDATE"""),
+        sa.select(GamespyBrigadesGroups.game_id)
+        .select_from(GamespyBrigadesGroups)
+        .where(
+            sa.and_(
+                (GamespyBrigadesGroups.brigade_id == sa.bindparam("bid")),
+                GamespyBrigadesGroups.disbanded_at.is_(None),
+            )
+        )
+        .with_for_update(),
         params,
     )

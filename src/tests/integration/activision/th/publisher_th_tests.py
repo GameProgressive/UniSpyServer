@@ -1,18 +1,25 @@
-from core.settings import runtime_options
 import json
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import quote_from_bytes
 
-from sqlalchemy import text
+import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql as pg
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
+from backends.library.database.protocols.activision import (
+    ActivisionThPublicationSettings,
+    ActivisionThReviewers,
+    ActivisionThUploadRate,
+    ActivisionThUploads,
+)
 from backends.protocols.activision.th import catalog
 from backends.protocols.activision.th.handlers import TonyHawkHandler
 from backends.protocols.activision.th.requests import TonyHawkRequest
 from core.contracts.gateway import Request
+from core.settings import runtime_options
 from frontends.activision.protocols.th.contracts import wire
 from frontends.tests.activision.th.publisher_th_fixtures import _FILE, _KINDS, _request
 from tests.integration.support.protocol_helpers import in_session
@@ -71,7 +78,10 @@ class VaultDatabaseTests(unittest.TestCase):
     def test_review_precedes_publication(self):
         reviewer = "192.0.2.11"
         self.db.execute(
-            text("INSERT INTO activision.th_reviewers VALUES (:ip)"), {"ip": reviewer}
+            pg.insert(ActivisionThReviewers)
+            .values({"client_ip": sa.bindparam("p_ip")})
+            .execution_options(dml_strategy="orm"),
+            {"p_ip": reviewer},
         )
         for kind, (root, _, columns) in _KINDS.items():
             self.assertEqual(handle(self.db, _request(kind)).body, b"OK\r\n")
@@ -90,10 +100,16 @@ class VaultDatabaseTests(unittest.TestCase):
                 self.get(path + quote_from_bytes(row[:-2]), ip=reviewer).body, _FILE
             )
             self.db.execute(
-                text(
-                    "UPDATE activision.th_uploads SET published=true WHERE root=:root AND filename=:file"
-                ),
-                {"root": root, "file": filename},
+                sa.update(ActivisionThUploads)
+                .values({"published": sa.true()})
+                .where(
+                    sa.and_(
+                        (ActivisionThUploads.root == sa.bindparam("p_root")),
+                        (ActivisionThUploads.filename == sa.bindparam("p_file")),
+                    )
+                )
+                .execution_options(synchronize_session=False),
+                {"p_root": root, "p_file": filename},
             )
             self.assertEqual(self.get(pending, ip=reviewer).body, b"")
             listed = self.get(community + "dir_list.txt")
@@ -105,33 +121,51 @@ class VaultDatabaseTests(unittest.TestCase):
 
     def test_quota_and_rate_per_peer(self):
         self.db.execute(
-            text("""UPDATE activision.th_publication_settings SET
-            upload_quota_files=1,upload_quota_bytes=:limit,uploads_per_minute=2"""),
-            {"limit": len(_FILE)},
+            sa.update(ActivisionThPublicationSettings)
+            .values(
+                {
+                    "upload_quota_files": 1,
+                    "upload_quota_bytes": sa.bindparam("p_limit"),
+                    "uploads_per_minute": 2,
+                }
+            )
+            .execution_options(synchronize_session=False),
+            {"p_limit": len(_FILE)},
         )
         self.assertEqual(handle(self.db, _request()).status, 200)
         self.assertEqual(handle(self.db, _request("cat")).status, 507)
         self.assertEqual(handle(self.db, _request()).status, 429)
         self.db.execute(
-            text(
-                """UPDATE activision.th_publication_settings SET upload_quota_files=10"""
-            )
+            sa.update(ActivisionThPublicationSettings)
+            .values({"upload_quota_files": 10})
+            .execution_options(synchronize_session=False)
         )
         other = _request().model_copy(update={"client_ip": "::1"})
         self.assertEqual(handle(self.db, other).status, 507)
         self.db.execute(
-            text(
-                "UPDATE activision.th_upload_rate SET started_at=now()-interval '61 seconds'"
+            sa.update(ActivisionThUploadRate)
+            .values(
+                {
+                    "started_at": (
+                        sa.func.now() - sa.cast(sa.literal("61 seconds"), pg.INTERVAL)
+                    )
+                }
             )
+            .execution_options(synchronize_session=False)
         )
         self.assertEqual(handle(self.db, _request(checksum=b"1")).status, 400)
         self.assertEqual(
-            self.db.scalar(text("SELECT count(*) FROM activision.th_uploads")), 1
+            self.db.scalar(sa.select(sa.func.count()).select_from(ActivisionThUploads)),
+            1,
         )
 
     def test_catalogue_and_republication(self):
         self.assertEqual(handle(self.db, _request()).status, 200)
-        self.db.execute(text("UPDATE activision.th_uploads SET published=true"))
+        self.db.execute(
+            sa.update(ActivisionThUploads)
+            .values({"published": sa.true()})
+            .execution_options(synchronize_session=False)
+        )
         (self.base / "file.bin").write_bytes(_FILE)
         vault = {"root": "levels", "filetype": "cap"}
         asset = {

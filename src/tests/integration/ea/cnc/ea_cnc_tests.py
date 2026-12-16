@@ -1,16 +1,18 @@
-from core.settings import runtime_options
 from unittest import TestCase, skipUnless
 from unittest.mock import patch
 
-from sqlalchemy import text
+import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql as pg
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
+from backends.library.database.protocols.ea import EaCncContent, EaCncLadderReports
 from backends.protocols.ea.cnc.handlers import CNCOnlineHandler
 from backends.protocols.ea.cnc.requests import CNCOnlineRequest
 from backends.protocols.ea.mangler.handlers import CNCManglerHandler
 from backends.protocols.ea.mangler.requests import CNCManglerRequest
 from core.contracts.gateway import Request
+from core.settings import runtime_options
 from frontends.ea.protocols.mangler.contracts import wire as mangler
 from frontends.tests.ea.cnc.ea_cnc_fixtures import BODY, report
 from tests.integration.support.protocol_helpers import in_session
@@ -76,10 +78,16 @@ class OnlineTests(TestCase):
             ("servserv/generals/config.txt", b"short"),
         ]:
             self.db.execute(
-                text(
-                    "INSERT INTO ea.cnc_content(path,body,last_modified) VALUES(:path,:body,:stamp)"
-                ),
-                {"path": path, "body": body, "stamp": modified},
+                pg.insert(EaCncContent)
+                .values(
+                    {
+                        "path": sa.bindparam("p_path"),
+                        "body": sa.bindparam("p_body"),
+                        "last_modified": sa.bindparam("p_stamp"),
+                    }
+                )
+                .execution_options(dml_strategy="orm"),
+                {"p_path": path, "p_body": body, "p_stamp": modified},
             )
         req = Request(method="GET", path="/servserv/GeneralsZH/config.txt")
         self.assertEqual(run_cnc(self.db, req).body, config)
@@ -113,8 +121,8 @@ class OnlineTests(TestCase):
         request.body = request.body[:-1]
         self.assertEqual(run_cnc(self.db, request).status, 400)
         rows = self.db.execute(
-            text(
-                "SELECT gamename,body FROM ea.cnc_ladder_reports WHERE source_ip='192.0.2.199'"
-            )
+            sa.select(EaCncLadderReports.gamename, EaCncLadderReports.body)
+            .select_from(EaCncLadderReports)
+            .where(EaCncLadderReports.source_ip == "192.0.2.199")
         ).all()
         self.assertEqual(rows, [("ccgenzh", report(BODY))])

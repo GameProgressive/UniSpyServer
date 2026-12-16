@@ -1,8 +1,8 @@
 """BFMC comma-separated stats and player rankings."""
 
-from core.settings import runtime_options
-
 from sqlalchemy.orm import Session
+
+from core.settings import runtime_options
 
 from . import data as storage
 
@@ -69,28 +69,34 @@ def player_info(db: Session, params: dict[str, str]) -> str:
     return ",".join(str(stats[f] if stats else int(f == "rank")) for f in _FIELDS)
 
 
-def _expression(params: dict[str, str]) -> str | None:
-    # Only return SQL expressions assembled from constant field names.
+def _expression(params: dict[str, str]):
+    import sqlalchemy as sa
+
+    from backends.library.database.protocols.gamespy import (
+        GamespyBfmcPlayerStats as stats,
+    )
+
     sort = params.get("sort")
     if sort in ("rank", "score", "pph"):
-        return sort
+        return getattr(stats, sort)
     if sort == "vehicles":
-        return (
-            _VEHICLES.get(params["v_filter"])
-            if "v_filter" in params
-            else "lavd+mavd+havd+hed+bod"
-        )
+        if "v_filter" not in params:
+            return stats.lavd + stats.mavd + stats.havd + stats.hed + stats.bod
+        field = _VEHICLES.get(params["v_filter"])
+        return getattr(stats, field) if field else None
     if sort not in ("kills", "ratio"):
         return None
-    kills, deaths = "kills", "deaths"
+    kills, deaths = stats.kills, stats.deaths
     if "k_filter" in params:
         kit = _KITS.get(params["k_filter"])
         if kit is None:
             return None
-        kills, deaths = f"k{kit}", f"s{kit}"
+        kills, deaths = getattr(stats, f"k{kit}"), getattr(stats, f"s{kit}")
     if sort == "kills":
         return kills
-    return f"coalesce({kills}::double precision*100/nullif({deaths},0),0)"
+    return sa.func.coalesce(
+        sa.cast(kills, sa.Double) * 100 / sa.func.nullif(deaths, 0), 0
+    )
 
 
 def leaderboard(db: Session, params: dict[str, str]) -> str:
@@ -106,7 +112,13 @@ def leaderboard(db: Session, params: dict[str, str]) -> str:
         raise ValueError("Too many players")
     own = ids[0] if ids else None
     around = own if len(ids) == 1 else None
-    order = "rank DESC,score DESC,pph DESC" if value == "rank" else f"{value} DESC"
+    from backends.library.database.protocols.gamespy import (
+        GamespyBfmcPlayerStats as stats,
+    )
+
+    order = [value.desc()]
+    if params["sort"] == "rank":
+        order.extend([stats.score.desc(), stats.pph.desc()])
     rows = storage.with_bfmc_player_stats(
         db,
         order,
@@ -115,7 +127,7 @@ def leaderboard(db: Session, params: dict[str, str]) -> str:
     )
     lines = []
     for row in rows:
-        if value == "rank":
+        if params["sort"] == "rank":
             result = f"{row.rank},{row.pph},{row.score}"
         elif params["sort"] == "ratio":
             result = f"{row.stat:.6f}"

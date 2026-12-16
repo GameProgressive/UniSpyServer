@@ -3,9 +3,16 @@
 import hmac
 from collections.abc import Iterator
 
-from sqlalchemy import text
+import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql as pg
 from sqlalchemy.orm import Session
 
+from backends.library.database.protocols.dwc import (
+    DwcGamestats2Bans,
+    DwcGamestats2Challenges,
+    DwcGamestats2Rankings,
+    DwcGamestats2Titles,
+)
 from core.contracts.dwc.rankings import (
     UINT32_MAX,
     Mode,
@@ -18,8 +25,16 @@ from core.contracts.dwc.rankings import (
 
 def lookup(db: Session, title: str) -> TitleKey | None:
     key = db.scalar(
-        text(
-            "SELECT ranking_key FROM dwc.gamestats2_titles WHERE lower(gamename) = :title AND enabled"
+        sa.select(DwcGamestats2Titles.ranking_key)
+        .select_from(DwcGamestats2Titles)
+        .where(
+            sa.and_(
+                (
+                    sa.func.lower(DwcGamestats2Titles.gamename)
+                    == sa.bindparam("title", type_=sa.Text)
+                ),
+                DwcGamestats2Titles.enabled,
+            )
         ),
         {"title": title},
     )
@@ -31,25 +46,65 @@ def issue(
 ) -> bool:
     # Serialize issuers at the capacity boundary without blocking consumers.
     db.execute(
-        text("SELECT pg_advisory_xact_lock(hashtext('dwc.gamestats2_challenges'))")
+        sa.select(
+            sa.func.pg_advisory_xact_lock(
+                sa.func.hashtext(sa.literal("dwc.gamestats2_challenges"))
+            )
+        )
     )
     db.execute(
-        text("DELETE FROM dwc.gamestats2_challenges WHERE expires_at < :now"),
+        sa.delete(DwcGamestats2Challenges)
+        .where(DwcGamestats2Challenges.expires_at < sa.bindparam("now"))
+        .execution_options(synchronize_session=False),
         {"now": now},
+    )
+    incoming = pg.insert(DwcGamestats2Challenges).from_select(
+        ["title", "endpoint", "pid", "expected_hash", "expires_at"],
+        sa.select(
+            sa.bindparam("title", type_=sa.Text),
+            sa.bindparam("endpoint", type_=sa.Text),
+            sa.bindparam("pid"),
+            sa.bindparam("digest"),
+            sa.bindparam("expiry"),
+        ).where(
+            sa.or_(
+                (
+                    sa.select(sa.func.count())
+                    .select_from(DwcGamestats2Challenges)
+                    .scalar_subquery()
+                    < sa.literal(16384)
+                ),
+                sa.select(sa.literal(1))
+                .select_from(DwcGamestats2Challenges)
+                .where(
+                    sa.and_(
+                        (
+                            DwcGamestats2Challenges.title
+                            == sa.bindparam("title", type_=sa.Text)
+                        ),
+                        (
+                            DwcGamestats2Challenges.endpoint
+                            == sa.bindparam("endpoint", type_=sa.Text)
+                        ),
+                        (DwcGamestats2Challenges.pid == sa.bindparam("pid")),
+                    )
+                )
+                .exists(),
+            )
+        ),
+        include_defaults=False,
     )
     return (
         db.scalar(
-            text("""
-        INSERT INTO dwc.gamestats2_challenges (title, endpoint, pid, expected_hash, expires_at)
-        SELECT :title, :endpoint, :pid, :digest, :expiry
-        WHERE (SELECT count(*) FROM dwc.gamestats2_challenges) < 16384 OR EXISTS (
-            SELECT FROM dwc.gamestats2_challenges
-            WHERE title = :title AND endpoint = :endpoint AND pid = :pid
-        )
-        ON CONFLICT (title, endpoint, pid) DO UPDATE
-        SET expected_hash = EXCLUDED.expected_hash, expires_at = EXCLUDED.expires_at
-        RETURNING true
-    """),
+            incoming.on_conflict_do_update(
+                index_elements=["title", "endpoint", "pid"],
+                set_={
+                    "expected_hash": incoming.excluded.expected_hash,
+                    "expires_at": incoming.excluded.expires_at,
+                },
+            )
+            .returning(sa.true())
+            .execution_options(dml_strategy="orm"),
             {
                 "title": title,
                 "endpoint": endpoint,
@@ -68,11 +123,21 @@ def consume(
     # Failed proofs consume the challenge as well. Only one concurrent DELETE
     # can return the row, even when the clients reach different workers.
     row = db.execute(
-        text("""
-        DELETE FROM dwc.gamestats2_challenges
-        WHERE title = :title AND endpoint = :endpoint AND pid = :pid
-        RETURNING expected_hash, expires_at
-    """),
+        sa.delete(DwcGamestats2Challenges)
+        .where(
+            sa.and_(
+                (DwcGamestats2Challenges.title == sa.bindparam("title", type_=sa.Text)),
+                (
+                    DwcGamestats2Challenges.endpoint
+                    == sa.bindparam("endpoint", type_=sa.Text)
+                ),
+                (DwcGamestats2Challenges.pid == sa.bindparam("pid")),
+            )
+        )
+        .returning(
+            DwcGamestats2Challenges.expected_hash, DwcGamestats2Challenges.expires_at
+        )
+        .execution_options(synchronize_session=False),
         {"title": title, "endpoint": endpoint, "pid": pid},
     ).first()
     return bool(
@@ -85,27 +150,53 @@ def consume(
 def banned(db: Session, title: str, pid: int, region: int) -> bool:
     return bool(
         db.scalar(
-            text("""
-        SELECT EXISTS (
-            SELECT FROM dwc.gamestats2_bans
-            WHERE title = :title AND pid = :pid AND (region_mask & :region) <> 0
-        )
-    """),
+            sa.select(
+                sa.select(sa.literal(1))
+                .select_from(DwcGamestats2Bans)
+                .where(
+                    sa.and_(
+                        (
+                            DwcGamestats2Bans.title
+                            == sa.bindparam("title", type_=sa.Text)
+                        ),
+                        (DwcGamestats2Bans.pid == sa.bindparam("pid")),
+                        (
+                            DwcGamestats2Bans.region_mask.op("&")(
+                                sa.bindparam("region")
+                            )
+                            != sa.literal(0)
+                        ),
+                    )
+                )
+                .exists()
+            ),
             {"title": title, "pid": pid, "region": region},
         )
     )
 
 
 def upload(db: Session, title: str, pid: int, score: Upload, now: int) -> None:
+    incoming = pg.insert(DwcGamestats2Rankings).values(
+        {
+            "title": sa.bindparam("title", type_=sa.Text),
+            "pid": sa.bindparam("pid"),
+            "category": sa.bindparam("category"),
+            "region": sa.bindparam("region"),
+            "score": sa.bindparam("score"),
+            "data": sa.bindparam("data"),
+            "updated_at": sa.bindparam("now"),
+        }
+    )
     db.execute(
-        text("""
-        INSERT INTO dwc.gamestats2_rankings
-            (title, pid, category, region, score, data, updated_at)
-        VALUES (:title, :pid, :category, :region, :score, :data, :now)
-        ON CONFLICT (title, pid, category) DO UPDATE SET
-            region = EXCLUDED.region, score = EXCLUDED.score,
-            data = EXCLUDED.data, updated_at = EXCLUDED.updated_at
-    """),
+        incoming.on_conflict_do_update(
+            index_elements=["title", "pid", "category"],
+            set_={
+                "region": incoming.excluded.region,
+                "score": incoming.excluded.score,
+                "data": incoming.excluded.data,
+                "updated_at": incoming.excluded.updated_at,
+            },
+        ).execution_options(dml_strategy="orm"),
         {"title": title, "pid": pid, "now": now, **score._asdict()},
     )
 
@@ -113,56 +204,189 @@ def upload(db: Session, title: str, pid: int, score: Upload, now: int) -> None:
 # Query totals, own placement and the limited result set in a single snapshot.
 # Exclude payloads from the ranking sort. A player's own score stays visible
 # outside the time window and determines the center of the near modes.
-_READ = text("""
-    WITH mine AS (
-        SELECT coalesce((
-            SELECT score FROM dwc.gamestats2_rankings
-            WHERE title = :title AND category = :category
-              AND pid = :pid AND (region & :region) <> 0
-        ), 0)::bigint AS own_score
-    ), visible AS (
-        SELECT r.pid, r.score FROM dwc.gamestats2_rankings r
-        WHERE r.title = :title AND r.category = :category
-          AND (r.region & :region) <> 0 AND r.updated_at >= :since
-          AND NOT EXISTS (
-              SELECT FROM dwc.gamestats2_bans b WHERE b.title = r.title
-              AND b.pid = r.pid AND (b.region_mask & r.region) <> 0
-          )
-    ), candidates AS (
-        SELECT pid, score, own_score FROM visible CROSS JOIN mine
-        WHERE CASE :mode
-            WHEN 2 THEN pid <> :pid
-            WHEN 3 THEN pid = ANY(CAST(:friends AS bigint[]))
-            WHEN 4 THEN pid <> :pid AND score >= own_score
-            WHEN 5 THEN pid <> :pid AND score <= own_score
-            ELSE true END
-    ), selected AS (
-        SELECT pid FROM candidates
-        ORDER BY CASE
-            WHEN :mode = 2 THEN abs(score - own_score)
-            WHEN :mode = 4 THEN score
-            WHEN :mode = 5 OR :descending THEN -score::bigint
-            ELSE score END, pid
-        LIMIT :row_limit
-    ), summary AS (
-        SELECT (SELECT count(*) FROM candidates) AS total,
-               (SELECT 1 + count(*) FROM visible CROSS JOIN mine
-                WHERE CASE WHEN :descending THEN score > own_score
-                           ELSE score < own_score END) AS placement
-    ), requested AS (
-        SELECT CAST(:pid AS bigint) AS pid, true AS own WHERE :mode <> 1
-        UNION ALL
-        SELECT pid, false AS own FROM selected
+mine_cte = sa.select(
+    sa.cast(
+        sa.func.coalesce(
+            sa.select(DwcGamestats2Rankings.score)
+            .select_from(DwcGamestats2Rankings)
+            .where(
+                sa.and_(
+                    (
+                        DwcGamestats2Rankings.title
+                        == sa.bindparam("title", type_=sa.Text)
+                    ),
+                    (DwcGamestats2Rankings.category == sa.bindparam("category")),
+                    (DwcGamestats2Rankings.pid == sa.bindparam("pid")),
+                    (
+                        DwcGamestats2Rankings.region.op("&")(sa.bindparam("region"))
+                        != sa.literal(0)
+                    ),
+                )
+            )
+            .scalar_subquery(),
+            sa.literal(0),
+        ),
+        sa.BigInteger,
+    ).label("own_score")
+).cte("mine")
+visible_cte = (
+    sa.select(DwcGamestats2Rankings.pid, DwcGamestats2Rankings.score)
+    .select_from(DwcGamestats2Rankings)
+    .where(
+        sa.and_(
+            (DwcGamestats2Rankings.title == sa.bindparam("title", type_=sa.Text)),
+            (DwcGamestats2Rankings.category == sa.bindparam("category")),
+            (
+                DwcGamestats2Rankings.region.op("&")(sa.bindparam("region"))
+                != sa.literal(0)
+            ),
+            (DwcGamestats2Rankings.updated_at >= sa.bindparam("since")),
+            sa.not_(
+                sa.select(sa.literal(1))
+                .select_from(DwcGamestats2Bans)
+                .where(
+                    sa.and_(
+                        (DwcGamestats2Bans.title == DwcGamestats2Rankings.title),
+                        (DwcGamestats2Bans.pid == DwcGamestats2Rankings.pid),
+                        (
+                            DwcGamestats2Bans.region_mask.op("&")(
+                                DwcGamestats2Rankings.region
+                            )
+                            != sa.literal(0)
+                        ),
+                    )
+                )
+                .exists()
+            ),
+        )
     )
-    SELECT summary.total, summary.placement, requested.own,
-           r.pid, r.region, r.score, r.data, r.updated_at
-    FROM summary LEFT JOIN requested ON true
-    LEFT JOIN dwc.gamestats2_rankings r
-        ON r.title = :title AND r.category = :category AND r.pid = requested.pid
-        AND (r.region & :region) <> 0
-    ORDER BY requested.own DESC,
-        CASE WHEN :descending THEN -r.score::bigint ELSE r.score END, r.pid
-""")
+    .cte("visible")
+)
+candidates_cte = (
+    sa.select(visible_cte.c.pid, visible_cte.c.score, mine_cte.c.own_score)
+    .select_from(sa.join(visible_cte, mine_cte, sa.true()))
+    .where(
+        sa.case(
+            (
+                sa.bindparam("mode", type_=sa.Integer) == 2,
+                (visible_cte.c.pid != sa.bindparam("pid")),
+            ),
+            (
+                sa.bindparam("mode", type_=sa.Integer) == 3,
+                (
+                    visible_cte.c.pid
+                    == sa.any_(
+                        sa.cast(sa.bindparam("friends"), sa.ARRAY(sa.BigInteger))
+                    )
+                ),
+            ),
+            (
+                sa.bindparam("mode", type_=sa.Integer) == 4,
+                sa.and_(
+                    (visible_cte.c.pid != sa.bindparam("pid")),
+                    (visible_cte.c.score >= mine_cte.c.own_score),
+                ),
+            ),
+            (
+                sa.bindparam("mode", type_=sa.Integer) == 5,
+                sa.and_(
+                    (visible_cte.c.pid != sa.bindparam("pid")),
+                    (visible_cte.c.score <= mine_cte.c.own_score),
+                ),
+            ),
+            else_=sa.true(),
+        )
+    )
+    .cte("candidates")
+)
+selected_cte = (
+    sa.select(candidates_cte.c.pid)
+    .select_from(candidates_cte)
+    .order_by(
+        sa.case(
+            (
+                (sa.bindparam("mode", type_=sa.Integer) == sa.literal(2)),
+                sa.func.abs(candidates_cte.c.score - candidates_cte.c.own_score),
+            ),
+            (
+                (sa.bindparam("mode", type_=sa.Integer) == sa.literal(4)),
+                candidates_cte.c.score,
+            ),
+            (
+                sa.or_(
+                    (sa.bindparam("mode", type_=sa.Integer) == sa.literal(5)),
+                    sa.bindparam("descending"),
+                ),
+                (-sa.cast(candidates_cte.c.score, sa.BigInteger)),
+            ),
+            else_=candidates_cte.c.score,
+        ),
+        candidates_cte.c.pid,
+    )
+    .limit(sa.bindparam("row_limit"))
+    .cte("selected")
+)
+summary_cte = sa.select(
+    sa.select(sa.func.count())
+    .select_from(candidates_cte)
+    .scalar_subquery()
+    .label("total"),
+    sa.select(sa.literal(1) + sa.func.count())
+    .select_from(sa.join(visible_cte, mine_cte, sa.true()))
+    .where(
+        sa.case(
+            (sa.bindparam("descending"), (visible_cte.c.score > mine_cte.c.own_score)),
+            else_=(visible_cte.c.score < mine_cte.c.own_score),
+        )
+    )
+    .scalar_subquery()
+    .label("placement"),
+).cte("summary")
+requested_cte = sa.union_all(
+    sa.select(
+        sa.cast(sa.bindparam("pid"), sa.BigInteger).label("pid"), sa.true().label("own")
+    ).where(sa.bindparam("mode", type_=sa.Integer) != sa.literal(1)),
+    sa.select(selected_cte.c.pid, sa.false().label("own")).select_from(selected_cte),
+).cte("requested")
+_READ = (
+    sa.select(
+        summary_cte.c.total,
+        summary_cte.c.placement,
+        requested_cte.c.own,
+        DwcGamestats2Rankings.pid,
+        DwcGamestats2Rankings.region,
+        DwcGamestats2Rankings.score,
+        DwcGamestats2Rankings.data,
+        DwcGamestats2Rankings.updated_at,
+    )
+    .select_from(
+        sa.join(
+            sa.join(summary_cte, requested_cte, sa.true(), isouter=True),
+            DwcGamestats2Rankings,
+            sa.and_(
+                (DwcGamestats2Rankings.title == sa.bindparam("title", type_=sa.Text)),
+                (DwcGamestats2Rankings.category == sa.bindparam("category")),
+                (DwcGamestats2Rankings.pid == requested_cte.c.pid),
+                (
+                    DwcGamestats2Rankings.region.op("&")(sa.bindparam("region"))
+                    != sa.literal(0)
+                ),
+            ),
+            isouter=True,
+        )
+    )
+    .order_by(
+        requested_cte.c.own.desc(),
+        sa.case(
+            (
+                sa.bindparam("descending"),
+                (-sa.cast(DwcGamestats2Rankings.score, sa.BigInteger)),
+            ),
+            else_=DwcGamestats2Rankings.score,
+        ),
+        DwcGamestats2Rankings.pid,
+    )
+)
 
 
 def read(
@@ -213,21 +437,62 @@ def export(
     since: int,
 ) -> Iterator[tuple[int, Ranking]]:
     rows = db.execute(
-        text("""
-        SELECT pid, category, region, updated_at, score, data
-        FROM dwc.gamestats2_rankings r
-        WHERE r.title = :title AND (r.region & :region) <> 0
-          AND (CAST(:pid AS bigint) IS NULL OR r.pid = :pid)
-          AND (CAST(:category AS integer) IS NULL OR r.category = :category)
-          AND r.updated_at >= :since
-          AND NOT EXISTS (
-              SELECT FROM dwc.gamestats2_bans b WHERE b.title = r.title
-              AND b.pid = r.pid AND (b.region_mask & r.region) <> 0
-          )
-        ORDER BY CASE WHEN :descending THEN -r.score::bigint ELSE r.score END,
-                 r.pid, r.category
-        LIMIT :limit
-    """),
+        sa.select(
+            DwcGamestats2Rankings.pid,
+            DwcGamestats2Rankings.category,
+            DwcGamestats2Rankings.region,
+            DwcGamestats2Rankings.updated_at,
+            DwcGamestats2Rankings.score,
+            DwcGamestats2Rankings.data,
+        )
+        .select_from(DwcGamestats2Rankings)
+        .where(
+            sa.and_(
+                (DwcGamestats2Rankings.title == sa.bindparam("title", type_=sa.Text)),
+                (
+                    DwcGamestats2Rankings.region.op("&")(sa.bindparam("region"))
+                    != sa.literal(0)
+                ),
+                sa.or_(
+                    sa.cast(sa.bindparam("pid"), sa.BigInteger).is_(None),
+                    (DwcGamestats2Rankings.pid == sa.bindparam("pid")),
+                ),
+                sa.or_(
+                    sa.cast(sa.bindparam("category"), sa.Integer).is_(None),
+                    (DwcGamestats2Rankings.category == sa.bindparam("category")),
+                ),
+                (DwcGamestats2Rankings.updated_at >= sa.bindparam("since")),
+                sa.not_(
+                    sa.select(sa.literal(1))
+                    .select_from(DwcGamestats2Bans)
+                    .where(
+                        sa.and_(
+                            (DwcGamestats2Bans.title == DwcGamestats2Rankings.title),
+                            (DwcGamestats2Bans.pid == DwcGamestats2Rankings.pid),
+                            (
+                                DwcGamestats2Bans.region_mask.op("&")(
+                                    DwcGamestats2Rankings.region
+                                )
+                                != sa.literal(0)
+                            ),
+                        )
+                    )
+                    .exists()
+                ),
+            )
+        )
+        .order_by(
+            sa.case(
+                (
+                    sa.bindparam("descending"),
+                    (-sa.cast(DwcGamestats2Rankings.score, sa.BigInteger)),
+                ),
+                else_=DwcGamestats2Rankings.score,
+            ),
+            DwcGamestats2Rankings.pid,
+            DwcGamestats2Rankings.category,
+        )
+        .limit(sa.bindparam("limit")),
         {
             "title": title,
             "descending": descending,

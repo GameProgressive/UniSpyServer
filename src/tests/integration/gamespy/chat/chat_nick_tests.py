@@ -7,7 +7,7 @@ from uuid import uuid4
 
 from sqlalchemy import create_engine
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 
 from backends.protocols.gamespy.chat import handlers, requests
 from core.contracts.chat.exceptions import (
@@ -31,27 +31,59 @@ from frontends.gamespy.protocols.chat.contracts import responses as irc
 HASH = md5(b"test1234").hexdigest()
 
 
+class FixtureBase(DeclarativeBase):
+    """Only the login columns are needed for the SQLite replay."""
+
+
+class User(FixtureBase):
+    __tablename__ = "users"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str]
+    password: Mapped[str]
+    banned: Mapped[bool]
+    deleted: Mapped[bool]
+
+
+class PartnerAccount(FixtureBase):
+    __tablename__ = "partner_accounts"
+    user_id: Mapped[int] = mapped_column(primary_key=True)
+
+
+class Profile(FixtureBase):
+    __tablename__ = "profiles"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int]
+    nick: Mapped[str]
+
+
+class SubProfile(FixtureBase):
+    __tablename__ = "subprofiles"
+    profile_id: Mapped[int] = mapped_column(primary_key=True)
+    namespace_id: Mapped[int] = mapped_column(primary_key=True)
+    unique_nick: Mapped[str | None]
+
+
 class ChatNickTests(TestCase):
     def setUp(self):
         engine = create_engine("sqlite://").execution_options(
             schema_translate_map={"gamespy": None}
         )
         self.addCleanup(engine.dispose)
-        with engine.begin() as db:
-            db.exec_driver_sql(
-                "CREATE TABLE users(id, email, password, banned, deleted)"
+        FixtureBase.metadata.create_all(engine)
+        with Session(engine) as db, db.begin():
+            db.add(
+                User(
+                    id=6,
+                    email="probe@example.com",
+                    password=HASH,
+                    banned=False,
+                    deleted=False,
+                )
             )
-            db.exec_driver_sql("CREATE TABLE partner_accounts(user_id)")
-            db.exec_driver_sql("CREATE TABLE profiles(id, user_id, nick)")
-            db.exec_driver_sql(
-                "CREATE TABLE subprofiles(profile_id, namespace_id, unique_nick)"
-            )
-            db.exec_driver_sql(
-                "INSERT INTO users VALUES(6, 'probe@example.com', ?, 0, 0)", (HASH,)
-            )
-            db.exec_driver_sql("INSERT INTO profiles VALUES(3, 6, 'sdkuser')")
-            db.exec_driver_sql(
-                "INSERT INTO subprofiles VALUES(3, 7, 'UniqueSeven'), (3, 0, 'Different'), (3, 8, NULL)"
+            db.add(Profile(id=3, user_id=6, nick="sdkuser"))
+            db.add_all(
+                SubProfile(profile_id=3, namespace_id=ns, unique_nick=nick)
+                for ns, nick in ((7, "UniqueSeven"), (0, "Different"), (8, None))
             )
         self.session = Session(engine)
         self.addCleanup(self.session.close)

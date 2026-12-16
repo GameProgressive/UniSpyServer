@@ -1,6 +1,5 @@
 """WiiConnect24 mail protocol. Only local, registered Wii recipients are queued."""
 
-from core.settings import runtime_options
 import hashlib
 import hmac
 import json
@@ -8,12 +7,15 @@ import re
 import secrets
 import string
 
-from sqlalchemy import text
-from sqlalchemy.orm import Session
+import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql as pg
+from sqlalchemy.orm import Session, aliased
 
 import core.contracts.dwc.wc24_requests as fnt
+from backends.library.database.protocols.dwc import DwcWc24Accounts, DwcWc24Mail
 from core.contracts.dwc.http import Response
 from core.contracts.dwc.mail import Letter
+from core.settings import runtime_options
 
 MAX_MAIL = 203776
 MLID = re.compile(r"w[0-9]{16}")
@@ -48,10 +50,17 @@ def _account(db: Session, key: str, mlid: str) -> Response:
         return _response(610, "Invalid Wii Friend Code.")
     passwd, check = _random(16), _random(32)
     inserted = db.scalar(
-        text("""
-        INSERT INTO dwc.wc24_accounts (mlid,password_hash,mlchkid_hash)
-        VALUES (:id,:pw,:check) ON CONFLICT (mlid) DO NOTHING RETURNING mlid
-    """),
+        pg.insert(DwcWc24Accounts)
+        .values(
+            {
+                "mlid": sa.bindparam("id"),
+                "password_hash": sa.bindparam("pw"),
+                "mlchkid_hash": sa.bindparam("check"),
+            }
+        )
+        .on_conflict_do_nothing(index_elements=["mlid"])
+        .returning(DwcWc24Accounts.mlid)
+        .execution_options(dml_strategy="orm"),
         {"id": mlid, "pw": _digest(key, passwd), "check": _digest(key, check)},
     )
     if not inserted:
@@ -65,15 +74,22 @@ def _check(
     if not check or not challenge:
         return _response(320, "Unable to parse parameters.")
     mlid = db.scalar(
-        text(
-            "SELECT mlid FROM dwc.wc24_accounts WHERE mlchkid_hash=:check AND NOT disabled"
+        sa.select(DwcWc24Accounts.mlid)
+        .select_from(DwcWc24Accounts)
+        .where(
+            sa.and_(
+                (DwcWc24Accounts.mlchkid_hash == sa.bindparam("check")),
+                sa.not_(DwcWc24Accounts.disabled),
+            )
         ),
         {"check": _digest(key, check)},
     )
     if not mlid:
         return _response(321, "User not found.")
     num, latest = db.execute(
-        text("SELECT count(*), max(id) FROM dwc.wc24_mail WHERE recipient_mlid=:id"),
+        sa.select(sa.func.count(), sa.func.max(DwcWc24Mail.id))
+        .select_from(DwcWc24Mail)
+        .where(DwcWc24Mail.recipient_mlid == sa.bindparam("id")),
         {"id": mlid},
     ).one()
     flag = "0" * 33
@@ -97,12 +113,29 @@ def store(db: Session, sender: str, letter: Letter) -> int:
         return 0
     mid = metadata.get("message-id", metadata.get("messageid", "")).strip("<>")
     saved = db.scalars(
-        text("""
-        INSERT INTO dwc.wc24_mail (sender_mlid,recipient_mlid,message_id,metadata,body)
-        SELECT :sender, mlid, :mid, CAST(:metadata AS jsonb), :body
-        FROM dwc.wc24_accounts WHERE mlid=ANY(:ids) AND NOT disabled ORDER BY mlid
-        ON CONFLICT DO NOTHING RETURNING id
-    """),
+        pg.insert(DwcWc24Mail)
+        .from_select(
+            ["sender_mlid", "recipient_mlid", "message_id", "metadata", "body"],
+            sa.select(
+                sa.bindparam("sender"),
+                DwcWc24Accounts.mlid,
+                sa.bindparam("mid"),
+                sa.cast(sa.type_coerce(sa.bindparam("metadata"), sa.Text), pg.JSONB),
+                sa.bindparam("body"),
+            )
+            .select_from(DwcWc24Accounts)
+            .where(
+                sa.and_(
+                    (DwcWc24Accounts.mlid == sa.any_(sa.bindparam("ids"))),
+                    sa.not_(DwcWc24Accounts.disabled),
+                )
+            )
+            .order_by(DwcWc24Accounts.mlid),
+            include_defaults=False,
+        )
+        .on_conflict_do_nothing()
+        .returning(DwcWc24Mail.id)
+        .execution_options(dml_strategy="orm"),
         {
             "sender": sender,
             "ids": recipients,
@@ -116,18 +149,37 @@ def store(db: Session, sender: str, letter: Letter) -> int:
 
 def _receive(db: Session, mlid: str, limit: int) -> Response:
     total = db.scalar(
-        text("SELECT count(*) FROM dwc.wc24_mail WHERE recipient_mlid=:id"),
+        sa.select(sa.func.count())
+        .select_from(DwcWc24Mail)
+        .where(DwcWc24Mail.recipient_mlid == sa.bindparam("id")),
         {"id": mlid},
     )
     # Do not advance the delivery window until the recipient acknowledges
     # the previous batch. Clients delete a count, not individual message IDs.
+    wc24_mail_alias = aliased(DwcWc24Mail, name="wc24_mail")
     rows = db.execute(
-        text("""
-        SELECT id, body FROM dwc.wc24_mail WHERE recipient_mlid=:id
-          AND (delivered_at IS NOT NULL)=EXISTS (
-              SELECT 1 FROM dwc.wc24_mail WHERE recipient_mlid=:id AND delivered_at IS NOT NULL
-          ) ORDER BY id LIMIT 64 FOR UPDATE
-    """),
+        sa.select(DwcWc24Mail.id, DwcWc24Mail.body)
+        .select_from(DwcWc24Mail)
+        .where(
+            sa.and_(
+                (DwcWc24Mail.recipient_mlid == sa.bindparam("id")),
+                (
+                    DwcWc24Mail.delivered_at.is_not(None)
+                    == sa.select(sa.literal(1))
+                    .select_from(wc24_mail_alias)
+                    .where(
+                        sa.and_(
+                            (wc24_mail_alias.recipient_mlid == sa.bindparam("id")),
+                            wc24_mail_alias.delivered_at.is_not(None),
+                        )
+                    )
+                    .exists()
+                ),
+            )
+        )
+        .order_by(DwcWc24Mail.id)
+        .limit(sa.literal(64))
+        .with_for_update(),
         {"id": mlid},
     )
     messages: dict[int, bytes] = {}
@@ -139,8 +191,11 @@ def _receive(db: Session, mlid: str, limit: int) -> Response:
         size += len(data)
     if messages:
         db.execute(
-            text("UPDATE dwc.wc24_mail SET delivered_at=now() WHERE id=ANY(:ids)"),
-            {"ids": list(messages)},
+            sa.update(DwcWc24Mail)
+            .values({"delivered_at": sa.func.now()})
+            .where(DwcWc24Mail.id == sa.any_(sa.bindparam("p_ids")))
+            .execution_options(synchronize_session=False),
+            {f"p_{k}": v for k, v in {"ids": list(messages)}.items()},
         )
     boundary = "wc24-" + _random(24)
     report = f"cd=100\r\nmsg=Success.\r\nmailnum={len(messages)}\r\nmailsize={size}\r\nallnum={total}\r\n"
@@ -194,10 +249,16 @@ def dispatch(db: Session, request: fnt.WiiConnect24Request, action: str) -> Resp
         MLID.fullmatch(mlid)
         and passwd
         and db.scalar(
-            text("""
-        SELECT mlid FROM dwc.wc24_accounts
-        WHERE mlid=:id AND password_hash=:pw AND NOT disabled FOR NO KEY UPDATE
-    """),
+            sa.select(DwcWc24Accounts.mlid)
+            .select_from(DwcWc24Accounts)
+            .where(
+                sa.and_(
+                    (DwcWc24Accounts.mlid == sa.bindparam("id")),
+                    (DwcWc24Accounts.password_hash == sa.bindparam("pw")),
+                    sa.not_(DwcWc24Accounts.disabled),
+                )
+            )
+            .with_for_update(key_share=True),
             {"id": mlid, "pw": _digest(key, passwd)},
         )
     )
@@ -218,13 +279,25 @@ def dispatch(db: Session, request: fnt.WiiConnect24Request, action: str) -> Resp
         return _receive(db, mlid, min(MAX_MAIL, max(1, limit)))
     raw = fields.get("delnum", "")
     limit = int(raw) if re.fullmatch(r"[0-9]{1,19}", raw) else 0
+    wc24_mail_alias = aliased(DwcWc24Mail, name="wc24_mail")
     deleted = db.scalars(
-        text("""
-        DELETE FROM dwc.wc24_mail WHERE id IN (
-            SELECT id FROM dwc.wc24_mail WHERE recipient_mlid=:id AND delivered_at IS NOT NULL
-            ORDER BY id LIMIT :limit
-        ) RETURNING id
-    """),
+        sa.delete(DwcWc24Mail)
+        .where(
+            DwcWc24Mail.id.in_(
+                sa.select(wc24_mail_alias.id)
+                .select_from(wc24_mail_alias)
+                .where(
+                    sa.and_(
+                        (wc24_mail_alias.recipient_mlid == sa.bindparam("id")),
+                        wc24_mail_alias.delivered_at.is_not(None),
+                    )
+                )
+                .order_by(wc24_mail_alias.id)
+                .limit(sa.bindparam("limit"))
+            )
+        )
+        .returning(DwcWc24Mail.id)
+        .execution_options(synchronize_session=False),
         {"id": mlid, "limit": min(64, limit)},
     )
     return _response(deletenum=len(deleted.all()))

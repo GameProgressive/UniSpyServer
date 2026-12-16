@@ -7,6 +7,12 @@ import subprocess
 import sys
 from pathlib import Path
 
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+
+from backends.library.database.gamespy import Games
+from backends.library.database.partner_auth import Partner, PartnerRule
+
 work = Path(os.environ["CI_WORK"])
 mode = os.environ["MODE"]
 if mode == "restart":
@@ -16,17 +22,24 @@ if os.environ["PGDATABASE"] != "unispy_ci" or os.environ["PGHOST"] != "127.0.0.1
 subprocess.run(
     [sys.executable, "scripts/database/migrate.py", "upgrade", "--libpq"], check=True
 )
-sql = """
-INSERT INTO gamespy.games(game_id,game_name,secret_key,description,disabled)
-VALUES (1,'gmtest','HA6zkS','SDK',false);
-"""
-subprocess.run(
-    ["psql", "-X", "-v", "ON_ERROR_STOP=1", "-q"],
-    input=sql,
-    text=True,
-    check=True,
-    stdout=subprocess.DEVNULL,
-)
+with Session(create_engine("postgresql+psycopg://")) as db, db.begin():
+    db.add(
+        Games(
+            game_id=1,
+            game_name="gmtest",
+            secret_key="HA6zkS",
+            description="SDK",
+            disabled=False,
+        )
+    )
+    if mode == "direct":
+        db.add(Partner(issuer="nas"))
+        db.flush()
+        db.add(
+            PartnerRule(
+                issuer="nas", partner_id=11, namespace_id=16, game_names=["gmtest"]
+            )
+        )
 if mode in ("unit", "direct"):
     (work / "server.json").write_text('{"mode":"direct"}')
 else:
@@ -141,7 +154,16 @@ if mode == "direct":
             }.items()
         }
     )
-    for name in "URS_API_TOKEN MUIS_HTTP_TOKEN DLS1_INTERNAL_TOKEN WAPP_INTERNAL_TOKEN WIICONNECT24_HASH_KEY PKMN_GTS_GEN4_KEY PKMN_GTS_GEN5_KEY PKMN_PLAZA_KEY".split():
+    for name in [
+        "URS_API_TOKEN",
+        "MUIS_HTTP_TOKEN",
+        "DLS1_INTERNAL_TOKEN",
+        "WAPP_INTERNAL_TOKEN",
+        "WIICONNECT24_HASH_KEY",
+        "PKMN_GTS_GEN4_KEY",
+        "PKMN_GTS_GEN5_KEY",
+        "PKMN_PLAZA_KEY",
+    ]:
         overrides[name] = secrets.token_hex(24)
     overrides["PKMN_GAMESYNC_BASIC_AUTH_HEADER"] = (
         "Basic " + base64.b64encode(secrets.token_bytes(24)).decode()

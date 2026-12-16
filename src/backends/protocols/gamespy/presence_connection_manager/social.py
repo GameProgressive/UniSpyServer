@@ -1,4 +1,4 @@
-from sqlalchemy import and_, or_, text
+from sqlalchemy import and_, or_
 
 import core.contracts.presence_connection_manager.requests as fnt
 from backends.library.abstractions.contracts import DataResponse, RequestBase
@@ -42,12 +42,12 @@ class SocialHandler(HandlerBase):
         result = SocialResult(operation_id=req.operation_id)
         self._result = result
         sub = db.get(SubProfiles, req.actor)
-        from .tickets import resolve
+        from .tickets import resolve, revoke
 
         if (
             not sub
             or sub.profile_id != req.profile
-            or resolve(req.ticket) != req.profile
+            or resolve(req.ticket, db) != req.profile
         ):
             result.error = 4
             return
@@ -117,12 +117,7 @@ class SocialHandler(HandlerBase):
             db.query(SubProfiles).filter_by(
                 profile_id=p.id, namespace_id=sub.namespace_id
             ).delete()
-            from .tickets import key
-
-            db.execute(
-                text("DELETE FROM gamespy.login_tickets WHERE ticket_hash=:ticket"),
-                {"ticket": key(req.ticket)},
-            )
+            revoke(req.ticket, db)
             return
         extra = dict(p.extra_info or {})
         if cmd in (CommandName.UPDATEPRO, CommandName.UPDATEUI):

@@ -1,6 +1,7 @@
 """Enforce UniSpy runtime package boundaries, including function-local imports."""
 
 import ast
+import re
 from pathlib import Path
 
 SRC = Path("src")
@@ -30,10 +31,62 @@ def imports(node: ast.AST):
                 yield arg.value
 
 
+_QUERY = re.compile(
+    r"^\s*(?:SELECT\s+|INSERT\s+INTO\s+|UPDATE\s+\S+\s+SET\s+|DELETE\s+FROM\s+|WITH\s+\w+\s+AS\s*\()",
+    re.IGNORECASE,
+)
+
+
+def native_query(node: ast.AST) -> bool:
+    if not isinstance(node, ast.Call) or not node.args:
+        return False
+    name = (
+        node.func.attr
+        if isinstance(node.func, ast.Attribute)
+        else getattr(node.func, "id", "")
+    )
+    if name not in {
+        "execute",
+        "executemany",
+        "exec_driver_sql",
+        "scalar",
+        "scalars",
+        "text",
+        "SQL",
+    }:
+        return False
+    value = node.args[0]
+    if isinstance(value, ast.JoinedStr) and value.values:
+        value = value.values[0]
+    return (
+        isinstance(value, ast.Constant)
+        and isinstance(value.value, str)
+        and bool(_QUERY.match(value.value))
+    )
+
+
 def violations():
     for layer, forbidden in FORBIDDEN.items():
         for path in sorted((SRC / layer).rglob("*.py")):
             for node in ast.walk(ast.parse(path.read_bytes())):
+                if (
+                    layer == "backends"
+                    and path.name in {"data.py", "tickets.py"}
+                    and isinstance(node, ast.Call)
+                ):
+                    name = (
+                        node.func.attr
+                        if isinstance(node.func, ast.Attribute)
+                        else getattr(node.func, "id", "")
+                    )
+                    if name in {"Session", "get_engine", "commit", "rollback"}:
+                        yield f"{path}:{node.lineno} receive the session from the handler and leave transaction control to it"
+                if (
+                    layer == "backends"
+                    and isinstance(node, ast.Call)
+                    and native_query(node)
+                ):
+                    yield f"{path}:{node.lineno} use SQLAlchemy ORM expressions for database queries"
                 if (
                     isinstance(node, ast.Attribute)
                     and node.attr in {"environ", "getenv", "environb", "getenvb"}
@@ -60,13 +113,19 @@ def violations():
                 continue
             tree = ast.parse(path.read_bytes(), filename=str(path))
             for node in ast.walk(tree):
-                if isinstance(node, ast.ImportFrom) and node.module:
-                    if node.module == "core.contracts.base" or (
-                        path.name == "requests.py"
-                        and layer == "backends"
-                        and node.module.startswith("core.")
-                    ):
-                        yield f"{path}:{node.lineno} import the contract module with an alias"
+                if (
+                    isinstance(node, ast.ImportFrom)
+                    and node.module
+                    and (
+                        node.module == "core.contracts.base"
+                        or (
+                            path.name == "requests.py"
+                            and layer == "backends"
+                            and node.module.startswith("core.")
+                        )
+                    )
+                ):
+                    yield f"{path}:{node.lineno} import the contract module with an alias"
                 if isinstance(node, ast.Import):
                     for alias in node.names:
                         if (
@@ -78,11 +137,10 @@ def violations():
                             layer != "core"
                             and alias.name.startswith("core.contracts.")
                             and alias.name.endswith((".requests", "_requests"))
+                            and alias.asname != "fnt"
+                            and not (alias.asname or "").startswith("fnt_")
                         ):
-                            if alias.asname != "fnt" and not (
-                                alias.asname or ""
-                            ).startswith("fnt_"):
-                                yield f"{path}:{node.lineno} use fnt for request modules"
+                            yield f"{path}:{node.lineno} use fnt for request modules"
                 for module in imports(node):
                     name = module.removeprefix("src.").split(".")[0]
                     if path.parent in (

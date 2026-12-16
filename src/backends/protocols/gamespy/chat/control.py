@@ -1,6 +1,6 @@
 import hmac
 
-from sqlalchemy import text
+import sqlalchemy as sa
 from sqlalchemy.exc import SQLAlchemyError
 
 from backends.library.abstractions.contracts import DataResponse
@@ -200,7 +200,11 @@ class ControlHandler(HandlerBase):
         ):
             return False
         db.execute(
-            text("SELECT pg_advisory_xact_lock(:ns,hashtext(:nick))"),
+            sa.select(
+                sa.func.pg_advisory_xact_lock(
+                    sa.bindparam("ns"), sa.func.hashtext(sa.bindparam("nick"))
+                )
+            ),
             {"ns": int(namespace), "nick": name},
         )
         scope = db.query(SubProfiles).filter_by(namespace_id=int(namespace))

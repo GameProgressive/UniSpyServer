@@ -19,8 +19,15 @@ _NO_STORE = {"Cache-Control": "no-store"}
 def _resolve(issuer: str, request: Request, body: bytes) -> Response:
     try:
         with Session(get_engine()) as db:
-            keys = service.public_keys(db, issuer, "request")
-            query = wire.verify_request(request.headers, body, keys, claim_nonce)
+            # Commit the nonce before resolution so a failed lookup cannot allow replay.
+            with db.begin():
+                keys = service.public_keys(db, issuer, "request")
+                query = wire.verify_request(
+                    request.headers,
+                    body,
+                    keys,
+                    lambda key, ttl: claim_nonce(key, ttl, db),
+                )
             # Only the designated authority's own grants may be exported.
             identity = service.local_grant(db, query, issuer)
             if identity is None:

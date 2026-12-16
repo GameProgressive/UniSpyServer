@@ -1,17 +1,24 @@
-from core.settings import runtime_options
 import socket
 import unittest
 from contextlib import closing
 from unittest.mock import patch
 
 import httpx
+from sqlalchemy.orm import Session
 
 import core.contracts.base as core
-from backends.services.relay import allocate
+from backends.library.database.engine import get_engine
+from backends.services.relay import allocate, leases
 from core.contracts.relay import CreateRelay, address
+from core.settings import runtime_options
 from frontends.gamespy.protocols.natneg.session_relay.applications.server_launcher import (
     Service,
 )
+
+
+def execute(owner, command):
+    with Session(get_engine()) as session, session.begin():
+        return leases.execute(owner, command, session)
 
 
 class RelayTests(unittest.TestCase):
@@ -27,6 +34,7 @@ class RelayTests(unittest.TestCase):
             )
         )
         from fastapi.testclient import TestClient
+
         from backends.routers.home import app
         from frontends.gamespy.protocols.natneg import leases
 
@@ -178,6 +186,7 @@ class RelayTests(unittest.TestCase):
 
     def test_active_room_renews_then_expires_on_backend_outage(self):
         from time import monotonic, sleep
+
         from frontends.gamespy.protocols.natneg.leases import LeaseClient
 
         data = self.http.post(
@@ -206,7 +215,7 @@ class RelayTests(unittest.TestCase):
 
     def test_owner_isolation_and_no_late_renewal(self):
         from uuid import uuid4
-        from backends.services.relay.leases import execute
+
         from core.contracts.relay_requests import LeaseCommand
 
         sid = uuid4().hex
@@ -238,7 +247,7 @@ class RelayTests(unittest.TestCase):
     def test_local_pair_enforces_backend_budget_and_revocation(self):
         from time import monotonic, sleep
         from unittest.mock import Mock
-        from backends.services.relay.leases import execute
+
         from core.configs import CONFIG
         from core.contracts.relay_requests import LeaseCommand
         from frontends.gamespy.protocols.natneg.applications.relay import RelayPorts
@@ -247,7 +256,7 @@ class RelayTests(unittest.TestCase):
             closing(socket.socket(socket.AF_INET, socket.SOCK_DGRAM))
         )
         sock.bind(("127.0.0.1", 0))
-        ports = RelayPorts(Mock(socket=sock), range(0, 1))
+        ports = RelayPorts(Mock(socket=sock), range(1))
         self.addCleanup(ports.close)
         config = CONFIG.servers["NatNegotiation"].model_copy(
             update={

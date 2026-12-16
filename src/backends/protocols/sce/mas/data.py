@@ -1,38 +1,71 @@
-from sqlalchemy import text
+import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql as pg
 from sqlalchemy.orm import Session
+
+from backends.library.database.protocols.sce import SceMasAccounts, SceMasSessions
 
 
 def insert_mas_accounts(db: Session, params):
     return db.scalar(
-        text("""INSERT INTO sce.mas_accounts(username,password,account_type,created_at)
-         VALUES(:name,:hash,:kind,:created) ON CONFLICT (username) DO NOTHING RETURNING accountid"""),
+        pg.insert(SceMasAccounts)
+        .values(
+            {
+                "username": sa.bindparam("name"),
+                "password": sa.bindparam("hash"),
+                "account_type": sa.bindparam("kind"),
+                "created_at": sa.bindparam("created"),
+            }
+        )
+        .on_conflict_do_nothing(index_elements=["username"])
+        .returning(SceMasAccounts.accountid)
+        .execution_options(dml_strategy="orm"),
         params,
     )
 
 
 def update_mas_accounts(db: Session, params):
     return db.execute(
-        text("UPDATE sce.mas_accounts SET last_login_at=:now WHERE accountid=:id"),
-        params,
+        sa.update(SceMasAccounts)
+        .values({"last_login_at": params["now"]})
+        .where(SceMasAccounts.accountid == params["id"])
+        .execution_options(synchronize_session=False)
     )
 
 
 def delete_mas_sessions(db: Session, params):
     return db.execute(
-        text("DELETE FROM sce.mas_sessions WHERE expires_at<=:now"), params
+        sa.delete(SceMasSessions)
+        .where(SceMasSessions.expires_at <= sa.bindparam("now"))
+        .execution_options(synchronize_session=False),
+        params,
     )
 
 
 def insert_mas_sessions(db: Session, params):
     return db.execute(
-        text("""INSERT INTO sce.mas_sessions(token_hash,accountid,app_id,session_key,expires_at)
-                      VALUES(:token,:id,:app,:key,:expiry)"""),
+        pg.insert(SceMasSessions)
+        .values(
+            {
+                "token_hash": sa.bindparam("token"),
+                "accountid": sa.bindparam("id"),
+                "app_id": sa.bindparam("app"),
+                "session_key": sa.bindparam("key"),
+                "expires_at": sa.bindparam("expiry"),
+            }
+        )
+        .execution_options(dml_strategy="orm"),
         params,
     )
 
 
 def find_account(db: Session, username: str):
-    lookup = text(
-        "SELECT accountid, password, account_type FROM sce.mas_accounts WHERE username=:name"
+    lookup = (
+        sa.select(
+            SceMasAccounts.accountid,
+            SceMasAccounts.password,
+            SceMasAccounts.account_type,
+        )
+        .select_from(SceMasAccounts)
+        .where(SceMasAccounts.username == sa.bindparam("name"))
     )
     return db.execute(lookup, {"name": username}).one_or_none()

@@ -1,134 +1,222 @@
-from sqlalchemy import text
+import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql as pg
 from sqlalchemy.orm import Session
+
+from backends.library.database.protocols.activision import (
+    ActivisionThAssets,
+    ActivisionThPublicationSettings,
+    ActivisionThReviewers,
+    ActivisionThUploadRate,
+    ActivisionThUploads,
+    ActivisionThVaults,
+)
 
 
 def delete_th_upload_rate(db: Session):
     return db.execute(
-        text("""
-        DELETE FROM activision.th_upload_rate
-        WHERE started_at <= clock_timestamp() - interval '60 seconds'
-    """)
+        sa.delete(ActivisionThUploadRate)
+        .where(
+            ActivisionThUploadRate.started_at
+            <= (
+                sa.func.clock_timestamp()
+                - sa.cast(sa.literal("60 seconds"), pg.INTERVAL)
+            )
+        )
+        .execution_options(synchronize_session=False)
     )
 
 
 def insert_th_uploads(db: Session, params):
     return db.execute(
-        text("""
-        INSERT INTO activision.th_uploads(root,filename,upload,body)
-        VALUES (:root,:name,CAST(:metadata AS jsonb),:body)
-    """),
+        pg.insert(ActivisionThUploads)
+        .values(
+            {
+                "root": sa.bindparam("root"),
+                "filename": sa.bindparam("name"),
+                "upload": sa.cast(
+                    sa.type_coerce(sa.bindparam("metadata"), sa.Text), pg.JSONB
+                ),
+                "body": sa.bindparam("body"),
+            }
+        )
+        .execution_options(dml_strategy="orm"),
         params,
     )
 
 
 def insert_th_upload_rate(db: Session, params):
+    incoming = pg.insert(ActivisionThUploadRate).values(
+        {"client_ip": sa.bindparam("ip")}
+    )
     return db.scalar(
-        text("""
-        INSERT INTO activision.th_upload_rate AS r(client_ip) VALUES (:ip)
-        ON CONFLICT (client_ip) DO UPDATE SET attempts=r.attempts+1
-        WHERE r.attempts < :limit RETURNING attempts
-    """),
+        incoming.on_conflict_do_update(
+            index_elements=["client_ip"],
+            set_={"attempts": (ActivisionThUploadRate.attempts + sa.literal(1))},
+            where=(ActivisionThUploadRate.attempts < sa.bindparam("limit")),
+        )
+        .returning(ActivisionThUploadRate.attempts)
+        .execution_options(dml_strategy="orm"),
         params,
     )
 
 
 def select_th_publication_settings(db: Session):
     return db.execute(
-        text("""
-        SELECT upload_quota_files,upload_quota_bytes,uploads_per_minute
-        FROM activision.th_publication_settings WHERE singleton FOR UPDATE
-    """)
+        sa.select(
+            ActivisionThPublicationSettings.upload_quota_files,
+            ActivisionThPublicationSettings.upload_quota_bytes,
+            ActivisionThPublicationSettings.uploads_per_minute,
+        )
+        .select_from(ActivisionThPublicationSettings)
+        .where(ActivisionThPublicationSettings.singleton)
+        .with_for_update()
     )
 
 
 def select_th_uploads(db: Session):
     return db.execute(
-        text("""
-        SELECT count(*), coalesce(sum(octet_length(body)),0) FROM activision.th_uploads
-    """)
+        sa.select(
+            sa.func.count(),
+            sa.func.coalesce(
+                sa.func.sum(sa.func.octet_length(ActivisionThUploads.body)),
+                sa.literal(0),
+            ),
+        ).select_from(ActivisionThUploads)
     )
 
 
 def select_th_vaults(db: Session):
-    return db.execute(text("SELECT filetype,root FROM activision.th_vaults"))
+    return db.execute(
+        sa.select(ActivisionThVaults.filetype, ActivisionThVaults.root).select_from(
+            ActivisionThVaults
+        )
+    )
 
 
 def select_th_uploads_listing(db: Session, params):
     return db.execute(
-        text("""
-        SELECT filename,upload,octet_length(body) AS size
-        FROM activision.th_uploads
-        WHERE root=:root AND published=:published AND upload->>'filetype'=:type
-        ORDER BY created_at DESC,filename LIMIT 1024
-    """),
+        sa.select(
+            ActivisionThUploads.filename,
+            ActivisionThUploads.upload,
+            sa.func.octet_length(ActivisionThUploads.body).label("size"),
+        )
+        .select_from(ActivisionThUploads)
+        .where(
+            sa.and_(
+                (ActivisionThUploads.root == sa.bindparam("root")),
+                (ActivisionThUploads.published == sa.bindparam("published")),
+                (
+                    ActivisionThUploads.upload.op("->>", return_type=sa.Text)(
+                        sa.literal("filetype")
+                    )
+                    == sa.bindparam("type")
+                ),
+            )
+        )
+        .order_by(ActivisionThUploads.created_at.desc(), ActivisionThUploads.filename)
+        .limit(sa.literal(1024)),
         params,
     )
 
 
 def select_th_uploads_vault(db: Session, params):
     return db.scalar(
-        text("""
-        SELECT body FROM activision.th_uploads
-        WHERE root=:root AND filename=:name AND upload->>'filetype'=:type
-        AND (published OR :review)
-    """),
+        sa.select(ActivisionThUploads.body)
+        .select_from(ActivisionThUploads)
+        .where(
+            sa.and_(
+                (ActivisionThUploads.root == sa.bindparam("root")),
+                (ActivisionThUploads.filename == sa.bindparam("name")),
+                (
+                    ActivisionThUploads.upload.op("->>", return_type=sa.Text)(
+                        sa.literal("filetype")
+                    )
+                    == sa.bindparam("type")
+                ),
+                sa.or_(ActivisionThUploads.published, sa.bindparam("review")),
+            )
+        ),
         params,
     )
 
 
 def select_th_reviewers(db: Session, params):
     return db.execute(
-        text("""
-        SELECT filetype, EXISTS (
-            SELECT FROM activision.th_reviewers WHERE client_ip=:ip
-        ) AS reviewer FROM activision.th_vaults WHERE root=:root
-    """),
+        sa.select(
+            ActivisionThVaults.filetype,
+            sa.select(sa.literal(1))
+            .select_from(ActivisionThReviewers)
+            .where(ActivisionThReviewers.client_ip == sa.bindparam("ip"))
+            .exists()
+            .label("reviewer"),
+        )
+        .select_from(ActivisionThVaults)
+        .where(ActivisionThVaults.root == sa.bindparam("root")),
         params,
     )
 
 
 def select_th_assets(db: Session, params):
     return db.execute(
-        text("""
-        SELECT body,thug2_plain FROM activision.th_assets WHERE host=:host AND path=:path
-    """),
+        sa.select(ActivisionThAssets.body, ActivisionThAssets.thug2_plain)
+        .select_from(ActivisionThAssets)
+        .where(
+            sa.and_(
+                (ActivisionThAssets.host == sa.bindparam("host")),
+                (ActivisionThAssets.path == sa.bindparam("path")),
+            )
+        ),
         params,
     ).one_or_none()
 
 
 def update_th_publication_settings(db: Session, params):
     return db.execute(
-        text("""
-            UPDATE activision.th_publication_settings SET
-                upload_quota_bytes=:upload_quota_bytes,
-                upload_quota_files=:upload_quota_files,
-                uploads_per_minute=:uploads_per_minute WHERE singleton
-        """),
-        params,
+        sa.update(ActivisionThPublicationSettings)
+        .values(
+            {
+                "upload_quota_bytes": params["upload_quota_bytes"],
+                "upload_quota_files": params["upload_quota_files"],
+                "uploads_per_minute": params["uploads_per_minute"],
+            }
+        )
+        .where(ActivisionThPublicationSettings.singleton)
+        .execution_options(synchronize_session=False)
     )
 
 
 def delete_th_vaults(db: Session):
-    return db.execute(text("DELETE FROM activision.th_vaults"))
+    return db.execute(
+        sa.delete(ActivisionThVaults).execution_options(synchronize_session=False)
+    )
 
 
 def delete_th_assets(db: Session):
-    return db.execute(text("DELETE FROM activision.th_assets"))
+    return db.execute(
+        sa.delete(ActivisionThAssets).execution_options(synchronize_session=False)
+    )
 
 
 def insert_th_vaults(db: Session, params):
     return db.execute(
-        text("""
-                INSERT INTO activision.th_vaults(root,filetype) VALUES (:root,:filetype)
-            """),
+        pg.insert(ActivisionThVaults)
+        .values({"root": sa.bindparam("root"), "filetype": sa.bindparam("filetype")})
+        .execution_options(dml_strategy="orm"),
         params,
     )
 
 
 def insert_th_assets(db: Session, params):
     return db.execute(
-        text("""
-                INSERT INTO activision.th_assets(host,path,body,thug2_plain) VALUES (:host,:path,:body,:plain)
-            """),
+        pg.insert(ActivisionThAssets)
+        .values(
+            {
+                "host": sa.bindparam("host"),
+                "path": sa.bindparam("path"),
+                "body": sa.bindparam("body"),
+                "thug2_plain": sa.bindparam("plain"),
+            }
+        )
+        .execution_options(dml_strategy="orm"),
         params,
     )

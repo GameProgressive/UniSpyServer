@@ -49,6 +49,23 @@ class StorageTests(unittest.TestCase):
         self.db = Session(get_engine())
         self.addCleanup(self.db.close)
 
+    def test_ticket_follows_request_transaction(self):
+        token = uuid4().hex[:24]
+        with Session(get_engine()) as observer:
+            with (
+                self.assertRaisesRegex(RuntimeError, "request failed"),
+                self.db.begin(),
+            ):
+                tickets.save(token, 42, self.db)
+                self.assertEqual(tickets.resolve(token, self.db), 42)
+                self.assertIsNone(tickets.resolve(token, observer))
+                raise RuntimeError("request failed")
+            self.assertIsNone(tickets.resolve(token, observer))
+        with self.db.begin():
+            tickets.save(token, 42, self.db)
+            tickets.revoke(token, self.db)
+            self.assertIsNone(tickets.resolve(token, self.db))
+
     def test_snapshot(self):
         db = self.db
         start = NewGameRequest.gs_parse("\\newgame\\\\sesskey\\123\\connid\\4\\final\\")
@@ -99,22 +116,22 @@ class StorageTests(unittest.TestCase):
         db.flush()
         info = ClientInfo(client_ip="127.0.0.1", client_port=2001, server_id=uuid4())
         login = LoginRequest.model_validate(
-            dict(
-                command_name="login",
-                operation_id=1,
-                request_dict={},
-                raw_request="",
-                type=LoginType.UNIQUENICK_NAMESPACE_ID,
-                unique_nick=name,
-                namespace_id=12,
-                partner_id=0,
-                product_id=7,
-                game_name="gmtest",
-                game_port=0,
-                user_challenge="test",
-                response="invalid",
-                user_data=name,
-            )
+            {
+                "command_name": "login",
+                "operation_id": 1,
+                "request_dict": {},
+                "raw_request": "",
+                "type": LoginType.UNIQUENICK_NAMESPACE_ID,
+                "unique_nick": name,
+                "namespace_id": 12,
+                "partner_id": 0,
+                "product_id": 7,
+                "game_name": "gmtest",
+                "game_port": 0,
+                "user_challenge": "test",
+                "response": "invalid",
+                "user_data": name,
+            }
         )
         player = LoginData(
             user_id=user.id,
@@ -128,15 +145,14 @@ class StorageTests(unittest.TestCase):
             banned_flag=False,
             namespace_id=12,
         )
-        self.assertIsNone(tickets.issue(login, player))
+        self.assertIsNone(tickets.issue(login, player, self.db))
         login.response = generate_proof(
             name, login.type, 0, "test", SERVER_CHALLENGE, user.password
         )
-        token = tickets.issue(login, player)
+        token = tickets.issue(login, player, self.db)
         assert token
-        self.addCleanup(tickets.revoke, token)
         self.addCleanup(db.rollback)
-        self.assertEqual(tickets.resolve(token), a.id)
+        self.assertEqual(tickets.resolve(token, self.db), a.id)
 
         def act(cls, wire):
             parsed = RequestBase.gs_parse(wire + "\\final\\")
@@ -282,14 +298,13 @@ class StorageTests(unittest.TestCase):
         )
         with self.assertRaises(LoginFailedException):
             run(handlers.LoginPreAuthHandler, login)
-        tickets.save(token, player.id, 60)
-        self.addCleanup(tickets.revoke, token)
+        tickets.save(token, player.id, self.db, ttl=60)
         self.addCleanup(db.rollback)
         self.assertEqual(
             run(handlers.LoginPreAuthHandler, login).result.profile_id, player.id
         )
-        tickets.revoke(token)
-        self.assertIsNone(tickets.resolve(token))
+        tickets.revoke(token, self.db)
+        self.assertIsNone(tickets.resolve(token, self.db))
         relay = requests.GetUdpRelayRequest(
             info=info, data=wire.GetUdpRelayRequest.gs_parse(f"GETUDPRELAY {channel}")
         )

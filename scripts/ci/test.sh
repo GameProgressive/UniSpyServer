@@ -111,14 +111,6 @@ wait_log() {
     echo "Timed out waiting for $2" >&2
     return 1
 }
-if [[ $MODE == direct ]]; then
-    # Isolated, generated credentials and a synthetic ranking key. Never use player data.
-    psql -qX -v ON_ERROR_STOP=1 <<'SQL'
-INSERT INTO common.partner_issuers(issuer) VALUES ('nas');
-INSERT INTO common.partner_rules(issuer, partner_id, namespace_id, game_names)
-VALUES ('nas', 11, 16, ARRAY['gmtest']);
-SQL
-fi
 relay_frontend() {
     relay_index=${#children[@]}
     PYTHONPATH="$CI_WORK/frontends" python scripts/ci/launch.py "$CI_WORK/relay-config" frontends.gamespy.protocols.relay.applications.server_launcher >>"$CI_WORK/relay.log" 2>&1 &

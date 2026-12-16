@@ -12,7 +12,6 @@ from backends.library.database.pg_orm import (
     AtlasConnection,
     AtlasSession,
     SakeStorage,
-    get_engine,
 )
 from core.contracts.web_services.altas.report import report_model
 
@@ -141,7 +140,7 @@ def atlas(db, command, params, game, profile):
     return {"result": 0}
 
 
-def submit(request: WebRequestBase):
+def submit(request: WebRequestBase, db: Session):
     req = request.data
     cmd = req.command_name
     if cmd not in (
@@ -160,7 +159,7 @@ def submit(request: WebRequestBase):
         )
         if not isinstance(token, str) or not token:
             raise ValueError("Missing session token")
-        with Session(get_engine()) as db, db.begin():
+        with db.begin_nested():
             profile = profile_for(db, game, token)
             if not profile:
                 raise ValueError("Invalid session")

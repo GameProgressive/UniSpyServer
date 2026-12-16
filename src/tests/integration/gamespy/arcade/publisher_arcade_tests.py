@@ -1,6 +1,5 @@
 """Synthetic Arcade publications, membership, uploads and Arena snapshots."""
 
-from core.settings import runtime_options
 import hashlib
 import io
 import json
@@ -9,16 +8,38 @@ import unittest
 from unittest.mock import patch
 from urllib.parse import urlencode
 
+import sqlalchemy as sa
 from cryptography.fernet import Fernet
 from PIL import Image
-from sqlalchemy import text
+from sqlalchemy.dialects import postgresql as pg
 from sqlalchemy.orm import Session
 
+from backends.library.database.atlas import AtlasStatistic
 from backends.library.database.engine import get_engine
+from backends.library.database.gamespy import Games, GameServerCaches, Profiles, Users
+from backends.library.database.protocols.common import (
+    CommonArcadeChatclubs,
+    CommonChatChannels,
+)
+from backends.library.database.protocols.gamespy import (
+    GamespyArcadeArenaEndpoints,
+    GamespyArcadeArenaLadders,
+    GamespyArcadeArenaMembers,
+    GamespyArcadeArenaTeams,
+    GamespyArcadeCrashReports,
+    GamespyArcadeDocuments,
+    GamespyArcadeFilePublications,
+    GamespyArcadeServiceFiles,
+    GamespyArcadeServices,
+    GamespyPtFileMirrors,
+    GamespyPtFiles,
+    GamespyPtSubscriptions,
+)
 from backends.protocols.gamespy.arcade.handlers import ArcadeHandler
 from backends.protocols.gamespy.arcade.requests import ArcadeRequest
 from backends.protocols.gamespy.presence_connection_manager import tickets
 from core.contracts.gateway import Request
+from core.settings import runtime_options
 from tests.integration.support.protocol_helpers import in_session
 
 handle = in_session(ArcadeHandler, ArcadeRequest)
@@ -61,35 +82,56 @@ class ArcadeTests(unittest.TestCase):
             self.password.encode(), usedforsecurity=False
         ).hexdigest()
         self.uid = self.db.execute(
-            text("""
-            INSERT INTO gamespy.users(email,password) VALUES ('arcade@example.invalid',:secret) RETURNING id
-        """),
-            {"secret": self.md5},
+            pg.insert(Users)
+            .values(
+                {
+                    "email": "arcade@example.invalid",
+                    "password": sa.bindparam("p_secret"),
+                }
+            )
+            .returning(Users.id)
+            .execution_options(dml_strategy="orm"),
+            {"p_secret": self.md5},
         ).scalar_one()
         self.pid = self.db.execute(
-            text("""
-            INSERT INTO gamespy.profiles(user_id,nick) VALUES (:uid,'Player') RETURNING id
-        """),
-            {"uid": self.uid},
+            pg.insert(Profiles)
+            .values({"user_id": sa.bindparam("p_uid"), "nick": "Player"})
+            .returning(Profiles.id)
+            .execution_options(dml_strategy="orm"),
+            {"p_uid": self.uid},
         ).scalar_one()
         self.auth = {"pid": self.pid, "uid": self.uid, "ppass": self.password}
 
     def catalog(self):
         self.db.execute(
-            text("""
-            INSERT INTO gamespy.arcade_services
-              (key,detection_modified,definition_modified,files_modified,product_ids,distribution_ids,
-               feature_ids,detection,definition,file_set_version)
-            VALUES ('demo',10,20,30,'{1}','{2}','{PLUS}',CAST(:detect AS jsonb),CAST(:full AS jsonb),42)
-        """),
+            pg.insert(GamespyArcadeServices)
+            .values(
+                {
+                    "key": "demo",
+                    "detection_modified": 10,
+                    "definition_modified": 20,
+                    "files_modified": 30,
+                    "product_ids": [1],
+                    "distribution_ids": [2],
+                    "feature_ids": ["PLUS"],
+                    "detection": sa.cast(
+                        sa.type_coerce(sa.bindparam("p_detect"), sa.Text), pg.JSONB
+                    ),
+                    "definition": sa.cast(
+                        sa.type_coerce(sa.bindparam("p_full"), sa.Text), pg.JSONB
+                    ),
+                    "file_set_version": 42,
+                }
+            )
+            .execution_options(dml_strategy="orm"),
             {
-                "detect": json.dumps(
+                "p_detect": json.dumps(
                     [
                         {"key": "commonname", "value": "Café"},
                         {"key": "nibid", "value": "123"},
                     ]
                 ),
-                "full": json.dumps(
+                "p_full": json.dumps(
                     [
                         {"key": "fullname", "value": "Demo™"},
                         {"key": "rsrcvers", "value": "7"},
@@ -98,11 +140,18 @@ class ArcadeTests(unittest.TestCase):
             },
         )
         self.db.execute(
-            text("""
-            INSERT INTO gamespy.arcade_service_files(service_key,name,mandatory,download_time,body)
-            VALUES ('demo','icon.bin',2,3,:body)
-        """),
-            {"body": b"\0\xff"},
+            pg.insert(GamespyArcadeServiceFiles)
+            .values(
+                {
+                    "service_key": "demo",
+                    "name": "icon.bin",
+                    "mandatory": 2,
+                    "download_time": 3,
+                    "body": sa.bindparam("p_body"),
+                }
+            )
+            .execution_options(dml_strategy="orm"),
+            {"p_body": b"\0\xff"},
         )
 
     def test_catalog(self):
@@ -175,12 +224,33 @@ class ArcadeTests(unittest.TestCase):
 
     def test_document_variants(self):
         self.db.execute(
-            text("""
-            INSERT INTO gamespy.arcade_documents(host,path,query,content_type,body)
-            VALUES ('site.invalid','/Sample','','text/plain','past'),
-                   ('site.invalid','/Sample','','text/plain','latest'),
-                   ('site.invalid','/Sample','a=1','text/plain','variant')
-        """)
+            pg.insert(GamespyArcadeDocuments)
+            .values(
+                [
+                    {
+                        "host": "site.invalid",
+                        "path": "/Sample",
+                        "query": "",
+                        "content_type": "text/plain",
+                        "body": b"past",
+                    },
+                    {
+                        "host": "site.invalid",
+                        "path": "/Sample",
+                        "query": "",
+                        "content_type": "text/plain",
+                        "body": b"latest",
+                    },
+                    {
+                        "host": "site.invalid",
+                        "path": "/Sample",
+                        "query": "a=1",
+                        "content_type": "text/plain",
+                        "body": b"variant",
+                    },
+                ]
+            )
+            .execution_options(dml_strategy="orm")
         )
         self.assertEqual(self.send("/Sample").status, 404)
         self.assertEqual(self.send("/SAMPLE/", host="site.invalid").body, b"latest")
@@ -189,10 +259,16 @@ class ArcadeTests(unittest.TestCase):
         )
         self.assertEqual(self.send("/Sample", host="site.invalid", a=2).body, b"latest")
         self.db.execute(
-            text("""
-            INSERT INTO gamespy.arcade_documents(host,path,content_type,body)
-            VALUES ('site.invalid','/sample/','text/plain','other')
-        """)
+            pg.insert(GamespyArcadeDocuments)
+            .values(
+                {
+                    "host": "site.invalid",
+                    "path": "/sample/",
+                    "content_type": "text/plain",
+                    "body": b"other",
+                }
+            )
+            .execution_options(dml_strategy="orm")
         )
         self.assertEqual(self.send("/SAMPLE/", host="site.invalid").status, 404)
         self.assertEqual(self.send("/sample/", host="site.invalid").body, b"other")
@@ -200,18 +276,41 @@ class ArcadeTests(unittest.TestCase):
     def test_download_aliases(self):
         self.account()
         self.db.execute(
-            text("INSERT INTO gamespy.pt_files VALUES (1,'demo','Demo','100 KB')")
+            pg.insert(GamespyPtFiles)
+            .values(
+                {
+                    "file_id": 1,
+                    "gamename": "demo",
+                    "description": "Demo",
+                    "size": "100 KB",
+                }
+            )
+            .execution_options(dml_strategy="orm")
         )
         self.db.execute(
-            text(
-                "INSERT INTO gamespy.pt_file_mirrors VALUES (1,'demo',1,'CDN','https://example.invalid/demo')"
+            pg.insert(GamespyPtFileMirrors)
+            .values(
+                {
+                    "file_id": 1,
+                    "gamename": "demo",
+                    "display_order": 1,
+                    "name": "CDN",
+                    "url": "https://example.invalid/demo",
+                }
             )
+            .execution_options(dml_strategy="orm")
         )
         self.assertEqual(self.send("/download.aspx", f=1).status, 404)
         self.db.execute(
-            text(
-                "INSERT INTO gamespy.arcade_file_publications(file_id,gamename,title) VALUES (1,'demo','Demo')"
+            pg.insert(GamespyArcadeFilePublications)
+            .values(
+                {
+                    "file_id": 1,
+                    "gamename": "demo",
+                    "title": "Demo",
+                }
             )
+            .execution_options(dml_strategy="orm")
         )
         self.assertEqual(
             self.send("/download.aspx", f=1).headers["location"],
@@ -246,11 +345,18 @@ class ArcadeTests(unittest.TestCase):
             )
         )
         self.db.execute(
-            text("""
-            INSERT INTO gamespy.pt_subscriptions(user_id,tier,capabilities,feature_ids,server_feature_ids)
-            VALUES (:uid,1,'{arcade.user_rooms.create}','{1,2}','{2}')
-        """),
-            {"uid": self.uid},
+            pg.insert(GamespyPtSubscriptions)
+            .values(
+                {
+                    "user_id": sa.bindparam("p_uid"),
+                    "tier": 1,
+                    "capabilities": ["arcade.user_rooms.create"],
+                    "feature_ids": [1, 2],
+                    "server_feature_ids": [2],
+                }
+            )
+            .execution_options(dml_strategy="orm"),
+            {"p_uid": self.uid},
         )
         xml = self.send(
             "/users/features.asmx/GetFeatures", userid=self.uid, gameservers=1
@@ -266,7 +372,9 @@ class ArcadeTests(unittest.TestCase):
         self.assertNotEqual(
             bytes(
                 self.db.execute(
-                    text("SELECT private_password FROM common.arcade_chatclubs")
+                    sa.select(CommonArcadeChatclubs.private_password).select_from(
+                        CommonArcadeChatclubs
+                    )
                 ).scalar_one()
             ),
             b"owner",
@@ -284,21 +392,33 @@ class ArcadeTests(unittest.TestCase):
     def test_chatclub_owner_limits_and_shared_directory(self):
         self.account()
         self.db.execute(
-            text("""
-            INSERT INTO gamespy.pt_subscriptions(user_id,tier,capabilities,feature_ids,server_feature_ids)
-            VALUES (:uid,1,'{arcade.user_rooms.create}','{1,2}','{2}')
-        """),
-            {"uid": self.uid},
+            pg.insert(GamespyPtSubscriptions)
+            .values(
+                {
+                    "user_id": sa.bindparam("p_uid"),
+                    "tier": 1,
+                    "capabilities": ["arcade.user_rooms.create"],
+                    "feature_ids": [1, 2],
+                    "server_feature_ids": [2],
+                }
+            )
+            .execution_options(dml_strategy="orm"),
+            {"p_uid": self.uid},
         )
         params = {"pid": self.pid, "passmd5": self.md5}
         created = self.send(_CLUB, cmd="create", title="First", **params).body
         channel = created.decode().split("\\")[1]
         self.assertEqual(
             self.db.scalar(
-                text("""
-            SELECT title FROM common.chat_channels
-            WHERE protocol='arcade' AND application='chatclub' AND channel_id=:channel
-        """),
+                sa.select(CommonChatChannels.title)
+                .select_from(CommonChatChannels)
+                .where(
+                    sa.and_(
+                        (CommonChatChannels.protocol == sa.literal("arcade")),
+                        (CommonChatChannels.application == sa.literal("chatclub")),
+                        (CommonChatChannels.channel_id == sa.bindparam("channel")),
+                    )
+                ),
                 {"channel": channel},
             ),
             "First",
@@ -309,10 +429,11 @@ class ArcadeTests(unittest.TestCase):
             )
         )
         other = self.db.scalar(
-            text("""
-            INSERT INTO gamespy.profiles(user_id,nick) VALUES (:uid,'Second') RETURNING id
-        """),
-            {"uid": self.uid},
+            pg.insert(Profiles)
+            .values({"user_id": sa.bindparam("p_uid"), "nick": "Second"})
+            .returning(Profiles.id)
+            .execution_options(dml_strategy="orm"),
+            {"p_uid": self.uid},
         )
         for cmd in ("getpw", "getdesc", "destroy", "modify"):
             self.assertTrue(
@@ -396,28 +517,69 @@ class ArcadeTests(unittest.TestCase):
             self.send("/crashupload.aspx", body=b"x", Module="\r").status, 400
         )
         data = self.db.execute(
-            text("SELECT body FROM gamespy.arcade_crash_reports")
+            sa.select(GamespyArcadeCrashReports.body).select_from(
+                GamespyArcadeCrashReports
+            )
         ).scalar_one()
         self.assertEqual(bytes(data), b"\0\xff")
 
     def test_arena(self):
         host = "demo.arenasdk.gamespy.com"
         self.db.execute(
-            text("INSERT INTO gamespy.arcade_arena_ladders VALUES (1,'A'),(2,'B')")
+            pg.insert(GamespyArcadeArenaLadders)
+            .values(
+                [
+                    {"ladder_id": 1, "title": "A"},
+                    {"ladder_id": 2, "title": "B"},
+                ]
+            )
+            .execution_options(dml_strategy="orm")
         )
         self.db.execute(
-            text(
-                "INSERT INTO gamespy.arcade_arena_endpoints VALUES (:host,1),(:host,2)"
-            ),
-            {"host": host},
+            pg.insert(GamespyArcadeArenaEndpoints)
+            .values(
+                [
+                    {"host": sa.bindparam("p_host"), "ladder_id": 1},
+                    {"host": sa.bindparam("p_host"), "ladder_id": 2},
+                ]
+            )
+            .execution_options(dml_strategy="orm"),
+            {"p_host": host},
         )
         self.db.execute(
-            text("""
-            INSERT INTO gamespy.arcade_arena_teams(team_id,ladder_id,owner_profileid,title,rating)
-            VALUES (1,1,1,'one',4),(2,1,2,'two',8),(3,2,3,'three',1)
-        """)
+            pg.insert(GamespyArcadeArenaTeams)
+            .values(
+                [
+                    {
+                        "team_id": 1,
+                        "ladder_id": 1,
+                        "owner_profileid": 1,
+                        "title": "one",
+                        "rating": 4,
+                    },
+                    {
+                        "team_id": 2,
+                        "ladder_id": 1,
+                        "owner_profileid": 2,
+                        "title": "two",
+                        "rating": 8,
+                    },
+                    {
+                        "team_id": 3,
+                        "ladder_id": 2,
+                        "owner_profileid": 3,
+                        "title": "three",
+                        "rating": 1,
+                    },
+                ]
+            )
+            .execution_options(dml_strategy="orm")
         )
-        self.db.execute(text("INSERT INTO gamespy.arcade_arena_members VALUES (3,1)"))
+        self.db.execute(
+            pg.insert(GamespyArcadeArenaMembers)
+            .values({"team_id": 3, "profileid": 1})
+            .execution_options(dml_strategy="orm")
+        )
         self.assertEqual(
             self.send("/ladderstats.sdk", host=host, ladderid=1, action="COUNT").body,
             b"2",
@@ -445,42 +607,88 @@ class ArcadeTests(unittest.TestCase):
             patch.dict(runtime_options, {"UNISPY_ARCADE_RA3_RATINGS": "off"})
         )
         self.db.execute(
-            text("""
-            INSERT INTO gamespy.arcade_documents(host,path,content_type,body) VALUES (:host,:path,'text/plain','archive')
-        """),
-            {"host": host, "path": path},
+            pg.insert(GamespyArcadeDocuments)
+            .values(
+                {
+                    "host": sa.bindparam("p_host"),
+                    "path": sa.bindparam("p_path"),
+                    "content_type": "text/plain",
+                    "body": b"archive",
+                }
+            )
+            .execution_options(dml_strategy="orm"),
+            {"p_host": host, "p_path": path},
         )
         self.assertEqual(self.send(path, host=host).status, 404)
         runtime_options["UNISPY_ARCADE_RA3_RATINGS"] = "1"
         self.assertEqual(self.send(path, gp="invalid", host=host).status, 401)
         self.assertEqual(self.send(path, gp="invalid").status, 404)
         token = secrets.token_urlsafe(16) + "__"
-        tickets.save(token, self.pid, 60)
-        self.addCleanup(tickets.revoke, token)
+        tickets.save(token, self.pid, self.db, ttl=60)
         self.db.execute(
-            text(
-                "INSERT INTO gamespy.games(game_id,game_name,description) VALUES (918899,'redalert3pc','Example')"
+            pg.insert(Games)
+            .values(
+                {
+                    "game_id": 918899,
+                    "game_name": "redalert3pc",
+                    "description": "Example",
+                }
             )
+            .execution_options(dml_strategy="orm")
         )
         self.db.execute(
-            text("""
-            INSERT INTO gamespy.atlas_statistics(game_id,version,category,scope,owner_id,rating)
-            VALUES (918899,5,'Ranked_1v1','Player',:pid,1005),
-                   (918899,5,'Ranked_1v1','Player',:other,1100),
-                   (918899,6,'Ranked_2v2','Player',:pid,1050)
-        """),
-            {"pid": self.pid, "other": self.pid + 1},
+            pg.insert(AtlasStatistic)
+            .values(
+                [
+                    {
+                        "game_id": 918899,
+                        "version": 5,
+                        "category": "Ranked_1v1",
+                        "scope": "Player",
+                        "owner_id": sa.bindparam("p_pid"),
+                        "rating": 1005,
+                    },
+                    {
+                        "game_id": 918899,
+                        "version": 5,
+                        "category": "Ranked_1v1",
+                        "scope": "Player",
+                        "owner_id": sa.bindparam("p_other"),
+                        "rating": 1100,
+                    },
+                    {
+                        "game_id": 918899,
+                        "version": 6,
+                        "category": "Ranked_2v2",
+                        "scope": "Player",
+                        "owner_id": sa.bindparam("p_pid"),
+                        "rating": 1050,
+                    },
+                ]
+            )
+            .execution_options(dml_strategy="orm"),
+            {"p_pid": self.pid, "p_other": self.pid + 1},
         )
         response = self.send(path, gp=token, host=host)
         self.assertEqual(response.body, b"58938,-1,2,1005,58940,-1,-1,-1")
         self.assertEqual(response.headers["cache-control"], "no-store")
         self.db.execute(
-            text("INSERT INTO gamespy.arcade_arena_ladders VALUES (9,'ranked')")
+            pg.insert(GamespyArcadeArenaLadders)
+            .values({"ladder_id": 9, "title": "ranked"})
+            .execution_options(dml_strategy="orm")
         )
         self.db.execute(
-            text(
-                "INSERT INTO gamespy.arcade_arena_endpoints VALUES ('demo.arenasdk.gamespy.com',9,918899,5,'Ranked_1v1')"
+            pg.insert(GamespyArcadeArenaEndpoints)
+            .values(
+                {
+                    "host": "demo.arenasdk.gamespy.com",
+                    "ladder_id": 9,
+                    "atlas_game_id": 918899,
+                    "atlas_version": 5,
+                    "atlas_category": "Ranked_1v1",
+                }
             )
+            .execution_options(dml_strategy="orm")
         )
         self.assertEqual(
             self.send(
@@ -491,36 +699,71 @@ class ArcadeTests(unittest.TestCase):
             ).body,
             b"2,2",
         )
-        tickets.revoke(token)
+        tickets.revoke(token, self.db)
         self.assertEqual(self.send(path, gp=token, host=host).status, 401)
 
     def test_live_templates(self):
         path = "/software/launch/countgames.js"
         self.db.execute(
-            text(
-                "INSERT INTO gamespy.games(game_id,game_name,description) VALUES (918900,'arcadelive','Test')"
+            pg.insert(Games)
+            .values(
+                {
+                    "game_id": 918900,
+                    "game_name": "arcadelive",
+                    "description": "Test",
+                }
             )
+            .execution_options(dml_strategy="orm")
         )
         self.db.execute(
-            text("""
-            INSERT INTO gamespy.arcade_documents(host,path,content_type,body)
-            VALUES ('launch.gamespyarcade.com',:path,'text/javascript',:js),
-                   ('arena.gamespy.com','/search/','text/html',:html),
-                   ('gamespyarcade.com','/start','text/html',:start)
-        """),
+            pg.insert(GamespyArcadeDocuments)
+            .values(
+                [
+                    {
+                        "host": "launch.gamespyarcade.com",
+                        "path": sa.bindparam("p_path"),
+                        "content_type": "text/javascript",
+                        "body": sa.bindparam("p_js"),
+                    },
+                    {
+                        "host": "arena.gamespy.com",
+                        "path": "/search/",
+                        "content_type": "text/html",
+                        "body": sa.bindparam("p_html"),
+                    },
+                    {
+                        "host": "gamespyarcade.com",
+                        "path": "/start",
+                        "content_type": "text/html",
+                        "body": sa.bindparam("p_start"),
+                    },
+                ]
+            )
+            .execution_options(dml_strategy="orm"),
             {
-                "path": path,
-                "js": b'["First","arcadelive",123]\r\n["Other","none",8]\r\n',
-                "html": b'<input type="hidden" value="" id="gSearchText" name="gSearchText" />',
-                "start": b"arcadescript{gsalocal}:register",
+                "p_path": path,
+                "p_js": b'["First","arcadelive",123]\r\n["Other","none",8]\r\n',
+                "p_html": b'<input type="hidden" value="" id="gSearchText" name="gSearchText" />',
+                "p_start": b"arcadescript{gsalocal}:register",
             },
         )
         self.db.execute(
-            text("""
-            INSERT INTO gamespy.game_server_caches(server_id,host_ip_address,game_name,query_report_port,status,data,available)
-            VALUES ('00000000-0000-0000-0000-000000000001','192.0.2.1','arcadelive',1000,0,CAST(:data AS jsonb),true)
-        """),
-            {"data": json.dumps({"numplayers": "3"})},
+            pg.insert(GameServerCaches)
+            .values(
+                {
+                    "server_id": "00000000-0000-0000-0000-000000000001",
+                    "host_ip_address": "192.0.2.1",
+                    "game_name": "arcadelive",
+                    "query_report_port": 1000,
+                    "status": sa.literal(0),
+                    "data": sa.cast(
+                        sa.type_coerce(sa.bindparam("p_data"), sa.Text), pg.JSONB
+                    ),
+                    "available": sa.true(),
+                }
+            )
+            .execution_options(dml_strategy="orm"),
+            {"p_data": json.dumps({"numplayers": "3"})},
         )
         counts = self.send(path, host="launch.gamespyarcade.com")
         self.assertEqual(

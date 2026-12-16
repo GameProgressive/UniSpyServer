@@ -1,14 +1,26 @@
-from sqlalchemy import text
+import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql as pg
 from sqlalchemy.orm import Session
+
+from backends.library.database.protocols.dwc import DwcGtsProfiles
 
 
 def insert_gts_profiles(db: Session, params):
+    incoming = pg.insert(DwcGtsProfiles).values(
+        {
+            "generation": sa.bindparam("g"),
+            "pid": sa.bindparam("pid"),
+            "body": sa.bindparam("body"),
+            "updated_at": sa.bindparam("now"),
+        }
+    )
     return db.execute(
-        text("""
-        INSERT INTO dwc.gts_profiles AS p (generation,pid,body,updated_at)
-        VALUES (:g,:pid,:body,:now)
-        ON CONFLICT (generation,pid) DO UPDATE SET
-            body=COALESCE(excluded.body,p.body),updated_at=:now
-    """),
+        incoming.on_conflict_do_update(
+            index_elements=["generation", "pid"],
+            set_={
+                "body": sa.func.coalesce(incoming.excluded.body, DwcGtsProfiles.body),
+                "updated_at": sa.bindparam("now"),
+            },
+        ).execution_options(dml_strategy="orm"),
         params,
     )

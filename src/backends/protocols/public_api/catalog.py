@@ -2,17 +2,53 @@
 
 import re
 
-from sqlalchemy import text
+import sqlalchemy as sa
 from sqlalchemy.orm import Session
+
+from backends.library.database.protocols.public_api import (
+    PublicApiGames,
+    PublicApiServers,
+)
 
 
 def games(db: Session, slug: str | None):
+    c_ref = (
+        sa.select(PublicApiServers.slug, sa.func.count().label("servers"))
+        .select_from(PublicApiServers)
+        .group_by(PublicApiServers.slug)
+        .subquery("c")
+    )
     rows = db.execute(
-        text("""
-        SELECT g.*,coalesce(c.servers,0) AS servers FROM public_api.games g
-        LEFT JOIN (SELECT slug,count(*) AS servers FROM public_api.servers GROUP BY slug) c USING(slug)
-        WHERE CAST(:slug AS text) IS NULL OR g.slug=:slug ORDER BY g.title,g.slug
-        """),
+        sa.select(
+            PublicApiGames.game_id,
+            PublicApiGames.slug,
+            PublicApiGames.game_name,
+            PublicApiGames.title,
+            PublicApiGames.release_year,
+            PublicApiGames.genre,
+            PublicApiGames.studio,
+            PublicApiGames.description,
+            PublicApiGames.cover_url,
+            PublicApiGames.platforms,
+            PublicApiGames.aliases,
+            PublicApiGames.services,
+            PublicApiGames.featured,
+            PublicApiGames.created_at,
+            PublicApiGames.updated_at,
+            sa.func.coalesce(c_ref.c.servers, sa.literal(0)).label("servers"),
+        )
+        .select_from(
+            sa.join(
+                PublicApiGames, c_ref, PublicApiGames.slug == c_ref.c.slug, isouter=True
+            )
+        )
+        .where(
+            sa.or_(
+                sa.cast(sa.bindparam("slug"), sa.Text).is_(None),
+                (PublicApiGames.slug == sa.bindparam("slug")),
+            )
+        )
+        .order_by(PublicApiGames.title, PublicApiGames.slug),
         {"slug": slug},
     )
     return [
@@ -63,8 +99,22 @@ def servers(db: Session, key: str | None):
     ):
         return []
     rows = db.execute(
-        text("""SELECT id,game_name,slug,title,data FROM public_api.servers
-        WHERE CAST(:id AS integer) IS NULL OR id=:id ORDER BY id LIMIT 10000"""),
+        sa.select(
+            PublicApiServers.id,
+            PublicApiServers.game_name,
+            PublicApiServers.slug,
+            PublicApiServers.title,
+            PublicApiServers.data,
+        )
+        .select_from(PublicApiServers)
+        .where(
+            sa.or_(
+                sa.cast(sa.bindparam("id"), sa.Integer).is_(None),
+                (PublicApiServers.id == sa.bindparam("id")),
+            )
+        )
+        .order_by(PublicApiServers.id)
+        .limit(sa.literal(10000)),
         {"id": int(key) if key else None},
     )
     result = []

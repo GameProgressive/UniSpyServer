@@ -1,13 +1,18 @@
-from core.settings import runtime_options
 import unittest
 from unittest.mock import patch
 from uuid import uuid4
 
-from sqlalchemy import text
+import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql as pg
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
-from backends.library.database.partner_auth import Partner, PartnerRule
+from backends.library.database.partner_auth import Partner, PartnerRule, PartnerToken
+from backends.library.database.protocols.dwc import (
+    DwcNasAccounts,
+    DwcNasLogins,
+    DwcNasProfiles,
+)
 from backends.protocols.dwc import nas
 from backends.protocols.dwc.nas.handlers import NASHandler
 from backends.protocols.dwc.nas.requests import NASRequest
@@ -16,6 +21,7 @@ from backends.services.partner_auth import service
 from backends.services.partner_auth.wire import opaque_token_hash
 from core.contracts.dwc.form import decode_dwc_form, encode_dwc_form
 from core.contracts.dwc.http import Request
+from core.settings import runtime_options
 from tests.integration.support.protocol_helpers import in_session
 
 run_nas = in_session(NASHandler, NASRequest)
@@ -193,9 +199,11 @@ class NasAccountTests(unittest.TestCase):
         self.rule.enabled = False
         self.assertEqual(self.login(lang="02")["returncd"], "3915")
         row = self.db.execute(
-            text(
-                "SELECT devname, ingamesn, lang FROM dwc.nas_profiles WHERE userid = :userid"
-            ),
+            sa.select(
+                DwcNasProfiles.devname, DwcNasProfiles.ingamesn, DwcNasProfiles.lang
+            )
+            .select_from(DwcNasProfiles)
+            .where(DwcNasProfiles.userid == sa.bindparam("userid")),
             {"userid": int(self.userid)},
         ).one()
         self.assertEqual(tuple(row), ("日本", "日本", "01"))
@@ -203,7 +211,9 @@ class NasAccountTests(unittest.TestCase):
     def test_rejects_bad_actions_unknown_accounts_and_malformed_fields(self):
         removed = self.call("acctcreate")["userid"]
         self.db.execute(
-            text("DELETE FROM dwc.nas_accounts WHERE userid = :userid"),
+            sa.delete(DwcNasAccounts)
+            .where(DwcNasAccounts.userid == sa.bindparam("userid"))
+            .execution_options(synchronize_session=False),
             {"userid": int(removed)},
         )
         for result in (
@@ -255,9 +265,9 @@ class NasAccountTests(unittest.TestCase):
             self.assertEqual(self.login(passwd=passwd)["returncd"], "001")
             self.assertEqual(locate(passwd)["returncd"], "007")
             row = self.db.execute(
-                text(
-                    "SELECT password_salt,password_hash FROM dwc.nas_accounts WHERE userid=:userid"
-                ),
+                sa.select(DwcNasAccounts.password_salt, DwcNasAccounts.password_hash)
+                .select_from(DwcNasAccounts)
+                .where(DwcNasAccounts.userid == sa.bindparam("userid")),
                 {"userid": int(self.userid)},
             ).one()
             self.assertEqual(len(row.password_salt), 16)
@@ -292,26 +302,38 @@ class NasAccountTests(unittest.TestCase):
         token = self.login(devtime="260512202643")["token"]
         params = {"hash": opaque_token_hash(token)}
         self.db.execute(
-            text(
-                "UPDATE dwc.nas_logins SET issued_at = CURRENT_TIMESTAMP - INTERVAL '2 hours' WHERE token_hash = :hash"
-            ),
+            sa.update(DwcNasLogins)
+            .values(
+                {
+                    "issued_at": (
+                        sa.func.current_timestamp()
+                        - sa.cast(sa.literal("2 hours"), pg.INTERVAL)
+                    )
+                }
+            )
+            .where(DwcNasLogins.token_hash == sa.bindparam("hash"))
+            .execution_options(synchronize_session=False),
             params,
         )
         self.assertIsNone(nas.login_devtime(self.db, token))
         self.login()
         self.assertIsNotNone(service.resolve(self.db, token, 11, 16))
         self.db.execute(
-            text(
-                "UPDATE common.partner_tokens SET expires_at = 0 WHERE token_hash = :hash"
-            ),
+            sa.update(PartnerToken)
+            .values({"expires_at": 0})
+            .where(PartnerToken.token_hash == sa.bindparam("hash"))
+            .execution_options(synchronize_session=False),
             params,
         )
         with patch.dict(runtime_options, UNISPY_NAS_LOGIN_RETENTION_SECS="0"):
             self.login()
             self.assertEqual(nas.login_devtime(self.db, token), "260512202643")
         self.login()
-        for query in (
-            "SELECT 1 FROM dwc.nas_logins WHERE token_hash = :hash",
-            "SELECT 1 FROM common.partner_tokens WHERE token_hash = :hash",
-        ):
-            self.assertIsNone(self.db.scalar(text(query), params))
+        for model in (DwcNasLogins, PartnerToken):
+            self.assertIsNone(
+                self.db.scalar(
+                    sa.select(model.token_hash).where(
+                        model.token_hash == params["hash"]
+                    )
+                )
+            )

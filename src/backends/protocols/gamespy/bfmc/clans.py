@@ -1,12 +1,11 @@
 """BFMC clan queries and transactionally authorized membership changes."""
 
-from core.settings import runtime_options
-
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from backends.protocols.gamespy.partner import allows_title
 from backends.protocols.gamespy.presence_connection_manager import tickets
+from core.settings import runtime_options
 
 from . import data as storage
 from .notifications import notify
@@ -217,7 +216,7 @@ def _mutate(db: Session, cmd: str, params: dict[str, str], actor: int) -> str:
 
 
 def mutate(db: Session, cmd: str, params: dict[str, str]) -> str:
-    actor = tickets.resolve(params.get("authtoken", "").strip())
+    actor = tickets.resolve(params.get("authtoken", "").strip(), db)
     if (
         not actor
         or not _active(db, actor)

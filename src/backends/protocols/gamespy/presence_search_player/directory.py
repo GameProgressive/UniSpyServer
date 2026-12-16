@@ -104,7 +104,7 @@ class ProfileListHandler(HandlerBase):
             self._result = DirectoryResult()
             return
         if not int((profile.extra_info or {}).get("publicmask", 0)) & 64:
-            owner = resolve(f.get("lt") or f.get("loginticket", ""))
+            owner = resolve(f.get("lt") or f.get("loginticket", ""), db)
             player = db.get(Profiles, owner) if owner else None
             if not player or player.user_id != profile.user_id:
                 self._result = DirectoryResult(hidden=True)

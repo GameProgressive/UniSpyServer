@@ -3,26 +3,30 @@
 import hashlib
 import hmac
 import secrets
+from datetime import timedelta
 
-from sqlalchemy import text
+from sqlalchemy import func
+from sqlalchemy.orm import Session
 
 import core.contracts.presence_connection_manager.requests as fnt
-from backends.library.database.engine import get_engine
 from backends.library.database.expiry import prune
+from backends.library.database.protocols.gamespy import GamespyLoginTickets
 from core.contracts.presence_connection_manager.proof import (
     generate_proof,
 )
 from core.contracts.presence_connection_manager.results import LoginData
 
 
-def save(ticket: str, profile_id: int, ttl: int = 3600) -> None:
-    with get_engine().begin() as db:
-        prune(db, "gamespy.login_tickets")
-        db.execute(
-            text("""INSERT INTO gamespy.login_tickets(ticket_hash, profile_id, expires_at)
-            VALUES (:key, :pid, clock_timestamp()+make_interval(secs => :ttl))"""),
-            {"key": key(ticket), "pid": profile_id, "ttl": ttl},
+def save(ticket: str, profile_id: int, session: Session, ttl: int = 3600) -> None:
+    prune(session, "gamespy.login_tickets")
+    session.add(
+        GamespyLoginTickets(
+            ticket_hash=key(ticket),
+            profile_id=profile_id,
+            expires_at=func.clock_timestamp() + timedelta(seconds=ttl),
         )
+    )
+    session.flush()
 
 
 def key(ticket: str) -> str:
@@ -46,30 +50,28 @@ def verify(req: fnt.LoginRequest, password_hash: str) -> bool:
     )
 
 
-def issue(req: fnt.LoginRequest, player: LoginData) -> str | None:
+def issue(req: fnt.LoginRequest, player: LoginData, session: Session) -> str | None:
     if player.banned_flag or not verify(req, player.password_hash):
         return None
     ticket = secrets.token_urlsafe(16) + "__"
-    save(ticket, player.profile_id)
+    save(ticket, player.profile_id, session)
     return ticket
 
 
-def revoke(ticket: str) -> None:
-    with get_engine().begin() as db:
-        db.execute(
-            text("DELETE FROM gamespy.login_tickets WHERE ticket_hash=:key"),
-            {"key": key(ticket)},
-        )
+def revoke(ticket: str, session: Session) -> None:
+    session.query(GamespyLoginTickets).where(
+        GamespyLoginTickets.ticket_hash == key(ticket)
+    ).delete(synchronize_session=False)
 
 
-def resolve(ticket: str) -> int | None:
+def resolve(ticket: str, session: Session) -> int | None:
     if len(ticket) != 24:
         return None
-    with get_engine().connect() as db:
-        value = db.scalar(
-            text(
-                "SELECT profile_id FROM gamespy.login_tickets WHERE ticket_hash=:key AND expires_at>clock_timestamp()"
-            ),
-            {"key": key(ticket)},
+    return (
+        session.query(GamespyLoginTickets.profile_id)
+        .where(
+            GamespyLoginTickets.ticket_hash == key(ticket),
+            GamespyLoginTickets.expires_at > func.clock_timestamp(),
         )
-    return int(str(value)) if value else None
+        .scalar()
+    )

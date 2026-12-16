@@ -1,14 +1,46 @@
-from sqlalchemy import text
+import sqlalchemy as sa
 from sqlalchemy.orm import Session
+
+from backends.library.database.atlas import AtlasStatistic
+from backends.library.database.gamespy import Profiles
+from backends.library.database.protocols.dwc import DwcMkwActive
+from backends.library.database.protocols.ea import EaFeslSessions
+from backends.library.database.protocols.public_api import (
+    PublicApiCatalog,
+    PublicApiGames,
+    PublicApiServers,
+)
 
 
 def select_games(db: Session):
     return db.execute(
-        text("""SELECT
-        (SELECT count(*) FROM public_api.games),(SELECT max(updated_at) FROM public_api.catalog),
-        (SELECT count(*) FROM public_api.servers),(SELECT max(update_time) FROM public_api.servers),
-        (SELECT count(*) FROM gamespy.profiles WHERE status<>0),
-        (SELECT count(*) FROM ea.fesl_sessions WHERE user_id IS NOT NULL AND expires_at>now()),
-        (SELECT sum(played) FROM gamespy.atlas_statistics),
-        (SELECT sum(event_id) FROM dwc.mkw_active)""")
+        sa.select(
+            sa.select(sa.func.count()).select_from(PublicApiGames).scalar_subquery(),
+            sa.select(sa.func.max(PublicApiCatalog.updated_at))
+            .select_from(PublicApiCatalog)
+            .scalar_subquery(),
+            sa.select(sa.func.count()).select_from(PublicApiServers).scalar_subquery(),
+            sa.select(sa.func.max(PublicApiServers.update_time))
+            .select_from(PublicApiServers)
+            .scalar_subquery(),
+            sa.select(sa.func.count())
+            .select_from(Profiles)
+            .where(Profiles.status != sa.literal(0))
+            .scalar_subquery(),
+            sa.select(sa.func.count())
+            .select_from(EaFeslSessions)
+            .where(
+                sa.and_(
+                    EaFeslSessions.user_id.is_not(None),
+                    (EaFeslSessions.expires_at > sa.func.now()),
+                )
+            )
+            .scalar_subquery(),
+            sa.select(sa.func.sum(AtlasStatistic.played))
+            .select_from(AtlasStatistic)
+            .scalar_subquery(),
+            sa.select(sa.func.sum(DwcMkwActive.event_id))
+            .select_from(DwcMkwActive)
+            .scalar_subquery(),
+        )
     )

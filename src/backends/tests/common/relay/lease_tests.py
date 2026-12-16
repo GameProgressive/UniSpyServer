@@ -6,13 +6,19 @@ from unittest import TestCase, skipUnless
 from uuid import uuid4
 
 from sqlalchemy import func, select, update
+from sqlalchemy.orm import Session
 
+import core.contracts.relay_requests as fnt
 from backends.library.database.common import RelayLease
 from backends.library.database.engine import get_engine
-from backends.services.relay.leases import execute
+from backends.services.relay import leases
 from core.contracts.relay import CreateRelay
-import core.contracts.relay_requests as fnt
 from core.settings import runtime_options
+
+
+def execute(owner, command):
+    with Session(get_engine()) as session, session.begin():
+        return leases.execute(owner, command, session)
 
 
 @skipUnless(

@@ -6,6 +6,7 @@ import time
 from pathlib import Path
 
 import psycopg
+import sqlalchemy as sa
 from psycopg import sql as pgsql
 from psycopg.pq import TransactionStatus
 
@@ -21,6 +22,7 @@ from .migration_files import (
     migrations,
     transaction_body,
 )
+from .migration_models import SchemaMigration, execute
 
 LOCK = 0x554E49535059
 DDL = """
@@ -38,11 +40,16 @@ CREATE TABLE common.schema_migrations (
 
 
 def history(conn: psycopg.Connection, files: list[Migration]) -> int | None:
-    relation = conn.execute("SELECT to_regclass('common.schema_migrations')").fetchone()
+    relation = execute(
+        conn, sa.select(sa.func.to_regclass("common.schema_migrations"))
+    ).fetchone()
     if not relation or relation[0] is None:
         return None
-    rows = conn.execute(
-        "SELECT version,name,checksum FROM common.schema_migrations ORDER BY version"
+    rows = execute(
+        conn,
+        sa.select(
+            SchemaMigration.version, SchemaMigration.name, SchemaMigration.checksum
+        ).order_by(SchemaMigration.version),
     ).fetchall()
     if not rows:
         raise MigrationError(
@@ -96,7 +103,7 @@ def run(
         if dry_run or check:
             conn.execute("SET TRANSACTION READ ONLY")
         conn.execute("SET LOCAL lock_timeout='30s'")
-        conn.execute("SELECT pg_advisory_xact_lock(%s)", (LOCK,))
+        execute(conn, sa.select(sa.func.pg_advisory_xact_lock(LOCK)))
         conn.execute("SET LOCAL search_path=pg_catalog,public")
         version = history(conn, files)
         if check and version != len(files):
@@ -133,18 +140,15 @@ def run(
             start = time.monotonic_ns()
             if not baseline:
                 execute_script(conn, file.sql)
-            conn.execute(
-                """
-                INSERT INTO common.schema_migrations(version,name,checksum,app_version,execution_ms,baseline)
-                VALUES (%s,%s,%s,%s,%s,%s)
-            """,
-                (
-                    file.version,
-                    file.name,
-                    file.checksum,
-                    app_version or VERSION,
-                    (time.monotonic_ns() - start) // 1_000_000,
-                    baseline,
+            execute(
+                conn,
+                sa.insert(SchemaMigration).values(
+                    version=file.version,
+                    name=file.name,
+                    checksum=file.checksum,
+                    app_version=app_version or VERSION,
+                    execution_ms=(time.monotonic_ns() - start) // 1_000_000,
+                    baseline=baseline,
                 ),
             )
             if file.version == HISTORY_VERSION:

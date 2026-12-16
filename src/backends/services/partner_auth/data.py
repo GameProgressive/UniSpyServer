@@ -1,19 +1,29 @@
-from sqlalchemy import text
+import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql as pg
+from sqlalchemy.orm import Session
 
-from backends.library.database.engine import get_engine
 from backends.library.database.expiry import prune
+from backends.library.database.protocols.common import CommonPartnerRequestNonces
 
 
-def claim_nonce(key: str, ttl: int) -> bool:
-    # Commit separately so failed resolution cannot release a consumed nonce.
-    with get_engine().begin() as db:
-        prune(db, "common.partner_request_nonces")
-        return bool(
-            db.scalar(
-                text("""INSERT INTO common.partner_request_nonces AS n(nonce_hash,expires_at)
-            VALUES (:key, clock_timestamp()+make_interval(secs => :ttl))
-            ON CONFLICT (nonce_hash) DO UPDATE SET expires_at=excluded.expires_at
-            WHERE n.expires_at <= clock_timestamp() RETURNING true"""),
-                {"key": key, "ttl": ttl},
-            )
+def claim_nonce(key: str, ttl: int, db: Session) -> bool:
+    prune(db, "common.partner_request_nonces")
+    incoming = pg.insert(CommonPartnerRequestNonces).values(
+        {
+            "nonce_hash": key,
+            "expires_at": (
+                sa.func.clock_timestamp() + sa.func.make_interval(0, 0, 0, 0, 0, 0, ttl)
+            ),
+        }
+    )
+    return bool(
+        db.scalar(
+            incoming.on_conflict_do_update(
+                index_elements=["nonce_hash"],
+                set_={"expires_at": incoming.excluded.expires_at},
+                where=(
+                    CommonPartnerRequestNonces.expires_at <= sa.func.clock_timestamp()
+                ),
+            ).returning(sa.true()),
         )
+    )

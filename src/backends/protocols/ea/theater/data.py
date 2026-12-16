@@ -4,8 +4,11 @@ import json
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import text
-from sqlalchemy.orm import Session
+import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql as pg
+from sqlalchemy.orm import Session, aliased
+
+from backends.library.database.protocols.ea import EaTheaterGames, EaTheaterPlayers
 
 
 def _validate(fields: dict[str, str]) -> None:
@@ -36,43 +39,75 @@ class Store:
 
     def close(self) -> None:
         self.db.execute(
-            text("DELETE FROM ea.theater_games WHERE owner=:owner"),
+            sa.delete(EaTheaterGames)
+            .where(EaTheaterGames.owner == sa.bindparam("owner"))
+            .execution_options(synchronize_session=False),
             {"owner": self.owner},
         )
         self.db.execute(
-            text("DELETE FROM ea.theater_players WHERE owner=:owner"),
+            sa.delete(EaTheaterPlayers)
+            .where(EaTheaterPlayers.owner == sa.bindparam("owner"))
+            .execution_options(synchronize_session=False),
             {"owner": self.owner},
         )
 
     def renew(self) -> None:
         params = {"owner": self.owner, "expiry": self.expiry}
         self.db.execute(
-            text("""
-            UPDATE ea.theater_games SET expires_at=:expiry WHERE owner=:owner AND expires_at>now()
-        """),
-            params,
+            sa.update(EaTheaterGames)
+            .values({"expires_at": params["expiry"]})
+            .where(
+                sa.and_(
+                    (EaTheaterGames.owner == params["owner"]),
+                    (EaTheaterGames.expires_at > sa.func.now()),
+                )
+            )
+            .execution_options(synchronize_session=False)
         )
         self.db.execute(
-            text("""
-            UPDATE ea.theater_players SET expires_at=:expiry WHERE owner=:owner AND expires_at>now()
-        """),
-            params,
+            sa.update(EaTheaterPlayers)
+            .values({"expires_at": params["expiry"]})
+            .where(
+                sa.and_(
+                    (EaTheaterPlayers.owner == params["owner"]),
+                    (EaTheaterPlayers.expires_at > sa.func.now()),
+                )
+            )
+            .execution_options(synchronize_session=False)
         )
 
     def admission(self) -> None:
         # Take this before per-game row locks. Bound the work done for each request.
-        self.db.execute(text("SELECT pg_advisory_xact_lock(646513982105)"))
         self.db.execute(
-            text("""
-            DELETE FROM ea.theater_games WHERE id IN
-              (SELECT id FROM ea.theater_games WHERE expires_at<=now() LIMIT 64 FOR UPDATE SKIP LOCKED)
-        """)
+            sa.select(sa.func.pg_advisory_xact_lock(sa.literal(646513982105)))
         )
+        theater_games_alias = aliased(EaTheaterGames, name="theater_games")
         self.db.execute(
-            text("""
-            DELETE FROM ea.theater_players WHERE (game_id,pid) IN
-              (SELECT game_id,pid FROM ea.theater_players WHERE expires_at<=now() LIMIT 256 FOR UPDATE SKIP LOCKED)
-        """)
+            sa.delete(EaTheaterGames)
+            .where(
+                EaTheaterGames.id.in_(
+                    sa.select(theater_games_alias.id)
+                    .select_from(theater_games_alias)
+                    .where(theater_games_alias.expires_at <= sa.func.now())
+                    .limit(sa.literal(64))
+                    .with_for_update(skip_locked=True)
+                )
+            )
+            .execution_options(synchronize_session=False)
+        )
+        theater_players_alias = aliased(EaTheaterPlayers, name="theater_players")
+        self.db.execute(
+            sa.delete(EaTheaterPlayers)
+            .where(
+                sa.tuple_(EaTheaterPlayers.game_id, EaTheaterPlayers.pid).in_(
+                    sa.select(theater_players_alias.game_id, theater_players_alias.pid)
+                    .select_from(theater_players_alias)
+                    .where(theater_players_alias.expires_at <= sa.func.now())
+                    .limit(sa.literal(256))
+                    .with_for_update(skip_locked=True)
+                )
+            )
+            .execution_options(synchronize_session=False)
         )
 
     def game(self, gid: str) -> Game:
@@ -84,9 +119,15 @@ class Store:
         ):
             raise ValueError("Invalid game ID")
         row = self.db.execute(
-            text("""
-            SELECT id,owner,fields FROM ea.theater_games WHERE id=:gid AND expires_at>now() FOR UPDATE
-        """),
+            sa.select(EaTheaterGames.id, EaTheaterGames.owner, EaTheaterGames.fields)
+            .select_from(EaTheaterGames)
+            .where(
+                sa.and_(
+                    (EaTheaterGames.id == sa.bindparam("gid")),
+                    (EaTheaterGames.expires_at > sa.func.now()),
+                )
+            )
+            .with_for_update(),
             {"gid": int(gid)},
         ).first()
         if not row:
@@ -96,19 +137,29 @@ class Store:
     def create(self, fields: dict[str, str]) -> Game:
         self.admission()
         total, owned = self.db.execute(
-            text("""
-            SELECT count(*), count(*) FILTER (WHERE owner=:owner)
-            FROM ea.theater_games WHERE expires_at>now()
-        """),
+            sa.select(
+                sa.func.count(),
+                sa.func.count().filter(EaTheaterGames.owner == sa.bindparam("owner")),
+            )
+            .select_from(EaTheaterGames)
+            .where(EaTheaterGames.expires_at > sa.func.now()),
             {"owner": self.owner},
         ).one()
         if total >= 4096 or owned >= 16:
             raise ValueError("Game capacity reached")
         gid = self.db.execute(
-            text("""
-            INSERT INTO ea.theater_games (owner,fields,expires_at)
-            VALUES (:owner,CAST(:fields AS jsonb),:expiry) RETURNING id
-        """),
+            pg.insert(EaTheaterGames)
+            .values(
+                {
+                    "owner": sa.bindparam("owner"),
+                    "fields": sa.cast(
+                        sa.type_coerce(sa.bindparam("fields"), sa.Text), pg.JSONB
+                    ),
+                    "expires_at": sa.bindparam("expiry"),
+                }
+            )
+            .returning(EaTheaterGames.id)
+            .execution_options(dml_strategy="orm"),
             {"owner": self.owner, "fields": _serialize(fields), "expiry": self.expiry},
         ).scalar_one()
         # GID is stored in its own column, but counts toward the wire limit.
@@ -121,10 +172,25 @@ class Store:
         game.fields.update(updates)
         _validate({**game.fields, "GID": str(game.gid)})
         self.db.execute(
-            text("""
-            UPDATE ea.theater_games SET fields=CAST(:fields AS jsonb),expires_at=:expiry WHERE id=:gid
-        """),
-            {"fields": json.dumps(game.fields), "gid": game.gid, "expiry": self.expiry},
+            sa.update(EaTheaterGames)
+            .values(
+                {
+                    "fields": sa.cast(
+                        sa.type_coerce(sa.bindparam("p_fields"), sa.Text), pg.JSONB
+                    ),
+                    "expires_at": sa.bindparam("p_expiry"),
+                }
+            )
+            .where(EaTheaterGames.id == sa.bindparam("p_gid"))
+            .execution_options(synchronize_session=False),
+            {
+                f"p_{k}": v
+                for k, v in {
+                    "fields": json.dumps(game.fields),
+                    "gid": game.gid,
+                    "expiry": self.expiry,
+                }.items()
+            },
         )
 
     def player(
@@ -134,10 +200,16 @@ class Store:
             raise ValueError("Invalid player ID")
         key = {"gid": game.gid, "pid": pid}
         previous = self.db.execute(
-            text("""
-            SELECT owner,fields FROM ea.theater_players
-            WHERE game_id=:gid AND pid=:pid AND expires_at>now() FOR UPDATE
-        """),
+            sa.select(EaTheaterPlayers.owner, EaTheaterPlayers.fields)
+            .select_from(EaTheaterPlayers)
+            .where(
+                sa.and_(
+                    (EaTheaterPlayers.game_id == sa.bindparam("gid")),
+                    (EaTheaterPlayers.pid == sa.bindparam("pid")),
+                    (EaTheaterPlayers.expires_at > sa.func.now()),
+                )
+            )
+            .with_for_update(),
             key,
         ).first()
         host = game.owner == self.owner
@@ -147,7 +219,14 @@ class Store:
             if not previous:
                 raise ValueError("Unknown player")
             self.db.execute(
-                text("DELETE FROM ea.theater_players WHERE game_id=:gid AND pid=:pid"),
+                sa.delete(EaTheaterPlayers)
+                .where(
+                    sa.and_(
+                        (EaTheaterPlayers.game_id == sa.bindparam("gid")),
+                        (EaTheaterPlayers.pid == sa.bindparam("pid")),
+                    )
+                )
+                .execution_options(synchronize_session=False),
                 key,
             )
             return
@@ -155,10 +234,17 @@ class Store:
             if command != "EGAM" and not host:
                 raise ValueError("Join required")
             total, hosted, owned = self.db.execute(
-                text("""
-                SELECT count(*),count(*) FILTER (WHERE game_id=:gid),count(*) FILTER (WHERE owner=:owner)
-                FROM ea.theater_players WHERE expires_at>now()
-            """),
+                sa.select(
+                    sa.func.count(),
+                    sa.func.count().filter(
+                        EaTheaterPlayers.game_id == sa.bindparam("gid")
+                    ),
+                    sa.func.count().filter(
+                        EaTheaterPlayers.owner == sa.bindparam("owner")
+                    ),
+                )
+                .select_from(EaTheaterPlayers)
+                .where(EaTheaterPlayers.expires_at > sa.func.now()),
                 {"gid": game.gid, "owner": self.owner},
             ).one()
             if total >= 65536 or hosted >= 256 or owned >= 16:
@@ -169,13 +255,26 @@ class Store:
             updates.pop("IP", None)
             updates.pop("PORT", None)
         fields.update(updates)
+        incoming = pg.insert(EaTheaterPlayers).values(
+            {
+                "game_id": sa.bindparam("gid"),
+                "pid": sa.bindparam("pid"),
+                "owner": sa.bindparam("owner"),
+                "fields": sa.cast(
+                    sa.type_coerce(sa.bindparam("fields"), sa.Text), pg.JSONB
+                ),
+                "expires_at": sa.bindparam("expiry"),
+            }
+        )
         self.db.execute(
-            text("""
-            INSERT INTO ea.theater_players (game_id,pid,owner,fields,expires_at)
-            VALUES (:gid,:pid,:owner,CAST(:fields AS jsonb),:expiry)
-            ON CONFLICT (game_id,pid) DO UPDATE SET
-            owner=excluded.owner,fields=excluded.fields,expires_at=excluded.expires_at
-        """),
+            incoming.on_conflict_do_update(
+                index_elements=["game_id", "pid"],
+                set_={
+                    "owner": incoming.excluded.owner,
+                    "fields": incoming.excluded.fields,
+                    "expires_at": incoming.excluded.expires_at,
+                },
+            ).execution_options(dml_strategy="orm"),
             {
                 **key,
                 "owner": previous.owner if previous else self.owner,

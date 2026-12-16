@@ -1,4 +1,3 @@
-from core.settings import runtime_options
 from contextlib import asynccontextmanager
 
 import uvicorn
@@ -6,6 +5,7 @@ from fastapi import FastAPI, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
 from backends.library.abstractions.contracts import ErrorResponse
 from backends.library.database.migrate import ensure_database
@@ -23,13 +23,15 @@ from backends.routers.team17.registry import router as team17_router
 from backends.services.register import init_registry
 from core.exceptions.general import UniSpyException
 from core.log_manager import LogManager
+from core.settings import runtime_options
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Runs before FastAPI starts accepting requests
     ensure_database()
-    init_registry()
+    with Session(get_engine()) as session:
+        init_registry(session)
     dwc.check_storage()
     try:
         # Only the direct-mode selection policy belongs to the API.

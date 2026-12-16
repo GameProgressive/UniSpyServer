@@ -4,6 +4,7 @@ import json
 import sys
 from typing import Annotated
 
+import sqlalchemy as sa
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -12,11 +13,17 @@ from pydantic import (
     StringConstraints,
     TypeAdapter,
 )
-from sqlalchemy import text
+from sqlalchemy.dialects import postgresql as pg
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
+from backends.library.database.protocols.ea import (
+    EaFeslAccounts,
+    EaFeslEntitlements,
+    EaFeslGameFeatures,
+    EaFeslPersonas,
+)
 
 from .credentials import verifier
 
@@ -95,15 +102,28 @@ def seed(db: Session, accounts: list[Account]) -> None:
     for account in accounts:
         dob = account.date_of_birth
         db.execute(
-            text("""
-            INSERT INTO ea.fesl_accounts
-            (user_id,account_profile_id,login,email,password_verifier,display_name,country,
-             country_description,parental_email,third_party_mail_flag,dob_day,dob_month,dob_year,
-             zip_code,gender,ea_mail_flag)
-            VALUES (:user_id,:account_profile_id,:login,:email,:password_verifier,:display_name,:country,
-             :country_description,:parental_email,:third_party_mail_flag,:day,:month,:year,
-             :zip_code,:gender,:ea_mail_flag)
-        """),
+            pg.insert(EaFeslAccounts)
+            .values(
+                {
+                    "user_id": sa.bindparam("user_id"),
+                    "account_profile_id": sa.bindparam("account_profile_id"),
+                    "login": sa.bindparam("login"),
+                    "email": sa.bindparam("email"),
+                    "password_verifier": sa.bindparam("password_verifier"),
+                    "display_name": sa.bindparam("display_name"),
+                    "country": sa.bindparam("country"),
+                    "country_description": sa.bindparam("country_description"),
+                    "parental_email": sa.bindparam("parental_email"),
+                    "third_party_mail_flag": sa.bindparam("third_party_mail_flag"),
+                    "dob_day": sa.bindparam("day"),
+                    "dob_month": sa.bindparam("month"),
+                    "dob_year": sa.bindparam("year"),
+                    "zip_code": sa.bindparam("zip_code"),
+                    "gender": sa.bindparam("gender"),
+                    "ea_mail_flag": sa.bindparam("ea_mail_flag"),
+                }
+            )
+            .execution_options(dml_strategy="orm"),
             {
                 **account.model_dump(
                     exclude={
@@ -121,10 +141,15 @@ def seed(db: Session, accounts: list[Account]) -> None:
             },
         )
         db.execute(
-            text("""
-            INSERT INTO ea.fesl_personas (user_id,profile_id,name)
-            VALUES (:user_id,:profile_id,:name)
-        """),
+            pg.insert(EaFeslPersonas)
+            .values(
+                {
+                    "user_id": sa.bindparam("user_id"),
+                    "profile_id": sa.bindparam("profile_id"),
+                    "name": sa.bindparam("name"),
+                }
+            )
+            .execution_options(dml_strategy="orm"),
             [
                 {"user_id": account.user_id, **item.model_dump()}
                 for item in account.personas
@@ -132,24 +157,48 @@ def seed(db: Session, accounts: list[Account]) -> None:
         )
         for feature in account.game_features:
             db.execute(
-                text("""
-                INSERT INTO ea.fesl_game_features
-                (user_id,game_feature_id,status,entitlement_expiration_days,entitlement_expiration_date,message)
-                VALUES (:user_id,:game_feature_id,:status,:entitlement_expiration_days,:entitlement_expiration_date,:message)
-            """),
+                pg.insert(EaFeslGameFeatures)
+                .values(
+                    {
+                        "user_id": sa.bindparam("user_id"),
+                        "game_feature_id": sa.bindparam("game_feature_id"),
+                        "status": sa.bindparam("status"),
+                        "entitlement_expiration_days": sa.bindparam(
+                            "entitlement_expiration_days"
+                        ),
+                        "entitlement_expiration_date": sa.bindparam(
+                            "entitlement_expiration_date"
+                        ),
+                        "message": sa.bindparam("message"),
+                    }
+                )
+                .execution_options(dml_strategy="orm"),
                 {"user_id": account.user_id, **feature.model_dump()},
             )
         for entitlement in account.entitlements:
             row = entitlement.model_dump()
             row["attributes"] = json.dumps(row["attributes"])
             db.execute(
-                text("""
-                INSERT INTO ea.fesl_entitlements
-                (user_id,entitlement_id,entitlement_tag,status,group_name,product_catalog,
-                 product_id,expires,grant_start_date,grant_end_date,attributes)
-                VALUES (:user_id,:entitlement_id,:entitlement_tag,:status,:group_name,:product_catalog,
-                 :product_id,:expires,:grant_start_date,:grant_end_date,CAST(:attributes AS jsonb))
-            """),
+                pg.insert(EaFeslEntitlements)
+                .values(
+                    {
+                        "user_id": sa.bindparam("user_id"),
+                        "entitlement_id": sa.bindparam("entitlement_id"),
+                        "entitlement_tag": sa.bindparam("entitlement_tag"),
+                        "status": sa.bindparam("status"),
+                        "group_name": sa.bindparam("group_name"),
+                        "product_catalog": sa.bindparam("product_catalog"),
+                        "product_id": sa.bindparam("product_id"),
+                        "expires": sa.bindparam("expires"),
+                        "grant_start_date": sa.bindparam("grant_start_date"),
+                        "grant_end_date": sa.bindparam("grant_end_date"),
+                        "attributes": sa.cast(
+                            sa.type_coerce(sa.bindparam("attributes"), sa.Text),
+                            pg.JSONB,
+                        ),
+                    }
+                )
+                .execution_options(dml_strategy="orm"),
                 {"user_id": account.user_id, **row},
             )
 

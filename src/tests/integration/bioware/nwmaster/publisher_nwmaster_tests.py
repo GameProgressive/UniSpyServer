@@ -1,18 +1,27 @@
 """BioWare master protocol tests with independent NWN password proof vectors."""
 
-from core.settings import runtime_options
 import hashlib
 import struct
 from unittest import TestCase, skipUnless
 from unittest.mock import patch
 
-from sqlalchemy import text
+import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql as pg
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
+from backends.library.database.protocols.bioware import (
+    BiowareBiomasterAccounts,
+    BiowareBiomasterAvailability,
+    BiowareBiomasterBuddies,
+    BiowareBiomasterCdkeys,
+    BiowareBiomasterPresence,
+    BiowareBiomasterServers,
+)
 from backends.protocols.bioware.nwmaster.handlers import NWMasterHandler
 from backends.protocols.bioware.nwmaster.requests import NWMasterRequest
 from core.contracts.gateway import Request, Response
+from core.settings import runtime_options
 from tests.integration.support.protocol_helpers import in_session
 
 handle = in_session(NWMasterHandler, NWMasterRequest)
@@ -139,7 +148,9 @@ class MasterTests(TestCase):
         self.assertEqual(available[:13], b"BMCB\x03\x00Spy\0\0\x44\0")
         self.assertEqual(len(available), 81)
         self.assertFalse(
-            self.db.scalar(text("SELECT count(*) FROM bioware.biomaster_accounts"))
+            self.db.scalar(
+                sa.select(sa.func.count()).select_from(BiowareBiomasterAccounts)
+            )
         )
         public = available[13:]
         digest = b"fedcba98765432100123456789abcdef"
@@ -193,18 +204,28 @@ class MasterTests(TestCase):
         ]:
             self.assertFalse(self.packet(packet))
         row = self.db.execute(
-            text(
-                "SELECT lport, platform, gametype, build, gamespy, expansion,modulename FROM bioware.biomaster_servers"
-            )
+            sa.select(
+                BiowareBiomasterServers.lport,
+                BiowareBiomasterServers.platform,
+                BiowareBiomasterServers.gametype,
+                BiowareBiomasterServers.build,
+                BiowareBiomasterServers.gamespy,
+                BiowareBiomasterServers.expansion,
+                BiowareBiomasterServers.modulename,
+            ).select_from(BiowareBiomasterServers)
         ).one()
         self.assertEqual(tuple(row), (5121, 87, 3, 69, 1, 2, "Test"))
         self.packet(validation())
         self.packet(b"BMDC\0\x14\0\0")
         self.assertFalse(
-            self.db.scalar(text("SELECT count(*) FROM bioware.biomaster_servers"))
+            self.db.scalar(
+                sa.select(sa.func.count()).select_from(BiowareBiomasterServers)
+            )
         )
         self.assertFalse(
-            self.db.scalar(text("SELECT count(*) FROM bioware.biomaster_presence"))
+            self.db.scalar(
+                sa.select(sa.func.count()).select_from(BiowareBiomasterPresence)
+            )
         )
 
     def test_public_key_order_and_ban(self):
@@ -214,18 +235,19 @@ class MasterTests(TestCase):
             self.packet(validation(keys=keys)), b"BMAR" + word(4) + results
         )
         self.db.execute(
-            text(
-                "UPDATE bioware.biomaster_cdkeys SET status='banned' WHERE publickey='TESTKEY1'"
-            )
+            sa.update(BiowareBiomasterCdkeys)
+            .values({"status": "banned"})
+            .where(BiowareBiomasterCdkeys.publickey == sa.literal("TESTKEY1"))
+            .execution_options(synchronize_session=False)
         )
         self.assertEqual(
             self.packet(validation(b"Other")), b"BMAR\x01\0\x08\0TESTKEY1\x01\0\0\0"
         )
         self.assertEqual(
             self.db.scalar(
-                text(
-                    "SELECT first_account FROM bioware.biomaster_cdkeys WHERE publickey='TESTKEY1'"
-                )
+                sa.select(BiowareBiomasterCdkeys.first_account)
+                .select_from(BiowareBiomasterCdkeys)
+                .where(BiowareBiomasterCdkeys.publickey == sa.literal("TESTKEY1"))
             ),
             "Spy",
         )
@@ -254,11 +276,24 @@ class MasterTests(TestCase):
         self.assertEqual(self.packet(b"BMBE" + account), b"BMBF" + bytes(4))
 
     def test_buddy_list_budget(self):
+        n_ref = (
+            sa.func.generate_series(sa.literal(0), sa.literal(1636))
+            .table_valued("n")
+            .render_derived()
+        )
         self.db.execute(
-            text("""
-            INSERT INTO bioware.biomaster_buddies(account,buddy)
-            SELECT 'Spy', lpad(n::text,32,'0') FROM generate_series(0,1636) AS n
-        """)
+            pg.insert(BiowareBiomasterBuddies)
+            .from_select(
+                ["account", "buddy"],
+                sa.select(
+                    sa.literal("Spy"),
+                    sa.func.lpad(
+                        sa.cast(n_ref.c.n, sa.Text), sa.literal(32), sa.literal("0")
+                    ),
+                ).select_from(n_ref),
+                include_defaults=False,
+            )
+            .execution_options(dml_strategy="orm")
         )
         add = b"BMBA\0\x14" + field(b"Spy")
         for _ in range(2):
@@ -278,19 +313,33 @@ class MasterTests(TestCase):
         self.assertTrue(self.packet(validation()))
         self.assertFalse(self.packet(validation(b"Other"), port=6000))
         self.db.execute(
-            text(
-                "UPDATE bioware.biomaster_servers SET expires_at=now()-interval '1 second'"
+            sa.update(BiowareBiomasterServers)
+            .values(
+                {
+                    "expires_at": (
+                        sa.func.now() - sa.cast(sa.literal("1 second"), pg.INTERVAL)
+                    )
+                }
             )
+            .execution_options(synchronize_session=False)
         )
         self.assertTrue(self.packet(validation(b"Other"), port=6000))
         self.db.execute(
-            text(
-                "UPDATE bioware.biomaster_presence SET expires_at=now()-interval '1 second'"
+            sa.update(BiowareBiomasterPresence)
+            .values(
+                {
+                    "expires_at": (
+                        sa.func.now() - sa.cast(sa.literal("1 second"), pg.INTERVAL)
+                    )
+                }
             )
+            .execution_options(synchronize_session=False)
         )
         self.assertTrue(self.packet(start, port=6000))
         self.assertFalse(
-            self.db.scalar(text("SELECT count(*) FROM bioware.biomaster_presence"))
+            self.db.scalar(
+                sa.select(sa.func.count()).select_from(BiowareBiomasterPresence)
+            )
         )
 
     @patch.dict(runtime_options, UNISPY_NWMASTER_MAX_AVAILABILITIES="1")
@@ -301,7 +350,9 @@ class MasterTests(TestCase):
         self.assertEqual(self.packet(b"BMBI" + a), b"BMBJ\0\0\x07\0")
         self.assertEqual(self.packet(b"BMFG" + b + word(4)), b"BMBH\x01\0")
         self.db.execute(
-            text("UPDATE bioware.biomaster_availability SET expires_at=now()")
+            sa.update(BiowareBiomasterAvailability)
+            .values({"expires_at": sa.func.now()})
+            .execution_options(synchronize_session=False)
         )
         self.assertEqual(self.packet(b"BMBI" + a), b"BMBJ" + bytes(4))
         self.assertEqual(self.packet(b"BMFG" + b + word(4)), b"BMBH\0\0")

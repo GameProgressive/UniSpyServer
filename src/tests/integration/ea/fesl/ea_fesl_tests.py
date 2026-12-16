@@ -1,18 +1,26 @@
-from core.settings import runtime_options
 import secrets
 import unittest
 from unittest.mock import patch
 
-from sqlalchemy import text
+import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql as pg
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
+from backends.library.database.partner_auth import Partner, PartnerRule
+from backends.library.database.protocols.ea import (
+    EaFeslAccounts,
+    EaFeslGrants,
+    EaFeslSessions,
+    EaFeslTitleData,
+)
 from backends.protocols.ea.fesl.credentials import verify
 from backends.protocols.ea.fesl.provision import Account, seed
 from backends.routers.ea.fesl import COMMANDS as FESL_COMMANDS
 from backends.services.partner_auth.service import resolve
 from core.contracts.ea.frames import decode, encode
 from core.contracts.gateway import Request
+from core.settings import runtime_options
 from tests.integration.support.protocol_helpers import commands_in_session
 
 handle = commands_in_session("FESL", FESL_COMMANDS)
@@ -98,10 +106,16 @@ class SessionTests(unittest.TestCase):
 
     def test_handshake_and_title(self):
         self.db.execute(
-            text("""
-            INSERT INTO ea.fesl_title_data(domain,min_ping_sites_to_ping,ping_sites,telemetry_token)
-            VALUES ('example',1,'[{"name":"test","addr":"localhost","type": 1}]','test')
-        """)
+            pg.insert(EaFeslTitleData)
+            .values(
+                {
+                    "domain": "example",
+                    "min_ping_sites_to_ping": 1,
+                    "ping_sites": [{"name": "test", "addr": "localhost", "type": 1}],
+                    "telemetry_token": "test",
+                }
+            )
+            .execution_options(dml_strategy="orm")
         )
         response = handle(self.db, self.request.model_copy(update={"method": "OPEN"}))
         self.assertFalse(response.close)
@@ -121,7 +135,7 @@ class SessionTests(unittest.TestCase):
         self.assertTrue(goodbye.close)
         self.assertEqual(decode(goodbye.body).identifier, 123)
         self.assertEqual(
-            self.db.scalar(text("SELECT count(*) FROM ea.fesl_sessions")), 0
+            self.db.scalar(sa.select(sa.func.count()).select_from(EaFeslSessions)), 0
         )
 
     def test_private_account(self):
@@ -175,9 +189,17 @@ class SessionTests(unittest.TestCase):
             ),
             "42",
         )
-        self.db.execute(text("UPDATE ea.fesl_accounts SET enabled=false"))
+        self.db.execute(
+            sa.update(EaFeslAccounts)
+            .values({"enabled": sa.false()})
+            .execution_options(synchronize_session=False)
+        )
         self.assertEqual(self.answer("GetAccount").get("errorCode"), "122")
-        self.db.execute(text("UPDATE ea.fesl_sessions SET expires_at=now()"))
+        self.db.execute(
+            sa.update(EaFeslSessions)
+            .values({"expires_at": sa.func.now()})
+            .execution_options(synchronize_session=False)
+        )
         self.assertTrue(self.send("GetAccount").close)
 
     def test_gamespy_handoff(self):
@@ -186,12 +208,20 @@ class SessionTests(unittest.TestCase):
         self.answer("NuLoginPersona", name="second")
         self.assertEqual(self.answer("GameSpyPreAuth").get("errorCode"), "122")
         self.db.execute(
-            text("INSERT INTO common.partner_issuers (issuer) VALUES ('ea_test')")
+            pg.insert(Partner)
+            .values({"issuer": "ea_test"})
+            .execution_options(dml_strategy="orm")
         )
         self.db.execute(
-            text(
-                "INSERT INTO common.partner_rules (issuer,partner_id,namespace_id) VALUES ('ea_test',10,20)"
+            pg.insert(PartnerRule)
+            .values(
+                {
+                    "issuer": "ea_test",
+                    "partner_id": 10,
+                    "namespace_id": 20,
+                }
             )
+            .execution_options(dml_strategy="orm")
         )
         response = self.answer("GameSpyPreAuth")
         ticket = response.get("ticket")
@@ -206,7 +236,10 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(proof.nick, "Second")
         self.assertEqual(proof.partner_challenge, response.get("challenge"))
         self.assertNotEqual(
-            ticket, self.db.scalar(text("SELECT token_hash FROM ea.fesl_grants"))
+            ticket,
+            self.db.scalar(
+                sa.select(EaFeslGrants.token_hash).select_from(EaFeslGrants)
+            ),
         )
         for _ in range(15):
             self.assertTrue(self.answer("GameSpyPreAuth").get("ticket"))

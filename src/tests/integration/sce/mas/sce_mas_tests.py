@@ -1,19 +1,20 @@
 """MAS session handoff over the encrypted gateway protocol."""
 
-from core.settings import runtime_options
 import unittest
 from struct import pack, unpack_from
 from unittest.mock import patch
 from uuid import uuid4
 
-from sqlalchemy import text
+import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
+from backends.library.database.protocols.sce import SceMasSessions
 from backends.protocols.sce import medius
 from backends.routers.sce.mas import COMMANDS as MAS_COMMANDS
 from backends.routers.sce.mls import COMMANDS as MLS_COMMANDS
 from core.contracts.gateway import Request
+from core.settings import runtime_options
 from frontends.sce.library.medius.session import key_pair
 from frontends.sce.library.medius.wire import (
     cstr,
@@ -115,8 +116,11 @@ class LoginTests(unittest.TestCase):
         self.assertIsNone(medius.load_by_id(self.db, self.cid, "mas"))
         self.assertIsNotNone(medius.authenticate(self.db, 10684, cstr(key), token))
         self.db.execute(
-            text("UPDATE sce.mas_sessions SET expires_at=0 WHERE token_hash=:token"),
-            {"token": medius.token_hash(token)},
+            sa.update(SceMasSessions)
+            .values({"expires_at": 0})
+            .where(SceMasSessions.token_hash == sa.bindparam("p_token"))
+            .execution_options(synchronize_session=False),
+            {"p_token": medius.token_hash(token)},
         )
         self.assertIsNone(medius.authenticate(self.db, 10684, cstr(key), token))
 

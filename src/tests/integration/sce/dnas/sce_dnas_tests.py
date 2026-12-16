@@ -1,6 +1,5 @@
 """Local DNAS title administration, catalog and challenge crypto."""
 
-from core.settings import runtime_options
 import json
 import unittest
 from hashlib import sha256
@@ -8,18 +7,20 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+import sqlalchemy as sa
 from cryptography.hazmat.decrepit.ciphers.algorithms import TripleDES
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from cryptography.hazmat.primitives.ciphers import Cipher, modes
-from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
+from backends.library.database.protocols.sce import SceDnasSessions, SceDnasTitles
 from backends.protocols.sce.dnas import catalog, keys
 from backends.protocols.sce.dnas.handlers import DNASHandler
 from backends.protocols.sce.dnas.requests import DNASRequest
 from core.contracts.gateway import Request
+from core.settings import runtime_options
 from tests.integration.support.protocol_helpers import in_session
 
 handle = in_session(DNASHandler, DNASRequest)
@@ -169,7 +170,11 @@ class DnasTests(unittest.TestCase):
             handle(self.db, query.model_copy(update={"body": short})).body[-32:],
             bytes(range(32, 64)),
         )
-        self.db.execute(text("UPDATE sce.dnas_sessions SET expires_at=now()"))
+        self.db.execute(
+            sa.update(SceDnasSessions)
+            .values({"expires_at": sa.func.now()})
+            .execution_options(synchronize_session=False)
+        )
         self.assertEqual(handle(self.db, query).body, b"error")
 
     def test_explicit_key_sealed_and_redacted(self):
@@ -185,7 +190,9 @@ class DnasTests(unittest.TestCase):
         listed = handle(self.db, Request(method="GET", path=ADMIN, headers=AUTH))
         self.assertEqual(json.loads(listed.body), [json.loads(create.body)])
         sealed = bytes(
-            self.db.execute(text("SELECT sealed_key FROM sce.dnas_titles")).scalar_one()
+            self.db.execute(
+                sa.select(SceDnasTitles.sealed_key).select_from(SceDnasTitles)
+            ).scalar_one()
         )
         self.assertNotIn(b"PRIVATE", sealed)
         self.assertEqual(
@@ -213,7 +220,9 @@ class DnasTests(unittest.TestCase):
         self.assertNotIn(b"secret", out.body)
         self.assertEqual(
             self.db.scalar(
-                text("SELECT count(*) FROM sce.dnas_sessions WHERE title_id=:id"),
+                sa.select(sa.func.count())
+                .select_from(SceDnasSessions)
+                .where(SceDnasSessions.title_id == sa.bindparam("id")),
                 {"id": TITLE.hex()},
             ),
             0,

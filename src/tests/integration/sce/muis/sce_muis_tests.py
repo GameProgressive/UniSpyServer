@@ -1,21 +1,29 @@
 """MUIS catalog masks, authenticated account lookups and leaderboard windows."""
 
-from core.settings import runtime_options
 import json
 import unittest
 from struct import pack
 from unittest.mock import patch
 from uuid import uuid4
 
-from sqlalchemy import text
+import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql as pg
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
+from backends.library.database.protocols.sce import (
+    SceMasAccounts,
+    SceMuisAnnouncements,
+    SceMuisClanMembers,
+    SceMuisClans,
+    SceMuisUniverses,
+)
 from backends.protocols.sce import muis
 from backends.protocols.sce.medius import Channel
 from backends.routers.sce.muis import COMMANDS as MUIS_COMMANDS
 from core.contracts.gateway import Request
 from core.contracts.sce.medius import fixed
+from core.settings import runtime_options
 from tests.integration.support.protocol_helpers import commands_in_session
 
 run_muis = commands_in_session("MUIS", MUIS_COMMANDS)
@@ -61,9 +69,11 @@ class UniverseTests(unittest.TestCase):
         for score in (5, 11, 5):
             name = uuid4().hex
             aid = self.db.scalar(
-                text("""INSERT INTO sce.mas_accounts(username,password)
-                     VALUES(:name,'') RETURNING accountid"""),
-                {"name": name},
+                pg.insert(SceMasAccounts)
+                .values({"username": sa.bindparam("p_name"), "password": ""})
+                .returning(SceMasAccounts.accountid)
+                .execution_options(dml_strategy="orm"),
+                {"p_name": name},
             )
             ids.append(aid)
             self.assertEqual(
@@ -91,14 +101,18 @@ class UniverseTests(unittest.TestCase):
             f"/accounts/{ids[0]}/stats", {"app_id": 10724, "wide_stats": [2**32]}, 400
         )
         clan = self.db.scalar(
-            text("""INSERT INTO sce.muis_clans(app_id,name)
-                                    VALUES(10724,'friends') RETURNING clanid""")
+            pg.insert(SceMuisClans)
+            .values({"app_id": 10724, "name": "friends"})
+            .returning(SceMuisClans.clanid)
+            .execution_options(dml_strategy="orm")
         )
         self.db.execute(
-            text(
-                "INSERT INTO sce.muis_clan_members(clan_id,accountid) VALUES(:cid,:aid)"
-            ),
-            {"cid": clan, "aid": ids[0]},
+            pg.insert(SceMuisClanMembers)
+            .values(
+                {"clan_id": sa.bindparam("p_cid"), "accountid": sa.bindparam("p_aid")}
+            )
+            .execution_options(dml_strategy="orm"),
+            {"p_cid": clan, "p_aid": ids[0]},
         )
         self.assertEqual(self.api(f"/clans/{clan}")["member_count"], 1)
         self.assertEqual(self.api(f"/clans/{clan}/members")[0]["accountid"], ids[0])
@@ -107,7 +121,9 @@ class UniverseTests(unittest.TestCase):
     def test_variable_information_and_news(self):
         channel = Channel(service="muis", connection_id="demo", app_id=999)
         self.db.execute(
-            text("INSERT INTO sce.muis_announcements(app_id,body) VALUES(0,'hello')")
+            pg.insert(SceMuisAnnouncements)
+            .values({"app_id": 0, "body": "hello"})
+            .execution_options(dml_strategy="orm")
         )
         req = Request(method="TCP")
         mid = bytes(range(21))
@@ -139,7 +155,10 @@ class UniverseTests(unittest.TestCase):
             b"\x15http://example.test/",
         )
         self.db.execute(
-            text("UPDATE sce.muis_universes SET enabled=false WHERE app_id=0")
+            sa.update(SceMuisUniverses)
+            .values({"enabled": sa.false()})
+            .where(SceMuisUniverses.app_id == sa.literal(0))
+            .execution_options(synchronize_session=False)
         )
         self.assertEqual(
             muis.handle_app(self.db, channel, req, data),

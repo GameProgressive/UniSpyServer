@@ -1,10 +1,10 @@
 """Partner trust boundaries, transactional identity mapping and signed lookups."""
 
-from core.settings import runtime_options
 import secrets
 import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -27,6 +27,7 @@ from backends.routers.common import partner_auth
 from backends.routers.home import app
 from backends.services.partner_auth import service, wire
 from core.contracts.partner_auth import ResolveRequest
+from core.settings import runtime_options
 
 URL = "/internal/partner-auth/resolve"
 
@@ -136,6 +137,14 @@ class RegistryTests(unittest.TestCase):
         self.enterContext(
             patch.object(partner_auth, "get_engine", return_value=self.db.connection())
         )
+        # A rejected request must roll back its savepoint, not the test fixture.
+        self.enterContext(
+            patch.object(
+                partner_auth,
+                "Session",
+                partial(Session, join_transaction_mode="create_savepoint"),
+            )
+        )
         env = {
             "UNISPY_PARTNER_AUTH_RESOLVER_ISSUER": self.issuer,
             "UNISPY_PARTNER_AUTH_RESOLVER_RESPONSE_KEY_ID": "response",
@@ -169,6 +178,10 @@ class RegistryTests(unittest.TestCase):
             )
             self.assertEqual(
                 client.post(URL, content=body, headers=headers).status_code, 404
+            )
+
+            self.assertEqual(
+                client.post(URL, content=body, headers=headers).status_code, 401
             )
 
     def test_concurrent_first_use(self):

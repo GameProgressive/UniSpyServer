@@ -1,6 +1,5 @@
 """Cross-protocol SDK requests using the disposable PostgreSQL."""
 
-from core.settings import runtime_options
 import hashlib
 import unittest
 from functools import partial
@@ -28,6 +27,7 @@ from core.configs import CONFIG
 from core.contracts.base import ClientInfo
 from core.contracts.chat.exceptions import LoginFailedException
 from core.log_manager import LogWriter
+from core.settings import runtime_options
 from frontends.gamespy.library.abstractions.connections import ServerParams
 from frontends.gamespy.library.network.backend_client import backend
 from frontends.gamespy.library.network.http_data import HttpData
@@ -161,8 +161,7 @@ class PartnerLoginTests(unittest.TestCase):
         )
         self.assertIn("\\proof\\" + self.proof(server, "client"), response)
         ticket = response.split("\\lt\\")[1].split("\\")[0]
-        self.addCleanup(tickets.revoke, ticket)
-        pid = tickets.resolve(ticket)
+        pid = tickets.resolve(ticket, self.db)
         self.assertIsNotNone(pid)
         self.chat(ticket, "active", 450, "other")
         self.assertEqual(self.web(self.challenge)["profile_id"], pid)
@@ -176,7 +175,7 @@ class PartnerLoginTests(unittest.TestCase):
         self.assertFalse(
             self.call(PRESENCE_SEARCH_PLAYER + "/ProfileListHandler", query)["hidden"]
         )
-        tickets.revoke(ticket)
+        tickets.revoke(ticket, self.db)
         self.assertTrue(
             self.call(PRESENCE_SEARCH_PLAYER + "/ProfileListHandler", query)["hidden"]
         )
@@ -188,7 +187,6 @@ class PartnerLoginTests(unittest.TestCase):
         packet.server_challenge = "server"
         result = self.call(PRESENCE_CONNECTION_MANAGER + "/LoginHandler", packet)
         ticket = result["login_ticket"]
-        self.addCleanup(tickets.revoke, ticket)
         self.assertEqual(result["partner_id"], 11)
         self.assertEqual(result["data"]["namespace_id"], 16)
         self.assertEqual(result["data"]["password_hash"], "")

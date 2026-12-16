@@ -1,6 +1,5 @@
 """Authenticated administration of local DNAS titles."""
 
-from core.settings import runtime_options
 import hmac
 import json
 import re
@@ -9,13 +8,12 @@ from cryptography.exceptions import UnsupportedAlgorithm
 from sqlalchemy.orm import Session
 
 from core.contracts.gateway import Request, Response
+from core.settings import runtime_options
 
 from . import data as storage
 from . import keys
 
 PATH = "/dnas/titles"
-_FIELDS = """title_id,name,key_ref,token_prefix,enabled,
-    floor(extract(epoch FROM created_at))::bigint AS created_at"""
 
 
 def _json(status: int, data: object = None) -> Response:
@@ -54,7 +52,6 @@ def _register(db: Session, raw: bytes) -> Response:
     inserted = (
         storage.insert_dnas_titles(
             db,
-            _FIELDS,
             {
                 "id": title,
                 "name": name,
@@ -82,7 +79,7 @@ def handle(db: Session, request: Request) -> Response:
             body=b"admin authorization required",
         )
     if request.method == "GET" and request.path == PATH:
-        rows = storage.select_dnas_titles_handle(db, _FIELDS).mappings()
+        rows = storage.select_dnas_titles_handle(db).mappings()
         return _json(200, [dict(row) for row in rows])
     if request.method == "POST" and request.path == PATH:
         try:

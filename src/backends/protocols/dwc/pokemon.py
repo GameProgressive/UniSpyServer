@@ -4,11 +4,13 @@ import hmac
 import secrets
 import time
 
-from sqlalchemy import text
+import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql as pg
 from sqlalchemy.orm import Session
 
 import core.contracts.dwc.gts_requests as fnt_gts
 import core.contracts.dwc.plaza_requests as fnt_plaza
+from backends.library.database.protocols.dwc import DwcPkmnWrapperTokens
 from core.contracts.dwc.http import Response
 from core.contracts.dwc.pokemon import sign_token
 
@@ -31,25 +33,50 @@ def _error(reason: str) -> Response:
 def _challenge(db: Session, path: str, pid: int, ttl: int) -> Response:
     # Serialize admission only. Atomic DELETE ... RETURNING consumes challenges
     # without blocking unrelated requests, even with multiple backend workers.
-    db.execute(text("SELECT pg_advisory_xact_lock(1735685249, 1)"))
+    db.execute(
+        sa.select(sa.func.pg_advisory_xact_lock(sa.literal(1735685249), sa.literal(1)))
+    )
     now = int(time.time())
     if ttl <= 0 or ttl > 2**63 - 1 - now:
         return plain("invalid challenge lifetime", 503)
     db.execute(
-        text("DELETE FROM dwc.pkmn_wrapper_tokens WHERE expires_at <= :now"),
+        sa.delete(DwcPkmnWrapperTokens)
+        .where(DwcPkmnWrapperTokens.expires_at <= sa.bindparam("now"))
+        .execution_options(synchronize_session=False),
         {"now": now},
     )
     token = secrets.token_hex(16)
+    incoming = pg.insert(DwcPkmnWrapperTokens).from_select(
+        ["path", "pid", "token", "expires_at"],
+        sa.select(
+            sa.bindparam("path", type_=sa.Text),
+            sa.bindparam("pid"),
+            sa.bindparam("token"),
+            sa.bindparam("expires"),
+        ).where(
+            sa.select(sa.func.count())
+            .select_from(DwcPkmnWrapperTokens)
+            .where(
+                sa.or_(
+                    (DwcPkmnWrapperTokens.path != sa.bindparam("path", type_=sa.Text)),
+                    (DwcPkmnWrapperTokens.pid != sa.bindparam("pid")),
+                )
+            )
+            .scalar_subquery()
+            < sa.bindparam("capacity")
+        ),
+        include_defaults=False,
+    )
     saved = db.scalar(
-        text("""
-        INSERT INTO dwc.pkmn_wrapper_tokens (path,pid,token,expires_at)
-        SELECT :path,:pid,:token,:expires WHERE (
-            SELECT count(*) FROM dwc.pkmn_wrapper_tokens
-            WHERE path <> :path OR pid <> :pid
-        ) < :capacity
-        ON CONFLICT (path,pid) DO UPDATE SET token=excluded.token, expires_at=excluded.expires_at
-        RETURNING token
-    """),
+        incoming.on_conflict_do_update(
+            index_elements=["path", "pid"],
+            set_={
+                "token": incoming.excluded.token,
+                "expires_at": incoming.excluded.expires_at,
+            },
+        )
+        .returning(DwcPkmnWrapperTokens.token)
+        .execution_options(dml_strategy="orm"),
         {
             "path": path,
             "pid": pid,
@@ -80,10 +107,15 @@ def resolve(
             return _error("data length")
         return _challenge(db, request.path, pid, ttl)
     result = db.execute(
-        text("""
-        DELETE FROM dwc.pkmn_wrapper_tokens WHERE path=:path AND pid=:pid
-        RETURNING token, expires_at
-    """),
+        sa.delete(DwcPkmnWrapperTokens)
+        .where(
+            sa.and_(
+                (DwcPkmnWrapperTokens.path == sa.bindparam("path", type_=sa.Text)),
+                (DwcPkmnWrapperTokens.pid == sa.bindparam("pid")),
+            )
+        )
+        .returning(DwcPkmnWrapperTokens.token, DwcPkmnWrapperTokens.expires_at)
+        .execution_options(synchronize_session=False),
         {"path": request.path, "pid": pid},
     ).first()
     if result is None:

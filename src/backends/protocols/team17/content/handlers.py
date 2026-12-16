@@ -96,19 +96,11 @@ def publish_catalog(db: Session, data: bytes, *, replace: bool = False) -> None:
     ):
         raise ValueError("Duplicate publication entry")
 
-    title_conflict = resource_conflict = "NOTHING"
-    if replace:
-        title_conflict = """UPDATE SET display_name=excluded.display_name,
-            enabled=excluded.enabled, updated_at=now()"""
-        resource_conflict = """UPDATE SET title_key=excluded.title_key,
-            content_type=excluded.content_type, body=excluded.body,
-            cache_control=excluded.cache_control, enabled=excluded.enabled,
-            updated_at=now()"""
     with db.begin_nested():
         if titles:
-            storage.insert_titles(db, title_conflict, titles)
+            storage.insert_titles(db, replace, titles)
         if resources:
-            storage.insert_content_resources(db, resource_conflict, resources)
+            storage.insert_content_resources(db, replace, resources)
 
 
 class Team17Handler(HandlerBase[Team17Request]):

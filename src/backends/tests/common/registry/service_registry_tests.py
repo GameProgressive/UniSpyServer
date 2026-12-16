@@ -1,21 +1,22 @@
 """Exercise discovery and instance ownership against real PostgreSQL."""
 
-from core.settings import runtime_options
 from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
 from threading import Barrier
 from unittest import TestCase, skipUnless
-from datetime import timedelta
 from uuid import uuid4
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import delete, update, func
+from sqlalchemy import delete, func, update
+from sqlalchemy.orm import Session
 
 from backends.library.database.common import FrontendInfo
 from backends.library.database.engine import get_engine
 from backends.routers.common.services import router
 from backends.services import register
 from core.configs import ServerConfig
+from core.settings import runtime_options
 
 
 @skipUnless(
@@ -35,9 +36,11 @@ class RegistryTests(TestCase):
             "listening_address": "127.0.0.1",
             "listening_port": 1111,
         }
-        self.info = dict(
-            server_id=str(self.server), client_ip="127.0.0.1", client_port=4555
-        )
+        self.info = {
+            "server_id": str(self.server),
+            "client_ip": "127.0.0.1",
+            "client_port": 4555,
+        }
         self.addCleanup(self.cleanup_registry)
 
     def cleanup_registry(self):
@@ -62,21 +65,23 @@ class RegistryTests(TestCase):
         path = f"/services/{action}" if action else "/"
         return self.http.post(
             path,
-            json=dict(
-                info=self.info, data=dict(config={**self.body, **fields}, **params)
-            ),
+            json={
+                "info": self.info,
+                "data": dict(config={**self.body, **fields}, **params),
+            },
         )
 
     def discover(self, path="/services", **params):
         resp = self.http.post(
             path,
-            json=dict(info=self.info, data={"server_id": str(self.server), **params}),
+            json={"info": self.info, "data": {"server_id": str(self.server), **params}},
         )
         self.assertEqual(resp.status_code, 200)
         return resp.json()
 
     def test_legacy_alias_filters_and_protocol_isolation(self):
-        register.init_registry()
+        with Session(get_engine()) as session:
+            register.init_registry(session)
         self.assertEqual(
             self.post("").json(), {"status": "online", "ttl": register.LEASE_SECONDS}
         )
@@ -107,7 +112,7 @@ class RegistryTests(TestCase):
         self.assertEqual(
             self.http.post(
                 "/services/gamespy/Directory",
-                json=dict(info=self.info, data=dict(server_name="Other")),
+                json={"info": self.info, "data": {"server_name": "Other"}},
             ).status_code,
             400,
         )
@@ -160,13 +165,15 @@ class RegistryTests(TestCase):
 
     def test_concurrent_replacement_and_old_heartbeat(self):
         config = ServerConfig.model_validate(self.body)
-        register.register_services(config, "127.0.0.1", self.old)
+        with Session(get_engine()) as session, session.begin():
+            register.register_services(config, "127.0.0.1", self.old, session)
         barrier = Barrier(2, timeout=5)
 
         def renew():
             barrier.wait()
             try:
-                register.heartbeat_services(config, "127.0.0.1", self.old)
+                with Session(get_engine()) as session, session.begin():
+                    register.heartbeat_services(config, "127.0.0.1", self.old, session)
             except register.LeaseConflict:
                 # The new registration already won the row lock.
                 pass

@@ -1,14 +1,21 @@
 """PostgreSQL NAS storage. The HTTP router owns the request transaction."""
 
-from core.settings import runtime_options
 import hashlib
 import secrets
 from datetime import timedelta
 
-from sqlalchemy import text
+import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql as pg
 from sqlalchemy.orm import Session
 
+from backends.library.database.partner_auth import PartnerToken
+from backends.library.database.protocols.dwc import (
+    DwcNasAccounts,
+    DwcNasLogins,
+    DwcNasProfiles,
+)
 from backends.services.partner_auth.wire import opaque_token_hash
+from core.settings import runtime_options
 
 MAX_USER_ID = 1 << 43
 
@@ -40,11 +47,17 @@ def create_account(db: Session, password: str) -> int | None:
     for _ in range(8):
         userid = secrets.randbelow(MAX_USER_ID - 1) + 1
         if db.scalar(
-            text(
-                "INSERT INTO dwc.nas_accounts (userid, password_salt, password_hash) "
-                "VALUES (:userid, :salt, :digest) "
-                "ON CONFLICT DO NOTHING RETURNING userid"
-            ),
+            pg.insert(DwcNasAccounts)
+            .values(
+                {
+                    "userid": sa.bindparam("userid"),
+                    "password_salt": sa.bindparam("salt"),
+                    "password_hash": sa.bindparam("digest"),
+                }
+            )
+            .on_conflict_do_nothing()
+            .returning(DwcNasAccounts.userid)
+            .execution_options(dml_strategy="orm"),
             {"userid": userid, "salt": salt, "digest": digest},
         ):
             return userid
@@ -53,10 +66,10 @@ def create_account(db: Session, password: str) -> int | None:
 
 def authenticate(db: Session, userid: int, password: str) -> bool:
     row = db.execute(
-        text(
-            "SELECT password_salt, password_hash FROM dwc.nas_accounts "
-            "WHERE userid = :userid FOR SHARE"
-        ),
+        sa.select(DwcNasAccounts.password_salt, DwcNasAccounts.password_hash)
+        .select_from(DwcNasAccounts)
+        .where(DwcNasAccounts.userid == sa.bindparam("userid"))
+        .with_for_update(read=True),
         {"userid": userid},
     ).one_or_none()
     if row is None:
@@ -93,32 +106,71 @@ def save_profile(db: Session, userid: int, fields: dict[str, str]) -> None:
         )
     }
     values["ingamesn"] = values["ingamesn"] or values["devname"]
+    incoming = pg.insert(DwcNasProfiles).values(
+        {
+            "userid": sa.bindparam("userid"),
+            "gsbrcd": sa.bindparam("gsbrcd"),
+            "macadr": sa.bindparam("macadr"),
+            "apinfo": sa.bindparam("apinfo"),
+            "csnum": sa.bindparam("csnum"),
+            "cfc": sa.bindparam("cfc"),
+            "bssid": sa.bindparam("bssid"),
+            "birth": sa.bindparam("birth"),
+            "region": sa.bindparam("region"),
+            "sdkver": sa.bindparam("sdkver"),
+            "makercd": sa.bindparam("makercd"),
+            "unitcd": sa.bindparam("unitcd"),
+            "lang": sa.bindparam("lang"),
+            "devtime": sa.bindparam("devtime"),
+            "devname": sa.bindparam("devname"),
+            "ingamesn": sa.bindparam("ingamesn"),
+        }
+    )
     db.execute(
-        text("""
-            INSERT INTO dwc.nas_profiles AS p (
-                userid, gsbrcd, macadr, apinfo, csnum, cfc, bssid, birth,
-                region, sdkver, makercd, unitcd, lang, devtime, devname, ingamesn
-            ) VALUES (
-                :userid, :gsbrcd, :macadr, :apinfo, :csnum, :cfc, :bssid, :birth,
-                :region, :sdkver, :makercd, :unitcd, :lang, :devtime, :devname, :ingamesn
-            )
-            ON CONFLICT (userid, gsbrcd) DO UPDATE SET
-                macadr = COALESCE(EXCLUDED.macadr, p.macadr),
-                apinfo = COALESCE(EXCLUDED.apinfo, p.apinfo),
-                csnum = COALESCE(EXCLUDED.csnum, p.csnum),
-                cfc = COALESCE(EXCLUDED.cfc, p.cfc),
-                bssid = COALESCE(EXCLUDED.bssid, p.bssid),
-                birth = COALESCE(EXCLUDED.birth, p.birth),
-                region = COALESCE(EXCLUDED.region, p.region),
-                sdkver = COALESCE(EXCLUDED.sdkver, p.sdkver),
-                makercd = COALESCE(EXCLUDED.makercd, p.makercd),
-                unitcd = COALESCE(EXCLUDED.unitcd, p.unitcd),
-                lang = COALESCE(EXCLUDED.lang, p.lang),
-                devtime = COALESCE(EXCLUDED.devtime, p.devtime),
-                devname = COALESCE(EXCLUDED.devname, p.devname),
-                ingamesn = COALESCE(EXCLUDED.ingamesn, p.ingamesn),
-                updated_at = CURRENT_TIMESTAMP
-        """),
+        incoming.on_conflict_do_update(
+            index_elements=["userid", "gsbrcd"],
+            set_={
+                "macadr": sa.func.coalesce(
+                    incoming.excluded.macadr, DwcNasProfiles.macadr
+                ),
+                "apinfo": sa.func.coalesce(
+                    incoming.excluded.apinfo, DwcNasProfiles.apinfo
+                ),
+                "csnum": sa.func.coalesce(
+                    incoming.excluded.csnum, DwcNasProfiles.csnum
+                ),
+                "cfc": sa.func.coalesce(incoming.excluded.cfc, DwcNasProfiles.cfc),
+                "bssid": sa.func.coalesce(
+                    incoming.excluded.bssid, DwcNasProfiles.bssid
+                ),
+                "birth": sa.func.coalesce(
+                    incoming.excluded.birth, DwcNasProfiles.birth
+                ),
+                "region": sa.func.coalesce(
+                    incoming.excluded.region, DwcNasProfiles.region
+                ),
+                "sdkver": sa.func.coalesce(
+                    incoming.excluded.sdkver, DwcNasProfiles.sdkver
+                ),
+                "makercd": sa.func.coalesce(
+                    incoming.excluded.makercd, DwcNasProfiles.makercd
+                ),
+                "unitcd": sa.func.coalesce(
+                    incoming.excluded.unitcd, DwcNasProfiles.unitcd
+                ),
+                "lang": sa.func.coalesce(incoming.excluded.lang, DwcNasProfiles.lang),
+                "devtime": sa.func.coalesce(
+                    incoming.excluded.devtime, DwcNasProfiles.devtime
+                ),
+                "devname": sa.func.coalesce(
+                    incoming.excluded.devname, DwcNasProfiles.devname
+                ),
+                "ingamesn": sa.func.coalesce(
+                    incoming.excluded.ingamesn, DwcNasProfiles.ingamesn
+                ),
+                "updated_at": sa.func.current_timestamp(),
+            },
+        ).execution_options(dml_strategy="orm"),
         {**values, "userid": userid},
     )
 
@@ -133,25 +185,61 @@ def retention() -> timedelta | None:
 def cleanup_logins(db: Session, age: timedelta) -> None:
     # Bound maintenance per request and avoid blocking concurrent login workers.
     # Expired grant hashes are kept at least as long as the associated NAS login.
-    db.execute(
-        text("""
-            WITH stale AS (
-                SELECT l.token_hash FROM dwc.nas_logins l
-                WHERE l.issued_at < CURRENT_TIMESTAMP - :age
-                AND NOT EXISTS (
-                    SELECT 1 FROM common.partner_tokens t
-                    WHERE t.token_hash = l.token_hash
-                    AND t.expires_at > EXTRACT(EPOCH FROM CURRENT_TIMESTAMP)
-                )
-                ORDER BY l.issued_at LIMIT 64 FOR UPDATE SKIP LOCKED
-            ), removed AS (
-                DELETE FROM dwc.nas_logins l USING stale s WHERE l.token_hash = s.token_hash
-                RETURNING l.token_hash, l.gsbrcd
+    stale_cte = (
+        sa.select(DwcNasLogins.token_hash)
+        .select_from(DwcNasLogins)
+        .where(
+            sa.and_(
+                (
+                    DwcNasLogins.issued_at
+                    < (
+                        sa.func.current_timestamp()
+                        - sa.bindparam("age", type_=pg.INTERVAL)
+                    )
+                ),
+                sa.not_(
+                    sa.select(sa.literal(1))
+                    .select_from(PartnerToken)
+                    .where(
+                        sa.and_(
+                            (PartnerToken.token_hash == DwcNasLogins.token_hash),
+                            (
+                                PartnerToken.expires_at
+                                > sa.extract("epoch", sa.func.current_timestamp())
+                            ),
+                        )
+                    )
+                    .exists()
+                ),
             )
-            DELETE FROM common.partner_tokens t USING removed r
-            WHERE r.gsbrcd IS NOT NULL AND t.token_hash = r.token_hash
-            AND t.expires_at <= EXTRACT(EPOCH FROM CURRENT_TIMESTAMP)
-        """),
+        )
+        .order_by(DwcNasLogins.issued_at)
+        .limit(sa.literal(64))
+        .with_for_update(skip_locked=True)
+        .cte("stale")
+    )
+    s_ref = stale_cte.alias("s")
+    removed_cte = (
+        sa.delete(DwcNasLogins)
+        .where(DwcNasLogins.token_hash == s_ref.c.token_hash)
+        .returning(DwcNasLogins.token_hash, DwcNasLogins.gsbrcd)
+        .execution_options(synchronize_session=False)
+        .cte("removed")
+    )
+    r_ref = removed_cte.alias("r")
+    db.execute(
+        sa.delete(PartnerToken)
+        .where(
+            sa.and_(
+                r_ref.c.gsbrcd.is_not(None),
+                (PartnerToken.token_hash == r_ref.c.token_hash),
+                (
+                    PartnerToken.expires_at
+                    <= sa.extract("epoch", sa.func.current_timestamp())
+                ),
+            )
+        )
+        .execution_options(synchronize_session=False),
         {"age": age},
     )
 
@@ -170,13 +258,19 @@ def save_login(
     if age is not None:
         cleanup_logins(db, age)
     db.execute(
-        text("""
-            INSERT INTO dwc.nas_logins (
-                token_hash, userid, gamecd, gsbrcd, profileid, ip_address, devtime
-            ) VALUES (
-                :token_hash, :userid, :gamecd, :gsbrcd, :profileid, :ip_address, :devtime
-            )
-        """),
+        pg.insert(DwcNasLogins)
+        .values(
+            {
+                "token_hash": sa.bindparam("token_hash"),
+                "userid": sa.bindparam("userid"),
+                "gamecd": sa.bindparam("gamecd"),
+                "gsbrcd": sa.bindparam("gsbrcd"),
+                "profileid": sa.bindparam("profileid"),
+                "ip_address": sa.bindparam("ip_address"),
+                "devtime": sa.bindparam("devtime"),
+            }
+        )
+        .execution_options(dml_strategy="orm"),
         {
             "token_hash": opaque_token_hash(token),
             "userid": userid,
@@ -193,10 +287,23 @@ def login_devtime(db: Session, token: str) -> str | None:
     """Return the console clock for DLS1 token-date selection during retention."""
     age = retention()
     return db.scalar(
-        text("""
-            SELECT devtime FROM dwc.nas_logins WHERE token_hash = :token_hash
-            AND (:unlimited OR issued_at >= CURRENT_TIMESTAMP - :age)
-        """),
+        sa.select(DwcNasLogins.devtime)
+        .select_from(DwcNasLogins)
+        .where(
+            sa.and_(
+                (DwcNasLogins.token_hash == sa.bindparam("token_hash")),
+                sa.or_(
+                    sa.bindparam("unlimited"),
+                    (
+                        DwcNasLogins.issued_at
+                        >= (
+                            sa.func.current_timestamp()
+                            - sa.bindparam("age", type_=pg.INTERVAL)
+                        )
+                    ),
+                ),
+            )
+        ),
         {
             "token_hash": opaque_token_hash(token),
             "age": age or timedelta(0),

@@ -1,4 +1,5 @@
-from sqlalchemy import Engine, create_engine, text
+import sqlalchemy as sa
+from sqlalchemy import Engine, create_engine
 
 from core.configs import CONFIG
 
@@ -24,4 +25,4 @@ def get_engine() -> Engine:
 def init_database():
     engine = get_engine()
     with engine.connect() as conn:
-        conn.execute(text("SELECT 1")).first()
+        conn.execute(sa.select(sa.literal(1))).first()

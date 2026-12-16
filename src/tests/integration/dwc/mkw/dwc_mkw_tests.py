@@ -1,6 +1,5 @@
 """RaceService SOAP and operator integration using synthetic Wii binary fixtures."""
 
-from core.settings import runtime_options
 import base64
 import binascii
 import json
@@ -9,14 +8,16 @@ import time
 import unittest
 from unittest.mock import patch
 
-from sqlalchemy import text
+import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
+from backends.library.database.protocols.dwc import DwcMkwRankings
 from backends.protocols.dwc import mkw
 from backends.protocols.dwc.mkw.handlers import MKWRaceHandler
 from backends.protocols.dwc.mkw.requests import MKWRaceRequest
 from core.contracts.dwc.http import Request
+from core.settings import runtime_options
 from tests.integration.support.protocol_helpers import in_session
 
 run_mkw = in_session(MKWRaceHandler, MKWRaceRequest)
@@ -150,7 +151,11 @@ class RaceTests(unittest.TestCase):
 
         self.assertIn("<SubmitGhostResult>7", ghost(999))
         self.assertIn("<SubmitGhostResult>0", ghost(1001))
-        query = text("SELECT ghost_file FROM dwc.mkw_rankings WHERE profile_id=1")
+        query = (
+            sa.select(DwcMkwRankings.ghost_file)
+            .select_from(DwcMkwRankings)
+            .where(DwcMkwRankings.profile_id == sa.literal(1))
+        )
         self.assertEqual(self.db.scalar(query), 42)
         self.assertIn("<responseCode>0", self.submit(score=999))
         self.assertIsNone(self.db.scalar(query))

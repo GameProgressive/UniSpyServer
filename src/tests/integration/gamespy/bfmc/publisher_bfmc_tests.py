@@ -1,18 +1,22 @@
 """BFMC player rankings, GPCM authentication and atomic clan mutations."""
 
-from core.settings import runtime_options
 import secrets
 import unittest
 from unittest.mock import Mock, patch
 from urllib.parse import urlencode
 from uuid import uuid4
 
+import sqlalchemy as sa
 from fastapi import FastAPI, WebSocketDisconnect
 from fastapi.testclient import TestClient
-from sqlalchemy import text
+from sqlalchemy.dialects import postgresql as pg
 from sqlalchemy.orm import Session
 
 from backends.library.database.pg_orm import Profiles, SubProfiles, Users, get_engine
+from backends.library.database.protocols.gamespy import (
+    GamespyBfmcClans,
+    GamespyBfmcPlayerStats,
+)
 from backends.protocols.gamespy.bfmc.handlers import BFMCHandler
 from backends.protocols.gamespy.bfmc.notifications import listen
 from backends.protocols.gamespy.bfmc.requests import BFMCRequest
@@ -20,6 +24,7 @@ from backends.protocols.gamespy.presence_connection_manager import tickets
 from core.contracts.gateway import Request
 from core.contracts.presence_connection_manager.clan import ClanNotice, authorization
 from core.contracts.presence_connection_manager.enums import LoginStatus
+from core.settings import runtime_options
 from frontends.gamespy.protocols.presence_connection_manager.applications.client import (
     Client,
 )
@@ -66,8 +71,7 @@ class BFMC(unittest.TestCase):
             self.db.flush()
             self.ids.append(profile.id)
             token = secrets.token_urlsafe(16) + "__"
-            tickets.save(token, profile.id, 60)
-            self.addCleanup(tickets.revoke, token)
+            tickets.save(token, profile.id, self.db, ttl=60)
             self.tokens.append(token)
         self.a, self.b, self.c = self.ids
 
@@ -90,9 +94,22 @@ class BFMC(unittest.TestCase):
         self.assertEqual(self.call("getplayerinfo"), ",".join(["0", "1"] + ["0"] * 25))
         for i, pid in enumerate(self.ids):
             self.db.execute(
-                text("""INSERT INTO gamespy.bfmc_player_stats(profileid,score,pph,kills,deaths,k2,s2,bod,pld)
-                   VALUES(:pid,:score,31,9,4,:kills,10,7,8)"""),
-                {"pid": pid, "score": 10 * i, "kills": i},
+                pg.insert(GamespyBfmcPlayerStats)
+                .values(
+                    {
+                        "profileid": sa.bindparam("p_pid"),
+                        "score": sa.bindparam("p_score"),
+                        "pph": 31,
+                        "kills": 9,
+                        "deaths": 4,
+                        "k2": sa.bindparam("p_kills"),
+                        "s2": 10,
+                        "bod": 7,
+                        "pld": 8,
+                    }
+                )
+                .execution_options(dml_strategy="orm"),
+                {"p_pid": pid, "p_score": 10 * i, "p_kills": i},
             )
         self.assertEqual(
             self.call("getplayerinfo", pid=self.c).split(",")[:4],
@@ -155,7 +172,7 @@ class BFMC(unittest.TestCase):
         self.users[0].banned = True
         self.db.flush()
         self.assertEqual(self.call("createclan", 0, name="Alpha", tag="AA"), "CANTJOIN")
-        tickets.revoke(self.tokens[1])
+        tickets.revoke(self.tokens[1], self.db)
         self.assertEqual(self.call("createclan", 1, name="Beta", tag="BB"), "CANTJOIN")
 
     def test_committed_websocket_notifications(self):
@@ -209,22 +226,33 @@ class BFMC(unittest.TestCase):
                             Client.websocket_message_callback(envelope + " ")
                 finally:
                     self.db.execute(
-                        text(
-                            "DELETE FROM gamespy.bfmc_clans WHERE name='Example' AND tag='EG'"
+                        sa.delete(GamespyBfmcClans)
+                        .where(
+                            sa.and_(
+                                (GamespyBfmcClans.name == sa.literal("Example")),
+                                (GamespyBfmcClans.tag == sa.literal("EG")),
+                            )
                         )
+                        .execution_options(synchronize_session=False)
                     )
                     self.db.execute(
-                        text(
-                            "DELETE FROM gamespy.subprofiles WHERE profile_id=ANY(:ids)"
-                        ),
+                        sa.delete(SubProfiles)
+                        .where(SubProfiles.profile_id == sa.any_(sa.bindparam("ids")))
+                        .execution_options(synchronize_session=False),
                         {"ids": self.ids},
                     )
                     self.db.execute(
-                        text("DELETE FROM gamespy.profiles WHERE id=ANY(:ids)"),
+                        sa.delete(Profiles)
+                        .where(Profiles.id == sa.any_(sa.bindparam("ids")))
+                        .execution_options(synchronize_session=False),
                         {"ids": self.ids},
                     )
                     self.db.execute(
-                        text("DELETE FROM gamespy.users WHERE id=ANY(:ids)"),
+                        sa.delete(Users)
+                        .where(Users.id == sa.any_(sa.bindparam("ids")))
+                        .execution_options(synchronize_session=False),
                         {"ids": users},
                     )
+                    for token in self.tokens:
+                        tickets.revoke(token, self.db)
                     self.db.commit()

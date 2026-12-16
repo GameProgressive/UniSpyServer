@@ -1,16 +1,17 @@
 """Binary NP wire tests including singleton login and two-peer notifications."""
 
-from core.settings import runtime_options
 import struct
 import unittest
 from unittest.mock import patch
 
-from sqlalchemy import text
+import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
+from backends.library.database.protocols.sce import SceNpSessions
 from backends.routers.sce.np import COMMANDS as NP_COMMANDS
 from core.contracts.gateway import Request, Response
+from core.settings import runtime_options
 from tests.integration.support.protocol_helpers import commands_in_session
 
 handle = commands_in_session("NP", NP_COMMANDS)
@@ -90,8 +91,11 @@ class NPTests(unittest.TestCase):
         self.assertGreater(uid, 0)
         self.assertEqual(_call(self.db, "b", 0, b"tester\0pass\0\0").body[13:], b"\x06")
         self.db.execute(
-            text("UPDATE sce.np_sessions SET expires_at=now() WHERE user_id=:uid"),
-            {"uid": uid},
+            sa.update(SceNpSessions)
+            .values({"expires_at": sa.func.now()})
+            .where(SceNpSessions.user_id == sa.bindparam("p_uid"))
+            .execution_options(synchronize_session=False),
+            {"p_uid": uid},
         )
         self.assertEqual(self.login("Tester"), uid)
 

@@ -1,298 +1,607 @@
-from sqlalchemy import text
-from sqlalchemy.orm import Session
+import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql as pg
+from sqlalchemy.orm import Session, aliased
+
+from backends.library.database.protocols.common import (
+    CommonMlsChannelPlayers,
+    CommonMlsChannels,
+)
+from backends.library.database.protocols.sce import (
+    SceDmeClients,
+    SceMasAccounts,
+    SceMediusConnections,
+    SceMlsClans,
+    SceMlsConnections,
+    SceMlsGameWorldPlayers,
+    SceMlsGameWorlds,
+)
 
 
 def select_mas_accounts(db: Session, params):
     return db.execute(
-        text(
-            "SELECT accountid FROM sce.mas_accounts WHERE accountid=:account FOR UPDATE"
-        ),
+        sa.select(SceMasAccounts.accountid)
+        .select_from(SceMasAccounts)
+        .where(SceMasAccounts.accountid == sa.bindparam("account"))
+        .with_for_update(),
         params,
     )
 
 
 def select_mls_connections(db: Session, params):
     return db.scalar(
-        text(
-            "SELECT connection_id FROM sce.mls_connections WHERE accountid=:account FOR UPDATE"
-        ),
+        sa.select(SceMlsConnections.connection_id)
+        .select_from(SceMlsConnections)
+        .where(SceMlsConnections.accountid == sa.bindparam("account"))
+        .with_for_update(),
         params,
     )
 
 
 def insert_mls_connections(db: Session, params):
     return db.execute(
-        text(
-            "INSERT INTO sce.mls_connections(accountid,connection_id,app_id,token_hash) VALUES (:account,:id,:app,:token)"
-        ),
+        pg.insert(SceMlsConnections)
+        .values(
+            {
+                "accountid": sa.bindparam("account"),
+                "connection_id": sa.bindparam("id"),
+                "app_id": sa.bindparam("app"),
+                "token_hash": sa.bindparam("token"),
+            }
+        )
+        .execution_options(dml_strategy="orm"),
         params,
     )
 
 
 def delete_mls_connections(db: Session, params):
     return db.execute(
-        text("DELETE FROM sce.mls_connections WHERE accountid=:account"), params
+        sa.delete(SceMlsConnections)
+        .where(SceMlsConnections.accountid == sa.bindparam("account"))
+        .execution_options(synchronize_session=False),
+        params,
     )
 
 
 def select_mls_connections_close(db: Session, params):
     return db.scalar(
-        text(
-            "SELECT accountid FROM sce.mls_connections WHERE connection_id=:id FOR UPDATE"
-        ),
+        sa.select(SceMlsConnections.accountid)
+        .select_from(SceMlsConnections)
+        .where(SceMlsConnections.connection_id == sa.bindparam("id"))
+        .with_for_update(),
         params,
     )
 
 
 def delete_mls_connections_close(db: Session, params):
     return db.execute(
-        text("DELETE FROM sce.mls_connections WHERE connection_id=:id"), params
+        sa.delete(SceMlsConnections)
+        .where(SceMlsConnections.connection_id == sa.bindparam("id"))
+        .execution_options(synchronize_session=False),
+        params,
     )
 
 
 def select_mls_connections_handle(db: Session, params):
     return db.scalar(
-        text(
-            "SELECT accountid FROM sce.mls_connections WHERE connection_id=:id FOR UPDATE"
-        ),
+        sa.select(SceMlsConnections.accountid)
+        .select_from(SceMlsConnections)
+        .where(SceMlsConnections.connection_id == sa.bindparam("id"))
+        .with_for_update(),
         params,
     )
 
 
 def select_create(db: Session):
-    return db.execute(text("SELECT pg_advisory_xact_lock(10078, 1)"))
+    return db.execute(
+        sa.select(sa.func.pg_advisory_xact_lock(sa.literal(10078), sa.literal(1)))
+    )
 
 
 def insert_mls_game_worlds(db: Session, params):
     return db.scalar(
-        text("""
-        INSERT INTO sce.mls_game_worlds
-        (app_id,name,host_accountid,min_players,max_players,game_level,
-         player_skill_level,rules_set,gen_field1,gen_field2,gen_field3,
-         game_host_type,attributes,game_password)
-        SELECT :app,:name,:owner,:minimum,:maximum,:level,:skill,:rules,:g1,:g2,:g3,
-               :host,:attrs,:password
-        WHERE (SELECT count(*) FROM sce.mls_game_worlds)<4096
-          AND (SELECT count(*) FROM sce.mls_game_worlds WHERE app_id=:app)<128
-          AND (SELECT count(*) FROM sce.mls_game_worlds WHERE host_accountid=:owner)<16
-        RETURNING world_id
-    """),
+        pg.insert(SceMlsGameWorlds)
+        .from_select(
+            [
+                "app_id",
+                "name",
+                "host_accountid",
+                "min_players",
+                "max_players",
+                "game_level",
+                "player_skill_level",
+                "rules_set",
+                "gen_field1",
+                "gen_field2",
+                "gen_field3",
+                "game_host_type",
+                "attributes",
+                "game_password",
+            ],
+            sa.select(
+                sa.bindparam("app"),
+                sa.bindparam("name"),
+                sa.bindparam("owner"),
+                sa.bindparam("minimum"),
+                sa.bindparam("maximum"),
+                sa.bindparam("level"),
+                sa.bindparam("skill"),
+                sa.bindparam("rules"),
+                sa.bindparam("g1"),
+                sa.bindparam("g2"),
+                sa.bindparam("g3"),
+                sa.bindparam("host"),
+                sa.bindparam("attrs"),
+                sa.bindparam("password"),
+            ).where(
+                sa.and_(
+                    (
+                        sa.select(sa.func.count())
+                        .select_from(SceMlsGameWorlds)
+                        .scalar_subquery()
+                        < sa.literal(4096)
+                    ),
+                    (
+                        sa.select(sa.func.count())
+                        .select_from(SceMlsGameWorlds)
+                        .where(SceMlsGameWorlds.app_id == sa.bindparam("app"))
+                        .scalar_subquery()
+                        < sa.literal(128)
+                    ),
+                    (
+                        sa.select(sa.func.count())
+                        .select_from(SceMlsGameWorlds)
+                        .where(SceMlsGameWorlds.host_accountid == sa.bindparam("owner"))
+                        .scalar_subquery()
+                        < sa.literal(16)
+                    ),
+                )
+            ),
+            include_defaults=False,
+        )
+        .returning(SceMlsGameWorlds.world_id)
+        .execution_options(dml_strategy="orm"),
         params,
     )
 
 
 def select_mls_game_worlds(db: Session, params):
     return db.execute(
-        text("""SELECT w.world_id FROM sce.mls_game_worlds w
-        JOIN sce.mls_game_world_players p ON p.world_id=w.world_id
-        WHERE p.accountid=:account FOR UPDATE OF w"""),
+        sa.select(SceMlsGameWorlds.world_id)
+        .select_from(
+            sa.join(
+                SceMlsGameWorlds,
+                SceMlsGameWorldPlayers,
+                (SceMlsGameWorldPlayers.world_id == SceMlsGameWorlds.world_id),
+            )
+        )
+        .where(SceMlsGameWorldPlayers.accountid == sa.bindparam("account"))
+        .with_for_update(of=[SceMlsGameWorlds]),
         params,
     )
 
 
 def delete_mls_game_world_players(db: Session, params):
     return db.scalar(
-        text(
-            "DELETE FROM sce.mls_game_world_players WHERE accountid=:account RETURNING world_id"
-        ),
+        sa.delete(SceMlsGameWorldPlayers)
+        .where(SceMlsGameWorldPlayers.accountid == sa.bindparam("account"))
+        .returning(SceMlsGameWorldPlayers.world_id)
+        .execution_options(synchronize_session=False),
         params,
     )
 
 
 def update_mls_game_worlds(db: Session, params):
     return db.execute(
-        text(
-            "UPDATE sce.mls_game_worlds SET player_count=(SELECT count(*) FROM sce.mls_game_world_players WHERE world_id=:old) WHERE world_id=:old"
-        ),
-        params,
+        sa.update(SceMlsGameWorlds)
+        .values(
+            {
+                "player_count": sa.select(sa.func.count())
+                .select_from(SceMlsGameWorldPlayers)
+                .where(SceMlsGameWorldPlayers.world_id == params["old"])
+                .scalar_subquery()
+            }
+        )
+        .where(SceMlsGameWorlds.world_id == params["old"])
+        .execution_options(synchronize_session=False)
     )
 
 
 def select_mls_game_worlds_join(db: Session, params):
     return db.execute(
-        text("""
-        SELECT world_id,status,game_password,max_players FROM sce.mls_game_worlds
-        WHERE app_id=:app AND (world_id=:world OR world_id=(
-          SELECT world_id FROM sce.mls_game_world_players WHERE accountid=:account))
-        ORDER BY world_id FOR UPDATE
-    """),
+        sa.select(
+            SceMlsGameWorlds.world_id,
+            SceMlsGameWorlds.status,
+            SceMlsGameWorlds.game_password,
+            SceMlsGameWorlds.max_players,
+        )
+        .select_from(SceMlsGameWorlds)
+        .where(
+            sa.and_(
+                (SceMlsGameWorlds.app_id == sa.bindparam("app")),
+                sa.or_(
+                    (SceMlsGameWorlds.world_id == sa.bindparam("world")),
+                    (
+                        SceMlsGameWorlds.world_id
+                        == sa.select(SceMlsGameWorldPlayers.world_id)
+                        .select_from(SceMlsGameWorldPlayers)
+                        .where(
+                            SceMlsGameWorldPlayers.accountid == sa.bindparam("account")
+                        )
+                        .scalar_subquery()
+                    ),
+                ),
+            )
+        )
+        .order_by(SceMlsGameWorlds.world_id)
+        .with_for_update(),
         params,
     )
 
 
 def insert_mls_game_world_players(db: Session, params):
     return db.execute(
-        text(
-            "INSERT INTO sce.mls_game_world_players(world_id,accountid) VALUES(:world,:account)"
-        ),
+        pg.insert(SceMlsGameWorldPlayers)
+        .values(
+            {"world_id": sa.bindparam("world"), "accountid": sa.bindparam("account")}
+        )
+        .execution_options(dml_strategy="orm"),
         params,
     )
 
 
 def update_mls_game_worlds_join(db: Session, params):
     return db.execute(
-        text(
-            "UPDATE sce.mls_game_worlds SET player_count=:count WHERE world_id=:world"
-        ),
-        params,
+        sa.update(SceMlsGameWorlds)
+        .values({"player_count": params["count"]})
+        .where(SceMlsGameWorlds.world_id == params["world"])
+        .execution_options(synchronize_session=False)
     )
 
 
 def select_mls_game_world_players(db: Session, params):
     return db.execute(
-        text(
-            "SELECT count(*),bool_or(accountid=:account) FROM sce.mls_game_world_players WHERE world_id=:world"
-        ),
+        sa.select(
+            sa.func.count(),
+            sa.func.bool_or(
+                SceMlsGameWorldPlayers.accountid == sa.bindparam("account")
+            ),
+        )
+        .select_from(SceMlsGameWorldPlayers)
+        .where(SceMlsGameWorldPlayers.world_id == sa.bindparam("world")),
         params,
     )
 
 
 def update_mls_game_worlds_report(db: Session, params):
     return db.scalar(
-        text("""
-        UPDATE sce.mls_game_worlds SET status=:status,player_count=:count
-        WHERE world_id=:world AND app_id=:app AND host_accountid=:account AND status<>3
-        RETURNING world_id
-    """),
-        params,
+        sa.update(SceMlsGameWorlds)
+        .values(
+            {
+                "status": params["status"],
+                "player_count": params["count"],
+            }
+        )
+        .where(
+            sa.and_(
+                (SceMlsGameWorlds.world_id == params["world"]),
+                (SceMlsGameWorlds.app_id == params["app"]),
+                (SceMlsGameWorlds.host_accountid == params["account"]),
+                (SceMlsGameWorlds.status != sa.literal(3)),
+            )
+        )
+        .returning(SceMlsGameWorlds.world_id)
+        .execution_options(synchronize_session=False)
     )
 
 
 def delete_dme_clients(db: Session, params):
-    return db.execute(text("DELETE FROM sce.dme_clients WHERE world_id=:world"), params)
+    return db.execute(
+        sa.delete(SceDmeClients)
+        .where(SceDmeClients.world_id == sa.bindparam("world"))
+        .execution_options(synchronize_session=False),
+        params,
+    )
 
 
 def delete_mls_game_world_players_report(db: Session, params):
     return db.execute(
-        text("DELETE FROM sce.mls_game_world_players WHERE world_id=:world"), params
+        sa.delete(SceMlsGameWorldPlayers)
+        .where(SceMlsGameWorldPlayers.world_id == sa.bindparam("world"))
+        .execution_options(synchronize_session=False),
+        params,
     )
 
 
 def select_mls_game_worlds_listing(db: Session, params):
     return db.execute(
-        text("""
-        SELECT * FROM sce.mls_game_worlds WHERE app_id=:app
-        AND (NOT :extended OR status IN (1,2))
-        ORDER BY world_id LIMIT :size OFFSET :offset
-    """),
+        sa.select(
+            SceMlsGameWorlds.world_id,
+            SceMlsGameWorlds.app_id,
+            SceMlsGameWorlds.name,
+            SceMlsGameWorlds.status,
+            SceMlsGameWorlds.host_accountid,
+            SceMlsGameWorlds.min_players,
+            SceMlsGameWorlds.max_players,
+            SceMlsGameWorlds.game_level,
+            SceMlsGameWorlds.player_skill_level,
+            SceMlsGameWorlds.rules_set,
+            SceMlsGameWorlds.gen_field1,
+            SceMlsGameWorlds.gen_field2,
+            SceMlsGameWorlds.gen_field3,
+            SceMlsGameWorlds.game_host_type,
+            SceMlsGameWorlds.attributes,
+            SceMlsGameWorlds.game_password,
+            SceMlsGameWorlds.player_count,
+            SceMlsGameWorlds.created_at,
+        )
+        .select_from(SceMlsGameWorlds)
+        .where(
+            sa.and_(
+                (SceMlsGameWorlds.app_id == sa.bindparam("app")),
+                sa.or_(
+                    sa.not_(sa.bindparam("extended")),
+                    SceMlsGameWorlds.status.in_([sa.literal(1), sa.literal(2)]),
+                ),
+            )
+        )
+        .order_by(SceMlsGameWorlds.world_id)
+        .limit(sa.bindparam("size"))
+        .offset(sa.bindparam("offset")),
         params,
     )
 
 
 def select_mls_clans(db: Session, params):
     return db.scalar(
-        text("SELECT 1 FROM sce.mls_clans WHERE leader_accountid=:account"), params
+        sa.select(sa.literal(1))
+        .select_from(SceMlsClans)
+        .where(SceMlsClans.leader_accountid == sa.bindparam("account")),
+        params,
     )
 
 
 def insert_mls_clans(db: Session, params):
     return db.scalar(
-        text("""
-            INSERT INTO sce.mls_clans (app_id,name,leader_accountid)
-            VALUES (:app,:name,:account) ON CONFLICT DO NOTHING RETURNING clan_id
-        """),
+        pg.insert(SceMlsClans)
+        .values(
+            {
+                "app_id": sa.bindparam("app"),
+                "name": sa.bindparam("name"),
+                "leader_accountid": sa.bindparam("account"),
+            }
+        )
+        .on_conflict_do_nothing()
+        .returning(SceMlsClans.clan_id)
+        .execution_options(dml_strategy="orm"),
         params,
     )
 
 
 def select_mls_clans_clan(db: Session, params):
     return db.execute(
-        text("""
-        SELECT c.*,a.username,p.channel_id FROM sce.mls_clans c
-        JOIN sce.mas_accounts a ON a.accountid=c.leader_accountid
-        LEFT JOIN common.mls_channel_players p ON p.accountid=c.leader_accountid
-        WHERE c.app_id=:app AND c.leader_accountid=:account
-    """),
+        sa.select(
+            SceMlsClans.clan_id,
+            SceMlsClans.app_id,
+            SceMlsClans.name,
+            SceMlsClans.leader_accountid,
+            SceMlsClans.created_at,
+            SceMasAccounts.username,
+            CommonMlsChannelPlayers.channel_id,
+        )
+        .select_from(
+            sa.join(
+                sa.join(
+                    SceMlsClans,
+                    SceMasAccounts,
+                    (SceMasAccounts.accountid == SceMlsClans.leader_accountid),
+                ),
+                CommonMlsChannelPlayers,
+                (CommonMlsChannelPlayers.accountid == SceMlsClans.leader_accountid),
+                isouter=True,
+            )
+        )
+        .where(
+            sa.and_(
+                (SceMlsClans.app_id == sa.bindparam("app")),
+                (SceMlsClans.leader_accountid == sa.bindparam("account")),
+            )
+        ),
         params,
     )
 
 
 def select_mas_accounts_query(db: Session, params):
     return db.scalar(
-        text("SELECT username FROM sce.mas_accounts WHERE accountid=:account"), params
+        sa.select(SceMasAccounts.username)
+        .select_from(SceMasAccounts)
+        .where(SceMasAccounts.accountid == sa.bindparam("account")),
+        params,
     )
 
 
 def insert_mls_channels(db: Session, params):
     return db.execute(
-        text("""
-                INSERT INTO common.mls_channels(app_id,name,max_players) VALUES (:app,:name,:size)
-                ON CONFLICT (app_id,name) DO NOTHING
-            """),
+        pg.insert(CommonMlsChannels)
+        .values(
+            {
+                "app_id": sa.bindparam("app"),
+                "name": sa.bindparam("name"),
+                "max_players": sa.bindparam("size"),
+            }
+        )
+        .on_conflict_do_nothing(index_elements=["app_id", "name"])
+        .execution_options(dml_strategy="orm"),
         params,
     )
 
 
 def select_mls_channels(db: Session, params):
     return db.execute(
-        text("""
-        SELECT channelid,name,max_players,count(accountid) AS players
-        FROM common.mls_channels LEFT JOIN common.mls_channel_players ON channel_id=channelid
-        WHERE app_id=:app GROUP BY channelid ORDER BY channelid LIMIT 256
-    """),
+        sa.select(
+            CommonMlsChannels.channelid,
+            CommonMlsChannels.name,
+            CommonMlsChannels.max_players,
+            sa.func.count(CommonMlsChannelPlayers.accountid).label("players"),
+        )
+        .select_from(
+            sa.join(
+                CommonMlsChannels,
+                CommonMlsChannelPlayers,
+                (CommonMlsChannelPlayers.channel_id == CommonMlsChannels.channelid),
+                isouter=True,
+            )
+        )
+        .where(CommonMlsChannels.app_id == sa.bindparam("app"))
+        .group_by(CommonMlsChannels.channelid)
+        .order_by(CommonMlsChannels.channelid)
+        .limit(sa.literal(256)),
         params,
     )
 
 
 def select_mls_channels_join(db: Session, params):
     return db.scalar(
-        text(
-            "SELECT max_players FROM common.mls_channels WHERE channelid=:lobby AND app_id=:app FOR UPDATE"
-        ),
+        sa.select(CommonMlsChannels.max_players)
+        .select_from(CommonMlsChannels)
+        .where(
+            sa.and_(
+                (CommonMlsChannels.channelid == sa.bindparam("lobby")),
+                (CommonMlsChannels.app_id == sa.bindparam("app")),
+            )
+        )
+        .with_for_update(),
         params,
     )
 
 
 def select_mls_channel_players(db: Session, params):
-    return db.scalar(
-        text(
-            "SELECT count(*) FROM common.mls_channel_players WHERE channel_id=:lobby AND accountid<>:account"
+    return db.execute(
+        sa.select(sa.func.count())
+        .select_from(CommonMlsChannelPlayers)
+        .where(
+            sa.and_(
+                (CommonMlsChannelPlayers.channel_id == sa.bindparam("lobby")),
+                (CommonMlsChannelPlayers.accountid != sa.bindparam("account")),
+            )
         ),
         params,
-    )
+    ).scalar_one()
 
 
 def insert_mls_channel_players(db: Session, params):
+    incoming = pg.insert(CommonMlsChannelPlayers).values(
+        {"channel_id": sa.bindparam("lobby"), "accountid": sa.bindparam("account")}
+    )
     return db.execute(
-        text("""
-        INSERT INTO common.mls_channel_players(channel_id,accountid) VALUES (:lobby,:account)
-        ON CONFLICT(accountid) DO UPDATE SET channel_id=excluded.channel_id,joined_at=excluded.joined_at
-    """),
+        incoming.on_conflict_do_update(
+            index_elements=["accountid"],
+            set_={
+                "channel_id": incoming.excluded.channel_id,
+                "joined_at": incoming.excluded.joined_at,
+            },
+        ).execution_options(dml_strategy="orm"),
         params,
     )
 
 
 def select_mls_channels_players(db: Session, params):
     return db.execute(
-        text("""
-        SELECT c.name,a.accountid,a.username FROM common.mls_channels c
-        JOIN common.mls_channel_players p ON p.channel_id=c.channelid
-        JOIN sce.mas_accounts a ON a.accountid=p.accountid
-        WHERE c.channelid=:lobby AND c.app_id=:app ORDER BY p.joined_at,p.accountid LIMIT 4096
-    """),
+        sa.select(
+            CommonMlsChannels.name, SceMasAccounts.accountid, SceMasAccounts.username
+        )
+        .select_from(
+            sa.join(
+                sa.join(
+                    CommonMlsChannels,
+                    CommonMlsChannelPlayers,
+                    (CommonMlsChannelPlayers.channel_id == CommonMlsChannels.channelid),
+                ),
+                SceMasAccounts,
+                (SceMasAccounts.accountid == CommonMlsChannelPlayers.accountid),
+            )
+        )
+        .where(
+            sa.and_(
+                (CommonMlsChannels.channelid == sa.bindparam("lobby")),
+                (CommonMlsChannels.app_id == sa.bindparam("app")),
+            )
+        )
+        .order_by(CommonMlsChannelPlayers.joined_at, CommonMlsChannelPlayers.accountid)
+        .limit(sa.literal(4096)),
         params,
     )
 
 
 def select_mls_connections_chat(db: Session, params):
     # Scope both endpoints to this application. A whisper does not require a lobby.
+    sender_alias = aliased(SceMlsConnections, name="sender")
+    own_alias = aliased(CommonMlsChannelPlayers, name="own")
     return db.execute(
-        text("""
-        SELECT c.connection_id, c.accountid, a.username
-        FROM sce.mls_connections c
-        JOIN sce.medius_connections live
-          ON live.service='mls' AND live.connection_id=c.connection_id
-        JOIN sce.mls_connections sender
-          ON sender.accountid=:sender AND sender.app_id=c.app_id
-          AND sender.connection_id=:source
-        JOIN sce.mas_accounts a ON a.accountid=sender.accountid
-        WHERE c.app_id=:app AND (
-            (:direct AND c.accountid=:target) OR
-            (NOT :direct AND EXISTS (
-                SELECT 1 FROM common.mls_channel_players p
-                JOIN common.mls_channel_players own ON own.channel_id=p.channel_id
-                WHERE own.accountid=sender.accountid AND p.accountid=c.accountid)))
-        LIMIT 4096
-    """),
+        sa.select(
+            SceMlsConnections.connection_id,
+            SceMlsConnections.accountid,
+            SceMasAccounts.username,
+        )
+        .select_from(
+            sa.join(
+                sa.join(
+                    sa.join(
+                        SceMlsConnections,
+                        SceMediusConnections,
+                        sa.and_(
+                            (SceMediusConnections.service == sa.literal("mls")),
+                            (
+                                SceMediusConnections.connection_id
+                                == SceMlsConnections.connection_id
+                            ),
+                        ),
+                    ),
+                    sender_alias,
+                    sa.and_(
+                        (sender_alias.accountid == sa.bindparam("sender")),
+                        (sender_alias.app_id == SceMlsConnections.app_id),
+                        (sender_alias.connection_id == sa.bindparam("source")),
+                    ),
+                ),
+                SceMasAccounts,
+                (SceMasAccounts.accountid == sender_alias.accountid),
+            )
+        )
+        .where(
+            sa.and_(
+                (SceMlsConnections.app_id == sa.bindparam("app")),
+                sa.or_(
+                    sa.and_(
+                        sa.bindparam("direct"),
+                        (SceMlsConnections.accountid == sa.bindparam("target")),
+                    ),
+                    sa.and_(
+                        sa.not_(sa.bindparam("direct")),
+                        sa.select(sa.literal(1))
+                        .select_from(
+                            sa.join(
+                                CommonMlsChannelPlayers,
+                                own_alias,
+                                (
+                                    own_alias.channel_id
+                                    == CommonMlsChannelPlayers.channel_id
+                                ),
+                            )
+                        )
+                        .where(
+                            sa.and_(
+                                (own_alias.accountid == sender_alias.accountid),
+                                (
+                                    CommonMlsChannelPlayers.accountid
+                                    == SceMlsConnections.accountid
+                                ),
+                            )
+                        )
+                        .exists(),
+                    ),
+                ),
+            )
+        )
+        .limit(sa.literal(4096)),
         params,
     )

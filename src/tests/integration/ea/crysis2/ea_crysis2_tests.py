@@ -1,18 +1,24 @@
-from core.settings import runtime_options
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
 from urllib.parse import urlencode
 from uuid import uuid4
 
-from sqlalchemy import text
+import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql as pg
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
+from backends.library.database.protocols.ea import (
+    EaCrysis2TelemetryFiles,
+    EaCrysis2TelemetryUploads,
+    EaCrysis2Webdata,
+)
 from backends.protocols.ea.crysis2 import telemetry, webdata
 from backends.protocols.ea.crysis2.handlers import Crysis2Handler
 from backends.protocols.ea.crysis2.requests import Crysis2Request
 from core.contracts.gateway import Request
+from core.settings import runtime_options
 from frontends.ea.protocols.crysis2.contracts import crysis
 from frontends.ea.protocols.crysis2.contracts import crysis_codec as codec
 from tests.integration.support.protocol_helpers import in_session
@@ -91,8 +97,10 @@ class CrysisDatabaseTests(unittest.TestCase):
 
     def save(self, name, data):
         self.db.execute(
-            text("INSERT INTO ea.crysis2_webdata(name,body) VALUES (:n,:b)"),
-            {"n": name, "b": data},
+            pg.insert(EaCrysis2Webdata)
+            .values({"name": sa.bindparam("p_n"), "body": sa.bindparam("p_b")})
+            .execution_options(dml_strategy="orm"),
+            {"p_n": name, "p_b": data},
         )
 
     def test_default_manifest_and_aliases(self):
@@ -181,20 +189,39 @@ class CrysisDatabaseTests(unittest.TestCase):
             statuses = list(workers.map(store, range(12)))
         self.assertEqual((statuses.count(200), statuses.count(413)), (8, 4))
         row = self.db.execute(
-            text("""
-            SELECT f.file_id, f.payload, count(*) AS n FROM ea.crysis2_telemetry_files f
-            JOIN ea.crysis2_telemetry_uploads u USING(file_id)
-            WHERE metadata->>'client'=:client GROUP BY f.file_id
-        """),
+            sa.select(
+                EaCrysis2TelemetryFiles.file_id,
+                EaCrysis2TelemetryFiles.payload,
+                sa.func.count().label("n"),
+            )
+            .select_from(
+                sa.join(
+                    EaCrysis2TelemetryFiles,
+                    EaCrysis2TelemetryUploads,
+                    EaCrysis2TelemetryFiles.file_id
+                    == EaCrysis2TelemetryUploads.file_id,
+                )
+            )
+            .where(
+                EaCrysis2TelemetryUploads.metadata_.op("->>", return_type=sa.Text)(
+                    sa.literal("client")
+                )
+                == sa.bindparam("client")
+            )
+            .group_by(EaCrysis2TelemetryFiles.file_id),
             {"client": self.client},
         ).one()
         self.assertEqual((row.n, len(set(bytes(row.payload)))), (8, 8))
         self.db.execute(
-            text("DELETE FROM ea.crysis2_telemetry_uploads WHERE file_id=:i"),
+            sa.delete(EaCrysis2TelemetryUploads)
+            .where(EaCrysis2TelemetryUploads.file_id == sa.bindparam("i"))
+            .execution_options(synchronize_session=False),
             {"i": row.file_id},
         )
         self.db.execute(
-            text("DELETE FROM ea.crysis2_telemetry_files WHERE file_id=:i"),
+            sa.delete(EaCrysis2TelemetryFiles)
+            .where(EaCrysis2TelemetryFiles.file_id == sa.bindparam("i"))
+            .execution_options(synchronize_session=False),
             {"i": row.file_id},
         )
         self.db.commit()
@@ -208,7 +235,11 @@ class CrysisDatabaseTests(unittest.TestCase):
         self.assertEqual(handle(self.db, _upload(self.client, b"123")).status, 413)
         self.assertEqual(
             bytes(
-                self.db.scalar(text("SELECT payload FROM ea.crysis2_telemetry_files"))
+                self.db.execute(
+                    sa.select(EaCrysis2TelemetryFiles.payload).select_from(
+                        EaCrysis2TelemetryFiles
+                    )
+                ).scalar_one()
             ),
             b"\x00\xff" * 3,
         )
@@ -217,12 +248,20 @@ class CrysisDatabaseTests(unittest.TestCase):
         )
         self.assertEqual(
             bytes(
-                self.db.scalar(text("SELECT payload FROM ea.crysis2_telemetry_files"))
+                self.db.execute(
+                    sa.select(EaCrysis2TelemetryFiles.payload).select_from(
+                        EaCrysis2TelemetryFiles
+                    )
+                ).scalar_one()
             ),
             b"x",
         )
         rows = (
-            self.db.execute(text("SELECT metadata FROM ea.crysis2_telemetry_uploads"))
+            self.db.execute(
+                sa.select(EaCrysis2TelemetryUploads.metadata_).select_from(
+                    EaCrysis2TelemetryUploads
+                )
+            )
             .scalars()
             .all()
         )
@@ -243,5 +282,8 @@ class CrysisDatabaseTests(unittest.TestCase):
             )
         self.assertEqual(handle(self.db, _upload(self.client, bytes(9))).status, 413)
         self.assertEqual(
-            self.db.scalar(text("SELECT count(*) FROM ea.crysis2_telemetry_files")), 0
+            self.db.scalar(
+                sa.select(sa.func.count()).select_from(EaCrysis2TelemetryFiles)
+            ),
+            0,
         )

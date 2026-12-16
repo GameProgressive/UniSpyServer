@@ -1,6 +1,5 @@
 """Brigades SOAP, login proofs, authorization and authenticated match ingestion."""
 
-from core.settings import runtime_options
 import hashlib
 import json
 import tempfile
@@ -9,17 +8,19 @@ from importlib.resources import files
 from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
+import sqlalchemy as sa
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
-from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
 from backends.library.database.gamespy import Profiles, Users
+from backends.library.database.protocols.gamespy import GamespyBrigadesMessages
 from backends.protocols.gamespy.brigades.handlers import BrigadesHandler
 from backends.protocols.gamespy.brigades.requests import BrigadesRequest
 from backends.protocols.gamespy.web_services.data import issue_session
 from core.contracts.gateway import Request
+from core.settings import runtime_options
 from frontends.gamespy.protocols.web_services.modules.auth.contracts.responses import (
     LoginProfileResponse,
 )
@@ -216,9 +217,9 @@ class BrigadesTests(unittest.TestCase):
         self.post("BrigadeMessageSend", self.bid + "<Message>Hello</Message>", 1)
         self.assertEqual(
             self.db.scalar(
-                text(
-                    "SELECT count(*) FROM gamespy.brigades_messages WHERE brigade_id=:id"
-                ),
+                sa.select(sa.func.count())
+                .select_from(GamespyBrigadesMessages)
+                .where(GamespyBrigadesMessages.brigade_id == sa.bindparam("id")),
                 {"id": self.id_value},
             ),
             3,

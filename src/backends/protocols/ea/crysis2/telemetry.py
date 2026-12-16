@@ -1,17 +1,22 @@
 """Crysis 2 telemetry uploads, retaining both the logical file and individual writes."""
 
-from core.settings import runtime_options
 import hashlib
 import json
 import time
 import unicodedata
 from uuid import uuid4
 
-from sqlalchemy import text
+import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql as pg
 from sqlalchemy.orm import Session
 
 import core.contracts.ea.crysis2_requests as fnt
+from backends.library.database.protocols.ea import (
+    EaCrysis2TelemetryFiles,
+    EaCrysis2TelemetryUploads,
+)
 from core.contracts.gateway import Response
+from core.settings import runtime_options
 
 from . import data as storage
 
@@ -24,24 +29,57 @@ _MAX_BYTES = 64 * 1024**2
 
 # PostgreSQL locks the competing version of the row even on a concurrent first
 # append. A rejected write must not leave a corresponding history entry.
-_COMMIT = text("""
-    WITH incoming AS (SELECT CAST(:payload AS bytea) AS data),
-    changed AS (
-        INSERT INTO ea.crysis2_telemetry_files AS current_file(file_id, payload)
-        SELECT :identity, data FROM incoming
-        ON CONFLICT (file_id) DO UPDATE SET
-            payload = CASE WHEN :append THEN current_file.payload || excluded.payload
-                           ELSE excluded.payload END,
-            updated_at = clock_timestamp()
-        WHERE NOT :append OR octet_length(current_file.payload) +
-              octet_length(excluded.payload) <= :max_bytes
-        RETURNING file_id
+incoming_cte = sa.select(
+    sa.cast(sa.bindparam("payload"), sa.LargeBinary).label("data")
+).cte("incoming")
+incoming = pg.insert(EaCrysis2TelemetryFiles).from_select(
+    ["file_id", "payload"],
+    sa.select(sa.bindparam("identity"), incoming_cte.c.data).select_from(incoming_cte),
+    include_defaults=False,
+)
+changed_cte = (
+    incoming.on_conflict_do_update(
+        index_elements=["file_id"],
+        set_={
+            "payload": sa.case(
+                (
+                    sa.bindparam("append"),
+                    EaCrysis2TelemetryFiles.payload.op("||")(incoming.excluded.payload),
+                ),
+                else_=incoming.excluded.payload,
+            ),
+            "updated_at": sa.func.clock_timestamp(),
+        },
+        where=sa.or_(
+            sa.not_(sa.bindparam("append")),
+            (
+                (
+                    sa.func.octet_length(EaCrysis2TelemetryFiles.payload)
+                    + sa.func.octet_length(incoming.excluded.payload)
+                )
+                <= sa.bindparam("max_bytes")
+            ),
+        ),
     )
-    INSERT INTO ea.crysis2_telemetry_uploads (upload_id, file_id, metadata, payload)
-    SELECT :upload_id, changed.file_id, CAST(:metadata AS jsonb), incoming.data
-    FROM changed CROSS JOIN incoming
-    RETURNING upload_id
-""")
+    .returning(EaCrysis2TelemetryFiles.file_id)
+    .execution_options(dml_strategy="orm")
+    .cte("changed")
+)
+_COMMIT = (
+    pg.insert(EaCrysis2TelemetryUploads)
+    .from_select(
+        ["upload_id", "file_id", "metadata", "payload"],
+        sa.select(
+            sa.bindparam("upload_id"),
+            changed_cte.c.file_id,
+            sa.cast(sa.type_coerce(sa.bindparam("metadata"), sa.Text), pg.JSONB),
+            incoming_cte.c.data,
+        ).select_from(sa.join(changed_cte, incoming_cte, sa.true())),
+        include_defaults=False,
+    )
+    .returning(EaCrysis2TelemetryUploads.upload_id)
+    .execution_options(dml_strategy="orm")
+)
 
 
 def _flag(value: str) -> bool:

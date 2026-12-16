@@ -1,6 +1,5 @@
 """Regional DNAS endpoints for registered titles and operator catalogs."""
 
-from core.settings import runtime_options
 import re
 from hashlib import sha256
 
@@ -12,6 +11,7 @@ import core.contracts.sce.dnas_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 from core.contracts.gateway import Response
 from core.contracts.sce import dnas
+from core.settings import runtime_options
 
 from . import admin, keys
 from . import data as storage
@@ -64,7 +64,7 @@ def _select(
         and data.kind in dnas.OTHERS
         and (data.challenge or data.token_hash)
     ):
-        match = "s.challenge=:value" if data.challenge else "s.token_hash=:value"
+        match = "challenge" if data.challenge else "token_hash"
         echo = storage.select_dnas_sessions(
             db,
             match,

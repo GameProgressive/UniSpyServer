@@ -1,6 +1,5 @@
 """Direct2Game SOAP tests with a synthetic signing authority and local grants."""
 
-from core.settings import runtime_options
 import hashlib
 import time
 import unittest
@@ -9,18 +8,28 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
+import sqlalchemy as sa
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
-from sqlalchemy import text
+from sqlalchemy.dialects import postgresql as pg
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
 from backends.library.database.gamespy import Profiles, Users
+from backends.library.database.protocols.gamespy import (
+    GamespyDirect2gameAccounts,
+    GamespyDirect2gameDownloads,
+    GamespyDirect2gameEntitlements,
+    GamespyDirect2gameItems,
+    GamespyDirect2gameOrders,
+    GamespyDirect2gameStores,
+)
 from backends.protocols.gamespy.direct2game import wire
 from backends.protocols.gamespy.direct2game.handlers import Direct2GameHandler
 from backends.protocols.gamespy.direct2game.requests import Direct2GameRequest
 from core.contracts.gateway import Request
 from core.contracts.web_services.auth.certificate import server_data, signed_data
+from core.settings import runtime_options
 from tests.integration.support.protocol_helpers import in_session
 
 handle = in_session(Direct2GameHandler, Direct2GameRequest)
@@ -111,26 +120,81 @@ class StoreTests(unittest.TestCase):
         self.enterContext(patch.dict(runtime_options, UNISPY_AUTH_PUBLIC_KEY=str(path)))
         self.auth, self.profile = self.identity("Buyer")
         self.db.execute(
-            text("""
-            INSERT INTO gamespy.direct2game_stores(game_id,version,region,access_token,extensions)
-            VALUES(1,1,'eu','store','{"theme": "blue"}')
-        """)
+            pg.insert(GamespyDirect2gameStores)
+            .values(
+                {
+                    "game_id": 1,
+                    "version": 1,
+                    "region": "eu",
+                    "access_token": "store",
+                    "extensions": {"theme": "blue"},
+                }
+            )
+            .execution_options(dml_strategy="orm")
         )
         self.db.execute(
-            text("""
-            INSERT INTO gamespy.direct2game_items
-                (game_id,version,region,access_token,item_id,external_id,name,package_id,culture_code,currency_code,categories)
-            VALUES(1,1,'eu','store',7,'demo','Map & Art',10,'en','EUR',ARRAY['Art']),
-                  (1,1,'eu','store',8,'child','Bonus',11,'en','EUR',ARRAY['Bonus'])
-        """)
+            pg.insert(GamespyDirect2gameItems)
+            .values(
+                [
+                    {
+                        "game_id": 1,
+                        "version": 1,
+                        "region": "eu",
+                        "access_token": "store",
+                        "item_id": 7,
+                        "external_id": "demo",
+                        "name": "Map & Art",
+                        "package_id": 10,
+                        "culture_code": "en",
+                        "currency_code": "EUR",
+                        "categories": pg.array([sa.literal("Art")]),
+                    },
+                    {
+                        "game_id": 1,
+                        "version": 1,
+                        "region": "eu",
+                        "access_token": "store",
+                        "item_id": 8,
+                        "external_id": "child",
+                        "name": "Bonus",
+                        "package_id": 11,
+                        "culture_code": "en",
+                        "currency_code": "EUR",
+                        "categories": pg.array([sa.literal("Bonus")]),
+                    },
+                ]
+            )
+            .execution_options(dml_strategy="orm")
         )
         self.db.execute(
-            text("""
-            INSERT INTO gamespy.direct2game_downloads
-                (game_id,item_id,download_url_id,file_id,name,version,url,headers,requirement)
-            VALUES (1,7,42,77,'Map',2,'https://files.test/map','{"X-Map": "demo"}','MANDATORY'),
-                   (1,8,43,78,'Bonus',1,'https://files.test/bonus','{}','OPTIONAL')
-        """)
+            pg.insert(GamespyDirect2gameDownloads)
+            .values(
+                [
+                    {
+                        "game_id": 1,
+                        "item_id": 7,
+                        "download_url_id": 42,
+                        "file_id": 77,
+                        "name": "Map",
+                        "version": 2,
+                        "url": "https://files.test/map",
+                        "headers": {"X-Map": "demo"},
+                        "requirement": "MANDATORY",
+                    },
+                    {
+                        "game_id": 1,
+                        "item_id": 8,
+                        "download_url_id": 43,
+                        "file_id": 78,
+                        "name": "Bonus",
+                        "version": 1,
+                        "url": "https://files.test/bonus",
+                        "headers": {},
+                        "requirement": "OPTIONAL",
+                    },
+                ]
+            )
+            .execution_options(dml_strategy="orm")
         )
 
     def identity(self, name: str) -> tuple[str, int]:
@@ -261,9 +325,15 @@ class StoreTests(unittest.TestCase):
         )
         self.call("PlaceOrder", purchase_input(root="not-quoted"), status=1)
         self.db.execute(
-            text(
-                "UPDATE gamespy.direct2game_orders SET quoted_at=now()-interval '1 hour'"
+            sa.update(GamespyDirect2gameOrders)
+            .values(
+                {
+                    "quoted_at": (
+                        sa.func.now() - sa.cast(sa.literal("1 hour"), pg.INTERVAL)
+                    )
+                }
             )
+            .execution_options(synchronize_session=False)
         )
         self.call("PlaceOrder", purchase_input(), status=1)
 
@@ -332,7 +402,10 @@ class StoreTests(unittest.TestCase):
 
     def test_pending_grants_and_bundles(self):
         self.db.execute(
-            text("UPDATE gamespy.direct2game_items SET price_cents=299 WHERE item_id=7")
+            sa.update(GamespyDirect2gameItems)
+            .values({"price_cents": 299})
+            .where(GamespyDirect2gameItems.item_id == sa.literal(7))
+            .execution_options(synchronize_session=False)
         )
         price = purchase_input(price="2.99")
         self.call("GetOrderTotal", price)
@@ -340,18 +413,33 @@ class StoreTests(unittest.TestCase):
             self.call("PlaceOrder", price).findtext(".//orderstatuscode"), "60"
         )
         self.db.execute(
-            text("""
-            INSERT INTO gamespy.direct2game_accounts(profile_id,game_id,account_id,label,status_code)
-            VALUES(:profile,1,9,'Local store',61)
-        """),
-            {"profile": self.profile},
+            pg.insert(GamespyDirect2gameAccounts)
+            .values(
+                {
+                    "profile_id": sa.bindparam("p_profile"),
+                    "game_id": 1,
+                    "account_id": 9,
+                    "label": "Local store",
+                    "status_code": 61,
+                }
+            )
+            .execution_options(dml_strategy="orm"),
+            {"p_profile": self.profile},
         )
         self.db.execute(
-            text("""
-            INSERT INTO gamespy.direct2game_entitlements(profile_id,game_id,item_id,licenses,activation_code,included_items)
-            VALUES(:profile,1,7,'{"demo": "test-only"}','test-activation',ARRAY[8])
-        """),
-            {"profile": self.profile},
+            pg.insert(GamespyDirect2gameEntitlements)
+            .values(
+                {
+                    "profile_id": sa.bindparam("p_profile"),
+                    "game_id": 1,
+                    "item_id": 7,
+                    "licenses": {"demo": "test-only"},
+                    "activation_code": "test-activation",
+                    "included_items": pg.array([sa.literal(8)]),
+                }
+            )
+            .execution_options(dml_strategy="orm"),
+            {"p_profile": self.profile},
         )
         order = purchase_input(price="2.99", account=9)
         self.assertEqual(
@@ -361,7 +449,11 @@ class StoreTests(unittest.TestCase):
         self.assertIsNone(pending.find(".//license"))
         lookup = f"<rootorderid>{pending.findtext('.//rootorderid')}</rootorderid>"
         self.call("GetItemActivationData", "<packageid>10</packageid>", status=1)
-        self.db.execute(text("UPDATE gamespy.direct2game_accounts SET status_code=1"))
+        self.db.execute(
+            sa.update(GamespyDirect2gameAccounts)
+            .values({"status_code": 1})
+            .execution_options(synchronize_session=False)
+        )
         completed = self.call("GetPlacedOrder", lookup)
         self.assertEqual(completed.findtext(".//licensekey"), "test-only")
         self.assertEqual([x.text for x in completed.findall(".//fileid")], ["77", "78"])
@@ -382,7 +474,10 @@ class StoreTests(unittest.TestCase):
         data = self.call("GetOrderTotal", purchase_input())
         root = data.findtext(".//rootorderid") or ""
         self.db.execute(
-            text("UPDATE gamespy.direct2game_items SET price_cents=50 WHERE item_id=7")
+            sa.update(GamespyDirect2gameItems)
+            .values({"price_cents": 50})
+            .where(GamespyDirect2gameItems.item_id == sa.literal(7))
+            .execution_options(synchronize_session=False)
         )
         denied = self.call("PlaceOrder", purchase_input(root=root))
         self.assertEqual(denied.findtext(".//orderstatuscode"), "60")
@@ -394,14 +489,33 @@ class StoreTests(unittest.TestCase):
             "220",
         )
         self.db.execute(
-            text("UPDATE gamespy.direct2game_items SET price_cents=0 WHERE item_id=7")
+            sa.update(GamespyDirect2gameItems)
+            .values({"price_cents": 0})
+            .where(GamespyDirect2gameItems.item_id == sa.literal(7))
+            .execution_options(synchronize_session=False)
         )
         self.db.execute(
-            text("""
-            INSERT INTO gamespy.direct2game_entitlements (profile_id,game_id,item_id,included_items,licenses)
-            VALUES (:actor,1,7,ARRAY[8],'{"demo": "test-only"}'),(:actor,1,8,ARRAY[7],'{}')
-        """),
-            {"actor": self.profile},
+            pg.insert(GamespyDirect2gameEntitlements)
+            .values(
+                [
+                    {
+                        "profile_id": sa.bindparam("p_actor"),
+                        "game_id": 1,
+                        "item_id": 7,
+                        "included_items": pg.array([sa.literal(8)]),
+                        "licenses": {"demo": "test-only"},
+                    },
+                    {
+                        "profile_id": sa.bindparam("p_actor"),
+                        "game_id": 1,
+                        "item_id": 8,
+                        "included_items": pg.array([sa.literal(7)]),
+                        "licenses": {},
+                    },
+                ]
+            )
+            .execution_options(dml_strategy="orm"),
+            {"p_actor": self.profile},
         )
         data = self.call("GetOrderTotal", purchase_input())
         second = data.findtext(".//rootorderid") or ""
