@@ -119,7 +119,8 @@ jobs:
   reports:
     name: Merge test reports
     needs: [quality, tests]
-    if: ${{ !cancelled() && needs.quality.outputs.version != '' }}
+    # Keep individual reports on failure so a matrix retry can merge all six.
+    if: ${{ success() && needs.quality.outputs.version != '' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/upload-artifact/merge@v4
