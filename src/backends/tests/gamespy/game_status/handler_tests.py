@@ -2,8 +2,8 @@ import unittest
 
 from backends.protocols.gamespy.game_status.handlers import AuthGameHandler
 from backends.protocols.gamespy.game_status.requests import AuthGameRequest
-import backends.tests.gamespy.game_status.request_dumps as req_dp
-from backends.tests.utils import add_headers
+from . import request_dumps as req_dp
+from backends.tests.support.utils import add_headers
 
 
 class HandlerTests(unittest.TestCase):

@@ -10,7 +10,7 @@ from backends.protocols.gamespy.query_report.requests import (
     HeartBeatRequest,
     KeepAliveRequest,
 )
-from backends.tests.utils import add_headers
+from backends.tests.support.utils import add_headers
 
 
 class HandlerTests(unittest.IsolatedAsyncioTestCase):

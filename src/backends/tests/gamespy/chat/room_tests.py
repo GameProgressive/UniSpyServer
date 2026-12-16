@@ -27,7 +27,7 @@ import unittest
 from fastapi.testclient import TestClient
 
 from backends.routers.home import app
-import backends.tests.gamespy.chat.request_dumps as req_dump
+from . import request_dumps as req_dump
 
 client = TestClient(app)
 

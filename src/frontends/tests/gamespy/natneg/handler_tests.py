@@ -21,7 +21,7 @@ from frontends.gamespy.protocols.natneg.contracts.requests import (
     NatifyRequest,
     PreInitRequest,
 )
-from frontends.tests.gamespy.natneg.mock_objects import create_client
+from .mock_objects import create_client
 
 CONFIG.unittest.is_raise_except = True
 

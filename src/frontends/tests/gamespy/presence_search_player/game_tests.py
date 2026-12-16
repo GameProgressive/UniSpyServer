@@ -14,7 +14,7 @@ from frontends.gamespy.protocols.presence_search_player.contracts.responses impo
     CheckResponse,
     NicksResponse,
 )
-from frontends.tests.gamespy.presence_search_player.mock_objects import create_client
+from .mock_objects import create_client
 
 
 class GameTest(unittest.TestCase):
@@ -49,9 +49,10 @@ class GameTest(unittest.TestCase):
         if TYPE_CHECKING:
             response = cast(NicksResponse, response)
         self.assertEqual("4a7d1ed414474e4033ac29ccb8653d9b", request.password)
-        self.assertEqual("\\nr\\\\nick\\spyguy\\uniquenick\\spyguy\\ndone\\final\\", response.sending_buffer)
-        
-        
+        self.assertEqual(
+            "\\nr\\\\nick\\spyguy\\uniquenick\\spyguy\\ndone\\final\\",
+            response.sending_buffer,
+        )
 
 
 if __name__ == "__main__":

@@ -127,7 +127,7 @@ redirect ordinary game clients or DME sessions.
 ## Local smoke test (Linux, Python 3.12)
 
 Install the normal UniSpyServer environment and set up a fresh test database,
-Redis, backend and frontend per [SDK_LIVE.md](../src/frontends/tests/SDK_LIVE.md).
+Redis, backend and frontend per [SDK_LIVE.md](../src/frontends/tests/gamespy/sdk/SDK_LIVE.md).
 Build the matching UniSpySDK test branch and set SDK_BIN to its output directory.
 Use the SDK build's auth.pem for the existing Web Auth test only.
 
@@ -136,7 +136,7 @@ From the UniSpyServer root in a separate shell:
 ```bash
 export PYTHONPATH="$PWD/src"
 python -m pip install -r requirements-relay.txt
-python -m unittest frontends.tests.quic_relay_tests
+python -m unittest frontends.tests.gamespy.relay.quic_relay_tests
 umask 077
 d=$(mktemp -d)
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost \

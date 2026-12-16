@@ -8,7 +8,7 @@ from frontends.gamespy.protocols.presence_search_player.applications.handlers im
 from frontends.gamespy.protocols.presence_search_player.contracts.requests import (
     SearchRequest,
 )
-from frontends.tests.gamespy.presence_search_player.mock_objects import create_client
+from .mock_objects import create_client
 
 CHECK1 = "\\check\\\\nick\\spyguy\\email\\spyguy@gamespy.com\\pass\\0000\\final\\"
 

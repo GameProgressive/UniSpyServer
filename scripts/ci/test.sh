@@ -41,15 +41,10 @@ trap cleanup EXIT
 python scripts/ci/prepare.py
 if [[ $MODE == unit ]]; then
     export UNISPY_TEST_POSTGRES=1
-    suites=()
-    for file in src/frontends/tests/*_tests.py \
-        src/frontends/tests/gamespy/game_traffic_relay/handler_tests.py \
-        src/frontends/tests/gamespy/server_browser/contract_tests.py \
-        src/frontends/tests/gamespy/{chat,game_status,presence_search_player,web_services}/*_tests.py; do
-        module=${file#src/}
-        module=${module%.py}
-        suites+=("${module//\//.}")
-    done
+    python scripts/ci/import_style.py
+    python -m frontends.tests.test_runner --list > "$CI_WORK/suites"
+    mapfile -t suites < "$CI_WORK/suites"
+    (( ${#suites[@]} > 0 ))
     python -m coverage run --source=src -m xmlrunner -o "$report" "${suites[@]}"
     python -m coverage html -d "$report/html"
     python -m coverage xml -o "$report/coverage.xml"

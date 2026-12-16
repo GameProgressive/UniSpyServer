@@ -113,7 +113,7 @@ ClientHello framing is supported only for SSLv3 or TLS clients.
 ## Verify
 
 ```sh
-PYTHONPATH=src python -m unittest frontends.tests.ssl_edge_tests frontends.tests.legacy_ssl_tests
+PYTHONPATH=src python -m unittest frontends.tests.deployments.ssl_edge.ssl_edge_tests frontends.tests.deployments.ssl_edge.legacy_ssl_tests
 ```
 
 The tests use disposable keys and local sockets. Verify the selected chains

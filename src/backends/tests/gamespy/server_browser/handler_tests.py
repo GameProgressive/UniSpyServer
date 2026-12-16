@@ -9,7 +9,7 @@ from backends.protocols.gamespy.server_browser.v2.requests import (
     ServerInfoRequest,
     ServerListRequest,
 )
-from backends.tests.utils import add_headers
+from backends.tests.support.utils import add_headers
 
 
 class HandlerTests(unittest.TestCase):

@@ -11,7 +11,7 @@ from backends.protocols.gamespy.natneg.requests import (
     InitRequest,
     ReportRequest,
 )
-from backends.tests.utils import add_headers
+from backends.tests.support.utils import add_headers
 
 
 class HandlerTests(unittest.TestCase):

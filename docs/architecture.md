@@ -5,6 +5,21 @@ translates client packets into shared models and serializes responses.
 The backend handles business logic, persistence and service lifecycle.
 Both services communicate over the network. Neither imports the other.
 
+## Imports and test layout
+
+Use relative imports within a service, including its applications and
+contracts. Import other services, shared libraries and Core by absolute
+package name. Versioned protocols and individual Web Services modules
+have separate boundaries. Run `python scripts/ci/import_style.py` from
+the repository root to check static imports.
+
+Place tests under `src/{frontends,backends}/tests/<platform>/<service>/`.
+Keep fixtures with their service and reusable test helpers in `tests/support/`.
+The unit job recursively discovers frontend `*_tests.py` files, except for
+the legacy manual suites listed in `test_runner.py`. To inspect that list
+of automated suites, run `PYTHONPATH=src python -m frontends.tests.test_runner --list`.
+Backend HTTP examples live alongside the tests for the same service.
+
 ## Business requests and events
 
 Frontend listeners terminate native encryption, framing and parsing. They
@@ -37,7 +52,7 @@ and reads of historical records remain backend responsibilities.
    to the backend. Keep socket ownership and SDK-specific parsing local to
    the frontend.
 4. Add a round-trip test and a packet replay. Verify both successful and
-   failed responses. See `src/frontends/tests/shared_contract_tests.py`.
+   failed responses. See `src/frontends/tests/library/transport/shared_contract_tests.py`.
 
 In backend request modules, import `backends.library.abstractions.contracts`
 as `lib`, `core.contracts.base` as `core` and the matching request module

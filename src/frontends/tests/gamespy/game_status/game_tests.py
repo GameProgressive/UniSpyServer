@@ -2,7 +2,7 @@ import unittest
 
 import responses
 
-from frontends.tests.gamespy.game_status.mock_objects import create_client
+from .mock_objects import create_client
 
 
 class GameTest(unittest.TestCase):

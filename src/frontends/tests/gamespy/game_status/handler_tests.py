@@ -20,7 +20,7 @@ from frontends.gamespy.protocols.game_status.contracts.requests import (
     SetPlayerDataRequest,
     UpdateGameRequest,
 )
-from frontends.tests.gamespy.game_status.mock_objects import create_client
+from .mock_objects import create_client
 
 
 class HandlerTests(unittest.TestCase):

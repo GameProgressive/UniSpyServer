@@ -9,13 +9,14 @@ from backends.protocols.gamespy.query_report.data import (
 from backends.protocols.gamespy.query_report.data import (
     get_server_info_with_ip_and_port as get_server_info_with_ip_and_port,
 )
+from backends.protocols.gamespy.server_browser.v1.data import (
+    get_peer_group_channel as get_peer_group_channel,
+)
+from backends.protocols.gamespy.server_browser.v1.data import (
+    get_server_info_list_with_game_name as get_server_info_list_with_game_name,
+)
 from core.contracts.server_browser.v2.exceptions import (
     SBException,
-)
-
-from ..v1.data import get_peer_group_channel as get_peer_group_channel
-from ..v1.data import (
-    get_server_info_list_with_game_name as get_server_info_list_with_game_name,
 )
 
 
