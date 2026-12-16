@@ -1,13 +1,18 @@
 #!/usr/bin/env bash
 set -euo pipefail
+[[ "${GITHUB_ACTIONS:-}" == true ]] || { echo "Requires an isolated Actions runner"; exit 1; }
 cd docker/compose
+diff -u <(printf '%s\n' backends postgresql redis) <(docker compose config --services | sort)
 for file in *.yml frontends/*.yml; do
     docker compose -f "$file" --profile '*' config --quiet
 done
 docker compose --profile '*' config --format json | python -c '
-import json, pathlib, sys
+import json, pathlib, re, sys
 services = json.load(sys.stdin)["services"]
 for name, service in services.items():
+    for module in re.findall(r"python -u -m ([a-z0-9_.]+)", str(service.get("command"))):
+        path = pathlib.Path("../../src", *module.split("."))
+        assert path.with_suffix(".py").is_file() or (path / "__main__.py").is_file(), name
     for volume in service.get("volumes", []):
         if volume["target"] == "/unispy-server/common/config.json":
             assert pathlib.Path(volume["source"]).samefile("../../common/config.json"), name

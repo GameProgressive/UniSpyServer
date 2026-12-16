@@ -20,7 +20,7 @@ Keep the base database volume intact. The init directory has no upgrade effect o
 
 Verify that `common/config.json` uses container-reachable database, Redis and backend addresses. Store private credentials outside the source tree. Supply `UNISPY_GATEWAY_RPC_TOKEN` through the runtime environment. Use the same random value on the backend and all listener containers, at least 32 printable ASCII characters without spaces. Keep the backend RPC port private. Review the base files' host port mappings for PostgreSQL, Redis, GameSpy and the backend separately.
 
-The following example starts the backend and three HTTP listeners on loopback. Specify the desired services after `up -d` to avoid starting the other unprofiled GameSpy listeners.
+The following example starts the backend and three HTTP listeners on loopback. Specify the desired services after `up -d` to avoid starting unrelated listeners.
 
 ```sh
 export UNISPY_EA_SERVICES=Crysis2
@@ -40,7 +40,7 @@ EA and SCE accept comma-separated listener names or `all`. Selecting a bundled l
 | matchbot | `UNISPY_CNC_MATCHBOT_*` | One outbound client using the chat service |
 | urs | `UNISPY_URS_*` | One UDP relay node with a separate control API |
 
-The profile reserves its full port list even if only a subset of the listeners is selected. The overlay binds host ports to 127.0.0.1 by default. Set `UNISPY_PROTOCOLS_HOST_IP` to an assigned IPv4 address for a controlled deployment. MUIS administration (8171), DNAS (18111), PublicAPI (8114) and URS administration (30720) stay on host loopback. Other containers on the shared network can reach those listeners directly, so limit network membership to trusted services. Keep legacy authentication and unverified uploads away from public networks.
+EA and SCE reserve their full port lists even when a subset of listeners is selected. Individual publisher containers publish only their own ports. These modules bind host ports to 127.0.0.1 by default. Set `UNISPY_PROTOCOLS_HOST_IP` to an assigned IPv4 address for a controlled deployment. MUIS administration (8171), DNAS (18111), PublicAPI (8114) and URS administration (30720) stay on host loopback. Other containers on the shared network can reach those listeners directly, so limit network membership to trusted services. Keep legacy authentication and unverified uploads away from public networks.
 
 | Profile | TCP ports | UDP ports |
 | --- | --- | --- |
@@ -65,7 +65,7 @@ The `urs` profile needs a separate `UNISPY_URS_API_TOKEN` of at least 32 printab
 
 Set `UNISPY_URS_API_URL` on the backend to enable relay allocation. The backend requires HTTPS for a remote control API except on loopback. For an isolated Compose network with trusted containers only, explicitly set `UNISPY_URS_ALLOW_PRIVATE_HTTP=1` and `UNISPY_URS_API_URL=http://urs:30720`. Keep that HTTP exception disabled on other networks. Leave the URL unset to keep the normal direct path.
 
-For optional BFMC clan notifications, set `UNISPY_BFMC_NOTIFICATIONS=1` and start the existing `pcm` service with this overlay. Both the backend and presence service receive the shared `UNISPY_GATEWAY_RPC_TOKEN`.
+For optional BFMC clan notifications, set `UNISPY_BFMC_NOTIFICATIONS=1` and start the `gamespy-pcm` service. Both the backend and presence service receive the shared `UNISPY_GATEWAY_RPC_TOKEN`.
 
 ## Upgrading listener keys and stored content
 
