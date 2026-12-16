@@ -127,7 +127,8 @@ relay_frontend() {
 }
 if [[ $MODE == auto || $MODE == mixed ]]; then export UNISPY_GATEWAY_RPC_TOKEN="$(openssl rand -hex 24)"; fi
 backend
-expected_online=11
+# GameSpy NATNEG also handles gameplay on the same registration.
+expected_online=10
 if [[ $MODE == direct ]]; then
     # An ephemeral certificate and a real upstream exercise the shared TLS listener.
     openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost \
@@ -142,7 +143,7 @@ if [[ $MODE == direct ]]; then
         export "UNISPY_${service}_TLS_CERT_FILE=$CI_WORK/edge.pem"
         export "UNISPY_${service}_TLS_KEY_FILE=$CI_WORK/edge.key"
     done
-    expected_online=58
+    expected_online=57
 fi
 PYTHONPATH="$CI_WORK/frontends" python -u src/frontends/app.py >"$CI_WORK/frontend.log" 2>&1 &
 children+=("$!")
@@ -152,7 +153,7 @@ for _ in {1..50}; do
     [[ $online == "$expected_online" ]] && break
     sleep .2
 done
-[[ $online == "$expected_online" ]]
+[[ $online == "$expected_online" ]] || { echo "Expected $expected_online services, got $online" >&2; exit 1; }
 players() {
     for i in 2 3; do
         env -u UNISPY_GATEWAY_RPC_TOKEN UNISPY_RELAY_CONFIG="$CI_WORK/c$i.json" PYTHONPATH="$CI_WORK/frontends" python -u src/frontends/app.py >"$CI_WORK/player$i.log" 2>&1 &
