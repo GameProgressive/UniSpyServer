@@ -5,7 +5,10 @@ import socket
 import socketserver
 from uuid import NAMESPACE_URL, uuid5
 
+from pydantic import TypeAdapter
+
 from core.configs import CONFIG, ServerConfig
+from frontends.deployments.ssl_edge.config import EdgeConfig
 from frontends.deployments.ssl_edge.edge import Edge
 from frontends.library.abstractions.client import ClientBase
 from frontends.library.abstractions.connections import ServerParams
@@ -15,9 +18,7 @@ from frontends.library.network.tcp_handler import (
     TcpService,
     _ThreadingTcpServer,
 )
-from frontends.library.network.tls.config import EdgeConfig
 from frontends.library.transport.local import LocalHandler, LocalSwitcher
-from pydantic import TypeAdapter
 
 
 def enabled() -> bool:
@@ -110,8 +111,8 @@ class Service(ServiceBase):
                         param.config,
                         param.client_cls,
                         param.logger,
-                        max_workers=edge.config.max_connections,
-                        drain_grace_secs=edge.config.drain_grace_secs,
+                        max_workers=edge.settings.max_connections,
+                        drain_grace_secs=edge.settings.drain_grace_secs,
                         on_drain_timeout=edge.close,
                     )
                 )

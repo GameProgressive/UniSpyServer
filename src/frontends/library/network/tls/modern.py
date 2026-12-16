@@ -1,6 +1,6 @@
 import ssl
 
-from .config import EdgeConfig, IdentityFiles
+from .config import IdentityFiles, TlsConfig
 
 
 def _context(files: IdentityFiles | None) -> ssl.SSLContext:
@@ -13,7 +13,7 @@ def _context(files: IdentityFiles | None) -> ssl.SSLContext:
     return context
 
 
-def modern_context(config: EdgeConfig) -> ssl.SSLContext:
+def modern_context(config: TlsConfig) -> ssl.SSLContext:
     contexts = {
         name: _context(files) for name, files in config.modern_host_certs.items()
     }

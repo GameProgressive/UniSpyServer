@@ -15,9 +15,9 @@ from frontends.library.network.http_handler import HttpService
 from frontends.library.network.http_wire import RateLimit
 from frontends.library.network.stream import Connection, Datagram, Peers
 from frontends.library.network.tcp_handler import TcpService
+from frontends.library.network.tls.acceptor import TlsAcceptor
 from frontends.library.network.udp_handler import FullDatagramServer, UdpService
 from frontends.library.transport.gateway import GatewayClient
-from frontends.ssl_edge.listeners import tls_for
 
 _BUNDLES = {
     "fesl": ["FESL", "FESLServer"],
@@ -141,6 +141,10 @@ class RelayPorts(UdpService):
 class Service(ServiceBase):
     protocol_client: type[GatewayClient]
 
+    @staticmethod
+    def tls_for(spec: Endpoint) -> TlsAcceptor | None:
+        return None
+
     def __init__(self, config: ServerConfig, routing: Peers):
         service = config.server_name
         spec = ENDPOINTS[service]
@@ -173,7 +177,7 @@ class Service(ServiceBase):
 
             super().__init__(config, self.protocol_client, UDP)
         else:
-            acceptor = tls_for(spec)
+            acceptor = self.tls_for(spec)
 
             class SocketHandler(Connection):
                 name = service

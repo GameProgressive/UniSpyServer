@@ -5,7 +5,7 @@ import ssl
 from typing import TYPE_CHECKING
 
 from .certificates import ConsoleCertificates
-from .config import EdgeConfig
+from .config import TlsConfig
 from .modern import modern_context
 
 if TYPE_CHECKING:
@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 class TlsAcceptor:
     """TLS termination shared by SSL Edge and protocol-specific TCP listeners."""
 
-    def __init__(self, config: EdgeConfig):
+    def __init__(self, config: TlsConfig):
         self.config = config
         self.modern = modern_context(config)
         self.console = ConsoleCertificates(config) if config.allow_legacy else None
@@ -31,8 +31,7 @@ class TlsAcceptor:
                 stream = accept(sock, hello, identity, config.handshake_timeout_secs)
                 return (
                     stream,
-                    hello.path == "sce_dnas"
-                    and config.sce_dnas_upstream_addr is not None,
+                    hello.path == "sce_dnas",
                 )
         else:
             sock.settimeout(config.client_hello_timeout_secs)

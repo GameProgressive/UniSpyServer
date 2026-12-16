@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from .config import EdgeConfig
+from .config import TlsConfig
 
 if TYPE_CHECKING:
     from .legacy import Identity
@@ -10,7 +10,7 @@ if TYPE_CHECKING:
 
 
 class ConsoleCertificates:
-    def __init__(self, config: EdgeConfig):
+    def __init__(self, config: TlsConfig):
         from .legacy import Identity
 
         assert config.default_identity

@@ -10,8 +10,8 @@ from ipaddress import ip_address
 from threading import Lock, Thread
 from time import monotonic
 
+from frontends.deployments.ssl_edge.config import Address, EdgeConfig
 from frontends.library.network.tls.acceptor import TlsAcceptor
-from frontends.library.network.tls.config import Address, EdgeConfig
 
 from .relay import relay
 
@@ -53,6 +53,7 @@ class Edge(TlsAcceptor):
 
     def __init__(self, config: EdgeConfig):
         super().__init__(config)
+        self.settings = config
         self._active: set[socket.socket] = set()
         self._lock = Lock()
         self._closed = False
@@ -77,7 +78,7 @@ class Edge(TlsAcceptor):
 
     @contextmanager
     def _connect(self, targets: list[Address]) -> Iterator[socket.socket]:
-        deadline = monotonic() + self.config.upstream_connect_timeout_secs
+        deadline = monotonic() + self.settings.upstream_connect_timeout_secs
         last_error = None
         for addr in targets:
             remaining = deadline - monotonic()
@@ -104,8 +105,9 @@ class Edge(TlsAcceptor):
         raise ConnectionError("Cannot connect to SSL Edge upstream") from last_error
 
     def handle(self, sock: socket.socket) -> None:
-        config = self.config
-        stream, dedicated = self.accept(sock)
+        config = self.settings
+        stream, dnas = self.accept(sock)
+        dedicated = dnas and self.dnas is not None
         with closing(stream):
             targets = self.dnas if dedicated and self.dnas else self.upstreams
             with self._connect(targets) as upstream:
