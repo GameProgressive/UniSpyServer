@@ -16,8 +16,8 @@ from backends.protocols.ea.crysis2 import telemetry, webdata
 from backends.protocols.ea.crysis2.handlers import Crysis2Handler
 from backends.protocols.ea.crysis2.requests import Crysis2Request
 from core.contracts.gateway import Request
-from frontends.gateway import crysis
-from frontends.gateway import crysis_codec as codec
+from frontends.ea.protocols.crysis2.contracts import crysis
+from frontends.ea.protocols.crysis2.contracts import crysis_codec as codec
 from frontends.tests.protocol_helpers import in_session
 
 handle = in_session(Crysis2Handler, Crysis2Request)

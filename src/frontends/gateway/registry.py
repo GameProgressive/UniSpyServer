@@ -3,13 +3,13 @@
 from functools import cache
 from importlib import import_module
 
-from core.contracts.listeners import ENDPOINTS, GROUPS
+from core.contracts.listeners import ENDPOINTS
 
 
 @cache
 def service_type(name):
     spec = ENDPOINTS[name]
-    if spec.family not in GROUPS["publishers"]:
+    if spec.family == "sce":
         from .launcher import Service
 
         return Service

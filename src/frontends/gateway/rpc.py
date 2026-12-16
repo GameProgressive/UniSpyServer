@@ -9,12 +9,10 @@ from core.exceptions.general import UniSpyException
 from frontends.library.network.envelope import bind_sender
 from frontends.library.transport.rest import send as _send
 
-from . import web
 from .commands import SERVICES, dispatch
 
 
 def adapted(name: str, request: Request, send) -> Response:
-    from core.contracts.listeners import GROUPS
     from core.contracts.sce.dnas import Result
 
     from . import dnas
@@ -23,7 +21,7 @@ def adapted(name: str, request: Request, send) -> Response:
     if len(request.body) > ENDPOINTS[name].limit:
         return Response(status=413)
 
-    if ENDPOINTS[name].family in GROUPS["publishers"]:
+    if ENDPOINTS[name].family != "sce":
         return service_type(name).protocol_client.exchange(name, request, send)
 
     def call(packet, data):
@@ -36,21 +34,12 @@ def adapted(name: str, request: Request, send) -> Response:
         from . import svo
 
         return svo.exchange(request, call)
-    if name in web.SERVICES:
-        return web.exchange(name, request, call)
-    if name in EA_PACKETS:
-        from . import ea_packets
-
-        return ea_packets.exchange(name, request, call)
     if name == "DNAS":
         return dnas.exchange(request, call)
     raise ValueError("Unsupported listener")
 
 
-EA_PACKETS = {"CNCLadder", "CNCOnline", "CNCMangler", "BlazeRedirector"}
-ADAPTERS = {"Arcade", "Team17"} | (
-    web.SERVICES | EA_PACKETS | {"SVO", "SVOExtra", "NWMaster", "DNAS", "TonyHawk"}
-)
+ADAPTERS = {k for k, v in ENDPOINTS.items() if v.module not in SERVICES}
 
 
 def exchange(name: str, request: Request, server_id: UUID) -> Response:

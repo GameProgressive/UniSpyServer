@@ -35,3 +35,19 @@ class CmdHandlerBase:
         )
         self._response = self.response_type.build(self._result)
         return self._response
+
+
+class OperationHandler(CmdHandlerBase):
+    """One typed RPC per decoded operation. Never retry a mutation."""
+
+    def dispatch(self, operation, name, packet, command, prefix):
+        self._request = self.request_type.gs_parse(
+            command.model_copy(update={"operation": operation})
+        )
+        envelope = packet.model_dump(mode="json", exclude={"body"})
+        envelope.update(listener=name, data=self._request.model_dump(mode="json"))
+        result = self.send(f"{prefix}/{operation}Handler", envelope)
+        if result.get("operation") != operation:
+            raise ValueError("Unexpected command response")
+        self._result = self.response_type.build(result)
+        return self._result.model_dump(exclude={"operation"})

@@ -14,9 +14,9 @@ from backends.protocols.ea.mangler.requests import CNCManglerRequest
 from core.contracts.gateway import Request
 from frontends.ea.matchbot.client import Config, Connection, peer_user, run
 from frontends.ea.matchbot.matchmaking import Matchmaker
+from frontends.ea.protocols.cnc.contracts import wire as cnc
+from frontends.ea.protocols.mangler.contracts import wire as mangler
 from frontends.gamespy.library.encryption.gs_encryption import ChatCrypt
-from frontends.gateway import ea_packets as cnc
-from frontends.gateway import ea_packets as mangler
 from frontends.tests.protocol_helpers import in_session
 
 run_cnc = in_session(CNCOnlineHandler, CNCOnlineRequest)

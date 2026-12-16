@@ -1,8 +1,6 @@
 """Map public wire messages to a closed set of typed command RPCs."""
 
 from core.contracts.ea import fesl_commands, theater_commands
-from core.contracts.ea.commands import Command
-from core.contracts.ea.frames import Frame, decode, encode
 from core.contracts.gateway import Delivery, Request, Response
 from core.contracts.listeners import ENDPOINTS
 from core.contracts.routes import (
@@ -44,6 +42,12 @@ def invoke(name: str, packet: Request, command, send):
         from .application import decode
 
         command = decode(command, operation)
+    from .registry import service_type
+
+    if ENDPOINTS[name].family == "ea":
+        return service_type(name).protocol_client.invoke(
+            operation, name, packet, command, send, prefix
+        )
     data = api.REQUESTS[operation].model_validate(
         command.model_copy(update={"operation": operation}), from_attributes=True
     )
@@ -55,15 +59,7 @@ def invoke(name: str, packet: Request, command, send):
     return result
 
 
-def _encode(frame: Frame) -> bytes:
-    return encode(frame.kind, frame.identifier, frame.fields)
-
-
-def ea_command(packet: Request) -> Command:
-    return Command(
-        operation="",
-        frame=decode(packet.body) if packet.method in ("TCP", "UDP") else None,
-    )
+from frontends.ea.library.frames import ea_command as ea_command
 
 
 def dispatch(name: str, packet: Request, send, *, channels=None) -> Response:
@@ -73,52 +69,9 @@ def dispatch(name: str, packet: Request, send, *, channels=None) -> Response:
         return exchange(name, packet, send, channels)
     if name in {"NP", "NPUDP"}:
         return _np(name, packet, send)
-    from core.contracts.ea.commands import Reply
+    from frontends.ea.library.frames import dispatch as exchange_ea
 
-    try:
-        command = ea_command(packet)
-    except ValueError:
-        return Response(close=packet.method != "UDP")
-    _, api = SERVICES[ENDPOINTS[name].module]
-    if not api.identify(packet.method, packet.path, command):
-        return Response()
-    if (
-        command.frame
-        and api is theater_commands
-        and len(command.frame.tid.encode()) > 128
-    ):
-        return Response(close=packet.method != "UDP")
-    from . import fesl
-
-    credentials = None
-    if (
-        api is fesl_commands
-        and command.frame
-        and api.identify(packet.method, packet.path, command) == "Login"
-    ):
-        raw = command.frame
-        pair = fesl.read(raw)
-        fields = {"TXN": raw.get("TXN")}
-        if any(k.lower() == "tid" for k in raw.fields):
-            fields["TID"] = raw.tid
-        if pair:
-            fields.update(name=pair[0], password=pair[1])
-            if raw.get("returnEncryptedInfo").strip().lower() not in ("", "0", "false"):
-                credentials = pair
-        command.frame = raw.model_copy(update={"fields": fields})
-    result = Reply.model_validate(invoke(name, packet, command, send))
-    if credentials and result.frames and result.frames[0].get("lkey"):
-        encrypted = fesl.encrypt(*credentials)
-        if encrypted:
-            result.frames[0].fields["encryptedLoginInfo"] = encrypted
-    return Response(
-        body=b"".join(map(_encode, result.frames)),
-        close=result.close,
-        deliveries=[
-            Delivery(connection_id=cid, body=_encode(frame))
-            for cid, frame in result.notifications.items()
-        ],
-    )
+    return exchange_ea(name, packet, send)
 
 
 def _np(name: str, request: Request, send) -> Response:

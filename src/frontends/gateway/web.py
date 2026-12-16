@@ -132,7 +132,7 @@ def exchange(name, request, call):
         return Response(status=413)
     reply = call(*prepare(name, request))
     if name == "Crysis2":
-        from frontends.gateway.crysis import render
+        from frontends.ea.protocols.crysis2.contracts.crysis import render
 
         return render(reply)
     return reply
