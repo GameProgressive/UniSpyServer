@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import APIRouter
 
-from backends.library.networks.redis_brocker import RedisBrocker
+from backends.library.networks.postgres_broker import PostgresBroker
 from backends.library.networks.websocket_manager import WebsocketManager
 from core.configs import CONFIG
 from core.log_manager import GLOBAL_LOGGER
@@ -16,7 +16,7 @@ logger = logging.getLogger("backend")
 
 def handle_natneg_message(message: str):
     try:
-        request = ClientMessageRequest.model_validate(message)
+        request = ClientMessageRequest.model_validate_json(message)
         handler = ClientMessageHandler(request)
         handler.handle()
     except Exception as e:
@@ -24,7 +24,7 @@ def handle_natneg_message(message: str):
 
 
 _manager: WebsocketManager | None = None
-_broker: RedisBrocker | None = None
+_broker: PostgresBroker | None = None
 
 
 def get_manager() -> WebsocketManager:
@@ -32,7 +32,7 @@ def get_manager() -> WebsocketManager:
     return _manager
 
 
-def get_broker() -> RedisBrocker:
+def get_broker() -> PostgresBroker:
     assert _broker
     return _broker
 
@@ -41,8 +41,8 @@ def get_broker() -> RedisBrocker:
 async def launch_brocker(_: APIRouter):
     global _manager, _broker
     _manager = WebsocketManager()
-    _broker = RedisBrocker(
-        "master", CONFIG.backend.redis.url, GLOBAL_LOGGER, handle_natneg_message
+    _broker = PostgresBroker(
+        "master", CONFIG.backend.postgresql.url, GLOBAL_LOGGER, handle_natneg_message
     )
     _broker.subscribe()
     try:

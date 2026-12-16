@@ -82,7 +82,7 @@ python -m frontends.gamespy.protocols.relay.applications.server_launcher
 ```
 
 Run on each player machine with its own transport key. The adapter needs
-no PostgreSQL, Redis or GameSpy auth configuration.
+no PostgreSQL or GameSpy auth configuration.
 
 ```bash
 # relay.json → options.relay.config = player.json
@@ -128,7 +128,7 @@ redirect ordinary game clients or DME sessions.
 ## Local smoke test (Linux, Python 3.12)
 
 Install the normal UniSpyServer environment and set up a fresh test database,
-Redis, backend and frontend per [SDK_LIVE.md](../src/tests/integration/gamespy/sdk/SDK_LIVE.md).
+backend and frontend per [SDK_LIVE.md](../src/tests/integration/gamespy/sdk/SDK_LIVE.md).
 Build the matching UniSpySDK test branch and set SDK_BIN to its output directory.
 Use the SDK build's auth.pem for the existing Web Auth test only.
 

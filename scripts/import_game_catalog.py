@@ -7,7 +7,7 @@ to select the destination. Never execute SQL from the input file.
 import io
 import sys
 
-import psycopg2
+import psycopg
 
 TABLES = {
     "COPY unispy.games (gameid, gamename, secretkey, description, disabled) FROM stdin;": "COPY gamespy.games (game_id, game_name, secret_key, description, disabled) FROM STDIN",
@@ -18,7 +18,7 @@ TABLES = {
 
 def main():
     pending = dict(TABLES)
-    with psycopg2.connect("") as connection, connection.cursor() as cursor:
+    with psycopg.connect("") as connection, connection.cursor() as cursor:
         for line in sys.stdin:
             statement = pending.pop(line.rstrip("\n"), None)
             if statement is None:
@@ -30,8 +30,8 @@ def main():
                 data.write(row)
             else:
                 raise ValueError("Incomplete catalog COPY block")
-            data.seek(0)
-            cursor.copy_expert(statement, data)
+            with cursor.copy(statement) as copy:
+                copy.write(data.getvalue())
         if pending:
             raise ValueError("Expected games, grouplist and partner from a P0 dump")
         cursor.execute("""

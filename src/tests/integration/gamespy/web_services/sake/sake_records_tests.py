@@ -40,7 +40,7 @@ from frontends.tests.gamespy.web_services.sake.sake_records_fixtures import (
 
 @unittest.skipUnless(
     runtime_options.get("UNISPY_TEST_POSTGRES") == "1",
-    "requires disposable PostgreSQL and Redis",
+    "requires disposable PostgreSQL",
 )
 class SakeRecordsTests(unittest.TestCase):
     def setUp(self):
@@ -221,7 +221,7 @@ class SakeRecordsTests(unittest.TestCase):
             headers={},
             expected="LoginTicketInvalid",
         )
-        tickets.store.setex(tickets.key(ticket), 60, str(self.owners[0]))
+        tickets.save(ticket, self.owners[0], 60)
         self.addCleanup(tickets.revoke, ticket)
         self.request("CreateRecord", score(5), credentials=credentials, headers={})
         self.assertEqual(

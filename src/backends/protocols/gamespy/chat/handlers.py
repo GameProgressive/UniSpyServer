@@ -1,9 +1,8 @@
-from backends.services.relay.allocation import allocate_room
 from datetime import datetime
 from typing import TYPE_CHECKING, cast
 from uuid import UUID
 
-from redis.exceptions import RedisError
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 import backends.library.abstractions.handler_base as hb
@@ -14,6 +13,7 @@ from backends.library.database.pg_orm import (
     ChatUserCaches,
 )
 from backends.protocols.gamespy import partner
+from backends.services.relay.allocation import resolve_channel_relay
 from core.contracts.chat.enums import (
     GetKeyRequestType,
     LoginRequestType,
@@ -302,8 +302,6 @@ class GetUdpRelayHandler(HandlerBase):
     response: RelayResponse
 
     def _data_operate(self) -> None:
-        from backends.protocols.gamespy.presence_connection_manager.tickets import store
-
         info = self._request.info
         channel = self._request.data.channel_name
         member = data.get_channel_user_cache_by_name_and_ip_port(
@@ -319,7 +317,7 @@ class GetUdpRelayHandler(HandlerBase):
             raise NoSuchChannelException("Channel membership required", channel)
         result = RelayResult(channel=channel, nick=self._user.nick_name)
         self._result = result
-        allocation = allocate_room(info, channel, self._session, store)
+        allocation = resolve_channel_relay(info, channel, self._session)
         if allocation:
             result.allocation = allocation
 
@@ -810,7 +808,7 @@ class KickHandler(ChannelHandlerBase):
             )
             try:
                 get_brocker().publish_message(event.model_dump_json())
-            except RedisError:
+            except SQLAlchemyError:
                 self.logger.exception("KICK committed but remote delivery failed")
 
 

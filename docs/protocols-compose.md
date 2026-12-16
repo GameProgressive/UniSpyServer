@@ -18,7 +18,7 @@ Keep the base database volume intact. The init directory has no upgrade effect o
 
 ## Start listeners
 
-Verify that `common/config/` uses container-reachable database, Redis and backend addresses. Store private credentials outside the source tree. Restrict backend port 8080 to trusted frontends. There is no frontend Bearer check on these REST routes. Review the base files' host port mappings for PostgreSQL, Redis, GameSpy and the backend separately.
+Verify that `common/config/` uses container-reachable database and backend addresses. Store private credentials outside the source tree. Restrict backend port 8080 to trusted frontends. There is no frontend Bearer check on these REST routes. Review the base files' host port mappings for PostgreSQL, GameSpy and the backend separately.
 
 The following example starts the backend and three HTTP listeners on loopback. Specify the desired services after `up -d` to avoid starting unrelated listeners.
 

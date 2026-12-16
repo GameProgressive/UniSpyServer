@@ -9,7 +9,9 @@ def get_engine() -> Engine:
     global _engine
     if _engine is None:
         _engine = create_engine(
-            CONFIG.backend.postgresql.url,
+            CONFIG.backend.postgresql.url.replace(
+                "postgresql://", "postgresql+psycopg://", 1
+            ),
             native_inet_types=False,
             pool_pre_ping=True,
             hide_parameters=True,

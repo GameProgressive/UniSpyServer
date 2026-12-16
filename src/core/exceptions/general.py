@@ -49,11 +49,6 @@ class DatabaseConnectionException(UniSpyException):
         super().__init__(message)
 
 
-class RedisConnectionException(UniSpyException):
-    def __init__(self, message: str = "Can not connect to redis") -> None:
-        super().__init__(message)
-
-
 def get_exceptions_dict(module_name: str) -> dict[str, type[UniSpyException]]:
     import inspect
     import sys

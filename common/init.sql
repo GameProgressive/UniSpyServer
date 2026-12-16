@@ -3,6 +3,7 @@
 \ir UniSpy_pg.sql
 \ir migrations/protocol_schemas.sql
 \ir migrations/relay_leases.sql
+\ir migrations/temporary_state.sql
 \ir migrations/dwc.sql
 \ir migrations/ea.sql
 \ir migrations/sce.sql

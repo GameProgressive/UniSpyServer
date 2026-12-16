@@ -4,7 +4,6 @@ from core.configs import CONFIG
 from core.exceptions.general import (
     DatabaseConnectionException as DatabaseConnectionException,
 )
-from core.exceptions.general import RedisConnectionException as RedisConnectionException
 from core.exceptions.general import UniSpyException as UniSpyException
 from core.exceptions.general import UniSpyExceptionValidator as UniSpyExceptionValidator
 from core.exceptions.general import get_exceptions_dict as get_exceptions_dict

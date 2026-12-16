@@ -1,9 +1,5 @@
 name: unispy
 services:
-  redis:
-    extends:
-      file: env.yml
-      service: redis
   postgresql:
     extends:
       file: env.yml
@@ -19,9 +15,8 @@ services:
       file: backend.yml
       service: backends
     depends_on:
-      redis: &healthy
+      postgresql: &healthy
         condition: service_healthy
-      postgresql: *healthy
   gamespy-chat:
     extends:
       file: frontends/gamespy.yml
@@ -190,5 +185,3 @@ networks:
 volumes:
   postgres-data:
     name: ${UNISPY_POSTGRES_VOLUME:-unispy_postgres_data}
-  redis-data:
-    name: ${UNISPY_REDIS_VOLUME:-unispy_redis_data}

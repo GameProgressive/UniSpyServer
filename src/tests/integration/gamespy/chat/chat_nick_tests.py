@@ -1,4 +1,4 @@
-"""Replay chatConnectLogin without requiring SDK, Redis or PostgreSQL."""
+"""Replay chatConnectLogin without requiring SDK or PostgreSQL."""
 
 from hashlib import md5
 from unittest import TestCase

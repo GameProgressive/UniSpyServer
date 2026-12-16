@@ -1,4 +1,4 @@
-"""Cross-protocol SDK requests using the disposable PostgreSQL and Redis pair."""
+"""Cross-protocol SDK requests using the disposable PostgreSQL."""
 
 from core.settings import runtime_options
 import hashlib
@@ -49,7 +49,7 @@ from frontends.gamespy.protocols.web_services.modules.auth.contracts.requests im
 
 @unittest.skipUnless(
     runtime_options.get("UNISPY_TEST_POSTGRES") == "1",
-    "requires disposable PostgreSQL and Redis",
+    "requires disposable PostgreSQL",
 )
 class PartnerLoginTests(unittest.TestCase):
     def setUp(self):

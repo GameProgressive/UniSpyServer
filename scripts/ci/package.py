@@ -73,8 +73,7 @@ def stage(dest: Path, tag: str):
     cfg = json.loads(Path("common/backend.example.json").read_text())
     cfg.pop("mongodb", None)
     cfg["token_secret_key"] = ""
-    for name in ("postgresql", "redis"):
-        cfg[name]["password"] = ""
+    cfg["postgresql"]["password"] = ""
     (dest / "common/backend.example.json").write_text(json.dumps(cfg, indent=2))
     shutil.copyfile("docker/configure.py", dest / "configure.py")
     (dest / "README.md").write_text(

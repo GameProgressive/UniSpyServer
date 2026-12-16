@@ -1,4 +1,4 @@
-"""PostgreSQL and Redis regression cases using only the disposable CI instance."""
+"""PostgreSQL regression cases using only the disposable CI instance."""
 
 from core.settings import runtime_options
 import unittest
@@ -41,7 +41,7 @@ from frontends.gamespy.protocols.presence_search_player.abstractions.contracts i
 
 @unittest.skipUnless(
     runtime_options.get("UNISPY_TEST_POSTGRES") == "1",
-    "requires disposable PostgreSQL and Redis",
+    "requires disposable PostgreSQL",
 )
 class StorageTests(unittest.TestCase):
     def setUp(self):
@@ -133,7 +133,7 @@ class StorageTests(unittest.TestCase):
         )
         token = tickets.issue(login, player)
         assert token
-        self.addCleanup(tickets.store.delete, tickets.key(token))
+        self.addCleanup(tickets.revoke, token)
         self.assertEqual(tickets.resolve(token), a.id)
 
         def act(cls, wire):
@@ -246,7 +246,7 @@ class StorageTests(unittest.TestCase):
         )
         with self.assertRaises(LoginFailedException):
             run(handlers.LoginPreAuthHandler, login)
-        tickets.store.setex(tickets.key(token), 60, str(player.id))
+        tickets.save(token, player.id, 60)
         self.addCleanup(tickets.revoke, token)
         self.assertEqual(
             run(handlers.LoginPreAuthHandler, login).result.profile_id, player.id
@@ -307,7 +307,6 @@ class StorageTests(unittest.TestCase):
         db.flush()
         db.refresh(room)
         self.assertIn(name + "b", room.invited_nicks)
-        self.addCleanup(tickets.store.delete, f"unispy:peerchat:relay:{channel}")
         allocation = run(handlers.GetUdpRelayHandler, relay).result.allocation
         self.assertTrue(allocation)
         self.assertEqual(

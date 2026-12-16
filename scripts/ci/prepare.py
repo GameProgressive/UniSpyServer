@@ -29,7 +29,7 @@ subprocess.run(
     check=True,
     stdout=subprocess.DEVNULL,
 )
-for migration in ("dwc", "ea", "sce", "publishers", "relay_leases"):
+for migration in ("dwc", "ea", "sce", "publishers", "relay_leases", "temporary_state"):
     subprocess.run(
         [
             "psql",
@@ -113,7 +113,6 @@ c["postgresql"].update(
     password=os.environ["PGPASSWORD"],
     ssl_mode="disable",
 )
-c["redis"].update(server="127.0.0.1", port=6379, user="", password="", ssl=False)
 configs["frontend"]["backend"]["url"] = "127.0.0.1:8080"
 configs["logging"]["logging"]["path"] = str(work / "logs") + "/"
 servers = configs["gamespy"]["servers"]

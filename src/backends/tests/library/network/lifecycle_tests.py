@@ -6,7 +6,6 @@ import unittest
 from unittest.mock import Mock, patch
 from uuid import uuid4
 
-from redis.exceptions import ConnectionError as RedisUnavailable
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import OperationalError
 
@@ -60,9 +59,8 @@ class LifecycleTests(unittest.TestCase):
 
         asyncio.run(check())
 
-    @patch.object(home, "replay_cache")
     @patch.object(home, "init_database")
-    def test_readiness(self, db, redis):
+    def test_readiness(self, db):
         body = home.HealthRequest.model_validate(
             {
                 "info": {
@@ -74,8 +72,6 @@ class LifecycleTests(unittest.TestCase):
             }
         )
         self.assertEqual(home.readiness(body), {"status": "ready"})
-        redis.ping.side_effect = RedisUnavailable()
-        self.assertEqual(getattr(home.readiness(body), "status_code"), 503)
         db.side_effect = OperationalError(None, None, Exception())
         self.assertEqual(getattr(home.readiness(body), "status_code"), 503)
         self.assertEqual(home.health(body), {"status": "ok"})

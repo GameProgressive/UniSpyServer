@@ -3,7 +3,7 @@
 from core.settings import runtime_options
 from urllib.parse import urlencode
 
-from redis.exceptions import RedisError
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 import core.contracts.gamespy.arcade_requests as fnt
@@ -88,7 +88,7 @@ def ratings(
         return Response(status=400)
     try:
         pid = resolve(ticket)
-    except RedisError:
+    except SQLAlchemyError:
         return Response(status=503)
     if not pid or not allows_title(db, pid, "redalert3pc"):
         return Response(status=401)

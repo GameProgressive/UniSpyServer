@@ -1,22 +1,20 @@
+"""Legacy adapter. Install redis separately to use it outside the server."""
 
 import threading
-from redis.client import PubSub
-from typing import Callable
-from redis import Redis
+from importlib import import_module
+from typing import Any
 
 from core.broker import BrockerBase
-from core.configs import CONFIG
-
 
 
 class RedisBrocker(BrockerBase):
-    _client: Redis
-    _subscriber: PubSub
+    _client: Any
+    _subscriber: Any
 
     def subscribe(self):
         self._stop = threading.Event()
         self.is_started = True
-        self._client = Redis.from_url(self.url, socket_timeout=5)
+        self._client = import_module("redis").Redis.from_url(self.url, socket_timeout=5)
         self._client.ping()
         self._subscriber = self._client.pubsub()
         self._subscriber.subscribe(self._name)
@@ -29,9 +27,11 @@ class RedisBrocker(BrockerBase):
                 m = self._subscriber.get_message(timeout=0.25)
                 if m and isinstance(m.get("data"), bytes):
                     self.receive_message(m["data"].decode("utf-8"))
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - legacy listener boundary
                 if self.is_started:
-                    self._logger.warn(f"Redis listener: {type(exc).__name__}")
+                    self._logger.original_logger.warning(
+                        f"Redis listener: {type(exc).__name__}"
+                    )
                     self._stop.wait(1)
 
     def unsubscribe(self):

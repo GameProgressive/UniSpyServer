@@ -4,9 +4,11 @@ from dataclasses import dataclass
 from secrets import randbelow
 from uuid import UUID
 
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 import core.contracts.base as core
+from backends.library.database.expiry import prune
 from core.contracts.relay import Address, CreateRelay
 from core.settings import runtime_options
 
@@ -51,10 +53,10 @@ def allocate_pair(
     return PairRoute(result[1], result[2]) if result else None
 
 
-def allocate_room(
-    info: core.ClientInfo, channel: str, session: Session, store
+def resolve_channel_relay(
+    info: core.ClientInfo, channel: str, session: Session
 ) -> str | None:
-    """Only call after verifying channel membership. TCP peers are not UDP members."""
+    """Reuse a UDP endpoint for verified Chat members without changing membership."""
     if runtime_options.get("UNISPY_URS_API_URL"):
         result = allocate(
             info,
@@ -71,8 +73,20 @@ def allocate_room(
     )
     if not relay:
         return None
-    name = f"unispy:peerchat:relay:{channel}"
+    prune(session, "gamespy.peerchat_relay_allocations")
     allocation = f"{1 + randbelow(2147483646)} {relay.public_ip} {relay.public_port}"
-    store.set(name, allocation, nx=True, ex=60)
-    reply = store.get(name)
-    return str(reply) if reply else None
+    reply = session.scalar(
+        text("""INSERT INTO gamespy.peerchat_relay_allocations AS room(channel, allocation, expires_at)
+        VALUES (:channel,:allocation,clock_timestamp()+interval '60 seconds')
+        ON CONFLICT (channel) DO UPDATE SET allocation=excluded.allocation, expires_at=excluded.expires_at
+        WHERE room.expires_at<=clock_timestamp() RETURNING allocation"""),
+        {"channel": channel, "allocation": allocation},
+    )
+    if reply is None:
+        reply = session.scalar(
+            text(
+                "SELECT allocation FROM gamespy.peerchat_relay_allocations WHERE channel=:channel AND expires_at>clock_timestamp()"
+            ),
+            {"channel": channel},
+        )
+    return reply

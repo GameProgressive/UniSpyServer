@@ -101,7 +101,7 @@ client_pool = {}
 @router.post(f"{CHAT}/MessageBroadcast", responses=RESPONSES_DEF)
 def publish_message(request: BroadcastRequest) -> OKResponse:
     """
-    client send broadcast message to this route, it will broadcast to redis and websocket clients which should be receive message
+    client send broadcast message to this route, it will broadcast to PostgreSQL and websocket clients which should be receive message
     """
     MessageBroadcastHandler.broadcast_global(request.data)
     return OKResponse()

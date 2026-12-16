@@ -74,7 +74,7 @@ accept unpadded base64url or hex. Keep private keys in the runtime secret store.
 
 The provider serves POST /internal/partner-auth/resolve for that issuer's
 local grants only. It checks the signature over the exact JSON body, key
-validity and a five-minute clock tolerance. Redis atomically claims the nonce
+validity and a five-minute clock tolerance. PostgreSQL atomically claims the nonce
 for the full replay window. Keep clocks synchronized. Responses bind the
 nonce and token digest and expire with the grant. Bodies are limited to
 16 KiB. The caller never follows redirects or broadcasts tokens to multiple

@@ -5,7 +5,7 @@ For a fresh source checkout run `python3 docker/configure.py` once from the repo
 
 Edit the JSON files in `common/config/` before starting UniSpy. Restart affected processes after changes. Application settings have no environment overrides. The Python loader validates JSON using Pydantic and rejects duplicate keys and settings. Keep private copies outside version control.
 
-* `backend.json` holds PostgreSQL, Redis, signing settings and backend-only options. Migrate the old backend fields except URL to the top level of this file.
+* `backend.json` holds PostgreSQL, signing settings and backend-only options. Migrate the old backend fields except URL to the top level of this file.
 * `frontend.json` holds `backend.url` as host:port plus frontend defaults.
 * `backend.json → options.relay.signing_key` signs automatic peer grants on the backend only. Without a key the backend issues no grant.
 * `bfmc.json → options.bfmc.signing_key` signs clan events and authenticates the notification WebSocket. Only the backend and GameSpy PCM need this file.

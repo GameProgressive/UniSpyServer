@@ -1,14 +1,18 @@
 """Check the SQL bootstrap against the backend's mapped PostgreSQL schema."""
 
-from core.settings import runtime_options
 import unittest
 
 from sqlalchemy import inspect
 
 from backends.library.database.pg_orm import Base, get_engine
+from core.settings import runtime_options
 
 # SQL-only protocol stores are intentionally outside the legacy ORM metadata.
 PROTOCOL_TABLES = {
+    "common.broker_events",
+    "gamespy.login_tickets",
+    "gamespy.peerchat_relay_allocations",
+    "common.partner_request_nonces",
     "activision.th_assets",
     "activision.th_publication_settings",
     "activision.th_reviewers",
@@ -137,6 +141,8 @@ class SchemaTests(unittest.TestCase):
             {
                 "frontend_info",
                 "relay_leases",
+                "partner_request_nonces",
+                "broker_events",
                 "partner_issuers",
                 "partner_rules",
                 "partner_keys",

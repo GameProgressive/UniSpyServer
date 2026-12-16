@@ -30,7 +30,7 @@ run_bfmc = in_session(BFMCHandler, BFMCRequest)
 
 @unittest.skipUnless(
     runtime_options.get("UNISPY_TEST_POSTGRES") == "1",
-    "disposable PostgreSQL and Redis only",
+    "disposable PostgreSQL only",
 )
 class BFMC(unittest.TestCase):
     def setUp(self):
@@ -66,7 +66,7 @@ class BFMC(unittest.TestCase):
             self.db.flush()
             self.ids.append(profile.id)
             token = secrets.token_urlsafe(16) + "__"
-            tickets.store.setex(tickets.key(token), 60, str(profile.id))
+            tickets.save(token, profile.id, 60)
             self.addCleanup(tickets.revoke, token)
             self.tokens.append(token)
         self.a, self.b, self.c = self.ids

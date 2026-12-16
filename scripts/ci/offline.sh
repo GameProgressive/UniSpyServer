@@ -19,9 +19,8 @@ done
 docker run --rm "unispy-backend:$version" test ! -d frontends
 docker run --rm "unispy-frontend:$version" test ! -d backends
 docker pull postgres:14
-docker pull redis:7
-docker image save postgres:14 redis:7 | gzip -1 > "$out/deployment/infrastructure.tar.gz"
-docker image rm postgres:14 redis:7
+docker image save postgres:14 | gzip -1 > "$out/deployment/infrastructure.tar.gz"
+docker image rm postgres:14
 docker image load -i "$out/deployment/infrastructure.tar.gz"
 cd "$out/deployment"
 sha256sum infrastructure.tar.gz > SHA256SUMS

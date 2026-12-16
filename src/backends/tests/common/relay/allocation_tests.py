@@ -2,8 +2,8 @@ from unittest import TestCase
 from unittest.mock import Mock, patch
 from uuid import uuid4
 
-from backends.services.relay import allocation
 import core.contracts.base as core
+from backends.services.relay import allocation
 from core.settings import runtime_options
 
 
@@ -41,6 +41,21 @@ class AllocationTests(TestCase):
                 allocation.allocate_pair(self.info, 42, [self.a, other], self.db)
             )
             self.assertIsNone(
-                allocation.allocate_room(self.info, "#test", self.db, Mock())
+                allocation.resolve_channel_relay(self.info, "#test", self.db)
             )
             self.db.query.assert_not_called()
+
+    def test_channel_members_share_the_existing_udp_relay(self):
+        relay = self.db.query.return_value.order_by.return_value.first.return_value
+        relay.public_ip, relay.public_port = "192.0.2.11", 31002
+        existing = "42 192.0.2.10 31001"
+        self.db.scalar.side_effect = [None, existing]
+        self.assertEqual(
+            allocation.resolve_channel_relay(self.info, "#test", self.db), existing
+        )
+        self.assertEqual(self.db.scalar.call_args.args[1], {"channel": "#test"})
+
+    def test_no_relay_server_skips_reservation(self):
+        self.db.query.return_value.order_by.return_value.first.return_value = None
+        self.assertIsNone(allocation.resolve_channel_relay(self.info, "#test", self.db))
+        self.db.scalar.assert_not_called()

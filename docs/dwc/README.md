@@ -127,7 +127,7 @@ docker compose -f docker/compose/compose.yml --profile dwc up -d --build
 
 This profile publishes the default ports. Adjust mappings for your network
 and restrict access before starting it. Use container-reachable backend,
-database and Redis addresses. Keep secrets outside the mounted source tree.
+database addresses. Keep secrets outside the mounted source tree.
 
 ## Internal ranking exchange
 

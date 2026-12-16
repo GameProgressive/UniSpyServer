@@ -3,7 +3,7 @@ set -euo pipefail
 [[ "${GITHUB_ACTIONS:-}" == true ]] || { echo "Requires an isolated Actions runner"; exit 1; }
 python3 docker/configure.py
 cd docker/compose
-diff -u <(printf '%s\n' backends postgresql redis) <(docker compose config --services | sort)
+diff -u <(printf '%s\n' backends postgresql) <(docker compose config --services | sort)
 for file in *.yml frontends/*.yml; do
     docker compose -f "$file" --profile '*' config --quiet
 done
@@ -22,7 +22,7 @@ for name, service in services.items():
                 assert source.name != "backend.json", name
             if source.name == "bfmc.json":
                 assert name in ("backends", "gamespy-pcm"), name
-    if name not in ("postgresql", "redis"):
+    if name != "postgresql":
         assert not any(k.startswith("UNISPY_") for k in (service.get("environment") or {})), name
 '
 trap 'docker compose --profile "*" logs --tail 40; docker compose --profile "*" down' EXIT

@@ -125,7 +125,7 @@ The optional `ssl-edge` profile serves modern TLS on port 443. It mounts
 `fullchain.pem` and `privkey.pem` from the host directory
 `UNISPY_SSL_EDGE_CERT_DIR` (default `/etc/unispy/ssl-edge`) read-only. Keep
 the directory outside the project checkout. It forwards to `web:80`. Start
-the database and Redis as usual, apply the [migration](partner-auth.md), then
+the database as usual, apply the [migration](partner-auth.md), then
 run these commands from the repository root with Docker Compose v2.
 
 ```sh

@@ -11,14 +11,6 @@
     "ssl_password": "",
     "root_cert": ""
   },
-  "redis": {
-    "server": "unispy_redis",
-    "port": 6379,
-    "user": "",
-    "password": "",
-    "ssl": "false",
-    "ssl_host": ""
-  },
   "options": {
     "relay": {
       "signing_key": null

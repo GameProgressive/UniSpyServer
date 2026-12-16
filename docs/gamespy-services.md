@@ -2,7 +2,7 @@
 
 Python 3.12 frontends handle GameSpy packets and SOAP. They send typed requests
 to the FastAPI backend. The backend owns PostgreSQL transactions, game rules
-and Redis notifications. Keep the backend on the trusted service network.
+and LISTEN/NOTIFY notifications. Keep the backend on the trusted service network.
 
 ## Database upgrade
 
@@ -26,7 +26,7 @@ script handles the schema split automatically when needed.
 ## GameSpy clients
 
 - GPSP uses one PMatch route. PeerChat supports LIST, LISTLIMIT and KICK,
-  including notifications to other frontends. Chat processes must share Redis.
+  including notifications to other frontends. Chat processes must share PostgreSQL.
 - GCDKey listens on UDP 29910. Existing CDKey configuration is recognized.
   Provision issued keys privately in `gamespy.gcd_keys` with the SDK product ID
   and the original CD key. The challenge calculation requires the original
@@ -106,4 +106,4 @@ python -m backends.protocols.gamespy.game_status.manage st_rank preview --page p
 python -m backends.protocols.gamespy.game_status.manage st_rank rebuild
 ```
 
-See [CI](ci-cd.md) for the isolated PostgreSQL, Redis and SDK test commands.
+See [CI](ci-cd.md) for the isolated PostgreSQL and SDK test commands.

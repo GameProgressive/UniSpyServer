@@ -3,9 +3,6 @@
 from frontends.library.exceptions.general import (
     DatabaseConnectionException as DatabaseConnectionException,
 )
-from frontends.library.exceptions.general import (
-    RedisConnectionException as RedisConnectionException,
-)
 from frontends.library.exceptions.general import UniSpyException as UniSpyException
 from frontends.library.exceptions.general import (
     UniSpyExceptionValidator as UniSpyExceptionValidator,

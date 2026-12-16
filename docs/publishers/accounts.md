@@ -20,7 +20,7 @@ Populate `gamespy.bfmc_player_stats` with game statistics. A missing row gives a
 
 All writes require an active GPCM `authtoken` and a matching subprofile. Partner title checks use `gamespy.json → options.bfmc.gamename`, default `bf2mc`. Rank 0 leads the clan, rank 1 may recruit and rank 2 is a member. A leader must transfer leadership or disband before leaving. Players already assigned to another clan must leave it before joining. This prevents one clan from removing another clan's members without permission.
 
-To enable live notifications set `gamespy.json → options.bfmc.notifications=1` on the backend and the GameSpy frontend running PresenceConnectionManager. Both processes need the same `bfmc.json → options.bfmc.signing_key`. The frontend connects to an authenticated internal WebSocket. The backend publishes signed updates through Redis after the clan transaction commits. Only verified online profiles in the right namespace receive packets. Block lists apply in both directions. Notifications are best effort with no offline replay.
+To enable live notifications set `gamespy.json → options.bfmc.notifications=1` on the backend and the GameSpy frontend running PresenceConnectionManager. Both processes need the same `bfmc.json → options.bfmc.signing_key`. The frontend connects to an authenticated internal WebSocket. The backend publishes signed updates through PostgreSQL after the clan transaction commits. Only verified online profiles in the right namespace receive packets. Block lists apply in both directions. Notifications are best effort with no offline replay.
 
 ## Account Web
 

@@ -1,6 +1,6 @@
 """Battlefield 2 Modern Combat HTTP endpoints."""
 
-from redis.exceptions import RedisError
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 import core.contracts.gamespy.bfmc_requests as fnt
@@ -58,7 +58,7 @@ class BFMCHandler(HandlerBase[BFMCRequest]):
                 return Response(status=404)
         except ValueError:
             return Response(status=400, body=b"ERROR")
-        except RedisError:
+        except SQLAlchemyError:
             return Response(status=503, body=b"ERROR")
         return Response(
             body=body.encode(),

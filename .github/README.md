@@ -40,7 +40,7 @@ This project is licensed under the [GNU Affero General Public License v3.0](../L
 
 ## How to run
 * See the [Docker deployment guide](../docker/README.md) for module profiles and migration steps.
-* Run ```docker compose -f docker/compose/env.yml up -d``` to setup postgresql and redis
+* Run ```docker compose -f docker/compose/env.yml up -d``` to setup postgresql
 * Edit the JSON files under `common/config/`. See [Configuration](../docs/configuration.md).
 
 ## How to develop
@@ -48,4 +48,4 @@ This project is licensed under the [GNU Affero General Public License v3.0](../L
   * Use vscode to open the src folder in devcontainer (make sure your vscode have devcontainer extension)
   * Run ```pip install -r requirements.txt``` to install the pip packages
 * Open with github codespace:
-  * Github codespace vscode web can not install devcontainer, the project can not running in docker network ```unispy```. Therefore, replace ```http://unispy_backends:8080``` to ```http://localhost:8080``` and ```unispy_postgresql```, ```unispy_redis``` to ```localhost``` in common/config/backend.json and common/config/frontend.json to use localhost postgres and redis in docker (we already setup in docker/compose/env.yml)
+  * Github codespace vscode web can not install devcontainer, the project can not running in docker network ```unispy```. Therefore, replace ```http://unispy_backends:8080``` to ```http://localhost:8080``` and ```unispy_postgresql``` to ```localhost``` in common/config/backend.json and common/config/frontend.json to use localhost postgres in docker (we already setup in docker/compose/env.yml)

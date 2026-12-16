@@ -58,7 +58,7 @@ Listener names and overrides are defined in [listeners.py](../src/core/contracts
 
 ## Verification
 
-The [CI guide](ci-cd.md) describes the isolated PostgreSQL and Redis runs. Hardware compatibility, retail keys and production throughput require independent testing. No console credentials or game archives are included in these migrations.
+The [CI guide](ci-cd.md) describes the isolated PostgreSQL runs. Hardware compatibility, retail keys and production throughput require independent testing. No console credentials or game archives are included in these migrations.
 
 ## Private protocol REST migration
 

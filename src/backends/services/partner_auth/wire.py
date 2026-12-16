@@ -236,7 +236,7 @@ def verify_request(
         key.key.public_bytes_raw() + request.nonce.encode()
     ).hexdigest()
     # A timestamp at the future edge stays valid for twice the allowed skew.
-    if not claim_nonce(f"unispy:partner-auth:nonce:{digest}", 2 * _CLOCK_SKEW + 1):
+    if not claim_nonce(digest, 2 * _CLOCK_SKEW + 1):
         raise WireError()
     return request
 

@@ -15,14 +15,14 @@ docker compose up -d --no-build --pull never --wait
 docker compose up -d --no-build --pull never gamespy-psp
 ```
 
-The infrastructure archive contains PostgreSQL 14 and Redis 7. The optional
+The infrastructure archive contains PostgreSQL 14. The optional
 dnsmasq profile requires a separately supplied dockurr/dnsmasq image.
 Keep common/config/ and docker/compose/.env private and preserve both
 when upgrading. Do not regenerate passwords for existing volumes.
-The default stack starts the backend and databases. The last command adds
+The default stack starts the backend and PostgreSQL. The last command adds
 one GameSpy frontend. Select additional services via Compose profiles.
 Configure the credentials and game data needed for your protocols first.
 The SQL bootstrap creates the schema without account rows or game keys.
 See docs/protocols-compose.md and docs/quic-relay.md for protocol settings.
 
-For upgrades preserve backend.json, bfmc.json and .env. Run `python3 configure.py --upgrade` before recreating services. Restrict the backend REST API to trusted frontends.
+For upgrades preserve backend.json, bfmc.json and .env. Stop all workers, run `python3 configure.py --upgrade` and apply `common/migrations/temporary_state.sql` to the existing application database before recreating services. Restrict the backend REST API to trusted frontends.

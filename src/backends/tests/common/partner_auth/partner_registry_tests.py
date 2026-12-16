@@ -33,7 +33,7 @@ URL = "/internal/partner-auth/resolve"
 
 @unittest.skipUnless(
     runtime_options.get("UNISPY_TEST_POSTGRES") == "1",
-    "disposable PostgreSQL and Redis",
+    "disposable PostgreSQL",
 )
 class RegistryTests(unittest.TestCase):
     def setUp(self):

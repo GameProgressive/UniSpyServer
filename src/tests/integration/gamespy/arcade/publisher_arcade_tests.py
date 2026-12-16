@@ -390,7 +390,7 @@ class ArcadeTests(unittest.TestCase):
         self.assertEqual(self.send(path, gp="invalid", host=host).status, 401)
         self.assertEqual(self.send(path, gp="invalid").status, 404)
         token = secrets.token_urlsafe(16) + "__"
-        tickets.store.setex(tickets.key(token), 60, str(self.pid))
+        tickets.save(token, self.pid, 60)
         self.addCleanup(tickets.revoke, token)
         self.db.execute(
             text(

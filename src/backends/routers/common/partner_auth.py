@@ -1,32 +1,26 @@
 """Authenticated partner resolver. This endpoint never issues credentials."""
 
-from core.settings import runtime_options
-
 from fastapi import APIRouter, Request, Response
 from fastapi.concurrency import run_in_threadpool
-from redis.exceptions import RedisError
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from backends.library.abstractions.bounded import bounded_route
 from backends.library.database.engine import get_engine
 from backends.services.partner_auth import service, wire
+from backends.services.partner_auth.data import claim_nonce
 from backends.services.partner_auth.requests import ResolveRequest
-from backends.library.networks.replay_cache import replay_cache
+from core.settings import runtime_options
 
 router = APIRouter(route_class=bounded_route(wire.MAX_RESOLVER_BODY_BYTES))
 _NO_STORE = {"Cache-Control": "no-store"}
-
-
-def _claim(key: str, ttl: int) -> bool:
-    return bool(replay_cache.set(key, "1", nx=True, ex=ttl))
 
 
 def _resolve(issuer: str, request: Request, body: bytes) -> Response:
     try:
         with Session(get_engine()) as db:
             keys = service.public_keys(db, issuer, "request")
-            query = wire.verify_request(request.headers, body, keys, _claim)
+            query = wire.verify_request(request.headers, body, keys, claim_nonce)
             # Only the designated authority's own grants may be exported.
             identity = service.local_grant(db, query, issuer)
             if identity is None:
@@ -37,7 +31,7 @@ def _resolve(issuer: str, request: Request, body: bytes) -> Response:
             return Response(payload, headers={**headers, **_NO_STORE})
     except wire.WireError as exc:
         return Response(status_code=exc.status_code, headers=_NO_STORE)
-    except (RedisError, SQLAlchemyError, ValueError):
+    except (SQLAlchemyError, ValueError):
         return Response(status_code=503, headers=_NO_STORE)
 
 

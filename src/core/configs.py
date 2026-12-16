@@ -24,22 +24,6 @@ class PostgreSql(BaseModel):
         return f"postgresql://{self.username}:{self.password}@{self.server}:{self.port}/{self.database}?sslmode={self.ssl_mode}"
 
 
-class RedisConfig(BaseModel):
-    server: str
-    port: int
-    user: str
-    password: str
-    ssl: bool  # Use bool for SSL flag
-    ssl_host: str | None = None  # Optional field for SSL host
-
-    @property
-    def url(self) -> str:
-        if self.ssl:
-            return f"rediss://{self.user}:{self.password}@{self.server}:{self.port}/0"
-        else:
-            return f"redis://{self.user}:{self.password}@{self.server}:{self.port}/0"
-
-
 class LoggingConfig(BaseModel):
     path: str
     min_log_level: Literal["debug", "info", "warning", "error"]
@@ -54,7 +38,6 @@ class LoggingConfig(BaseModel):
 class BackendConfig(BaseModel):
     model_config = ConfigDict(hide_input_in_errors=True, extra="forbid")
     postgresql: PostgreSql
-    redis: RedisConfig
     token_secret_key: str
     token_algorithm: str
     token_expire_time: int = 30

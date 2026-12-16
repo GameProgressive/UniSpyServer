@@ -48,8 +48,7 @@ metadata. A response can include deliveries to other live connection IDs.
 
 Chat, Query Report and BFMC clan subscriptions receive asynchronous events
 over WebSocket. Client application messages close a subscription with code
-1008. Heartbeats, commands and writes use HTTP. Redis remains internal to
-backend workers. The optional QUIC tunnel and local UDP forwarding carry
+1008. Heartbeats, commands and writes use HTTP. Backend workers exchange events through PostgreSQL LISTEN/NOTIFY. The optional QUIC tunnel and local UDP forwarding carry
 transport traffic independently of these business APIs.
 
 Keep the REST endpoints private and protect traffic between hosts. Commands
@@ -104,8 +103,7 @@ using PostgreSQL UTC time. Discovery reports the current owner as online
 only while its heartbeat is less than 90 seconds old. A new registration
 supersedes the previous instance. Stale heartbeats return HTTP 409.
 An explicit shutdown revokes only the owning instance. Database records
-remain available for offline discovery. Redis is still required for partner
-replay protection, notifications and the global readiness probe.
+remain available for offline discovery. PostgreSQL also handles replay protection, notifications and readiness checks.
 
 Use POST /services with optional protocol, name, server_id and online filters.
 POST /services/common/SSLEdge with data.online=true returns active SSL Edge instances.
@@ -195,3 +193,14 @@ For /health, /health/live and /health/ready use an empty object for data.
 For /services/register, /services/heartbeat and /services/unregister send
 config and instance in data. For SAKE file transfers send metadata and a
 URL-safe base64 payload in data. Download responses remain binary.
+
+### PostgreSQL notifications
+
+Chat and Query Report each use a dedicated LISTEN connection per backend
+worker. Each authenticated BFMC subscription uses one more. Use direct
+connections or session pooling. Budget these in addition to the SQLAlchemy
+pool. A notification carries a UUID, so large messages and repeated messages
+in one transaction work without exposing the body to every database listener.
+Workers read the body from common.broker_events. Events expire after five
+minutes and subsequent writes prune expired rows in batches. Delivery is
+best effort. Listeners reconnect but do not replay missed notifications.

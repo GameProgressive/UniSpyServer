@@ -87,6 +87,6 @@ psql -X -v ON_ERROR_STOP=1 -f common/migrations/relay_leases.sql
 ```
 
 Grant SELECT, INSERT, UPDATE and DELETE on common.relay_leases if the
-application uses a separate role. Drain existing relay rooms first. Redis
+application uses a separate role. Drain existing relay rooms first. Legacy
 leases are transient and do not migrate. Restart listeners after upgrading
 all workers so they allocate new rooms against the same PostgreSQL database.
