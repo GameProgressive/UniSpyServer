@@ -9,7 +9,7 @@ import socket
 import ssl
 from functools import partial
 
-from aioquic.asyncio import connect
+from aioquic.asyncio.client import connect
 from aioquic.quic.events import ConnectionTerminated
 
 from core.relay.wire import (
@@ -97,13 +97,18 @@ class Game(asyncio.DatagramProtocol):
             return
         self.participant(addr).receive(GAME, data)
 
+    def _send_to_game(self, data, addr):
+        # The initial NAT packet can arrive before the gameplay port is bound.
+        if self.transport is not None:
+            self.transport.sendto(data, addr)
+
     def participant(self, addr):
         if addr not in self.clients:
             client = open_client(
                 GameClient,
                 "Player",
                 addr,
-                lambda data: self.transport.sendto(data, addr),
+                lambda data: self._send_to_game(data, addr),
             )
             client.game = self
             client.connection.ip_endpoint = (
@@ -258,9 +263,13 @@ class Client(Tunnel):
         self.ready = asyncio.Event()
 
     def send_peer(self, path, kind, payload):
+        if self._transport is None:
+            return
         self._transport.sendto(path.packet(kind, payload), path.addr)
 
     def datagram_received(self, data, addr):
+        if not isinstance(data, bytes):
+            return
         if not data.startswith(PREFIX):
             return super().datagram_received(data, addr)
         if self.adapter.tunnel is self and self.adapter.auto and len(data) >= HEAD.size:
@@ -323,6 +332,8 @@ async def run(args, adapter):
                 configuration=config,
                 create_protocol=partial(Client, adapter=adapter),
             ) as tunnel:
+                if not isinstance(tunnel, Client):
+                    raise TypeError("Expected a relay tunnel")
                 for _ in range(5):
                     tunnel.send(HELLO, (0, 0), key)
                     try:
