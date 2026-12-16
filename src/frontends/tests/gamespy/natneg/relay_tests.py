@@ -7,6 +7,28 @@ from frontends.gamespy.protocols.natneg.applications.relay import RelayPorts
 
 
 class PortTests(unittest.TestCase):
+    def setUp(self):
+        from core.contracts.relay_requests import LeaseResult
+        from frontends.gamespy.protocols.natneg.leases import LeaseClient
+
+        self.lease = self.enterContext(patch.object(LeaseClient, "send"))
+        self.lease.side_effect = lambda command: LeaseResult(
+            capacity=2, durations={key: 30 for key in command.sessions}
+        )
+
+    def test_refused_binding_leaves_no_routes(self):
+        main = self.endpoint()
+        ports = RelayPorts(Mock(socket=main), range(0, 1))
+        self.addCleanup(ports.close)
+        a, b, c = [self.endpoint().getsockname() for _ in range(3)]
+        ports.reserve(1, (a, b))
+        self.lease.side_effect = OSError("unavailable")
+        with self.assertRaises(OSError):
+            ports.reserve(2, (a, c))
+        self.assertEqual(len(ports.sessions), 1)
+        self.assertFalse(ports.extra)
+        self.assertEqual(ports.reserve(1, (b, a)), main.getsockname()[1])
+
     def endpoint(self):
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.addCleanup(sock.close)

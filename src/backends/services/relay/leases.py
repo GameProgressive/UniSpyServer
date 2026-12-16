@@ -4,6 +4,7 @@ from uuid import UUID
 
 import core.contracts.relay_requests as fnt
 from core.contracts.relay import address
+from core.settings import runtime_options
 from backends.services.register import leases
 
 from .sessions import plan
@@ -49,6 +50,16 @@ def execute(owner: UUID, command: fnt.LeaseCommand) -> fnt.LeaseResult:
             return result
         try:
             request = plan(command.allocation)
+            result = fnt.LeaseResult(
+                packets_per_second=int(
+                    runtime_options.get("UNISPY_URS_SESSION_PACKETS_PER_SEC", "10000")
+                ),
+                bytes_per_second=int(
+                    runtime_options.get(
+                        "UNISPY_URS_SESSION_BYTES_PER_SEC", str(10 * 1024**2)
+                    )
+                ),
+            )
         except ValueError:
             return result
         ttl, capacity = request.ttl_secs, request.max_participants

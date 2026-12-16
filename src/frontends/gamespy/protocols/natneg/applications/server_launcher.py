@@ -24,6 +24,11 @@ class Network(UdpService):
 
     def start(self):
         if not self.ports.worker.is_alive():
+            config = self.unispy_param.config.model_copy(
+                update={"listening_port": self.ports.main.getsockname()[1]}
+            )
+            self.ports.leases.bind(config)
+            self.ports.renewals.start()
             self.ports.worker.start()
         super().start()
 

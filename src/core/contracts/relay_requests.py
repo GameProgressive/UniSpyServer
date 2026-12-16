@@ -44,3 +44,5 @@ class LeaseCommand(BaseModel):
 class LeaseResult(core.ResultBase):
     durations: dict[str, int] = Field(default_factory=dict)
     capacity: int = 0
+    packets_per_second: int = Field(default=10000, ge=1, le=2**40)
+    bytes_per_second: int = Field(default=10 * 1024**2, ge=1, le=2**40)

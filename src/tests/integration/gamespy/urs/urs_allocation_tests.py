@@ -71,7 +71,7 @@ class AllocationTests(TestCase):
         )
         from fastapi.testclient import TestClient
         from backends.routers.home import app
-        from frontends.gamespy.protocols.natneg.session_relay import leases
+        from frontends.gamespy.protocols.natneg import leases
 
         self.enterContext(
             patch.object(leases, "control_client", return_value=TestClient(app))

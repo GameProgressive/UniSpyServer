@@ -28,7 +28,7 @@ class RelayTests(unittest.TestCase):
         )
         from fastapi.testclient import TestClient
         from backends.routers.home import app
-        from frontends.gamespy.protocols.natneg.session_relay import leases
+        from frontends.gamespy.protocols.natneg import leases
 
         self.enterContext(
             patch.object(leases, "control_client", return_value=TestClient(app))
@@ -178,7 +178,7 @@ class RelayTests(unittest.TestCase):
 
     def test_active_room_renews_then_expires_on_backend_outage(self):
         from time import monotonic, sleep
-        from frontends.gamespy.protocols.natneg.session_relay.leases import LeaseClient
+        from frontends.gamespy.protocols.natneg.leases import LeaseClient
 
         data = self.http.post(
             "/v1/sessions", json={"kind": "peerchat", "ttl_secs": 1}
@@ -234,3 +234,44 @@ class RelayTests(unittest.TestCase):
         )
         execute(owner, close)
         self.assertFalse(execute(owner, renew).durations)
+
+    def test_local_pair_enforces_backend_budget_and_revocation(self):
+        from time import monotonic, sleep
+        from unittest.mock import Mock
+        from backends.services.relay.leases import execute
+        from core.configs import CONFIG
+        from core.contracts.relay_requests import LeaseCommand
+        from frontends.gamespy.protocols.natneg.applications.relay import RelayPorts
+
+        sock = self.enterContext(
+            closing(socket.socket(socket.AF_INET, socket.SOCK_DGRAM))
+        )
+        sock.bind(("127.0.0.1", 0))
+        ports = RelayPorts(Mock(socket=sock), range(0, 1))
+        self.addCleanup(ports.close)
+        config = CONFIG.servers["NatNegotiation"].model_copy(
+            update={
+                "listening_address": "127.0.0.1",
+                "listening_port": sock.getsockname()[1],
+            }
+        )
+        ports.leases.bind(config)
+        ports.renewals.start()
+        a, b = self.a.getsockname(), self.b.getsockname()
+        with patch.dict(runtime_options, UNISPY_URS_SESSION_BYTES_PER_SEC="16"):
+            self.assertEqual(ports.reserve(7, (a, b)), sock.getsockname()[1])
+        room = ports.rooms[7]
+        ports.deliver(sock, a, b"ping", 7)
+        ports.deliver(sock, b, b"ping", 7)
+        self.assertEqual(self.a.recv(64), b"ping")
+        ports.deliver(sock, a, b"x" * 17, None)
+        with self.assertRaises(TimeoutError):
+            self.b.recv(64)
+        execute(config.server_id, LeaseCommand(action="close", sessions=[room.id]))
+        with ports.lock:
+            room.refresh_at = 0
+        deadline = monotonic() + 2
+        while ports.sessions and monotonic() < deadline:
+            sleep(0.05)
+        self.assertFalse(ports.routes)
+        self.assertEqual(ports.reserve(8, (a, b)), sock.getsockname()[1])

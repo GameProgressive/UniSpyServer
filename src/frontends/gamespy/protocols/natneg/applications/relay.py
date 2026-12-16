@@ -5,7 +5,13 @@ from selectors import DefaultSelector, EVENT_READ
 from socket import AF_INET, SOCK_DGRAM, socket
 from threading import Event, Lock, Thread
 from time import monotonic
+from uuid import uuid4
 
+from core.contracts.relay import CreateRelay
+import core.contracts.relay_requests as fnt
+from ..leases import LeaseClient
+
+from frontends.library.network.relay.rate_limit import Budget
 from frontends.library.network.udp_handler import FullDatagramServer, UdpHandler
 
 Endpoint = tuple[str, int]
@@ -17,6 +23,10 @@ class Binding:
     peers: tuple[Endpoint, Endpoint]
     sock: socket
     expires: float
+    id: str
+    budget: Budget | None = None
+    refresh_at: float = 0
+    active: bool = False
     seen: set[Endpoint] = field(default_factory=set)
 
 
@@ -35,27 +45,72 @@ class RelayPorts:
         self.done = Event()
         self.worker = Thread(target=self._receive, name="natneg-ports")
 
+        self.control = Lock()
+        self.leases = LeaseClient()
+        self.sessions: dict[str, Binding] = {}
+        self.renewals = Thread(
+            target=self.leases.maintain,
+            args=(self.done, self.lock, self.sessions, self._drop),
+            name="natneg-leases",
+        )
+
     def reserve(self, cookie: int, peers: tuple[Endpoint, Endpoint]) -> int:
-        with self.lock:
-            now = monotonic()
-            if self.done.is_set() or peers[0] == peers[1]:
-                raise OSError("Invalid NATNEG binding")
-            room = self.rooms.get(cookie)
-            if room:
-                if set(room.peers) != set(peers):
-                    raise OSError("Conflicting NATNEG cookie")
-                return room.sock.getsockname()[1]
-            if len(self.rooms) >= 4096:
-                raise OSError("NATNEG session limit")
-            sock = self.main
-            if any((sock, peer) in self.routes for peer in peers):
-                sock = self._bind()
-                self.extra.add(sock)
-            room = Binding(cookie, peers, sock, now + 30)
-            self.rooms[cookie] = room
-            for peer in peers:
-                self.routes[sock, peer] = room
-            return sock.getsockname()[1]
+        # Serialize competing CONNECTs without blocking the UDP forwarding lock.
+        with self.control:
+            self.expire(monotonic())
+            with self.lock:
+                if self.done.is_set() or peers[0] == peers[1]:
+                    raise OSError("Invalid NATNEG binding")
+                room = self.rooms.get(cookie)
+                if room:
+                    if set(room.peers) != set(peers):
+                        raise OSError("Conflicting NATNEG cookie")
+                    return room.sock.getsockname()[1]
+                if len(self.rooms) >= 4096:
+                    raise OSError("NATNEG session limit")
+                sock = self.main
+                if any((sock, peer) in self.routes for peer in peers):
+                    sock = self._bind()
+            room = Binding(cookie, peers, sock, 0, uuid4().hex)
+            try:
+                request = CreateRelay(
+                    kind="natneg",
+                    label=f"natneg:{cookie & 0xFFFFFFFF:08x}",
+                    participants=[f"{ip}:{port}" for ip, port in peers],
+                    local_only=True,
+                    max_participants=2,
+                    ttl_secs=30,
+                )
+                start = monotonic()
+                result = self.leases.send(
+                    fnt.LeaseCommand(
+                        action="open", sessions=[room.id], allocation=request
+                    )
+                )
+                duration = result.durations.get(room.id)
+                if (
+                    not duration
+                    or result.capacity != 2
+                    or start + duration <= monotonic()
+                ):
+                    raise OSError("Backend refused NATNEG lease")
+                room.budget = Budget(result.packets_per_second, result.bytes_per_second)
+                self.leases.extend(room, start, duration)
+                with self.lock:
+                    if self.done.is_set():
+                        raise OSError("Listener stopped")
+                    if sock is not self.main:
+                        self.extra.add(sock)
+                    self.sessions[room.id] = room
+                    self.rooms[cookie] = room
+                    for peer in peers:
+                        self.routes[sock, peer] = room
+                    return sock.getsockname()[1]
+            except Exception:
+                if sock is not self.main:
+                    sock.close()
+                self.leases.release([room.id])
+                raise
 
     def _bind(self) -> socket:
         host = self.main.getsockname()[0]
@@ -82,21 +137,26 @@ class RelayPorts:
                 room.seen.add(sender)
             if len(room.seen) != 2:
                 return
+            if room.budget is None or not room.budget.admit(now, len(payload), 1):
+                return
             a, b = room.peers
             sock.sendto(payload, b if sender == a else a)
-            room.expires = now + 30
+            room.active = True
+
+    def _drop(self, room: Binding):
+        del self.rooms[room.cookie]
+        del self.sessions[room.id]
+        for peer in room.peers:
+            del self.routes[room.sock, peer]
+        self.extra.discard(room.sock)
+        if room.sock is not self.main:
+            self.retired.add(room.sock)
 
     def expire(self, now: float):
         with self.lock:
-            for key, room in list(self.rooms.items()):
-                if room.expires > now:
-                    continue
-                del self.rooms[key]
-                for peer in room.peers:
-                    del self.routes[room.sock, peer]
-                self.extra.discard(room.sock)
-                if room.sock is not self.main:
-                    self.retired.add(room.sock)
+            for room in list(self.rooms.values()):
+                if room.expires <= now:
+                    self._drop(room)
 
     def _receive(self):
         # Only this thread closes extra sockets, after unregistering them.
@@ -129,10 +189,17 @@ class RelayPorts:
         self.done.set()
         if self.worker.is_alive():
             self.worker.join()
-        with self.lock:
-            for sock in self.extra | self.retired:
-                sock.close()
-            self.extra.clear()
-            self.retired.clear()
-            self.rooms.clear()
-            self.routes.clear()
+        if self.renewals.is_alive():
+            self.renewals.join()
+        with self.control:
+            with self.lock:
+                ids = list(self.sessions)
+                for sock in self.extra | self.retired:
+                    sock.close()
+                self.extra.clear()
+                self.retired.clear()
+                self.rooms.clear()
+                self.routes.clear()
+                self.sessions.clear()
+            self.leases.release(ids)
+            self.leases.http.close()
