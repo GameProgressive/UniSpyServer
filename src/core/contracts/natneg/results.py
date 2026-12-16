@@ -15,6 +15,7 @@ class AddressCheckResult(CommonResultBase):
 
 class ConnectResult(ResultBase):
     is_both_client_ready: bool
+    relay_peers: tuple[tuple[str, int], tuple[str, int]] | None = None
     status: ConnectPacketStatus | None
     ip: str | None
     port: int | None

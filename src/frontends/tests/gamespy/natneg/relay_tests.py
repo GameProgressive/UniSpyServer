@@ -27,3 +27,52 @@ class PortTests(unittest.TestCase):
         ports.expire(float("inf"))
         self.assertFalse(ports.routes)
         self.assertEqual(ports.reserve(3, (a, c)), main.getsockname()[1])
+
+    def test_same_game_socket_two_bidirectional_pairs(self):
+        from core.configs import CONFIG
+        from core.listener import LogWriter
+        from frontends.library.abstractions.connections import ServerParams
+        from frontends.gamespy.protocols.natneg.applications.client import Client
+        from frontends.gamespy.protocols.natneg.applications.server_launcher import (
+            Network,
+        )
+
+        config = CONFIG.servers["NatNegotiation"].model_copy(
+            update={"listening_address": "127.0.0.1", "listening_port": 0}
+        )
+        net = Network(ServerParams(config, Client, LogWriter(Mock())))
+        self.addCleanup(net.stop)
+        net.start()
+        a, b, c, outsider = [self.endpoint() for _ in range(4)]
+        host, main = net.ports.main.getsockname()
+
+        def negotiate(cookie, peer):
+            port = net.ports.reserve(cookie, (a.getsockname(), peer.getsockname()))
+            address = (host, port)
+            ping = bytes.fromhex("fdfc1e666ab20307") + cookie.to_bytes(4) + bytes(8)
+            outsider.sendto(ping, address)
+            peer.sendto(ping, address)
+            a.sendto(ping, address)
+            import select
+
+            ready, _, _ = select.select([a, peer], [], [], 1)
+            self.assertTrue(ready)
+            self.assertEqual(ready[0].recvfrom(1024), (ping, address))
+            return address
+
+        first = negotiate(1, b)
+        second = negotiate(2, c)
+        self.assertEqual(first[1], main)
+        self.assertNotEqual(first, second)
+        outsider.sendto(b"spoof", second)
+        a.sendto(bytes.fromhex("fdfc1e666ab20307") + bytes(12), second)
+        a.sendto(b"for B", first)
+        a.sendto(b"for C", second)
+        self.assertEqual(b.recvfrom(1024), (b"for B", first))
+        self.assertEqual(c.recvfrom(1024), (b"for C", second))
+        b.sendto(b"from B", first)
+        c.sendto(b"from C", second)
+        self.assertEqual(
+            {a.recvfrom(1024) for _ in range(2)},
+            {(b"from B", first), (b"from C", second)},
+        )

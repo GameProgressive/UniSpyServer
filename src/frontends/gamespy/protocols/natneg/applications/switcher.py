@@ -1,5 +1,6 @@
 from frontends.gamespy.library.abstractions.switcher import SwitcherBase
 
+from ..abstractions.contracts import MAGIC_DATA
 from ..abstractions.handler import CmdHandlerBase
 from ..aggregates.enums import CommandName
 from ..contracts.requests import (
@@ -7,8 +8,10 @@ from ..contracts.requests import (
     ConnectAckRequest,
     ConnectRequest,
     ErtAckRequest,
+    GameTrafficRequest,
     InitRequest,
     NatifyRequest,
+    PingRequest,
     ReportRequest,
 )
 from .client import Client
@@ -17,8 +20,10 @@ from .handlers import (
     ConnectAckHandler,
     ConnectHandler,
     ErtAckHandler,
+    GameTrafficHandler,
     InitHandler,
     NatifyHandler,
+    PingHandler,
     ReportHandler,
 )
 
@@ -33,21 +38,39 @@ class Switcher(SwitcherBase):
         assert isinstance(raw_request, bytes)
 
     def _process_raw_request(self) -> None:
-        if len(self._raw_request) < 8:
-            self._client.log_debug("incoming buffer length is not valid")
+        raw = self._raw_request
+        if not raw.startswith(MAGIC_DATA):
+            if raw and self._client.relay:
+                self._requests.append((CommandName.RELAY_MSG, raw))
             return
-        name = self._raw_request[7]
-        if name not in CommandName:
-            self._client.log_debug(f"Request: {name} is not a valid request.")
+        if len(raw) < 12:
             return
-        self._requests.append((CommandName(name), self._raw_request))
+        try:
+            name = CommandName(raw[7])
+        except ValueError:
+            return
+        if name == CommandName.PING:
+            if len(raw) == 20:
+                self._requests.append((name, raw))
+            return
+        relay = self._client.relay
+        if name != CommandName.RELAY_MSG and (
+            not relay or self._client.udp_socket is relay.main
+        ):
+            self._requests.append((name, raw))
 
     def _create_cmd_handlers(
-        self, name: CommandName, raw_request: bytes
+        self, name: object, raw_request: object
     ) -> CmdHandlerBase | None:
         assert isinstance(name, CommandName)
         assert isinstance(raw_request, bytes)
         match name:
+            case CommandName.PING:
+                return PingHandler(self._client, PingRequest.gs_parse(raw_request))
+            case CommandName.RELAY_MSG:
+                return GameTrafficHandler(
+                    self._client, GameTrafficRequest.gs_parse(raw_request)
+                )
             case CommandName.NATIFY_REQUEST:
                 return NatifyHandler(self._client, NatifyRequest.gs_parse(raw_request))
             case CommandName.INIT:

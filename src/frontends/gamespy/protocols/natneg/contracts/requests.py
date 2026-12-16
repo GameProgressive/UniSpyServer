@@ -120,3 +120,18 @@ class ReportRequest(fnt.ReportRequest, CommonRequestBase):
         data = ReportRequest(**data_dict)
 
         return data
+
+
+class GameTrafficRequest(RequestBase):
+    """Opaque game payload. Cookie is resolved from the bound socket, never from game bytes."""
+
+    @staticmethod
+    def gs_parse(raw_request: bytes) -> "GameTrafficRequest":
+        from ..aggregates.enums import CommandName
+
+        return GameTrafficRequest(
+            raw_request=raw_request,
+            command_name=CommandName.RELAY_MSG,
+            version=0,
+            cookie=0,
+        )

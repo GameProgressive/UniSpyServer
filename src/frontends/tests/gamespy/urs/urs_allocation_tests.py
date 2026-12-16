@@ -215,14 +215,18 @@ class AllocationTests(TestCase):
         )
         self.db.flush()
 
-    def test_natneg_keeps_legacy_gtr_when_urs_unset(self):
+    def test_natneg_delegates_observed_pair_to_listener_without_urs(self):
         os.environ.pop("UNISPY_URS_API_URL")
         self.init_pair()
         self.install_gtr()
         result = self.connect(0)
+        self.assertEqual(result.status, ConnectPacketStatus.NO_ERROR)
         self.assertEqual(
-            (result.ip, result.port, result.status),
-            ("192.0.2.44", 21600, ConnectPacketStatus.NO_ERROR),
+            result.relay_peers, tuple(peer.getsockname() for peer in self.peers)
+        )
+        self.assertEqual(
+            self.connect(1).relay_peers,
+            tuple(peer.getsockname() for peer in reversed(self.peers)),
         )
         self.assertEqual(self.sessions(), 0)
 

@@ -109,18 +109,24 @@ class ConnectHandler(HandlerBase):
         nat_fail_infos = data.get_nat_result_info_by_ip(
             init_infos_1[0].public_ip, self._session
         )
-        if not self.direct_only and os.getenv("UNISPY_URS_API_URL"):
+        if not self.direct_only:
             # Both sides must select the same relay, even when only one reported failure.
             if init_infos_1[0].public_ip != init_infos_2[0].public_ip:
                 nat_fail_infos = nat_fail_infos + data.get_nat_result_info_by_ip(
                     init_infos_2[0].public_ip, self._session
                 )
             self._relay_peers = []
+            self._local_peers = []
             for infos in (init_infos_1, init_infos_2):
                 ports = {entry.port_type: entry for entry in infos}
                 peer = (
                     ports.get(NatPortType.GP) or ports.get(NatPortType.NN3) or infos[0]
                 )
+                if peer.use_game_port and NatPortType.GP not in ports:
+                    self._is_valid = False
+                    return
+                if peer.server_id == self._request.info.server_id:
+                    self._local_peers.append((peer.public_ip, peer.public_port))
                 self._relay_peers.append(f"{peer.public_ip}:{peer.public_port}")
         self._strategy = NatStrategy.USE_GAME_TRAFFIC_RALEY
         if not self.direct_only and any(
@@ -203,21 +209,17 @@ class ConnectHandler(HandlerBase):
                     cookie=cookie,
                 )
                 return
-            # get a small number of players server from database
-            relay_servers = data.get_game_traffic_relay_servers(self._session, 5)
-            # select strategy to choose one gtr server
-            if len(relay_servers) == 0:
-                raise NatNegException(
-                    "No relay server found, please check the database"
-                )
-            rs = relay_servers[0]
-            assert isinstance(rs.public_ip, str)
-            assert isinstance(rs.public_port, int)
+            # Only the listener which observed both game sockets can reserve them.
+            # The frontend fills in the bound address before encoding CONNECT.
+            ready = len(set(self._local_peers)) == 2
             self._result = ConnectResult(
                 is_both_client_ready=True,
-                ip=rs.public_ip,
-                port=rs.public_port,
-                status=ConnectPacketStatus.NO_ERROR,
+                ip="0.0.0.0",
+                port=0,
+                relay_peers=tuple(self._local_peers) if ready else None,
+                status=ConnectPacketStatus.NO_ERROR
+                if ready
+                else ConnectPacketStatus.INIT_PACKET_TIMEOUT,
                 version=self._request.data.version,
                 cookie=self._request.data.cookie,
             )

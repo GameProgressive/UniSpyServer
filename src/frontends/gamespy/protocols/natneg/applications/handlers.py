@@ -1,14 +1,21 @@
+import os
+import socket
+from ipaddress import IPv4Address
+
 from ..abstractions.handler import CmdHandlerBase
 from ..aggregates.enums import (
     CommandName,
+    ConnectPacketStatus,
 )
 from ..contracts.requests import (
     AddressCheckRequest,
     ConnectAckRequest,
     ConnectRequest,
     ErtAckRequest,
+    GameTrafficRequest,
     InitRequest,
     NatifyRequest,
+    PingRequest,
     ReportRequest,
 )
 from ..contracts.responses import (
@@ -72,7 +79,38 @@ class ConnectAckHandler(CmdHandlerBase):
         )
 
 
+class PingHandler(CmdHandlerBase):
+    _client: Client
+    _request: PingRequest
+
+    def _data_operate(self):
+        self._client.deliver(self._request.raw_request, self._request.cookie)
+
+
+class GameTrafficHandler(CmdHandlerBase):
+    _client: Client
+    _request: GameTrafficRequest
+
+    def _data_operate(self):
+        self._client.deliver(self._request.raw_request, None)
+
+
 class ConnectHandler(CmdHandlerBase):
+    _client: Client
+
+    def _advertised_ip(self) -> str:
+        ip = IPv4Address(
+            os.getenv("UNISPY_NATNEG_PUBLIC_IP")
+            or self._client.server_config.listening_address
+        )
+        if not ip.is_unspecified:
+            return str(ip)
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+            probe.connect(
+                (self._client.connection.remote_ip, self._client.connection.remote_port)
+            )
+            return probe.getsockname()[0]
+
     _request: ConnectRequest
     _result: ConnectResult
     _response: ConnectResponse
@@ -87,6 +125,19 @@ class ConnectHandler(CmdHandlerBase):
                 f"init cache is not enough for cookie: {self._request.cookie}"
             )
             return
+        if self._result.relay_peers is not None:
+            try:
+                if not self._client.relay:
+                    raise OSError("Missing NATNEG listener")
+                ip = self._advertised_ip()
+                self._result.port = self._client.relay.reserve(
+                    self._result.cookie, self._result.relay_peers
+                )
+                self._result.ip = ip
+            except (ValueError, OSError) as exc:
+                self._client.log_warn(str(exc))
+                self._result.status = ConnectPacketStatus.INIT_PACKET_TIMEOUT
+                self._result.ip, self._result.port = "0.0.0.0", 0
         super()._response_construct()
 
 

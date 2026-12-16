@@ -115,12 +115,13 @@ class RelayPorts:
                     selector.register(sock, EVENT_READ, sock)
                 active = current
                 for key, _ in selector.select(0.05):
-                    addr = None
+                    addr = ("", 0)
+                    packet = b""
                     try:
                         packet, addr = key.data.recvfrom(65535)
                         UdpHandler((packet, key.data), addr, self.server)
                     except Exception:
-                        self.server.handle_error(None, addr)
+                        self.server.handle_error((packet, key.data), addr)
             for sock in active:
                 sock.close()
 
