@@ -1,4 +1,4 @@
-import core.contracts.base as lib
+import core.contracts.base as core
 from core.contracts.natneg.enums import (
     CommandName,
     NatClientIndex,
@@ -9,7 +9,7 @@ from core.contracts.natneg.enums import (
 MAGIC_DATA = b"\xfd\xfc\x1e\x66\x6a\xb2"
 
 
-class RequestBase(lib.RequestBase):
+class RequestBase(core.RequestBase):
     version: int
     cookie: int
     """
@@ -19,7 +19,7 @@ class RequestBase(lib.RequestBase):
     raw_request: bytes
 
 
-class ResultBase(lib.ResultBase):
+class ResultBase(core.ResultBase):
     packet_type: ResponseType
     version: int
     cookie: int

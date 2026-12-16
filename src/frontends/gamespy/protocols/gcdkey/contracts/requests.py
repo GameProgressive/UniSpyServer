@@ -3,7 +3,7 @@
 import re
 from itertools import cycle
 
-from core.contracts.gcdkey import requests as shared
+import core.contracts.gcdkey.requests as fnt
 from frontends.gamespy.library.abstractions.contracts import RequestBase
 
 
@@ -69,21 +69,21 @@ class PacketRequest(RequestBase):
         raise ValueError("unknown command")
 
 
-class Auth(shared.Auth, PacketRequest):
+class Auth(fnt.Auth, PacketRequest):
     pass
 
 
-class Disconnect(shared.Disconnect, PacketRequest):
+class Disconnect(fnt.Disconnect, PacketRequest):
     pass
 
 
-class Reauth(shared.Reauth, PacketRequest):
+class Reauth(fnt.Reauth, PacketRequest):
     pass
 
 
-class Unavailable(shared.Unavailable, PacketRequest):
+class Unavailable(fnt.Unavailable, PacketRequest):
     pass
 
 
-class KeepAlive(shared.KeepAlive, PacketRequest):
+class KeepAlive(fnt.KeepAlive, PacketRequest):
     pass

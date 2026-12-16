@@ -1,9 +1,9 @@
 from typing import Literal
 
-from core.contracts.gateway import Request
-from core.contracts.web_command import WebCommand
+import core.contracts.gateway as gateway
+import core.contracts.web_command as web_command
 
 
-class Crysis2Request(Request):
-    command: WebCommand
+class Crysis2Request(gateway.Request):
+    command: web_command.WebCommand
     listener: Literal["Crysis2"] = "Crysis2"

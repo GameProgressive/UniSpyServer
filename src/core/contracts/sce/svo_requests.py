@@ -1,9 +1,9 @@
 from typing import Literal
 
-from core.contracts.gateway import Request
-from core.contracts.sce.svo import Command
+import core.contracts.gateway as gateway
+import core.contracts.sce.svo as svo
 
 
-class SVORequest(Request):
-    command: Command
+class SVORequest(gateway.Request):
+    command: svo.Command
     listener: Literal["SVO", "SVOExtra"] = "SVO"

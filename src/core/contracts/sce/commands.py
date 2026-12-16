@@ -2,7 +2,7 @@
 
 from pydantic import Field
 
-from core.contracts.base import ResultBase
+import core.contracts.base as core
 from core.contracts.gateway import Delivery, Message
 
 
@@ -69,7 +69,7 @@ class Push(Delivery):
     tag: int | None = Field(default=None, ge=0, le=127)
 
 
-class Reply(Message, ResultBase):
+class Reply(Message, core.ResultBase):
     status: int = 200
     body: bytes = Field(default=b"", repr=False)
     close: bool = False

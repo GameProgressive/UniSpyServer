@@ -4,8 +4,9 @@ from ipaddress import ip_address
 from typing import Literal
 
 from pydantic import Field, field_validator
+from pydantic.json_schema import SkipJsonSchema
 
-from core.contracts.base import ResultBase
+import core.contracts.base as core
 from core.contracts.gateway import Message
 
 MAX_BODY = 16 * 1024**2
@@ -16,7 +17,7 @@ class Request(Message):
     method: Literal["GET", "POST", "HEAD", "DELETE", "PUT", "TCP"]
     path: str = Field(pattern=r"^/[^?#\x00-\x20\x7f]*$", max_length=8192)
     query: str = Field(default="", max_length=65535, repr=False)
-    client_ip: str = "127.0.0.1"
+    client_ip: SkipJsonSchema[str] = Field(default="127.0.0.1", exclude=True)
     body: bytes = Field(default=b"", max_length=MAX_BODY, repr=False)
 
     @field_validator("client_ip")
@@ -25,6 +26,6 @@ class Request(Message):
         return str(ip_address(value))
 
 
-class Response(Message, ResultBase):
+class Response(Message, core.ResultBase):
     status: int = Field(default=200, ge=200, le=599)
     body: bytes = Field(default=b"", max_length=MAX_REPLY, repr=False)

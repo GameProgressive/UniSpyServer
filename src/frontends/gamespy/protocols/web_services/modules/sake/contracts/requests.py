@@ -1,4 +1,4 @@
-import core.contracts.web_services.sake.requests as shared
+import core.contracts.web_services.sake.requests as fnt
 from frontends.gamespy.library.abstractions.contracts import HttpData
 from frontends.gamespy.protocols.web_services.modules.sake.abstractions.contracts import (
     RequestBase,
@@ -9,7 +9,7 @@ def _items(value):
     return value if isinstance(value, list) else [value]
 
 
-class CreateRecordRequest(shared.CreateRecordRequest, RequestBase):
+class CreateRecordRequest(fnt.CreateRecordRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "CreateRecordRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -19,7 +19,7 @@ class CreateRecordRequest(shared.CreateRecordRequest, RequestBase):
         return data
 
 
-class DeleteRecordRequest(shared.DeleteRecordRequest, RequestBase):
+class DeleteRecordRequest(fnt.DeleteRecordRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "DeleteRecordRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -29,7 +29,7 @@ class DeleteRecordRequest(shared.DeleteRecordRequest, RequestBase):
         return data
 
 
-class GetMyRecordsRequest(shared.GetMyRecordsRequest, RequestBase):
+class GetMyRecordsRequest(fnt.GetMyRecordsRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "GetMyRecordsRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -40,7 +40,7 @@ class GetMyRecordsRequest(shared.GetMyRecordsRequest, RequestBase):
         return data
 
 
-class GetRandomRecordsRequest(shared.GetRandomRecordsRequest, RequestBase):
+class GetRandomRecordsRequest(fnt.GetRandomRecordsRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "GetRandomRecordsRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -52,13 +52,13 @@ class GetRandomRecordsRequest(shared.GetRandomRecordsRequest, RequestBase):
         return data
 
 
-class GetRecordLimitRequest(shared.GetRecordLimitRequest, RequestBase):
+class GetRecordLimitRequest(fnt.GetRecordLimitRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "GetRecordLimitRequest":
         return GetRecordLimitRequest(**RequestBase.gs_parse(raw_request).model_dump())
 
 
-class GetSpecificRecordsRequest(shared.GetSpecificRecordsRequest, RequestBase):
+class GetSpecificRecordsRequest(fnt.GetSpecificRecordsRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "GetSpecificRecordsRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -69,7 +69,7 @@ class GetSpecificRecordsRequest(shared.GetSpecificRecordsRequest, RequestBase):
         return data
 
 
-class RateRecordRequest(shared.RateRecordRequest, RequestBase):
+class RateRecordRequest(fnt.RateRecordRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "RateRecordRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -81,7 +81,7 @@ class RateRecordRequest(shared.RateRecordRequest, RequestBase):
         return data
 
 
-class SearchForRecordsRequest(shared.SearchForRecordsRequest, RequestBase):
+class SearchForRecordsRequest(fnt.SearchForRecordsRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "SearchForRecordsRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -107,7 +107,7 @@ class SearchForRecordsRequest(shared.SearchForRecordsRequest, RequestBase):
         return data
 
 
-class UpdateRecordRequest(shared.UpdateRecordRequest, RequestBase):
+class UpdateRecordRequest(fnt.UpdateRecordRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "UpdateRecordRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -118,7 +118,7 @@ class UpdateRecordRequest(shared.UpdateRecordRequest, RequestBase):
         return data
 
 
-class GetRecordCountRequest(shared.GetRecordCountRequest, RequestBase):
+class GetRecordCountRequest(fnt.GetRecordCountRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "GetRecordCountRequest":
         return GetRecordCountRequest(**RequestBase.gs_parse(raw_request).model_dump())

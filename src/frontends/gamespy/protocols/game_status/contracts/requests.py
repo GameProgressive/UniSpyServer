@@ -1,4 +1,4 @@
-import core.contracts.game_status.requests as shared
+import core.contracts.game_status.requests as fnt
 from frontends.gamespy.protocols.game_status.abstractions.contracts import RequestBase
 from frontends.gamespy.protocols.game_status.aggregations.enums import (
     AuthMethod,
@@ -6,7 +6,7 @@ from frontends.gamespy.protocols.game_status.aggregations.enums import (
 from frontends.gamespy.protocols.game_status.aggregations.exceptions import GSException
 
 
-class AuthGameRequest(shared.AuthGameRequest, RequestBase):
+class AuthGameRequest(fnt.AuthGameRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "AuthGameRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -19,7 +19,7 @@ class AuthGameRequest(shared.AuthGameRequest, RequestBase):
         return data
 
 
-class AuthPlayerRequest(shared.AuthPlayerRequest, RequestBase):
+class AuthPlayerRequest(fnt.AuthPlayerRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "AuthPlayerRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -51,7 +51,7 @@ class AuthPlayerRequest(shared.AuthPlayerRequest, RequestBase):
         return data
 
 
-class GetPlayerDataRequest(shared.GetPlayerDataRequest, RequestBase):
+class GetPlayerDataRequest(fnt.GetPlayerDataRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "GetPlayerDataRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -71,7 +71,7 @@ class GetPlayerDataRequest(shared.GetPlayerDataRequest, RequestBase):
         return data
 
 
-class GetProfileIdRequest(shared.GetProfileIdRequest, RequestBase):
+class GetProfileIdRequest(fnt.GetProfileIdRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "GetProfileIdRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -82,7 +82,7 @@ class GetProfileIdRequest(shared.GetProfileIdRequest, RequestBase):
         return data
 
 
-class NewGameRequest(shared.NewGameRequest, RequestBase):
+class NewGameRequest(fnt.NewGameRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "NewGameRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -95,8 +95,8 @@ class NewGameRequest(shared.NewGameRequest, RequestBase):
         return data
 
 
-class SetPlayerDataRequest(shared.SetPlayerDataRequest, RequestBase):
-    __doc__ = shared.SetPlayerDataRequest.__doc__
+class SetPlayerDataRequest(fnt.SetPlayerDataRequest, RequestBase):
+    __doc__ = fnt.SetPlayerDataRequest.__doc__
 
     @staticmethod
     def gs_parse(raw_request: str) -> "SetPlayerDataRequest":
@@ -112,16 +112,16 @@ class SetPlayerDataRequest(shared.SetPlayerDataRequest, RequestBase):
         return data
 
 
-class UpdateGameRequest(shared.UpdateGameRequest, RequestBase):
+class UpdateGameRequest(fnt.UpdateGameRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "UpdateGameRequest":
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
-        from core.contracts.game_status.snapshot import fields_for
+        import core.contracts.game_status.snapshot as snapshot
 
         data_dict["game_data"] = data.request_dict["gamedata"]
         try:
-            data_dict["fields"] = fields_for(data_dict["game_data"])
+            data_dict["fields"] = snapshot.fields_for(data_dict["game_data"])
         except ValueError:
             data_dict["fields"] = None
         data_dict["is_done"] = data.request_dict["done"]

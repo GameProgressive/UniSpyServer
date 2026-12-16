@@ -169,11 +169,11 @@ class ClientMessageHandler(HandlerBase):
         assert isinstance(cache.instant_key, str)
         assert isinstance(cache.server_id, UUID)
         import backends.protocols.gamespy.query_report.requests as qr_v2
-        import core.contracts.query_report.v2.requests as qr_v2_fnt
+        import core.contracts.query_report.v2.requests as fnt
 
         qr_request = qr_v2.ClientMessageRequest(
             info=self._request.info,
-            data=qr_v2_fnt.ClientMessageRequest.model_validate(
+            data=fnt.ClientMessageRequest.model_validate(
                 self._request.data.model_dump()
             ),
         )

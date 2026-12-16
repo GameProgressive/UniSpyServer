@@ -1,9 +1,9 @@
 from typing import Literal
 
-from core.contracts.gateway import Request
-from core.contracts.tonyhawk import Command
+import core.contracts.gateway as gateway
+import core.contracts.tonyhawk as tonyhawk
 
 
-class TonyHawkRequest(Request):
-    command: Command
+class TonyHawkRequest(gateway.Request):
+    command: tonyhawk.Command
     listener: Literal["TonyHawk"] = "TonyHawk"

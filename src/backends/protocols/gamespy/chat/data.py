@@ -6,6 +6,7 @@ from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+import core.contracts.chat.requests as fnt
 from backends.library.database.pg_orm import (
     ChatChannelCaches,
     ChatChannelUserCaches,
@@ -24,7 +25,6 @@ from core.contracts.chat.exceptions import (
     NoSuchNickException,
     NoUniqueNickException,
 )
-from core.contracts.chat.requests import ListRequest
 from core.contracts.chat.results import ListResult, WhoIsResult
 
 
@@ -448,7 +448,7 @@ def add_invited(channel_name: str, client_ip: str, client_port: int, session: Se
 
 
 def list_channels(
-    request: ListRequest, user: ChatUserCaches, session: Session
+    request: fnt.ListRequest, user: ChatUserCaches, session: Session
 ) -> list[ListResult.ListInfo]:
     """Count all members and test visibility in a single grouped query."""
     if request.max_number_of_channels == 0:

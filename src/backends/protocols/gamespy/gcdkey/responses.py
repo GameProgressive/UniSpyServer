@@ -6,12 +6,12 @@ class PacketResponse(DataResponse):
     result: PacketResult
 
 
+import core.contracts.base as core
 from backends.library.abstractions.contracts import DataResponse
-from core.contracts.base import ResultBase
 from core.contracts.gcdkey.results import Reply
 
 
-class ExpireResult(ResultBase):
+class ExpireResult(core.ResultBase):
     replies: list[Reply]
 
 

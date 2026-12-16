@@ -2,14 +2,14 @@ import socket
 import struct
 from socket import inet_ntoa
 
-import core.contracts.natneg.requests as shared
+import core.contracts.natneg.requests as fnt
 from frontends.gamespy.protocols.natneg.abstractions.contracts import (
     CommonRequestBase,
     RequestBase,
 )
 
 
-class AddressCheckRequest(shared.AddressCheckRequest, CommonRequestBase):
+class AddressCheckRequest(fnt.AddressCheckRequest, CommonRequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "AddressCheckRequest":
         data = CommonRequestBase.gs_parse(raw_request)
@@ -17,7 +17,7 @@ class AddressCheckRequest(shared.AddressCheckRequest, CommonRequestBase):
         return data
 
 
-class PingRequest(shared.PingRequest, RequestBase):
+class PingRequest(fnt.PingRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "PingRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -32,7 +32,7 @@ class PingRequest(shared.PingRequest, RequestBase):
         return data
 
 
-class ConnectAckRequest(shared.ConnectAckRequest, RequestBase):
+class ConnectAckRequest(fnt.ConnectAckRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "ConnectAckRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -42,8 +42,8 @@ class ConnectAckRequest(shared.ConnectAckRequest, RequestBase):
         return data
 
 
-class ConnectRequest(shared.ConnectRequest, CommonRequestBase):
-    __doc__ = shared.ConnectRequest.__doc__
+class ConnectRequest(fnt.ConnectRequest, CommonRequestBase):
+    __doc__ = fnt.ConnectRequest.__doc__
 
     @staticmethod
     def gs_parse(raw_request: bytes) -> "ConnectRequest":
@@ -52,7 +52,7 @@ class ConnectRequest(shared.ConnectRequest, CommonRequestBase):
         return data
 
 
-class ErtAckRequest(shared.ErtAckRequest, CommonRequestBase):
+class ErtAckRequest(fnt.ErtAckRequest, CommonRequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "ErtAckRequest":
         data = CommonRequestBase.gs_parse(raw_request)
@@ -60,7 +60,7 @@ class ErtAckRequest(shared.ErtAckRequest, CommonRequestBase):
         return data
 
 
-class InitRequest(shared.InitRequest, CommonRequestBase):
+class InitRequest(fnt.InitRequest, CommonRequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "InitRequest":
         data = CommonRequestBase.gs_parse(raw_request)
@@ -82,7 +82,7 @@ class InitRequest(shared.InitRequest, CommonRequestBase):
         return data
 
 
-class NatifyRequest(shared.NatifyRequest, CommonRequestBase):
+class NatifyRequest(fnt.NatifyRequest, CommonRequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "NatifyRequest":
         data = CommonRequestBase.gs_parse(raw_request)
@@ -90,7 +90,7 @@ class NatifyRequest(shared.NatifyRequest, CommonRequestBase):
         return data
 
 
-class PreInitRequest(shared.PreInitRequest, RequestBase):
+class PreInitRequest(fnt.PreInitRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "PreInitRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -104,7 +104,7 @@ class PreInitRequest(shared.PreInitRequest, RequestBase):
         return data
 
 
-class ReportRequest(shared.ReportRequest, CommonRequestBase):
+class ReportRequest(fnt.ReportRequest, CommonRequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "ReportRequest":
         data = CommonRequestBase.gs_parse(raw_request)

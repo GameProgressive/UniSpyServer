@@ -1,6 +1,6 @@
-from core.contracts.dwc.http import Request
-from core.contracts.dwc.mail import MailRequest
+import core.contracts.dwc.http as http
+import core.contracts.dwc.mail as mail
 
 
-class WiiConnect24Request(Request):
-    command: MailRequest
+class WiiConnect24Request(http.Request):
+    command: mail.MailRequest

@@ -1,4 +1,4 @@
-import core.contracts.base as lib
+import core.contracts.base as core
 from core.contracts.query_report.game_server_info import (
     GameServerInfo,
 )
@@ -11,13 +11,13 @@ from core.contracts.server_browser.v2.enums import (
 QUERY_REPORT_DEFAULT_PORT: int = 6500
 
 
-class RequestBase(lib.RequestBase):
+class RequestBase(core.RequestBase):
     request_length: int
     raw_request: bytes
     command_name: CommandName
 
 
-class ResultBase(lib.ResultBase):
+class ResultBase(core.ResultBase):
     pass
 
 

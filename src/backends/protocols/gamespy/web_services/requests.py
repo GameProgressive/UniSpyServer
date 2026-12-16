@@ -1,12 +1,16 @@
 import backends.library.abstractions.contracts as lib
+import core.contracts.web_services.altas.statistics as statistics
 import core.contracts.web_services.auth.requests as fnt_auth
 import core.contracts.web_services.base as fnt
 import core.contracts.web_services.direct2game.requests as fnt_d2g
 import core.contracts.web_services.sake.requests as fnt_sake
-from core.contracts.web_services.altas.statistics import StatisticsRequest
 
 
-class WebRequestBase(lib.RequestBase):
+class RequestBase(lib.RequestBase):
+    data: fnt.RequestBase
+
+
+class WebRequestBase(RequestBase):
     data: fnt.RequestBase
 
 
@@ -106,5 +110,5 @@ class TransferRequest(WebRequestBase):
     data: files.TransferRequest
 
 
-class StatisticsEnvelope(lib.RequestBase):
-    data: StatisticsRequest
+class StatisticsEnvelope(RequestBase):
+    data: statistics.StatisticsRequest

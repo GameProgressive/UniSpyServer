@@ -1,6 +1,6 @@
-from core.contracts.dwc.http import Request
-from core.contracts.dwc.pokemon import Record
+import core.contracts.dwc.http as http
+import core.contracts.dwc.pokemon as pokemon
 
 
-class PokemonValidationRequest(Request):
-    records: list[Record | None]
+class PokemonValidationRequest(http.Request):
+    records: list[pokemon.Record | None]

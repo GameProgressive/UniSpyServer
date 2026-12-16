@@ -1,12 +1,12 @@
-import core.contracts.base as lib
+import core.contracts.base as core
 from core.contracts.server_browser.v1.enums import CommandName
 
 
-class RequestBase(lib.RequestBase):
+class RequestBase(core.RequestBase):
     request_dict: dict[str, str]
     raw_request: str
     command_name: CommandName
 
 
-class ResultBase(lib.ResultBase):
+class ResultBase(core.ResultBase):
     pass

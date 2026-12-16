@@ -3,8 +3,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from core.contracts.base import ResultBase
-from core.contracts.gcdkey.requests import UInt32
+import core.contracts.base as core
+import core.contracts.gcdkey.requests as fnt
 
 REAUTH_SECONDS = 5
 
@@ -17,10 +17,10 @@ class Reply(BaseModel):
     ip: IPv4Address
     port: int = Field(ge=1, le=65535)
     key_hash: str = Field(pattern=r"^(?:[a-f0-9]{32})?$")
-    session_key: UInt32
+    session_key: fnt.UInt32
     error: Failure | None = None
     challenge: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
 
 
-class PacketResult(ResultBase):
+class PacketResult(core.ResultBase):
     reply: Reply | None

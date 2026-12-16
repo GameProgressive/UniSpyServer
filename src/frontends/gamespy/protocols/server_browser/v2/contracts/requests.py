@@ -1,6 +1,6 @@
 from socket import inet_ntoa
 
-import core.contracts.server_browser.v2.requests as shared
+import core.contracts.server_browser.v2.requests as fnt
 from frontends.gamespy.protocols.server_browser.v2.abstractions.contracts import (
     AdHocRequestBase,
     RequestBase,
@@ -15,7 +15,7 @@ from frontends.gamespy.protocols.server_browser.v2.aggregations.exceptions impor
 )
 
 
-class ServerListRequest(shared.ServerListRequest, ServerListUpdateOptionRequestBase):
+class ServerListRequest(fnt.ServerListRequest, ServerListUpdateOptionRequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "ServerListRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -69,7 +69,7 @@ class ServerListRequest(shared.ServerListRequest, ServerListUpdateOptionRequestB
         return data
 
 
-class ClientMessageRequest(shared.ClientMessageRequest, RequestBase):
+class ClientMessageRequest(fnt.ClientMessageRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "ClientMessageRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -83,7 +83,7 @@ class ClientMessageRequest(shared.ClientMessageRequest, RequestBase):
         return data
 
 
-class ServerInfoRequest(shared.ServerInfoRequest, AdHocRequestBase):
+class ServerInfoRequest(fnt.ServerInfoRequest, AdHocRequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "ServerInfoRequest":
         data = AdHocRequestBase.gs_parse(raw_request)

@@ -1,9 +1,9 @@
 from typing import Literal
 
-from core.contracts.arcade import ArcadeFields
-from core.contracts.gateway import Request
+import core.contracts.arcade as arcade
+import core.contracts.gateway as gateway
 
 
-class ArcadeRequest(Request):
-    command: ArcadeFields
+class ArcadeRequest(gateway.Request):
+    command: arcade.ArcadeFields
     listener: Literal["Arcade"] = "Arcade"

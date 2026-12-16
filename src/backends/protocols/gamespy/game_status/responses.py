@@ -28,11 +28,11 @@ class SetPlayerDataResponse(DataResponse):
     result: SetPlayerDataResult
 
 
+import core.contracts.base as core
 from backends.library.abstractions.contracts import DataResponse
-from core.contracts.base import ResultBase
 
 
-class StatisticsResult(ResultBase):
+class StatisticsResult(core.ResultBase):
     text: str | None
 
 

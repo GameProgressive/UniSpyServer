@@ -1,5 +1,5 @@
+import core.contracts.base as core
 from backends.library.abstractions.contracts import DataResponse
-from core.contracts.base import ResultBase
 from core.contracts.web_services.altas.statistics import StatisticsResult
 from core.contracts.web_services.auth.results import (
     CreateUserAccountResult,
@@ -98,7 +98,7 @@ class RateRecordResponse(DataResponse):
     result: RateRecordResult
 
 
-class TransferResult(ResultBase):
+class TransferResult(core.ResultBase):
     metadata: FileResponse
     payload: bytes
 

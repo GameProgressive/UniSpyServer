@@ -1,6 +1,7 @@
-import core.contracts.query_report.v2.requests as shared
-from core.contracts.query_report.v2.requests import POSTFIX as POSTFIX
-from core.contracts.query_report.v2.requests import PREFIX as PREFIX
+import core.contracts.query_report.v2.requests as fnt
+
+POSTFIX = fnt.POSTFIX
+PREFIX = fnt.PREFIX
 from frontends.gamespy.library.extentions.encoding import get_string
 from frontends.gamespy.protocols.query_report.aggregates.exceptions import QRException
 from frontends.gamespy.protocols.query_report.v2.abstractions.contracts import (
@@ -8,7 +9,7 @@ from frontends.gamespy.protocols.query_report.v2.abstractions.contracts import (
 )
 
 
-class AvaliableRequest(shared.AvaliableRequest, RequestBase):
+class AvaliableRequest(fnt.AvaliableRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "AvaliableRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -22,7 +23,7 @@ class AvaliableRequest(shared.AvaliableRequest, RequestBase):
         return data
 
 
-class ChallengeRequest(shared.ChallengeRequest, RequestBase):
+class ChallengeRequest(fnt.ChallengeRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "ChallengeRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -30,7 +31,7 @@ class ChallengeRequest(shared.ChallengeRequest, RequestBase):
         return data
 
 
-class ClientMessageAckRequest(shared.ClientMessageAckRequest, RequestBase):
+class ClientMessageAckRequest(fnt.ClientMessageAckRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "ClientMessageAckRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -38,7 +39,7 @@ class ClientMessageAckRequest(shared.ClientMessageAckRequest, RequestBase):
         return data
 
 
-class ClientMessageRequest(shared.ClientMessageRequest, RequestBase):
+class ClientMessageRequest(fnt.ClientMessageRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "ClientMessageRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -46,7 +47,7 @@ class ClientMessageRequest(shared.ClientMessageRequest, RequestBase):
         return data
 
 
-class HeartbeatRequest(shared.HeartbeatRequest, RequestBase):
+class HeartbeatRequest(fnt.HeartbeatRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "HeartbeatRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -175,7 +176,7 @@ class HeartbeatRequest(shared.HeartbeatRequest, RequestBase):
             request_dict[key] = value
 
 
-class EchoRequest(shared.EchoRequest, RequestBase):
+class EchoRequest(fnt.EchoRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "EchoRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -183,7 +184,7 @@ class EchoRequest(shared.EchoRequest, RequestBase):
         return data
 
 
-class KeepAliveRequest(shared.KeepAliveRequest, RequestBase):
+class KeepAliveRequest(fnt.KeepAliveRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "KeepAliveRequest":
         data = RequestBase.gs_parse(raw_request)

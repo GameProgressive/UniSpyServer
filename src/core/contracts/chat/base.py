@@ -3,7 +3,7 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
-import core.contracts.base as lib
+import core.contracts.base as core
 from core.contracts.chat.enums import CommandName
 
 
@@ -14,13 +14,13 @@ class IrcParam(BaseModel):
     trailing: str
 
 
-class RequestBase(lib.RequestBase):
+class RequestBase(core.RequestBase):
     raw_request: str
     command_name: CommandName | None
     irc: IrcParam
 
 
-class ResultBase(lib.ResultBase):
+class ResultBase(core.ResultBase):
     pass
 
 

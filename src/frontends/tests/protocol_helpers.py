@@ -44,7 +44,12 @@ def in_session(handler_type, request_type):
         if listener and listener.default in ADAPTERS:
             from types import SimpleNamespace
 
-            packet = SimpleNamespace(**request.model_dump(), listener=listener.default)
+            packet = SimpleNamespace(
+                **request.model_dump(),
+                client_ip=request.client_ip,
+                client_port=request.client_port,
+                listener=listener.default,
+            )
             _metadata(packet, request)
             name = vars(packet).pop("listener")
 
@@ -124,7 +129,12 @@ def commands_in_session(listener, handlers):
             handler.handle_in_session(db)
             return handler.response.result.model_dump(mode="json")
 
-        packet = SimpleNamespace(**request.model_dump(), listener=listener)
+        packet = SimpleNamespace(
+            **request.model_dump(),
+            client_ip=request.client_ip,
+            client_port=request.client_port,
+            listener=listener,
+        )
         _metadata(packet, request)
         name = vars(packet).pop("listener")
         return dispatch(

@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 import httpx
 
+import core.contracts.base as core
 from backends.protocols.gamespy.urs import allocate
 from core.contracts.urs import CreateRelay, address
 from frontends.gamespy.protocols.urs.server_launcher import Service
@@ -26,6 +27,11 @@ class RelayTests(unittest.TestCase):
         service = Service()
         self.addCleanup(service.stop)
         service.start()
+        self.info = core.ClientInfo(
+            server_id=service.config.server_id,
+            client_ip="127.0.0.1",
+            client_port=service.config.listening_port,
+        )
         base = f"http://127.0.0.1:{service.config.listening_port}"
         os.environ["UNISPY_URS_API_URL"] = base
         self.http = self.enterContext(
@@ -60,7 +66,7 @@ class RelayTests(unittest.TestCase):
         req = CreateRelay(
             kind="peerchat", label="test", reuse_label=True, max_participants=2
         )
-        result = allocate(req)
+        result = allocate(self.info, req)
         assert result
         data = self.http.post("/v1/sessions", json=req.model_dump()).json()
         self.assertEqual(result[0], data["relay_key"])
@@ -105,7 +111,9 @@ class RelayTests(unittest.TestCase):
         uri = "/v1/sessions/" + data["session_id"]
         dest = address(data["relay_addr"])
         self.assertIsNone(
-            allocate(request.model_copy(update={"participants": self.members[:1]}))
+            allocate(
+                self.info, request.model_copy(update={"participants": self.members[:1]})
+            )
         )
         ping = bytes.fromhex("fdfc1e666ab20307deadbeef") + bytes(8)
         self.a.sendto(ping, dest)
@@ -133,7 +141,7 @@ class RelayTests(unittest.TestCase):
             ),
             patch("httpx.stream") as post,
         ):
-            self.assertIsNone(allocate(request))
+            self.assertIsNone(allocate(self.info, request))
             post.assert_not_called()
         with (
             patch.dict(
@@ -146,7 +154,7 @@ class RelayTests(unittest.TestCase):
                 "httpx.stream", side_effect=httpx.ConnectError("unavailable")
             ) as post,
         ):
-            self.assertIsNone(allocate(request))
+            self.assertIsNone(allocate(self.info, request))
             self.assertEqual(
                 post.call_args.args[1], "http://172.18.1.3:30720/v1/sessions"
             )

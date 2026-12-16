@@ -1,13 +1,13 @@
 from typing import Any
 
+import backends.library.abstractions.contracts as lib
+import core.contracts.presence_connection_manager.enums as enums
 import core.contracts.presence_connection_manager.requests as fnt
-from backends.library.abstractions.contracts import RequestBase
-from core.contracts.presence_connection_manager.enums import (
-    LoginType,
-)
-from core.contracts.presence_search_player.exceptions import (
-    GPException,
-)
+import core.contracts.presence_search_player.exceptions as exceptions
+
+
+class RequestBase(lib.RequestBase):
+    data: fnt.RequestBase
 
 
 class ErrorOnParse(RequestBase):
@@ -77,21 +77,21 @@ class LoginRequest(RequestBase):
 
     def model_post_init(self, __context: Any) -> None:
         super().model_post_init(__context)
-        if self.data.type == LoginType.AUTH_TOKEN:
+        if self.data.type == enums.LoginType.AUTH_TOKEN:
             if self.data.auth_token is None:
-                raise GPException("authtoken is missing.")
-        elif self.data.type == LoginType.UNIQUENICK_NAMESPACE_ID:
+                raise exceptions.GPException("authtoken is missing.")
+        elif self.data.type == enums.LoginType.UNIQUENICK_NAMESPACE_ID:
             if self.data.unique_nick is None:
-                raise GPException("unique nick is missing.")
+                raise exceptions.GPException("unique nick is missing.")
             if self.data.namespace_id is None:
-                raise GPException("namespace is missing.")
-        elif self.data.type == LoginType.NICK_EMAIL:
+                raise exceptions.GPException("namespace is missing.")
+        elif self.data.type == enums.LoginType.NICK_EMAIL:
             if self.data.nick is None:
-                raise GPException("nick name is missing.")
+                raise exceptions.GPException("nick name is missing.")
             if self.data.email is None:
-                raise GPException("email is missing.")
+                raise exceptions.GPException("email is missing.")
         else:
-            raise GPException(f"request type {self.data.type} not found.")
+            raise exceptions.GPException(f"request type {self.data.type} not found.")
 
 
 class LogoutRequest(RequestBase):

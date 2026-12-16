@@ -326,6 +326,7 @@ class GetUdpRelayHandler(HandlerBase):
         self._result = result
         if os.getenv("UNISPY_URS_API_URL"):
             allocation = allocate(
+                self._request.info,
                 CreateRelay(
                     kind="peerchat", label=f"peerchat:{channel}", reuse_label=True
                 ),

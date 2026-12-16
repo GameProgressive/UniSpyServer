@@ -1,9 +1,9 @@
 from typing import Literal
 
-from core.contracts.ea.packets import Ladder
-from core.contracts.gateway import Request
+import core.contracts.ea.packets as packets
+import core.contracts.gateway as gateway
 
 
-class CNCOnlineRequest(Request):
-    command: Ladder
+class CNCOnlineRequest(gateway.Request):
+    command: packets.Ladder
     listener: Literal["CNCOnline", "CNCLadder"] = "CNCOnline"

@@ -12,17 +12,11 @@ from pydantic import BaseModel
 from sqlalchemy import delete, or_, select, update
 from sqlalchemy.orm import Session
 
+import core.contracts.base as core
+import core.contracts.gcdkey.requests as fnt
 from backends.library.database.gcdkey import GCDKey
 from backends.library.database.gcdkey import GCDKeySession as Lease
 from backends.protocols.gamespy.gcdkey.requests import PacketRequest
-from core.contracts.base import ClientInfo
-from core.contracts.gcdkey.requests import (
-    Auth,
-    Disconnect,
-    KeepAlive,
-    Reauth,
-    Unavailable,
-)
 from core.contracts.gcdkey.results import REAUTH_SECONDS, Failure, Reply
 
 SERVER_TTL = timedelta(seconds=120)
@@ -80,7 +74,9 @@ def _resolve(
     )
 
 
-def _auth(session: Session, info: ClientInfo, cmd: Auth, now: datetime) -> Reply:
+def _auth(
+    session: Session, info: core.ClientInfo, cmd: fnt.Auth, now: datetime
+) -> Reply:
     key_hash = cmd.response[:32].lower() if RESPONSE.match(cmd.response) else ""
 
     def reply(error: Failure | None = None) -> Reply:
@@ -160,10 +156,10 @@ def _auth(session: Session, info: ClientInfo, cmd: Auth, now: datetime) -> Reply
 
 def process(session: Session, request: PacketRequest, now: datetime) -> Reply | None:
     cmd, info = request.data, request.info
-    if isinstance(cmd, Auth):
+    if isinstance(cmd, fnt.Auth):
         return _auth(session, info, cmd, now)
     owner = (Lease.owner_ip == info.client_ip, Lease.owner_port == info.client_port)
-    if isinstance(cmd, KeepAlive):
+    if isinstance(cmd, fnt.KeepAlive):
         session.execute(
             update(Lease)
             .where(*owner, Lease.expires_at > now)
@@ -177,7 +173,7 @@ def process(session: Session, request: PacketRequest, now: datetime) -> Reply | 
         .where(*owner)
         .with_for_update(of=Lease)
     )
-    if isinstance(cmd, Disconnect):
+    if isinstance(cmd, fnt.Disconnect):
         query = query.where(
             Lease.product_id == cmd.product_id,
             Lease.user_ip == cmd.user_ip,
@@ -190,16 +186,16 @@ def process(session: Session, request: PacketRequest, now: datetime) -> Reply | 
         return None
     lease, key = row
     if lease.pending is None:
-        if isinstance(cmd, Disconnect):
+        if isinstance(cmd, fnt.Disconnect):
             session.delete(lease)
         return None
     pending = Challenger.model_validate(lease.pending)
-    if isinstance(cmd, (Disconnect, Unavailable)) or (
+    if isinstance(cmd, (fnt.Disconnect, fnt.Unavailable)) or (
         lease.pending_until is not None and lease.pending_until <= now
     ):
         return _resolve(lease, key, pending, now)
     # The SDK immediately acknowledges ison before obtaining the real proof.
-    if not isinstance(cmd, Reauth) or cmd.proof == "0":
+    if not isinstance(cmd, fnt.Reauth) or cmd.proof == "0":
         return None
     valid = _valid(key, pending.challenge, cmd.proof, reauth=True)
     return _resolve(lease, key, pending, now, owner_online=valid)

@@ -7,8 +7,8 @@ import time
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-import core.contracts.dwc.gts_requests as gts
-import core.contracts.dwc.plaza_requests as plaza
+import core.contracts.dwc.gts_requests as fnt_gts
+import core.contracts.dwc.plaza_requests as fnt_plaza
 from core.contracts.dwc.http import Response
 from core.contracts.dwc.pokemon import sign_token
 
@@ -65,7 +65,7 @@ def _challenge(db: Session, path: str, pid: int, ttl: int) -> Response:
 
 def resolve(
     db: Session,
-    request: gts.PokemonGTSRequest | plaza.PokemonPlazaRequest,
+    request: fnt_gts.PokemonGTSRequest | fnt_plaza.PokemonPlazaRequest,
     key: str,
     ttl: int = 300,
 ) -> Response | tuple[int, bytes]:

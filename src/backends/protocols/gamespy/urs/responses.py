@@ -1,8 +1,8 @@
+import core.contracts.base as core
 from backends.library.abstractions.contracts import DataResponse
-from core.contracts.base import ResultBase
 
 
-class AllocationResult(ResultBase):
+class AllocationResult(core.ResultBase):
     address: tuple[int, str, int] | None
 
 

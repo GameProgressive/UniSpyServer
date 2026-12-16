@@ -1,8 +1,6 @@
 from datetime import datetime
 from typing import TYPE_CHECKING, cast
 
-from sqlalchemy import Column
-
 # region General
 from sqlalchemy.orm import Session
 
@@ -19,9 +17,6 @@ from backends.protocols.gamespy.partner import local_accounts
 from core.contracts.presence_connection_manager.enums import (
     GPStatusCode,
     LoginStatus,
-)
-from core.contracts.presence_connection_manager.requests import (
-    ExtraInfo,
 )
 from core.contracts.presence_connection_manager.results import (
     BuddyMessageFriendAddResult,

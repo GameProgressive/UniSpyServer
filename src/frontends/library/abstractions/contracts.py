@@ -1,9 +1,11 @@
 import abc
 
-from core.contracts.base import ClientInfo as ClientInfo
-from core.contracts.base import RequestBase as RequestBase
-from core.contracts.base import ResultBase as ResultBase
+import core.contracts.base as core
 from core.contracts.http_data import HttpData
+
+ClientInfo = core.ClientInfo
+RequestBase = core.RequestBase
+ResultBase = core.ResultBase
 
 
 class ResponseBase:

@@ -1,9 +1,9 @@
 from typing import Literal
 
-from core.contracts.gateway import Request
-from core.contracts.sce.dnas import Lookup
+import core.contracts.gateway as gateway
+import core.contracts.sce.dnas as dnas
 
 
-class DNASRequest(Request):
-    command: Lookup
+class DNASRequest(gateway.Request):
+    command: dnas.Lookup
     listener: Literal["DNAS"] = "DNAS"

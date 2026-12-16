@@ -1,7 +1,4 @@
 import backends.library.abstractions.contracts as lib
-from core.contracts.presence_search_player.enums import (
-    SearchType,
-)
 import core.contracts.presence_search_player.requests as fnt
 
 
@@ -18,40 +15,32 @@ class CheckRequest(RequestBase):
     data: fnt.CheckRequest
 
 
-
 class NewUserRequest(RequestBase):
     data: fnt.NewUserRequest
-
 
 
 class NicksRequest(RequestBase):
     data: fnt.NicksRequest
 
 
-
 class OthersListRequest(RequestBase):
     data: fnt.OthersListRequest
-
 
 
 class OthersRequest(RequestBase):
     data: fnt.OthersRequest
 
 
-
 class SearchRequest(RequestBase):
     data: fnt.SearchRequest
-
 
 
 class SearchUniqueRequest(RequestBase):
     data: fnt.SearchUniqueRequest
 
 
-
 class UniqueSearchRequest(RequestBase):
     data: fnt.UniqueSearchRequest
-
 
 
 class ValidRequest(RequestBase):

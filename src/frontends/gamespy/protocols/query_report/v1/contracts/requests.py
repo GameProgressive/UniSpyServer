@@ -1,4 +1,4 @@
-import core.contracts.query_report.v1.requests as shared
+import core.contracts.query_report.v1.requests as fnt
 from frontends.gamespy.protocols.query_report.v1.abstractions.contracts import (
     RequestBase,
 )
@@ -8,8 +8,8 @@ from frontends.gamespy.protocols.query_report.v1.aggregates.enums import (
 )
 
 
-class HeartbeatPreRequest(shared.HeartbeatPreRequest, RequestBase):
-    __doc__ = shared.HeartbeatPreRequest.__doc__
+class HeartbeatPreRequest(fnt.HeartbeatPreRequest, RequestBase):
+    __doc__ = fnt.HeartbeatPreRequest.__doc__
 
     @staticmethod
     def gs_parse(raw_request: str) -> RequestBase:
@@ -22,8 +22,8 @@ class HeartbeatPreRequest(shared.HeartbeatPreRequest, RequestBase):
         return data
 
 
-class LegacyHeartbeatRequest(shared.LegacyHeartbeatRequest, RequestBase):
-    __doc__ = shared.LegacyHeartbeatRequest.__doc__
+class LegacyHeartbeatRequest(fnt.LegacyHeartbeatRequest, RequestBase):
+    __doc__ = fnt.LegacyHeartbeatRequest.__doc__
 
     @staticmethod
     def gs_parse(raw_request: str) -> RequestBase:

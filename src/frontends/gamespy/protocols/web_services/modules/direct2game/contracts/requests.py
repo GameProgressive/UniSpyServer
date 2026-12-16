@@ -1,12 +1,11 @@
-import core.contracts.web_services.direct2game.requests as shared
+import core.contracts.web_services.direct2game.requests as fnt
 from frontends.gamespy.library.network.http_data import HttpData
-from frontends.gamespy.protocols.web_services.abstractions.contracts import RequestBase
 from frontends.gamespy.protocols.web_services.modules.direct2game.abstractions.contracts import (
     RequestBase,
 )
 
 
-class GetPurchaseHistoryRequest(shared.GetPurchaseHistoryRequest, RequestBase):
+class GetPurchaseHistoryRequest(fnt.GetPurchaseHistoryRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "GetPurchaseHistoryRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -20,7 +19,7 @@ class GetPurchaseHistoryRequest(shared.GetPurchaseHistoryRequest, RequestBase):
         return data
 
 
-class GetStoreAvailabilityRequest(shared.GetStoreAvailabilityRequest, RequestBase):
+class GetStoreAvailabilityRequest(fnt.GetStoreAvailabilityRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "GetStoreAvailabilityRequest":
         data = RequestBase.gs_parse(raw_request)

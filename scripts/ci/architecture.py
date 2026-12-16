@@ -38,6 +38,29 @@ def violations():
                 continue
             tree = ast.parse(path.read_bytes(), filename=str(path))
             for node in ast.walk(tree):
+                if isinstance(node, ast.ImportFrom) and node.module:
+                    if node.module == "core.contracts.base" or (
+                        path.name == "requests.py"
+                        and layer == "backends"
+                        and node.module.startswith("core.")
+                    ):
+                        yield f"{path}:{node.lineno} import the contract module with an alias"
+                if isinstance(node, ast.Import):
+                    for alias in node.names:
+                        if (
+                            alias.name == "core.contracts.base"
+                            and alias.asname != "core"
+                        ):
+                            yield f"{path}:{node.lineno} use core for the base contract"
+                        if (
+                            layer != "core"
+                            and alias.name.startswith("core.contracts.")
+                            and alias.name.endswith((".requests", "_requests"))
+                        ):
+                            if alias.asname != "fnt" and not (
+                                alias.asname or ""
+                            ).startswith("fnt_"):
+                                yield f"{path}:{node.lineno} use fnt for request modules"
                 for module in imports(node):
                     name = module.removeprefix("src.").split(".")[0]
                     if name in forbidden:

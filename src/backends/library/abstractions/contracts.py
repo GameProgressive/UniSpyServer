@@ -8,7 +8,7 @@ import core.contracts.gateway as gateway
 class RequestBase(BaseModel):
     model_config = ConfigDict(extra="forbid")
     info: core.ClientInfo
-    data: core.RequestBase
+    data: BaseModel
 
     @model_validator(mode="after")
     def _bind_peer(self):
@@ -17,9 +17,13 @@ class RequestBase(BaseModel):
         if isinstance(packet, (gateway.Request, dwc.Request)):
             if {"client_ip", "client_port"} & packet.model_fields_set:
                 raise ValueError("Put peer information in info")
+            # Work on a copy so callers can reuse a parsed command.
+            packet = packet.model_copy()
+            self.data = packet
             packet.client_ip = self.info.client_ip
             if isinstance(packet, gateway.Request):
                 packet.client_port = self.info.client_port
+            packet.model_fields_set.difference_update(("client_ip", "client_port"))
         return self
 
 

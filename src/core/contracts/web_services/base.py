@@ -3,13 +3,13 @@ from typing import Generic, TypeVar
 
 from pydantic import Field
 
-import core.contracts.base as lib
+import core.contracts.base as core
 
 WebCommand = TypeVar("WebCommand", bound=str)
 
 
-class RequestBase(lib.RequestBase, Generic[lib.Raw, lib.Command, WebCommand]):
-    raw_request: lib.HttpData = Field(repr=False)
+class RequestBase(core.RequestBase, Generic[core.Raw, core.Command, WebCommand]):
+    raw_request: core.HttpData = Field(repr=False)
     request_dict: dict[str, object] = Field(repr=False)
     command_name: WebCommand
 
@@ -45,7 +45,7 @@ class RequestBase(lib.RequestBase, Generic[lib.Raw, lib.Command, WebCommand]):
 ResultCommand = TypeVar("ResultCommand", bound=Enum)
 
 
-class ResultBase(lib.ResultBase, Generic[ResultCommand]):
+class ResultBase(core.ResultBase, Generic[ResultCommand]):
     headers: dict[str, object]
     command_name: ResultCommand
     pass

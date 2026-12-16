@@ -1,6 +1,6 @@
 from pydantic import UUID4, BaseModel
 
-from core.contracts.base import RequestBase
+import core.contracts.base as core
 from core.contracts.natneg.enums import (
     NatClientIndex,
     NatPortType,
@@ -22,12 +22,9 @@ class InitPacketInfo(BaseModel):
 
 
 class GtrHeartbeatData(BaseModel):
-    server_id: UUID4
-    public_ip_address: str
-    public_port: int
     client_count: int
 
 
-class MessageRelayRequest(RequestBase):
+class MessageRelayRequest(core.RequestBase):
     raw_request: bytes
     pass

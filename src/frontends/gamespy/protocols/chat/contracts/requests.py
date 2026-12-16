@@ -1,7 +1,8 @@
 import re
 
-import core.contracts.chat.requests as shared
-from core.contracts.chat.requests import INVALID_CHARS as INVALID_CHARS
+import core.contracts.chat.requests as fnt
+
+INVALID_CHARS = fnt.INVALID_CHARS
 from frontends.gamespy.library.extentions.string_extentions import (
     convert_keystr_to_list,
     convert_kvstring_to_dictionary,
@@ -26,7 +27,7 @@ from frontends.gamespy.protocols.chat.aggregates.exceptions import (
 )
 
 
-class CdkeyRequest(shared.CdkeyRequest, RequestBase):
+class CdkeyRequest(fnt.CdkeyRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "CdkeyRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -36,7 +37,7 @@ class CdkeyRequest(shared.CdkeyRequest, RequestBase):
         return data
 
 
-class CryptRequest(shared.CryptRequest, RequestBase):
+class CryptRequest(fnt.CryptRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "CryptRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -52,7 +53,7 @@ class CryptRequest(shared.CryptRequest, RequestBase):
         return data
 
 
-class InviteRequest(shared.InviteRequest, RequestBase):
+class InviteRequest(fnt.InviteRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "InviteRequest":
         base = RequestBase.gs_parse(raw_request)
@@ -67,7 +68,7 @@ class InviteRequest(shared.InviteRequest, RequestBase):
         return InviteRequest(**base.model_dump(), channel_name=channel, nick_name=nick)
 
 
-class ListRequest(shared.ListRequest, RequestBase):
+class ListRequest(fnt.ListRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "ListRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -89,7 +90,7 @@ class ListRequest(shared.ListRequest, RequestBase):
         )
 
 
-class ListLimitRequest(shared.ListLimitRequest, RequestBase):
+class ListLimitRequest(fnt.ListLimitRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "ListLimitRequest":
         return ListLimitRequest.model_validate(
@@ -97,7 +98,7 @@ class ListLimitRequest(shared.ListLimitRequest, RequestBase):
         )
 
 
-class LoginPreAuthRequest(shared.LoginPreAuthRequest, RequestBase):
+class LoginPreAuthRequest(fnt.LoginPreAuthRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "LoginPreAuthRequest":
         base = RequestBase.gs_parse(raw_request)
@@ -110,7 +111,7 @@ class LoginPreAuthRequest(shared.LoginPreAuthRequest, RequestBase):
         )
 
 
-class LoginRequest(shared.LoginRequest, RequestBase):
+class LoginRequest(fnt.LoginRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "LoginRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -134,7 +135,7 @@ class LoginRequest(shared.LoginRequest, RequestBase):
             return data
 
 
-class NickRequest(shared.NickRequest, RequestBase):
+class NickRequest(fnt.NickRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "NickRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -149,7 +150,7 @@ class NickRequest(shared.NickRequest, RequestBase):
         return NickRequest(**data_dict)
 
 
-class PingRequest(shared.PingRequest, RequestBase):
+class PingRequest(fnt.PingRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "PingRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -157,7 +158,7 @@ class PingRequest(shared.PingRequest, RequestBase):
         return data
 
 
-class PongRequest(shared.PongRequest, RequestBase):
+class PongRequest(fnt.PongRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "PongRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -167,7 +168,7 @@ class PongRequest(shared.PongRequest, RequestBase):
         return data
 
 
-class QuitRequest(shared.QuitRequest, RequestBase):
+class QuitRequest(fnt.QuitRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "QuitRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -177,7 +178,7 @@ class QuitRequest(shared.QuitRequest, RequestBase):
         return data
 
 
-class RegisterNickRequest(shared.RegisterNickRequest, RequestBase):
+class RegisterNickRequest(fnt.RegisterNickRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "RegisterNickRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -190,7 +191,7 @@ class RegisterNickRequest(shared.RegisterNickRequest, RequestBase):
         return data
 
 
-class SetKeyRequest(shared.SetKeyRequest, RequestBase):
+class SetKeyRequest(fnt.SetKeyRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "SetKeyRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -201,7 +202,7 @@ class SetKeyRequest(shared.SetKeyRequest, RequestBase):
         return data
 
 
-class UserIPRequest(shared.UserIPRequest, RequestBase):
+class UserIPRequest(fnt.UserIPRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "UserIPRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -209,7 +210,7 @@ class UserIPRequest(shared.UserIPRequest, RequestBase):
         return data
 
 
-class UserRequest(shared.UserRequest, RequestBase):
+class UserRequest(fnt.UserRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "UserRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -226,7 +227,7 @@ class UserRequest(shared.UserRequest, RequestBase):
         return data
 
 
-class WhoIsRequest(shared.WhoIsRequest, RequestBase):
+class WhoIsRequest(fnt.WhoIsRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "WhoIsRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -236,7 +237,7 @@ class WhoIsRequest(shared.WhoIsRequest, RequestBase):
         return data
 
 
-class WhoRequest(shared.WhoRequest, RequestBase):
+class WhoRequest(fnt.WhoRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "WhoRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -254,7 +255,7 @@ class WhoRequest(shared.WhoRequest, RequestBase):
         return data
 
 
-class GetKeyRequest(shared.GetKeyRequest, RequestBase):
+class GetKeyRequest(fnt.GetKeyRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "GetKeyRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -268,8 +269,8 @@ class GetKeyRequest(shared.GetKeyRequest, RequestBase):
         return data
 
 
-class GetChannelKeyRequest(shared.GetChannelKeyRequest, ChannelRequestBase):
-    __doc__ = shared.GetChannelKeyRequest.__doc__
+class GetChannelKeyRequest(fnt.GetChannelKeyRequest, ChannelRequestBase):
+    __doc__ = fnt.GetChannelKeyRequest.__doc__
 
     @staticmethod
     def gs_parse(raw_request: str) -> "GetChannelKeyRequest":
@@ -281,8 +282,8 @@ class GetChannelKeyRequest(shared.GetChannelKeyRequest, ChannelRequestBase):
         return data
 
 
-class GetCKeyRequest(shared.GetCKeyRequest, ChannelRequestBase):
-    __doc__ = shared.GetCKeyRequest.__doc__
+class GetCKeyRequest(fnt.GetCKeyRequest, ChannelRequestBase):
+    __doc__ = fnt.GetCKeyRequest.__doc__
 
     @staticmethod
     def gs_parse(raw_request: str) -> "GetCKeyRequest":
@@ -303,7 +304,7 @@ class GetCKeyRequest(shared.GetCKeyRequest, ChannelRequestBase):
         return data
 
 
-class GetUdpRelayRequest(shared.GetUdpRelayRequest, ChannelRequestBase):
+class GetUdpRelayRequest(fnt.GetUdpRelayRequest, ChannelRequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "GetUdpRelayRequest":
         return GetUdpRelayRequest(
@@ -311,7 +312,7 @@ class GetUdpRelayRequest(shared.GetUdpRelayRequest, ChannelRequestBase):
         )
 
 
-class JoinRequest(shared.JoinRequest, ChannelRequestBase):
+class JoinRequest(fnt.JoinRequest, ChannelRequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "JoinRequest":
         data = ChannelRequestBase.gs_parse(raw_request)
@@ -322,7 +323,7 @@ class JoinRequest(shared.JoinRequest, ChannelRequestBase):
         return data
 
 
-class KickRequest(shared.KickRequest, ChannelRequestBase):
+class KickRequest(fnt.KickRequest, ChannelRequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "KickRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -339,7 +340,7 @@ class KickRequest(shared.KickRequest, ChannelRequestBase):
         )
 
 
-class ModeRequest(shared.ModeRequest, ChannelRequestBase):
+class ModeRequest(fnt.ModeRequest, ChannelRequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "ModeRequest":
         data = ChannelRequestBase.gs_parse(raw_request)
@@ -385,7 +386,7 @@ class ModeRequest(shared.ModeRequest, ChannelRequestBase):
         return data
 
 
-class NamesRequest(shared.NamesRequest, ChannelRequestBase):
+class NamesRequest(fnt.NamesRequest, ChannelRequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "NamesRequest":
         data = ChannelRequestBase.gs_parse(raw_request)
@@ -393,7 +394,7 @@ class NamesRequest(shared.NamesRequest, ChannelRequestBase):
         return data
 
 
-class PartRequest(shared.PartRequest, ChannelRequestBase):
+class PartRequest(fnt.PartRequest, ChannelRequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "PartRequest":
         data = ChannelRequestBase.gs_parse(raw_request)
@@ -403,8 +404,8 @@ class PartRequest(shared.PartRequest, ChannelRequestBase):
         return data
 
 
-class SetChannelKeyRequest(shared.SetChannelKeyRequest, ChannelRequestBase):
-    __doc__ = shared.SetChannelKeyRequest.__doc__
+class SetChannelKeyRequest(fnt.SetChannelKeyRequest, ChannelRequestBase):
+    __doc__ = fnt.SetChannelKeyRequest.__doc__
 
     @staticmethod
     def gs_parse(raw_request: str) -> "SetChannelKeyRequest":
@@ -425,8 +426,8 @@ class SetChannelKeyRequest(shared.SetChannelKeyRequest, ChannelRequestBase):
         return data
 
 
-class SetCKeyRequest(shared.SetCKeyRequest, ChannelRequestBase):
-    __doc__ = shared.SetCKeyRequest.__doc__
+class SetCKeyRequest(fnt.SetCKeyRequest, ChannelRequestBase):
+    __doc__ = fnt.SetCKeyRequest.__doc__
 
     @staticmethod
     def gs_parse(raw_request: str) -> "SetCKeyRequest":
@@ -451,7 +452,7 @@ class SetCKeyRequest(shared.SetCKeyRequest, ChannelRequestBase):
         return data
 
 
-class SetGroupRequest(shared.SetGroupRequest, ChannelRequestBase):
+class SetGroupRequest(fnt.SetGroupRequest, ChannelRequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "SetGroupRequest":
         data = ChannelRequestBase.gs_parse(raw_request)
@@ -461,7 +462,7 @@ class SetGroupRequest(shared.SetGroupRequest, ChannelRequestBase):
         return data
 
 
-class TopicRequest(shared.TopicRequest, ChannelRequestBase):
+class TopicRequest(fnt.TopicRequest, ChannelRequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "TopicRequest":
         data = ChannelRequestBase.gs_parse(raw_request)
@@ -476,7 +477,7 @@ class TopicRequest(shared.TopicRequest, ChannelRequestBase):
         return data
 
 
-class AtmRequest(shared.AtmRequest, ChannelMessageRequestBase):
+class AtmRequest(fnt.AtmRequest, ChannelMessageRequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "AtmRequest":
         data = ChannelMessageRequestBase.gs_parse(raw_request)
@@ -484,7 +485,7 @@ class AtmRequest(shared.AtmRequest, ChannelMessageRequestBase):
         return data
 
 
-class NoticeRequest(shared.NoticeRequest, ChannelMessageRequestBase):
+class NoticeRequest(fnt.NoticeRequest, ChannelMessageRequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "NoticeRequest":
         data = ChannelMessageRequestBase.gs_parse(raw_request)
@@ -492,7 +493,7 @@ class NoticeRequest(shared.NoticeRequest, ChannelMessageRequestBase):
         return data
 
 
-class PrivateRequest(shared.PrivateRequest, ChannelMessageRequestBase):
+class PrivateRequest(fnt.PrivateRequest, ChannelMessageRequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "PrivateRequest":
         data = ChannelMessageRequestBase.gs_parse(raw_request)
@@ -500,7 +501,7 @@ class PrivateRequest(shared.PrivateRequest, ChannelMessageRequestBase):
         return data
 
 
-class UtmRequest(shared.UtmRequest, ChannelMessageRequestBase):
+class UtmRequest(fnt.UtmRequest, ChannelMessageRequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "UtmRequest":
         data = ChannelMessageRequestBase.gs_parse(raw_request)

@@ -1,4 +1,4 @@
-import core.contracts.web_services.auth.requests as shared
+import core.contracts.web_services.auth.requests as fnt
 from frontends.gamespy.library.extentions.password_encoder import get_md5_hash
 from frontends.gamespy.library.network.http_data import HttpData
 from frontends.gamespy.protocols.web_services.modules.auth.abstractions.contracts import (
@@ -7,7 +7,7 @@ from frontends.gamespy.protocols.web_services.modules.auth.abstractions.contract
 )
 
 
-class LoginProfileRequest(shared.LoginProfileRequest, RequestBase):
+class LoginProfileRequest(fnt.LoginProfileRequest, RequestBase):
     @staticmethod
     def _profile_password(data: RequestBase) -> str:
         # GP stores the digest of the original bytes, not the hex ciphertext.
@@ -30,7 +30,7 @@ class LoginProfileRequest(shared.LoginProfileRequest, RequestBase):
         return data
 
 
-class LoginPs3CertRequest(shared.LoginPs3CertRequest, RequestBase):
+class LoginPs3CertRequest(fnt.LoginPs3CertRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "LoginPs3CertRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -41,7 +41,7 @@ class LoginPs3CertRequest(shared.LoginPs3CertRequest, RequestBase):
         return data
 
 
-class LoginRemoteAuthRequest(shared.LoginRemoteAuthRequest, RequestBase):
+class LoginRemoteAuthRequest(fnt.LoginRemoteAuthRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "LoginRemoteAuthRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -53,7 +53,7 @@ class LoginRemoteAuthRequest(shared.LoginRemoteAuthRequest, RequestBase):
         return data
 
 
-class LoginUniqueNickRequest(shared.LoginUniqueNickRequest, RequestBase):
+class LoginUniqueNickRequest(fnt.LoginUniqueNickRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "LoginUniqueNickRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -64,7 +64,7 @@ class LoginUniqueNickRequest(shared.LoginUniqueNickRequest, RequestBase):
         return data
 
 
-class CreateUserAccountRequest(shared.CreateUserAccountRequest, RequestBase):
+class CreateUserAccountRequest(fnt.CreateUserAccountRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "CreateUserAccountRequest":
         data = RequestBase.gs_parse(raw_request)

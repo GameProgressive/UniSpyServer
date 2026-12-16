@@ -1,4 +1,4 @@
-import core.contracts.presence_search_player.requests as shared
+import core.contracts.presence_search_player.requests as fnt
 from frontends.gamespy.library.extentions.password_encoder import process_password
 from frontends.gamespy.protocols.presence_search_player.abstractions.contracts import (
     RequestBase,
@@ -8,7 +8,7 @@ from frontends.gamespy.protocols.presence_search_player.aggregates.enums import 
 )
 
 
-class CheckRequest(shared.CheckRequest, RequestBase):
+class CheckRequest(fnt.CheckRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "CheckRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -21,7 +21,7 @@ class CheckRequest(shared.CheckRequest, RequestBase):
         return data
 
 
-class NewUserRequest(shared.NewUserRequest, RequestBase):
+class NewUserRequest(fnt.NewUserRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "NewUserRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -45,7 +45,7 @@ class NewUserRequest(shared.NewUserRequest, RequestBase):
         return other_data
 
 
-class NicksRequest(shared.NicksRequest, RequestBase):
+class NicksRequest(fnt.NicksRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "NicksRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -60,7 +60,7 @@ class NicksRequest(shared.NicksRequest, RequestBase):
         return data
 
 
-class OthersListRequest(shared.OthersListRequest, RequestBase):
+class OthersListRequest(fnt.OthersListRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "OthersListRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -72,7 +72,7 @@ class OthersListRequest(shared.OthersListRequest, RequestBase):
         return data
 
 
-class OthersRequest(shared.OthersRequest, RequestBase):
+class OthersRequest(fnt.OthersRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "OthersRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -84,7 +84,7 @@ class OthersRequest(shared.OthersRequest, RequestBase):
         return data
 
 
-class SearchRequest(shared.SearchRequest, RequestBase):
+class SearchRequest(fnt.SearchRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "SearchRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -117,7 +117,7 @@ class SearchRequest(shared.SearchRequest, RequestBase):
         return data
 
 
-class SearchUniqueRequest(shared.SearchUniqueRequest, RequestBase):
+class SearchUniqueRequest(fnt.SearchUniqueRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "SearchUniqueRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -132,7 +132,7 @@ class SearchUniqueRequest(shared.SearchUniqueRequest, RequestBase):
         return data
 
 
-class UniqueSearchRequest(shared.UniqueSearchRequest, RequestBase):
+class UniqueSearchRequest(fnt.UniqueSearchRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "UniqueSearchRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -143,7 +143,7 @@ class UniqueSearchRequest(shared.UniqueSearchRequest, RequestBase):
         return data
 
 
-class ValidRequest(shared.ValidRequest, RequestBase):
+class ValidRequest(fnt.ValidRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "ValidRequest":
         data = RequestBase.gs_parse(raw_request)

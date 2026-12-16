@@ -5,6 +5,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from typing_extensions import TypeVar
 
+import core.contracts.base as core
 from backends.library.abstractions.contracts import (
     DataResponse,
     OKResponse,
@@ -12,7 +13,6 @@ from backends.library.abstractions.contracts import (
     Response,
 )
 from backends.library.database.pg_orm import get_engine
-from core.contracts.base import ResultBase
 from core.exceptions.general import UniSpyException
 
 RequestT = TypeVar("RequestT", bound=BaseModel, default=RequestBase)
@@ -24,7 +24,7 @@ class HandlerBase(Generic[RequestT]):
     """
 
     _request: RequestT
-    _result: ResultBase | None
+    _result: core.ResultBase | None
     response: Response
     """
     response is created by child class annotation

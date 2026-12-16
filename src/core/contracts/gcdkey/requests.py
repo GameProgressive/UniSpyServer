@@ -4,13 +4,13 @@ from typing import Annotated, Literal
 
 from pydantic import Field
 
-from core.contracts.base import RequestBase
+import core.contracts.base as core
 
 UInt32 = Annotated[int, Field(ge=0, le=0xFFFFFFFF)]
 Value = Annotated[str, Field(min_length=1, max_length=1024, pattern=r"^[^\\\x00]+$")]
 
 
-class Command(RequestBase):
+class Command(core.RequestBase):
     # The original authentication frame is not needed in an HTTP request.
     raw_request: str = Field(default="", exclude=True)
 

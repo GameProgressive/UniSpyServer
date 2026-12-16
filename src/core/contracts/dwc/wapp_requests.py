@@ -1,5 +1,5 @@
-from core.contracts.dwc.http import Request
+import core.contracts.dwc.http as http
 
 
-class WAPPRequest(Request):
+class WAPPRequest(http.Request):
     pass

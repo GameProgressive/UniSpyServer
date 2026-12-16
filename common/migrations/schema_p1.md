@@ -35,7 +35,7 @@ Deploy the matching backend after migration. A separate runtime role needs
 USAGE on both schemas and the appropriate table and sequence privileges.
 
 Registration, heartbeat and unregister accept an optional protocol field
-(default gamespy). Use lowercase identifiers such as dwc or ea. GET /services
+(default gamespy). Use lowercase identifiers such as dwc or ea. POST /services
 includes protocol. Redis leases now include protocol. Existing processes
 appear offline until their next heartbeat. Old leases expire within 90 seconds.
 

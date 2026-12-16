@@ -1,9 +1,9 @@
 from typing import Literal
 
-from core.contracts.ea.packets import Observation
-from core.contracts.gateway import Request
+import core.contracts.ea.packets as packets
+import core.contracts.gateway as gateway
 
 
-class CNCManglerRequest(Request):
-    command: Observation
+class CNCManglerRequest(gateway.Request):
+    command: packets.Observation
     listener: Literal["CNCMangler"] = "CNCMangler"

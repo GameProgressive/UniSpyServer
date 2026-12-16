@@ -1,9 +1,8 @@
-import core.contracts.presence_connection_manager.requests as shared
+import core.contracts.presence_connection_manager.requests as fnt
 import frontends.gamespy.protocols.presence_search_player.contracts.requests as psp
-from core.contracts.presence_connection_manager.requests import (
-    SDK_MAPPING as SDK_MAPPING,
-)
-from core.contracts.presence_connection_manager.requests import ExtraInfo as ExtraInfo
+
+SDK_MAPPING = fnt.SDK_MAPPING
+ExtraInfo = fnt.ExtraInfo
 from frontends.gamespy.protocols.presence_connection_manager.abstractions.contracts import (
     RequestBase,
 )
@@ -15,7 +14,7 @@ from frontends.gamespy.protocols.presence_search_player.aggregates.exceptions im
 )
 
 
-class KeepAliveRequest(shared.KeepAliveRequest, RequestBase):
+class KeepAliveRequest(fnt.KeepAliveRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "KeepAliveRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -24,11 +23,11 @@ class KeepAliveRequest(shared.KeepAliveRequest, RequestBase):
         return data
 
 
-class SdkRevisionRequest(shared.SdkRevisionRequest, RequestBase):
+class SdkRevisionRequest(fnt.SdkRevisionRequest, RequestBase):
     pass
 
 
-class LoginRequest(shared.LoginRequest, RequestBase):
+class LoginRequest(fnt.LoginRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "LoginRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -123,7 +122,7 @@ class LoginRequest(shared.LoginRequest, RequestBase):
         return other_data
 
 
-class LogoutRequest(shared.LogoutRequest, RequestBase):
+class LogoutRequest(fnt.LogoutRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "LogoutRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -133,7 +132,7 @@ class LogoutRequest(shared.LogoutRequest, RequestBase):
         return data
 
 
-class NewUserRequest(shared.NewUserRequest, psp.NewUserRequest, RequestBase):
+class NewUserRequest(fnt.NewUserRequest, psp.NewUserRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "NewUserRequest":
         data = psp.NewUserRequest.gs_parse(raw_request)
@@ -141,34 +140,32 @@ class NewUserRequest(shared.NewUserRequest, psp.NewUserRequest, RequestBase):
         return data
 
 
-class BuddyRequestBase(shared.BuddyRequestBase, RequestBase):
+class BuddyRequestBase(fnt.BuddyRequestBase, RequestBase):
     pass
 
 
-class BuddyListRetriveRequest(shared.BuddyListRetriveRequest, BuddyRequestBase):
+class BuddyListRetriveRequest(fnt.BuddyListRetriveRequest, BuddyRequestBase):
     pass
 
 
-class BlockListRetriveRequest(shared.BlockListRetriveRequest, BuddyRequestBase):
+class BlockListRetriveRequest(fnt.BlockListRetriveRequest, BuddyRequestBase):
     pass
 
 
-class BuddyMessageFriendAddRequest(
-    shared.BuddyMessageFriendAddRequest, BuddyRequestBase
-):
-    __doc__ = shared.BuddyMessageFriendAddRequest.__doc__
-
-    pass
-
-
-class BuddyMessageRequest(shared.BuddyMessageRequest, BuddyRequestBase):
-    __doc__ = shared.BuddyMessageRequest.__doc__
+class BuddyMessageFriendAddRequest(fnt.BuddyMessageFriendAddRequest, BuddyRequestBase):
+    __doc__ = fnt.BuddyMessageFriendAddRequest.__doc__
 
     pass
 
 
-class AuthAddBuddyRequest(shared.AuthAddBuddyRequest, RequestBase):
-    __doc__ = shared.AuthAddBuddyRequest.__doc__
+class BuddyMessageRequest(fnt.BuddyMessageRequest, BuddyRequestBase):
+    __doc__ = fnt.BuddyMessageRequest.__doc__
+
+    pass
+
+
+class AuthAddBuddyRequest(fnt.AuthAddBuddyRequest, RequestBase):
+    __doc__ = fnt.AuthAddBuddyRequest.__doc__
 
     @staticmethod
     def gs_parse(raw_request: str) -> "AuthAddBuddyRequest":
@@ -182,7 +179,7 @@ class AuthAddBuddyRequest(shared.AuthAddBuddyRequest, RequestBase):
         return data
 
 
-class AddBuddyRequest(shared.AddBuddyRequest, RequestBase):
+class AddBuddyRequest(fnt.AddBuddyRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "AddBuddyRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -195,7 +192,7 @@ class AddBuddyRequest(shared.AddBuddyRequest, RequestBase):
         return data
 
 
-class DelBuddyRequest(shared.DelBuddyRequest, RequestBase):
+class DelBuddyRequest(fnt.DelBuddyRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "DelBuddyRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -206,7 +203,7 @@ class DelBuddyRequest(shared.DelBuddyRequest, RequestBase):
         return data
 
 
-class InviteToRequest(shared.InviteToRequest, RequestBase):
+class InviteToRequest(fnt.InviteToRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "InviteToRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -217,7 +214,7 @@ class InviteToRequest(shared.InviteToRequest, RequestBase):
         return data
 
 
-class StatusInfoRequest(shared.StatusInfoRequest, RequestBase):
+class StatusInfoRequest(fnt.StatusInfoRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "StatusInfoRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -239,11 +236,11 @@ class StatusInfoRequest(shared.StatusInfoRequest, RequestBase):
         return data
 
 
-class BuddyStatusRetrieveRequest(shared.BuddyStatusRetrieveRequest, RequestBase):
+class BuddyStatusRetrieveRequest(fnt.BuddyStatusRetrieveRequest, RequestBase):
     pass
 
 
-class StatusRequest(shared.StatusRequest, RequestBase):
+class StatusRequest(fnt.StatusRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "StatusRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -256,7 +253,7 @@ class StatusRequest(shared.StatusRequest, RequestBase):
         return data
 
 
-class AddBlockRequest(shared.AddBlockRequest, RequestBase):
+class AddBlockRequest(fnt.AddBlockRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "AddBlockRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -267,7 +264,7 @@ class AddBlockRequest(shared.AddBlockRequest, RequestBase):
         return data
 
 
-class RemoveBlockRequest(shared.RemoveBlockRequest, RequestBase):
+class RemoveBlockRequest(fnt.RemoveBlockRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "RemoveBlockRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -279,7 +276,7 @@ class RemoveBlockRequest(shared.RemoveBlockRequest, RequestBase):
         return data
 
 
-class GetProfileRequest(shared.GetProfileRequest, RequestBase):
+class GetProfileRequest(fnt.GetProfileRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "GetProfileRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -290,7 +287,7 @@ class GetProfileRequest(shared.GetProfileRequest, RequestBase):
         return data
 
 
-class NewProfileRequest(shared.NewProfileRequest, RequestBase):
+class NewProfileRequest(fnt.NewProfileRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "NewProfileRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -308,7 +305,7 @@ class NewProfileRequest(shared.NewProfileRequest, RequestBase):
         return data
 
 
-class RegisterCDKeyRequest(shared.RegisterCDKeyRequest, RequestBase):
+class RegisterCDKeyRequest(fnt.RegisterCDKeyRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "RegisterCDKeyRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -319,7 +316,7 @@ class RegisterCDKeyRequest(shared.RegisterCDKeyRequest, RequestBase):
         return data
 
 
-class RegisterNickRequest(shared.RegisterNickRequest, RequestBase):
+class RegisterNickRequest(fnt.RegisterNickRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "RegisterNickRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -331,7 +328,7 @@ class RegisterNickRequest(shared.RegisterNickRequest, RequestBase):
         return data
 
 
-class UpdateProfileRequest(shared.UpdateProfileRequest, RequestBase):
+class UpdateProfileRequest(fnt.UpdateProfileRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "UpdateProfileRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -346,7 +343,7 @@ class UpdateProfileRequest(shared.UpdateProfileRequest, RequestBase):
         return data
 
 
-class UpdateUserInfoRequest(shared.UpdateUserInfoRequest, RequestBase):
+class UpdateUserInfoRequest(fnt.UpdateUserInfoRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> RequestBase:
         data = RequestBase.gs_parse(raw_request)
@@ -357,7 +354,7 @@ class UpdateUserInfoRequest(shared.UpdateUserInfoRequest, RequestBase):
         return data
 
 
-class AuthRequest(shared.AuthRequest, RequestBase):
+class AuthRequest(fnt.AuthRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: str) -> "AuthRequest":
         data = RequestBase.gs_parse(raw_request)

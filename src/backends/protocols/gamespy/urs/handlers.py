@@ -1,7 +1,8 @@
 from sqlalchemy.orm import Session
 
+import core.contracts.base as core
+import core.contracts.urs as fnt
 from backends.library.abstractions.handler_base import HandlerBase
-from core.contracts.urs import CreateRelay
 
 from .data import post_allocation
 from .requests import AllocateRequest
@@ -17,13 +18,13 @@ class AllocateHandler(HandlerBase[AllocateRequest]):
         self._request.check()
 
     def _data_operate(self) -> None:
-        self._result = AllocationResult(address=post_allocation(self._request))
+        self._result = AllocationResult(address=post_allocation(self._request.data))
 
 
 def allocate(
-    request: CreateRelay, session: Session | None = None
+    info: core.ClientInfo, request: fnt.CreateRelay, session: Session | None = None
 ) -> tuple[int, str, int] | None:
-    handler = AllocateHandler(AllocateRequest.model_validate(request.model_dump()))
+    handler = AllocateHandler(AllocateRequest(info=info, data=request))
     if session is None:
         handler.handle()
     else:

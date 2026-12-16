@@ -1,9 +1,9 @@
 from typing import Literal
 
-from core.contracts.gateway import Request
-from core.contracts.nwmaster import Command
+import core.contracts.gateway as gateway
+import core.contracts.nwmaster as nwmaster
 
 
-class NWMasterRequest(Request):
-    command: Command
+class NWMasterRequest(gateway.Request):
+    command: nwmaster.Command
     listener: Literal["NWMaster"] = "NWMaster"

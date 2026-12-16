@@ -4,8 +4,9 @@ import re
 from ipaddress import ip_address
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic.json_schema import SkipJsonSchema
 
-from core.contracts.base import ResultBase
+import core.contracts.base as core
 
 MAX_BYTES = 64 * 1024**2
 _HEADER_NAME = re.compile(r"[!#$%&'*+\-.^_\x60|~0-9A-Za-z]+")
@@ -34,8 +35,8 @@ class Request(Message):
     )
     path: str = Field(default="/", pattern=r"^/[^?#\x00-\x20\x7f]*$", max_length=8192)
     query: str = Field(default="", max_length=65535, repr=False)
-    client_ip: str = "127.0.0.1"
-    client_port: int = Field(default=0, ge=0, le=65535)
+    client_ip: SkipJsonSchema[str] = Field(default="127.0.0.1", exclude=True)
+    client_port: SkipJsonSchema[int] = Field(default=0, ge=0, le=65535, exclude=True)
     server_ip: str = "127.0.0.1"
     server_port: int = Field(default=0, ge=0, le=65535)
     connection_id: str = Field(default="", max_length=128)
@@ -66,7 +67,7 @@ class Delivery(BaseModel):
         return str(ip_address(value)) if value else ""
 
 
-class Response(Message, ResultBase):
+class Response(Message, core.ResultBase):
     status: int = Field(default=200, ge=200, le=599)
     body: bytes = Field(default=b"", max_length=MAX_BYTES, repr=False)
     close: bool = False

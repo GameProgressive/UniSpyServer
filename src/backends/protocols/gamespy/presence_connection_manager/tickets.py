@@ -6,11 +6,11 @@ import secrets
 
 from redis import Redis
 
+import core.contracts.presence_connection_manager.requests as fnt
 from core.configs import CONFIG
 from core.contracts.presence_connection_manager.proof import (
     generate_proof,
 )
-from core.contracts.presence_connection_manager.requests import LoginRequest
 from core.contracts.presence_connection_manager.results import LoginData
 
 store = Redis.from_url(CONFIG.redis.url, decode_responses=True)
@@ -20,7 +20,7 @@ def key(ticket: str) -> str:
     return "unispy:gp:ticket:" + hashlib.sha256(ticket.encode()).hexdigest()
 
 
-def verify(req: LoginRequest, password_hash: str) -> bool:
+def verify(req: fnt.LoginRequest, password_hash: str) -> bool:
     expected = generate_proof(
         req.user_data,
         req.type,
@@ -37,7 +37,7 @@ def verify(req: LoginRequest, password_hash: str) -> bool:
     )
 
 
-def issue(req: LoginRequest, player: LoginData) -> str | None:
+def issue(req: fnt.LoginRequest, player: LoginData) -> str | None:
     if player.banned_flag or not verify(req, player.password_hash):
         return None
     ticket = secrets.token_urlsafe(16) + "__"

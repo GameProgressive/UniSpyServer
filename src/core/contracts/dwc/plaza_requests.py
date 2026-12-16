@@ -1,6 +1,6 @@
-from core.contracts.dwc.http import Request
-from core.contracts.dwc.pokemon import Query
+import core.contracts.dwc.http as http
+import core.contracts.dwc.pokemon as pokemon
 
 
-class PokemonPlazaRequest(Request):
-    command: Query
+class PokemonPlazaRequest(http.Request):
+    command: pokemon.Query

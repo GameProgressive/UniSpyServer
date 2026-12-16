@@ -39,7 +39,12 @@ and reads of historical records remain backend responsibilities.
 4. Add a round-trip test and a packet replay. Verify both successful and
    failed responses. See `src/frontends/tests/shared_contract_tests.py`.
 
-For example, Chat NICK uses `core.contracts.chat.requests.NickRequest`.
+In backend request modules, import `backends.library.abstractions.contracts`
+as `lib`, `core.contracts.base` as `core` and the matching request module
+as `fnt`. Use `fnt_<service>` when several request modules share a file.
+Each service defines a RequestBase subclass of lib.RequestBase. Concrete
+requests specialize only the data field. The envelope inherits info from
+lib.RequestBase. For example, Chat NICK uses `core.contracts.chat.requests.NickRequest`.
 The frontend parser produces a subclass, and the backend validates JSON
 into the plain shared class without importing the parser.
 

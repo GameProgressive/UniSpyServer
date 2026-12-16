@@ -181,6 +181,7 @@ class ConnectHandler(HandlerBase):
 
                 cookie = self._request.data.cookie
                 allocated = allocate(
+                    self._request.info,
                     CreateRelay(
                         kind="natneg",
                         label=f"natneg:{cookie & 0xFFFFFFFF:08x}",

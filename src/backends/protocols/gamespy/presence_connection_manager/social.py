@@ -1,5 +1,6 @@
 from sqlalchemy import and_, or_
 
+import core.contracts.presence_connection_manager.requests as fnt
 from backends.library.abstractions.contracts import DataResponse, RequestBase
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.library.database.pg_orm import (
@@ -11,7 +12,6 @@ from backends.library.database.pg_orm import (
 )
 from backends.protocols.gamespy.partner import is_managed
 from core.contracts.presence_connection_manager.enums import CommandName, GPStatusCode
-from core.contracts.presence_connection_manager.requests import ExtraInfo
 from core.contracts.presence_connection_manager.social import (
     SocialCommand,
     SocialResult,
@@ -53,8 +53,11 @@ class SocialHandler(HandlerBase):
         extra = dict(p.extra_info or {})
         if cmd in (CommandName.UPDATEPRO, CommandName.UPDATEUI):
             user = db.query(Users).filter_by(id=p.user_id).with_for_update().one()
-            allowed = ExtraInfo.model_fields.keys() - {"adminrights", "subscription"}
-            changes = ExtraInfo.model_validate(
+            allowed = fnt.ExtraInfo.model_fields.keys() - {
+                "adminrights",
+                "subscription",
+            }
+            changes = fnt.ExtraInfo.model_validate(
                 {k: v for k, v in f.items() if k in allowed and v != ""}
             )
             if cmd == CommandName.UPDATEUI:

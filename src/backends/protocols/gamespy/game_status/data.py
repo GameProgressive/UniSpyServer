@@ -2,6 +2,7 @@ from datetime import UTC, datetime
 
 from sqlalchemy.orm import Session
 
+import core.contracts.game_status.requests as fnt
 from backends.library.database.pg_orm import (
     GameStatusSnapShot,
     Profiles,
@@ -11,7 +12,6 @@ from backends.library.database.pg_orm import (
 from backends.protocols.gamespy.game_status import statsmaster
 from core.contracts.game_status.enums import PersistStorageType
 from core.contracts.game_status.exceptions import GSException
-from core.contracts.game_status.requests import NewGameRequest, UpdateGameRequest
 
 
 def get_player_data(
@@ -29,7 +29,9 @@ def get_player_data(
     return result
 
 
-def save_snapshot(session: Session, req: NewGameRequest | UpdateGameRequest) -> None:
+def save_snapshot(
+    session: Session, req: fnt.NewGameRequest | fnt.UpdateGameRequest
+) -> None:
     if not req.stream_id or not req.game_name or not req.session_key:
         raise GSException("Missing game session")
     query = (
@@ -41,7 +43,7 @@ def save_snapshot(session: Session, req: NewGameRequest | UpdateGameRequest) -> 
         query = query.filter_by(connection_id=req.connection_id)
     row = query.with_for_update().one_or_none()
     if row is None:
-        if isinstance(req, UpdateGameRequest) and not (
+        if isinstance(req, fnt.UpdateGameRequest) and not (
             req.is_local_storage and req.connection_id
         ):
             raise GSException("Unknown game session")
@@ -54,11 +56,13 @@ def save_snapshot(session: Session, req: NewGameRequest | UpdateGameRequest) -> 
             game_data={
                 "stream": req.stream_id,
                 "done": False,
-                "challenge": req.challenge if isinstance(req, NewGameRequest) else None,
+                "challenge": req.challenge
+                if isinstance(req, fnt.NewGameRequest)
+                else None,
             },
         )
         session.add(row)
-    if isinstance(req, UpdateGameRequest) and not (row.game_data or {}).get("done"):
+    if isinstance(req, fnt.UpdateGameRequest) and not (row.game_data or {}).get("done"):
         row.game_data = {
             "stream": req.stream_id,
             "done": req.is_done,

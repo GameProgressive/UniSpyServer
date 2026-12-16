@@ -5,7 +5,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-from core.contracts.base import ResultBase
+import core.contracts.base as core
 from core.contracts.web_services.base import RequestBase
 
 type Scope = Literal["Game", "Player", "Team"]
@@ -40,7 +40,7 @@ class Standing(BaseModel):
     rating: int
 
 
-class StatisticsResult(ResultBase):
+class StatisticsResult(core.ResultBase):
     action: Action
     status: int = 0
     category: str = "Overall"

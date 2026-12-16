@@ -1,7 +1,14 @@
-from core.contracts.urs import CreateRelay, address
+import backends.library.abstractions.contracts as lib
+import core.contracts.urs as fnt
 
 
-class AllocateRequest(CreateRelay):
+class RequestBase(lib.RequestBase):
+    data: fnt.CreateRelay
+
+
+class AllocateRequest(RequestBase):
+    data: fnt.CreateRelay
+
     def check(self) -> None:
-        for participant in self.participants:
-            address(participant)
+        for participant in self.data.participants:
+            fnt.address(participant)

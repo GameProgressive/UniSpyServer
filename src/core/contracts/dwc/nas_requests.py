@@ -1,5 +1,5 @@
-from core.contracts.dwc.http import Request
+import core.contracts.dwc.http as http
 
 
-class NASRequest(Request):
+class NASRequest(http.Request):
     fields: dict[str, str] | None = None

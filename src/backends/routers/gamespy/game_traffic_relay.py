@@ -16,7 +16,7 @@ router = APIRouter(tags=["Game traffic relay"])
 @router.post(f"{GAME_TRAFFIC_RELAY}/Heartbeat", responses=RESPONSES_DEF)
 def heartbeat(request: Request, heartbeat: GtrHeartBeatRequest) -> Response:
     assert request.client is not None
-    check_public_ip(request.client.host, heartbeat.data.public_ip_address)
+    check_public_ip(request.client.host, heartbeat.info.client_ip)
 
     handler = GtrHeartBeatHandler(heartbeat)
     handler.handle()

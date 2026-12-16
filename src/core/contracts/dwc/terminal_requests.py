@@ -1,6 +1,6 @@
-from core.contracts.dwc.http import Request
-from core.contracts.dwc.pokemon import Terminal
+import core.contracts.dwc.http as http
+import core.contracts.dwc.pokemon as pokemon
 
 
-class PokemonGlobalTerminalRequest(Request):
-    command: Terminal
+class PokemonGlobalTerminalRequest(http.Request):
+    command: pokemon.Terminal

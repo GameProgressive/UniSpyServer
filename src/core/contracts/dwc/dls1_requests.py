@@ -1,6 +1,6 @@
-from core.contracts.dwc.http import Request
-from core.contracts.web_command import WebCommand
+import core.contracts.dwc.http as http
+import core.contracts.web_command as web_command
 
 
-class DLS1Request(Request):
-    command: WebCommand
+class DLS1Request(http.Request):
+    command: web_command.WebCommand
