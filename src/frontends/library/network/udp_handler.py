@@ -8,13 +8,15 @@ from frontends.library.abstractions.connections import (
     WorkerMixin,
 )
 
+from .datagram import send_datagram
+
 
 class UdpConnection(UdpConnectionBase):
     def send(self, data: object) -> None:
         if not isinstance(data, bytes):
             raise TypeError("UDP requires a byte buffer")
         conn: socket.socket = self.handler.request[1]
-        conn.sendto(data, self.handler.client_address)
+        send_datagram(conn, data, self.handler.client_address)
 
 
 class UdpHandler(socketserver.BaseRequestHandler):
@@ -23,13 +25,15 @@ class UdpHandler(socketserver.BaseRequestHandler):
 
     def handle(self) -> None:
         data = self.request[0]
+        if not data:
+            return
         assert isinstance(self.server, _ThreadingUDPServer)
         self.conn = UdpConnection(self, self.server.unispy_param)
         self.conn.on_received(data)
 
     def send(self, data: bytes) -> None:
         conn: socket.socket = self.request[1]
-        conn.sendto(data, self.client_address)
+        send_datagram(conn, data, self.client_address)
 
 
 class _ThreadingUDPServer(WorkerMixin, socketserver.ThreadingUDPServer):

@@ -63,6 +63,11 @@ def violations():
                                 yield f"{path}:{node.lineno} use fnt for request modules"
                 for module in imports(node):
                     name = module.removeprefix("src.").split(".")[0]
+                    if path.parent in (
+                        SRC / "frontends/library/network/relay",
+                        SRC / "frontends/library/network/quic",
+                    ) and module.removeprefix("src.").startswith("core.contracts."):
+                        yield f"{path} shared relay transport cannot depend on protocol contracts"
                     if name in forbidden:
                         yield f"{path}:{getattr(node, 'lineno', 0)} imports {module}"
                     if (

@@ -6,6 +6,8 @@ from time import monotonic
 from frontends.gamespy.protocols.natneg.abstractions.contracts import MAGIC_DATA
 from frontends.gamespy.protocols.natneg.abstractions.handler import CmdHandlerBase
 from frontends.gamespy.protocols.natneg.applications.client import Client
+from frontends.library.network.relay.expiration import expired
+from frontends.library.network.relay.routing import paired
 
 
 class Pending:
@@ -29,11 +31,13 @@ class Pending:
         index = packet[12]
         with self.lock:
             if now >= self.sweep:
-                self.slots = {k: v for k, v in self.slots.items() if v[0] > now}
-                self.leases = {k: v for k, v in self.leases.items() if v[1] > now}
+                for slot in expired(self.slots, now, lambda value: value[0]):
+                    del self.slots[slot]
+                for lease in expired(self.leases, now, lambda value: value[1]):
+                    del self.leases[lease]
                 self.sweep = now + 1
             key = (cookie, index)
-            current = self.slots.get(key)
+            current, other = paired(self.slots, key, (cookie, 1 - index))
             if current and current[0] > now:
                 if (
                     current[1][6] != packet[6]
@@ -43,7 +47,6 @@ class Pending:
             elif len(self.slots) >= 8192:
                 return []
             self.slots[key] = (now + 30, packet[:18], client)
-            other = self.slots.get((cookie, 1 - index))
             replies = [(client, packet)]
             state = 0
             if other and other[0] > now:

@@ -1,3 +1,5 @@
+from .datagram import MAX_PAYLOAD
+
 """One reader per stream, serialized writes, and process-local peer routing."""
 
 import socketserver
@@ -84,7 +86,7 @@ class SocketClient(GatewayClient):
             )
         )
         if response.status == 200:
-            if response.body and len(response.body) <= 65507:
+            if response.body and len(response.body) <= MAX_PAYLOAD:
                 with suppress(OSError):
                     self.connection.send(response.body)
             peers.deliver_all(spec, host, response.deliveries)

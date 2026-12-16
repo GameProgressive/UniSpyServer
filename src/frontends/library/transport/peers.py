@@ -1,11 +1,11 @@
 import socket
 import threading
 from contextlib import suppress
-from ipaddress import ip_address
 from typing import Protocol
 
 from core.contracts.gateway import Delivery
 from core.contracts.listeners import Endpoint
+from frontends.library.network.datagram import Bindings, send_datagram
 from frontends.library.network.relay.routing import fanout
 
 
@@ -38,7 +38,7 @@ class Peers:
         # Negotiated protocol state is visible only to listeners in this group.
         self.codecs: dict[tuple[str, str], object] = {}
         self._channels: dict[tuple[str, str], Channel] = {}
-        self._sockets: dict[tuple[str, str, int], socket.socket] = {}
+        self._bindings = Bindings()
 
     def track(self, family: str, key: str, channel: Channel | None):
         with self._lock:
@@ -48,9 +48,7 @@ class Peers:
                 self._channels[family, key] = channel
 
     def bind(self, endpoint: Endpoint, sock: socket.socket):
-        host, port = sock.getsockname()[:2]
-        with self._lock:
-            self._sockets[endpoint.module, host, port] = sock
+        return self._bindings.bind(endpoint.family, endpoint.module, sock)
 
     def deliver_all(
         self, endpoint: Endpoint, server_ip: str, deliveries: list[Delivery]
@@ -67,23 +65,9 @@ class Peers:
                     )
                 if channel:
                     channel.send(delivery.body, delivery.close)
-            elif delivery.host and delivery.port and len(delivery.body) <= 65507:
-                address = ip_address(delivery.host)
-                if (
-                    address.is_unspecified
-                    or address.is_multicast
-                    or delivery.host == "255.255.255.255"
-                ):
-                    return
-                with self._lock:
-                    sock = self._sockets.get(
-                        (endpoint.module, server_ip, delivery.source_port)
-                    ) or self._sockets.get(
-                        (
-                            endpoint.module,
-                            "::" if ":" in server_ip else "0.0.0.0",
-                            delivery.source_port,
-                        )
-                    )
+            elif delivery.host and delivery.port:
+                sock = self._bindings.lookup(
+                    endpoint.family, endpoint.module, server_ip, delivery.source_port
+                )
                 if sock:
-                    sock.sendto(delivery.body, (delivery.host, delivery.port))
+                    send_datagram(sock, delivery.body, (delivery.host, delivery.port))

@@ -43,6 +43,7 @@ if [[ $MODE == unit ]]; then
     export UNISPY_TEST_POSTGRES=1
     suites=()
     for file in src/frontends/tests/*_tests.py \
+        src/frontends/tests/gamespy/game_traffic_relay/handler_tests.py \
         src/frontends/tests/gamespy/server_browser/contract_tests.py \
         src/frontends/tests/gamespy/{chat,game_status,presence_search_player,web_services}/*_tests.py; do
         module=${file#src/}

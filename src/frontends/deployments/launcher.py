@@ -129,7 +129,7 @@ class RelayPorts(UdpService):
                 socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             )
             sock.bind((config.listening_address, config.listening_port + offset))
-            peers.bind(spec, sock)
+            self.extra.callback(peers.bind(spec, sock))
 
     def stop(self):
         try:
@@ -198,9 +198,9 @@ class Service(ServiceBase):
         assert isinstance(server, WorkerMixin)
         server.idle_timeout = 30
         if isinstance(server, socketserver.UDPServer):
-            routing.bind(spec, server.socket)
+            assert isinstance(self._network_server, RelayPorts)
+            self._network_server.extra.callback(routing.bind(spec, server.socket))
             if spec.module == "mangler":
-                assert isinstance(self._network_server, RelayPorts)
                 try:
                     self._network_server.adjacent(routing, spec)
                 except OSError:
