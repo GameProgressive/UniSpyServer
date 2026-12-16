@@ -2,7 +2,6 @@ import asyncio
 import secrets
 
 import core.contracts.gamespy.relay.wire as wire
-from frontends.library.network.relay.routing import forward
 from frontends.library.transport.local import LocalHandler
 
 from ..abstractions.handler import RouteHandler
@@ -61,7 +60,9 @@ class AutoHandler(RouteHandler):
 
 class ForwardHandler(RouteHandler):
     def route(self, server, kind, leg, other, payload):
-        forward(leg, other, kind, payload)
+        if leg.ready and other and other.ready and other.peer:
+            other.last = leg.last
+            other.peer.send(kind, other.role, payload)
 
 
 class GameHandler(LocalHandler):

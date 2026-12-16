@@ -11,6 +11,7 @@ from frontends.library.abstractions.connections import ServerParams
 from frontends.library.network.endpoint import EndpointConnection
 
 from .abstractions import Participant
+from .expiration import expired
 from .participant import Participants
 
 C = TypeVar("C", bound=ClientBase)
@@ -45,9 +46,8 @@ async def expire(entries, idle=120):
     while True:
         await asyncio.sleep(5)
         now = asyncio.get_running_loop().time()
-        for role, entry in list(entries.items()):
-            if now - entry.last > idle:
-                entries.pop(role).close()
+        for role in expired(entries, now, lambda entry: entry.last + idle):
+            entries.pop(role).close()
 
 
 class Session[K, P: Participant](Participants[K, P]):

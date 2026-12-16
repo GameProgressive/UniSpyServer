@@ -1,5 +1,6 @@
 import asyncio
 
+from frontends.library.network.relay.routing import paired
 from frontends.library.transport.local import LocalHandler
 
 from ..contracts.results import Route
@@ -10,8 +11,7 @@ class RouteHandler(LocalHandler):
 
     def execute(self, server, kind, role, payload):
         route = Route.paired(role)
-        leg = server.legs.get(route.role)
-        other = server.legs.get(route.peer)
+        leg, other = paired(server.legs, route.role, route.peer)
         leg = self.resolve(server, role, payload, leg, other)
         if not leg or leg.peer is not server:
             return

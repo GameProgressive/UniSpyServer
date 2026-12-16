@@ -4,11 +4,11 @@ from collections.abc import Callable, Iterable, Mapping
 from contextlib import suppress
 
 
-def forward(source, target, kind, payload):
-    if not source.ready or not target or not target.ready or not target.peer:
-        return
-    target.last = source.last
-    target.peer.send(kind, target.role, payload)
+def paired[K, P](
+    clients: Mapping[K, P], source: K, target: K
+) -> tuple[P | None, P | None]:
+    """Constant-time lookup for two distinct slots in a larger registry."""
+    return clients.get(source), clients.get(target) if source != target else None
 
 
 def recipients[K, P](

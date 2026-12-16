@@ -5,6 +5,7 @@ import socket
 
 import core.contracts.gamespy.relay.wire as wire
 from frontends.library.network.quic.fragmentation import MAX_PAYLOAD, Reassembly
+from frontends.library.network.relay.participant import Participants
 from frontends.library.network.relay.session import (
     open_client,
 )
@@ -23,7 +24,7 @@ class Game(asyncio.DatagramProtocol):
     def __init__(self, adapter, role):
         self.adapter, self.role = adapter, role
         self.sources = {}
-        self.clients = {}
+        self.members = Participants[tuple[str, int], GameClient](4)
         self.path = None
         self.next_offer = 0
         self.inits = {}
@@ -46,7 +47,7 @@ class Game(asyncio.DatagramProtocol):
             self.transport.sendto(data, addr)
 
     def participant(self, addr):
-        if addr not in self.clients:
+        if addr not in self.members.clients:
             client = open_client(
                 GameClient,
                 "Player",
@@ -58,8 +59,8 @@ class Game(asyncio.DatagramProtocol):
                 f"{self.role}/{client.connection.ip_endpoint}"
             )
             client.on_connected()
-            self.clients[addr] = client
-        return self.clients[addr]
+            self.members.attach(addr, client)
+        return self.members.clients[addr]
 
     def deliver(self, kind, data):
         if not self.transport:
@@ -96,9 +97,7 @@ class Game(asyncio.DatagramProtocol):
                 self.adapter.transport.sendto(data, target)
 
     def close(self):
-        for client in self.clients.values():
-            client.on_disconnected()
-        self.clients.clear()
+        self.members.disconnect_all()
         self.task.cancel()
         if self.transport:
             self.transport.close()
