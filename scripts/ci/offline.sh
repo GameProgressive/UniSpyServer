@@ -21,14 +21,20 @@ docker run --rm "unispy-frontend:$version" test ! -d backends
 docker pull postgres:14
 docker pull redis:7
 docker image save postgres:14 redis:7 | gzip -1 > "$out/deployment/infrastructure.tar.gz"
+docker image rm postgres:14 redis:7
+docker image load -i "$out/deployment/infrastructure.tar.gz"
 cd "$out/deployment"
 sha256sum infrastructure.tar.gz > SHA256SUMS
 (cd .. && sha256sum unispy-*.tar.gz) >> SHA256SUMS
 
 # Generate secrets only in a disposable copy, never in the upload directory.
 smoke=$(mktemp -d)
-cp -r common docker configure.py "$smoke/"
+# Let the runner own the bind mount so it can unlink container-written logs.
+mkdir "$smoke/log"
+cp -r common docker configure.py SHA256SUMS "$smoke/"
+ln -s "$out"/unispy-*.tar.gz "$out/deployment/infrastructure.tar.gz" "$smoke/"
 cd "$smoke"
+sha256sum -c SHA256SUMS
 python3 configure.py
 cd docker/compose
 docker compose --profile '*' config --quiet

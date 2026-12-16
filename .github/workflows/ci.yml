@@ -139,6 +139,18 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: unispy-reports-${{ needs.quality.outputs.version }}
+          path: verified-reports
+      - name: Check all six reports and coverage
+        run: |
+          for mode in unit direct relay auto mixed restart; do
+            grep -Fx "$mode exit code 0" "verified-reports/$mode/status.txt"
+          done
+          test -s verified-reports/unit/coverage.xml
+          test -s verified-reports/unit/html/index.html
+          test -n "$(find verified-reports/unit -name 'TEST-*.xml' -print -quit)"
       - run: bash scripts/ci/offline.sh
       - uses: actions/upload-artifact@v4
         with:
