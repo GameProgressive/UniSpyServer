@@ -5,6 +5,7 @@ Modern clients must use the standard library TLS listener.
 """
 
 import hmac
+import io
 import secrets
 import socket
 import time
@@ -182,6 +183,26 @@ class LegacySocket:
         self.buffer = b""
         self.eof = False
         self.sent_close = False
+
+    def makefile(self, mode: str, buffering: int = -1) -> io.BufferedReader:
+        """Provide the binary reader used by StreamRequestHandler."""
+        if mode != "rb":
+            raise ValueError("Legacy TLS supports binary readers only")
+        stream = self
+
+        class Reader(io.RawIOBase):
+            def readable(self) -> bool:
+                return True
+
+            def readinto(self, buffer):
+                view = memoryview(buffer).cast("B")
+                chunk = stream.recv(len(view))
+                view[: len(chunk)] = chunk
+                return len(chunk)
+
+        return io.BufferedReader(
+            Reader(), buffering if buffering > 0 else io.DEFAULT_BUFFER_SIZE
+        )
 
     def pending(self) -> int:
         return len(self.buffer)

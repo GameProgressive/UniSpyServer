@@ -5,6 +5,29 @@ one configured TCP service. The shared frontend runtime limits workers and
 registers the listener as SSLEdge under the common protocol. Keep the
 plaintext upstream on loopback or a trusted, isolated network.
 
+## Direct protocol listeners
+
+The handshake, certificate selection and record processing live in
+`frontends.library.network.tls`. Each service launcher chooses its own policy.
+
+| Listener | TLS policy |
+| --- | --- |
+| FESL and FESLServer | Set `UNISPY_FESL_TLS=1` to enable TLS. |
+| BlazeRedirector | Requires TLS with the `UNISPY_BLAZE_REDIRECTOR_` prefix. |
+| NP | Requires `UNISPY_NP_TLS_CERT` and `UNISPY_NP_TLS_KEY`. NPUDP is unchanged. |
+| GameSpy WebServices | Set `UNISPY_WEBSERVICES_TLS=1` for direct HTTPS. |
+
+For FESL, BlazeRedirector and WebServices, append `TLS_CERT_FILE` and
+`TLS_KEY_FILE` to the service prefix, for example
+`UNISPY_WEBSERVICES_TLS_CERT_FILE` and `UNISPY_WEBSERVICES_TLS_KEY_FILE`.
+Legacy handshakes require explicit opt-in via the same prefix and
+`ALLOW_LEGACY=1`. NP uses modern TLS only.
+
+Direct HTTPS uses the configured WebServices port and replaces plaintext
+HTTP on that socket. Keep direct HTTPS disabled on the plaintext upstream
+of a shared port 443 proxy. The proxy supports separate console identities,
+SNI certificates and optional DNAS routing.
+
 ## Enable the listener
 
 The combined frontend leaves SSL Edge disabled unless it finds an SSLEdge

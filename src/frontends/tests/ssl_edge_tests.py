@@ -1,5 +1,7 @@
 """SSL Edge configuration, certificate selection and live loopback transfers."""
 
+import logging
+import os
 import socket
 import ssl
 import unittest
@@ -7,13 +9,25 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
+from uuid import uuid4
 
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
+from core.contracts.listeners import ENDPOINTS
+from core.listener import LogWriter, ServerConfig
 from frontends.deployments.ssl_edge.config import EdgeConfig
 from frontends.deployments.ssl_edge.edge import Edge
+from frontends.library.abstractions.connections import ServerParams
+from frontends.library.network.http_handler import (
+    HttpClient,
+    HttpHandler,
+    _ThreadingHTTPServer,
+)
+from frontends.library.network.tls.acceptor import TlsAcceptor
+from frontends.library.network.tls.config import TlsConfig
 from frontends.library.network.tls.legacy import Identity
 from frontends.tests.legacy_ssl_tests import console_client
 
@@ -96,6 +110,72 @@ class EdgeTests(unittest.TestCase):
         return self.enterContext(
             root.wrap_socket(sock, server_hostname=host, suppress_ragged_eofs=False)
         )
+
+    def test_protocol_tls_policy(self):
+        from frontends.ea.protocols.blaze.applications.server_launcher import (
+            Service as Blaze,
+        )
+        from frontends.ea.protocols.fesl.applications.server_launcher import (
+            Service as Fesl,
+        )
+        from frontends.sce.protocols.np.applications.server_launcher import (
+            Service as NP,
+        )
+
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertIsNone(NP.tls_for(ENDPOINTS["NPUDP"]))
+            self.assertIsNone(Fesl.tls_for(ENDPOINTS["FESL"]))
+            for service, name in ((NP, "NP"), (Blaze, "BlazeRedirector")):
+                with self.assertRaises(ValueError):
+                    service.tls_for(ENDPOINTS[name])
+            os.environ.update(
+                UNISPY_FESL_TLS="on",
+                UNISPY_FESL_TLS_CERT_FILE=str(self.default[0]),
+                UNISPY_FESL_TLS_KEY_FILE=str(self.default[1]),
+            )
+            for name in ("FESL", "FESLServer"):
+                self.assertIsInstance(Fesl.tls_for(ENDPOINTS[name]), TlsAcceptor)
+
+    def test_direct_https(self):
+        class Echo(HttpHandler):
+            def do_POST(self):
+                data = self.read_body(1024)
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(data)
+
+        config = ServerConfig(
+            server_name="WebServices",
+            server_id=uuid4(),
+            listening_address="127.0.0.1",
+            listening_port=0,
+        )
+        params = ServerParams(config, HttpClient, LogWriter(logging.getLogger()))
+        tls = TlsAcceptor(TlsConfig(default_identity=self.default, allow_legacy=True))
+        server = self.enterContext(_ThreadingHTTPServer(params, Echo, tls))
+        for legacy in (False, True):
+            with self.subTest(legacy=legacy):
+                session = self.pool.submit(server.handle_request)
+                raw = self.enterContext(
+                    socket.create_connection(
+                        ("127.0.0.1", server.server_port), timeout=3
+                    )
+                )
+                if legacy:
+                    client = console_client(raw, Identity.load(*self.default))
+                else:
+                    context = ssl.create_default_context(cafile=self.default[0])
+                    client = self.enterContext(
+                        context.wrap_socket(raw, server_hostname="default.test")
+                    )
+                client.sendall(b"POST / HTTP/1.0\r\nContent-Length: 4\r\n\r\nping")
+                response = b""
+                while not response.endswith(b"\r\n\r\nping"):
+                    block = client.recv(4096)
+                    self.assertTrue(block)
+                    response += block
+                self.assertTrue(response.startswith(b"HTTP/1.0 200"))
+                session.result(timeout=3)
 
     def test_validate_settings(self):
         self.assertEqual(

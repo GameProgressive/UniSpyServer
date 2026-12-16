@@ -1,3 +1,5 @@
+import socket
+from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from core.contracts.http_data import HttpData
@@ -8,6 +10,7 @@ from frontends.library.abstractions.connections import (
     ServerParams,
     WorkerMixin,
 )
+from frontends.library.network.tls.acceptor import TlsAcceptor
 
 
 class HttpConnection(ConnectionBase):
@@ -86,7 +89,13 @@ class HttpClient(ClientBase):
 class _ThreadingHTTPServer(WorkerMixin, ThreadingHTTPServer):
     unispy_param: ServerParams
 
-    def __init__(self, unispy_param: ServerParams, RequestHandlerClass) -> None:
+    def __init__(
+        self,
+        unispy_param: ServerParams,
+        RequestHandlerClass,
+        tls: TlsAcceptor | None = None,
+    ) -> None:
+        self.tls = tls
         self.unispy_param = unispy_param
         server_address = (
             self.unispy_param.config.listening_address,
@@ -95,8 +104,18 @@ class _ThreadingHTTPServer(WorkerMixin, ThreadingHTTPServer):
         self.allow_reuse_address = True
         super().__init__(server_address, RequestHandlerClass, bind_and_activate=True)
 
+    def finish_request(self, request, client_address) -> None:
+        if self.tls is None:
+            return super().finish_request(request, client_address)
+        assert isinstance(request, socket.socket)
+        # Handshake inside the bounded worker, before HTTP parsing.
+        with closing(self.tls.accept(request)[0]) as stream:
+            stream.settimeout(self.idle_timeout)
+            self.RequestHandlerClass(stream, client_address, self)
+
 
 class HttpService(NetworkServiceBase):
+    tls: TlsAcceptor | None = None
     handler_cls: type[HttpHandler] = HttpHandler
 
     def __init__(self, param: ServerParams) -> None:
@@ -104,4 +123,5 @@ class HttpService(NetworkServiceBase):
         self._server = _ThreadingHTTPServer(
             param,
             self.handler_cls,
+            self.tls,
         )

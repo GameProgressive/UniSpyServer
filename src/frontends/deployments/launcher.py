@@ -164,7 +164,12 @@ class Service(ServiceBase):
                 {"limiter": limit, "codecs": routing.codecs},
             )
 
-            super().__init__(config, Http, HttpService)
+            acceptor = self.tls_for(spec)
+
+            class HTTP(HttpService):
+                tls = acceptor
+
+            super().__init__(config, Http, HTTP)
         elif spec.transport == "udp":
 
             class Packet(Datagram):
