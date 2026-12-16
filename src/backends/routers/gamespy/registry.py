@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from backends.routers.gamespy import (
+from . import (
     atlas,
     chat,
     game_stats,
@@ -15,7 +15,6 @@ from backends.routers.gamespy import (
     server_browser,
     web_services,
 )
-
 from .account_web import router as account_web
 from .arcade import router as arcade
 from .bfmc import router as bfmc

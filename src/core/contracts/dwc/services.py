@@ -3,7 +3,7 @@
 import os
 from enum import StrEnum
 
-from core.contracts.dwc.http import Request
+from .http import Request
 
 
 class ServiceName(StrEnum):

@@ -3,11 +3,12 @@
 from threading import Lock
 from time import monotonic
 
-from frontends.gamespy.protocols.natneg.abstractions.contracts import MAGIC_DATA
-from frontends.gamespy.protocols.natneg.abstractions.handler import CmdHandlerBase
-from frontends.gamespy.protocols.natneg.applications.client import Client
 from frontends.library.network.relay.expiration import expired
 from frontends.library.network.relay.routing import paired
+
+from ..abstractions.contracts import MAGIC_DATA
+from ..abstractions.handler import CmdHandlerBase
+from .client import Client
 
 
 class Pending:

@@ -4,10 +4,11 @@ from frontends.gamespy.library.abstractions.client import ClientBase, ClientInfo
 from frontends.gamespy.library.abstractions.connections import ConnectionBase
 from frontends.gamespy.library.configs import ServerConfig
 from frontends.gamespy.library.log.log_manager import LogWriter
-from frontends.gamespy.protocols.server_browser.v2.aggregates.encryption import (
+
+from ..aggregates.encryption import (
     EnctypeX,
 )
-from frontends.gamespy.protocols.server_browser.v2.aggregates.enums import (
+from ..aggregates.enums import (
     ServerListUpdateOption,
 )
 
@@ -35,7 +36,7 @@ class Client(ClientBase):
         self.info = ClientInfo()
 
     def _create_switcher(self, buffer: bytes) -> "SwitcherBase":
-        from frontends.gamespy.protocols.server_browser.v2.applications.switcher import (
+        from .switcher import (
             Switcher,
         )
 

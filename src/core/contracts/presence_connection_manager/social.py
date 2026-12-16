@@ -1,4 +1,4 @@
-from core.contracts.presence_connection_manager.base import RequestBase, ResultBase
+from .base import RequestBase, ResultBase
 
 
 class SocialCommand(RequestBase):

@@ -1,9 +1,10 @@
-from core.contracts.chat.enums import IRCErrorCode
 from core.exceptions.general import UniSpyException as ER
 from core.exceptions.general import (
     UniSpyExceptionValidator,
     get_exceptions_dict,
 )
+
+from .enums import IRCErrorCode
 
 
 class ChatException(ER):

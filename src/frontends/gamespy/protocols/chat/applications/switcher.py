@@ -1,21 +1,54 @@
 from frontends.gamespy.library.abstractions.client import ClientBase
 from frontends.gamespy.library.abstractions.handler import CmdHandlerBase
 from frontends.gamespy.library.abstractions.switcher import SwitcherBase
-from frontends.gamespy.protocols.chat.aggregates.enums import CommandName
-from frontends.gamespy.protocols.chat.applications.client import Client
-from frontends.gamespy.protocols.chat.applications.handlers import (
+
+from ..aggregates.enums import CommandName
+from ..contracts.requests import (
+    AtmRequest,
+    CdkeyRequest,
+    CryptRequest,
+    GetChannelKeyRequest,
+    GetCKeyRequest,
+    GetKeyRequest,
+    GetUdpRelayRequest,
+    InviteRequest,
+    JoinRequest,
+    KickRequest,
+    ListRequest,
+    LoginPreAuthRequest,
+    LoginRequest,
+    ModeRequest,
+    NamesRequest,
+    NickRequest,
+    NoticeRequest,
+    PartRequest,
+    PingRequest,
+    PrivateRequest,
+    QuitRequest,
+    SetChannelKeyRequest,
+    SetCKeyRequest,
+    SetKeyRequest,
+    TopicRequest,
+    UserIPRequest,
+    UserRequest,
+    UtmRequest,
+    WhoIsRequest,
+    WhoRequest,
+)
+from .client import Client
+from .handlers import (
     ATMHandler,
     CdKeyHandler,
     CryptHandler,
     GetChannelKeyHandler,
     GetCKeyHandler,
     GetKeyHandler,
+    GetUdpRelayHandler,
+    InviteHandler,
     JoinHandler,
     KickHandler,
     ListHandler,
     LoginHandler,
-    GetUdpRelayHandler,
-    InviteHandler,
     LoginPreAuthHandler,
     ModeHandler,
     NamesHandler,
@@ -34,38 +67,6 @@ from frontends.gamespy.protocols.chat.applications.handlers import (
     UTMHandler,
     WhoHandler,
     WhoIsHandler,
-)
-from frontends.gamespy.protocols.chat.contracts.requests import (
-    AtmRequest,
-    CdkeyRequest,
-    CryptRequest,
-    GetChannelKeyRequest,
-    GetCKeyRequest,
-    GetKeyRequest,
-    JoinRequest,
-    KickRequest,
-    ListRequest,
-    LoginRequest,
-    GetUdpRelayRequest,
-    InviteRequest,
-    LoginPreAuthRequest,
-    ModeRequest,
-    NamesRequest,
-    NickRequest,
-    NoticeRequest,
-    PartRequest,
-    PingRequest,
-    PrivateRequest,
-    QuitRequest,
-    SetChannelKeyRequest,
-    SetCKeyRequest,
-    SetKeyRequest,
-    TopicRequest,
-    UserIPRequest,
-    UserRequest,
-    UtmRequest,
-    WhoIsRequest,
-    WhoRequest,
 )
 
 

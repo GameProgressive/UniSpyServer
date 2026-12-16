@@ -13,64 +13,6 @@ from backends.library.database.pg_orm import (
     ChatUserCaches,
 )
 from backends.protocols.gamespy import partner
-from backends.protocols.gamespy.chat import data
-from backends.protocols.gamespy.chat.brocker import get_brocker, get_manager
-from backends.protocols.gamespy.chat.helper import ChannelHelper
-from backends.protocols.gamespy.chat.requests import (
-    AtmRequest,
-    CdkeyRequest,
-    ChannelRequestBase,
-    CryptRequest,
-    GetChannelKeyRequest,
-    GetCKeyRequest,
-    GetKeyRequest,
-    GetUdpRelayRequest,
-    InviteRequest,
-    JoinRequest,
-    KickRequest,
-    ListRequest,
-    LoginPreAuthRequest,
-    LoginRequest,
-    ModeRequest,
-    NamesRequest,
-    NickRequest,
-    NoticeRequest,
-    PartRequest,
-    PrivateRequest,
-    QuitRequest,
-    RequestBase,
-    SetChannelKeyRequest,
-    SetCKeyRequest,
-    SetKeyRequest,
-    TopicRequest,
-    UserRequest,
-    UtmRequest,
-    WhoIsRequest,
-    WhoRequest,
-)
-from backends.protocols.gamespy.chat.responses import (
-    AtmResponse,
-    CryptResponse,
-    GetCkeyResponse,
-    GetKeyResponse,
-    JoinResponse,
-    KickResponse,
-    ListResponse,
-    LoginResponse,
-    ModeResponse,
-    NamesResponse,
-    NicksResponse,
-    NoticeResponse,
-    PartResponse,
-    PingResponse,
-    PrivateResponse,
-    SetChannelKeyResponse,
-    SetCKeyResponse,
-    TopicResponse,
-    UtmResponse,
-    WhoIsResponse,
-    WhoResponse,
-)
 from core.contracts.chat.enums import (
     GetKeyRequestType,
     LoginRequestType,
@@ -124,7 +66,65 @@ from core.contracts.chat.results import (
 )
 from core.log_manager import GLOBAL_LOGGER
 
-from .responses import RelayResponse
+from . import data
+from .brocker import get_brocker, get_manager
+from .helper import ChannelHelper
+from .requests import (
+    AtmRequest,
+    CdkeyRequest,
+    ChannelRequestBase,
+    CryptRequest,
+    GetChannelKeyRequest,
+    GetCKeyRequest,
+    GetKeyRequest,
+    GetUdpRelayRequest,
+    InviteRequest,
+    JoinRequest,
+    KickRequest,
+    ListRequest,
+    LoginPreAuthRequest,
+    LoginRequest,
+    ModeRequest,
+    NamesRequest,
+    NickRequest,
+    NoticeRequest,
+    PartRequest,
+    PrivateRequest,
+    QuitRequest,
+    RequestBase,
+    SetChannelKeyRequest,
+    SetCKeyRequest,
+    SetKeyRequest,
+    TopicRequest,
+    UserRequest,
+    UtmRequest,
+    WhoIsRequest,
+    WhoRequest,
+)
+from .responses import (
+    AtmResponse,
+    CryptResponse,
+    GetCkeyResponse,
+    GetKeyResponse,
+    JoinResponse,
+    KickResponse,
+    ListResponse,
+    LoginResponse,
+    ModeResponse,
+    NamesResponse,
+    NicksResponse,
+    NoticeResponse,
+    PartResponse,
+    PingResponse,
+    PrivateResponse,
+    RelayResponse,
+    SetChannelKeyResponse,
+    SetCKeyResponse,
+    TopicResponse,
+    UtmResponse,
+    WhoIsResponse,
+    WhoResponse,
+)
 
 # abstraction
 
@@ -304,10 +304,9 @@ class GetUdpRelayHandler(HandlerBase):
         import os
         from secrets import randbelow
 
+        from backends.protocols.gamespy.presence_connection_manager.tickets import store
+        from backends.protocols.gamespy.urs import allocate
         from core.contracts.urs import CreateRelay
-
-        from ..presence_connection_manager.tickets import store
-        from ..urs import allocate
 
         info = self._request.info
         channel = self._request.data.channel_name
@@ -412,7 +411,9 @@ class LoginPreAuthHandler(HandlerBase):
 
     def _data_operate(self) -> None:
 
-        from ..presence_connection_manager.tickets import resolve
+        from backends.protocols.gamespy.presence_connection_manager.tickets import (
+            resolve,
+        )
 
         req = self._request.data
         profile_id = resolve(req.auth_token)

@@ -1,29 +1,30 @@
 from typing import TYPE_CHECKING, cast
 
 from frontends.gamespy.library.abstractions.switcher import SwitcherBase
-from frontends.gamespy.protocols.query_report.v2.abstractions.handler import (
+
+from ..abstractions.handler import (
     CmdHandlerBase,
 )
-from frontends.gamespy.protocols.query_report.v2.aggregates.enums import CommndName
-from frontends.gamespy.protocols.query_report.v2.aggregates.exceptions import (
+from ..aggregates.enums import CommndName
+from ..aggregates.exceptions import (
     QRException,
 )
-from frontends.gamespy.protocols.query_report.v2.applications.client import Client
-from frontends.gamespy.protocols.query_report.v2.applications.handlers import (
-    AvailableHandler,
-    ChallengeHanler,
-    ClientMessageAckHandler,
-    EchoHandler,
-    HeartbeatHandler,
-    KeepAliveHandler,
-)
-from frontends.gamespy.protocols.query_report.v2.contracts.requests import (
+from ..contracts.requests import (
     AvaliableRequest,
     ChallengeRequest,
     ClientMessageAckRequest,
     EchoRequest,
     HeartbeatRequest,
     KeepAliveRequest,
+)
+from .client import Client
+from .handlers import (
+    AvailableHandler,
+    ChallengeHanler,
+    ClientMessageAckHandler,
+    EchoHandler,
+    HeartbeatHandler,
+    KeepAliveHandler,
 )
 
 

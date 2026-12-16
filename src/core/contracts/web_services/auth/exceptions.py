@@ -1,13 +1,14 @@
-from core.contracts.web_services.auth.enums import (
-    AuthCode,
-    CommandName,
-)
-from core.contracts.web_services.exceptions import (
-    WebException,
-)
 from core.exceptions.general import (
     UniSpyExceptionValidator,
     get_exceptions_dict,
+)
+
+from ..exceptions import (
+    WebException,
+)
+from .enums import (
+    AuthCode,
+    CommandName,
 )
 
 

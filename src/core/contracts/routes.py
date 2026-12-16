@@ -1,7 +1,8 @@
 """Static private RPC paths shared by protocol adapters and FastAPI."""
 
-from .dwc.form import decode_dwc_form
-from .dwc.http import Request as ConsoleRequest
+from core.contracts.dwc.form import decode_dwc_form
+from core.contracts.dwc.http import Request as ConsoleRequest
+
 from .gateway import Request
 
 ROUTES: dict[str, str] = {}

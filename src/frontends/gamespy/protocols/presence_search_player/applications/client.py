@@ -14,7 +14,7 @@ class Client(ClientBase):
         super().__init__(connection, server_config, logger)
 
     def _create_switcher(self, buffer: bytes) -> SwitcherBase:
-        from frontends.gamespy.protocols.presence_search_player.applications.switcher import (
+        from .switcher import (
             Switcher,
         )
 

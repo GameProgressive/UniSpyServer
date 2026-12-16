@@ -1,8 +1,8 @@
-from core.contracts.natneg.base import (
+from .base import (
     CommonRequestBase,
     RequestBase,
 )
-from core.contracts.natneg.enums import (
+from .enums import (
     NatClientIndex,
     NatPortMappingScheme,
     NatType,

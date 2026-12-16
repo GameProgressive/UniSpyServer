@@ -1,6 +1,7 @@
 import core.contracts.web_services.direct2game.requests as fnt
 from frontends.gamespy.library.network.http_data import HttpData
-from frontends.gamespy.protocols.web_services.modules.direct2game.abstractions.contracts import (
+
+from ..abstractions.contracts import (
     RequestBase,
 )
 

@@ -6,7 +6,6 @@ from sqlalchemy.orm import Session
 from backends.library.database.atlas import AtlasStatistic as Stat
 from backends.library.database.atlas import AtlasStatQuery
 from backends.library.database.engine import get_engine
-from backends.protocols.gamespy.web_services.data import profile_for
 from core.contracts.web_services.altas.statistics import (
     SCOPES,
     Scope,
@@ -15,6 +14,8 @@ from core.contracts.web_services.altas.statistics import (
     StatisticsResult,
     StatsQuery,
 )
+
+from .data import profile_for
 
 
 def _selection(

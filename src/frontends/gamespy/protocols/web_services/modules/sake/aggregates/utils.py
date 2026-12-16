@@ -1,6 +1,6 @@
 from pydantic import BaseModel
 
-from frontends.gamespy.protocols.web_services.modules.sake.aggregates.enums import (
+from .enums import (
     SakeRecordType,
 )
 

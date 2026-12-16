@@ -21,7 +21,6 @@ from sqlalchemy.dialects.postgresql import INET, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.types import TypeDecorator
 
-from backends.library.database.base import Base
 from core.contracts.natneg.enums import (
     NatClientIndex,
     NatPortMappingScheme,
@@ -32,6 +31,8 @@ from core.contracts.presence_connection_manager.enums import (
     GPStatusCode,
 )
 from core.contracts.query_report.enums import GameServerStatus
+
+from .base import Base
 
 
 class IntEnum(TypeDecorator[enum.Enum]):

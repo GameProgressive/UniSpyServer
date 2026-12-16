@@ -1,13 +1,13 @@
 """Compatibility imports for existing backend handlers."""
 
-from backends.library.database.atlas import AtlasStatistic, AtlasStatQuery
-from backends.library.database.base import Base
-from backends.library.database.common import FrontendInfo
-from backends.library.database.engine import (
+from .atlas import AtlasStatistic, AtlasStatQuery
+from .base import Base
+from .common import FrontendInfo
+from .engine import (
     get_engine,
     init_database,
 )
-from backends.library.database.gamespy import (
+from .gamespy import (
     AtlasConnection,
     AtlasSession,
     Blacklist,
@@ -40,18 +40,18 @@ from backends.library.database.gamespy import (
     Users,
     WebSession,
 )
-from backends.library.database.gcdkey import GCDKey, GCDKeySession
-from backends.library.database.partner_auth import (
-    Partner as PartnerIssuer,
+from .gcdkey import GCDKey, GCDKeySession
+from .partner_auth import Partner as PartnerIssuer
+from .partner_auth import (
     PartnerAccount,
     PartnerKey,
     PartnerProfile,
     PartnerRule,
     PartnerToken,
 )
-from backends.library.database.sake import SakeRating, SakeTablePolicy
-from backends.library.database.sake_files import SakeFile
-from backends.library.database.statsmaster import StatsProcessor, StatsScore
+from .sake import SakeRating, SakeTablePolicy
+from .sake_files import SakeFile
+from .statsmaster import StatsProcessor, StatsScore
 
 __all__ = [
     "AtlasConnection",

@@ -3,9 +3,9 @@
 from typing import Any, ClassVar
 
 from core.contracts.routes import route_for
-from frontends.library.abstractions.client import ClientBase
-from frontends.library.abstractions.switcher import SwitcherBase
 
+from ..abstractions.client import ClientBase
+from ..abstractions.switcher import SwitcherBase
 from .commands import OperationHandler, PacketHandler
 
 

@@ -6,11 +6,11 @@ from core.exceptions.general import UniSpyException
 from core.listener import LogWriter, ServerConfig
 
 if TYPE_CHECKING:
-    from frontends.library.abstractions.connections import ConnectionBase
-    from frontends.library.abstractions.contracts import ResponseBase
-    from frontends.library.abstractions.encryption import EncryptBase
-    from frontends.library.abstractions.handler import CmdHandlerBase
-    from frontends.library.abstractions.switcher import SwitcherBase
+    from .connections import ConnectionBase
+    from .contracts import ResponseBase
+    from .encryption import EncryptBase
+    from .handler import CmdHandlerBase
+    from .switcher import SwitcherBase
 
 
 class ClientInfoBase:
@@ -42,7 +42,7 @@ class ClientBase:
     ):
         assert isinstance(server_config, ServerConfig)
         assert isinstance(logger, LogWriter)
-        from frontends.library.abstractions.connections import ConnectionBase
+        from .connections import ConnectionBase
 
         assert issubclass(type(connection), ConnectionBase)
         self.server_config = server_config
@@ -91,7 +91,7 @@ class ClientBase:
             return buffer
 
     def send(self, response: "ResponseBase") -> None:
-        from frontends.library.abstractions.contracts import ResponseBase
+        from .contracts import ResponseBase
 
         assert response is not None
         assert issubclass(type(response), ResponseBase)

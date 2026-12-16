@@ -1,7 +1,7 @@
-from core.contracts.query_report.v1.base import (
+from .base import (
     RequestBase,
 )
-from core.contracts.query_report.v1.enums import (
+from .enums import (
     ServerStatus,
 )
 

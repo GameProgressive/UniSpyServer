@@ -1,17 +1,18 @@
 import core.contracts.web_services.sake.base as shared
-import frontends.gamespy.protocols.web_services.abstractions.contracts as lib
 from core.contracts.web_services.sake.base import NAMESPACE as NAMESPACE
 from core.contracts.web_services.sake.base import ResultBase as ResultBase
 from frontends.gamespy.library.network.http_data import HttpData
-from frontends.gamespy.protocols.web_services.modules.sake.aggregates.enums import (
+from frontends.gamespy.protocols.web_services.abstractions import contracts as lib
+
+from ..aggregates.enums import (
     CommandName,
     SakeCode,
     SakePlatform,
 )
-from frontends.gamespy.protocols.web_services.modules.sake.aggregates.exceptions import (
+from ..aggregates.exceptions import (
     SakeException,
 )
-from frontends.gamespy.protocols.web_services.modules.sake.aggregates.utils import (
+from ..aggregates.utils import (
     RecordConverter,
 )
 

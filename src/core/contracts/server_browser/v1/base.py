@@ -1,5 +1,6 @@
 import core.contracts.base as core
-from core.contracts.server_browser.v1.enums import CommandName
+
+from .enums import CommandName
 
 
 class RequestBase(core.RequestBase):

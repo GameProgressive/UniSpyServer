@@ -1,8 +1,9 @@
 import core.contracts.query_report.v1.requests as fnt
-from frontends.gamespy.protocols.query_report.v1.abstractions.contracts import (
+
+from ..abstractions.contracts import (
     RequestBase,
 )
-from frontends.gamespy.protocols.query_report.v1.aggregates.enums import (
+from ..aggregates.enums import (
     CommandName,
     ServerStatus,
 )

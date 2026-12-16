@@ -4,7 +4,7 @@ from typing import ClassVar
 
 from pydantic import BaseModel
 
-from frontends.library.abstractions.handler import CmdHandlerBase
+from ..abstractions.handler import CmdHandlerBase
 
 
 class RequestBase:

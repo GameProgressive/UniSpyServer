@@ -3,7 +3,8 @@
 from core.configs import CONFIG
 from core.contracts.gateway import MAX_BYTES
 from core.contracts.listeners import rpc_token
-from frontends.library.network.backend_client import backend
+
+from ..network.backend_client import backend
 
 
 def send(path: str, envelope: dict) -> dict:

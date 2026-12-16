@@ -1,5 +1,6 @@
 import core.contracts.base as core
-from core.contracts.query_report.v1.enums import CommandName
+
+from .enums import CommandName
 
 
 class RequestBase(core.RequestBase):

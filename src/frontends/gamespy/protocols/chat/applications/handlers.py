@@ -1,25 +1,25 @@
 from frontends.gamespy.library.encryption.gs_encryption import ChatCrypt
-from frontends.gamespy.protocols.chat.abstractions.contracts import (
+
+from ..abstractions.contracts import (
     IrcParam,
     RequestBase,
 )
-from frontends.gamespy.protocols.chat.abstractions.handler import (
+from ..abstractions.handler import (
     ChannelHandlerBase,
     ChannelMessageHandlerBase,
     CmdHandlerBase,
     PostLoginHandlerBase,
 )
-from frontends.gamespy.protocols.chat.aggregates.enums import (
+from ..aggregates.enums import (
     CommandName,
     MessageType,
     ModeRequestType,
 )
-from frontends.gamespy.protocols.chat.aggregates.exceptions import (
+from ..aggregates.exceptions import (
     NoUniqueNickException,
     UserNotInChannelException,
 )
-from frontends.gamespy.protocols.chat.applications.client import Client
-from frontends.gamespy.protocols.chat.contracts.requests import (
+from ..contracts.requests import (
     AtmRequest,
     CdkeyRequest,
     CryptRequest,
@@ -51,7 +51,7 @@ from frontends.gamespy.protocols.chat.contracts.requests import (
     WhoIsRequest,
     WhoRequest,
 )
-from frontends.gamespy.protocols.chat.contracts.responses import (
+from ..contracts.responses import (
     AtmResponse,
     CdKeyResponse,
     CryptResponse,
@@ -77,7 +77,7 @@ from frontends.gamespy.protocols.chat.contracts.responses import (
     WhoIsResponse,
     WhoResponse,
 )
-from frontends.gamespy.protocols.chat.contracts.results import (
+from ..contracts.results import (
     AtmResult,
     CryptResult,
     GetChannelKeyResult,
@@ -102,6 +102,7 @@ from frontends.gamespy.protocols.chat.contracts.results import (
     WhoIsResult,
     WhoResult,
 )
+from .client import Client
 
 # region General
 

@@ -1,6 +1,6 @@
 from pydantic import BaseModel
 
-from core.contracts.presence_search_player.base import (
+from .base import (
     ResultBase,
 )
 

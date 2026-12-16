@@ -5,7 +5,7 @@ from sqlalchemy import UUID, CheckConstraint, String, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import INET
 from sqlalchemy.orm import Mapped, mapped_column
 
-from backends.library.database.base import Base
+from .base import Base
 
 
 class FrontendInfo(Base):

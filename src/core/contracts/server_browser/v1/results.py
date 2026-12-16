@@ -4,7 +4,8 @@ from core.contracts.query_report.game_server_info import (
 from core.contracts.query_report.peer_room_info import (
     PeerRoomInfo,
 )
-from core.contracts.server_browser.v1.base import (
+
+from .base import (
     ResultBase,
 )
 

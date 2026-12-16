@@ -3,14 +3,15 @@ from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from core.contracts.http_data import HttpData
-from frontends.library.abstractions.client import ClientBase
-from frontends.library.abstractions.connections import (
+
+from ..abstractions.client import ClientBase
+from ..abstractions.connections import (
     ConnectionBase,
     NetworkServiceBase,
     ServerParams,
     WorkerMixin,
 )
-from frontends.library.network.tls.acceptor import TlsAcceptor
+from .tls.acceptor import TlsAcceptor
 
 
 class HttpConnection(ConnectionBase):

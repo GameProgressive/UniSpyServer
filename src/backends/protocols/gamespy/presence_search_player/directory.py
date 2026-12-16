@@ -3,12 +3,11 @@ from sqlalchemy import and_, func, or_
 from backends.library.abstractions.contracts import DataResponse, RequestBase
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.library.database.pg_orm import Friendlist, Profiles, SubProfiles, Users
+from backends.protocols.gamespy.presence_connection_manager.tickets import resolve
 from core.contracts.presence_connection_manager.enums import GPStatusCode
 from core.contracts.presence_search_player.base import RequestBase as Query
 from core.contracts.presence_search_player.directory import DirectoryResult, Match
 from core.contracts.presence_search_player.exceptions import GPParseException
-
-from ..presence_connection_manager.tickets import resolve
 
 
 class DirectoryRequest(RequestBase):

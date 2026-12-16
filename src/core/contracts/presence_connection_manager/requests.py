@@ -3,15 +3,16 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict
 
 import core.contracts.presence_search_player.requests as psp
-from core.contracts.presence_connection_manager.base import (
+
+from .base import (
     RequestBase,
 )
-from core.contracts.presence_connection_manager.enums import (
+from .enums import (
     GPStatusCode,
     LoginType,
     SdkRevisionType,
 )
-from core.contracts.presence_connection_manager.proof import SERVER_CHALLENGE
+from .proof import SERVER_CHALLENGE
 
 
 class ExtraInfo(BaseModel):

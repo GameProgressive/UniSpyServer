@@ -5,33 +5,34 @@ from frontends.gamespy.protocols.query_report.aggregates.enums import GameServer
 from frontends.gamespy.protocols.query_report.aggregates.game_server_info import (
     GameServerInfo,
 )
-from frontends.gamespy.protocols.server_browser.v2.abstractions.handler import (
+
+from ..abstractions.handler import (
     CmdHandlerBase,
     ServerListUpdateOptionHandlerBase,
 )
-from frontends.gamespy.protocols.server_browser.v2.aggregates.enums import (
+from ..aggregates.enums import (
     # RequestType,
     ServerListUpdateOption,
 )
-from frontends.gamespy.protocols.server_browser.v2.applications.client import Client
-from frontends.gamespy.protocols.server_browser.v2.contracts.requests import (
+from ..contracts.requests import (
     ClientMessageRequest,
     ServerInfoRequest,
     ServerListRequest,
 )
-from frontends.gamespy.protocols.server_browser.v2.contracts.responses import (
+from ..contracts.responses import (
     DeleteServerInfoResponse,
     P2PGroupRoomListResponse,
     ServerFullInfoListResponse,
     ServerInfoResponse,
     ServerMainListResponse,
 )
-from frontends.gamespy.protocols.server_browser.v2.contracts.results import (
+from ..contracts.results import (
     P2PGroupRoomListResult,
     ServerFullInfoListResult,
     ServerInfoResult,
     ServerMainListResult,
 )
+from .client import Client
 
 
 def get_clients(game_name: str):

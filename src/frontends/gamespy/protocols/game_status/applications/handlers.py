@@ -1,6 +1,5 @@
-from frontends.gamespy.protocols.game_status.abstractions.handler import CmdHandlerBase
-from frontends.gamespy.protocols.game_status.applications.client import Client
-from frontends.gamespy.protocols.game_status.contracts.requests import (
+from ..abstractions.handler import CmdHandlerBase
+from ..contracts.requests import (
     AuthGameRequest,
     AuthPlayerRequest,
     GetPlayerDataRequest,
@@ -9,20 +8,21 @@ from frontends.gamespy.protocols.game_status.contracts.requests import (
     SetPlayerDataRequest,
     UpdateGameRequest,
 )
-from frontends.gamespy.protocols.game_status.contracts.responses import (
+from ..contracts.responses import (
     AuthGameResponse,
     AuthPlayerResponse,
     GetPlayerDataResponse,
     GetProfileIdResponse,
     SetPlayerDataResponse,
 )
-from frontends.gamespy.protocols.game_status.contracts.results import (
+from ..contracts.results import (
     AuthGameResult,
     AuthPlayerResult,
     GetPlayerDataResult,
     GetProfileIdResult,
     SetPlayerDataResult,
 )
+from .client import Client
 
 
 class AuthGameHandler(CmdHandlerBase):

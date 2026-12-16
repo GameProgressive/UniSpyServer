@@ -6,12 +6,13 @@ from core.contracts.query_report.game_server_info import (
 from core.contracts.query_report.peer_room_info import (
     PeerRoomInfo,
 )
-from core.contracts.server_browser.v2.base import (
+
+from .base import (
     AdHocResultBase,
     ResultBase,
     ServerListUpdateOptionResultBase,
 )
-from core.contracts.server_browser.v2.enums import (
+from .enums import (
     GameServerFlags,
 )
 

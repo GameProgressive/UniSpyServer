@@ -2,14 +2,15 @@ from typing import final
 
 import core.contracts.base as core
 from core.exceptions.general import UniSpyException
-from frontends.library.abstractions.client import ClientBase
-from frontends.library.abstractions.contracts import (
+
+from ..network.backend_client import backend
+from ..network.envelope import request_body
+from .client import ClientBase
+from .contracts import (
     RequestBase,
     ResponseBase,
     ResultBase,
 )
-from frontends.library.network.backend_client import backend
-from frontends.library.network.envelope import request_body
 
 
 class CmdHandlerBase:
@@ -170,7 +171,7 @@ class CmdHandlerBase:
         self._client.send(self._response)
 
     def _handle_exception(self, ex: Exception) -> None:
-        from frontends.library.exceptions.general import handle_exception
+        from ..exceptions.general import handle_exception
 
         handle_exception(ex, self._client)
 

@@ -1,5 +1,5 @@
-from core.contracts.web_services.base import RequestBase
-from core.contracts.web_services.direct2game.base import (
+from ..base import RequestBase
+from .base import (
     RequestBase,
 )
 

@@ -5,42 +5,6 @@ from backends.library.abstractions.contracts import RequestBase
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.library.database.pg_orm import Profiles, SubProfiles, Users
 from backends.protocols.gamespy import partner
-from backends.protocols.gamespy.web_services import data
-from backends.protocols.gamespy.web_services.requests import (
-    CreateRecordRequest,
-    CreateUserAccountRequest,
-    DeleteRecordRequest,
-    GetMyRecordsRequest,
-    GetPurchaseHistoryRequest,
-    GetRandomRecordsRequest,
-    GetRecordCountRequest,
-    GetRecordLimitRequest,
-    GetSpecificRecordsRequest,
-    GetStoreAvailabilityRequest,
-    LoginProfileRequest,
-    LoginPs3CertRequest,
-    LoginRemoteAuthRequest,
-    LoginUniqueNickRequest,
-    RateRecordRequest,
-    SearchForRecordsRequest,
-    UpdateRecordRequest,
-)
-from backends.protocols.gamespy.web_services.responses import (
-    CreateRecordResponse,
-    CreateUserAccountResponse,
-    DeleteRecordResponse,
-    GetMyRecordsResponse,
-    GetRandomRecordsResponse,
-    GetRecordCountResponse,
-    GetRecordLimitResponse,
-    GetSpecificRecordsResponse,
-    LoginProfileResponse,
-    LoginRemoteAuthRepsonse,
-    LoginUniqueNickResponse,
-    RateRecordResponse,
-    SearchForRecordsResponse,
-    UpdateRecordResponse,
-)
 from core.contracts.web_services.altas.statistics import StatisticsResult
 from core.contracts.web_services.auth.enums import CommandName as AuthCommand
 from core.contracts.web_services.auth.exceptions import (
@@ -70,9 +34,48 @@ from core.contracts.web_services.sake.results import (
     UpdateRecordResult,
 )
 
+from . import data
 from .atlas_statistics import statistics
-from .requests import StatisticsEnvelope, TransferRequest
-from .responses import StatisticsResponse, TransferResponse, TransferResult
+from .requests import (
+    CreateRecordRequest,
+    CreateUserAccountRequest,
+    DeleteRecordRequest,
+    GetMyRecordsRequest,
+    GetPurchaseHistoryRequest,
+    GetRandomRecordsRequest,
+    GetRecordCountRequest,
+    GetRecordLimitRequest,
+    GetSpecificRecordsRequest,
+    GetStoreAvailabilityRequest,
+    LoginProfileRequest,
+    LoginPs3CertRequest,
+    LoginRemoteAuthRequest,
+    LoginUniqueNickRequest,
+    RateRecordRequest,
+    SearchForRecordsRequest,
+    StatisticsEnvelope,
+    TransferRequest,
+    UpdateRecordRequest,
+)
+from .responses import (
+    CreateRecordResponse,
+    CreateUserAccountResponse,
+    DeleteRecordResponse,
+    GetMyRecordsResponse,
+    GetRandomRecordsResponse,
+    GetRecordCountResponse,
+    GetRecordLimitResponse,
+    GetSpecificRecordsResponse,
+    LoginProfileResponse,
+    LoginRemoteAuthRepsonse,
+    LoginUniqueNickResponse,
+    RateRecordResponse,
+    SearchForRecordsResponse,
+    StatisticsResponse,
+    TransferResponse,
+    TransferResult,
+    UpdateRecordResponse,
+)
 from .sake_files import transfer
 
 # region altas

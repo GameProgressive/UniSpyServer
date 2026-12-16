@@ -4,18 +4,6 @@ from uuid import UUID
 from backends.library.abstractions.contracts import OKResponse
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.gamespy.query_report.broker import get_broker
-from backends.protocols.gamespy.server_browser.v2.requests import (
-    AdHocRequestBase,
-    ClientMessageRequest,
-    ServerInfoRequest,
-    ServerListRequest,
-)
-from backends.protocols.gamespy.server_browser.v2.responses import (
-    P2PGroupRoomListResponse,
-    ServerFullInfoListResponse,
-    ServerInfoResponse,
-    ServerMainListResponse,
-)
 from core.contracts.query_report.game_server_info import (
     GameServerInfo,
 )
@@ -36,6 +24,18 @@ from core.contracts.server_browser.v2.results import (
 )
 
 from . import data
+from .requests import (
+    AdHocRequestBase,
+    ClientMessageRequest,
+    ServerInfoRequest,
+    ServerListRequest,
+)
+from .responses import (
+    P2PGroupRoomListResponse,
+    ServerFullInfoListResponse,
+    ServerInfoResponse,
+    ServerMainListResponse,
+)
 
 # region Server list
 

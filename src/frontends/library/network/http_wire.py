@@ -6,7 +6,8 @@ from time import monotonic
 from typing import Protocol
 
 from core.contracts.gateway import Response
-from frontends.library.network.http_handler import HttpHandler
+
+from .http_handler import HttpHandler
 
 
 class BinaryReply(Protocol):

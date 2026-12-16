@@ -3,8 +3,8 @@
 import os
 import struct
 
-from core.contracts.sce.commands import Application
-from core.contracts.sce.medius import fixed
+from .commands import Application
+from .medius import fixed
 
 
 def address(service: str, default_port: int) -> bytes:

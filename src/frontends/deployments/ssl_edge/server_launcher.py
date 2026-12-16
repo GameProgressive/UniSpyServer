@@ -8,8 +8,6 @@ from uuid import NAMESPACE_URL, uuid5
 from pydantic import TypeAdapter
 
 from core.configs import CONFIG, ServerConfig
-from frontends.deployments.ssl_edge.config import EdgeConfig
-from frontends.deployments.ssl_edge.edge import Edge
 from frontends.library.abstractions.client import ClientBase
 from frontends.library.abstractions.connections import ServerParams
 from frontends.library.abstractions.server_launcher import ServiceBase, ServicesFactory
@@ -19,6 +17,9 @@ from frontends.library.network.tcp_handler import (
     _ThreadingTcpServer,
 )
 from frontends.library.transport.local import LocalHandler, LocalSwitcher
+
+from .config import EdgeConfig
+from .edge import Edge
 
 
 def enabled() -> bool:

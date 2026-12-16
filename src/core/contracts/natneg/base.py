@@ -1,5 +1,6 @@
 import core.contracts.base as core
-from core.contracts.natneg.enums import (
+
+from .enums import (
     CommandName,
     NatClientIndex,
     NatPortType,

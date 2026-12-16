@@ -3,7 +3,8 @@ from frontends.gamespy.library.abstractions.server_launcher import (
     ServicesFactory,
 )
 from frontends.gamespy.library.network.tcp_handler import TcpService
-from frontends.gamespy.protocols.presence_search_player.applications.client import (
+
+from .client import (
     Client,
 )
 

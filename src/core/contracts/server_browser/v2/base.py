@@ -2,7 +2,8 @@ import core.contracts.base as core
 from core.contracts.query_report.game_server_info import (
     GameServerInfo,
 )
-from core.contracts.server_browser.v2.enums import (
+
+from .enums import (
     CommandName,
     GameServerFlags,
     ServerListUpdateOption,

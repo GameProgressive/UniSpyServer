@@ -1,5 +1,6 @@
 import core.contracts.base as core
-from core.contracts.query_report.v2.enums import (
+
+from .enums import (
     CommndName,
     PacketType,
 )

@@ -1,11 +1,11 @@
 import frontends.gamespy.protocols.natneg.applications.client as natneg
 from frontends.gamespy.library.abstractions.client import ClientBase
 from frontends.gamespy.library.abstractions.switcher import SwitcherBase
-from frontends.gamespy.protocols.game_traffic_relay.applications.connection import (
-    ConnectionListener,
-)
 
 from ..aggregates.enums import ConnectStatus
+from .connection import (
+    ConnectionListener,
+)
 
 
 class ClientInfo:
@@ -39,7 +39,7 @@ class Client(ClientBase):
         self.info = ClientInfo()
 
     def _create_switcher(self, buffer: bytes) -> SwitcherBase:
-        from frontends.gamespy.protocols.game_traffic_relay.applications.switcher import (
+        from .switcher import (
             Switcher,
         )
 

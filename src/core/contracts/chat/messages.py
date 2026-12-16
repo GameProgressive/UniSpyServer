@@ -2,8 +2,9 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, TypeAdapter
 
-from core.contracts.chat.results import KickResult, PrivateResult
 from core.contracts.websocket import WebsocketMessage as WsMessage
+
+from .results import KickResult, PrivateResult
 
 
 class ChannelMessage(BaseModel):

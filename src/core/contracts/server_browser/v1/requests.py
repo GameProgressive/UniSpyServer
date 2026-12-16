@@ -1,7 +1,7 @@
-from core.contracts.server_browser.v1.base import (
+from .base import (
     RequestBase,
 )
-from core.contracts.server_browser.v1.enums import Modifier
+from .enums import Modifier
 
 
 class ValidateRequest(RequestBase):

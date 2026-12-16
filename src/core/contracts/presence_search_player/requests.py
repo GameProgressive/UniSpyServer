@@ -1,7 +1,7 @@
-from core.contracts.presence_search_player.base import (
+from .base import (
     RequestBase,
 )
-from core.contracts.presence_search_player.enums import (
+from .enums import (
     SearchType,
 )
 

@@ -6,7 +6,7 @@ from ipaddress import ip_address
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pydantic.json_schema import SkipJsonSchema
 
-import core.contracts.base as core
+from . import base as core
 
 MAX_BYTES = 64 * 1024**2
 _HEADER_NAME = re.compile(r"[!#$%&'*+\-.^_\x60|~0-9A-Za-z]+")

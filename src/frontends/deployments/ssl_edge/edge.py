@@ -10,9 +10,9 @@ from ipaddress import ip_address
 from threading import Lock, Thread
 from time import monotonic
 
-from frontends.deployments.ssl_edge.config import Address, EdgeConfig
 from frontends.library.network.tls.acceptor import TlsAcceptor
 
+from .config import Address, EdgeConfig
 from .relay import relay
 
 

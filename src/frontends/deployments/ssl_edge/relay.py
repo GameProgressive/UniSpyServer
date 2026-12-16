@@ -8,7 +8,7 @@ import ssl
 from time import monotonic
 from typing import TYPE_CHECKING
 
-from frontends.deployments.ssl_edge.config import EdgeConfig
+from .config import EdgeConfig
 
 if TYPE_CHECKING:
     from frontends.library.network.tls.legacy import LegacySocket

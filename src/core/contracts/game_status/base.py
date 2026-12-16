@@ -1,7 +1,8 @@
 from typing import Generic, TypeVar
 
 import core.contracts.base as core
-from core.contracts.game_status.enums import CommandName
+
+from .enums import CommandName
 
 LocalId = TypeVar("LocalId", bound=int | None)
 

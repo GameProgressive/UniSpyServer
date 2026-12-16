@@ -10,9 +10,9 @@ from sqlalchemy.orm import Session
 
 import core.contracts.public_api.service_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
+from backends.protocols.public_api import catalog, claims, stats
 from core.contracts.gateway import Request, Response
 
-from .. import catalog, claims, stats
 from . import data as storage
 from .requests import CatalogRequest
 from .responses import CatalogResponse

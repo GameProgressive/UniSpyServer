@@ -3,7 +3,7 @@ from datetime import datetime
 from sqlalchemy import DateTime, ForeignKey, Index, LargeBinary, String, func
 from sqlalchemy.orm import Mapped, mapped_column
 
-from backends.library.database.gamespy import GameSpyBase
+from .gamespy import GameSpyBase
 
 
 class SakeFile(GameSpyBase):

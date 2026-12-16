@@ -2,17 +2,9 @@ import os
 from datetime import datetime
 from time import sleep
 
-import backends.protocols.gamespy.natneg.data as data
 from backends.library.abstractions.contracts import OKResponse
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.library.database.pg_orm import InitPacketCaches, NatResultCaches
-from backends.protocols.gamespy.natneg.helpers import NatProtocolHelper, NatStrategy
-from backends.protocols.gamespy.natneg.requests import (
-    ConnectRequest,
-    InitRequest,
-    ReportRequest,
-)
-from backends.protocols.gamespy.natneg.responses import ConnectResponse
 from core.contracts.natneg.enums import (
     ConnectPacketStatus,
     NatClientIndex,
@@ -20,6 +12,15 @@ from core.contracts.natneg.enums import (
 )
 from core.contracts.natneg.exceptions import NatNegException
 from core.contracts.natneg.results import ConnectResult
+
+from . import data as data
+from .helpers import NatProtocolHelper, NatStrategy
+from .requests import (
+    ConnectRequest,
+    InitRequest,
+    ReportRequest,
+)
+from .responses import ConnectResponse
 
 
 class InitHandler(HandlerBase):

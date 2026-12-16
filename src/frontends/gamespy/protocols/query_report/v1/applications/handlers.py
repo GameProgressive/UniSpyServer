@@ -1,20 +1,20 @@
-from frontends.gamespy.protocols.query_report.v1.abstractions.contracts import (
+from ..abstractions.contracts import (
     RequestBase,
 )
-from frontends.gamespy.protocols.query_report.v1.abstractions.handler import (
+from ..abstractions.handler import (
     CmdHandlerBase,
 )
-from frontends.gamespy.protocols.query_report.v1.applications.client import Client
-from frontends.gamespy.protocols.query_report.v1.contracts.requests import (
+from ..contracts.requests import (
     HeartbeatPreRequest,
     LegacyHeartbeatRequest,
 )
-from frontends.gamespy.protocols.query_report.v1.contracts.responses import (
+from ..contracts.responses import (
     HeartbeatPreResponse,
 )
-from frontends.gamespy.protocols.query_report.v1.contracts.results import (
+from ..contracts.results import (
     HeartbeatPreResult,
 )
+from .client import Client
 
 
 class HeartbeatPreHandler(CmdHandlerBase):

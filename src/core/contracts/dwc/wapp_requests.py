@@ -1,4 +1,4 @@
-import core.contracts.dwc.http as http
+from . import http as http
 
 
 class WAPPRequest(http.Request):

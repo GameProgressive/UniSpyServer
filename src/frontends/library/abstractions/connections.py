@@ -6,7 +6,8 @@ import threading
 from collections.abc import Callable
 
 from core.listener import LogWriter, ServerConfig
-from frontends.library.abstractions.client import ClientBase
+
+from .client import ClientBase
 
 
 class ServerParams:
@@ -172,7 +173,7 @@ class WorkerMixin(socketserver.ThreadingMixIn):
                 self._drain.notify_all()
 
     def process_request_thread(self, request, client_address):
-        from frontends.library.network.backend_client import backend
+        from ..network.backend_client import backend
 
         try:
             super().process_request_thread(request, client_address)

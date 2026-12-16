@@ -4,7 +4,8 @@ from uuid import UUID
 from pydantic import BaseModel
 
 import core.contracts.base as core
-from core.contracts.chat.enums import CommandName
+
+from .enums import CommandName
 
 
 class IrcParam(BaseModel):

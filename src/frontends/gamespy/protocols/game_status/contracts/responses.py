@@ -1,8 +1,8 @@
-
 from typing import final
 
 from frontends.gamespy.library.abstractions.contracts import ResponseBase
-from frontends.gamespy.protocols.game_status.contracts.results import (
+
+from .results import (
     AuthGameResult,
     AuthPlayerResult,
     GetPlayerDataResult,
@@ -16,7 +16,7 @@ class AuthGameResponse(ResponseBase):
     _result: AuthGameResult
 
     def build(self) -> None:
-        # fmt: off 
+        # fmt: off
         self.sending_buffer = f"\\sesskey\\{self._result.session_key}\\lid\\{self._result.local_id}\\final\\"
         # fmt: on
 
@@ -43,7 +43,7 @@ class GetProfileIdResponse(ResponseBase):
     _result: GetProfileIdResult
 
     def build(self) -> None:
-        # fmt: off 
+        # fmt: off
         self.sending_buffer = f"\\getpidr\\{self._result.profile_id}\\lid\\{self._result.local_id}\\final\\"
         # fmt: on
 

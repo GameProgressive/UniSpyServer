@@ -3,7 +3,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from core.contracts.http_data import HttpData
+from .http_data import HttpData
 
 
 class ClientInfo(BaseModel):

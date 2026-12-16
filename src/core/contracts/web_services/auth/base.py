@@ -1,5 +1,5 @@
-import core.contracts.web_services.base as lib
-from core.contracts.web_services.auth.enums import (
+from .. import base as lib
+from .enums import (
     CommandName,
 )
 

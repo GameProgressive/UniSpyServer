@@ -1,9 +1,10 @@
 import core.contracts.presence_search_player.requests as fnt
 from frontends.gamespy.library.extentions.password_encoder import process_password
-from frontends.gamespy.protocols.presence_search_player.abstractions.contracts import (
+
+from ..abstractions.contracts import (
     RequestBase,
 )
-from frontends.gamespy.protocols.presence_search_player.aggregates.enums import (
+from ..aggregates.enums import (
     SearchType,
 )
 

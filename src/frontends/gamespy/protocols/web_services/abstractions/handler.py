@@ -1,6 +1,7 @@
 import frontends.gamespy.library.abstractions.handler as lib
-from frontends.gamespy.protocols.web_services.abstractions.contracts import RequestBase
-from frontends.gamespy.protocols.web_services.applications.client import Client
+
+from ..applications.client import Client
+from .contracts import RequestBase
 
 
 class CmdHandlerBase(lib.CmdHandlerBase):

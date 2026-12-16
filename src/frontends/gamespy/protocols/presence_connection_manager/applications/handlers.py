@@ -1,18 +1,15 @@
 from typing import TYPE_CHECKING, final
 
-from frontends.gamespy.protocols.presence_connection_manager.abstractions.handler import (
+from ..abstractions.handler import (
     CmdHandlerBase,
     LoginedHandlerBase,
 )
-from frontends.gamespy.protocols.presence_connection_manager.aggregates.enums import (
+from ..aggregates.enums import (
     CommandName,
     LoginStatus,
     SdkRevisionType,
 )
-from frontends.gamespy.protocols.presence_connection_manager.applications.client import (
-    Client,
-)
-from frontends.gamespy.protocols.presence_connection_manager.contracts.requests import (
+from ..contracts.requests import (
     AddBlockRequest,
     AddBuddyRequest,
     AuthAddBuddyRequest,
@@ -32,7 +29,7 @@ from frontends.gamespy.protocols.presence_connection_manager.contracts.requests 
     SdkRevisionRequest,
     StatusRequest,
 )
-from frontends.gamespy.protocols.presence_connection_manager.contracts.responses import (
+from ..contracts.responses import (
     BlockListResponse,
     BuddyListResponse,
     BuddyMessageFriendAddResponse,
@@ -44,7 +41,7 @@ from frontends.gamespy.protocols.presence_connection_manager.contracts.responses
     RegisterCDKeyResposne,
     RegisterNickResponse,
 )
-from frontends.gamespy.protocols.presence_connection_manager.contracts.results import (
+from ..contracts.results import (
     BlockListResult,
     BuddyListResult,
     BuddyMessageFriendAddResult,
@@ -56,9 +53,12 @@ from frontends.gamespy.protocols.presence_connection_manager.contracts.results i
     RegisterNickResult,
     StatusResult,
 )
+from .client import (
+    Client,
+)
 
 if TYPE_CHECKING:
-    from frontends.gamespy.protocols.presence_connection_manager.applications.client import (
+    from .client import (
         Client,
     )
 

@@ -141,7 +141,7 @@ class Upload:
         return _encode(":".join(pieces)) + b"\r\n"
 
 
-from core.contracts.gateway import Message as Contract
+from .gateway import Message as Contract
 
 
 class Command(Contract):

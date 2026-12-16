@@ -20,8 +20,9 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
 )
 
 import core.contracts.base as core
-from backends.services.partner_auth import requests as models
 from core.contracts.partner_auth import ResolveRequest, ResolveResponse
+
+from . import requests as models
 
 KEY_ID_HEADER = "x-unispy-partner-auth-key-id"
 SIGNATURE_HEADER = "x-unispy-partner-auth-signature"

@@ -1,5 +1,5 @@
-import core.contracts.web_services.base as lib
-from core.contracts.web_services.direct2game.aggregation.enums import (
+from .. import base as lib
+from .aggregation.enums import (
     CommandName,
 )
 

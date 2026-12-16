@@ -1,6 +1,6 @@
 """A datagram endpoint owned by a selector or asyncio transport."""
 
-from frontends.library.abstractions.connections import ServerParams, UdpConnectionBase
+from ..abstractions.connections import ServerParams, UdpConnectionBase
 
 
 class EndpointConnection(UdpConnectionBase):

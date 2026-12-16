@@ -5,10 +5,11 @@ from frontends.gamespy.library.abstractions.server_launcher import (
     ServicesFactory,
 )
 from frontends.gamespy.library.network.tcp_handler import TcpService
-from frontends.gamespy.protocols.presence_connection_manager.applications.client import (
+from frontends.library.network.websocket import WebSocketListener
+
+from .client import (
     Client,
 )
-from frontends.library.network.websocket import WebSocketListener
 
 
 class Service(ServiceBase):

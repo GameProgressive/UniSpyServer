@@ -8,12 +8,13 @@ from uuid import NAMESPACE_URL, uuid5
 
 from core.configs import CONFIG, ServerConfig
 from core.contracts.dwc.services import GENERATIONS, ServiceName, rpc_token
-from frontends.dwc.transport import RateLimit, TerminalHandler
 from frontends.library.abstractions.client import ClientBase
 from frontends.library.abstractions.connections import WorkerMixin
 from frontends.library.abstractions.server_launcher import ServiceBase, ServicesFactory
 from frontends.library.network.http_handler import HttpService
 from frontends.library.network.tcp_handler import TcpService
+
+from .transport import RateLimit, TerminalHandler
 
 # NAS and Plaza share a default port in separate reference deployments.
 # Use a distinct Plaza port here so the complete set can run on one host.
@@ -120,7 +121,7 @@ def launch(cls):
 
 
 def build(names, standalone):
-    from frontends.dwc.registry import service_type
+    from .registry import service_type
 
     if not names and standalone:
         raise ValueError("No DWC services selected")

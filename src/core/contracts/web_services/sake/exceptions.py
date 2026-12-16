@@ -1,12 +1,13 @@
-from core.contracts.web_services.exceptions import (
-    WebException,
-)
-from core.contracts.web_services.sake.enums import (
-    CommandName,
-)
 from core.exceptions.general import (
     UniSpyExceptionValidator,
     get_exceptions_dict,
+)
+
+from ..exceptions import (
+    WebException,
+)
+from .enums import (
+    CommandName,
 )
 
 

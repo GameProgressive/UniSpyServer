@@ -1,9 +1,10 @@
-from core.contracts.presence_search_player.enums import (
-    GPErrorCode,
-)
 from core.exceptions.general import (
     UniSpyException,
     get_exceptions_dict,
+)
+
+from .enums import (
+    GPErrorCode,
 )
 
 

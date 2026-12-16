@@ -11,13 +11,14 @@ from uuid import uuid4
 from core.contracts.ea.blaze import frame_size
 from core.contracts.gateway import Request, Response
 from core.contracts.listeners import ENDPOINTS, Endpoint
-from frontends.library.network.http_wire import RateLimit
-from frontends.library.network.tcp_handler import TcpConnection, _ThreadingTcpServer
-from frontends.library.network.udp_handler import UdpConnection, _ThreadingUDPServer
-from frontends.library.transport.gateway import GatewayClient
-from frontends.library.transport.peers import Channel as Channel
-from frontends.library.transport.peers import Peers as Peers
-from frontends.library.transport.peers import Stream
+
+from ..transport.gateway import GatewayClient
+from ..transport.peers import Channel as Channel
+from ..transport.peers import Peers as Peers
+from ..transport.peers import Stream
+from .http_wire import RateLimit
+from .tcp_handler import TcpConnection, _ThreadingTcpServer
+from .udp_handler import UdpConnection, _ThreadingUDPServer
 
 
 class StreamAcceptor(Protocol):

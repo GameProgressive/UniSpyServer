@@ -2,12 +2,12 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from core.contracts.game_status.base import RequestBase
-from core.contracts.game_status.enums import (
+from .base import RequestBase
+from .enums import (
     AuthMethod,
     PersistStorageType,
 )
-from core.contracts.game_status.exceptions import GSException
+from .exceptions import GSException
 
 
 class StatisticsRequest(BaseModel):

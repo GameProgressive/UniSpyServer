@@ -7,13 +7,14 @@ from sqlalchemy.orm import Session
 
 from backends.library.database.gamespy import Games, Profiles, Users
 from backends.library.database.sake_files import SakeFile
-from backends.protocols.gamespy.web_services.data import profile_for
 from core.contracts.web_services.sake_files import (
     MAX_UPLOAD_BYTES,
     FileRequest,
     FileResponse,
     FileResult,
 )
+
+from .data import profile_for
 
 OWNER_QUOTA_BYTES = int(
     os.getenv("UNISPY_SAKE_FILE_OWNER_QUOTA_BYTES", str(256 * 1024**2))

@@ -1,14 +1,14 @@
-from frontends.gamespy.protocols.presence_search_player.abstractions.contracts import (
+from ..abstractions.contracts import (
     ResponseBase,
 )
-from frontends.gamespy.protocols.presence_search_player.contracts.requests import (
+from .requests import (
     CheckRequest,
     NewUserRequest,
     NicksRequest,
     UniqueSearchRequest,
     ValidRequest,
 )
-from frontends.gamespy.protocols.presence_search_player.contracts.results import (
+from .results import (
     CheckResult,
     NewUserResult,
     NicksResult,
@@ -47,7 +47,6 @@ class NewUserResponse(ResponseBase):
 
 
 class NicksResponse(ResponseBase):
-
     _result: NicksResult
 
     def __init__(self, result: NicksResult) -> None:
@@ -137,7 +136,6 @@ class SearchUniqueResponse(ResponseBase):
 
 
 class ValidResponse(ResponseBase):
-
     _result: ValidResult
 
     def __init__(self, result: ValidResult) -> None:
@@ -152,7 +150,6 @@ class ValidResponse(ResponseBase):
 
 
 class UniqueSearchResponse(ResponseBase):
-
     _result: UniqueSearchResult
 
     def __init__(self, result: UniqueSearchResult) -> None:

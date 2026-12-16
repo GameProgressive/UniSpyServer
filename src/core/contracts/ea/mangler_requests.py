@@ -1,7 +1,8 @@
 from typing import Literal
 
-import core.contracts.ea.packets as packets
 import core.contracts.gateway as gateway
+
+from . import packets as packets
 
 
 class CNCManglerRequest(gateway.Request):

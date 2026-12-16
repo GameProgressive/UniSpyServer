@@ -1,7 +1,6 @@
-from frontends.gamespy.protocols.gcdkey.abstractions.contracts import ResponseBase
-from frontends.gamespy.protocols.gcdkey.contracts.requests import xcode
-
+from ..abstractions.contracts import ResponseBase
 from ..contracts.results import PacketResult, Reply
+from .requests import xcode
 
 
 def encode(reply: Reply) -> bytes:

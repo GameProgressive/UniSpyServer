@@ -1,18 +1,19 @@
 from frontends.gamespy.library.abstractions.handler import CmdHandlerBase
 from frontends.gamespy.library.abstractions.switcher import SwitcherBase
 from frontends.gamespy.library.extentions.string_extentions import get_kv_str_name
-from frontends.gamespy.protocols.query_report.v1.aggregates.enums import CommandName
-from frontends.gamespy.protocols.query_report.v1.aggregates.exceptions import (
+
+from ..aggregates.enums import CommandName
+from ..aggregates.exceptions import (
     QRException,
 )
-from frontends.gamespy.protocols.query_report.v1.applications.client import Client
-from frontends.gamespy.protocols.query_report.v1.applications.handlers import (
-    HeartbeatPreHandler,
-    LegacyHeartbeatHandler,
-)
-from frontends.gamespy.protocols.query_report.v1.contracts.requests import (
+from ..contracts.requests import (
     HeartbeatPreRequest,
     LegacyHeartbeatRequest,
+)
+from .client import Client
+from .handlers import (
+    HeartbeatPreHandler,
+    LegacyHeartbeatHandler,
 )
 
 

@@ -1,10 +1,7 @@
-from frontends.gamespy.protocols.web_services.modules.sake.abstractions.handler import (
+from ..abstractions.handler import (
     CmdHandlerBase,
 )
-from frontends.gamespy.protocols.web_services.modules.sake.applications.client import (
-    Client,
-)
-from frontends.gamespy.protocols.web_services.modules.sake.contracts.requests import (
+from ..contracts.requests import (
     CreateRecordRequest,
     DeleteRecordRequest,
     GetMyRecordsRequest,
@@ -16,7 +13,7 @@ from frontends.gamespy.protocols.web_services.modules.sake.contracts.requests im
     SearchForRecordsRequest,
     UpdateRecordRequest,
 )
-from frontends.gamespy.protocols.web_services.modules.sake.contracts.responses import (
+from ..contracts.responses import (
     CreateRecordResponse,
     DeleteRecordResponse,
     GetMyRecordsResponse,
@@ -28,7 +25,7 @@ from frontends.gamespy.protocols.web_services.modules.sake.contracts.responses i
     SearchForRecordsResponse,
     UpdateRecordResponse,
 )
-from frontends.gamespy.protocols.web_services.modules.sake.contracts.results import (
+from ..contracts.results import (
     CreateRecordResult,
     DeleteRecordResult,
     GetMyRecordsResult,
@@ -39,6 +36,9 @@ from frontends.gamespy.protocols.web_services.modules.sake.contracts.results imp
     RateRecordResult,
     SearchForRecordsResult,
     UpdateRecordResult,
+)
+from .client import (
+    Client,
 )
 
 # General

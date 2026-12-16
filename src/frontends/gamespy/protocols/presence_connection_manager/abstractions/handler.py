@@ -1,17 +1,18 @@
 import frontends.gamespy.library.abstractions.handler as lib
-from frontends.gamespy.protocols.presence_connection_manager.abstractions.contracts import (
-    RequestBase,
-    ResultBase,
-)
-from frontends.gamespy.protocols.presence_connection_manager.aggregates.enums import (
+
+from ..aggregates.enums import (
     LoginStatus,
 )
-from frontends.gamespy.protocols.presence_connection_manager.aggregates.exceptions import (
+from ..aggregates.exceptions import (
     EXCEPTIONS,
     GPException,
 )
-from frontends.gamespy.protocols.presence_connection_manager.applications.client import (
+from ..applications.client import (
     Client,
+)
+from .contracts import (
+    RequestBase,
+    ResultBase,
 )
 
 

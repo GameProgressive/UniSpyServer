@@ -1,13 +1,12 @@
 import socket
 import socketserver
 
-from frontends.library.abstractions.connections import (
+from ..abstractions.connections import (
     NetworkServiceBase,
     ServerParams,
     UdpConnectionBase,
     WorkerMixin,
 )
-
 from .datagram import send_datagram
 
 

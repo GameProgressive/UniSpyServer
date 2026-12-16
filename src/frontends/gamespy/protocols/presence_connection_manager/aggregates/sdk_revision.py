@@ -1,4 +1,4 @@
-from frontends.gamespy.protocols.presence_connection_manager.aggregates.enums import (
+from .enums import (
     SdkRevisionType,
 )
 

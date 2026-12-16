@@ -6,21 +6,22 @@ from frontends.gamespy.library.extentions.string_extentions import (
     get_kv_str_name,
     split_nested_kv_str,
 )
-from frontends.gamespy.protocols.server_browser.v1.aggregates.enums import (
+
+from ..aggregates.enums import (
     CommandName,
     Modifier,
 )
-from frontends.gamespy.protocols.server_browser.v1.aggregates.exceptions import (
+from ..aggregates.exceptions import (
     SBException,
 )
-from frontends.gamespy.protocols.server_browser.v1.applications.client import Client
-from frontends.gamespy.protocols.server_browser.v1.applications.handlers import (
+from ..contracts.requests import (
+    ServerListRequest,
+)
+from .client import Client
+from .handlers import (
     GroupListHandler,
     ServerInfoHandler,
     ServerListCompressHandler,
-)
-from frontends.gamespy.protocols.server_browser.v1.contracts.requests import (
-    ServerListRequest,
 )
 
 

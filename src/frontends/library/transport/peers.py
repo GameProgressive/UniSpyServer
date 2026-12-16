@@ -5,8 +5,9 @@ from typing import Protocol
 
 from core.contracts.gateway import Delivery
 from core.contracts.listeners import Endpoint
-from frontends.library.network.datagram import Bindings, send_datagram
-from frontends.library.network.relay.routing import fanout
+
+from ..network.datagram import Bindings, send_datagram
+from ..network.relay.routing import fanout
 
 
 class Stream(Protocol):

@@ -2,7 +2,7 @@
 
 from xml.etree import ElementTree as ET
 
-from core.contracts.gateway import Message
+from .gateway import Message
 
 
 class WebCommand(Message):

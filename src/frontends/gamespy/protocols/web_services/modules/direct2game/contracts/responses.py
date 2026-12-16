@@ -1,10 +1,11 @@
 from frontends.gamespy.protocols.web_services.aggregates.soap_envelop import (
     SoapEnvelop,
 )
-from frontends.gamespy.protocols.web_services.modules.direct2game.abstractions.contracts import (
+
+from ..abstractions.contracts import (
     ResponseBase,
 )
-from frontends.gamespy.protocols.web_services.modules.direct2game.contracts.results import (
+from .results import (
     GetPurchaseHistoryResult,
     GetStoreAvailabilityResult,
 )

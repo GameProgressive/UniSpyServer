@@ -1,7 +1,8 @@
 from typing import Literal
 
 import core.contracts.gateway as gateway
-import core.contracts.sce.mas_commands as commands
+
+from . import mas_commands as commands
 
 
 class RequestBase(gateway.Request):

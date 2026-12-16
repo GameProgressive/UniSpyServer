@@ -12,16 +12,17 @@ from cryptography.hazmat.primitives.asymmetric.rsa import (
 )
 
 import core.contracts.web_services.auth.base as shared
-import frontends.gamespy.protocols.web_services.abstractions.contracts as lib
 from core.contracts.web_services.auth.base import NAMESPACE as NAMESPACE
 from core.contracts.web_services.auth.base import LoginResultBase as LoginResultBase
 from core.contracts.web_services.auth.base import ResultBase as ResultBase
 from core.contracts.web_services.auth.certificate import server_data, signed_data
 from frontends.gamespy.library.network.http_data import HttpData
+from frontends.gamespy.protocols.web_services.abstractions import contracts as lib
 from frontends.gamespy.protocols.web_services.aggregates.soap_envelop import (
     SoapEnvelop,
 )
-from frontends.gamespy.protocols.web_services.modules.auth.aggregates.enums import (
+
+from ..aggregates.enums import (
     AuthCode,
 )
 

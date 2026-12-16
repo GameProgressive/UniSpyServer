@@ -1,6 +1,7 @@
 from frontends.gamespy.library.abstractions.switcher import SwitcherBase
-from frontends.gamespy.protocols.gcdkey.applications.handlers import PacketHandler
-from frontends.gamespy.protocols.gcdkey.contracts.requests import PacketRequest
+
+from ..contracts.requests import PacketRequest
+from .handlers import PacketHandler
 
 
 class Switcher(SwitcherBase):

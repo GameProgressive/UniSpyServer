@@ -3,13 +3,13 @@
 import socket
 import socketserver
 
-from frontends.library.abstractions.connections import (
+from ..abstractions.connections import (
     NetworkServiceBase,
     ServerParams,
     TcpConnectionBase,
     WorkerMixin,
 )
-from frontends.library.network import DATA_SIZE
+from . import DATA_SIZE
 
 
 class TcpConnection(TcpConnectionBase):

@@ -1,20 +1,20 @@
-from frontends.gamespy.protocols.web_services.modules.direct2game.abstractions.handler import (
+from ..abstractions.handler import (
     CmdHandlerBase,
 )
-from frontends.gamespy.protocols.web_services.modules.direct2game.applications.client import (
-    Client,
-)
-from frontends.gamespy.protocols.web_services.modules.direct2game.contracts.requests import (
+from ..contracts.requests import (
     GetPurchaseHistoryRequest,
     GetStoreAvailabilityRequest,
 )
-from frontends.gamespy.protocols.web_services.modules.direct2game.contracts.responses import (
+from ..contracts.responses import (
     GetPurchaseHistoryResponse,
     GetStoreAvailabilityResponse,
 )
-from frontends.gamespy.protocols.web_services.modules.direct2game.contracts.results import (
+from ..contracts.results import (
     GetPurchaseHistoryResult,
     GetStoreAvailabilityResult,
+)
+from .client import (
+    Client,
 )
 
 

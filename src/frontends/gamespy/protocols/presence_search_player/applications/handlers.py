@@ -1,12 +1,9 @@
 from typing import final
 
-from frontends.gamespy.protocols.presence_search_player.abstractions.handler import (
+from ..abstractions.handler import (
     CmdHandlerBase,
 )
-from frontends.gamespy.protocols.presence_search_player.applications.client import (
-    Client,
-)
-from frontends.gamespy.protocols.presence_search_player.contracts.requests import (
+from ..contracts.requests import (
     CheckRequest,
     NewUserRequest,
     NicksRequest,
@@ -17,7 +14,7 @@ from frontends.gamespy.protocols.presence_search_player.contracts.requests impor
     UniqueSearchRequest,
     ValidRequest,
 )
-from frontends.gamespy.protocols.presence_search_player.contracts.responses import (
+from ..contracts.responses import (
     CheckResponse,
     NewUserResponse,
     NicksResponse,
@@ -28,7 +25,7 @@ from frontends.gamespy.protocols.presence_search_player.contracts.responses impo
     UniqueSearchResponse,
     ValidResponse,
 )
-from frontends.gamespy.protocols.presence_search_player.contracts.results import (
+from ..contracts.results import (
     CheckResult,
     NewUserResult,
     NicksResult,
@@ -38,6 +35,9 @@ from frontends.gamespy.protocols.presence_search_player.contracts.results import
     SearchUniqueResult,
     UniqueSearchResult,
     ValidResult,
+)
+from .client import (
+    Client,
 )
 
 

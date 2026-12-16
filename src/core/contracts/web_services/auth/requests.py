@@ -1,7 +1,7 @@
-from core.contracts.web_services.auth.base import (
+from .base import (
     RequestBase,
 )
-from core.contracts.web_services.auth.enums import (
+from .enums import (
     CommandName,
 )
 

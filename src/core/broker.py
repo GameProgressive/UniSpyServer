@@ -2,7 +2,7 @@ import abc
 from collections.abc import Callable
 from typing import final
 
-from core.log_manager import LogWriter
+from .log_manager import LogWriter
 
 
 class BrockerBase:

@@ -1,17 +1,8 @@
 from frontends.gamespy.library.abstractions.switcher import SwitcherBase
-from frontends.gamespy.protocols.natneg.abstractions.handler import CmdHandlerBase
-from frontends.gamespy.protocols.natneg.aggregates.enums import CommandName
-from frontends.gamespy.protocols.natneg.applications.client import Client
-from frontends.gamespy.protocols.natneg.applications.handlers import (
-    AddressCheckHandler,
-    ConnectAckHandler,
-    ConnectHandler,
-    ErtAckHandler,
-    InitHandler,
-    NatifyHandler,
-    ReportHandler,
-)
-from frontends.gamespy.protocols.natneg.contracts.requests import (
+
+from ..abstractions.handler import CmdHandlerBase
+from ..aggregates.enums import CommandName
+from ..contracts.requests import (
     AddressCheckRequest,
     ConnectAckRequest,
     ConnectRequest,
@@ -19,6 +10,16 @@ from frontends.gamespy.protocols.natneg.contracts.requests import (
     InitRequest,
     NatifyRequest,
     ReportRequest,
+)
+from .client import Client
+from .handlers import (
+    AddressCheckHandler,
+    ConnectAckHandler,
+    ConnectHandler,
+    ErtAckHandler,
+    InitHandler,
+    NatifyHandler,
+    ReportHandler,
 )
 
 

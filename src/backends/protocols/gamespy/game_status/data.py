@@ -9,9 +9,10 @@ from backends.library.database.pg_orm import (
     PStorage,
     SubProfiles,
 )
-from backends.protocols.gamespy.game_status import statsmaster
 from core.contracts.game_status.enums import PersistStorageType
 from core.contracts.game_status.exceptions import GSException
+
+from . import statsmaster
 
 
 def get_player_data(

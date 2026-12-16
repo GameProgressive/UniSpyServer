@@ -1,10 +1,10 @@
 import socket
 
-from frontends.gamespy.protocols.natneg.abstractions.contracts import (
+from ..abstractions.contracts import (
     CommonResponseBase,
     ResponseBase,
 )
-from frontends.gamespy.protocols.natneg.contracts.results import (
+from .results import (
     AddressCheckResult,
     ConnectResult,
     ErtAckResult,

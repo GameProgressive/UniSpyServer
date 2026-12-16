@@ -1,30 +1,31 @@
 from frontends.gamespy.protocols.web_services.abstractions.contracts import RequestBase
-from frontends.gamespy.protocols.web_services.modules.auth.abstractions.handler import (
+
+from ..abstractions.handler import (
     CmdHandlerBase,
 )
-from frontends.gamespy.protocols.web_services.modules.auth.applications.client import (
-    Client,
-)
-from frontends.gamespy.protocols.web_services.modules.auth.contracts.requests import (
+from ..contracts.requests import (
     CreateUserAccountRequest,
     LoginProfileRequest,
     LoginPs3CertRequest,
     LoginRemoteAuthRequest,
     LoginUniqueNickRequest,
 )
-from frontends.gamespy.protocols.web_services.modules.auth.contracts.responses import (
+from ..contracts.responses import (
     CreateUserAccountResponse,
     LoginProfileResponse,
     LoginPs3CertResponse,
     LoginRemoteAuthResponse,
     LoginUniqueNickResponse,
 )
-from frontends.gamespy.protocols.web_services.modules.auth.contracts.results import (
+from ..contracts.results import (
     CreateUserAccountResult,
     LoginProfileResult,
     LoginPs3CertResult,
     LoginRemoteAuthResult,
     LoginUniqueNickResult,
+)
+from .client import (
+    Client,
 )
 
 

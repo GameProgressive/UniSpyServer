@@ -1,6 +1,6 @@
 from enum import IntEnum
 
-from core.contracts.web_services.direct2game.base import (
+from .base import (
     ResultBase,
 )
 

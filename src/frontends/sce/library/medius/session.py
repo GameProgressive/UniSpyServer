@@ -13,7 +13,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from core.contracts.gateway import Delivery, Request, Response
 from core.contracts.listeners import ENDPOINTS
 from core.contracts.sce.commands import Command, Push, Reply
-from frontends.sce.library.medius.wire import (
+
+from .wire import (
     MAX_PAYLOAD,
     connect,
     fixed,

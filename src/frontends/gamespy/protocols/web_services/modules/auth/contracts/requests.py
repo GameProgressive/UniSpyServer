@@ -1,7 +1,8 @@
 import core.contracts.web_services.auth.requests as fnt
 from frontends.gamespy.library.extentions.password_encoder import get_md5_hash
 from frontends.gamespy.library.network.http_data import HttpData
-from frontends.gamespy.protocols.web_services.modules.auth.abstractions.contracts import (
+
+from ..abstractions.contracts import (
     RequestBase,
     decrypt_rsa,
 )

@@ -3,7 +3,7 @@
 from sqlalchemy import CheckConstraint, ForeignKey, SmallInteger, text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from backends.library.database.gamespy import GameSpyBase
+from .gamespy import GameSpyBase
 
 
 class SakeTablePolicy(GameSpyBase):

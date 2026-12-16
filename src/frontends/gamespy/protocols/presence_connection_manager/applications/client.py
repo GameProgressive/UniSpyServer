@@ -8,7 +8,8 @@ from frontends.gamespy.library.abstractions.switcher import SwitcherBase
 from frontends.gamespy.library.configs import ServerConfig
 from frontends.gamespy.library.log.log_manager import LogWriter
 from frontends.gamespy.library.network.tcp_handler import TcpConnection
-from frontends.gamespy.protocols.presence_connection_manager.aggregates.enums import (
+
+from ..aggregates.enums import (
     LoginStatus,
     SdkRevisionType,
 )
@@ -95,7 +96,7 @@ class Client(ClientBase):
                     peer.connection.send(packet)
 
     def _create_switcher(self, buffer: bytes) -> SwitcherBase:
-        from frontends.gamespy.protocols.presence_connection_manager.applications.switcher import (
+        from .switcher import (
             Switcher,
         )
 

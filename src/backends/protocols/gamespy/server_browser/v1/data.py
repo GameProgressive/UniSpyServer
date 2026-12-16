@@ -10,6 +10,7 @@ from backends.library.database.pg_orm import (
     GameServerCaches,
     GroupList,
 )
+from backends.protocols.gamespy.query_report.data import __expire_time
 from core.contracts.chat.peer_room import PeerRoom
 from core.contracts.query_report.enums import GameServerStatus
 from core.contracts.query_report.game_server_info import (
@@ -18,8 +19,6 @@ from core.contracts.query_report.game_server_info import (
 from core.contracts.query_report.peer_room_info import (
     PeerRoomInfo,
 )
-
-from ...query_report.data import __expire_time
 
 
 def get_peer_group_channel(game_name: str, session: Session) -> list[PeerRoomInfo]:

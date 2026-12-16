@@ -1,8 +1,8 @@
 from pydantic import BaseModel
 
-from core.contracts.chat.base import ResultBase
-from core.contracts.chat.channel import ChannelMessageResultBase
-from core.contracts.chat.enums import (
+from .base import ResultBase
+from .channel import ChannelMessageResultBase
+from .enums import (
     WhoRequestType,
 )
 

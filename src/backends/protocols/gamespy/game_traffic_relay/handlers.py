@@ -1,10 +1,10 @@
-import backends.protocols.gamespy.game_traffic_relay.data as data
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.library.database.pg_orm import RelayServerCaches
-from backends.protocols.gamespy.game_traffic_relay.requests import (
+
+from . import data as data
+from .requests import (
     GtrHeartBeatRequest,
 )
-
 from .responses import GtrHeartBeatResponse
 
 

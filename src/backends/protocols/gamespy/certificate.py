@@ -14,8 +14,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backends.library.database.gamespy import Games, Profiles, Users
-from backends.protocols.gamespy.partner import allows_title
 from core.contracts.web_services.auth.certificate import signed_data
+
+from .partner import allows_title
 
 
 def _public_key() -> rsa.RSAPublicKey:

@@ -3,10 +3,11 @@ import core.contracts.query_report.v2.requests as fnt
 POSTFIX = fnt.POSTFIX
 PREFIX = fnt.PREFIX
 from frontends.gamespy.library.extentions.encoding import get_string
-from frontends.gamespy.protocols.query_report.v2.abstractions.contracts import (
+
+from ..abstractions.contracts import (
     RequestBase,
 )
-from frontends.gamespy.protocols.query_report.v2.aggregates.exceptions import (
+from ..aggregates.exceptions import (
     QRException,
 )
 

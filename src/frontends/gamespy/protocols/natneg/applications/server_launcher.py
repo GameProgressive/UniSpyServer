@@ -3,7 +3,8 @@ from frontends.gamespy.library.abstractions.server_launcher import (
     ServicesFactory,
 )
 from frontends.gamespy.library.network.udp_handler import UdpService
-from frontends.gamespy.protocols.natneg.applications.client import Client
+
+from .client import Client
 
 
 class Service(ServiceBase):
@@ -19,6 +20,7 @@ class Service(ServiceBase):
 
 if __name__ == "__main__":
     from frontends.gamespy.library.extentions.debug_helper import DebugHelper
+
     nn = Service()
     helper = DebugHelper("./frontends/", ServicesFactory([nn]))
     helper.start()

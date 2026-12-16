@@ -1,14 +1,15 @@
 from frontends.gamespy.library.encryption.gs_encryption import CLIENT_KEY, SERVER_KEY
-from frontends.gamespy.protocols.chat.abstractions.contracts import (
+
+from ..abstractions.contracts import (
     SERVER_DOMAIN,
     ResponseBase,
 )
-from frontends.gamespy.protocols.chat.abstractions.handler import ChannelResponseBase
-from frontends.gamespy.protocols.chat.aggregates.enums import (
+from ..abstractions.handler import ChannelResponseBase
+from ..aggregates.enums import (
     ResponseCode,
     WhoRequestType,
 )
-from frontends.gamespy.protocols.chat.contracts.results import (
+from .results import (
     AtmResult,
     GetChannelKeyResult,
     GetCKeyResult,

@@ -13,14 +13,15 @@ from prettytable import PrettyTable
 
 from core.configs import CONFIG, ServerConfig
 from core.log_manager import LogManager, LogWriter
-from frontends.library.abstractions.client import ClientBase
-from frontends.library.abstractions.connections import (
+
+from ..exceptions.general import UniSpyException
+from ..network.backend_client import backend
+from ..network.websocket import WebSocketListener
+from .client import ClientBase
+from .connections import (
     NetworkServiceBase,
     ServerParams,
 )
-from frontends.library.exceptions.general import UniSpyException
-from frontends.library.network.backend_client import backend
-from frontends.library.network.websocket import WebSocketListener
 
 VERSION = 0.46
 
@@ -99,7 +100,7 @@ class ServiceBase:
                 self._registered = False
 
     def _registration(self):
-        from frontends.library.network.envelope import service_body
+        from ..network.envelope import service_body
 
         return service_body(
             self.config,

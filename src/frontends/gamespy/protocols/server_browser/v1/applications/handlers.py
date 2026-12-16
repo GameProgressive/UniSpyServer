@@ -1,15 +1,15 @@
-from frontends.gamespy.protocols.server_browser.v1.abstractions.handler import (
+from ..abstractions.handler import (
     HandlerBase,
 )
-from frontends.gamespy.protocols.server_browser.v1.contracts.requests import (
+from ..contracts.requests import (
     ServerListRequest,
 )
-from frontends.gamespy.protocols.server_browser.v1.contracts.responses import (
+from ..contracts.responses import (
     GroupListResponse,
     ServerInfoResponse,
     ServerListCompressResponse,
 )
-from frontends.gamespy.protocols.server_browser.v1.contracts.results import (
+from ..contracts.results import (
     GroupListResult,
     ServerInfoResult,
     ServerListCompressResult,

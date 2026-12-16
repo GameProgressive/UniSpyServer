@@ -1,10 +1,10 @@
-from frontends.gamespy.protocols.web_services.modules.auth.abstractions.contracts import (
+from ..abstractions.contracts import (
     LoginResponseBase,
 )
-from frontends.gamespy.protocols.web_services.modules.auth.contracts.requests import (
+from .requests import (
     LoginProfileRequest,
 )
-from frontends.gamespy.protocols.web_services.modules.auth.contracts.results import (
+from .results import (
     LoginProfileResult,
     LoginPs3CertResult,
 )

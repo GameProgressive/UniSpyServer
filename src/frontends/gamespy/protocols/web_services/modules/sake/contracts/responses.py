@@ -1,16 +1,17 @@
 from frontends.gamespy.protocols.web_services.aggregates.soap_envelop import (
     SoapEnvelop,
 )
-from frontends.gamespy.protocols.web_services.modules.sake.abstractions.contracts import (
+
+from ..abstractions.contracts import (
     ResponseBase,
 )
-from frontends.gamespy.protocols.web_services.modules.sake.aggregates.enums import (
+from ..aggregates.enums import (
     SakeCode,
 )
-from frontends.gamespy.protocols.web_services.modules.sake.aggregates.utils import (
+from ..aggregates.utils import (
     RecordConverter,
 )
-from frontends.gamespy.protocols.web_services.modules.sake.contracts.results import (
+from .results import (
     CreateRecordResult,
     DeleteRecordResult,
     GetMyRecordsResult,

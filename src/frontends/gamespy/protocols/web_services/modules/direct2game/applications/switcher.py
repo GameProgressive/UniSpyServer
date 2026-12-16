@@ -1,16 +1,17 @@
-import frontends.gamespy.protocols.web_services.applications.switcher as web
 from frontends.gamespy.library.abstractions.handler import CmdHandlerBase
 from frontends.gamespy.library.network.http_data import HttpData
-from frontends.gamespy.protocols.web_services.modules.direct2game.aggregates.enums import (
+from frontends.gamespy.protocols.web_services.applications import switcher as web
+
+from ..aggregates.enums import (
     CommandName,
 )
-from frontends.gamespy.protocols.web_services.modules.direct2game.applications.handlers import (
-    GetPurchaseHistoryHandler,
-    GetStoreAvailabilityHandler,
-)
-from frontends.gamespy.protocols.web_services.modules.direct2game.contracts.requests import (
+from ..contracts.requests import (
     GetPurchaseHistoryRequest,
     GetStoreAvailabilityRequest,
+)
+from .handlers import (
+    GetPurchaseHistoryHandler,
+    GetStoreAvailabilityHandler,
 )
 
 

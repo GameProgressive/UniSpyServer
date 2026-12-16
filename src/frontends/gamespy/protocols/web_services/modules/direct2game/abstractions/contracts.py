@@ -1,7 +1,7 @@
 import core.contracts.web_services.direct2game.base as shared
-import frontends.gamespy.protocols.web_services.abstractions.contracts as lib
 from core.contracts.web_services.direct2game.base import NAMESPACE as NAMESPACE
 from core.contracts.web_services.direct2game.base import ResultBase as ResultBase
+from frontends.gamespy.protocols.web_services.abstractions import contracts as lib
 from frontends.gamespy.protocols.web_services.aggregates.soap_envelop import (
     SoapEnvelop,
 )

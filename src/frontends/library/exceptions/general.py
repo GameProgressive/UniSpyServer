@@ -9,10 +9,11 @@ from core.exceptions.general import UniSpyException as UniSpyException
 from core.exceptions.general import UniSpyExceptionValidator as UniSpyExceptionValidator
 from core.exceptions.general import get_exceptions_dict as get_exceptions_dict
 from core.log_manager import GLOBAL_LOGGER
-from frontends.library.abstractions.contracts import ResponseBase
+
+from ..abstractions.contracts import ResponseBase
 
 if TYPE_CHECKING:
-    from frontends.library.abstractions.client import ClientBase
+    from ..abstractions.client import ClientBase
 
 
 def handle_exception(e: Exception, client: "ClientBase | None" = None) -> None:

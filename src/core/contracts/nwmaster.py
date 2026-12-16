@@ -2,7 +2,7 @@ from typing import Literal
 
 from pydantic import Field
 
-from core.contracts.gateway import Message
+from .gateway import Message
 
 
 class Command(Message):

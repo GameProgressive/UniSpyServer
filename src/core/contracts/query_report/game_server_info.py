@@ -4,7 +4,8 @@ from uuid import UUID
 from pydantic import BaseModel
 
 from core.bytes_utils import ip_to_4_bytes
-from core.contracts.query_report.enums import GameServerStatus
+
+from .enums import GameServerStatus
 
 NESSESARY_KEYS: list[str] = ["gamename", "hostname", "hostport"]
 

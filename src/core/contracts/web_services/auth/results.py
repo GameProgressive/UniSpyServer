@@ -1,4 +1,4 @@
-from core.contracts.web_services.auth.base import (
+from .base import (
     LoginResultBase,
 )
 

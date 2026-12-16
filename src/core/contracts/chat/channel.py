@@ -1,8 +1,8 @@
-from core.contracts.chat.base import (
+from .base import (
     RequestBase,
     ResultBase,
 )
-from core.contracts.chat.enums import MessageType
+from .enums import MessageType
 
 
 class ChannelRequestBase(RequestBase):

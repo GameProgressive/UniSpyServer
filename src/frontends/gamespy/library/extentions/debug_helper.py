@@ -1,8 +1,8 @@
 import argparse
 import os
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Event
 from typing import TYPE_CHECKING
@@ -11,7 +11,7 @@ from watchdog.events import FileSystemEventHandler
 from watchdog.observers import Observer
 
 if TYPE_CHECKING:
-    from frontends.gamespy.library.abstractions.server_launcher import ServicesFactory
+    from ..abstractions.server_launcher import ServicesFactory
 
 
 class FileChangeHandler(FileSystemEventHandler):
@@ -21,12 +21,17 @@ class FileChangeHandler(FileSystemEventHandler):
 
     def on_any_event(self, event):
         if event.is_directory or event.event_type not in {
-            "created", "modified", "moved", "deleted"
+            "created",
+            "modified",
+            "moved",
+            "deleted",
         }:
             return
-        if any(os.fsdecode(path).endswith(".py") for path in (
-            event.src_path, getattr(event, "dest_path", "")
-        ) if path):
+        if any(
+            os.fsdecode(path).endswith(".py")
+            for path in (event.src_path, getattr(event, "dest_path", ""))
+            if path
+        ):
             self.changed.set()
 
 
@@ -53,7 +58,9 @@ class DebugHelper:
     @staticmethod
     def watch_if_requested(folder_path: str | Path) -> None:
         parser = argparse.ArgumentParser(allow_abbrev=False)
-        parser.add_argument("--debug", action="store_true", help="Reload on Python changes")
+        parser.add_argument(
+            "--debug", action="store_true", help="Reload on Python changes"
+        )
         if not parser.parse_args().debug:
             return
 
@@ -73,18 +80,30 @@ class DebugHelper:
                 spec = getattr(sys.modules["__main__"], "__spec__", None)
                 entry = ["-m", spec.name] if spec else [sys.argv[0]]
                 # Omit --debug so only the parent watches the source tree.
-                command = [sys.executable, "-B", "-X", f"pycache_prefix={cache}", "-u", *entry]
+                command = [
+                    sys.executable,
+                    "-B",
+                    "-X",
+                    f"pycache_prefix={cache}",
+                    "-u",
+                    *entry,
+                ]
                 while True:
                     process = subprocess.Popen(command)
                     try:
                         while not changed.wait(0.25):
                             if process.poll() is not None:
-                                print(f"Frontend exited ({process.returncode}). Waiting for edits.", flush=True)
+                                print(
+                                    f"Frontend exited ({process.returncode}). Waiting for edits.",
+                                    flush=True,
+                                )
                                 changed.wait()
                         while changed.is_set():
                             changed.clear()
                             changed.wait(0.3)
-                        print("Python files changed. Restarting frontend...", flush=True)
+                        print(
+                            "Python files changed. Restarting frontend...", flush=True
+                        )
                     finally:
                         _stop(process)
         except KeyboardInterrupt:

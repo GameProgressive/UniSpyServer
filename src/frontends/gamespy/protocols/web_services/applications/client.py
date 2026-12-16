@@ -12,7 +12,8 @@ from frontends.gamespy.library.network.http_handler import (
     HttpData,
     HttpHandler,
 )
-from frontends.gamespy.protocols.web_services.aggregates.enums import ServicePath
+
+from ..aggregates.enums import ServicePath
 
 
 class ClientInfo(ClientInfoBase):
@@ -76,9 +77,15 @@ class Client(HttpClient):
         switcher.handle()
 
     def _create_switcher(self, buffer: bytes | HttpData) -> SwitcherBase:
-        import frontends.gamespy.protocols.web_services.modules.atlas.applications.switcher as atlas
-        import frontends.gamespy.protocols.web_services.modules.auth.applications.switcher as auth
-        import frontends.gamespy.protocols.web_services.modules.sake.applications.switcher as sake
+        from frontends.gamespy.protocols.web_services.modules.atlas.applications import (
+            switcher as atlas,
+        )
+        from frontends.gamespy.protocols.web_services.modules.auth.applications import (
+            switcher as auth,
+        )
+        from frontends.gamespy.protocols.web_services.modules.sake.applications import (
+            switcher as sake,
+        )
 
         if isinstance(buffer, bytes):
             handler = cast(BaseHTTPRequestHandler, self.connection.handler)

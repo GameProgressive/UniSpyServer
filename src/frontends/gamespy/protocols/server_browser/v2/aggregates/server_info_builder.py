@@ -5,7 +5,7 @@ from frontends.gamespy.protocols.query_report.aggregates.game_server_info import
 )
 
 # from backends.protocols.gamespy.query_report.data import get_all_groups
-from frontends.gamespy.protocols.server_browser.v2.aggregates.enums import (
+from .enums import (
     GameServerFlags,
 )
 

@@ -1,4 +1,4 @@
-from core.contracts.gateway import Message
+from .gateway import Message
 
 
 class ArcadeFields(Message):

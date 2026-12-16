@@ -7,9 +7,10 @@ from frontends.gamespy.library.abstractions.server_launcher import (
     ServicesFactory,
 )
 from frontends.gamespy.library.network.http_handler import HttpService
-from frontends.gamespy.protocols.web_services.applications.client import Client
 from frontends.library.network.tls.acceptor import TlsAcceptor
 from frontends.library.network.tls.config import TlsConfig
+
+from .client import Client
 
 
 class Service(ServiceBase):

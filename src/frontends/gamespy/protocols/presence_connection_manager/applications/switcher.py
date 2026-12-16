@@ -2,37 +2,20 @@ from frontends.gamespy.library.abstractions.switcher import SwitcherBase
 from frontends.gamespy.library.extentions.string_extentions import (
     split_nested_kv_str,
 )
-from frontends.gamespy.protocols.presence_connection_manager.abstractions.contracts import (
+
+from ..abstractions.contracts import (
     RequestBase,
 )
-from frontends.gamespy.protocols.presence_connection_manager.abstractions.handler import (
+from ..abstractions.handler import (
     CmdHandlerBase,
 )
-from frontends.gamespy.protocols.presence_connection_manager.aggregates.enums import (
+from ..aggregates.enums import (
     CommandName,
 )
-from frontends.gamespy.protocols.presence_connection_manager.aggregates.exceptions import (
+from ..aggregates.exceptions import (
     GPParseException,
 )
-from frontends.gamespy.protocols.presence_connection_manager.applications.client import (
-    Client,
-)
-from frontends.gamespy.protocols.presence_connection_manager.applications.handlers import (
-    AddBlockHandler,
-    AddBuddyHandler,
-    AuthAddBuddyHandler,
-    GetProfileHandler,
-    KeepAliveHandler,
-    LoginHandler,
-    LogoutHandler,
-    NewProfileHandler,
-    NewUserHandler,
-    RegisterCDKeyHandler,
-    RegisterNickHandler,
-    RemoveBlockHandler,
-    StatusHandler,
-)
-from frontends.gamespy.protocols.presence_connection_manager.contracts.requests import (
+from ..contracts.requests import (
     AddBlockRequest,
     AddBuddyRequest,
     AuthAddBuddyRequest,
@@ -46,6 +29,24 @@ from frontends.gamespy.protocols.presence_connection_manager.contracts.requests 
     RegisterNickRequest,
     RemoveBlockRequest,
     StatusRequest,
+)
+from .client import (
+    Client,
+)
+from .handlers import (
+    AddBlockHandler,
+    AddBuddyHandler,
+    AuthAddBuddyHandler,
+    GetProfileHandler,
+    KeepAliveHandler,
+    LoginHandler,
+    LogoutHandler,
+    NewProfileHandler,
+    NewUserHandler,
+    RegisterCDKeyHandler,
+    RegisterNickHandler,
+    RemoveBlockHandler,
+    StatusHandler,
 )
 
 

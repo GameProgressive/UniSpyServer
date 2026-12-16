@@ -12,7 +12,8 @@ from frontends.gamespy.library.abstractions.contracts import ResponseBase
 from frontends.gamespy.library.exceptions.general import (
     get_exceptions_dict,
 )
-from frontends.gamespy.protocols.chat.abstractions.contracts import SERVER_DOMAIN
+
+from ..abstractions.contracts import SERVER_DOMAIN
 
 
 class IRCException(shared.IRCException, ChatException, ResponseBase):

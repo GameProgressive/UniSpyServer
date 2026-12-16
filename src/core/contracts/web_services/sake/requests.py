@@ -3,8 +3,8 @@ import math
 
 from pydantic import Field, field_validator
 
-from core.contracts.web_services.sake.base import RequestBase
-from core.contracts.web_services.sake.enums import SakeRecordType
+from .base import RequestBase
+from .enums import SakeRecordType
 
 _INTEGER_BOUNDS = {
     SakeRecordType.BYTE: (0, 255),

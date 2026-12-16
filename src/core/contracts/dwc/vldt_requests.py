@@ -1,5 +1,5 @@
-import core.contracts.dwc.http as http
-import core.contracts.dwc.pokemon as pokemon
+from . import http as http
+from . import pokemon as pokemon
 
 
 class PokemonValidationRequest(http.Request):

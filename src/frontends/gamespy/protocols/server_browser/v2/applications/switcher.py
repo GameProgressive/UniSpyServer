@@ -4,28 +4,29 @@ from frontends.gamespy.library.abstractions.switcher import SwitcherBase
 from frontends.gamespy.protocols.server_browser.aggregates.exceptions import (
     ServerBrowserException,
 )
-from frontends.gamespy.protocols.server_browser.v2.abstractions.handler import (
+
+from ..abstractions.handler import (
     CmdHandlerBase,
 )
-from frontends.gamespy.protocols.server_browser.v2.aggregates.enums import (
+from ..aggregates.enums import (
     CommandName,
     ServerListUpdateOption,
 )
-from frontends.gamespy.protocols.server_browser.v2.aggregates.exceptions import (
+from ..aggregates.exceptions import (
     SBException,
 )
-from frontends.gamespy.protocols.server_browser.v2.applications.client import Client
-from frontends.gamespy.protocols.server_browser.v2.applications.handlers import (
+from ..contracts.requests import (
+    ClientMessageRequest,
+    ServerInfoRequest,
+    ServerListRequest,
+)
+from .client import Client
+from .handlers import (
     ClientMessageHandler,
     P2PGroupRoomListHandler,
     ServerFullInfoListHandler,
     ServerInfoHandler,
     ServerMainListHandler,
-)
-from frontends.gamespy.protocols.server_browser.v2.contracts.requests import (
-    ClientMessageRequest,
-    ServerInfoRequest,
-    ServerListRequest,
 )
 
 

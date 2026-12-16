@@ -1,7 +1,8 @@
 from typing import Literal
 
-import core.contracts.ea.theater_commands as commands
 import core.contracts.gateway as gateway
+
+from . import theater_commands as commands
 
 
 class RequestBase(gateway.Request):

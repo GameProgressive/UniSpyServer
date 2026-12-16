@@ -1,10 +1,9 @@
 from typing import final
 
-from frontends.gamespy.protocols.query_report.v2.abstractions.handler import (
+from ..abstractions.handler import (
     CmdHandlerBase,
 )
-from frontends.gamespy.protocols.query_report.v2.applications.client import Client
-from frontends.gamespy.protocols.query_report.v2.contracts.requests import (
+from ..contracts.requests import (
     AvaliableRequest,
     ChallengeRequest,
     ClientMessageAckRequest,
@@ -13,18 +12,19 @@ from frontends.gamespy.protocols.query_report.v2.contracts.requests import (
     HeartbeatRequest,
     KeepAliveRequest,
 )
-from frontends.gamespy.protocols.query_report.v2.contracts.responses import (
+from ..contracts.responses import (
     AvailableResponse,
     ChallengeResponse,
     ClientMessageResponse,
     HeartbeatResponse,
 )
-from frontends.gamespy.protocols.query_report.v2.contracts.results import (
+from ..contracts.results import (
     AvailableResult,
     ChallengeResult,
     ClientMessageResult,
     HeartbeatResult,
 )
+from .client import Client
 
 
 @final

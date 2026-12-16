@@ -1,6 +1,7 @@
 from frontends.gamespy.library.abstractions.enctypt_base import EncryptBase
 from frontends.gamespy.library.encryption.xor_encryption import XorEncoding, XorType
-from frontends.gamespy.protocols.game_status.aggregates.exceptions import GSException
+
+from .exceptions import GSException
 
 
 class GSCrypt(EncryptBase):

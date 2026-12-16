@@ -2,8 +2,8 @@ import logging
 import os
 from logging.handlers import TimedRotatingFileHandler
 
-from core.configs import CONFIG
-from core.listener import LogWriter as LogWriter
+from .configs import CONFIG
+from .listener import LogWriter as LogWriter
 
 
 def create_dir(path):

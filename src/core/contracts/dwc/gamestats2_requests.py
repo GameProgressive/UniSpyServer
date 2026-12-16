@@ -1,5 +1,5 @@
-import core.contracts.dwc.http as http
-import core.contracts.dwc.rankings as rankings
+from . import http as http
+from . import rankings as rankings
 
 
 class GameStats2Request(http.Request):

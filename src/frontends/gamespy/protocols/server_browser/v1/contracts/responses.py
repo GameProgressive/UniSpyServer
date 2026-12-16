@@ -1,7 +1,7 @@
-from frontends.gamespy.protocols.server_browser.v1.abstractions.contracts import (
+from ..abstractions.contracts import (
     ResponseBase,
 )
-from frontends.gamespy.protocols.server_browser.v1.contracts.results import (
+from .results import (
     GroupListResult,
     ServerInfoResult,
     ServerListCompressResult,

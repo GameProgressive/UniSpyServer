@@ -2,8 +2,8 @@
 
 from typing import Any
 
-from frontends.library.abstractions.handler import CmdHandlerBase
-from frontends.library.abstractions.switcher import SwitcherBase
+from ..abstractions.handler import CmdHandlerBase
+from ..abstractions.switcher import SwitcherBase
 
 
 class LocalHandler(CmdHandlerBase):

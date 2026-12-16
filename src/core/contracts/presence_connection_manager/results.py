@@ -3,10 +3,10 @@ from typing import Generic, TypeVar, final
 
 from pydantic import BaseModel
 
-from core.contracts.presence_connection_manager.base import (
+from .base import (
     ResultBase,
 )
-from core.contracts.presence_connection_manager.enums import (
+from .enums import (
     GPStatusCode,
     LoginType,
 )

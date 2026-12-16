@@ -12,7 +12,6 @@ import core.contracts.sce.muis_requests as fnt
 from backends.library.abstractions.contracts import DataResponse
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.sce.medius import Channel, load
-from backends.protocols.sce.muis.catalog import announcements, handle_app, world_status
 from core.contracts.sce import muis_commands as api
 from core.contracts.sce.commands import Reply as Response
 from core.contracts.sce.commands import record
@@ -20,6 +19,7 @@ from core.contracts.sce.commands import record
 from . import data as storage
 from . import requests as req
 from . import responses as res
+from .catalog import announcements, handle_app, world_status
 
 _COLUMNS = {10684: "uya_stats", 10724: "killzone_stats", 10444: "killzone_stats"}
 

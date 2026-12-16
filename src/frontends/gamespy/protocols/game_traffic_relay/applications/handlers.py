@@ -1,17 +1,17 @@
 from frontends.gamespy.library.abstractions.client import ClientBase
-from frontends.gamespy.protocols.game_traffic_relay.abstractions.contracts import (
-    RequestBase,
-)
-from frontends.gamespy.protocols.game_traffic_relay.abstractions.handler import (
-    CmdHandlerBase,
-)
-from frontends.gamespy.protocols.game_traffic_relay.applications.client import Client
-from frontends.gamespy.protocols.game_traffic_relay.contracts.requests import (
-    MessageRelayRequest,
-)
 from frontends.gamespy.protocols.natneg.contracts.requests import PingRequest
 
+from ..abstractions.contracts import (
+    RequestBase,
+)
+from ..abstractions.handler import (
+    CmdHandlerBase,
+)
 from ..aggregates.enums import ConnectStatus
+from ..contracts.requests import (
+    MessageRelayRequest,
+)
+from .client import Client
 
 
 class PingHandler(CmdHandlerBase):

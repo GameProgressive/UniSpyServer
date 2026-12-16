@@ -35,7 +35,7 @@ class ConsoleSwitcher(RoutedSwitcher):
 
 class ConsoleClient(PacketClient):
     def exchange(self, service: ServiceName, packet: Request, post):
-        from frontends.dwc.registry import service_type
+        from .registry import service_type
 
         service = target(service, packet.path)
         status = check_packet(service, packet)

@@ -6,10 +6,10 @@ from typing import TypeVar
 from uuid import NAMESPACE_URL, uuid5
 
 from core.listener import LogWriter, ServerConfig
-from frontends.library.abstractions.client import ClientBase
-from frontends.library.abstractions.connections import ServerParams
-from frontends.library.network.endpoint import EndpointConnection
 
+from ...abstractions.client import ClientBase
+from ...abstractions.connections import ServerParams
+from ..endpoint import EndpointConnection
 from .abstractions import Participant
 from .expiration import expired
 from .participant import Participants

@@ -1,6 +1,7 @@
 import core.contracts.base as core
-from frontends.gamespy.library.network.http_data import HttpData
 from frontends.library.abstractions.contracts import ResponseBase as ResponseBase
+
+from ..network.http_data import HttpData
 
 ClientInfo = core.ClientInfo
 ResultBase = core.ResultBase

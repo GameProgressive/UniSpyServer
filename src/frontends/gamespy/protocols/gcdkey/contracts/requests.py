@@ -4,8 +4,8 @@ import re
 from itertools import cycle
 
 import core.contracts.gcdkey.requests as fnt
-from frontends.gamespy.protocols.gcdkey.abstractions.contracts import RequestBase
 
+from ..abstractions.contracts import RequestBase
 from ..aggregates.enums import CommandName
 from ..aggregates.exceptions import PacketError
 

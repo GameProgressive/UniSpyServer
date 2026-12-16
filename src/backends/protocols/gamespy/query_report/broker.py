@@ -5,10 +5,11 @@ from fastapi import APIRouter
 
 from backends.library.networks.redis_brocker import RedisBrocker
 from backends.library.networks.websocket_manager import WebsocketManager
-from backends.protocols.gamespy.query_report.handlers import ClientMessageHandler
-from backends.protocols.gamespy.query_report.requests import ClientMessageRequest
 from core.configs import CONFIG
 from core.log_manager import GLOBAL_LOGGER
+
+from .handlers import ClientMessageHandler
+from .requests import ClientMessageRequest
 
 logger = logging.getLogger("backend")
 
@@ -41,7 +42,8 @@ async def launch_brocker(_: APIRouter):
     global _manager, _broker
     _manager = WebsocketManager()
     _broker = RedisBrocker(
-        "master", CONFIG.redis.url, GLOBAL_LOGGER, handle_natneg_message)
+        "master", CONFIG.redis.url, GLOBAL_LOGGER, handle_natneg_message
+    )
     _broker.subscribe()
     try:
         yield

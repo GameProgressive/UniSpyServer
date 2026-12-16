@@ -1,32 +1,21 @@
-import frontends.gamespy.protocols.web_services.applications.switcher as web
 from frontends.gamespy.library.abstractions.handler import CmdHandlerBase
 from frontends.gamespy.library.network.http_data import HttpData
+from frontends.gamespy.protocols.web_services.applications import switcher as web
 from frontends.gamespy.protocols.web_services.applications.handlers import (
     SubmissionHandler,
 )
 from frontends.gamespy.protocols.web_services.contracts.requests import (
     SubmissionRequest,
 )
-from frontends.gamespy.protocols.web_services.modules.sake.aggregates.enums import (
+
+from ..aggregates.enums import (
     CommandName,
     SakeCode,
 )
-from frontends.gamespy.protocols.web_services.modules.sake.aggregates.exceptions import (
+from ..aggregates.exceptions import (
     SakeException,
 )
-from frontends.gamespy.protocols.web_services.modules.sake.applications.handlers import (
-    CreateRecordHandler,
-    DeleteRecordHandler,
-    GetMyRecordsHandler,
-    GetRandomRecordsHandler,
-    GetRecordCountHandler,
-    GetRecordLimitHandler,
-    GetSpecificRecordsHandler,
-    RateRecordHandler,
-    SearchForRecordsHandler,
-    UpdateRecordHandler,
-)
-from frontends.gamespy.protocols.web_services.modules.sake.contracts.requests import (
+from ..contracts.requests import (
     CreateRecordRequest,
     DeleteRecordRequest,
     GetMyRecordsRequest,
@@ -37,6 +26,18 @@ from frontends.gamespy.protocols.web_services.modules.sake.contracts.requests im
     RateRecordRequest,
     SearchForRecordsRequest,
     UpdateRecordRequest,
+)
+from .handlers import (
+    CreateRecordHandler,
+    DeleteRecordHandler,
+    GetMyRecordsHandler,
+    GetRandomRecordsHandler,
+    GetRecordCountHandler,
+    GetRecordLimitHandler,
+    GetSpecificRecordsHandler,
+    RateRecordHandler,
+    SearchForRecordsHandler,
+    UpdateRecordHandler,
 )
 
 

@@ -1,6 +1,6 @@
 from enum import IntEnum
 
-from frontends.gamespy.library.abstractions.enctypt_base import EncryptBase
+from ..abstractions.enctypt_base import EncryptBase
 
 
 class XorType(IntEnum):

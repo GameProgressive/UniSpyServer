@@ -3,20 +3,21 @@ from frontends.gamespy.library.extentions.bytes_extentions import (
     port_to_2_bytes,
 )
 from frontends.gamespy.library.extentions.encoding import get_bytes
-from frontends.gamespy.protocols.query_report.v2.abstractions.contracts import (
+
+from ..abstractions.contracts import (
     ResponseBase,
 )
-from frontends.gamespy.protocols.query_report.v2.aggregates.enums import (
+from ..aggregates.enums import (
     ServerAvailability,
 )
-from frontends.gamespy.protocols.query_report.v2.contracts.requests import (
+from .requests import (
     AvaliableRequest,
     ChallengeRequest,
     ClientMessageRequest,
     HeartbeatRequest,
     KeepAliveRequest,
 )
-from frontends.gamespy.protocols.query_report.v2.contracts.results import (
+from .results import (
     AvailableResult,
     ChallengeResult,
     ClientMessageResult,
@@ -44,7 +45,7 @@ MESSAGE = "UniSpy echo!"
 class ChallengeResponse(ResponseBase):
     def __init__(self, result: ChallengeResult) -> None:
         assert isinstance(result, ChallengeResult)
-        super().__init__( result)
+        super().__init__(result)
 
     def build(self) -> None:
         super().build()

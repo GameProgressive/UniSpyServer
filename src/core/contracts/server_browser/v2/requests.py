@@ -1,4 +1,4 @@
-from core.contracts.server_browser.v2.base import (
+from .base import (
     AdHocRequestBase,
     RequestBase,
     ServerListUpdateOptionRequestBase,

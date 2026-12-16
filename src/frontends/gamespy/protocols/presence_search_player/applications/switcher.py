@@ -3,27 +3,14 @@ from frontends.gamespy.library.extentions.string_extentions import (
     get_kv_str_name,
     split_nested_kv_str,
 )
-from frontends.gamespy.protocols.presence_search_player.abstractions.handler import (
+
+from ..abstractions.handler import (
     CmdHandlerBase,
 )
-from frontends.gamespy.protocols.presence_search_player.aggregates.enums import (
+from ..aggregates.enums import (
     CommandName,
 )
-from frontends.gamespy.protocols.presence_search_player.applications.client import (
-    Client,
-)
-from frontends.gamespy.protocols.presence_search_player.applications.handlers import (
-    CheckHandler,
-    NewUserHandler,
-    NicksHandler,
-    OthersHandler,
-    OthersListHandler,
-    SearchHandler,
-    SearchUniqueHandler,
-    UniqueSearchHandler,
-    ValidHandler,
-)
-from frontends.gamespy.protocols.presence_search_player.contracts.requests import (
+from ..contracts.requests import (
     CheckRequest,
     NewUserRequest,
     NicksRequest,
@@ -33,6 +20,20 @@ from frontends.gamespy.protocols.presence_search_player.contracts.requests impor
     SearchUniqueRequest,
     UniqueSearchRequest,
     ValidRequest,
+)
+from .client import (
+    Client,
+)
+from .handlers import (
+    CheckHandler,
+    NewUserHandler,
+    NicksHandler,
+    OthersHandler,
+    OthersListHandler,
+    SearchHandler,
+    SearchUniqueHandler,
+    UniqueSearchHandler,
+    ValidHandler,
 )
 
 
@@ -77,8 +78,8 @@ class Switcher(SwitcherBase):
                     self._client, OthersListRequest.gs_parse(raw_request)
                 )
             case CommandName.PMATCH | CommandName.PROFILELIST:
-                from .directory import PMatchHandler, ProfileListHandler
                 from ..abstractions.contracts import RequestBase
+                from .directory import PMatchHandler, ProfileListHandler
 
                 cls = (
                     PMatchHandler if name == CommandName.PMATCH else ProfileListHandler

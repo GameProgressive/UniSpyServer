@@ -4,12 +4,13 @@ from frontends.gamespy.library.abstractions.server_launcher import (
 )
 from frontends.gamespy.library.configs import CONFIG
 from frontends.gamespy.library.network.udp_handler import UdpService
-from frontends.gamespy.protocols.game_traffic_relay.applications.client import Client
-from frontends.gamespy.protocols.game_traffic_relay.applications.connection import (
-    ConnectionListener,
-)
-from frontends.gamespy.protocols.game_traffic_relay.contracts.requests import (
+
+from ..contracts.requests import (
     GtrHeartbeatData,
+)
+from .client import Client
+from .connection import (
+    ConnectionListener,
 )
 
 

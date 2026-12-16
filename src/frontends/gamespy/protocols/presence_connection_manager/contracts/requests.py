@@ -3,13 +3,13 @@ import frontends.gamespy.protocols.presence_search_player.contracts.requests as 
 
 SDK_MAPPING = fnt.SDK_MAPPING
 ExtraInfo = fnt.ExtraInfo
-from frontends.gamespy.protocols.presence_connection_manager.abstractions.contracts import (
+from ..abstractions.contracts import (
     RequestBase,
 )
-from frontends.gamespy.protocols.presence_connection_manager.aggregates.enums import (
+from ..aggregates.enums import (
     LoginType,
 )
-from frontends.gamespy.protocols.presence_connection_manager.aggregates.exceptions import (
+from ..aggregates.exceptions import (
     GPParseException,
 )
 

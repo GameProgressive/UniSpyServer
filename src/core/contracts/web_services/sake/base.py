@@ -1,7 +1,7 @@
 from pydantic import Field
 
-import core.contracts.web_services.base as lib
-from core.contracts.web_services.sake.enums import (
+from .. import base as lib
+from .enums import (
     CommandName,
     SakePlatform,
 )

@@ -14,14 +14,15 @@ from backends.library.database.pg_orm import (
     SakeStorage,
     get_engine,
 )
-from backends.protocols.gamespy.web_services.atlas_scoring import save_report
-from backends.protocols.gamespy.web_services.data import (
+from core.contracts.web_services.altas.report import report_model
+
+from .atlas_scoring import save_report
+from .data import (
     allow_owner_update,
     profile_for,
     token_digest,
 )
-from backends.protocols.gamespy.web_services.requests import WebRequestBase
-from core.contracts.web_services.altas.report import report_model
+from .requests import WebRequestBase
 
 __all__ = ["submit"]
 

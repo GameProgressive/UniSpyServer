@@ -1,5 +1,10 @@
 from frontends.gamespy.library.abstractions.handler import CmdHandlerBase as CMB
-from frontends.gamespy.protocols.server_browser.v2.abstractions.contracts import (
+
+from ..aggregates.encryption import (
+    EnctypeX,
+)
+from ..applications.client import Client
+from .contracts import (
     RequestBase,
     ResponseBase,
     ResultBase,
@@ -7,10 +12,6 @@ from frontends.gamespy.protocols.server_browser.v2.abstractions.contracts import
     ServerListUpdateOptionResponseBase,
     ServerListUpdateOptionResultBase,
 )
-from frontends.gamespy.protocols.server_browser.v2.aggregates.encryption import (
-    EnctypeX,
-)
-from frontends.gamespy.protocols.server_browser.v2.applications.client import Client
 
 
 class CmdHandlerBase(CMB):

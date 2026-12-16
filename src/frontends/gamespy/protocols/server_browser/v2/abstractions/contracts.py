@@ -12,13 +12,14 @@ from core.contracts.server_browser.v2.base import (
 )
 from frontends.gamespy.library.extentions.bytes_extentions import ip_to_4_bytes
 from frontends.gamespy.library.extentions.encoding import get_bytes
-from frontends.gamespy.protocols.server_browser.v2.aggregates.encryption import (
+
+from ..aggregates.encryption import (
     SERVER_CHALLENGE,
 )
-from frontends.gamespy.protocols.server_browser.v2.aggregates.enums import (
+from ..aggregates.enums import (
     DataKeyType,
 )
-from frontends.gamespy.protocols.server_browser.v2.aggregates.string_flags import (
+from ..aggregates.string_flags import (
     STRING_SPLITER,
 )
 

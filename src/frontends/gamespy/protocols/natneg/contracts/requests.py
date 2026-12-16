@@ -3,7 +3,8 @@ import struct
 from socket import inet_ntoa
 
 import core.contracts.natneg.requests as fnt
-from frontends.gamespy.protocols.natneg.abstractions.contracts import (
+
+from ..abstractions.contracts import (
     CommonRequestBase,
     RequestBase,
 )

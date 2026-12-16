@@ -1,13 +1,16 @@
 from contextlib import asynccontextmanager
+
 from fastapi import APIRouter
+
 from backends.library.networks.redis_brocker import RedisBrocker
-from core.configs import CONFIG
 from backends.library.networks.websocket_manager import WebsocketManager
+from core.configs import CONFIG
 from core.log_manager import GLOBAL_LOGGER
 
 
 def handle_client_message(message: str):
-    from backends.protocols.gamespy.chat.handlers import MessageBroadcastHandler
+    from .handlers import MessageBroadcastHandler
+
     MessageBroadcastHandler.handler_global_message(message)
 
 
@@ -30,8 +33,9 @@ async def launch_brocker(_: APIRouter):
     global _manager
     _manager = WebsocketManager()
     global _brocker
-    _brocker = RedisBrocker("chat", CONFIG.redis.url,
-                            GLOBAL_LOGGER, handle_client_message)
+    _brocker = RedisBrocker(
+        "chat", CONFIG.redis.url, GLOBAL_LOGGER, handle_client_message
+    )
     _brocker.subscribe()
     try:
         yield

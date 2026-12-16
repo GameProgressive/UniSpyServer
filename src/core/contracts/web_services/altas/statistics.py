@@ -6,7 +6,8 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 
 import core.contracts.base as core
-from core.contracts.web_services.base import RequestBase
+
+from ..base import RequestBase
 
 type Scope = Literal["Game", "Player", "Team"]
 type Action = Literal["GetGameStats", "GetPlayerStats", "GetTeamStats"]

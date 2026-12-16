@@ -1,5 +1,6 @@
 import core.contracts.base as core
-from core.contracts.presence_search_player.enums import (
+
+from .enums import (
     CommandName,
 )
 

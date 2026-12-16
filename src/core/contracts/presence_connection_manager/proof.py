@@ -1,6 +1,6 @@
 import hashlib
 
-from core.contracts.presence_connection_manager.enums import (
+from .enums import (
     GPPartnerId,
     LoginType,
 )

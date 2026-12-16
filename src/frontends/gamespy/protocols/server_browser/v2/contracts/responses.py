@@ -2,26 +2,27 @@ from frontends.gamespy.library.extentions.encoding import get_bytes
 from frontends.gamespy.protocols.query_report.aggregates.peer_room_info import (
     PeerRoomInfo,
 )
-from frontends.gamespy.protocols.server_browser.v2.abstractions.contracts import (
+
+from ..abstractions.contracts import (
     AdHocResponseBase,
     ServerListUpdateOptionResponseBase,
 )
-from frontends.gamespy.protocols.server_browser.v2.aggregates.enums import (
+from ..aggregates.enums import (
     GameServerFlags,
     ResponseType,
 )
-from frontends.gamespy.protocols.server_browser.v2.aggregates.exceptions import (
+from ..aggregates.exceptions import (
     SBException,
 )
-from frontends.gamespy.protocols.server_browser.v2.aggregates.server_info_builder import (
+from ..aggregates.server_info_builder import (
     build_server_info_header,
 )
-from frontends.gamespy.protocols.server_browser.v2.aggregates.string_flags import (
+from ..aggregates.string_flags import (
     ALL_SERVER_END_FLAG,
     NTS_STRING_FLAG,
     STRING_SPLITER,
 )
-from frontends.gamespy.protocols.server_browser.v2.contracts.results import (
+from .results import (
     P2PGroupRoomListResult,
     ServerFullInfoListResult,
     ServerInfoResult,

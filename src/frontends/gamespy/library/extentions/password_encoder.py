@@ -1,7 +1,7 @@
 import base64
 import hashlib
 
-from frontends.gamespy.library.exceptions.general import UniSpyException
+from ..exceptions.general import UniSpyException
 
 
 def process_password(request: dict):

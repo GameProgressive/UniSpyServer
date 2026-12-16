@@ -6,14 +6,15 @@ from sqlalchemy.orm import Session
 from typing_extensions import TypeVar
 
 import core.contracts.base as core
-from backends.library.abstractions.contracts import (
+from core.exceptions.general import UniSpyException
+
+from ..database.pg_orm import get_engine
+from .contracts import (
     DataResponse,
     OKResponse,
     RequestBase,
     Response,
 )
-from backends.library.database.pg_orm import get_engine
-from core.exceptions.general import UniSpyException
 
 RequestT = TypeVar("RequestT", bound=BaseModel, default=RequestBase)
 

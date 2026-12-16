@@ -3,29 +3,6 @@ from datetime import datetime
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.library.database.pg_orm import Profiles, SubProfiles, Users
 from backends.protocols.gamespy.partner import is_managed
-from backends.protocols.gamespy.presence_search_player import data
-from backends.protocols.gamespy.presence_search_player.requests import (
-    CheckRequest,
-    NewUserRequest,
-    NicksRequest,
-    OthersListRequest,
-    OthersRequest,
-    SearchRequest,
-    SearchUniqueRequest,
-    UniqueSearchRequest,
-    ValidRequest,
-)
-from backends.protocols.gamespy.presence_search_player.responses import (
-    CheckResponse,
-    NewUserResponse,
-    NicksResponse,
-    OthersListResponse,
-    OthersResponse,
-    SearchResponse,
-    SearchUniqueResponse,
-    UniqueSearchResponse,
-    ValidResponse,
-)
 from core.contracts.presence_search_player.enums import (
     SearchType,
 )
@@ -47,6 +24,30 @@ from core.contracts.presence_search_player.results import (
     SearchUniqueResult,
     UniqueSearchResult,
     ValidResult,
+)
+
+from . import data
+from .requests import (
+    CheckRequest,
+    NewUserRequest,
+    NicksRequest,
+    OthersListRequest,
+    OthersRequest,
+    SearchRequest,
+    SearchUniqueRequest,
+    UniqueSearchRequest,
+    ValidRequest,
+)
+from .responses import (
+    CheckResponse,
+    NewUserResponse,
+    NicksResponse,
+    OthersListResponse,
+    OthersResponse,
+    SearchResponse,
+    SearchUniqueResponse,
+    UniqueSearchResponse,
+    ValidResponse,
 )
 
 

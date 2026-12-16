@@ -5,23 +5,6 @@ from datetime import datetime, timezone
 
 from backends.library.abstractions.contracts import OKResponse
 from backends.library.abstractions.handler_base import HandlerBase
-from backends.protocols.gamespy.game_status import data, statsmaster
-from backends.protocols.gamespy.game_status.requests import (
-    AuthGameRequest,
-    AuthPlayerRequest,
-    GetPlayerDataRequest,
-    GetProfileIdRequest,
-    NewGameRequest,
-    SetPlayerDataRequest,
-    UpdateGameRequest,
-)
-from backends.protocols.gamespy.game_status.responses import (
-    AuthGameResponse,
-    AuthPlayerResponse,
-    GetPlayerDataResponse,
-    GetProfileIdResponse,
-    SetPlayerDataResponse,
-)
 from core.contracts.game_status.enums import AuthMethod, PersistStorageType
 from core.contracts.game_status.exceptions import GSException
 from core.contracts.game_status.results import (
@@ -30,6 +13,24 @@ from core.contracts.game_status.results import (
     GetPlayerDataResult,
     GetProfileIdResult,
     SetPlayerDataResult,
+)
+
+from . import data, statsmaster
+from .requests import (
+    AuthGameRequest,
+    AuthPlayerRequest,
+    GetPlayerDataRequest,
+    GetProfileIdRequest,
+    NewGameRequest,
+    SetPlayerDataRequest,
+    UpdateGameRequest,
+)
+from .responses import (
+    AuthGameResponse,
+    AuthPlayerResponse,
+    GetPlayerDataResponse,
+    GetProfileIdResponse,
+    SetPlayerDataResponse,
 )
 
 

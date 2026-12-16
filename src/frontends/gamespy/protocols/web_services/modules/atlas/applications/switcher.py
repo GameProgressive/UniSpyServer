@@ -6,10 +6,10 @@ from frontends.gamespy.protocols.web_services.applications.handlers import (
 from frontends.gamespy.protocols.web_services.contracts.requests import (
     SubmissionRequest,
 )
-from frontends.gamespy.protocols.web_services.modules.atlas.abstractions.handler import (
+
+from ..abstractions.handler import (
     CmdHandlerBase,
 )
-
 from ..contracts.requests import parse_query
 from .handlers import StatisticsHandler
 

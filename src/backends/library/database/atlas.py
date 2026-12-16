@@ -5,7 +5,7 @@ from uuid import UUID
 from sqlalchemy import BigInteger, String, text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from backends.library.database.gamespy import GameSpyBase
+from .gamespy import GameSpyBase
 
 
 class AtlasStatistic(GameSpyBase):

@@ -1,12 +1,13 @@
 from frontends.gamespy.library.abstractions.handler import CmdHandlerBase as CHB
-from frontends.gamespy.protocols.presence_search_player.abstractions.contracts import (
-    RequestBase,
-)
-from frontends.gamespy.protocols.presence_search_player.aggregates.exceptions import (
+
+from ..aggregates.exceptions import (
     EXCEPTIONS,
 )
-from frontends.gamespy.protocols.presence_search_player.applications.client import (
+from ..applications.client import (
     Client,
+)
+from .contracts import (
+    RequestBase,
 )
 
 

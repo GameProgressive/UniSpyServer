@@ -4,27 +4,28 @@ from frontends.gamespy.library.extentions.gamespy_ramdoms import (
     StringType,
     generate_random_string,
 )
-from frontends.gamespy.protocols.presence_connection_manager.abstractions.contracts import (
+
+from ..abstractions.contracts import (
     ResponseBase,
     ResultBase,
 )
-from frontends.gamespy.protocols.presence_connection_manager.aggregates.enums import (
+from ..aggregates.enums import (
     BuddyMessageType,
 )
-from frontends.gamespy.protocols.presence_connection_manager.aggregates.login_challenge import (
+from ..aggregates.login_challenge import (
     SERVER_CHALLENGE,
     generate_proof,
 )
-from frontends.gamespy.protocols.presence_connection_manager.applications.client import (
+from ..applications.client import (
     LOGIN_TICKET,
 )
-from frontends.gamespy.protocols.presence_connection_manager.contracts.requests import (
+from .requests import (
     GetProfileRequest,
     LoginRequest,
     NewProfileRequest,
     NewUserRequest,
 )
-from frontends.gamespy.protocols.presence_connection_manager.contracts.results import (
+from .results import (
     AddBuddyResult,
     BlockListResult,
     BuddyListResult,

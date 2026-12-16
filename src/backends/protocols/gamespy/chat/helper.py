@@ -8,8 +8,6 @@ from backends.library.database.pg_orm import (
     ChatChannelUserCaches,
     ChatUserCaches,
 )
-from backends.protocols.gamespy.chat import data
-from backends.protocols.gamespy.chat.requests import ModeRequest
 from core.contracts.chat.enums import ModeName, ModeOperation
 from core.contracts.chat.exceptions import (
     BadChannelKeyException,
@@ -18,6 +16,9 @@ from core.contracts.chat.exceptions import (
     InviteOnlyChanException,
     NoSuchChannelException,
 )
+
+from . import data
+from .requests import ModeRequest
 
 
 class ChannelUserHelper:
@@ -209,11 +210,9 @@ class ChannelHelper:
             )
         for operation, name in request.data.mode_flags:
             if operation == ModeOperation.SET:
-                ChannelHelper.mode_set(
-                    name, channel, changer, request, session)
+                ChannelHelper.mode_set(name, channel, changer, request, session)
             else:
-                ChannelHelper.mode_unset(
-                    name, channel, changer, request, session)
+                ChannelHelper.mode_unset(name, channel, changer, request, session)
         session.flush()
 
     @staticmethod
@@ -289,7 +288,6 @@ class ChannelHelper:
                 if changer.is_channel_operator and flag.value in channel_modes:
                     channel_modes.remove(flag.value)
             case ModeName.CHANNEL_PASSWORD:
-
                 if changer.is_channel_operator:
                     channel.password = None
 
@@ -327,8 +325,7 @@ class ChannelHelper:
     def get_all_user_nick_string(channel: ChatChannelCaches, session: Session) -> str:
         assert isinstance(channel, ChatChannelCaches)
         assert isinstance(channel.channel_name, str)
-        users = data.get_channel_user_caches_by_name(
-            channel.channel_name, session)
+        users = data.get_channel_user_caches_by_name(channel.channel_name, session)
         nicks = ""
         for user in users:
             assert isinstance(user.is_channel_creator, bool)
@@ -348,8 +345,7 @@ class ChannelHelper:
     ) -> list[ChatChannelUserCaches]:
         assert channel is not None
         assert isinstance(channel.channel_name, str)
-        users = data.get_channel_user_caches_by_name(
-            channel.channel_name, session)
+        users = data.get_channel_user_caches_by_name(channel.channel_name, session)
         return users
 
     @staticmethod

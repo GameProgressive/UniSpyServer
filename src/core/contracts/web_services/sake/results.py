@@ -1,6 +1,6 @@
 from pydantic import field_validator
 
-from core.contracts.web_services.sake.base import (
+from .base import (
     ResultBase,
 )
 

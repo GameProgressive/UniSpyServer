@@ -13,10 +13,11 @@ from frontends.gamespy.library.configs import ServerConfig
 from frontends.gamespy.library.log.log_manager import LogWriter
 from frontends.gamespy.library.network.tcp_handler import TcpConnection
 from frontends.gamespy.library.network.websocket_brocker import WebSocketListener
-from frontends.gamespy.protocols.chat.abstractions.contracts import (
+from frontends.library.abstractions.contracts import ResponseBase
+
+from ..abstractions.contracts import (
     SERVER_DOMAIN,
 )
-from frontends.library.abstractions.contracts import ResponseBase
 
 
 class ClientInfo:
@@ -74,7 +75,7 @@ class Client(ClientBase):
         super().log_network_upload(data)
 
     def _create_switcher(self, buffer: bytes) -> SwitcherBase:
-        from frontends.gamespy.protocols.chat.applications.switcher import Switcher
+        from .switcher import Switcher
 
         switcher = Switcher(self, buffer.decode())
         return switcher
@@ -84,8 +85,8 @@ class Client(ClientBase):
             Client.pool.pop(self.connection.ip_endpoint, None)
         if self.quit_received:
             return
-        from frontends.gamespy.protocols.chat.applications.handlers import QuitHandler
-        from frontends.gamespy.protocols.chat.contracts.requests import QuitRequest
+        from ..contracts.requests import QuitRequest
+        from .handlers import QuitHandler
 
         req = QuitRequest.gs_parse("QUIT :disconnected\r\n")
         h = QuitHandler(self, req)
@@ -97,7 +98,7 @@ class Client(ClientBase):
     def websocket_message_callback(message: str) -> None:
         event = chat_event.validate_json(message)
         if isinstance(event, PrivateNotification):
-            from frontends.gamespy.protocols.chat.contracts.responses import (
+            from ..contracts.responses import (
                 PrivateResponse,
             )
 
@@ -133,7 +134,7 @@ class Client(ClientBase):
 
     @classmethod
     def notify_kick(cls, result: KickResult, server_ids: set[UUID]) -> None:
-        from frontends.gamespy.protocols.chat.contracts.responses import KickResponse
+        from ..contracts.responses import KickResponse
 
         # Snapshot recipients before detaching the target. Never hold the
         # membership lock while sending to sockets.

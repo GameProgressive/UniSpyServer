@@ -1,7 +1,8 @@
 from typing import Generic, TypeVar
 
 import core.contracts.base as core
-from core.contracts.presence_connection_manager.enums import (
+
+from .enums import (
     CommandName,
 )
 

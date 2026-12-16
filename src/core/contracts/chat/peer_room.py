@@ -1,4 +1,4 @@
-from core.contracts.chat.enums import PeerRoomType
+from .enums import PeerRoomType
 
 
 class PeerRoom:

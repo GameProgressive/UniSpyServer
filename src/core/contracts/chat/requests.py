@@ -1,11 +1,11 @@
 from pydantic import Field, field_validator
 
-from core.contracts.chat.base import RequestBase
-from core.contracts.chat.channel import (
+from .base import RequestBase
+from .channel import (
     ChannelMessageRequestBase,
     ChannelRequestBase,
 )
-from core.contracts.chat.enums import (
+from .enums import (
     GetKeyRequestType,
     LoginRequestType,
     ModeName,

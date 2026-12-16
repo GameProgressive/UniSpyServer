@@ -1,10 +1,10 @@
 from datetime import UTC, datetime
 
 from backends.library.abstractions.handler_base import HandlerBase
-from backends.protocols.gamespy.gcdkey.data import process
-from backends.protocols.gamespy.gcdkey.requests import PacketRequest
 from core.contracts.gcdkey.results import PacketResult
 
+from .data import process
+from .requests import PacketRequest
 from .responses import PacketResponse
 
 

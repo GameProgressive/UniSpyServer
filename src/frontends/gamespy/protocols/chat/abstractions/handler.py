@@ -9,21 +9,22 @@ from frontends.gamespy.library.abstractions.client import ClientBase
 from frontends.gamespy.library.configs import CONFIG
 from frontends.gamespy.library.network.backend_client import backend
 from frontends.gamespy.library.network.http_data import HttpData
-from frontends.gamespy.protocols.chat.abstractions.contracts import (
-    ChatChannelCaches,
-    RequestBase,
-    ResponseBase,
-    ResultBase,
-)
-from frontends.gamespy.protocols.chat.aggregates.enums import MessageType
-from frontends.gamespy.protocols.chat.aggregates.exceptions import (
+from frontends.library.network.envelope import client_body
+
+from ..aggregates.enums import MessageType
+from ..aggregates.exceptions import (
     EXCEPTIONS,
     ChatException,
     IrcChannelException,
     IRCException,
 )
-from frontends.gamespy.protocols.chat.applications.client import Client
-from frontends.library.network.envelope import client_body
+from ..applications.client import Client
+from .contracts import (
+    ChatChannelCaches,
+    RequestBase,
+    ResponseBase,
+    ResultBase,
+)
 
 
 class CmdHandlerBase(lib.CmdHandlerBase):
@@ -110,7 +111,7 @@ class ChannelHandlerBase(PostLoginHandlerBase):
     def _broadcast(self) -> None:
         self._response.build()
         # send message to backend
-        from frontends.gamespy.protocols.chat.applications.messages import (
+        from ..applications.messages import (
             ChannelMessage,
             WebsocketMessage,
         )

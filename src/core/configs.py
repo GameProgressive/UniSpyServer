@@ -3,7 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel, field_validator
 
-from core.listener import ServerConfig as ServerConfig
+from .listener import ServerConfig as ServerConfig
 
 
 class PostgreSql(BaseModel):

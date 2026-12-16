@@ -1,7 +1,7 @@
 from uuid import UUID
 
-from core.contracts.query_report.enums import GameServerStatus
-from core.contracts.query_report.v2.base import (
+from ..enums import GameServerStatus
+from .base import (
     RequestBase,
 )
 

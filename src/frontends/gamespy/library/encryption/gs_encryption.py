@@ -1,4 +1,4 @@
-from frontends.gamespy.library.abstractions.enctypt_base import EncryptBase
+from ..abstractions.enctypt_base import EncryptBase
 
 DIGITS_HEX = "0123456789abcdef"
 DIGITS_CRYPT = "aFl4uOD9sfWq1vGp"
@@ -53,7 +53,7 @@ def init(ctx: PeerChatCtx, challenge_key: str, secret_key: str):
 
 
 class ChatCrypt(EncryptBase):
-    def __init__(self, game_secret_key,key1=CLIENT_KEY,key2=SERVER_KEY):
+    def __init__(self, game_secret_key, key1=CLIENT_KEY, key2=SERVER_KEY):
         self.client_ctx = PeerChatCtx()
         self.server_ctx = PeerChatCtx()
         init(self.client_ctx, key1, game_secret_key)

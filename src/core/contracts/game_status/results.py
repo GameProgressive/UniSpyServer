@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import final
 
-from core.contracts.game_status.base import ResultBase
+from .base import ResultBase
 
 
 @final

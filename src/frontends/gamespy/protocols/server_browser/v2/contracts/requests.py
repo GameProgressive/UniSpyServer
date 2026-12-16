@@ -1,16 +1,17 @@
 from socket import inet_ntoa
 
 import core.contracts.server_browser.v2.requests as fnt
-from frontends.gamespy.protocols.server_browser.v2.abstractions.contracts import (
+
+from ..abstractions.contracts import (
     AdHocRequestBase,
     RequestBase,
     ServerListUpdateOptionRequestBase,
 )
-from frontends.gamespy.protocols.server_browser.v2.aggregates.enums import (
+from ..aggregates.enums import (
     CommandName,
     ServerListUpdateOption,
 )
-from frontends.gamespy.protocols.server_browser.v2.aggregates.exceptions import (
+from ..aggregates.exceptions import (
     SBException,
 )
 

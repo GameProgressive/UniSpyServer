@@ -1,8 +1,9 @@
 from frontends.gamespy.library.abstractions.handler import CmdHandlerBase
 from frontends.gamespy.library.abstractions.switcher import SwitcherBase
 from frontends.gamespy.library.network.http_data import HttpData
-from frontends.gamespy.protocols.web_services.abstractions.contracts import RequestBase
-from frontends.gamespy.protocols.web_services.applications.client import Client
+
+from ..abstractions.contracts import RequestBase
+from .client import Client
 
 
 class Switcher(SwitcherBase):

@@ -1,6 +1,7 @@
 import core.contracts.web_services.sake.requests as fnt
 from frontends.gamespy.library.abstractions.contracts import HttpData
-from frontends.gamespy.protocols.web_services.modules.sake.abstractions.contracts import (
+
+from ..abstractions.contracts import (
     RequestBase,
 )
 

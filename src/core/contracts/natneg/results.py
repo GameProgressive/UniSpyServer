@@ -1,8 +1,8 @@
-from core.contracts.natneg.base import (
+from .base import (
     CommonResultBase,
     ResultBase,
 )
-from core.contracts.natneg.enums import (
+from .enums import (
     ConnectPacketStatus,
     PreInitState,
     ResponseType,

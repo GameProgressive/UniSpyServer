@@ -2,34 +2,6 @@ import hashlib
 
 from backends.library.abstractions.contracts import OKResponse
 from backends.library.abstractions.handler_base import HandlerBase
-from backends.protocols.gamespy.presence_connection_manager import data
-from backends.protocols.gamespy.presence_connection_manager.requests import (
-    AddBlockRequest,
-    AddBuddyRequest,
-    AuthAddBuddyRequest,
-    BlockListRetriveRequest,
-    BuddyListRetriveRequest,
-    BuddyMessageFriendAddRequest,
-    GetProfileRequest,
-    KeepAliveRequest,
-    LoginRequest,
-    LogoutRequest,
-    NewProfileRequest,
-    NewUserRequest,
-    RegisterCDKeyRequest,
-    RegisterNickRequest,
-    RemoveBlockRequest,
-    StatusRequest,
-)
-from backends.protocols.gamespy.presence_connection_manager.responses import (
-    BlockListRetriveResponse,
-    BuddyListRetriveResponse,
-    BuddyMessageFriendAddResponse,
-    GetProfileResponse,
-    LoginResponse,
-    RegisterCDKeyResponse,
-    RegisterNickResponse,
-)
 from core.contracts.presence_connection_manager.enums import (
     LoginStatus,
     LoginType,
@@ -51,6 +23,35 @@ from core.contracts.presence_search_player.exceptions import (
     GPLoginBadPasswordException,
     GPLoginBadPreAuthException,
     GPLoginException,
+)
+
+from . import data
+from .requests import (
+    AddBlockRequest,
+    AddBuddyRequest,
+    AuthAddBuddyRequest,
+    BlockListRetriveRequest,
+    BuddyListRetriveRequest,
+    BuddyMessageFriendAddRequest,
+    GetProfileRequest,
+    KeepAliveRequest,
+    LoginRequest,
+    LogoutRequest,
+    NewProfileRequest,
+    NewUserRequest,
+    RegisterCDKeyRequest,
+    RegisterNickRequest,
+    RemoveBlockRequest,
+    StatusRequest,
+)
+from .responses import (
+    BlockListRetriveResponse,
+    BuddyListRetriveResponse,
+    BuddyMessageFriendAddResponse,
+    GetProfileResponse,
+    LoginResponse,
+    RegisterCDKeyResponse,
+    RegisterNickResponse,
 )
 
 # region General

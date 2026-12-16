@@ -3,7 +3,8 @@ from frontends.gamespy.library.abstractions.server_launcher import (
     ServicesFactory,
 )
 from frontends.gamespy.library.network.tcp_handler import TcpService
-from frontends.gamespy.protocols.game_status.applications.client import Client
+
+from .client import Client
 
 
 class Service(ServiceBase):
@@ -19,6 +20,7 @@ class Service(ServiceBase):
 
 if __name__ == "__main__":
     from frontends.gamespy.library.extentions.debug_helper import DebugHelper
+
     gs = Service()
     helper = DebugHelper("./frontends/", ServicesFactory([gs]))
     helper.start()

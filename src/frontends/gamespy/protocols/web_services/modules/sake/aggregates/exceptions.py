@@ -12,7 +12,8 @@ from frontends.gamespy.protocols.web_services.aggregates.exceptions import (
 from frontends.gamespy.protocols.web_services.aggregates.soap_envelop import (
     SoapEnvelop,
 )
-from frontends.gamespy.protocols.web_services.modules.sake.aggregates.enums import (
+
+from .enums import (
     SakeCode,
 )
 

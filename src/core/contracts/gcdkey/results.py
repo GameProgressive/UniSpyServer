@@ -4,7 +4,8 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 import core.contracts.base as core
-import core.contracts.gcdkey.requests as fnt
+
+from . import requests as fnt
 
 REAUTH_SECONDS = 5
 

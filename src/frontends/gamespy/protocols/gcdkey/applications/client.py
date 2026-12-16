@@ -1,5 +1,6 @@
 from frontends.gamespy.library.abstractions.client import ClientBase
-from frontends.gamespy.protocols.gcdkey.applications.switcher import Switcher
+
+from .switcher import Switcher
 
 
 class Client(ClientBase):

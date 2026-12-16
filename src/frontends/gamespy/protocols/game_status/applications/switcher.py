@@ -1,20 +1,11 @@
 from typing import cast
 
 from frontends.gamespy.library.abstractions.switcher import SwitcherBase
-from frontends.gamespy.protocols.game_status.abstractions.contracts import RequestBase
-from frontends.gamespy.protocols.game_status.abstractions.handler import CmdHandlerBase
-from frontends.gamespy.protocols.game_status.aggregates.enums import CommandName
-from frontends.gamespy.protocols.game_status.applications.client import Client
-from frontends.gamespy.protocols.game_status.applications.handlers import (
-    AuthGameHandler,
-    AuthPlayerHandler,
-    GetPlayerDataHandler,
-    GetProfileIdHandler,
-    NewGameHandler,
-    SetPlayerDataHandler,
-    UpdateGameHandler,
-)
-from frontends.gamespy.protocols.game_status.contracts.requests import (
+
+from ..abstractions.contracts import RequestBase
+from ..abstractions.handler import CmdHandlerBase
+from ..aggregates.enums import CommandName
+from ..contracts.requests import (
     AuthGameRequest,
     AuthPlayerRequest,
     GetPlayerDataRequest,
@@ -22,6 +13,16 @@ from frontends.gamespy.protocols.game_status.contracts.requests import (
     NewGameRequest,
     SetPlayerDataRequest,
     UpdateGameRequest,
+)
+from .client import Client
+from .handlers import (
+    AuthGameHandler,
+    AuthPlayerHandler,
+    GetPlayerDataHandler,
+    GetProfileIdHandler,
+    NewGameHandler,
+    SetPlayerDataHandler,
+    UpdateGameHandler,
 )
 
 

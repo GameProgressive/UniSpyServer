@@ -3,9 +3,10 @@
 from core.contracts.gateway import Request, Response
 from core.contracts.listeners import ENDPOINTS
 from core.exceptions.general import UniSpyException
-from frontends.library.network.envelope import bind_sender
-from frontends.library.transport.dispatch import PacketClient
-from frontends.library.transport.rest import send
+
+from ..network.envelope import bind_sender
+from .dispatch import PacketClient
+from .rest import send
 
 
 class GatewayClient(PacketClient):

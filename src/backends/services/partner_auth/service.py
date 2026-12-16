@@ -17,8 +17,9 @@ from backends.library.database.partner_auth import (
     PartnerRule,
     PartnerToken,
 )
-from backends.services.partner_auth import wire
 from core.contracts.partner_auth import ResolveRequest, ResolveResponse
+
+from . import wire
 
 
 class Resolved(ResolveResponse):

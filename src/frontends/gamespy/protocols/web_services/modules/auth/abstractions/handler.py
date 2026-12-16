@@ -1,6 +1,6 @@
+from frontends.gamespy.protocols.web_services.abstractions import handler as lib
 
-import frontends.gamespy.protocols.web_services.abstractions.handler as lib
-from frontends.gamespy.protocols.web_services.modules.auth.aggregates.exceptions import (
+from ..aggregates.exceptions import (
     EXCEPTIONS,
 )
 

@@ -8,12 +8,13 @@ from frontends.gamespy.library.extentions.string_extentions import (
     convert_keystr_to_list,
     convert_kvstring_to_dictionary,
 )
-from frontends.gamespy.protocols.chat.abstractions.contracts import RequestBase
-from frontends.gamespy.protocols.chat.abstractions.handler import (
+
+from ..abstractions.contracts import RequestBase
+from ..abstractions.handler import (
     ChannelMessageRequestBase,
     ChannelRequestBase,
 )
-from frontends.gamespy.protocols.chat.aggregates.enums import (
+from ..aggregates.enums import (
     GetKeyRequestType,
     LoginRequestType,
     ModeName,
@@ -22,7 +23,7 @@ from frontends.gamespy.protocols.chat.aggregates.enums import (
     TopicRequestType,
     WhoRequestType,
 )
-from frontends.gamespy.protocols.chat.aggregates.exceptions import (
+from ..aggregates.exceptions import (
     ChatException,
     MoreParametersException,
 )

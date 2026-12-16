@@ -1,7 +1,7 @@
-from core.contracts.query_report.v1.base import (
+from .base import (
     ResultBase,
 )
-from core.contracts.query_report.v1.enums import ServerStatus
+from .enums import ServerStatus
 
 
 class HeartbeatPreResult(ResultBase):

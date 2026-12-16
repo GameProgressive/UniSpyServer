@@ -16,8 +16,9 @@ import core.contracts.base as core
 import core.contracts.gcdkey.requests as fnt
 from backends.library.database.gcdkey import GCDKey
 from backends.library.database.gcdkey import GCDKeySession as Lease
-from backends.protocols.gamespy.gcdkey.requests import PacketRequest
 from core.contracts.gcdkey.results import REAUTH_SECONDS, Failure, Reply
+
+from .requests import PacketRequest
 
 SERVER_TTL = timedelta(seconds=120)
 PROOF_TTL = timedelta(seconds=REAUTH_SECONDS)

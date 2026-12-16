@@ -1,9 +1,9 @@
 from typing import final
 
-from core.contracts.query_report.v2.base import (
+from .base import (
     ResultBase,
 )
-from core.contracts.query_report.v2.enums import PacketType
+from .enums import PacketType
 
 
 @final

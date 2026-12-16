@@ -81,7 +81,7 @@ class Codec(NamedTuple):
 
 from pydantic import Field
 
-import core.contracts.dwc.http as http
+from . import http as http
 
 
 class GameStats2Result(http.Response):
