@@ -10,6 +10,9 @@ from frontends.library.abstractions.client import ClientBase
 from frontends.library.abstractions.connections import ServerParams
 from frontends.library.network.endpoint import EndpointConnection
 
+from .abstractions import Participant
+from .participant import Participants
+
 C = TypeVar("C", bound=ClientBase)
 
 
@@ -45,3 +48,13 @@ async def expire(entries, idle=120):
         for role, entry in list(entries.items()):
             if now - entry.last > idle:
                 entries.pop(role).close()
+
+
+class Session[K, P: Participant](Participants[K, P]):
+    def __init__(self, limit: int, ttl: float, now: float):
+        super().__init__(limit)
+        self.ttl = ttl
+        self.touch(now)
+
+    def touch(self, now: float) -> None:
+        self.expires = now + self.ttl
