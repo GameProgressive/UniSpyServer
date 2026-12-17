@@ -1,6 +1,5 @@
 """Account, persona, entitlement and GameSpy partner transactions."""
 
-from core.settings import runtime_options
 import secrets
 import string
 import time
@@ -8,8 +7,10 @@ import time
 from sqlalchemy import RowMapping
 from sqlalchemy.orm import Session
 
+from backends.services import game_auth
 from backends.services.partner_auth import service, wire
 from core.contracts.electronic_arts.frames import Frame
+from core.settings import runtime_options
 
 from . import credentials
 from . import data as storage
@@ -27,9 +28,30 @@ def login(db: Session, connection_id: str, frame: Frame) -> Fields:
     if not login or not password:
         return _FAILED
     accounts = storage.select_fesl_personas(db, {"login": login}).mappings().all()
-    if len(accounts) != 1 or not credentials.verify(
-        password, accounts[0]["password_verifier"]
+    if len(accounts) > 1:
+        return _FAILED
+    stored = accounts[0]["password_verifier"] if accounts else ""
+    if stored.startswith(game_auth.PREFIX) or (
+        not accounts and game_auth.configured("ea:fesl")
     ):
+        if len(password) != 6 or not password.isascii() or not password.isdigit():
+            return _FAILED
+        verified = game_auth.redeem("ea:fesl", login, "code", password, stored)
+        if not verified:
+            return _FAILED
+        if not accounts:
+            name = verified["username"]
+            email = login.lower() if "@" in login else name + "@unispy.invalid"
+            if not storage.create_linked_account(
+                name, email, game_auth.marker(verified["account_id"]), db
+            ):
+                return _FAILED
+            accounts = (
+                storage.select_fesl_personas(db, {"login": name}).mappings().all()
+            )
+            if len(accounts) != 1:
+                return _FAILED
+    elif not accounts or not credentials.verify(password, stored):
         return _FAILED
     account = accounts[0]
     uid = account["user_id"]

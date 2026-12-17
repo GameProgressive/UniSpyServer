@@ -267,3 +267,22 @@ size. A truncated flag indicates omitted events.
 Coverage follows the shared ClientBase dispatch, command and send paths.
 Decoding before dispatch, direct socket writes, QUIC tunnel traffic, DNS and
 TLS handshakes may bypass these hooks. Use transport logs for those cases.
+
+## UniSpyNet game authenticator
+
+On the backend only, create common/credentials/common/game_auth.json with restricted read permissions. Replace the key with the UniSpyNet UNISPY_GAME_AUTH_KEY and use approved game IDs from UniSpyNet.
+
+```json
+{
+  "origin": "https://accounts.example.org",
+  "key": "<shared random secret of at least 32 characters>",
+  "games": {
+    "gamespy:bf2": "<GameSpy game UUID>",
+    "ea:fesl": "<EA game UUID>"
+  }
+}
+```
+
+GameSpy uses the lower-case game name. FESL uses one shared mapping. Enable only the entries you need. For a new GameSpy account use the registered email or username@unispy.invalid and enter the current six digits as password. FESL creates the account and persona on first successful login. Each successful registration or sign-in consumes one code. Games that automatically sign in with the registration password will need a manual retry with the next code.
+
+Existing password accounts retain their old credentials. Linked accounts require UniSpyNet even when the mapping is removed. Unmapped games retain legacy registration, so do not enter codes in them. Never distribute the backend key to players.

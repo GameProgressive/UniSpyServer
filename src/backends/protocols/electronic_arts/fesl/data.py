@@ -374,3 +374,34 @@ def select_fesl_sessions_reply(db: Session, params):
         ),
         params,
     )
+
+
+def create_linked_account(
+    name: str, email: str, verifier: str, session: Session
+) -> bool:
+    """Create a first-login account and persona, never replace an existing identity."""
+    import secrets
+
+    from sqlalchemy.exc import IntegrityError
+
+    uid, profile = (1 + secrets.randbelow(2**31 - 1) for _ in range(2))
+    try:
+        with session.begin_nested():
+            session.execute(
+                pg.insert(EaFeslAccounts).values(
+                    user_id=uid,
+                    account_profile_id=profile,
+                    login=name,
+                    email=email,
+                    password_verifier=verifier,
+                    display_name=name,
+                )
+            )
+            session.execute(
+                pg.insert(EaFeslPersonas).values(
+                    user_id=uid, profile_id=profile, name=name
+                )
+            )
+        return True
+    except IntegrityError:
+        return False

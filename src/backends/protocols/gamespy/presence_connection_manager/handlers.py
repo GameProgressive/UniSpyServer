@@ -1,4 +1,5 @@
 import hashlib
+import secrets
 from time import time
 
 from backends.library.abstractions.contracts import OKResponse
@@ -9,6 +10,7 @@ from backends.protocols.gamespy.presence_search_player.handlers import (
 from backends.protocols.gamespy.presence_search_player.requests import (
     NewUserRequest as RegistrationRequest,
 )
+from backends.services import game_auth
 from core.contracts.presence_connection_manager.enums import (
     LoginStatus,
     LoginType,
@@ -170,17 +172,40 @@ class LoginHandler(HandlerBase):
         from .tickets import issue
 
         req = self._request.data
-        ticket = issue(req, self._data, self._session)
-        if ticket is None:
-            raise GPLoginBadPasswordException()
-        proof = generate_proof(
-            req.user_data,
-            req.type,
-            req.partner_id,
-            req.server_challenge,
-            req.user_challenge,
-            self._data.password_hash,
-        )
+        if self._data.password_hash.startswith(game_auth.PREFIX):
+            from .tickets import save
+
+            if self._data.banned_flag or req.type == LoginType.AUTH_TOKEN:
+                raise GPLoginBadPasswordException()
+            result = game_auth.redeem(
+                "gamespy:" + req.game_name,
+                self._data.email,
+                "gp-login",
+                req.response,
+                self._data.password_hash,
+                user_data=f"{req.partner_id}@{req.user_data}"
+                if req.partner_id
+                else req.user_data,
+                client_challenge=req.user_challenge,
+                server_challenge=req.server_challenge,
+            )
+            if not result:
+                raise GPLoginBadPasswordException()
+            proof = result["server_proof"]
+            ticket = secrets.token_urlsafe(16) + "__"
+            save(ticket, self._data.profile_id, self._session)
+        else:
+            ticket = issue(req, self._data, self._session)
+            if ticket is None:
+                raise GPLoginBadPasswordException()
+            proof = generate_proof(
+                req.user_data,
+                req.type,
+                req.partner_id,
+                req.server_challenge,
+                req.user_challenge,
+                self._data.password_hash,
+            )
         data.update_online_status(
             self._data.subprofile_id, LoginStatus.COMPLETED, self._session
         )
