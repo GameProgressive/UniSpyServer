@@ -14,8 +14,8 @@ A game speaks its original protocol to a frontend. The frontend translates packe
 
 | Status | Scope |
 | --- | --- |
-| **Implemented** | Native game listeners, shared contracts, HTTP commands, WebSocket events, database transactions and optional relay paths. |
-| **In progress** | Device-side frontend deployment and the global duplicate-UUID check described in section 10. The registration and TLS simplifications reflect the working tree. |
+| **Implemented** | Native game listeners, shared contracts, HTTP commands, WebSocket events, database transactions shared listener TLS, duplicate UUID rejection and optional relay paths. |
+| **In progress** | Device-side frontend deployment. |
 | **Planned** | UniSpyNet account login, backend-issued JWTs, HTTPS and WSS with backend identity verification. |
 
 Keep the game adapter small. Treat software on a player's device as user-controlled. The backend must validate each operation against authoritative state. Routing identifiers and embedded game compatibility keys provide no proof of account ownership.
@@ -270,7 +270,7 @@ The diagram prefixes same-named classes with their layer for clarity. In code, t
 
 ## 10. Service lifecycle
 
-**In progress.** The [launcher](../src/frontends/library/abstractions/server_launcher.py) prepares bound sockets before starting the serving loops. The [registry](../src/backends/services/register.py) uses a PostgreSQL transaction lock to serialize competing claims for a UUID, including the first registration when no row exists.
+The [launcher](../src/frontends/library/abstractions/server_launcher.py) prepares bound sockets before starting the serving loops. The [registry](../src/backends/services/register.py) uses a PostgreSQL transaction lock to serialize competing claims for a UUID, including the first registration when no row exists.
 
 ServiceBase uses the configured server_id unchanged for registration,
 heartbeat, shutdown, protocol requests and routed WebSockets. Assign each
@@ -417,7 +417,7 @@ The two gameplay paths are alternatives. Relayed gameplay passes through the rel
 
 ## 14. SSL and encryption
 
-**Working-tree implementation.** TLS runs inside the bounded HTTP or TCP worker. The shared [TlsAcceptor](../src/frontends/library/network/tls/acceptor.py) selects the handshake before giving the stream to the application handler. The same listener identity serves modern and explicitly enabled legacy clients.
+TLS runs inside the bounded HTTP or TCP worker. The shared [TlsAcceptor](../src/frontends/library/network/tls/acceptor.py) selects the handshake before giving the stream to the application handler. The same listener identity serves modern and explicitly enabled legacy clients.
 
 ```mermaid
 flowchart TD

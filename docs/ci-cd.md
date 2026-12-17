@@ -67,3 +67,7 @@ coalesced frames, four Mangler ports, chunked telemetry, Medius hello,
 NP and SVO, legacy publisher routes and website events. Unit tests cover
 private control admission, catalogues, disposable signing keys, session
 ownership and relay data transfer.
+
+## Wiki publishing
+
+The independent [Publish Wiki workflow](../.github/workflows/wiki.yml) publishes documentation changes from develop. See the [publishing guide](../scripts/wiki/README.md) for preview and recovery steps.

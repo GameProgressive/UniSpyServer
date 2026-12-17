@@ -15,6 +15,8 @@ The installer preserves signing keys and database credentials. Previous JSON doc
 
 ## Listener addresses and startup
 
+Keep each active listener's configured `server_id` unique across devices and protocols. A second live claim returns HTTP 409. See [service lifecycle](architecture.md#10-service-lifecycle) for renewal and release rules.
+
 Each file in `common/config/` declares fixed listeners under `servers`. Edit
 `listening_address` and `listening_port` in the named entry. Keep the UUID and
 registration name stable. The filename selects the protocol except for

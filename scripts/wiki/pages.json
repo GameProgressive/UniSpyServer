@@ -1,0 +1,120 @@
+{
+  "sections": {
+    "Start here": {
+      "Home": "docs/wiki/home.md",
+      "Quick-Start": "docs/wiki/quick-start.md",
+      "Compatibility": "docs/wiki/compatibility.md",
+      "Connecting-to-a-Server": "docs/wiki/connect.md",
+      "Roadmap": "docs/wiki/roadmap.md"
+    },
+    "Deployment": {
+      "Configuration": "docs/configuration.md",
+      "Docker-Deployment": "docker/README.md",
+      "Offline-Deployment": "docker/OFFLINE.md",
+      "Protocol-Deployment": "docs/protocols-compose.md",
+      "Database-Migrations": "docs/database-migrations.md"
+    },
+    "Architecture": {
+      "Architecture": "docs/architecture.md"
+    },
+    "Protocols": {
+      "Supported-Protocols": "docs/protocols.md",
+      "GameSpy-Services": "docs/gamespy-services.md",
+      "QUIC-Relay": "docs/quic-relay.md",
+      "Listener-TLS": "docs/tls.md",
+      "Partner-Authentication": "docs/partner-auth.md"
+    },
+    "GameSpy and publishers": {
+      "BFMC-Accounts": "docs/publishers/accounts.md",
+      "GameSpy-Arcade": "docs/publishers/arcade.md",
+      "BioWare-Neverwinter-Nights": "docs/publishers/bioware.md",
+      "GameSpy-Brigades": "docs/publishers/brigades.md",
+      "Activision-and-Team17": "docs/publishers/content.md",
+      "GameSpy-Direct2Game": "docs/publishers/direct2game.md",
+      "Public-API": "docs/publishers/public-api.md",
+      "UDP-Relay": "docs/publishers/urs.md"
+    },
+    "Electronic Arts": {
+      "EA-Command-and-Conquer": "docs/ea/cnc.md",
+      "EA-FESL-and-Theater": "docs/ea/sessions.md",
+      "EA-Crysis-and-Blaze": "docs/ea/titles.md"
+    },
+    "Nintendo": {
+      "Nintendo-DWC": "docs/dwc/README.md",
+      "Nintendo-DLS1-and-WiiApp": "docs/dwc/content.md",
+      "Nintendo-GameStats2": "docs/dwc/gamestats2.md",
+      "Nintendo-GTS": "docs/dwc/gts.md",
+      "Nintendo-NAS": "docs/dwc/nas.md",
+      "Nintendo-Pokemon": "docs/dwc/pokemon.md",
+      "Nintendo-Wii": "docs/dwc/wii.md"
+    },
+    "Sony": {
+      "Sony-Accounts": "docs/sce/accounts.md",
+      "Sony-Network": "docs/sce/network.md",
+      "Sony-Medius": "docs/sce/world.md"
+    },
+    "Development": {
+      "CI-CD": "docs/ci-cd.md",
+      "Coding-Conventions": "Contribute.md",
+      "Contributing": "CONTRIBUTING.md",
+      "SDK-Replay": "src/frontends/tests/gamespy/sdk/SDK.md",
+      "SDK-Live": "src/tests/integration/gamespy/sdk/SDK_LIVE.md"
+    },
+    "Archive": {
+      "Legacy-Database-Migration": "common/migrations/schema_p1.md"
+    }
+  },
+  "chapters": {
+    "System-Architecture": [
+      1,
+      2,
+      3
+    ],
+    "Frontend-Architecture": [
+      4
+    ],
+    "Backend-Architecture": [
+      5
+    ],
+    "Shared-Contracts": [
+      6,
+      9
+    ],
+    "Network-Architecture": [
+      7,
+      14
+    ],
+    "Protocol-Processing": [
+      8
+    ],
+    "Service-Lifecycle": [
+      10
+    ],
+    "Database-Architecture": [
+      11
+    ],
+    "Events-and-Notifications": [
+      12
+    ],
+    "NAT-Traversal": [
+      13
+    ],
+    "Authentication": [
+      15
+    ],
+    "Deployment-Architecture": [
+      16
+    ],
+    "Adding-a-Protocol": [
+      17
+    ],
+    "Testing-Architecture": [
+      18
+    ]
+  },
+  "legacy": {
+    "Home": "5ef1508afc38791efb7ba0e326eb24a5565a19bff411796ad3c23c35babea9ce",
+    "Connecting-to-a-Server": "d3255cf68316921b42a49d5d4fb031197fcc6903ab74d44b83b2cd5dfa16e2fb",
+    "Compatibility": "b18f637584a81b355afdbad6fc1bde1a3d6c7b551c55a454d329aa0765fa4136"
+  }
+}

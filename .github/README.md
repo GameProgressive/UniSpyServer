@@ -12,7 +12,8 @@ UniSpy is a GameSpy Project that aims to create GameSpy services.
 The server is written in python and is inspired by the old OpenSpy project.
 
 ## Information & Documentation
-See the [wiki](https://github.com/GameProgressive/UniSpyServer/wiki) for more information about project and the UniSpy Server.
+[Wiki](https://github.com/GameProgressive/UniSpyServer/wiki) · [Quick start](https://github.com/GameProgressive/UniSpyServer/wiki/Quick-Start) · [Architecture](https://github.com/GameProgressive/UniSpyServer/wiki/Architecture) · [Game compatibility](https://github.com/GameProgressive/UniSpyServer/wiki/Compatibility)
+
 You can also use our Software Development Kit to create games or learn about the [UniSpySDK](https://github.com/GameProgressive/UniSpySDK).
 
 Technical papers and documentation about the GameSpy protocol and the games that use it, [GameSpyDocs](https://github.com/GameProgressive/GameSpyDocs).

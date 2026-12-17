@@ -1,18 +1,13 @@
+# Coding conventions
+
+Declare per-instance attributes on the class for type checking. Initialize mutable state inside the constructor so that two connections cannot share buffers.
+
 ```python
+class ConnectionState:
+    pending: list[bytes]
 
-class BaseClass:
-    """
-    We use class static member only to type hint the class instance member
-    Do not initialize the class static member
-    """
-    _property1:type1
-    _property2:type2
-
-
-    def __init__(self):
-        # if the property do not have default value it must be initialized as None
-        self._property1 = None
-        # In the base class we have to check whether the _property has been initialized, if not we init it
-        if self._property1 is not None:
-            self._property2 = value2
+    def __init__(self) -> None:
+        self.pending = []
 ```
+
+Keep wire parsing and response encoding in the frontend. Share requests and results through Core. Use backend handlers for persistence and transaction boundaries. See [the protocol checklist](docs/architecture.md#17-adding-a-protocol) and [contributing guidelines](CONTRIBUTING.md).

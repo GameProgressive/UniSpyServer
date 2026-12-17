@@ -1,0 +1,44 @@
+name: Publish Wiki
+on:
+  push:
+    branches: [develop]
+    paths:
+      - '**/*.md'
+      - 'scripts/wiki/**'
+      - '.github/workflows/wiki.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wiki-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: develop
+          persist-credentials: false
+      - run: python3 -m unittest discover -s scripts/wiki
+      - name: Update Wiki checkout
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          export HEADER="Authorization: Basic $auth"
+          wiki="$RUNNER_TEMP/wiki"
+          git --config-env=http.https://github.com/.extraheader=HEADER clone --depth 1 "https://github.com/$GITHUB_REPOSITORY.wiki.git" "$wiki"
+          python3 scripts/wiki/sync.py "$wiki" --repository "$GITHUB_REPOSITORY"
+          git -C "$wiki" add -- '*.md'
+          if git -C "$wiki" diff --cached --quiet; then
+            echo "Wiki already up to date"
+            exit 0
+          fi
+          git -C "$wiki" -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Sync documentation from $(git rev-parse --short HEAD)"
+          git -C "$wiki" --config-env=http.https://github.com/.extraheader=HEADER push origin HEAD

@@ -1,6 +1,6 @@
 # Full-stack SDK capture and offline replay
 
-On test/sdk-headless-replay, run from the UniSpyServer root with the Python project dependencies installed:
+Run from the UniSpyServer root with the Python project dependencies installed:
 
 ```bash
 export PYTHONPATH="$PWD/src"
@@ -11,18 +11,9 @@ The original 11 live capture tests read 16 entries from sdk_packets.json. Text p
 
 ## Live environment
 
-Use a fresh, isolated database with the schema and sequences from common/UniSpy_pg.sql, no real accounts, and one game row:
-`INSERT INTO unispy.games (gameid,gamename,secretkey,description,disabled) VALUES (1,'gmtest','HA6zkS','SDK',false);`
-Use private copies of the module files under common/config/. Point the backend URL to 127.0.0.1:8080 and PostgreSQL to loopback. Match database credentials. Bind every service to 127.0.0.1, changing only WebServices port 80 to 18080. The capture used Python 3.12, PostgreSQL 16, psycopg 3. First build the headless SDK on the matching test branch. Use its printed absolute output directory as SDK_BIN. Before starting the frontend, set the GameSpy auth key default in `src/core/module_settings.py` to the absolute path of `$SDK_BIN/auth.pem`. Keep the private file local. Rebuilds generate a fresh pair. The SDK verifies certificates using the public modulus built into the web probe. Web Auth requires the configured key. There is no embedded fallback. Each certificate gets a separate peer key. This legacy 1024-bit protocol is unsuitable for production.
+Use the UniSpySDK commit pinned in [UniSpy CI](../../../../../.github/workflows/ci.yml). Follow [CI setup](../../../../../docs/ci-cd.md) and [the fixture builder](../../../../../scripts/ci/prepare.py) for disposable PostgreSQL, schema migrations and test accounts. Never use a production database.
 
-Start these in separate terminals with the same environment:
-
-```bash
-python -m uvicorn backends.routers.home:app --host 127.0.0.1 --port 8080
-python -u src/frontends/app.py
-```
-
-Wait for POST /health and all ten registrations. Run the UniSpySDK probes documented in Samples/headless/LIVE.md. A fresh account and database are required on every repeat.
+The SDK build generates a temporary auth.pem and compiles the matching public modulus into the web probe. Keep the private key in the isolated test environment. Direct mode uses HTTP port 18080 and verifies HTTPS separately on 18443. See [the live test script](../../../../../scripts/ci/test.sh) for startup, registration checks, execution and cleanup.
 
 ## Additional regression coverage
 
