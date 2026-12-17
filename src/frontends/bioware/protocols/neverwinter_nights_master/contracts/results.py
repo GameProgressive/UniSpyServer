@@ -1,3 +1,3 @@
-from core.contracts.gateway import Response as NWMasterResult
-
-__all__ = ["NWMasterResult"]
+from core.contracts.bioware.neverwinter_nights_master_results import (
+    NWMasterResult as NWMasterResult,
+)

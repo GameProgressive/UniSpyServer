@@ -18,7 +18,9 @@ class MKWRaceResponse(ResponseBase):
 
     def build(self) -> None:
         if not self._result.command_name:
-            self.sending_buffer = self._result
+            self.sending_buffer = Response.model_validate(
+                self._result, from_attributes=True
+            )
             return
         self.sending_buffer = build_reply(self._result)
 

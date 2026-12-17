@@ -7,7 +7,7 @@ from urllib.parse import quote_plus, unquote
 from sqlalchemy import RowMapping
 from sqlalchemy.orm import Session
 
-from core.contracts.gateway import Response
+from core.contracts.gamespy.arcade_results import ArcadeResult
 
 from . import data as storage
 from .common import Params, content, number, plain
@@ -55,7 +55,7 @@ def _version(service: RowMapping) -> int | None:
     )
 
 
-def _manifest(service: RowMapping) -> Response:
+def _manifest(service: RowMapping) -> ArcadeResult:
     output = []
     for i, file in enumerate(service["files"] or []):
         output.append(
@@ -65,10 +65,10 @@ def _manifest(service: RowMapping) -> Response:
     return plain("".join(output))
 
 
-def _index(db: Session, p: Params) -> Response:
+def _index(db: Session, p: Params) -> ArcadeResult:
     mode = p.get("mode", "").lower() or "modified"
     if mode not in {"full", "files", "modified", "detect"}:
-        return Response(status=400)
+        return ArcadeResult(status=400)
     services = _services(db, files=mode == "files")
     since = number(p.get("since", "0"), bits=64)
     product = number(p["productid"]) if "productid" in p else None
@@ -129,7 +129,7 @@ def _index(db: Session, p: Params) -> Response:
     return plain("".join(output), attachment=True)
 
 
-def serve(db: Session, path: str, p: Params) -> Response:
+def serve(db: Session, path: str, p: Params) -> ArcadeResult:
     route = unquote(path.removeprefix("/software/services/"), errors="strict")
     if route == "index.aspx":
         return _index(db, p)
@@ -143,11 +143,11 @@ def serve(db: Session, path: str, p: Params) -> Response:
         )
     service, _, file = route.partition("/")
     if not service or not file or "\0" in route or ".." in route.split("/"):
-        return Response(status=404)
+        return ArcadeResult(status=404)
     if file == "rsrc2.dir":
         records = _services(db, files=True, only=service)
         if not records or _version(records[0]) is None:
-            return Response(status=404)
+            return ArcadeResult(status=404)
         return _manifest(records[0])
     version = -1
     folder, slash, filename = file.partition("/")
@@ -157,10 +157,12 @@ def serve(db: Session, path: str, p: Params) -> Response:
     row = storage.select_arcade_services(
         db, {"key": service, "name": file, "version": version}
     ).first()
-    return content(bytes(row.body), row.content_type) if row else Response(status=404)
+    return (
+        content(bytes(row.body), row.content_type) if row else ArcadeResult(status=404)
+    )
 
 
-def search(db: Session, p: Params) -> Response:
+def search(db: Session, p: Params) -> ArcadeResult:
     term = p.get("google_q", "")
     needle = term.strip().lower()
     count = min(10, number(p.get("google_num", "0"), bits=64))

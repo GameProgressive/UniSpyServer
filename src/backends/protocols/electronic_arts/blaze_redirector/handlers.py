@@ -7,7 +7,9 @@ from sqlalchemy.orm import Session
 
 import core.contracts.electronic_arts.blaze_redirector_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
-from core.contracts.gateway import Response
+from core.contracts.electronic_arts.blaze_redirector_results import (
+    BlazeRedirectorResult,
+)
 
 from .data import destination
 from .requests import BlazeRedirectorRequest
@@ -65,7 +67,7 @@ def instance_payload(host: str, port: int, secure: bool) -> bytes:
 
 class BlazeRedirectorHandler(HandlerBase[BlazeRedirectorRequest]):
     _request: BlazeRedirectorRequest
-    _result: Response
+    _result: BlazeRedirectorResult
     response: BlazeRedirectorResponse
 
     def _request_check(self) -> None:
@@ -74,13 +76,15 @@ class BlazeRedirectorHandler(HandlerBase[BlazeRedirectorRequest]):
     def _data_operate(self) -> None:
         self._result = self._process(self._session, self._request.data)
 
-    def _process(self, db: Session, request: fnt.BlazeRedirectorRequest) -> Response:
+    def _process(
+        self, db: Session, request: fnt.BlazeRedirectorRequest
+    ) -> BlazeRedirectorResult:
         if request.method in ("OPEN", "CLOSE"):
-            return Response()
+            return BlazeRedirectorResult()
         if request.method != "TCP":
-            return Response(status=405, close=True)
+            return BlazeRedirectorResult(status=405, close=True)
         try:
             payload = instance_payload(*destination())
         except (KeyError, ValueError):
-            return Response(status=503, close=True)
-        return Response(body=payload)
+            return BlazeRedirectorResult(status=503, close=True)
+        return BlazeRedirectorResult(body=payload)

@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import Field
 
-from core.contracts.gateway import Message, Response
+from core.contracts.gateway import GatewayResultBase, Message
 
 CONNECT = (bytes.fromhex("01180000"), bytes.fromhex("01080000"))
 OTHERS = (
@@ -23,6 +23,6 @@ class Lookup(Message):
     can_generate: bool = False
 
 
-class Result(Response):
+class DNASResult(GatewayResultBase):
     layout: Literal["plain", "connect", "template", "follow"] = "plain"
     token: bytes = Field(default=b"", max_length=8, repr=False)

@@ -26,6 +26,14 @@ class Request(Message):
         return str(ip_address(value))
 
 
-class Response(Message, core.ResultBase):
+class NintendoHttpPayload(Message):
     status: int = Field(default=200, ge=200, le=599)
     body: bytes = Field(default=b"", max_length=MAX_REPLY, repr=False)
+
+
+class NintendoHttpResultBase(NintendoHttpPayload, core.ResultBase):
+    """Shared fields for typed backend results."""
+
+
+class Response(NintendoHttpPayload):
+    """Transport reply produced by a frontend codec."""

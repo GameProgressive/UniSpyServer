@@ -1,9 +1,9 @@
 from pydantic import Field, JsonValue
 
-from core.contracts.gateway import Response
+from core.contracts.gateway import GatewayResultBase
 
 
-class BrigadesResult(Response):
+class BrigadesResult(GatewayResultBase):
     command_name: str = ""
     code: int = 0
     message: str = "Success"

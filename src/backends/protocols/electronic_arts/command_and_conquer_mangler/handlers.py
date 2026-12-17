@@ -4,7 +4,10 @@ from sqlalchemy.orm import Session
 
 import core.contracts.electronic_arts.command_and_conquer_mangler_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
-from core.contracts.gateway import Delivery, Response
+from core.contracts.gateway import Delivery
+from core.contracts.electronic_arts.command_and_conquer_mangler_results import (
+    CNCManglerResult,
+)
 
 from .data import observed_peer
 from .requests import CNCManglerRequest
@@ -13,7 +16,7 @@ from .responses import CNCManglerResponse
 
 class CNCManglerHandler(HandlerBase[CNCManglerRequest]):
     _request: CNCManglerRequest
-    _result: Response
+    _result: CNCManglerResult
     response: CNCManglerResponse
 
     def _request_check(self) -> None:
@@ -22,18 +25,18 @@ class CNCManglerHandler(HandlerBase[CNCManglerRequest]):
     def _data_operate(self) -> None:
         self._result = self._process(self._session, self._request.data)
 
-    def _process(self, db: Session, request: fnt.CNCManglerRequest) -> Response:
+    def _process(self, db: Session, request: fnt.CNCManglerRequest) -> CNCManglerResult:
         if (
             request.method != "UDP"
             or not 1 <= request.server_port <= 65532
             or not 1 <= request.client_port <= 65535
         ):
-            return Response()
+            return CNCManglerResult()
         peer = observed_peer(request.client_ip)
         if peer is None:
-            return Response()
+            return CNCManglerResult()
         # Respond only to the observed source. The packet's embedded address is opaque.
-        return Response(
+        return CNCManglerResult(
             deliveries=[
                 Delivery(
                     body=b"",

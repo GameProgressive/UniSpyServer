@@ -8,7 +8,7 @@ from PIL import Image
 from sqlalchemy.orm import Session
 
 import core.contracts.gamespy.arcade_requests as fnt
-from core.contracts.gateway import Response
+from core.contracts.gamespy.arcade_results import ArcadeResult
 
 from . import data as storage
 from .common import Params, authenticated, content, number, plain
@@ -39,9 +39,9 @@ def _jpeg(data: bytes, expected: tuple[int, int]) -> bytes:
 
 def _upload(
     db: Session, route: str, request: fnt.ArcadeRequest, p: Params, mime: str
-) -> Response:
+) -> ArcadeResult:
     if request.command.size > _IMAGE_LIMIT + 65536:
-        return Response(status=413)
+        return ArcadeResult(status=413)
     pid = authenticated(db, p)
     if pid is None:
         return plain(_INVALID)
@@ -88,19 +88,21 @@ def _upload(
     return plain("GSIOK")
 
 
-def serve(db: Session, request: fnt.ArcadeRequest, p: Params, mime: str) -> Response:
+def serve(
+    db: Session, request: fnt.ArcadeRequest, p: Params, mime: str
+) -> ArcadeResult:
     route = request.path.removeprefix("/software/imglib/")
     if route in {"userfilepost.asp", "ppost.asp", "ippost.asp"}:
         if request.method != "POST":
-            return Response(status=405, headers={"allow": "POST"})
+            return ArcadeResult(status=405, headers={"allow": "POST"})
         return _upload(db, route, request, p, mime)
     if request.method not in {"GET", "HEAD"} or len(route) > 256:
-        return Response(status=404)
+        return ArcadeResult(status=404)
     if route.startswith("userfiles/"):
         path = route.removeprefix("userfiles/").strip("/")
         body = storage.select_arcade_user_files(db, {"path": path})
         if body is None:
-            return Response(status=404)
+            return ArcadeResult(status=404)
         response = content(bytes(body), "application/octet-stream")
         response.headers["x-content-type-options"] = "nosniff"
         return response
@@ -109,12 +111,14 @@ def serve(db: Session, request: fnt.ArcadeRequest, p: Params, mime: str) -> Resp
         body = storage.select_arcade_profile_images(db, {"path": path})
         if body is not None:
             return content(bytes(body), "image/jpeg")
-    return Response(status=404)
+    return ArcadeResult(status=404)
 
 
-def crash(db: Session, request: fnt.ArcadeRequest, p: Params, mime: str) -> Response:
+def crash(
+    db: Session, request: fnt.ArcadeRequest, p: Params, mime: str
+) -> ArcadeResult:
     if len(request.body) > 8 * 1024 * 1024:
-        return Response(status=413)
+        return ArcadeResult(status=413)
     limits = {
         "productid": 64,
         "versionid": 64,
@@ -130,11 +134,11 @@ def crash(db: Session, request: fnt.ArcadeRequest, p: Params, mime: str) -> Resp
         if len(value.encode()) > limits[key] or (
             key != "extra" and re.search(r"[\r\n]", value)
         ):
-            return Response(status=400)
+            return ArcadeResult(status=400)
     storage.select_crash(db)
     count, total = storage.select_arcade_crash_reports(db).one()
     if count >= 1024 or total + len(request.body) > 256 * 1024 * 1024:
-        return Response(status=503)
+        return ArcadeResult(status=503)
     storage.insert_arcade_crash_reports(
         db, {"meta": json.dumps(meta), "mime": mime, "body": request.body}
     )

@@ -11,7 +11,8 @@ from sqlalchemy.orm import Session
 import core.contracts.public_api.service_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.public_api import catalog, claims, stats
-from core.contracts.gateway import Request, Response
+from core.contracts.gateway import Request
+from core.contracts.public_api.service_results import CatalogResult
 
 from . import data as storage
 from .requests import CatalogRequest
@@ -21,7 +22,7 @@ _PUBLIC = {"Access-Control-Allow-Origin": "*", "Access-Control-Expose-Headers": 
 
 
 def _json(status, data, private=False):
-    return Response(
+    return CatalogResult(
         status=status,
         headers={
             "Content-Type": "application/json; charset=utf-8",
@@ -46,7 +47,7 @@ def _events(db: Session, request: Request):
         body = ": heartbeat"
     else:
         body = 'event: change\ndata: {"topics":["games","gamespy","sc","mkw","runtime","website"]}'
-    return Response(
+    return CatalogResult(
         headers={
             **_PUBLIC,
             "Content-Type": "text/event-stream",
@@ -60,7 +61,7 @@ def _events(db: Session, request: Request):
 
 class CatalogHandler(HandlerBase[CatalogRequest]):
     _request: CatalogRequest
-    _result: Response
+    _result: CatalogResult
     response: CatalogResponse
 
     def _request_check(self) -> None:
@@ -69,7 +70,7 @@ class CatalogHandler(HandlerBase[CatalogRequest]):
     def _data_operate(self) -> None:
         self._result = self._process(self._session, self._request.data)
 
-    def _process(self, db: Session, request: fnt.CatalogRequest) -> Response:
+    def _process(self, db: Session, request: fnt.CatalogRequest) -> CatalogResult:
         path = request.path
         private = path.startswith("/v1/claims")
         now = datetime.now(UTC)
@@ -82,7 +83,7 @@ class CatalogHandler(HandlerBase[CatalogRequest]):
                 status, data = claims.handle(db, request, query, match[1])
                 return _json(status, data, True)
             if request.method == "OPTIONS" and not private:
-                return Response(
+                return CatalogResult(
                     status=204,
                     headers={
                         **_PUBLIC,

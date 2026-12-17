@@ -7,7 +7,9 @@ from sqlalchemy.orm import Session
 
 import core.contracts.nintendo_wifi_connection.pokemon_global_terminal_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
-from core.contracts.nintendo_wifi_connection.http import Response
+from core.contracts.nintendo_wifi_connection.pokemon_global_terminal_results import (
+    PokemonGlobalTerminalResult,
+)
 from core.contracts.nintendo_wifi_connection.pokemon import Terminal
 
 from . import data as storage
@@ -243,7 +245,7 @@ def _rankings(db: Session, pid: int, data: Terminal) -> bytes:
 
 class PokemonGlobalTerminalHandler(HandlerBase[PokemonGlobalTerminalRequest]):
     _request: PokemonGlobalTerminalRequest
-    _result: Response
+    _result: PokemonGlobalTerminalResult
     response: PokemonGlobalTerminalResponse
 
     def _request_check(self) -> None:
@@ -251,15 +253,15 @@ class PokemonGlobalTerminalHandler(HandlerBase[PokemonGlobalTerminalRequest]):
 
     def _data_operate(self) -> None:
         if self._error:
-            self._result = Response(status=self._error)
+            self._result = PokemonGlobalTerminalResult(status=self._error)
             return
         self._result = self._process(self._session, self._request.data)
 
     def _process(
         self, db: Session, request: fnt.PokemonGlobalTerminalRequest
-    ) -> Response:
+    ) -> PokemonGlobalTerminalResult:
         if request.method != "TCP" or request.path not in ("/gen4", "/gen5"):
-            return Response(status=404)
+            return PokemonGlobalTerminalResult(status=404)
         gen = 4 if request.path == "/gen4" else 5
         data = request.command
         op, pid = data.op, data.pid
@@ -270,10 +272,10 @@ class PokemonGlobalTerminalHandler(HandlerBase[PokemonGlobalTerminalRequest]):
         elif op in (0xD8, 0xF0):
             body = _upload_video(db, gen, pid, data)
             if body is None:
-                return Response(status=400)
+                return PokemonGlobalTerminalResult(status=400)
         elif op in (0xD9, 0xF1):
             body = _search_videos(db, gen, data)
         else:
             serial = data.serial
             body = _video_event(db, gen, serial, op in (0xDB, 0xF3))
-        return Response(body=body)
+        return PokemonGlobalTerminalResult(body=body)

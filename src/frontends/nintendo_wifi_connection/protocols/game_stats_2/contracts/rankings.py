@@ -146,4 +146,4 @@ def exchange(request: Request, path: str, post) -> Response:
             headers=result.headers,
             body=result.body + result.proof.encode("ascii"),
         )
-    return result
+    return Response.model_validate(result, from_attributes=True)

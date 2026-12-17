@@ -22,7 +22,7 @@ from core.contracts.nintendo_wifi_connection.rankings import (
     Upload,
 )
 from core.contracts.nintendo_wifi_connection.rankings import (
-    GameStats2Result as Response,
+    GameStats2Result,
 )
 
 from . import data
@@ -35,8 +35,10 @@ _TITLE = re.compile(r"[a-zA-Z0-9_-]+")
 _ROUTE = re.compile(r"/([a-zA-Z0-9_-]+)/web/(client/(?:get|put)2?|admin/getcsv)\.asp")
 
 
-def _reply(body: bytes, status: int = 200, media: str = "text/html") -> Response:
-    return Response(
+def _reply(
+    body: bytes, status: int = 200, media: str = "text/html"
+) -> GameStats2Result:
+    return GameStats2Result(
         status=status,
         body=body,
         headers={
@@ -47,7 +49,7 @@ def _reply(body: bytes, status: int = 200, media: str = "text/html") -> Response
     )
 
 
-def _signed(key: TitleKey, body: bytes) -> Response:
+def _signed(key: TitleKey, body: bytes) -> GameStats2Result:
     # The reusable title salt stays with the challenge authority.
     result = _reply(body)
     result.proof = key.response_proof(body)
@@ -92,7 +94,7 @@ def _admin_allowed(client_ip: str) -> bool:
     return ip_address(client_ip) in allowed
 
 
-def _csv(db: Session, title: str, query: dict[str, str]) -> Response:
+def _csv(db: Session, title: str, query: dict[str, str]) -> GameStats2Result:
     try:
         sort = query.get("sort", "0")
         if sort not in {"0", "1"}:
@@ -135,7 +137,7 @@ def _client(
     key: TitleKey,
     endpoint: str,
     request: fnt.GameStats2Request,
-) -> Response:
+) -> GameStats2Result:
     query = request.fields
     try:
         pid = _uint(query.get("pid", ""), "Gamestats2 profile ID")
@@ -177,7 +179,7 @@ def _client(
 
 class GameStats2Handler(HandlerBase[GameStats2Request]):
     _request: GameStats2Request
-    _result: Response
+    _result: GameStats2Result
     response: GameStats2Response
 
     def _request_check(self) -> None:
@@ -185,11 +187,11 @@ class GameStats2Handler(HandlerBase[GameStats2Request]):
 
     def _data_operate(self) -> None:
         if self._error:
-            self._result = Response(status=self._error)
+            self._result = GameStats2Result(status=self._error)
             return
         self._result = self._process(self._session, self._request.data)
 
-    def _process(self, db: Session, request: fnt.GameStats2Request) -> Response:
+    def _process(self, db: Session, request: fnt.GameStats2Request) -> GameStats2Result:
         route = _ROUTE.fullmatch(request.path)
         if not route:
             return _reply(b"unknown Gamestats2 route", 404)
@@ -207,9 +209,9 @@ class GameStats2Handler(HandlerBase[GameStats2Request]):
                     return _reply(b"unknown Gamestats2 title", 404)
                 if request.prepare:
                     if not route[2].startswith("client/"):
-                        return Response(status=400)
+                        return GameStats2Result(status=400)
                     # Only the stream parameters, never the challenge/signature salt.
-                    return Response(
+                    return GameStats2Result(
                         body=struct.pack(">4I", *key[1:]),
                         headers={"Cache-Control": "no-store"},
                     )

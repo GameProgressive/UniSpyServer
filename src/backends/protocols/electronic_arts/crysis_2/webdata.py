@@ -12,7 +12,7 @@ from core.contracts.electronic_arts.resources import (
     _RSS,
     _spec,
 )
-from core.contracts.gateway import Response
+from core.contracts.electronic_arts.crysis_2_results import Crysis2Result
 
 from . import data as storage
 
@@ -89,7 +89,7 @@ def _resolve(
     return items[name] if name in items else items[_NEWS], "published"
 
 
-def download(db: Session, resource: str) -> Response:
+def download(db: Session, resource: str) -> Crysis2Result:
     name = {"playlists.xml": "playlists.szxml", "variants.xml": "variants.szxml"}.get(
         resource, resource
     )
@@ -98,19 +98,19 @@ def download(db: Session, resource: str) -> Response:
     try:
         limit, max_plain, media = _spec(name)
     except ValueError:
-        return Response(status=404)
+        return Crysis2Result(status=404)
     source = name.replace(".sz", ".") if media == _BINARY else None
     # The retail client may account for response headers in its download buffer.
     max_body = limit - _HEADER_BUDGET
     try:
         body, mode = _resolve(db, name, source)
     except ValueError:
-        return Response(status=503)
+        return Crysis2Result(status=503)
     if body is None:
-        return Response(status=404)
+        return Crysis2Result(status=404)
     if len(body) > (max_plain if mode in {"source", "generated"} else max_body):
-        return Response(status=503)
-    return Response(
+        return Crysis2Result(status=503)
+    return Crysis2Result(
         body=body,
         headers={
             "X-UniSpy-Resource": name,

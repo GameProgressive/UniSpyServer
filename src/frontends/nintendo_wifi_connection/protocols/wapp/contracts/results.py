@@ -1,3 +1,3 @@
-from core.contracts.nintendo_wifi_connection.http import Response as WAPPResult
-
-__all__ = ["WAPPResult"]
+from core.contracts.nintendo_wifi_connection.wapp_results import (
+    WAPPResult as WAPPResult,
+)

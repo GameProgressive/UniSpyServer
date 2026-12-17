@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 import core.contracts.gamespy.bfmc_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
-from core.contracts.gateway import Response
+from core.contracts.gamespy.bfmc_results import BFMCResult
 
 from . import clans, statistics
 from .requests import BFMCRequest
@@ -34,7 +34,7 @@ _WRITE = {
 
 class BFMCHandler(HandlerBase[BFMCRequest]):
     _request: BFMCRequest
-    _result: Response
+    _result: BFMCResult
     response: BFMCResponse
 
     def _request_check(self) -> None:
@@ -43,24 +43,24 @@ class BFMCHandler(HandlerBase[BFMCRequest]):
     def _data_operate(self) -> None:
         self._result = self._process(self._session, self._request.data)
 
-    def _process(self, db: Session, request: fnt.BFMCRequest) -> Response:
+    def _process(self, db: Session, request: fnt.BFMCRequest) -> BFMCResult:
         if request.method not in ("GET", "POST", "HEAD"):
-            return Response(status=405)
+            return BFMCResult(status=405)
         try:
             params = dict(request.command.parameters())
             if request.path in _READ:
                 body = _READ[request.path](db, params)
             elif request.path in _WRITE:
                 if request.method == "HEAD":
-                    return Response(status=405)
+                    return BFMCResult(status=405)
                 body = clans.mutate(db, _WRITE[request.path], params)
             else:
-                return Response(status=404)
+                return BFMCResult(status=404)
         except ValueError:
-            return Response(status=400, body=b"ERROR")
+            return BFMCResult(status=400, body=b"ERROR")
         except SQLAlchemyError:
-            return Response(status=503, body=b"ERROR")
-        return Response(
+            return BFMCResult(status=503, body=b"ERROR")
+        return BFMCResult(
             body=body.encode(),
             headers={"content-type": "text/plain", "cache-control": "no-store"},
         )

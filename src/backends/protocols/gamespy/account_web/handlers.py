@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 import core.contracts.gamespy.account_web_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.gamespy.partner import is_managed
-from core.contracts.gateway import Response
+from core.contracts.gamespy.account_web_results import AccountWebResult
 
 from . import data as storage
 from .requests import AccountWebRequest
@@ -47,11 +47,11 @@ _PAGES = {
 }
 
 
-def _page(db: Session, path: str, status: int = 200) -> Response:
+def _page(db: Session, path: str, status: int = 200) -> AccountWebResult:
     mime, default = _PAGES[path]
     key = ("gamespyarcade" if path == _OLD else "login-gamespy") + path
     page = storage.select_account_web_pages(db, {"path": key})
-    return Response(
+    return AccountWebResult(
         status=status,
         body=bytes(page) if page is not None else default,
         headers={
@@ -89,7 +89,7 @@ def _claim(db: Session, email: str) -> int:
 
 class AccountWebHandler(HandlerBase[AccountWebRequest]):
     _request: AccountWebRequest
-    _result: Response
+    _result: AccountWebResult
     response: AccountWebResponse
 
     def _request_check(self) -> None:
@@ -98,43 +98,43 @@ class AccountWebHandler(HandlerBase[AccountWebRequest]):
     def _data_operate(self) -> None:
         self._result = self._process(self._session, self._request.data)
 
-    def _process(self, db: Session, request: fnt.AccountWebRequest) -> Response:
+    def _process(self, db: Session, request: fnt.AccountWebRequest) -> AccountWebResult:
         path = request.path
         if path not in _PAGES:
-            return Response(status=404)
+            return AccountWebResult(status=404)
         if request.method not in ("GET", "HEAD") and not (
             path == _LOST and request.method == "POST"
         ):
-            return Response(status=405)
+            return AccountWebResult(status=405)
         if path != _OLD and request.method != "POST":
             return _page(db, path)
         if len(request.body) > 16 * 1024:
-            return Response(status=413)
+            return AccountWebResult(status=413)
         if (
             request.method == "POST"
             and request.headers.get("content-type", "").split(";")[0].strip().lower()
             != "application/x-www-form-urlencoded"
         ):
-            return Response(status=415)
+            return AccountWebResult(status=415)
         try:
             fields = dict(request.command.parameters())
             email = fields.get("email" if path == _OLD else _FIELD, "").strip()
         except ValueError:
-            return Response(status=400)
+            return AccountWebResult(status=400)
         if request.method == "HEAD" or not email:
             if path == _OLD:
-                return Response(
+                return AccountWebResult(
                     status=307, headers={"location": "/support/password.shtml"}
                 )
             return _page(db, path)
         status = _claim(db, email) if _admit(db, request.client_ip) else 429
         if path == _OLD:
             if status == 200:
-                return Response(
+                return AccountWebResult(
                     status=303,
                     headers={"location": "https://login.gamespy.com/lostpassword.aspx"},
                 )
             if status == 404:
                 return _page(db, path)
-            return Response(status=status)
+            return AccountWebResult(status=status)
         return _page(db, path, 200 if status == 404 else status)

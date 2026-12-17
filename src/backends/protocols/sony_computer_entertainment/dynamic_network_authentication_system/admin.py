@@ -7,7 +7,7 @@ import re
 from cryptography.exceptions import UnsupportedAlgorithm
 from sqlalchemy.orm import Session
 
-from core.contracts.gateway import Request, Response
+from core.contracts.gateway import Request, GatewayPayload
 from core.settings import runtime_options
 
 from . import data as storage
@@ -16,15 +16,15 @@ from . import keys
 PATH = "/dnas/titles"
 
 
-def _json(status: int, data: object = None) -> Response:
-    return Response(
+def _json(status: int, data: object = None) -> GatewayPayload:
+    return GatewayPayload(
         status=status,
         headers={"content-type": "application/json"},
         body=json.dumps(data).encode() if data is not None else b"",
     )
 
 
-def _register(db: Session, raw: bytes) -> Response:
+def _register(db: Session, raw: bytes) -> GatewayPayload:
     data = json.loads(raw)
     if not isinstance(data, dict):
         raise TypeError
@@ -67,13 +67,13 @@ def _register(db: Session, raw: bytes) -> Response:
     return _json(200, dict(inserted))
 
 
-def handle(db: Session, request: Request) -> Response:
+def handle(db: Session, request: Request) -> GatewayPayload:
     secret = runtime_options.get("UNISPY_SCE_DNAS_ADMIN_TOKEN", "")
     provided = request.headers.get("authorization", "")
     if not secret or not hmac.compare_digest(
         provided.encode(), b"Bearer " + secret.encode()
     ):
-        return Response(
+        return GatewayPayload(
             status=403,
             headers={"content-type": "text/plain; charset=utf-8"},
             body=b"admin authorization required",

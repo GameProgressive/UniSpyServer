@@ -4,7 +4,9 @@ from sqlalchemy.orm import Session
 
 import core.contracts.nintendo_wifi_connection.pokemon_validation_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
-from core.contracts.nintendo_wifi_connection.http import Response
+from core.contracts.nintendo_wifi_connection.pokemon_validation_results import (
+    PokemonValidationResult,
+)
 
 from .data import _tail, valid_record
 from .requests import PokemonValidationRequest
@@ -13,7 +15,7 @@ from .responses import PokemonValidationResponse
 
 class PokemonValidationHandler(HandlerBase[PokemonValidationRequest]):
     _request: PokemonValidationRequest
-    _result: Response
+    _result: PokemonValidationResult
     response: PokemonValidationResponse
 
     def _request_check(self) -> None:
@@ -21,33 +23,35 @@ class PokemonValidationHandler(HandlerBase[PokemonValidationRequest]):
 
     def _data_operate(self) -> None:
         if self._error:
-            self._result = Response(status=self._error)
+            self._result = PokemonValidationResult(status=self._error)
             return
         if self._request.data.path == "/" and self._request.data.method in (
             "GET",
             "HEAD",
         ):
-            self._result = Response(
+            self._result = PokemonValidationResult(
                 body=b"ok", headers={"Content-Type": "text/plain; charset=utf-8"}
             )
             return
         self._result = self._process(self._session, self._request.data)
 
-    def _process(self, db: Session, request: fnt.PokemonValidationRequest) -> Response:
+    def _process(
+        self, db: Session, request: fnt.PokemonValidationRequest
+    ) -> PokemonValidationResult:
         if request.path != "/pokemon/validate":
-            return Response(status=404)
+            return PokemonValidationResult(status=404)
         if request.method != "POST":
-            return Response(status=405)
+            return PokemonValidationResult(status=405)
         try:
             tail = _tail()
         except ValueError:
-            return Response(status=503)
+            return PokemonValidationResult(status=503)
         results = bytearray([0])
         for record in request.records:
             valid = valid_record(record)
             if not valid:
                 results[0] = 1
             results.extend(bytes(4) if valid else b"\0\0\0\x3c")
-        return Response(
+        return PokemonValidationResult(
             body=bytes(results) + tail, headers={"Content-Type": "text/plain"}
         )

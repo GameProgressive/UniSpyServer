@@ -5,7 +5,7 @@ from typing import Any
 
 import core.contracts.gamespy.direct2game_requests as fnt
 from core.contracts.gamespy.direct2game_requests import checked, parse_cents
-from core.contracts.gamespy.direct2game_results import Direct2GameResult as Response
+from core.contracts.gamespy.direct2game_results import Direct2GameResult
 
 NAMESPACE = "http://gamespy.net/commerce/2009/02"
 SOAP = "http://schemas.xmlsoap.org/soap/envelope/"
@@ -76,8 +76,10 @@ def pairs(parent: dict, name: str, values: dict[str, str]) -> None:
 
 def reply(
     action: str, data: dict | None = None, code: int = 0, message: str = "Success"
-) -> Response:
-    return Response(command_name=action, code=code, message=message, payload=data or {})
+) -> Direct2GameResult:
+    return Direct2GameResult(
+        command_name=action, code=code, message=message, payload=data or {}
+    )
 
 
 __all__ = [

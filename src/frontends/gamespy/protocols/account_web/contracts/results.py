@@ -1,3 +1,3 @@
-from core.contracts.gateway import Response as AccountWebResult
-
-__all__ = ["AccountWebResult"]
+from core.contracts.gamespy.account_web_results import (
+    AccountWebResult as AccountWebResult,
+)

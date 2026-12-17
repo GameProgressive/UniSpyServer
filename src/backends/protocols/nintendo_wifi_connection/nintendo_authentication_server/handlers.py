@@ -11,7 +11,10 @@ import core.contracts.nintendo_wifi_connection.nintendo_authentication_server_re
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.services.partner_auth import service as partner
 from core.contracts.nintendo_wifi_connection.form import encode_dwc_form
-from core.contracts.nintendo_wifi_connection.http import Request, Response
+from core.contracts.nintendo_wifi_connection.http import Request
+from core.contracts.nintendo_wifi_connection.nintendo_authentication_server_results import (
+    NASResult,
+)
 
 from . import data as store
 from .profanity import filter_words
@@ -151,7 +154,7 @@ def _account(db: Session, request: Request, fields: dict[str, str]) -> dict[str,
 
 class NASHandler(HandlerBase[NASRequest]):
     _request: NASRequest
-    _result: Response
+    _result: NASResult
     response: NASResponse
 
     def _request_check(self) -> None:
@@ -159,18 +162,18 @@ class NASHandler(HandlerBase[NASRequest]):
 
     def _data_operate(self) -> None:
         if self._error:
-            self._result = Response(status=self._error)
+            self._result = NASResult(status=self._error)
             return
         self._result = self._process(self._session, self._request.data)
 
-    def _process(self, db: Session, request: fnt.NASRequest) -> Response:
+    def _process(self, db: Session, request: fnt.NASRequest) -> NASResult:
         node = runtime_options.get("UNISPY_NAS_NODE_HEADER", "wifiappe1").strip()
         if len(request.body) > 16 * 1024:
-            return Response(status=413)
+            return NASResult(status=413)
         if request.path == "/":
             if request.method not in {"GET", "HEAD"}:
-                return Response(status=405)
-            return Response(
+                return NASResult(status=405)
+            return NASResult(
                 body=b"ok",
                 headers={
                     "content-type": "text/html; charset=utf-8",
@@ -180,19 +183,19 @@ class NASHandler(HandlerBase[NASRequest]):
                 },
             )
         if request.path not in {"/ac", "/pr"}:
-            return Response(status=404)
+            return NASResult(status=404)
         if request.method != "POST":
-            return Response(status=405)
+            return NASResult(status=405)
         fields = request.fields
         if fields is None:
-            return Response(status=400, body=b"invalid form body")
+            return NASResult(status=400, body=b"invalid form body")
         timestamp = datetime.now(UTC).strftime("%Y%m%d%H%M%S")
         if request.path == "/ac":
             reply = _account(db, request, fields)
             reply["datetime"] = timestamp
         else:
             reply = filter_words(fields.get("words", ""), timestamp)
-        return Response(
+        return NASResult(
             headers={"content-type": "text/plain; charset=utf-8", "node": node},
             body=encode_dwc_form(reply),
         )

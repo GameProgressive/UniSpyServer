@@ -1,5 +1,3 @@
-from core.contracts.nintendo_wifi_connection.http import (
-    Response as PokemonValidationResult,
+from core.contracts.nintendo_wifi_connection.pokemon_validation_results import (
+    PokemonValidationResult as PokemonValidationResult,
 )
-
-__all__ = ["PokemonValidationResult"]

@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 import core.contracts.electronic_arts.command_and_conquer_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
-from core.contracts.gateway import Response
+from core.contracts.electronic_arts.command_and_conquer_results import CNCOnlineResult
 
 from . import data as storage
 from .requests import CNCOnlineRequest
@@ -22,16 +22,16 @@ _ASSET = re.compile(
 )
 
 
-def _report(db: Session, request: fnt.CNCOnlineRequest) -> Response:
+def _report(db: Session, request: fnt.CNCOnlineRequest) -> CNCOnlineResult:
     game = runtime_options.get("UNISPY_CNC_ONLINE_LADDER_GAME", "")
     if game not in _GAMES:
-        return Response(status=503, close=True)
+        return CNCOnlineResult(status=503, close=True)
     if request.command.report is None:
-        return Response(status=400, close=True)
+        return CNCOnlineResult(status=400, close=True)
     storage.insert_cnc_ladder_reports(
         db, {"game": game, "ip": request.client_ip, "body": request.command.report}
     )
-    return Response(close=True)
+    return CNCOnlineResult(close=True)
 
 
 def _valid_asset(path: str, body: bytes, modified: str) -> bool:
@@ -54,7 +54,7 @@ def _valid_asset(path: str, body: bytes, modified: str) -> bool:
 
 class CNCOnlineHandler(HandlerBase[CNCOnlineRequest]):
     _request: CNCOnlineRequest
-    _result: Response
+    _result: CNCOnlineResult
     response: CNCOnlineResponse
 
     def _request_check(self) -> None:
@@ -63,30 +63,30 @@ class CNCOnlineHandler(HandlerBase[CNCOnlineRequest]):
     def _data_operate(self) -> None:
         self._result = self._process(self._session, self._request.data)
 
-    def _process(self, db: Session, request: fnt.CNCOnlineRequest) -> Response:
+    def _process(self, db: Session, request: fnt.CNCOnlineRequest) -> CNCOnlineResult:
         if request.method in ("OPEN", "CLOSE"):
-            return Response()
+            return CNCOnlineResult()
         if request.method == "TCP":
             return _report(db, request)
         if request.method not in ("GET", "HEAD"):
-            return Response(status=405)
+            return CNCOnlineResult(status=405)
         path = request.path
         if path == "/software/launch/arcadecount2.dll":
             names = request.command.names
             if len(names) != 1:
-                return Response(status=400)
+                return CNCOnlineResult(status=400)
             if names[0] not in _GAMES:
-                return Response(status=404)
+                return CNCOnlineResult(status=404)
             path = f"/{names[0]}/count.txt"
         elif not _ASSET.fullmatch(path):
-            return Response(status=404)
+            return CNCOnlineResult(status=404)
         row = storage.select_cnc_content(db, {"path": path[1:]}).first()
         if row is None:
-            return Response(status=404)
+            return CNCOnlineResult(status=404)
         body = bytes(row.body)
         if not _valid_asset(path, body, row.last_modified):
-            return Response(status=503)
-        return Response(
+            return CNCOnlineResult(status=503)
+        return CNCOnlineResult(
             headers={
                 "Content-Type": "text/html" if path.endswith(".html") else "text/plain",
                 "Content-Length": str(len(body)),

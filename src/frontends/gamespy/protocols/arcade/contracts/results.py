@@ -1,3 +1,1 @@
-from core.contracts.gateway import Response as ArcadeResult
-
-__all__ = ["ArcadeResult"]
+from core.contracts.gamespy.arcade_results import ArcadeResult as ArcadeResult

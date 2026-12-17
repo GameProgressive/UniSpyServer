@@ -13,7 +13,7 @@ from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.nintendo_wifi_connection.admin import authorized
 from core.contracts.nintendo_wifi_connection.http import Request
 from core.contracts.nintendo_wifi_connection.mario_kart_wii_results import (
-    MKWRaceResult as Response,
+    MKWRaceResult,
 )
 from core.settings import runtime_options
 
@@ -32,26 +32,26 @@ DOWNLOAD = re.compile(
 )
 
 
-def _download(db: Session, request: Request) -> Response:
+def _download(db: Session, request: Request) -> MKWRaceResult:
     name = request.path.removeprefix("/raceservice/")
     match = DOWNLOAD.fullmatch(name)
     if not match:
-        return Response(status=404)
+        return MKWRaceResult(status=404)
     game = int(runtime_options.get("UNISPY_MKW_RACE_DOWNLOAD_GAME_ID", "1687"))
     if match[1] == "messagedl":
         row = storage.select_mkw_downloads(db, {"game": game, "name": name}).first()
         if not row:
-            return Response(status=404)
+            return MKWRaceResult(status=404)
         modified = int(row.updated_at.timestamp())
         headers = {"last-modified": formatdate(modified, usegmt=True)}
         if since := request.headers.get("if-modified-since"):
             try:
                 if parsedate_to_datetime(since).timestamp() >= modified:
-                    return Response(status=304, headers=headers)
+                    return MKWRaceResult(status=304, headers=headers)
             except (ValueError, OverflowError, OSError):
                 pass
         headers["content-type"] = row.content_type
-        return Response(body=bytes(row.payload), headers=headers)
+        return MKWRaceResult(body=bytes(row.payload), headers=headers)
     # maindl embeds a current Wii-epoch timestamp, so a persisted artifact
     # and the timestamp of an event row are not valid cache substitutes.
     row = storage.select_mkw_active(
@@ -65,7 +65,7 @@ def _download(db: Session, request: Request) -> Response:
         },
     ).first()
     if not row:
-        return Response(status=404)
+        return MKWRaceResult(status=404)
     try:
         payload = formats.distmap(
             row.course_id,
@@ -80,8 +80,10 @@ def _download(db: Session, request: Request) -> Response:
             bytes(row.ghosts or b""),
         )
     except ValueError:
-        return Response(status=404)
-    return Response(body=payload, headers={"content-type": "application/octet-stream"})
+        return MKWRaceResult(status=404)
+    return MKWRaceResult(
+        body=payload, headers={"content-type": "application/octet-stream"}
+    )
 
 
 def _integer(value: int, low: int = 0, high: int = 0xFFFFFFFF) -> int:
@@ -172,7 +174,7 @@ def _artifact(db: Session, request: Request, resource: str, data: dict) -> None:
         storage.insert_mkw_downloads(db, params)
 
 
-def _activate(db: Session, data: dict, rotate: bool) -> Response:
+def _activate(db: Session, data: dict, rotate: bool) -> MKWRaceResult:
     params = _locale(data)
     start = _integer(data.get("active_from", int(time.time())), 0, 253402300798)
     end = data.get("active_until")
@@ -205,7 +207,7 @@ def _activate(db: Session, data: dict, rotate: bool) -> Response:
         raise ValueError
     storage.insert_mkw_active(db, params)
     if not rotate:
-        return Response(status=204)
+        return MKWRaceResult(status=204)
     current = {"game_id": params["game"], "competition_id": competition}
     locale = {**current, "region": params["region"], "language": params["language"]}
     catalog = {
@@ -224,22 +226,22 @@ def _activate(db: Session, data: dict, rotate: bool) -> Response:
         },
         "localization": {**locale, **row.details},
     }
-    return Response(
+    return MKWRaceResult(
         body=json.dumps(catalog).encode(), headers={"content-type": "application/json"}
     )
 
 
-def _operator(db: Session, request: Request) -> Response:
+def _operator(db: Session, request: Request) -> MKWRaceResult:
     resource = request.path.removeprefix(ADMIN)
     if request.method != "POST" and not (
         request.method == "DELETE" and resource == "download-artifacts"
     ):
-        return Response(status=405)
+        return MKWRaceResult(status=405)
     data = json.loads(request.body)
     if not isinstance(data, dict):
         raise TypeError
     if resource == "wc24-mail":
-        return Response(
+        return MKWRaceResult(
             body=json.dumps(build_mail(data)).encode(),
             headers={"content-type": "application/json"},
         )
@@ -309,13 +311,13 @@ def _operator(db: Session, request: Request) -> Response:
     elif resource in ("download-artifacts", "track-rankings", "special-ghosts"):
         _artifact(db, request, resource, data)
     else:
-        return Response(status=404)
-    return Response(status=204)
+        return MKWRaceResult(status=404)
+    return MKWRaceResult(status=204)
 
 
 class MKWRaceHandler(HandlerBase[MKWRaceRequest]):
     _request: MKWRaceRequest
-    _result: Response
+    _result: MKWRaceResult
     response: MKWRaceResponse
 
     def _request_check(self) -> None:
@@ -323,16 +325,16 @@ class MKWRaceHandler(HandlerBase[MKWRaceRequest]):
 
     def _data_operate(self) -> None:
         if self._error:
-            self._result = Response(status=self._error)
+            self._result = MKWRaceResult(status=self._error)
             return
         self._result = self._process(self._session, self._request.data)
 
-    def _process(self, db: Session, request: fnt.MKWRaceRequest) -> Response:
+    def _process(self, db: Session, request: fnt.MKWRaceRequest) -> MKWRaceResult:
         if request.path.startswith(ADMIN):
             if not authorized(request, TOKEN):
-                return Response(status=401 if runtime_options.get(TOKEN) else 404)
+                return MKWRaceResult(status=401 if runtime_options.get(TOKEN) else 404)
             if len(request.body) > 12 * 1024**2:
-                return Response(status=413)
+                return MKWRaceResult(status=413)
             try:
                 return _operator(db, request)
             except (
@@ -343,22 +345,22 @@ class MKWRaceHandler(HandlerBase[MKWRaceRequest]):
                 RecursionError,
                 OverflowError,
             ):
-                return Response(status=400)
+                return MKWRaceResult(status=400)
         if request.path.startswith("/raceservice/"):
             return (
                 _download(db, request)
                 if request.method in ("GET", "HEAD")
-                else Response(status=405)
+                else MKWRaceResult(status=405)
             )
         if request.path not in (SOAP_PATH, "/RaceService/test.txt"):
-            return Response(status=404)
+            return MKWRaceResult(status=404)
         if request.method in ("GET", "HEAD"):
-            return Response(
+            return MKWRaceResult(
                 body=b"GameSpy Race endpoint",
                 headers={"content-type": "text/plain; charset=utf-8"},
             )
         if request.method != "POST" or request.path != SOAP_PATH:
-            return Response(status=405)
+            return MKWRaceResult(status=405)
         if len(request.body) > 2 * 1024**2:
-            return Response(status=413)
+            return MKWRaceResult(status=413)
         return soap(db, request)

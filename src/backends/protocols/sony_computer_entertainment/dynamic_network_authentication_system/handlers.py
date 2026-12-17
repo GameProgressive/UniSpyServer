@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 import core.contracts.sony_computer_entertainment.dynamic_network_authentication_system_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
-from core.contracts.gateway import Response
+from core.contracts.gateway import GatewayPayload
 from core.contracts.sony_computer_entertainment import (
     dynamic_network_authentication_system as dnas,
 )
@@ -21,8 +21,8 @@ from .requests import DNASRequest
 from .responses import DNASResponse
 
 
-def _text(status: int, message: str) -> Response:
-    return Response(
+def _text(status: int, message: str) -> GatewayPayload:
+    return GatewayPayload(
         status=status,
         body=message.encode(),
         headers={"content-type": "text/plain; charset=utf-8"},
@@ -31,7 +31,7 @@ def _text(status: int, message: str) -> Response:
 
 def _select(
     db: Session, request: fnt.DNASRequest, region: str, endpoint: str
-) -> dnas.Result | None:
+) -> dnas.DNASResult | None:
     data = request.command
     if len(data.kind) != 4 or len(data.title) != 8:
         return None
@@ -60,7 +60,7 @@ def _select(
                     "echo": data.challenge,
                 },
             )
-            return dnas.Result(layout="connect", body=signature, token=token)
+            return dnas.DNASResult(layout="connect", body=signature, token=token)
     if (
         endpoint == "others"
         and data.kind in dnas.OTHERS
@@ -77,7 +77,7 @@ def _select(
             },
         )
         if echo is not None:
-            return dnas.Result(layout="follow", body=bytes(echo))
+            return dnas.DNASResult(layout="follow", body=bytes(echo))
     template = storage.select_dnas_responses(
         db,
         {
@@ -89,12 +89,12 @@ def _select(
     )
     if template is None:
         return None
-    return dnas.Result(
+    return dnas.DNASResult(
         layout="template" if endpoint == "connect" else "plain", body=bytes(template)
     )
 
 
-def _route(db: Session, request: fnt.DNASRequest) -> Response:
+def _route(db: Session, request: fnt.DNASRequest) -> GatewayPayload:
     if len(request.body) > 65536:
         return _text(413, "payload too large")
     if request.path == admin.PATH or request.path.startswith(admin.PATH + "/"):
@@ -112,25 +112,25 @@ def _route(db: Session, request: fnt.DNASRequest) -> Response:
         fallback = storage.select_dnas_error_response(db)
         if fallback is None:
             return _text(503, "service unavailable")
-        result = dnas.Result(body=bytes(fallback))
+        result = dnas.DNASResult(body=bytes(fallback))
     result.headers = {"content-type": "image/gif"}
     return result
 
 
 class DNASHandler(HandlerBase[DNASRequest]):
     _request: DNASRequest
-    _result: dnas.Result
+    _result: dnas.DNASResult
     response: DNASResponse
 
     def _request_check(self) -> None:
         self._request.check()
 
     def _data_operate(self) -> None:
-        self._result = dnas.Result.model_validate(
+        self._result = dnas.DNASResult.model_validate(
             self._process(self._session, self._request.data), from_attributes=True
         )
 
-    def _process(self, db: Session, request: fnt.DNASRequest) -> Response:
+    def _process(self, db: Session, request: fnt.DNASRequest) -> GatewayPayload:
         try:
             with db.begin_nested():
                 return _route(db, request)

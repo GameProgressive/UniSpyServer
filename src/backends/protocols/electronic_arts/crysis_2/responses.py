@@ -1,5 +1,5 @@
 from backends.library.abstractions.contracts import DataResponse
-from core.contracts.gateway import Response as Crysis2Result
+from core.contracts.electronic_arts.crysis_2_results import Crysis2Result
 
 
 class Crysis2Response(DataResponse):

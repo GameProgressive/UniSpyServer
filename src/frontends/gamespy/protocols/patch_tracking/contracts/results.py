@@ -1,3 +1,1 @@
-from core.contracts.gateway import Response as PTResult
-
-__all__ = ["PTResult"]
+from core.contracts.gamespy.patch_tracking_results import PTResult as PTResult

@@ -1,3 +1,3 @@
-from core.contracts.nintendo_wifi_connection.http import Response as DLS1Result
-
-__all__ = ["DLS1Result"]
+from core.contracts.nintendo_wifi_connection.dls1_results import (
+    DLS1Result as DLS1Result,
+)

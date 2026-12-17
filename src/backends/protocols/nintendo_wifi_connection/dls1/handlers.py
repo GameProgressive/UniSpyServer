@@ -19,7 +19,8 @@ from backends.protocols.nintendo_wifi_connection.admin import authorized
 from backends.protocols.nintendo_wifi_connection.nintendo_authentication_server import (
     login_devtime,
 )
-from core.contracts.nintendo_wifi_connection.http import MAX_REPLY, Request, Response
+from core.contracts.nintendo_wifi_connection.http import MAX_REPLY, Request
+from core.contracts.nintendo_wifi_connection.dls1_results import DLS1Result
 from core.settings import runtime_options
 
 from . import data as storage
@@ -68,9 +69,9 @@ def _digest(password: str) -> str:
     return hashlib.sha256(password.strip().encode()).hexdigest()
 
 
-def _policy(db: Session, env: str, data: _Policy) -> Response:
+def _policy(db: Session, env: str, data: _Policy) -> DLS1Result:
     if not _CODE.fullmatch(data.gamecd):
-        return Response(status=400)
+        return DLS1Result(status=400)
     storage.insert_dls1_policies(
         db,
         {
@@ -82,10 +83,10 @@ def _policy(db: Session, env: str, data: _Policy) -> Response:
             "enabled": data.enabled is not False,
         },
     )
-    return Response(status=204)
+    return DLS1Result(status=204)
 
 
-def _publish(db: Session, env: str, data: _Publication) -> Response:
+def _publish(db: Session, env: str, data: _Publication) -> DLS1Result:
     if (
         not _CODE.fullmatch(data.gamecd)
         or not _valid_filename(data.filename)
@@ -97,10 +98,10 @@ def _publish(db: Session, env: str, data: _Publication) -> Response:
             and data.starts_at > data.ends_at
         )
     ):
-        return Response(status=400)
+        return DLS1Result(status=400)
     body = base64.b64decode(data.body_base64, validate=True)
     if len(body) > _MAX_CONTENT:
-        return Response(status=400)
+        return DLS1Result(status=400)
     storage.insert_dls1_content(
         db,
         {
@@ -116,44 +117,44 @@ def _publish(db: Session, env: str, data: _Publication) -> Response:
             "body": body,
         },
     )
-    return Response(status=204)
+    return DLS1Result(status=204)
 
 
-def _admin(db: Session, env: str, req: Request) -> Response:
+def _admin(db: Session, env: str, req: Request) -> DLS1Result:
     if not runtime_options.get(_TOKEN, "").strip():
-        return Response(status=404)
+        return DLS1Result(status=404)
     if not authorized(req, _TOKEN):
-        return Response(status=401)
+        return DLS1Result(status=401)
     if len(req.body) > _MAX_JSON:
-        return Response(status=413)
+        return DLS1Result(status=413)
     if req.method == "DELETE":
         match = re.fullmatch(
             r"/internal/dls1/content/([A-Za-z0-9]{4})/([^/]+)", req.path
         )
         if not match:
-            return Response(status=404)
+            return DLS1Result(status=404)
         code, name = match.groups()
         name = unquote(name, errors="strict")
         if not _valid_filename(name):
-            return Response(status=400)
+            return DLS1Result(status=400)
         storage.delete_dls1_content(
             db, {"env": env, "code": code.upper(), "name": name}
         )
-        return Response(status=204)
+        return DLS1Result(status=204)
     if req.method != "POST":
-        return Response(status=405)
+        return DLS1Result(status=405)
     if (
         req.headers.get("content-type", "").partition(";")[0].strip().lower()
         != "application/json"
     ):
-        return Response(status=415)
+        return DLS1Result(status=415)
     if req.path == "/internal/dls1/policies":
         return _policy(db, env, _Policy.model_validate_json(req.body, strict=True))
     if req.path == "/internal/dls1/content":
         return _publish(
             db, env, _Publication.model_validate_json(req.body, strict=True)
         )
-    return Response(status=404)
+    return DLS1Result(status=404)
 
 
 def _dls_host(request: Request) -> str:
@@ -188,16 +189,16 @@ def _ordinal(db: Session, token: str) -> int | None:
 
 
 # The same availability and attribute predicates govern all three actions.
-def _download(db: Session, env: str, request: fnt.DLS1Request) -> Response:
+def _download(db: Session, env: str, request: fnt.DLS1Request) -> DLS1Result:
     if len(request.body) > 2 * 1024**2:
-        return Response(status=413)
+        return DLS1Result(status=413)
     fields = {key: value.strip() for key, value in request.command.parameters()}
     action = fields.get("action", "").lower()
     code = fields.get("gamecd", "")
     if not action or not code:
-        return Response(status=400, body=b"missing action or gamecd", headers=_TEXT)
+        return DLS1Result(status=400, body=b"missing action or gamecd", headers=_TEXT)
     if not _CODE.fullmatch(code) or any("\x00" in v for v in fields.values()):
-        return Response(status=400)
+        return DLS1Result(status=400)
     headers = {**_TEXT, "X-DLS-Host": _dls_host(request)}
     args: dict[str, str | int] = {
         "env": env,
@@ -212,7 +213,7 @@ def _download(db: Session, env: str, request: fnt.DLS1Request) -> Response:
         if runtime_options.get(
             "UNISPY_DLS1_REQUIRE_TITLE_POLICY", "false"
         ).strip().lower() not in ("false", "0", "no", "off"):
-            return Response(status=403, headers=headers)
+            return DLS1Result(status=403, headers=headers)
     else:
         password = fields.get("passwd", "")
         if not policy.enabled or (
@@ -222,7 +223,7 @@ def _download(db: Session, env: str, request: fnt.DLS1Request) -> Response:
                 or not hmac.compare_digest(_digest(password), policy.password_hash)
             )
         ):
-            return Response(status=403, headers=headers)
+            return DLS1Result(status=403, headers=headers)
 
     if action == "count":
         count = (
@@ -230,7 +231,7 @@ def _download(db: Session, env: str, request: fnt.DLS1Request) -> Response:
             if policy and policy.force_single_count
             else storage.select_download(db, args)
         )
-        return Response(body=str(count).encode(), headers=headers)
+        return DLS1Result(body=str(count).encode(), headers=headers)
     if action == "contents":
         name = fields.get("contents", "")
         headers["Content-Type"] = "application/x-dsdl"
@@ -238,15 +239,15 @@ def _download(db: Session, env: str, request: fnt.DLS1Request) -> Response:
         if _valid_filename(name):
             body = storage.select_download_download(db, {**args, "name": name})
         if body is None:
-            return Response(status=404, headers=headers)
+            return DLS1Result(status=404, headers=headers)
         headers["Content-Disposition"] = (
             f'attachment; filename="{name}"'
             if name.isascii() and '"' not in name
             else "attachment; filename*=UTF-8''" + quote(name, safe="")
         )
-        return Response(body=bytes(body), headers=headers)
+        return DLS1Result(body=bytes(body), headers=headers)
     if action != "list":
-        return Response(headers=headers)
+        return DLS1Result(headers=headers)
 
     single = policy is not None and policy.selection_mode == "token_date_single"
     return _listing(db, args, fields, headers, single)
@@ -258,14 +259,14 @@ def _listing(
     fields: dict[str, str],
     headers: dict[str, str],
     single: bool,
-) -> Response:
+) -> DLS1Result:
     if single:
         day = _ordinal(db, fields.get("token", ""))
         rows = storage.single_listing(db, args, day).all()
         if not rows:
-            return Response(body=b"\r\n", headers=headers)
+            return DLS1Result(body=b"\r\n", headers=headers)
         line = "\t".join(map(str, rows[(day or 0) % len(rows)]))
-        return Response(body=(line + "\r\n").encode(), headers=headers)
+        return DLS1Result(body=(line + "\r\n").encode(), headers=headers)
 
     page = {
         **args,
@@ -277,13 +278,13 @@ def _listing(
         for row in rows:
             output.write(("\t".join(map(str, row)) + "\r\n").encode())
             if output.tell() > MAX_REPLY:
-                return Response(status=413, headers=headers)
-    return Response(body=output.getvalue() or b"\r\n", headers=headers)
+                return DLS1Result(status=413, headers=headers)
+    return DLS1Result(body=output.getvalue() or b"\r\n", headers=headers)
 
 
 class DLS1Handler(HandlerBase[DLS1Request]):
     _request: DLS1Request
-    _result: Response
+    _result: DLS1Result
     response: DLS1Response
 
     def _request_check(self) -> None:
@@ -291,29 +292,29 @@ class DLS1Handler(HandlerBase[DLS1Request]):
 
     def _data_operate(self) -> None:
         if self._error:
-            self._result = Response(status=self._error)
+            self._result = DLS1Result(status=self._error)
             return
         self._result = self._process(self._session, self._request.data)
 
-    def _process(self, db: Session, request: fnt.DLS1Request) -> Response:
+    def _process(self, db: Session, request: fnt.DLS1Request) -> DLS1Result:
         env = (
             runtime_options.get("UNISPY_DLS1_ENVIRONMENT", "development")
             .strip()
             .lower()
         )
         if env not in ("development", "production"):
-            return Response(status=503)
+            return DLS1Result(status=503)
         if request.path == "/" and request.method in ("GET", "HEAD"):
-            return Response(body=b"ok", headers=_TEXT)
+            return DLS1Result(body=b"ok", headers=_TEXT)
         try:
             if request.path.startswith("/internal/dls1/"):
                 return _admin(db, env, request)
             if request.path == "/download":
                 if request.method != "POST":
-                    return Response(status=405)
+                    return DLS1Result(status=405)
                 return _download(db, env, request)
         except ValueError:
             if request.path == "/download":
-                return Response(status=400, body=b"invalid form body", headers=_TEXT)
-            return Response(status=400)
-        return Response(status=404)
+                return DLS1Result(status=400, body=b"invalid form body", headers=_TEXT)
+            return DLS1Result(status=400)
+        return DLS1Result(status=404)

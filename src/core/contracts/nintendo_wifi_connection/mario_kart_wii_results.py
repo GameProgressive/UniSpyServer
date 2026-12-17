@@ -1,6 +1,6 @@
 from pydantic import BaseModel
 
-from .http import Response
+from .http import NintendoHttpResultBase
 
 
 class Ranking(BaseModel):
@@ -22,7 +22,7 @@ class Ghost(BaseModel):
     raw_data_hex: str
 
 
-class MKWRaceResult(Response):
+class MKWRaceResult(NintendoHttpResultBase):
     command_name: str = ""
     code: int = 0
     rankings: list[Ranking] | None = None

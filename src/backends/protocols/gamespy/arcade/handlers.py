@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 import core.contracts.gamespy.arcade_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.gamespy.patch_tracking import file_download
-from core.contracts.gateway import Response
+from core.contracts.gamespy.arcade_results import ArcadeResult
 
 from . import arena, catalog, chatclub, documents, media
 from . import data as storage
@@ -16,7 +16,7 @@ from .requests import ArcadeRequest
 from .responses import ArcadeResponse
 
 
-def _features(db: Session, p: Params) -> Response:
+def _features(db: Session, p: Params) -> ArcadeResult:
     user = number(p["userid"])
     game_servers = number(p.get("gameservers", "0"), bits=8) == 1
     features = (
@@ -33,7 +33,7 @@ def _features(db: Session, p: Params) -> Response:
     )
 
 
-def _dispatch(db: Session, request: fnt.ArcadeRequest) -> Response:
+def _dispatch(db: Session, request: fnt.ArcadeRequest) -> ArcadeResult:
     path = request.path
     headers = {k.lower(): v for k, v in request.headers.items()}
     host = re.sub(r":\d+$", "", headers.get("host", "").strip().lower()).rstrip(".")
@@ -45,12 +45,12 @@ def _dispatch(db: Session, request: fnt.ArcadeRequest) -> Response:
         return media.serve(db, request, params, mime)
     if path == "/crashupload.aspx":
         if request.method != "POST":
-            return Response(status=405, headers={"allow": "POST"})
+            return ArcadeResult(status=405, headers={"allow": "POST"})
         return media.crash(db, request, params, mime)
     if request.method == "POST" and path in {"/search/", "/search/search_result.aspx"}:
         return arena.search_form(request, host)
     if request.method not in {"GET", "HEAD"}:
-        return Response(status=405, headers={"allow": "GET, HEAD"})
+        return ArcadeResult(status=405, headers={"allow": "GET, HEAD"})
     if path.startswith("/software/services/"):
         return catalog.serve(db, path, params)
     if path == "/software/downtime.txt":
@@ -61,20 +61,22 @@ def _dispatch(db: Session, request: fnt.ArcadeRequest) -> Response:
         return plain(chatclub.command(db, params))
     if path == "/ws/search":
         if host != "gws.ign.com":
-            return Response(status=404 if host else 400)
+            return ArcadeResult(status=404 if host else 400)
         return catalog.search(db, params)
     if path == "/dlfileraw.asp":
-        return file_download(db, params, arcade=True)
+        return ArcadeResult.model_validate(
+            file_download(db, params, arcade=True), from_attributes=True
+        )
     if path == "/download.aspx":
         return documents.download(db, params)
     if path in {"/demospy/rpatch.asp", "/demospy/upatch.asp"}:
         if not authenticated(db, params):
-            return Response(status=403)
+            return ArcadeResult(status=403)
         file_id = number(params["file"], signed=True)
         return redirect(f"http://www.fileplanet.com/download.aspx?f={file_id}")
     if path == "/launchgame.aspx":
         number(params["f"], signed=True)
-        return Response(status=404)
+        return ArcadeResult(status=404)
     if re.fullmatch(r"[a-z0-9-]+\.arenasdk\.gamespy\.com", host):
         return arena.sdk(db, request, host)
     return documents.serve(db, request, host, params)
@@ -82,7 +84,7 @@ def _dispatch(db: Session, request: fnt.ArcadeRequest) -> Response:
 
 class ArcadeHandler(HandlerBase[ArcadeRequest]):
     _request: ArcadeRequest
-    _result: Response
+    _result: ArcadeResult
     response: ArcadeResponse
 
     def _request_check(self) -> None:
@@ -91,14 +93,14 @@ class ArcadeHandler(HandlerBase[ArcadeRequest]):
     def _data_operate(self) -> None:
         self._result = self._process(self._session, self._request.data)
 
-    def _process(self, db: Session, request: fnt.ArcadeRequest) -> Response:
+    def _process(self, db: Session, request: fnt.ArcadeRequest) -> ArcadeResult:
         try:
             with db.begin_nested():
                 result = _dispatch(db, request)
         except (KeyError, ValueError):
-            result = Response(status=400)
+            result = ArcadeResult(status=400)
         except catalog.CatalogError:
-            result = Response(status=503)
+            result = ArcadeResult(status=503)
         if request.path in {
             "/GetPlayerLadderRatings.aspx",
             "/software/chatclubs/club.aspx",

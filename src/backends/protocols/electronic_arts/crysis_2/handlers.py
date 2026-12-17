@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 import core.contracts.electronic_arts.crysis_2_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
-from core.contracts.gateway import Response
+from core.contracts.electronic_arts.crysis_2_results import Crysis2Result
 
 from . import telemetry, webdata
 from .requests import Crysis2Request
@@ -17,7 +17,7 @@ _WEB = "/webdata/pc/"
 
 class Crysis2Handler(HandlerBase[Crysis2Request]):
     _request: Crysis2Request
-    _result: Response
+    _result: Crysis2Result
     response: Crysis2Response
 
     def _request_check(self) -> None:
@@ -26,13 +26,13 @@ class Crysis2Handler(HandlerBase[Crysis2Request]):
     def _data_operate(self) -> None:
         self._result = self._process(self._session, self._request.data)
 
-    def _process(self, db: Session, request: fnt.Crysis2Request) -> Response:
+    def _process(self, db: Session, request: fnt.Crysis2Request) -> Crysis2Result:
         if request.path in telemetry.UPLOAD_PATHS:
             if request.method != "POST":
-                return Response(status=405)
+                return Crysis2Result(status=405)
             return telemetry.store(db, request)
         if request.path.startswith(_WEB):
             if request.method not in ("GET", "HEAD"):
-                return Response(status=405)
+                return Crysis2Result(status=405)
             return webdata.download(db, unquote(request.path[len(_WEB) :]))
-        return Response(status=404)
+        return Crysis2Result(status=404)

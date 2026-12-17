@@ -7,7 +7,7 @@ import core.contracts.gamespy.direct2game_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.gamespy.certificate import verify
 from backends.protocols.gamespy.partner import allows_title
-from core.contracts.gamespy.direct2game_results import Direct2GameResult as Response
+from core.contracts.gamespy.direct2game_results import Direct2GameResult
 
 from . import catalog, orders, wire
 from . import data as storage
@@ -28,7 +28,9 @@ def _actor(
     )
 
 
-def _lookup(db: Session, command: fnt.Direct2GameCommand, data: dict) -> Response:
+def _lookup(
+    db: Session, command: fnt.Direct2GameCommand, data: dict
+) -> Direct2GameResult:
     # The SDK omits gameid on this action. Authenticate the caller before
     # resolving the title through an order owned by that profile.
     action = "GetPlacedOrder"
@@ -48,7 +50,7 @@ def _lookup(db: Session, command: fnt.Direct2GameCommand, data: dict) -> Respons
     return wire.reply(action, data)
 
 
-def _dispatch(db: Session, command: fnt.Direct2GameCommand) -> Response:
+def _dispatch(db: Session, command: fnt.Direct2GameCommand) -> Direct2GameResult:
     action = command.command_name
     if command.malformed:
         raise ValueError
@@ -97,7 +99,7 @@ def _dispatch(db: Session, command: fnt.Direct2GameCommand) -> Response:
 
 class Direct2GameHandler(HandlerBase[Direct2GameRequest]):
     _request: Direct2GameRequest
-    _result: Response
+    _result: Direct2GameResult
     response: Direct2GameResponse
 
     def _request_check(self) -> None:
@@ -106,22 +108,24 @@ class Direct2GameHandler(HandlerBase[Direct2GameRequest]):
     def _data_operate(self) -> None:
         self._result = self._process(self._session, self._request.data)
 
-    def _process(self, db: Session, request: fnt.Direct2GameRequest) -> Response:
+    def _process(
+        self, db: Session, request: fnt.Direct2GameRequest
+    ) -> Direct2GameResult:
         if request.path not in wire.ENDPOINTS:
-            return Response(status=404)
+            return Direct2GameResult(status=404)
         if request.method == "GET":
-            return Response(
+            return Direct2GameResult(
                 body=b"GameSpy Direct2Game endpoint",
                 headers={"content-type": "text/plain; charset=utf-8"},
             )
         if request.method != "POST":
-            return Response(status=405)
+            return Direct2GameResult(status=405)
         if len(request.body) > 2 * 1024**2:
-            return Response(status=413)
+            return Direct2GameResult(status=413)
         try:
             operation = wire.parse(request)
         except ValueError:
-            return Response(status=400, body=b"Invalid SOAP request")
+            return Direct2GameResult(status=400, body=b"Invalid SOAP request")
         try:
             with db.begin_nested():
                 return _dispatch(db, request.command)

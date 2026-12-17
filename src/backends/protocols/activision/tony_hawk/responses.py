@@ -1,5 +1,5 @@
 from backends.library.abstractions.contracts import DataResponse
-from core.contracts.gateway import Response as TonyHawkResult
+from core.contracts.activision.tony_hawk_results import TonyHawkResult
 
 
 class TonyHawkResponse(DataResponse):

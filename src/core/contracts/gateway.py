@@ -67,7 +67,7 @@ class Delivery(BaseModel):
         return str(ip_address(value)) if value else ""
 
 
-class Response(Message, core.ResultBase):
+class GatewayPayload(Message):
     status: int = Field(default=200, ge=200, le=599)
     body: bytes = Field(default=b"", max_length=MAX_BYTES, repr=False)
     close: bool = False
@@ -83,3 +83,11 @@ class Response(Message, core.ResultBase):
             if not re.fullmatch(r"[\x20-\x7e]{1,8192}", value):
                 raise ValueError("Malformed response cookie")
         return values
+
+
+class GatewayResultBase(GatewayPayload, core.ResultBase):
+    """Shared fields for typed backend results."""
+
+
+class Response(GatewayPayload):
+    """Transport reply produced by a frontend codec."""

@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 import core.contracts.team17.content_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
-from core.contracts.gateway import Response
+from core.contracts.team17.content_results import Team17Result
 
 from . import data as storage
 from .requests import Team17Request
@@ -105,7 +105,7 @@ def publish_catalog(db: Session, data: bytes, *, replace: bool = False) -> None:
 
 class Team17Handler(HandlerBase[Team17Request]):
     _request: Team17Request
-    _result: Response
+    _result: Team17Result
     response: Team17Response
 
     def _request_check(self) -> None:
@@ -114,13 +114,13 @@ class Team17Handler(HandlerBase[Team17Request]):
     def _data_operate(self) -> None:
         self._result = self._process(self._session, self._request.data)
 
-    def _process(self, db: Session, request: fnt.Team17Request) -> Response:
+    def _process(self, db: Session, request: fnt.Team17Request) -> Team17Result:
         if request.method not in ("GET", "HEAD"):
-            return Response(status=405)
+            return Team17Result(status=405)
         try:
             host = normalize_host(request.headers["host"])
         except (KeyError, ValueError):
-            return Response(status=400)
+            return Team17Result(status=400)
         row = storage.select_content_resources(
             db,
             {
@@ -130,8 +130,8 @@ class Team17Handler(HandlerBase[Team17Request]):
             },
         ).one_or_none()
         if not row:
-            return Response(status=404)
-        return Response(
+            return Team17Result(status=404)
+        return Team17Result(
             body=bytes(row.body) if row.body is not None else b"",
             headers={
                 "Content-Length": str(row.length),

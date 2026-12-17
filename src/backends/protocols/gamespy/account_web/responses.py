@@ -1,5 +1,5 @@
 from backends.library.abstractions.contracts import DataResponse
-from core.contracts.gateway import Response as AccountWebResult
+from core.contracts.gamespy.account_web_results import AccountWebResult
 
 
 class AccountWebResponse(DataResponse):

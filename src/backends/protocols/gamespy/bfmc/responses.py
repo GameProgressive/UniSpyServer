@@ -1,5 +1,5 @@
 from backends.library.abstractions.contracts import DataResponse
-from core.contracts.gateway import Response as BFMCResult
+from core.contracts.gamespy.bfmc_results import BFMCResult
 
 
 class BFMCResponse(DataResponse):

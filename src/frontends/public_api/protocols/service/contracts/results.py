@@ -1,3 +1,1 @@
-from core.contracts.gateway import Response as CatalogResult
-
-__all__ = ["CatalogResult"]
+from core.contracts.public_api.service_results import CatalogResult as CatalogResult

@@ -16,7 +16,9 @@ from backends.library.database.protocols.nintendo_wifi_connection import (
     DwcWc24Accounts,
     DwcWc24Mail,
 )
-from core.contracts.nintendo_wifi_connection.http import Response
+from core.contracts.nintendo_wifi_connection.wii_connect_24_results import (
+    WiiConnect24Result,
+)
 from core.contracts.nintendo_wifi_connection.mail import Letter
 from core.settings import runtime_options
 
@@ -39,16 +41,16 @@ def _digest(key: str, value: str) -> str:
 
 def _response(
     code: int = 100, msg: str = "Success.", status: int = 200, /, **fields: object
-) -> Response:
+) -> WiiConnect24Result:
     body = f"cd={code}\nmsg={msg}\n" + "".join(f"{k}={v}\n" for k, v in fields.items())
-    return Response(
+    return WiiConnect24Result(
         status=status,
         body=body.encode(),
         headers={"content-type": "text/plain;charset=utf-8", "server": "WiiConnect24"},
     )
 
 
-def _account(db: Session, key: str, mlid: str) -> Response:
+def _account(db: Session, key: str, mlid: str) -> WiiConnect24Result:
     if not MLID.fullmatch(mlid):
         return _response(610, "Invalid Wii Friend Code.")
     passwd, check = _random(16), _random(32)
@@ -73,7 +75,7 @@ def _account(db: Session, key: str, mlid: str) -> Response:
 
 def _check(
     db: Session, key: str, check: str, challenge: str, interval: str
-) -> Response:
+) -> WiiConnect24Result:
     if not check or not challenge:
         return _response(320, "Unable to parse parameters.")
     mlid = db.scalar(
@@ -150,7 +152,7 @@ def store(db: Session, sender: str, letter: Letter) -> int:
     return len(saved.all())
 
 
-def _receive(db: Session, mlid: str, limit: int) -> Response:
+def _receive(db: Session, mlid: str, limit: int) -> WiiConnect24Result:
     total = db.scalar(
         sa.select(sa.func.count())
         .select_from(DwcWc24Mail)
@@ -211,7 +213,7 @@ def _receive(db: Session, mlid: str, limit: int) -> Response:
         )
         out.extend(payload + b"\r\n")
     out.extend(f"--{boundary}--\r\n".encode())
-    return Response(
+    return WiiConnect24Result(
         body=bytes(out),
         headers={
             "content-type": f"multipart/mixed; boundary={boundary}",
@@ -220,10 +222,12 @@ def _receive(db: Session, mlid: str, limit: int) -> Response:
     )
 
 
-def dispatch(db: Session, request: fnt.WiiConnect24Request, action: str) -> Response:
+def dispatch(
+    db: Session, request: fnt.WiiConnect24Request, action: str
+) -> WiiConnect24Result:
     key = runtime_options.get("UNISPY_WIICONNECT24_HASH_KEY", "").strip()
     if not key:
-        return Response(status=503)
+        return WiiConnect24Result(status=503)
     fields = request.command.fields
     messages = request.command.messages
     if fields is None:
@@ -239,7 +243,7 @@ def dispatch(db: Session, request: fnt.WiiConnect24Request, action: str) -> Resp
             not re.fullmatch(r"[0-9]{1,10}", interval)
             or not 0 < int(interval) <= 0xFFFFFFFF
         ):
-            return Response(status=503)
+            return WiiConnect24Result(status=503)
         response = _check(
             db, key, fields.get("mlchkid", ""), fields.get("chlng", ""), interval
         )

@@ -14,7 +14,10 @@ from sqlalchemy.orm import Session
 import core.contracts.nintendo_wifi_connection.wii_connect_24_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.nintendo_wifi_connection.admin import authorized
-from core.contracts.nintendo_wifi_connection.http import Request, Response
+from core.contracts.nintendo_wifi_connection.http import Request
+from core.contracts.nintendo_wifi_connection.wii_connect_24_results import (
+    WiiConnect24Result,
+)
 
 from . import data as storage
 from . import mail
@@ -32,14 +35,14 @@ def _key(value: str) -> str:
     return name
 
 
-def _download(db: Session, request: Request) -> Response:
+def _download(db: Session, request: Request) -> WiiConnect24Result:
     try:
         key = _key(unquote(request.path.split("/", 2)[2]))
     except ValueError:
-        return Response(status=404)
+        return WiiConnect24Result(status=404)
     row = storage.select_wc24_download_content(db, {"key": key}).first()
     if not row:
-        return Response(status=404)
+        return WiiConnect24Result(status=404)
     timestamp = int(row.updated_at.timestamp())
     headers = {"etag": row.etag, "last-modified": formatdate(timestamp, usegmt=True)}
     if "if-none-match" in request.headers:
@@ -47,15 +50,15 @@ def _download(db: Session, request: Request) -> Response:
             part.strip() in ("*", row.etag)
             for part in request.headers["if-none-match"].split(",")
         ):
-            return Response(status=304, headers=headers)
+            return WiiConnect24Result(status=304, headers=headers)
     elif since := request.headers.get("if-modified-since"):
         try:
             if parsedate_to_datetime(since).timestamp() >= timestamp:
-                return Response(status=304, headers=headers)
+                return WiiConnect24Result(status=304, headers=headers)
         except (ValueError, OverflowError, OSError):
             pass
     headers.update({"server": "WiiConnect24", "content-type": row.content_type})
-    return Response(headers=headers, body=bytes(row.body))
+    return WiiConnect24Result(headers=headers, body=bytes(row.body))
 
 
 class Task(BaseModel):
@@ -78,7 +81,7 @@ class Task(BaseModel):
     enabled: bool = True
 
 
-def _list(db: Session, resource: str, request: Request) -> Response:
+def _list(db: Session, resource: str, request: Request) -> WiiConnect24Result:
     params = dict(parse_qsl(request.query, max_num_fields=20))
     owner = params.get("owner_mlid", "")
     cursor = params.get("after_mlid", "")
@@ -99,18 +102,18 @@ def _list(db: Session, resource: str, request: Request) -> Response:
         )
         result = list(tasks)
     else:
-        return Response(status=404)
-    return Response(
+        return WiiConnect24Result(status=404)
+    return WiiConnect24Result(
         headers={"content-type": "application/json"}, body=json.dumps(result).encode()
     )
 
 
-def _operator(db: Session, request: fnt.WiiConnect24Request) -> Response:
+def _operator(db: Session, request: fnt.WiiConnect24Request) -> WiiConnect24Result:
     resource = request.path.removeprefix(_OPERATOR)
     if request.method == "GET":
         return _list(db, resource, request)
     if request.method not in ("POST", "DELETE"):
-        return Response(status=405)
+        return WiiConnect24Result(status=405)
     data = json.loads(request.body)
     if not isinstance(data, dict) or "\\u0000" in json.dumps(data):
         raise ValueError
@@ -118,7 +121,7 @@ def _operator(db: Session, request: fnt.WiiConnect24Request) -> Response:
         key = _key(data["key"])
         if request.method == "DELETE":
             storage.delete_wc24_download_content(db, {"key": key})
-            return Response(status=204)
+            return WiiConnect24Result(status=204)
         body = base64.b64decode(data["body_base64"], validate=True)
         if not 0 < len(body) <= 512000:
             raise ValueError
@@ -133,7 +136,7 @@ def _operator(db: Session, request: fnt.WiiConnect24Request) -> Response:
         key = _key(data["task_id"])
         if request.method == "DELETE":
             storage.delete_wc24_download_tasks(db, {"id": key})
-            return Response(status=204)
+            return WiiConnect24Result(status=204)
         task = Task.model_validate(data)
         task.task_id = key
         task.content_key = _key(task.content_key)
@@ -146,11 +149,11 @@ def _operator(db: Session, request: fnt.WiiConnect24Request) -> Response:
             if not mail.MLID.fullmatch(task.owner_mlid):
                 raise ValueError
             if not storage.select_wc24_accounts_operator(db, {"id": task.owner_mlid}):
-                return Response(status=404)
+                return WiiConnect24Result(status=404)
         if not storage.select_wc24_download_content_operator(
             db, {"key": task.content_key}
         ):
-            return Response(status=404)
+            return WiiConnect24Result(status=404)
         storage.insert_wc24_download_tasks(
             db,
             {
@@ -172,21 +175,21 @@ def _operator(db: Session, request: fnt.WiiConnect24Request) -> Response:
         ):
             raise ValueError
         if not storage.select_wc24_accounts_2(db, {"id": recipient}):
-            return Response(status=404)
+            return WiiConnect24Result(status=404)
         if len(request.command.messages) != 1:
-            return Response(status=400)
+            return WiiConnect24Result(status=400)
         item = request.command.messages[0]
         if item.body != body or item.recipients != [recipient]:
-            return Response(status=400)
+            return WiiConnect24Result(status=400)
         mail.store(db, sender, item)
     else:
-        return Response(status=404)
-    return Response(status=204)
+        return WiiConnect24Result(status=404)
+    return WiiConnect24Result(status=204)
 
 
 class WiiConnect24Handler(HandlerBase[WiiConnect24Request]):
     _request: WiiConnect24Request
-    _result: Response
+    _result: WiiConnect24Result
     response: WiiConnect24Response
 
     def _request_check(self) -> None:
@@ -194,37 +197,41 @@ class WiiConnect24Handler(HandlerBase[WiiConnect24Request]):
 
     def _data_operate(self) -> None:
         if self._error:
-            self._result = Response(status=self._error)
+            self._result = WiiConnect24Result(status=self._error)
             return
         self._result = self._process(self._session, self._request.data)
 
-    def _process(self, db: Session, request: fnt.WiiConnect24Request) -> Response:
+    def _process(
+        self, db: Session, request: fnt.WiiConnect24Request
+    ) -> WiiConnect24Result:
         if request.path.startswith(_OPERATOR):
             if not authorized(request, _TOKEN):
-                return Response(status=401 if runtime_options.get(_TOKEN) else 404)
+                return WiiConnect24Result(
+                    status=401 if runtime_options.get(_TOKEN) else 404
+                )
             if len(request.body) > 12 * 1024**2:
-                return Response(status=413)
+                return WiiConnect24Result(status=413)
             try:
                 return _operator(db, request)
             except (ValueError, TypeError, AttributeError, KeyError, RecursionError):
-                return Response(status=400)
+                return WiiConnect24Result(status=400)
         if len(request.body) > 1024**2:
-            return Response(status=413)
+            return WiiConnect24Result(status=413)
         if request.path == "/" and request.method in ("GET", "HEAD"):
-            return Response(
+            return WiiConnect24Result(
                 body=b"ok", headers={"content-type": "text/plain; charset=utf-8"}
             )
         if request.path.startswith(("/download/", "/content/")):
             return (
                 _download(db, request)
                 if request.method in ("GET", "HEAD")
-                else Response(status=405)
+                else WiiConnect24Result(status=405)
             )
         match = re.fullmatch(r"/cgi-bin/([a-z]+)\.cgi", request.path)
         if not match or match[1] not in mail.CGI:
-            return Response(status=404)
+            return WiiConnect24Result(status=404)
         return (
             mail.dispatch(db, request, match[1])
             if request.method == "POST"
-            else Response(status=405)
+            else WiiConnect24Result(status=405)
         )

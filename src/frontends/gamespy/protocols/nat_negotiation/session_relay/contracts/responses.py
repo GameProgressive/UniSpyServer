@@ -1,6 +1,6 @@
 import json
 
-from .results import Response
+from core.contracts.gateway import Response
 
 
 def _reply(data, status=200):

@@ -13,7 +13,8 @@ from sqlalchemy.orm import Session
 import core.contracts.nintendo_wifi_connection.wapp_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.nintendo_wifi_connection.admin import authorized
-from core.contracts.nintendo_wifi_connection.http import Request, Response
+from core.contracts.nintendo_wifi_connection.http import Request
+from core.contracts.nintendo_wifi_connection.wapp_results import WAPPResult
 from core.settings import runtime_options
 
 from . import data as storage
@@ -90,35 +91,35 @@ def _matches(tags: str, etag: str) -> bool:
     return matched
 
 
-def _publish(db: Session, request: Request) -> Response:
+def _publish(db: Session, request: Request) -> WAPPResult:
     if not runtime_options.get(_TOKEN, "").strip():
-        return Response(status=404)
+        return WAPPResult(status=404)
     if not authorized(request, _TOKEN):
-        return Response(status=401)
+        return WAPPResult(status=401)
     if request.method != "POST":
-        return Response(status=405)
+        return WAPPResult(status=405)
     if len(request.body) > _MAX_BYTES:
-        return Response(status=413)
+        return WAPPResult(status=413)
     if (
         request.headers.get("content-type", "").partition(";")[0].strip().lower()
         != "application/json"
     ):
-        return Response(status=415)
+        return WAPPResult(status=415)
     try:
         data = _Publication.model_validate_json(request.body, strict=True)
         body = base64.b64decode(data.body_base64.strip(), validate=True)
     except ValueError:
-        return Response(status=400)
+        return WAPPResult(status=400)
     path = _asset_path(data.path)
     if not path or not 1 <= len(body) <= _MAX_BYTES:
-        return Response(status=400)
+        return WAPPResult(status=400)
     mime = (data.content_type or "").strip()
     if not 1 <= len(mime) <= 128 or not mime.isascii() or not mime.isprintable():
         mime = "application/octet-stream"
     date = (data.last_modified or "").strip()
     modified = _http_date(date) if date else datetime.now(UTC).replace(microsecond=0)
     if modified is None:
-        return Response(status=400)
+        return WAPPResult(status=400)
     storage.insert_wapp_assets(
         db,
         {
@@ -129,12 +130,12 @@ def _publish(db: Session, request: Request) -> Response:
             "body": body,
         },
     )
-    return Response(status=204)
+    return WAPPResult(status=204)
 
 
 class WAPPHandler(HandlerBase[WAPPRequest]):
     _request: WAPPRequest
-    _result: Response
+    _result: WAPPResult
     response: WAPPResponse
 
     def _request_check(self) -> None:
@@ -142,27 +143,27 @@ class WAPPHandler(HandlerBase[WAPPRequest]):
 
     def _data_operate(self) -> None:
         if self._error:
-            self._result = Response(status=self._error)
+            self._result = WAPPResult(status=self._error)
             return
         self._result = self._process(self._session, self._request.data)
 
-    def _process(self, db: Session, request: fnt.WAPPRequest) -> Response:
+    def _process(self, db: Session, request: fnt.WAPPRequest) -> WAPPResult:
         if request.path == "/internal/wapp/assets":
             return _publish(db, request)
         if request.method not in ("GET", "HEAD"):
-            return Response(status=405)
+            return WAPPResult(status=405)
         if request.path == "/":
-            return Response(
+            return WAPPResult(
                 body=b"ok", headers={"Content-Type": "text/plain; charset=utf-8"}
             )
         path = _asset_path(unquote(request.path))
         if not path:
-            return Response(status=404)
+            return WAPPResult(status=404)
         # Keep the validator and content from the same revision without loading
         # a potentially multi-megabyte bytea for HEAD or a cache hit.
         asset = storage.select_wapp_assets_handle(db, {"path": path}).one_or_none()
         if not asset:
-            return Response(status=404)
+            return WAPPResult(status=404)
         modified = asset.last_modified.astimezone(UTC)
         headers = {
             "ETag": asset.etag,
@@ -175,12 +176,12 @@ class WAPPHandler(HandlerBase[WAPPRequest]):
             since = _http_date(request.headers.get("if-modified-since", ""))
             unchanged = since is not None and modified <= since
         if unchanged:
-            return Response(status=304, headers=headers)
+            return WAPPResult(status=304, headers=headers)
         headers["Content-Type"] = asset.content_type
         headers["Content-Length"] = str(asset.size)
         if request.method == "HEAD":
-            return Response(headers=headers)
+            return WAPPResult(headers=headers)
         body = storage.select_wapp_assets(db, {"path": path})
         if body is None:
-            return Response(status=404)
-        return Response(body=bytes(body), headers=headers)
+            return WAPPResult(status=404)
+        return WAPPResult(body=bytes(body), headers=headers)

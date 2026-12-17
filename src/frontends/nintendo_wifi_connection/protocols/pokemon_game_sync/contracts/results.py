@@ -1,5 +1,3 @@
-from core.contracts.nintendo_wifi_connection.http import (
-    Response as PokemonGameSyncResult,
+from core.contracts.nintendo_wifi_connection.pokemon_game_sync_results import (
+    PokemonGameSyncResult as PokemonGameSyncResult,
 )
-
-__all__ = ["PokemonGameSyncResult"]

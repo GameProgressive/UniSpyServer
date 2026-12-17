@@ -10,7 +10,7 @@ import core.contracts.gamespy.brigades_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.gamespy.certificate import verify
 from backends.protocols.gamespy.web_services.data import profile_for
-from core.contracts.gamespy.brigades_results import BrigadesResult as Response
+from core.contracts.gamespy.brigades_results import BrigadesResult
 from core.contracts.gateway import Request
 from core.settings import runtime_options
 
@@ -39,23 +39,23 @@ class Match(BaseModel):
     target_profile_nickname: Label | None = None
 
 
-def _match(db: Session, request: Request, authorization: str) -> Response:
+def _match(db: Session, request: Request, authorization: str) -> BrigadesResult:
     token = runtime_options.get("UNISPY_BRIGADES_INTERNAL_TOKEN")
     if not token:
-        return Response(status=404)
+        return BrigadesResult(status=404)
     if request.method != "POST":
-        return Response(status=405)
+        return BrigadesResult(status=405)
     if not hmac.compare_digest(authorization.encode(), f"Bearer {token}".encode()):
-        return Response(status=401)
+        return BrigadesResult(status=401)
     try:
         entry = Match.model_validate_json(request.body)
     except ValidationError:
-        return Response(status=400)
+        return BrigadesResult(status=400)
     if not entry.action or not entry.match_id:
-        return Response(status=400)
+        return BrigadesResult(status=400)
     game = storage.select_brigades_groups(db, {"bid": entry.brigade_id})
     if game is None:
-        return Response(status=404)
+        return BrigadesResult(status=404)
     store = Store(db, game, entry.instigating_profile_id)
     store.bid = entry.brigade_id
     store.record(
@@ -67,7 +67,7 @@ def _match(db: Session, request: Request, authorization: str) -> Response:
         actor_name=entry.source_profile_nickname or "",
         target_name=entry.target_profile_nickname or "",
     )
-    return Response(status=204)
+    return BrigadesResult(status=204)
 
 
 def _authenticate(
@@ -85,7 +85,7 @@ def _authenticate(
 
 class BrigadesHandler(HandlerBase[BrigadesRequest]):
     _request: BrigadesRequest
-    _result: Response
+    _result: BrigadesResult
     response: BrigadesResponse
 
     def _request_check(self) -> None:
@@ -94,25 +94,25 @@ class BrigadesHandler(HandlerBase[BrigadesRequest]):
     def _data_operate(self) -> None:
         self._result = self._process(self._session, self._request.data)
 
-    def _process(self, db: Session, request: fnt.BrigadesRequest) -> Response:
+    def _process(self, db: Session, request: fnt.BrigadesRequest) -> BrigadesResult:
         headers = {k.lower(): v for k, v in request.headers.items()}
         if len(headers) != len(request.headers):
-            return Response(status=400)
+            return BrigadesResult(status=400)
         if request.path == "/internal/brigades/matches":
             return _match(db, request, headers.get("authorization", ""))
         if request.path != "/BrigadesService.svc":
-            return Response(status=404)
+            return BrigadesResult(status=404)
         if request.method == "GET":
-            return Response(
+            return BrigadesResult(
                 headers={"Content-Type": "text/plain; charset=utf-8"},
                 body=b"GameSpy Brigades endpoint",
             )
         if request.method != "POST":
-            return Response(status=405)
+            return BrigadesResult(status=405)
         try:
             action = soap.parse(request, headers.get("soapaction", ""))
         except ValueError:
-            return Response(status=400, body=b"Malformed SOAP body or action")
+            return BrigadesResult(status=400, body=b"Malformed SOAP body or action")
         try:
             node = request.command.fields.model_dump(by_alias=True, exclude_none=True)
             game = request.command.game_id

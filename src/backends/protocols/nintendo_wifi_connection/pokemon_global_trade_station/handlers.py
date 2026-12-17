@@ -8,10 +8,13 @@ from sqlalchemy.orm import Session
 import core.contracts.nintendo_wifi_connection.pokemon_global_trade_station_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.nintendo_wifi_connection.pokemon import plain, resolve
-from core.contracts.nintendo_wifi_connection.http import Response
+from core.contracts.nintendo_wifi_connection.http import NintendoHttpPayload
 
 from . import battle, world
 from . import data as storage
+from core.contracts.nintendo_wifi_connection.pokemon_global_trade_station_results import (
+    PokemonGTSResult,
+)
 from .requests import PokemonGTSRequest
 from .responses import PokemonGTSResponse
 
@@ -66,7 +69,7 @@ def _profile(
     body: bytes | None,
     now: int,
     special_profile: bool,
-) -> bytes | Response:
+) -> bytes | NintendoHttpPayload:
     if body is None:
         mode = _INFO_MODE.get(
             runtime_options.get("UNISPY_PKMN_GTS_INFO_MODE", "available")
@@ -91,7 +94,7 @@ def _profile(
 
 class PokemonGTSHandler(HandlerBase[PokemonGTSRequest]):
     _request: PokemonGTSRequest
-    _result: Response
+    _result: PokemonGTSResult
     response: PokemonGTSResponse
 
     def _request_check(self) -> None:
@@ -99,19 +102,23 @@ class PokemonGTSHandler(HandlerBase[PokemonGTSRequest]):
 
     def _data_operate(self) -> None:
         if self._error:
-            self._result = Response(status=self._error)
+            self._result = PokemonGTSResult(status=self._error)
             return
         if self._request.data.path == "/" and self._request.data.method in (
             "GET",
             "HEAD",
         ):
-            self._result = Response(
+            self._result = PokemonGTSResult(
                 body=b"ok", headers={"Content-Type": "text/plain; charset=utf-8"}
             )
             return
-        self._result = self._process(self._session, self._request.data)
+        self._result = PokemonGTSResult.model_validate(
+            self._process(self._session, self._request.data), from_attributes=True
+        )
 
-    def _process(self, db: Session, request: fnt.PokemonGTSRequest) -> Response:
+    def _process(
+        self, db: Session, request: fnt.PokemonGTSRequest
+    ) -> NintendoHttpPayload:
         if request.path == "/" and request.method in {"GET", "HEAD"}:
             return plain("ok")
         route = _ROUTES.get(request.path)
@@ -130,7 +137,7 @@ class PokemonGTSHandler(HandlerBase[PokemonGTSRequest]):
         if ttl <= 0 or (fled_after is not None and fled_after < 0):
             return plain("invalid GTS lifetime", 503)
         resolved = resolve(db, request, key, ttl)
-        if isinstance(resolved, Response):
+        if isinstance(resolved, NintendoHttpPayload):
             return resolved
         pid, body = resolved
         now = int(time.time())
@@ -159,8 +166,8 @@ class PokemonGTSHandler(HandlerBase[PokemonGTSRequest]):
                 result = world.handle(
                     db, generation, pid, action, request.command, now, fled_after
                 )
-        if isinstance(result, Response):
+        if isinstance(result, NintendoHttpPayload):
             return result
-        return Response(
+        return NintendoHttpPayload(
             body=result, headers={"Content-Type": "application/octet-stream"}
         )

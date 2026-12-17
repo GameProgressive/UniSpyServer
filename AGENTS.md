@@ -52,6 +52,13 @@ Paths are relative to the repository root.
 
 ### Result
 
+- Use neutral payload names such as `GatewayPayload` and `NintendoHttpPayload`
+  for fields common to backend results and transport responses. Derive concrete
+  protocol results from the shared result base even when they add no fields.
+  Do not alias a Response to a Result, alias a Result to a Response, or make a
+  Result inherit a transport Response. Both sides must import the same concrete
+  result. Keep the protocol's response builder in its own responses.py.
+
 - Define `XxxResult(ResultBase)` once in shared `contracts/<protocol>/results.py`
   under `src/core/`. Use typed fields and explicit Pydantic models for nested
   records, as in `NickResultData` and `NicksResult`.

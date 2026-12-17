@@ -1,3 +1,3 @@
-from core.contracts.nintendo_wifi_connection.http import Response as PokemonPlazaResult
-
-__all__ = ["PokemonPlazaResult"]
+from core.contracts.nintendo_wifi_connection.pokemon_plaza_results import (
+    PokemonPlazaResult as PokemonPlazaResult,
+)

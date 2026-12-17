@@ -18,7 +18,7 @@ from backends.library.database.protocols.nintendo_wifi_connection import (
     DwcMkwRegions,
 )
 from core.contracts.nintendo_wifi_connection.mario_kart_wii_results import (
-    MKWRaceResult as Response,
+    MKWRaceResult,
 )
 
 RANKINGS = {"GetTopTenRankings", "GetTenAboveRankings", "GetFriendRankings"}
@@ -332,14 +332,14 @@ def _run(db: Session, command: fnt.RaceCommand, result: dict) -> None:
         _rankings(db, command, result)
 
 
-def soap(db: Session, request: fnt.MKWRaceRequest) -> Response:
+def soap(db: Session, request: fnt.MKWRaceRequest) -> MKWRaceResult:
     command = request.command
     if command.malformed:
-        return Response(status=400, body=b"invalid soap body")
+        return MKWRaceResult(status=400, body=b"invalid soap body")
     action = command.command_name
     header = request.headers.get("soapaction", "").strip().strip('"').rsplit("/", 1)[-1]
     if action not in ACTIONS or (header in ACTIONS and header != action):
-        return Response(status=400, body=b"missing or unsupported SOAPAction")
+        return MKWRaceResult(status=400, body=b"missing or unsupported SOAPAction")
     result = {}
     try:
         with db.begin_nested():
@@ -349,4 +349,4 @@ def soap(db: Session, request: fnt.MKWRaceRequest) -> Response:
         code = 7
     except SQLAlchemyError:
         code = 6
-    return Response(command_name=action, code=code, **(result if not code else {}))
+    return MKWRaceResult(command_name=action, code=code, **(result if not code else {}))

@@ -13,26 +13,26 @@ import core.contracts.nintendo_wifi_connection.pokemon_plaza_requests as fnt_pla
 from backends.library.database.protocols.nintendo_wifi_connection import (
     DwcPkmnWrapperTokens,
 )
-from core.contracts.nintendo_wifi_connection.http import Response
+from core.contracts.nintendo_wifi_connection.http import NintendoHttpPayload
 from core.contracts.nintendo_wifi_connection.pokemon import sign_token
 
 _MAX_TOKENS = 16384
 
 
-def plain(body: str, status: int = 200) -> Response:
-    return Response(
+def plain(body: str, status: int = 200) -> NintendoHttpPayload:
+    return NintendoHttpPayload(
         body=body.encode(),
         status=status,
         headers={"Content-Type": "text/plain; charset=utf-8"},
     )
 
 
-def _error(reason: str) -> Response:
+def _error(reason: str) -> NintendoHttpPayload:
     # Clients expect these fields padded to exactly 22 bytes.
     return plain(f"error: {reason:<15}")
 
 
-def _challenge(db: Session, path: str, pid: int, ttl: int) -> Response:
+def _challenge(db: Session, path: str, pid: int, ttl: int) -> NintendoHttpPayload:
     # Serialize admission only. Atomic DELETE ... RETURNING consumes challenges
     # without blocking unrelated requests, even with multiple backend workers.
     db.execute(
@@ -97,7 +97,7 @@ def resolve(
     request: fnt_gts.PokemonGTSRequest | fnt_plaza.PokemonPlazaRequest,
     key: str,
     ttl: int = 300,
-) -> Response | tuple[int, bytes]:
+) -> NintendoHttpPayload | tuple[int, bytes]:
     """Call only after matching a known route. Never trust a raw body as a PID proof."""
     pid = request.command.pid
     if request.command.error == "pid" and request.command.proof is None:

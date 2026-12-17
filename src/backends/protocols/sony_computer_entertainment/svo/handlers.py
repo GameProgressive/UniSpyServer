@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 import core.contracts.sony_computer_entertainment.svo_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
-from core.contracts.gateway import Response
+from core.contracts.sony_computer_entertainment.svo_results import SVOResult
 
 from . import data as storage
 from . import templates
@@ -27,7 +27,7 @@ def _auth_hash(key: str) -> bytes:
 
 
 def _login(
-    db: Session, request: fnt.SVORequest, lang: str, sp: bool, out: Response
+    db: Session, request: fnt.SVORequest, lang: str, sp: bool, out: SVOResult
 ) -> None:
     name, sig = request.command.name, request.command.signature
     if not name or not re.fullmatch(r"[A-Za-z0-9+/%=._-]{0,4096}", sig):
@@ -66,7 +66,7 @@ def _login(
 
 class SVOHandler(HandlerBase[SVORequest]):
     _request: SVORequest
-    _result: Response
+    _result: SVOResult
     response: SVOResponse
 
     def _request_check(self) -> None:
@@ -75,22 +75,22 @@ class SVOHandler(HandlerBase[SVORequest]):
     def _data_operate(self) -> None:
         self._result = self._process(self._session, self._request.data)
 
-    def _process(self, db: Session, request: fnt.SVORequest) -> Response:
+    def _process(self, db: Session, request: fnt.SVORequest) -> SVOResult:
         if len(request.body) > 1024**2:
-            return Response(status=413)
+            return SVOResult(status=413)
         if request.path.split("/", 2)[1] != PREFIX[1:]:
-            return Response(status=404, headers={"content-type": XML})
+            return SVOResult(status=404, headers={"content-type": XML})
         client_mac = request.headers.get("x-svomac", "")
         if len(client_mac) != 32 or not client_mac.isascii():
-            return Response(status=403, headers={"content-type": XML})
+            return SVOResult(status=403, headers={"content-type": XML})
         mac = hashlib.md5(
             client_mac.encode() + b"sp9ck0348sld00000000000000000000",
             usedforsecurity=False,
         )
-        out = Response(headers={"x-svomac": mac.hexdigest(), "content-type": XML})
+        out = SVOResult(headers={"x-svomac": mac.hexdigest(), "content-type": XML})
         domain = runtime_options.get("UNISPY_SVO_DOMAIN", "127.0.0.1")
         if not re.fullmatch("[A-Za-z0-9.-]{1,253}", domain):
-            return Response(status=503)
+            return SVOResult(status=503)
         base = f"http://{domain}:10060{PREFIX}/"
         lang = request.command.language
         if not re.fullmatch(r"[0-9]{1,10}", lang):

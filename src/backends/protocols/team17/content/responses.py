@@ -1,5 +1,5 @@
 from backends.library.abstractions.contracts import DataResponse
-from core.contracts.gateway import Response as Team17Result
+from core.contracts.team17.content_results import Team17Result
 
 
 class Team17Response(DataResponse):

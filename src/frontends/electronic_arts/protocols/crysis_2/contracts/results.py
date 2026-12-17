@@ -1,3 +1,3 @@
-from core.contracts.gateway import Response as Crysis2Result
-
-__all__ = ["Crysis2Result"]
+from core.contracts.electronic_arts.crysis_2_results import (
+    Crysis2Result as Crysis2Result,
+)

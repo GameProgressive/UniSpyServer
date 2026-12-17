@@ -63,6 +63,8 @@ class PacketHandler(CmdHandlerBase):
         raw = self.send(self.path, self.fields)
         if self.operation is not None and raw.get("operation") != self.operation:
             raise ValueError("Unexpected command response")
+        if isinstance(raw, BaseModel) and not isinstance(raw, self.result_type):
+            raw = raw.model_dump()
         self._result = self.result_type.model_validate(raw)
 
     def _response_construct(self):

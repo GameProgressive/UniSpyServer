@@ -6,7 +6,12 @@ import struct
 from time import monotonic
 
 from core.configs import CONFIG
-from core.contracts.nintendo_wifi_connection.http import MAX_REPLY, Request, Response
+from core.contracts.nintendo_wifi_connection.http import (
+    MAX_REPLY,
+    NintendoHttpPayload,
+    Request,
+    Response,
+)
 from core.contracts.nintendo_wifi_connection.services import (
     GENERATIONS,
     ServiceName,
@@ -70,14 +75,16 @@ class ConsoleClient(PacketClient):
         return self.exchange(ServiceName(self.server_config.server_name), packet, post)
 
 
-def _post(path: str, envelope: dict) -> Response:
+def _post(path: str, envelope: dict) -> NintendoHttpPayload:
     import json
 
     from core.contracts.nintendo_wifi_connection.mario_kart_wii_results import (
         MKWRaceResult,
     )
 
-    result_type = MKWRaceResult if path == ROUTES[ServiceName.MKW.value] else Response
+    result_type = (
+        MKWRaceResult if path == ROUTES[ServiceName.MKW.value] else NintendoHttpPayload
+    )
 
     try:
         with backend.post(

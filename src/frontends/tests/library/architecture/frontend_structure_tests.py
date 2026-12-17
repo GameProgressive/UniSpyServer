@@ -146,6 +146,61 @@ class StructureTests(TestCase):
                         getattr(api, op + "Result"),
                     )
 
+    def test_payload_results_are_distinct_from_transport_replies(self):
+        from importlib import import_module
+
+        from core.contracts import gateway
+        from core.contracts.nintendo_wifi_connection import http
+        from frontends.tests.support.console_listeners import SERVICES as console
+        from frontends.tests.support.gateway_listeners import SERVICES as gateways
+
+        for service in [*gateways.values(), *console.values()]:
+            package = service.__module__.rsplit(".", 2)[0] + ".contracts"
+            responses = import_module(package + ".responses")
+            results = import_module(package + ".results")
+            for name, cls in vars(responses).items():
+                if not isinstance(cls, type) or cls.__module__ != responses.__name__:
+                    continue
+                result = cls.__annotations__["_result"]
+                if issubclass(result, gateway.GatewayPayload):
+                    transport = gateway.Response
+                elif issubclass(result, http.NintendoHttpPayload):
+                    transport = http.Response
+                else:
+                    continue
+                with self.subTest(package=package, response=name):
+                    result_name = name.removesuffix("Response") + "Result"
+                    self.assertEqual(result.__name__, result_name)
+                    self.assertIs(result, getattr(results, result_name))
+                    self.assertFalse(issubclass(result, transport))
+                    self.assertFalse(issubclass(transport, result))
+
+    def test_blaze_result_and_response_round_trip(self):
+        from core.contracts import gateway
+        from core.contracts.electronic_arts.blaze_redirector_results import (
+            BlazeRedirectorResult,
+        )
+        from frontends.electronic_arts.protocols.blaze_redirector.contracts.responses import (
+            BlazeRedirectorResponse,
+        )
+
+        result = BlazeRedirectorResult(
+            status=503,
+            body=b"\x00\xff",
+            close=True,
+            deliveries=[gateway.Delivery(body=b"\xff")],
+            cookies=["session=abc"],
+            headers={"X-Test": "ok"},
+        )
+        restored = BlazeRedirectorResult.model_validate_json(result.model_dump_json())
+        response = BlazeRedirectorResponse(restored)
+        response.build()
+        self.assertIsInstance(response.sending_buffer, gateway.Response)
+        self.assertIsNot(response.sending_buffer, restored)
+        self.assertEqual(response.sending_buffer.model_dump(), result.model_dump())
+        response.sending_buffer.headers.clear()
+        self.assertEqual(restored.headers, {"X-Test": "ok"})
+
     def test_frontend_contracts(self):
         from importlib import import_module
         from typing import get_type_hints

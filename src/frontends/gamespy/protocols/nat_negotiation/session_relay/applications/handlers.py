@@ -1,7 +1,7 @@
 from ..abstractions.handler import CmdHandlerBase
 from ..contracts import requests
 from ..contracts.responses import _reply
-from ..contracts.results import Response
+from core.contracts.gateway import Response
 
 
 class CreateHandler(CmdHandlerBase):

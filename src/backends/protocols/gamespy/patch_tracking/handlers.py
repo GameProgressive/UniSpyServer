@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 import core.contracts.gamespy.patch_tracking_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
-from core.contracts.gateway import Response
+from core.contracts.gamespy.patch_tracking_results import PTResult
 
 from . import data as storage
 from .requests import PTRequest
@@ -61,7 +61,7 @@ def _subscription(db: Session, params: dict[str, str]) -> bytes:
 
 def file_download(
     db: Session, params: dict[str, str], *, arcade: bool = False
-) -> Response:
+) -> PTResult:
     """Arcade shares the files but has a larger line buffer than the old PT SDK."""
     headers = (
         {
@@ -71,7 +71,7 @@ def file_download(
         if arcade
         else _TEXT
     )
-    invalid = Response(status=503 if arcade else 500, headers=headers)
+    invalid = PTResult(status=503 if arcade else 500, headers=headers)
     # Read metadata and mirrors from one snapshot even if the catalog is republished.
     rows = storage.with_pt_files(
         db,
@@ -82,7 +82,7 @@ def file_download(
         },
     ).all()
     if not rows:
-        return Response(status=404, headers=headers)
+        return PTResult(status=404, headers=headers)
     lines = [rows[0].description, rows[0].size]
     if (
         not arcade
@@ -106,7 +106,7 @@ def file_download(
         for line in lines
     ):
         return invalid
-    return Response(body=("\r\n".join(lines) + "\r\n").encode(), headers=headers)
+    return PTResult(body=("\r\n".join(lines) + "\r\n").encode(), headers=headers)
 
 
 def _observe(db: Session, p: dict[str, object]) -> None:
@@ -134,27 +134,27 @@ def _usage(db: Session, p: dict[str, object]) -> None:
     )
 
 
-def _patch(db: Session, p: dict[str, object]) -> Response:
+def _patch(db: Session, p: dict[str, object]) -> PTResult:
     route = storage.with_pt_current_versions(db, p).first()
     if route is None:
-        return Response(body=b"\\newver\\0\\final\\", headers=_TEXT)
+        return PTResult(body=b"\\newver\\0\\final\\", headers=_TEXT)
     url = route.download_url or ""
     if (
         len(route.title.encode()) > 254
         or len(url.encode()) > 100
         or re.search(r"[\\\r\n]", route.title + url)
     ):
-        return Response(status=500, headers=_TEXT)
+        return PTResult(status=500, headers=_TEXT)
     body = (
         f"\\newver\\1\\lockout\\{int(route.mandatory)}\\fpfileid\\{route.file_id or 0}"
         f"\\newvername\\{route.title}\\dlurl\\{url}\\final\\"
     )
-    return Response(body=body.encode(), headers=_TEXT)
+    return PTResult(body=body.encode(), headers=_TEXT)
 
 
 class PTHandler(HandlerBase[PTRequest]):
     _request: PTRequest
-    _result: Response
+    _result: PTResult
     response: PTResponse
 
     def _request_check(self) -> None:
@@ -163,14 +163,14 @@ class PTHandler(HandlerBase[PTRequest]):
     def _data_operate(self) -> None:
         self._result = self._process(self._session, self._request.data)
 
-    def _process(self, db: Session, request: fnt.PTRequest) -> Response:
+    def _process(self, db: Session, request: fnt.PTRequest) -> PTResult:
         path = request.path
         if path not in {_VERSION, _BEACON, "/dlfileraw.asp", "/motd/validate.asp"}:
-            return Response(status=404)
+            return PTResult(status=404)
         if request.method not in {"GET", "HEAD"}:
-            return Response(status=405, headers={"allow": "GET, HEAD"})
+            return PTResult(status=405, headers={"allow": "GET, HEAD"})
         if request.method == "HEAD" and path in {_VERSION, _BEACON}:
-            return Response(headers=_TEXT)
+            return PTResult(headers=_TEXT)
         try:
             params: dict[str, str] = {}
             for name, value in request.command.parameters():
@@ -180,7 +180,7 @@ class PTHandler(HandlerBase[PTRequest]):
             if path == "/dlfileraw.asp":
                 return file_download(db, params)
             if path == "/motd/validate.asp":
-                return Response(body=_subscription(db, params), headers=_TEXT)
+                return PTResult(body=_subscription(db, params), headers=_TEXT)
             now = int(time.time())
             p: dict[str, object] = {
                 "product": _number(params["productid"]),
@@ -193,8 +193,8 @@ class PTHandler(HandlerBase[PTRequest]):
                 "bucket": now - now % 3600,
             }
         except (ValueError, KeyError):
-            return Response(status=400, headers=_TEXT)
+            return PTResult(status=400, headers=_TEXT)
         _observe(db, p)
         if path == _BEACON or "userid" in params or params.get("uniqueid"):
             _usage(db, p)
-        return _patch(db, p) if path == _VERSION else Response(headers=_TEXT)
+        return _patch(db, p) if path == _VERSION else PTResult(headers=_TEXT)

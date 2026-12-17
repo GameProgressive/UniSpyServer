@@ -84,5 +84,5 @@ from pydantic import Field
 from . import http as http
 
 
-class GameStats2Result(http.Response):
+class GameStats2Result(http.NintendoHttpResultBase):
     proof: str | None = Field(default=None, pattern=r"^[0-9a-f]{40}$", repr=False)

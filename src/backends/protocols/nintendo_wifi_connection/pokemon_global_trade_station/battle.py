@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from backends.library.database.protocols.nintendo_wifi_connection import DwcGtsBattle
 from backends.protocols.nintendo_wifi_connection.pokemon import plain
-from core.contracts.nintendo_wifi_connection.http import Response
+from core.contracts.nintendo_wifi_connection.http import NintendoHttpPayload
 from core.contracts.nintendo_wifi_connection.pokemon import Query
 
 _ROOM_LIMIT = 4096
@@ -164,7 +164,7 @@ def _upload(
 
 def handle(
     db: Session, generation: int, pid: int, action: str, data: Query
-) -> bytes | Response:
+) -> bytes | NintendoHttpPayload:
     if action == "roomnum":
         return b"\x32\x00"
     size, upload_len = (228, 239) if generation == 4 else (240, 388)

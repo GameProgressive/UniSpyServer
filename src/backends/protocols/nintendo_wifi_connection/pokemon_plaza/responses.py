@@ -1,5 +1,7 @@
 from backends.library.abstractions.contracts import DataResponse
-from core.contracts.nintendo_wifi_connection.http import Response as PokemonPlazaResult
+from core.contracts.nintendo_wifi_connection.pokemon_plaza_results import (
+    PokemonPlazaResult,
+)
 
 
 class PokemonPlazaResponse(DataResponse):

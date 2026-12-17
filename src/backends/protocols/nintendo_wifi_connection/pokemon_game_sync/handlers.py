@@ -11,7 +11,9 @@ from sqlalchemy.orm import Session
 
 import core.contracts.nintendo_wifi_connection.pokemon_game_sync_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
-from core.contracts.nintendo_wifi_connection.http import Response
+from core.contracts.nintendo_wifi_connection.pokemon_game_sync_results import (
+    PokemonGameSyncResult,
+)
 
 from . import data as storage
 from .requests import PokemonGameSyncRequest
@@ -74,8 +76,8 @@ def _enabled(name: str, default: bool = False) -> bool:
     )
 
 
-def _reply(code: int = 0, payload: bytes = b"") -> Response:
-    return Response(
+def _reply(code: int = 0, payload: bytes = b"") -> PokemonGameSyncResult:
+    return PokemonGameSyncResult(
         body=struct.pack("<I124x", code) + payload,
         headers={"Content-Type": "text/plain"},
     )
@@ -95,7 +97,7 @@ def _number(value: str | None) -> int | None:
 
 class PokemonGameSyncHandler(HandlerBase[PokemonGameSyncRequest]):
     _request: PokemonGameSyncRequest
-    _result: Response
+    _result: PokemonGameSyncResult
     response: PokemonGameSyncResponse
 
     def _request_check(self) -> None:
@@ -103,39 +105,41 @@ class PokemonGameSyncHandler(HandlerBase[PokemonGameSyncRequest]):
 
     def _data_operate(self) -> None:
         if self._error:
-            self._result = Response(status=self._error)
+            self._result = PokemonGameSyncResult(status=self._error)
             return
         if self._request.data.path == "/" and self._request.data.method in (
             "GET",
             "HEAD",
         ):
-            self._result = Response(
+            self._result = PokemonGameSyncResult(
                 body=b"ok", headers={"Content-Type": "text/plain; charset=utf-8"}
             )
             return
         self._result = self._process(self._session, self._request.data)
 
-    def _process(self, db: Session, request: fnt.PokemonGameSyncRequest) -> Response:
+    def _process(
+        self, db: Session, request: fnt.PokemonGameSyncRequest
+    ) -> PokemonGameSyncResult:
         if request.path != "/dsio/gw":
-            return Response(status=404)
+            return PokemonGameSyncResult(status=404)
         if request.method not in ("GET", "POST"):
-            return Response(status=405)
+            return PokemonGameSyncResult(status=405)
         expected = runtime_options.get(_PREFIX + "BASIC_AUTH_HEADER")
         if (
             not expected
             or not expected.startswith("Basic ")
             or not expected[6:].strip()
         ):
-            return Response(status=503)
+            return PokemonGameSyncResult(status=503)
         if not hmac.compare_digest(
             request.headers.get("authorization", "").encode(), expected.encode()
         ):
-            return Response(status=401)
+            return PokemonGameSyncResult(status=401)
         try:
             params = request.command.parameters()
             query = dict(params)
             if len(query) != len(params):
-                return Response(status=400)
+                return PokemonGameSyncResult(status=400)
             gsid = query["gsid"].strip().upper()
             token = query["tok"]
             op = query["p"]
@@ -143,21 +147,23 @@ class PokemonGameSyncHandler(HandlerBase[PokemonGameSyncRequest]):
             lang = _number(query.get("langcode"))
             dream = _number(query.get("dreamw", "1"))
         except (KeyError, ValueError):
-            return Response(status=400)
+            return PokemonGameSyncResult(status=400)
         owner = storage.select_pkmn_gamesync_sessions(
             db, {"digest": hashlib.sha256(token.encode()).digest()}
         )
         if owner is None:
-            return Response(status=401)
+            return PokemonGameSyncResult(status=401)
         if op not in (_GET if request.method == "GET" else _POST):
-            return Response(status=400)
+            return PokemonGameSyncResult(status=400)
         if op.startswith("worldbattle."):
             mode = (
                 runtime_options.get(_PREFIX + "WORLDBATTLE_MODE", "maintenance")
                 .strip()
                 .lower()
             )
-            return Response(status=502 if mode in ("maintenance", "502") else 503)
+            return PokemonGameSyncResult(
+                status=502 if mode in ("maintenance", "502") else 503
+            )
         if op == "account.createdata":
             pid = request.command.pid
             if pid is None or not 0 <= pid <= 0xFFFFFFFF:
@@ -205,11 +211,11 @@ class PokemonGameSyncHandler(HandlerBase[PokemonGameSyncRequest]):
                         runtime_options.get(_PREFIX + "SLEEPY_BITLIST_HEX", "")
                     )
                 except ValueError:
-                    return Response(status=503)
+                    return PokemonGameSyncResult(status=503)
             return (
                 _reply(0, bytes(bitlist))
                 if len(bitlist) == 128
-                else Response(status=503)
+                else PokemonGameSyncResult(status=503)
             )
         if op == "savedata.download":
             return _reply(

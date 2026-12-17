@@ -1,3 +1,1 @@
-from core.contracts.gateway import Response as TonyHawkResult
-
-__all__ = ["TonyHawkResult"]
+from core.contracts.activision.tony_hawk_results import TonyHawkResult as TonyHawkResult

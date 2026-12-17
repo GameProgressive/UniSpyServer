@@ -12,9 +12,12 @@ import core.contracts.nintendo_wifi_connection.pokemon_plaza_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.nintendo_wifi_connection.admin import authorized
 from backends.protocols.nintendo_wifi_connection.pokemon import plain, resolve
-from core.contracts.nintendo_wifi_connection.http import Request, Response
+from core.contracts.nintendo_wifi_connection.http import Request, NintendoHttpPayload
 
 from . import data as storage
+from core.contracts.nintendo_wifi_connection.pokemon_plaza_results import (
+    PokemonPlazaResult,
+)
 from .requests import PokemonPlazaRequest
 from .responses import PokemonPlazaResponse
 
@@ -158,14 +161,14 @@ class Update(BaseModel):
     questionnaire: Questionnaire | None = None
 
 
-def _update(db: Session, request: Request) -> Response:
+def _update(db: Session, request: Request) -> NintendoHttpPayload:
     token = "UNISPY_PKMN_PLAZA_INTERNAL_TOKEN"
     if not runtime_options.get(token, "").strip():
-        return Response(status=404)
+        return NintendoHttpPayload(status=404)
     if not authorized(request, token):
-        return Response(status=401)
+        return NintendoHttpPayload(status=401)
     if request.method != "POST":
-        return Response(status=405)
+        return NintendoHttpPayload(status=405)
     try:
         update = Update.model_validate_json(request.body, strict=True)
         fields = {
@@ -180,25 +183,27 @@ def _update(db: Session, request: Request) -> Response:
             else None,
         }
     except (ValueError, KeyError, struct.error, OverflowError):
-        return Response(status=400)
+        return NintendoHttpPayload(status=400)
     if all(value is None for value in fields.values()):
-        return Response(status=400)
+        return NintendoHttpPayload(status=400)
     if None in fields.values():
         # Patches can only apply to a fully provisioned state. COALESCE retains
         # values from the latest committed revision during concurrent updates.
         updated = storage.update_pkmn_plaza_runtime(db, fields)
-        return Response(status=204 if updated else 409)
+        return NintendoHttpPayload(status=204 if updated else 409)
     storage.insert_pkmn_plaza_runtime(db, fields)
-    return Response(status=204)
+    return NintendoHttpPayload(status=204)
 
 
-def _binary(body: bytes) -> Response:
-    return Response(body=body, headers={"Content-Type": "application/octet-stream"})
+def _binary(body: bytes) -> NintendoHttpPayload:
+    return NintendoHttpPayload(
+        body=body, headers={"Content-Type": "application/octet-stream"}
+    )
 
 
 class PokemonPlazaHandler(HandlerBase[PokemonPlazaRequest]):
     _request: PokemonPlazaRequest
-    _result: Response
+    _result: PokemonPlazaResult
     response: PokemonPlazaResponse
 
     def _request_check(self) -> None:
@@ -206,19 +211,23 @@ class PokemonPlazaHandler(HandlerBase[PokemonPlazaRequest]):
 
     def _data_operate(self) -> None:
         if self._error:
-            self._result = Response(status=self._error)
+            self._result = PokemonPlazaResult(status=self._error)
             return
         if self._request.data.path == "/" and self._request.data.method in (
             "GET",
             "HEAD",
         ):
-            self._result = Response(
+            self._result = PokemonPlazaResult(
                 body=b"ok", headers={"Content-Type": "text/plain; charset=utf-8"}
             )
             return
-        self._result = self._process(self._session, self._request.data)
+        self._result = PokemonPlazaResult.model_validate(
+            self._process(self._session, self._request.data), from_attributes=True
+        )
 
-    def _process(self, db: Session, request: fnt.PokemonPlazaRequest) -> Response:
+    def _process(
+        self, db: Session, request: fnt.PokemonPlazaRequest
+    ) -> NintendoHttpPayload:
         if request.path == _STATE_PATH:
             return _update(db, request)
         route = request.path.removeprefix(_BASE)
@@ -228,17 +237,17 @@ class PokemonPlazaHandler(HandlerBase[PokemonPlazaRequest]):
         ):
             return plain("unknown pokemon plaza route", 404)
         if request.method not in ("GET", "POST"):
-            return Response(status=405)
+            return NintendoHttpPayload(status=405)
         try:
             ttl = int(
                 runtime_options.get("UNISPY_PKMN_PLAZA_WRAPPER_TOKEN_TTL_SECS", "300")
             )
         except ValueError:
-            return Response(status=503)
+            return NintendoHttpPayload(status=503)
         result = resolve(
             db, request, runtime_options.get("UNISPY_PKMN_PLAZA_KEY", ""), ttl
         )
-        if isinstance(result, Response):
+        if isinstance(result, NintendoHttpPayload):
             return result
         pid, body = result
         if route == "checkProfile.asp":

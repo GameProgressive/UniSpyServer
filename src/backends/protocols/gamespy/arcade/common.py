@@ -6,7 +6,7 @@ from hmac import compare_digest
 
 from sqlalchemy.orm import Session
 
-from core.contracts.gateway import Response
+from core.contracts.gamespy.arcade_results import ArcadeResult
 
 from . import data as storage
 
@@ -26,21 +26,21 @@ def number(value: str, *, signed: bool = False, bits: int = 32) -> int:
 
 def content(
     body: bytes, mime: str = TEXT, *, attachment: bool = False, cache: str = "no-cache"
-) -> Response:
+) -> ArcadeResult:
     if len(body) > 16 * 1024 * 1024:
-        return Response(status=503)
+        return ArcadeResult(status=503)
     headers = {"content-type": mime, "cache-control": cache}
     if attachment:
         headers["content-disposition"] = "attachment; filename=info.txt"
-    return Response(body=body, headers=headers)
+    return ArcadeResult(body=body, headers=headers)
 
 
-def plain(body: str, *, attachment: bool = False) -> Response:
+def plain(body: str, *, attachment: bool = False) -> ArcadeResult:
     return content(body.encode("cp1252", "replace"), attachment=attachment)
 
 
-def redirect(location: str) -> Response:
-    return Response(status=302, headers={"location": location})
+def redirect(location: str) -> ArcadeResult:
+    return ArcadeResult(status=302, headers={"location": location})
 
 
 def authenticated(db: Session, params: Params, *, chat: bool = False) -> int | None:

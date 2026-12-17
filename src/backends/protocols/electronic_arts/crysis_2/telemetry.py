@@ -15,7 +15,7 @@ from backends.library.database.protocols.electronic_arts import (
     EaCrysis2TelemetryFiles,
     EaCrysis2TelemetryUploads,
 )
-from core.contracts.gateway import Response
+from core.contracts.electronic_arts.crysis_2_results import Crysis2Result
 from core.settings import runtime_options
 
 from . import data as storage
@@ -104,7 +104,7 @@ def _identity(fields: dict[str, str], is_server: bool) -> str:
     return digest.hexdigest()
 
 
-def store(db: Session, request: fnt.Crysis2Request) -> Response:
+def store(db: Session, request: fnt.Crysis2Request) -> Crysis2Result:
     try:
         limit = int(
             runtime_options.get("UNISPY_CRYSIS2_MAX_UPLOAD_BYTES", str(_MAX_BYTES))
@@ -112,9 +112,9 @@ def store(db: Session, request: fnt.Crysis2Request) -> Response:
         if not 0 < limit <= _MAX_BYTES:
             raise ValueError("Invalid telemetry limit")
     except ValueError:
-        return Response(status=503)
+        return Crysis2Result(status=503)
     if len(request.body) > limit:
-        return Response(status=413)
+        return Crysis2Result(status=413)
     try:
         params = request.command.parameters()
         fields = dict(params)
@@ -125,7 +125,7 @@ def store(db: Session, request: fnt.Crysis2Request) -> Response:
         stream = _flag(fields.get("isstream", "0"))
         identity = _identity(fields, is_server)
     except (ValueError, KeyError):
-        return Response(status=400)
+        return Crysis2Result(status=400)
     upload_id = uuid4()
     metadata = {
         "upload_id": str(upload_id),
@@ -155,4 +155,4 @@ def store(db: Session, request: fnt.Crysis2Request) -> Response:
             "metadata": json.dumps(metadata),
         },
     )
-    return Response(status=200 if changed else 413)
+    return Crysis2Result(status=200 if changed else 413)

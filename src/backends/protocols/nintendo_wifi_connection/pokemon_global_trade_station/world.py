@@ -11,7 +11,7 @@ from backends.library.database.protocols.nintendo_wifi_connection import (
     DwcGtsRecords,
 )
 from backends.protocols.nintendo_wifi_connection.pokemon import plain
-from core.contracts.nintendo_wifi_connection.http import Response
+from core.contracts.nintendo_wifi_connection.http import NintendoHttpPayload
 from core.contracts.nintendo_wifi_connection.pokemon import Query
 
 from . import records
@@ -28,7 +28,7 @@ _RESERVATION_SECONDS = 30
 
 def _search(
     db: Session, generation: int, pid: int, data: Query, now: int
-) -> bytes | Response:
+) -> bytes | NintendoHttpPayload:
     if data.search is None:
         return plain("invalid worldexchange search body", 400)
     species, gender, minimum, maximum, count = data.search
@@ -176,7 +176,7 @@ def _save_pending(
 
 def _offer(
     db: Session, generation: int, pid: int, data: Query, now: int, exchange: bool
-) -> bytes | Response:
+) -> bytes | NintendoHttpPayload:
     size = 292 if generation == 4 else 296
     expected = (296 if exchange else 292) if generation == 4 else 432
     if (
@@ -278,7 +278,7 @@ def _offer(
 
 def _finish(
     db: Session, generation: int, pid: int, data: Query, now: int, exchange: bool
-) -> bytes | Response:
+) -> bytes | NintendoHttpPayload:
     if data.size != 8:
         op = "exchange_finish" if exchange else "post_finish"
         return plain(f"invalid worldexchange {op} body", 400)
@@ -530,7 +530,7 @@ def handle(
     data: Query,
     now: int,
     fled_after: int | None,
-) -> bytes | Response:
+) -> bytes | NintendoHttpPayload:
     # Serialize a player's two-step operations even before any rows exist.
     db.execute(
         sa.select(sa.func.pg_advisory_xact_lock(sa.bindparam("lock"))),

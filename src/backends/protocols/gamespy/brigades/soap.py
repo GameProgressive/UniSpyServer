@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 
 import core.contracts.gamespy.brigades_requests as fnt
 from core.contracts.gamespy.brigades_results import LISTS
-from core.contracts.gamespy.brigades_results import BrigadesResult as Response
+from core.contracts.gamespy.brigades_results import BrigadesResult
 from core.contracts.soap import scalar
 
 ACTIONS = set(LISTS) | {
@@ -99,8 +99,8 @@ def response(
     status: int = 0,
     code: int = 0,
     message: str = "Success",
-) -> Response:
-    return Response(
+) -> BrigadesResult:
+    return BrigadesResult(
         command_name=action,
         status_code=status,
         code=code,

@@ -1,5 +1,5 @@
 from backends.library.abstractions.contracts import DataResponse
-from core.contracts.gateway import Response as PTResult
+from core.contracts.gamespy.patch_tracking_results import PTResult
 
 
 class PTResponse(DataResponse):

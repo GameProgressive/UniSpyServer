@@ -1,3 +1,3 @@
-from core.contracts.gateway import Response as SVOResult
-
-__all__ = ["SVOResult"]
+from core.contracts.sony_computer_entertainment.svo_results import (
+    SVOResult as SVOResult,
+)

@@ -1,3 +1,1 @@
-from core.contracts.gateway import Response as BFMCResult
-
-__all__ = ["BFMCResult"]
+from core.contracts.gamespy.bfmc_results import BFMCResult as BFMCResult

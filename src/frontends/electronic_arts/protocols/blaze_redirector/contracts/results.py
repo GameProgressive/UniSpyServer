@@ -1,3 +1,3 @@
-from core.contracts.gateway import Response as BlazeRedirectorResult
-
-__all__ = ["BlazeRedirectorResult"]
+from core.contracts.electronic_arts.blaze_redirector_results import (
+    BlazeRedirectorResult as BlazeRedirectorResult,
+)

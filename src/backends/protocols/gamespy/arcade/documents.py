@@ -6,7 +6,8 @@ from urllib.parse import unquote, urlsplit
 
 from sqlalchemy.orm import Session
 
-from core.contracts.gateway import Request, Response
+from core.contracts.gateway import Request
+from core.contracts.gamespy.arcade_results import ArcadeResult
 
 from . import catalog
 from . import data as storage
@@ -36,7 +37,7 @@ _DAILY = "http://www.gamespyarcade.com/software/arcadedaily/"
 _SUPPORT = "http://www.gamespyarcade.com/support"
 
 
-def _stored(db: Session, host: str, path: str, query: str) -> Response | None:
+def _stored(db: Session, host: str, path: str, query: str) -> ArcadeResult | None:
     if "\0" in path or "\0" in query:
         return None
     # Prefer the newest exact capture. Fold IIS case/slash variants only when
@@ -59,7 +60,7 @@ def _stored(db: Session, host: str, path: str, query: str) -> Response | None:
     return content(body, row.content_type, cache=row.cache_control)
 
 
-def _target(raw: str, fallback: str) -> Response:
+def _target(raw: str, fallback: str) -> ArcadeResult:
     for _ in range(3):
         if re.search(r"[\x00-\x20\\\x7f]", raw):
             break
@@ -75,24 +76,24 @@ def _target(raw: str, fallback: str) -> Response:
     return redirect(fallback)
 
 
-def download(db: Session, p: Params) -> Response:
+def download(db: Session, p: Params) -> ArcadeResult:
     file_id = number(p["f"], signed=True)
     link = storage.select_arcade_file_publications(db, {"file": file_id})
     if link:
         if urlsplit(link).scheme not in {"http", "https"} or re.search(r"[\r\n]", link):
-            return Response(status=503)
+            return ArcadeResult(status=503)
         return redirect(link)
-    return _stored(db, "www.fileplanet.com", f"/{file_id}/download/", "") or Response(
-        status=404
-    )
+    return _stored(
+        db, "www.fileplanet.com", f"/{file_id}/download/", ""
+    ) or ArcadeResult(status=404)
 
 
-def serve(db: Session, request: Request, host: str, p: Params) -> Response:
+def serve(db: Session, request: Request, host: str, p: Params) -> ArcadeResult:
     path = request.path.lower()
     if "arcadescript%7bgsalocal%7d:chatclubdlg" in path:
         return redirect("arcadescript:ChatClubDlg")
     if not host:
-        return Response(status=400)
+        return ArcadeResult(status=400)
     if host in _ID and path == "/linktrack/redirect.aspx":
         return _target(p.get("t", ""), _SUPPORT)
     if host == "launch.gamespyarcade.com" and path == "/software/launch/countgames.js":
@@ -128,12 +129,12 @@ def serve(db: Session, request: Request, host: str, p: Params) -> Response:
         if host in _ARCADE and re.fullmatch(r"/images/games/demos/[\w-][\w.-]*", path):
             alias = "/software/images/demos/" + request.path.split("/")[-1]
         if alias:
-            return _stored(db, host, alias, "") or Response(status=404)
+            return _stored(db, host, alias, "") or ArcadeResult(status=404)
         if host in _SERVERS and path in {
             "/aspcommon/htmlcommon/_css/imprint.css",
             "/aspcommon/htmlcommon/_css/medium_rectangle.css",
         }:
-            return _stored(db, "www.gamespyarcade.com", path, "") or Response(
+            return _stored(db, "www.gamespyarcade.com", path, "") or ArcadeResult(
                 status=404
             )
     if host in _ARCADE:
@@ -157,7 +158,7 @@ def serve(db: Session, request: Request, host: str, p: Params) -> Response:
         ):
             return _stored(
                 db, host, "/software/support/help/voicechat.shtml", ""
-            ) or Response(status=404)
+            ) or ArcadeResult(status=404)
     if host in _ID:
         if path == "/arcadelogin.aspx":
             return redirect("arcadescript:register")
@@ -170,18 +171,18 @@ def serve(db: Session, request: Request, host: str, p: Params) -> Response:
         if path == "/index.aspx":
             return _target(p.get("returl", ""), _DAILY)
     if host == "asp.gamespy.com" and path == "/arcade/gsd.asp":
-        return Response(status=204)
+        return ArcadeResult(status=204)
     if host in _SERVERS and path == "/check.aspx":
         return content(
             b"serverAuthed = false;\r\n", "text/javascript; charset=Windows-1252"
         )
-    return Response(status=404)
+    return ArcadeResult(status=404)
 
 
-def _counts(db: Session, host: str, path: str) -> Response:
+def _counts(db: Session, host: str, path: str) -> ArcadeResult:
     template = _stored(db, host, path, "")
     if not template:
-        return Response(status=503)
+        return ArcadeResult(status=503)
     # The QR registry stores both numeric strings and JSON numbers.
     rows = storage.select_game_server_caches(db)
     counts = {row.game.encode(): str(row.players).encode() for row in rows}
@@ -196,13 +197,13 @@ def _counts(db: Session, host: str, path: str) -> Response:
     return content(bytes(body), "text/javascript; charset=Windows-1252")
 
 
-def _search(db: Session, host: str, path: str, term: str, p: Params) -> Response:
+def _search(db: Session, host: str, path: str, term: str, p: Params) -> ArcadeResult:
     for route in dict.fromkeys([path, "/search/search_result.aspx", "/search/"]):
         template = _stored(db, host, route, "")
         if template:
             break
     else:
-        return Response(status=404)
+        return ArcadeResult(status=404)
     fields = {
         "gSearchText": term,
         "gSearchIn": p.get("googlesearchin", "allgames"),
