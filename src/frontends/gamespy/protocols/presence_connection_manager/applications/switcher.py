@@ -38,16 +38,26 @@ from .handlers import (
     AddBlockHandler,
     AddBuddyHandler,
     AuthAddBuddyHandler,
+    BuddyMessageHandler,
+    DelBuddyHandler,
+    DeleteProfileHandler,
     GetProfileHandler,
+    InviteToHandler,
     KeepAliveHandler,
     LoginHandler,
     LogoutHandler,
     NewProfileHandler,
     NewUserHandler,
+    PlayerInviteHandler,
+    QuietHandler,
     RegisterCDKeyHandler,
     RegisterNickHandler,
     RemoveBlockHandler,
+    RevokeHandler,
     StatusHandler,
+    StatusInfoHandler,
+    UpdateProfileHandler,
+    UpdateUserInfoHandler,
 )
 
 
@@ -73,47 +83,42 @@ class Switcher(SwitcherBase):
     ) -> CmdHandlerBase | None:
         assert isinstance(name, CommandName)
         assert isinstance(raw_request, str)
-        from . import social
 
         match name:
             case CommandName.UPDATEPRO:
-                return social.UpdateProfileHandler(
+                return UpdateProfileHandler(
                     self._client, SocialRequest.gs_parse(raw_request)
                 )
             case CommandName.UPDATEUI:
-                return social.UpdateUserInfoHandler(
+                return UpdateUserInfoHandler(
                     self._client, SocialRequest.gs_parse(raw_request)
                 )
             case CommandName.DELBUDDY:
-                return social.DelBuddyHandler(
+                return DelBuddyHandler(
                     self._client, SocialRequest.gs_parse(raw_request)
                 )
             case CommandName.BM:
-                return social.BuddyMessageHandler(
+                return BuddyMessageHandler(
                     self._client, SocialRequest.gs_parse(raw_request)
                 )
             case CommandName.STATUSINFO:
-                return social.StatusInfoHandler(
+                return StatusInfoHandler(
                     self._client, SocialRequest.gs_parse(raw_request)
                 )
             case CommandName.INVITETO:
-                return social.InviteToHandler(
+                return InviteToHandler(
                     self._client, SocialRequest.gs_parse(raw_request)
                 )
             case CommandName.QUIET:
-                return social.QuietHandler(
-                    self._client, SocialRequest.gs_parse(raw_request)
-                )
+                return QuietHandler(self._client, SocialRequest.gs_parse(raw_request))
             case CommandName.REVOKE:
-                return social.RevokeHandler(
-                    self._client, SocialRequest.gs_parse(raw_request)
-                )
+                return RevokeHandler(self._client, SocialRequest.gs_parse(raw_request))
             case CommandName.DELPROFILE:
-                return social.DeleteProfileHandler(
+                return DeleteProfileHandler(
                     self._client, SocialRequest.gs_parse(raw_request)
                 )
             case CommandName.PINVITE:
-                return social.PlayerInviteHandler(
+                return PlayerInviteHandler(
                     self._client, SocialRequest.gs_parse(raw_request)
                 )
 

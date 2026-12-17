@@ -25,6 +25,7 @@ from .handlers import (
     InitHandler,
     NatifyHandler,
     PingHandler,
+    PreInitHandler,
     ReportHandler,
 )
 
@@ -94,8 +95,6 @@ class Switcher(SwitcherBase):
             case CommandName.REPORT:
                 return ReportHandler(self._client, ReportRequest.gs_parse(raw_request))
             case CommandName.PRE_INIT:
-                from .preinit import PreInitHandler
-
                 if len(raw_request) < 18 or raw_request[12] > 1:
                     return None
                 return PreInitHandler(

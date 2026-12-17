@@ -9,6 +9,8 @@ from ..contracts.requests import (
     NicksRequest,
     OthersListRequest,
     OthersRequest,
+    PMatchRequest,
+    ProfileListRequest,
     SearchRequest,
     SearchUniqueRequest,
     UniqueSearchRequest,
@@ -20,6 +22,8 @@ from ..contracts.responses import (
     NicksResponse,
     OthersListResponse,
     OthersResponse,
+    PMatchResponse,
+    ProfileListResponse,
     SearchResponse,
     SearchUniqueResponse,
     UniqueSearchResponse,
@@ -27,6 +31,7 @@ from ..contracts.responses import (
 )
 from ..contracts.results import (
     CheckResult,
+    DirectoryResult,
     NewUserResult,
     NicksResult,
     OthersListResult,
@@ -147,3 +152,15 @@ class ValidHandler(CmdHandlerBase):
     def __init__(self, client: Client, request: ValidRequest) -> None:
         assert isinstance(request, ValidRequest)
         super().__init__(client, request)
+
+
+class PMatchHandler(CmdHandlerBase):
+    _request: PMatchRequest
+    _result: DirectoryResult
+    _response: PMatchResponse
+
+
+class ProfileListHandler(CmdHandlerBase):
+    _request: ProfileListRequest
+    _result: DirectoryResult
+    _response: ProfileListResponse

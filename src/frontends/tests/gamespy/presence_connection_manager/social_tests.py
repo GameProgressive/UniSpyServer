@@ -7,7 +7,7 @@ from frontends.gamespy.protocols.presence_connection_manager.applications.client
     Client,
     ClientInfo,
 )
-from frontends.gamespy.protocols.presence_connection_manager.applications.social import (
+from frontends.gamespy.protocols.presence_connection_manager.applications.handlers import (
     SocialHandler,
 )
 from frontends.gamespy.protocols.presence_connection_manager.applications.switcher import (

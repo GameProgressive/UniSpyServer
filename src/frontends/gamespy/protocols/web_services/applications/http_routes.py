@@ -1,19 +1,8 @@
 """Select binary transfers and statistics before SOAP decoding or logging."""
 
-from frontends.gamespy.protocols.game_status.applications.web import serve_statistics
-from frontends.library.transport.local import LocalHandler, LocalSwitcher
+from frontends.library.transport.local import LocalSwitcher
 
-from .sake_files import handle_file
-
-
-class StatisticsHandler(LocalHandler):
-    def execute(self, request):
-        return serve_statistics(request)
-
-
-class FileHandler(LocalHandler):
-    def execute(self, request):
-        return handle_file(request)
+from .handlers import FileHandler, StatisticsHandler
 
 
 class HttpSwitcher(LocalSwitcher):

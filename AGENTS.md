@@ -94,6 +94,15 @@ Paths are relative to the repository root.
   framing, error responses and empty results. Keep transport sends and business
   logic outside `build()`. Preserve one-way commands without inventing replies.
 
+### Handler placement
+
+- Define all concrete frontend command handlers in the owning protocol's
+  `applications/handlers.py`, including local commands and handlers for
+  individual features. Import them from that module in switchers and tests.
+- Keep reusable handler bases in `abstractions/handler.py`. Connection state,
+  codecs, socket adapters and switchers retain their existing responsibilities.
+  A nested protocol or protocol version owns its own handlers.py.
+
 ### Integration and verification
 
 - Dispatch through `XxxRequest.gs_parse(raw_request)` in the switcher. Follow

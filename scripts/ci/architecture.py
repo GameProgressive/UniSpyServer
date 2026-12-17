@@ -289,6 +289,25 @@ def frontend_violations():
                     for n in ast.walk(tree)
                 ):
                     yield f"{path} use command handlers"
+    for path in root.rglob("applications/*.py"):
+        if path.name == "handlers.py" or "tests" in path.parts:
+            continue
+        for node in ast.walk(ast.parse(path.read_bytes())):
+            if isinstance(node, ast.ClassDef) and (
+                node.name.endswith("Handler")
+                or any(
+                    ast.unparse(base).endswith(
+                        (
+                            "HandlerBase",
+                            "LocalHandler",
+                            "PacketHandler",
+                            "OperationHandler",
+                        )
+                    )
+                    for base in node.bases
+                )
+            ):
+                yield f"{path}:{node.lineno} move {node.name} to applications/handlers.py"
     for path in root.glob("*/protocols/**/*.py"):
         if {"aggregation", "aggregations"}.intersection(path.parts) or (
             path.parent.name == "abstractions"

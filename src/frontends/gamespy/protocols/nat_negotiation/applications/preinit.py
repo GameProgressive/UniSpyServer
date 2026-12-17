@@ -1,14 +1,11 @@
 """Pre-negotiation is local to the NATNEG listener, like ERT."""
 
 from threading import Lock
-from time import monotonic
 
 from frontends.library.network.relay.expiration import expired
 from frontends.library.network.relay.routing import paired
 
 from ..abstractions.contracts import MAGIC_DATA
-from ..abstractions.handler import CmdHandlerBase
-from ..contracts.requests import PreInitRequest
 from .client import Client
 
 
@@ -77,14 +74,3 @@ class Pending:
 
 
 pending = Pending()
-
-
-class PreInitHandler(CmdHandlerBase):
-    _client: Client
-    _request: PreInitRequest
-
-    def _data_operate(self) -> None:
-        for client, ack in pending.receive(
-            self._request.raw_request, self._client, monotonic()
-        ):
-            client.connection.send(ack)

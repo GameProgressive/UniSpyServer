@@ -1,3 +1,4 @@
+from time import monotonic
 from core.settings import runtime_options
 import socket
 from ipaddress import IPv4Address
@@ -16,6 +17,7 @@ from ..contracts.requests import (
     InitRequest,
     NatifyRequest,
     PingRequest,
+    PreInitRequest,
     ReportRequest,
 )
 from ..contracts.responses import (
@@ -33,6 +35,7 @@ from ..contracts.results import (
     NatifyResult,
 )
 from .client import Client
+from .preinit import pending
 
 
 class AddressCheckHandler(CmdHandlerBase):
@@ -255,3 +258,14 @@ class ReportHandler(CmdHandlerBase):
     def __init__(self, client: Client, request: ReportRequest) -> None:
         assert isinstance(request, ReportRequest)
         super().__init__(client, request)
+
+
+class PreInitHandler(CmdHandlerBase):
+    _client: Client
+    _request: PreInitRequest
+
+    def _data_operate(self) -> None:
+        for client, ack in pending.receive(
+            self._request.raw_request, self._client, monotonic()
+        ):
+            client.connection.send(ack)

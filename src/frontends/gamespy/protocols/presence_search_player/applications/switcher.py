@@ -12,18 +12,17 @@ from ..aggregates.enums import (
 )
 from ..contracts.requests import (
     CheckRequest,
-    PMatchRequest,
-    ProfileListRequest,
     NewUserRequest,
     NicksRequest,
     OthersListRequest,
     OthersRequest,
+    PMatchRequest,
+    ProfileListRequest,
     SearchRequest,
     SearchUniqueRequest,
     UniqueSearchRequest,
     ValidRequest,
 )
-from .directory import PMatchHandler, ProfileListHandler
 from .client import (
     Client,
 )
@@ -33,6 +32,8 @@ from .handlers import (
     NicksHandler,
     OthersHandler,
     OthersListHandler,
+    PMatchHandler,
+    ProfileListHandler,
     SearchHandler,
     SearchUniqueHandler,
     UniqueSearchHandler,

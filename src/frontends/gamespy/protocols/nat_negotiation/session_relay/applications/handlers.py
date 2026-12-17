@@ -1,7 +1,10 @@
+from core.contracts.gateway import Response
+from frontends.library.network.relay.routing import fanout, recipients
+from frontends.library.transport.local import LocalHandler
+
 from ..abstractions.handler import CmdHandlerBase
 from ..contracts import requests
 from ..contracts.responses import _reply
-from core.contracts.gateway import Response
 
 
 class CreateHandler(CmdHandlerBase):
@@ -28,3 +31,9 @@ class InfoHandler(CmdHandlerBase):
 class SessionHandler(CmdHandlerBase):
     def execute(self, key):
         return _reply(self.node.update(key))
+
+
+class ForwardHandler(LocalHandler):
+    def execute(self, session, source, packet):
+        targets = recipients(session.clients, source)
+        fanout(targets, lambda other: other.connection.send(packet))
