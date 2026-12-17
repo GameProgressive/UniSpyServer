@@ -40,8 +40,11 @@ def redeem(
 ) -> dict | None:
     try:
         config = settings()
-        root = config["origin"].rstrip("/")
+        origin = config["origin"]
         key = config["key"]
+        if not isinstance(origin, str) or not isinstance(key, str):
+            return None
+        root = origin.rstrip("/")
         url = urlsplit(root)
         if (
             not url.hostname

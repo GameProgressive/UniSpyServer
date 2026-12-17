@@ -4,9 +4,10 @@ import argparse
 from contextlib import ExitStack
 from importlib import import_module
 
-from frontends.app import gamespy_services
 from frontends.dns.aggregates.resolver import Settings, load
 from frontends.library.abstractions.server_launcher import ServiceBase, ServicesFactory
+
+from .app import gamespy_services
 
 GROUPS = {
     "gamespy": (),
