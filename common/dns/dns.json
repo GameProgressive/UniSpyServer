@@ -1,0 +1,24 @@
+{
+  "enabled": true,
+  "listening_address": "127.0.0.1",
+  "listening_port": 53,
+  "udp_server_id": "0f811228-3423-4d89-a627-821203672a01",
+  "tcp_server_id": "0f811228-3423-4d89-a627-821203672a02",
+  "target_address": "127.0.0.1",
+  "ttl": 60,
+  "upstream": ["1.0.0.1", "1.1.1.1"],
+  "domains": {
+    "gamespy": [
+      "gamespy.com", "gamespy.net", "gamespyarcade.com",
+      "gamespyid.com", "gamespyservers.com", "gamespyarena.com"
+    ],
+    "electronic_arts": [
+      "fesl.ea.com", "theater.ea.com", "gosredirector.ea.com", "messaging.ea.com"
+    ],
+    "nintendo_wifi_connection": ["nintendowifi.net"],
+    "sony_computer_entertainment": ["dnas.playstation.org"],
+    "activision": ["thugonline.com", "thug2online.com"],
+    "bioware": ["nwmaster.bioware.com"],
+    "team17": ["www.team17.com"]
+  }
+}

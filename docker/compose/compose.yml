@@ -4,12 +4,6 @@ services:
     extends:
       file: env.yml
       service: postgresql
-  dnsmasq:
-    extends:
-      file: dnsmasq.yml
-      service: dnsmasq
-    profiles:
-    - dnsmasq
   migrate:
     extends:
       file: backend.yml

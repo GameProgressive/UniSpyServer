@@ -17,7 +17,7 @@ for name, service in services.items():
     command = service.get("command", [])
     if isinstance(command, str):
         command = command.split()
-    if name not in {"backends", "migrate", "postgresql", "dnsmasq"}:
+    if name not in {"backends", "migrate", "postgresql"}:
         assert command[:3] == ["python", "-u", "-m"], (name, command)
         module = command[3]
         assert module.startswith("frontends."), name

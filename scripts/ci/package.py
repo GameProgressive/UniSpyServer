@@ -30,7 +30,7 @@ def stage(dest: Path, tag: str):
         "docker/.env.example",
         "common/init.sql",
         "common/migrations/legacy.json",
-        "common/dns/dnsmasq.conf",
+        "common/dns/dns.json",
     ):
         (dest / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(name, dest / name)

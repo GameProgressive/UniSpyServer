@@ -22,3 +22,4 @@ cryptography>=50
 pycryptodome==3.23.0
 Pillow>=11.3
 maxminddb==3.3.0
+dnslib==0.9.26

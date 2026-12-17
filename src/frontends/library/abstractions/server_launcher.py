@@ -26,6 +26,7 @@ from .connections import (
 
 
 class ServiceBase:
+    requires_backend: bool = True
     config: ServerConfig
     _network_server_cls: type[NetworkServiceBase]
     _client_cls: type[ClientBase]
@@ -162,6 +163,8 @@ class ServiceBase:
 
     @final
     def start_post_tasks(self):
+        if not self.requires_backend:
+            return
         # A second factory in the same process must never run this service's jobs.
         self._heartbeat_job = self._scheduler.every(30).seconds.do(self._run_heartbeat)
         self._run_heartbeat()

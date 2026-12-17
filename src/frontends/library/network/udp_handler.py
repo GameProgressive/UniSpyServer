@@ -36,6 +36,7 @@ class UdpHandler(socketserver.BaseRequestHandler):
 
 
 class _ThreadingUDPServer(WorkerMixin, socketserver.ThreadingUDPServer):
+    allow_reuse_address = True
     unispy_param: ServerParams
 
     def __init__(self, unispy_param: ServerParams, RequestHandlerClass) -> None:
@@ -44,7 +45,6 @@ class _ThreadingUDPServer(WorkerMixin, socketserver.ThreadingUDPServer):
             self.unispy_param.config.listening_address,
             self.unispy_param.config.listening_port,
         )
-        self.allow_reuse_address = True
         super().__init__(server_address, RequestHandlerClass)
 
 
