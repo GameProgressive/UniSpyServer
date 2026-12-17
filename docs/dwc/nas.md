@@ -8,7 +8,7 @@ and connectivity probes on GET `/`. The listener limits bodies to 16 KiB.
 
 Apply [the DWC migration](../../common/migrations/dwc.sql) after the
 [partner registry](../partner-auth.md). Keep the backend
-listener private. On the frontend, set `CONFIG.nintendo_wifi_connection.nintendo_wifi_connection.services=NAS,DLS1`
+listener private. On the frontend, select NAS and DLS1 in Compose
 to run just those two Nintendo listeners. The default NAS port is 8090.
 Override the address and port with `nintendo_wifi_connection.json → servers.NAS`. The frontend limits
 requests per IP to 120 per second by default. Set

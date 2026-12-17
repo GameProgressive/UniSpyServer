@@ -142,17 +142,13 @@ already bound for that protocol. Run cooperating listeners together.
 The NATNEG-hosted [session relay](publishers/urs.md) reactor forwards admitted datagrams
 locally after a trusted allocation.
 
-The runtime resolves service classes from the listener registry. The
+Each protocol launcher instantiates its own service classes. The
 service client selects a switcher. Each handler declares its request,
 result and response types. Stateful protocols inject a connection-bound
 REST sender so one socket can carry several independently validated commands.
 Medius channel state and codecs live in `frontends/sony_computer_entertainment/library/medius`.
-DWC has its own listener registry and shared Pokémon codecs.
-
-The publishers Compose profile runs `python -m frontends.deployments.publishers`.
-This group starts GameSpy, BioWare, Activision, Team17 and Public API
-listeners without owning their protocol code. The combined launcher and
-service selection is configured in the JSON files under `common/config/`.
+Nintendo uses shared Pokémon codecs. The ranking host routes GTS and Plaza requests directly to their switchers.
+Compose starts one container per protocol. Companion sockets share process-local routing.
 For a standalone module use, for example,
 `python -m frontends.electronic_arts.protocols.fesl.applications.server_launcher`.
 This starts all listeners belonging to that module.

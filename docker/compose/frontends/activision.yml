@@ -13,7 +13,7 @@ services:
     - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
     ports:
     - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:8112:8112
-    command: python -u -m core.launch activision frontends.activision.protocols.tony_hawk.applications.server_launcher
+    command: python -u -m frontends.activision.protocols.tony_hawk.applications.server_launcher
     pull_policy: never
 networks:
   default:

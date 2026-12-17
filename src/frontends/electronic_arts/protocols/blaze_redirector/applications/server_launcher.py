@@ -1,6 +1,8 @@
+from frontends.library.abstractions.server_launcher import ServicesFactory
+from frontends.library.extentions.debug_helper import DebugHelper
 from core.contracts.listeners import Endpoint
-from frontends.deployments.launcher import Service as ListenerService
-from frontends.deployments.launcher import TcpService, launch
+from frontends.library.network.listener import Service as ListenerService
+from frontends.library.network.listener import TcpService
 from frontends.library.network.tls.acceptor import TlsAcceptor
 from frontends.library.network.tls.config import TlsConfig
 from frontends.library.transport.peers import Peers
@@ -12,15 +14,12 @@ class Service(ListenerService):
     protocol_client = Client
     listeners = ("BlazeRedirector",)
 
-    def __init__(
-        self, routing: Peers | None = None, binding: str | None = None
-    ) -> None:
+    def __init__(self, routing: Peers | None = None) -> None:
         super().__init__(
             config_name="BlazeRedirector",
             client_cls=Client,
             network_server_cls=TcpService,
             routing=routing,
-            binding=binding,
         )
 
     @staticmethod
@@ -29,4 +28,6 @@ class Service(ListenerService):
 
 
 if __name__ == "__main__":
-    launch(["BlazeRedirector"])
+    service = Service()
+    helper = DebugHelper("./frontends/", ServicesFactory([service]))
+    helper.start()

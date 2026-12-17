@@ -1,4 +1,4 @@
-"""Explicit listener classes. Server names never determine import paths."""
+"""Listener fixtures for packet replay and architecture tests only."""
 
 from frontends.activision.protocols.tony_hawk.applications.server_launcher import (
     Service as TonyHawkServiceType,

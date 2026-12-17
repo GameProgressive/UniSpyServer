@@ -4,7 +4,6 @@ Run the common DWC migration. Select the two HTTP listeners with
 the following fields in `common/config/nintendo_wifi_connection.json` on the frontend.
 
 ~~~sh
-# CONFIG.nintendo_wifi_connection.nintendo_wifi_connection.services = WiiConnect24,MKWRace
 # nintendo_wifi_connection.json → servers.WiiConnect24 = 127.0.0.1:8097
 # nintendo_wifi_connection.json → servers.MKWRace = 127.0.0.1:8086
 ~~~

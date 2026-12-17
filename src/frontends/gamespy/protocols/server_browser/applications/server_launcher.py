@@ -8,7 +8,7 @@ from frontends.gamespy.protocols.server_browser.v2.applications.server_launcher 
 
 __all__ = ["ServiceV1", "ServiceV2"]
 if __name__ == "__main__":
-    from frontends.gamespy.library.extentions.debug_helper import DebugHelper
+    from frontends.library.extentions.debug_helper import DebugHelper
 
     sb2 = ServiceV2()
     sb1 = ServiceV1()

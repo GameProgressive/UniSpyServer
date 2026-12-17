@@ -1,31 +1,56 @@
 name: unispy
+x-listener: &listener
+  image: unispy-python
+  restart: unless-stopped
+  stop_grace_period: 40s
+  pull_policy: never
+  volumes:
+  - ${UNISPY_PROTOCOLS_SCE_TLS_DIR:-/etc/unispy/protocols/sce}:/run/unispy/sce:ro
+  - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
+  - ../../../common/config/sony_computer_entertainment.json:/unispy-server/common/config/sony_computer_entertainment.json:ro
+  - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
 services:
-  sce:
-    image: unispy-python
-    restart: unless-stopped
-    stop_grace_period: 40s
-    profiles:
-    - sce
-    volumes:
-    - ${UNISPY_PROTOCOLS_SCE_TLS_DIR:-/etc/unispy/protocols/sce}:/run/unispy/sce:ro
-    - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
-    - ../../../common/config/sony_computer_entertainment.json:/unispy-server/common/config/sony_computer_entertainment.json:ro
-    - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
+  sony-computer-entertainment-dme:
+    <<: *listener
     ports:
-    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:10071:10071
-    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:10075:10075
-    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:10078:10078
-    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:10079:10079
-    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:10079:10079/udp
-    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:10070:10070/udp
-    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:31313:31313
-    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:3657:3657/udp
-    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:10058:10058
-    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:10060:10060
-    - 127.0.0.1:8171:8171
-    - 127.0.0.1:18111:18111
-    command: python -u -m core.launch sce frontends.sony_computer_entertainment.server_launcher
-    pull_policy: never
+    - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:10079:10079"
+    - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:10079:10079/udp"
+    - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:10070:10070/udp"
+    command: python -u -m frontends.sony_computer_entertainment.protocols.dme.applications.server_launcher --deployment=sce
+  sony-computer-entertainment-dynamic-network-authentication-system:
+    <<: *listener
+    ports:
+    - "127.0.0.1:18111:18111"
+    command: python -u -m frontends.sony_computer_entertainment.protocols.dynamic_network_authentication_system.applications.server_launcher --deployment=sce
+  sony-computer-entertainment-medius-authentication-server:
+    <<: *listener
+    ports:
+    - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:10075:10075"
+    command: python -u -m frontends.sony_computer_entertainment.protocols.medius_authentication_server.applications.server_launcher --deployment=sce
+  sony-computer-entertainment-medius-lobby-server:
+    <<: *listener
+    ports:
+    - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:10078:10078"
+    command: python -u -m frontends.sony_computer_entertainment.protocols.medius_lobby_server.applications.server_launcher --deployment=sce
+  sony-computer-entertainment-medius-universe-information-server:
+    <<: *listener
+    ports:
+    - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:10071:10071"
+    - "127.0.0.1:8171:8171"
+    command: python -u -m frontends.sony_computer_entertainment.protocols.medius_universe_information_server.applications.server_launcher --deployment=sce
+  sony-computer-entertainment-np:
+    <<: *listener
+    profiles: [sce-np]
+    ports:
+    - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:31313:31313"
+    - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:3657:3657/udp"
+    command: python -u -m frontends.sony_computer_entertainment.protocols.np.applications.server_launcher --deployment=sce
+  sony-computer-entertainment-svo:
+    <<: *listener
+    ports:
+    - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:10058:10058"
+    - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:10060:10060"
+    command: python -u -m frontends.sony_computer_entertainment.protocols.svo.applications.server_launcher --deployment=sce
 networks:
   default:
     name: unispy

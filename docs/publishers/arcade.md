@@ -3,8 +3,7 @@
 Apply `common/migrations/publishers.sql` after the shared protocol schemas. Start the frontend gateway with the same backend configuration as the other protocols.
 
 ```sh
-# PUBLISHER_SERVICES in src/core/deployments.py = PT,Arcade
-PYTHONPATH=src python -m frontends.deployments.publishers
+docker compose -f docker/compose/compose.yml up -d gamespy-pt gamespy-arcade
 ```
 
 The default ports are 8085 for PT and 8110 for Arcade. Override `gamespy.json → servers.PT` and `gamespy.json → servers.Arcade` on the frontend. Hosts matter for preserved documents, search and ladder APIs. Forward the original `Host` header. Some clients include credentials in URLs. Keep the listener and its REST transport on a private network, terminate TLS where supported, and exclude query strings and bodies from access logs.

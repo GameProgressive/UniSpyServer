@@ -265,7 +265,9 @@ def verify_email(email: str, session: Session) -> bool:
 
 - Follow `src/frontends/gamespy/protocols/presence_search_player/applications/server_launcher.py`. Define one concrete service class for each fixed listener. Pass `config_name`, `client_cls` and `network_server_cls` explicitly to the base constructor.
 - Put the listener in `common/config/<module>.json` under `servers` using the four fields in `gamespy.json`. Keep fixed listening ports out of shared protocol contracts and deployment profiles. Keep public endpoints advertised to clients separate from local binds.
-- List each concrete service in its static registry. Keep startup selection independent of the list of configured ports. Share peer routing within a launch group and keep limits and TLS state local to each listener.
+- Instantiate local service classes in each protocol's own `applications/server_launcher.py`. Use a guarded `__main__` entry point, `DebugHelper` and `ServicesFactory`. For multi-listener protocols use a local `services()` factory, share peer routing within the protocol and release partially constructed listeners on failure.
+- Keep reusable transport in `frontends/library`. Production startup must not resolve class names through a registry or depend on test fixtures.
+- Deploy one Compose file per platform and one container per protocol. Run each Python entry point directly. Different platform hosts can publish the same port. Validate conflicts within each host and keep administrative ports private.
 - Update Compose mounts and published ports, offline packaging, CI fixtures and listener tests together. Check TCP and UDP bindings separately, including cleanup when a later bind fails.
 
 ## Service package names

@@ -61,7 +61,9 @@ class DebugHelper:
         parser.add_argument(
             "--debug", action="store_true", help="Reload on Python changes"
         )
-        if not parser.parse_args().debug:
+        parser.add_argument("--deployment")
+        args = parser.parse_args()
+        if not args.debug:
             return
 
         root = Path(folder_path).resolve()
@@ -87,6 +89,7 @@ class DebugHelper:
                     f"pycache_prefix={cache}",
                     "-u",
                     *entry,
+                    *([f"--deployment={args.deployment}"] if args.deployment else []),
                 ]
                 while True:
                     process = subprocess.Popen(command)

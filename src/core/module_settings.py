@@ -75,7 +75,6 @@ class CommonSslEdgeOptions(Options):
     allow_legacy: bool | None = None
     client_hello_timeout_secs: int | None = None
     drain_grace_secs: int | None = None
-    enabled: bool | None = None
     handshake_timeout_secs: int | None = None
     idle_timeout_secs: int | None = None
     max_connections: int | None = None
@@ -104,10 +103,6 @@ class NintendoWifiConnectionDls1Options(Options):
     max_requests_per_sec_per_ip: str | None = None
     public_url: str | None = None
     require_title_policy: str | None = None
-
-
-class NintendoWifiConnectionGeneralOptions(Options):
-    services: str | None = None
 
 
 class NintendoWifiConnectionGameStats2Options(Options):
@@ -197,9 +192,6 @@ class NintendoWifiConnectionSettings(Options):
     dls1: NintendoWifiConnectionDls1Options = Field(
         default_factory=NintendoWifiConnectionDls1Options
     )
-    nintendo_wifi_connection: NintendoWifiConnectionGeneralOptions = Field(
-        default_factory=NintendoWifiConnectionGeneralOptions
-    )
     game_stats_2: NintendoWifiConnectionGameStats2Options = Field(
         default_factory=NintendoWifiConnectionGameStats2Options
     )
@@ -273,10 +265,6 @@ class ElectronicArtsCrysis2Options(Options):
     max_upload_bytes: int | None = None
 
 
-class ElectronicArtsGeneralOptions(Options):
-    services: str | None = None
-
-
 class ElectronicArtsFeslOptions(Options):
     activity_timeout_secs: int | None = None
     allow_legacy: bool | None = None
@@ -315,9 +303,6 @@ class ElectronicArtsSettings(Options):
     )
     crysis_2: ElectronicArtsCrysis2Options = Field(
         default_factory=ElectronicArtsCrysis2Options
-    )
-    electronic_arts: ElectronicArtsGeneralOptions = Field(
-        default_factory=ElectronicArtsGeneralOptions
     )
     fesl: ElectronicArtsFeslOptions = Field(default_factory=ElectronicArtsFeslOptions)
     theater: ElectronicArtsTheaterOptions = Field(
@@ -504,10 +489,6 @@ class SonyComputerEntertainmentDynamicNetworkAuthenticationSystemOptions(Options
     master_seed_file: str | None = None
 
 
-class SonyComputerEntertainmentGeneralOptions(Options):
-    services: str | None = None
-
-
 class SonyComputerEntertainmentSvoOptions(Options):
     domain: str | None = None
     motd: str | None = None
@@ -534,9 +515,6 @@ class SonyComputerEntertainmentSettings(Options):
     )
     dynamic_network_authentication_system: SonyComputerEntertainmentDynamicNetworkAuthenticationSystemOptions = Field(
         default_factory=SonyComputerEntertainmentDynamicNetworkAuthenticationSystemOptions
-    )
-    sony_computer_entertainment: SonyComputerEntertainmentGeneralOptions = Field(
-        default_factory=SonyComputerEntertainmentGeneralOptions
     )
     svo: SonyComputerEntertainmentSvoOptions = Field(
         default_factory=SonyComputerEntertainmentSvoOptions

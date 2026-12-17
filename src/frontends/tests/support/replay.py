@@ -6,7 +6,7 @@ from uuid import uuid4
 from core.configs import ServerConfig
 from core.contracts.listeners import ENDPOINTS
 from core.log_manager import GLOBAL_LOGGER
-from frontends.deployments.registry import service_type
+from .gateway_listeners import service_type
 from frontends.library.abstractions.connections import ConnectionBase, ServerParams
 from .command_contracts import SERVICES
 
@@ -46,7 +46,7 @@ adapted = dispatch
 
 
 def console(service, packet, post):
-    from frontends.nintendo_wifi_connection.registry import service_type as service_for
+    from .console_listeners import service_type as service_for
     from frontends.nintendo_wifi_connection.transport import ConsoleClient
 
     client = client_for(service_for(service).protocol_client, service.value, packet)

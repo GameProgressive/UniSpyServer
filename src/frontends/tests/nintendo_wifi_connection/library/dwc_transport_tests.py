@@ -11,8 +11,7 @@ from core.configs import CONFIG
 from core.contracts.nintendo_wifi_connection import services as dwc
 from core.contracts.nintendo_wifi_connection.http import Request, Response
 from core.contracts.nintendo_wifi_connection.services import ServiceName
-from core.settings import runtime_options
-from frontends.nintendo_wifi_connection import server_launcher as launcher
+from frontends.nintendo_wifi_connection import listener
 from frontends.nintendo_wifi_connection import transport
 from frontends.library.network.http_wire import RateLimit
 
@@ -57,24 +56,12 @@ class BoundaryTests(unittest.TestCase):
             self.assertTrue(rate.accept("127.0.0.1"))
 
     def test_launch_settings(self):
-        self.assertEqual(set(launcher.RATE_PREFIXES), set(ServiceName))
-        with patch.dict(
-            runtime_options,
-            UNISPY_DWC_SERVICES="NAS,GameStats2",
-        ):
-            self.assertEqual(launcher.selected(), [ServiceName.NAS, ServiceName.STATS])
-            config = CONFIG.servers["NAS"]
-            self.assertEqual(
-                (config.protocol, config.server_name, config.listening_port),
-                ("dwc", "NAS", 8090),
-            )
-            with patch.object(launcher, "build") as build:
-                launcher.services()
-                build.assert_called_once()
-            for invalid in ("nas,NAS", "typo"):
-                runtime_options["UNISPY_DWC_SERVICES"] = invalid
-                with self.assertRaises(ValueError):
-                    launcher.selected()
+        self.assertEqual(set(listener.RATE_PREFIXES), set(ServiceName))
+        config = CONFIG.servers["NAS"]
+        self.assertEqual(
+            (config.protocol, config.server_name, config.listening_port),
+            ("dwc", "NAS", 8090),
+        )
 
     def test_scope_and_transport_checks(self):
         frame = Request(
@@ -96,7 +83,7 @@ class BoundaryTests(unittest.TestCase):
 class SocketTests(unittest.TestCase):
     def launch(self, name):
         with patch.object(CONFIG.servers[name], "listening_port", 0):
-            from frontends.nintendo_wifi_connection.registry import service_type
+            from frontends.tests.support.console_listeners import service_type
 
             service = service_type(name)()
         self.addCleanup(service.stop)

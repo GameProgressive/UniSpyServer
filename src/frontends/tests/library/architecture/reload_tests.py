@@ -19,7 +19,7 @@ class ReloadTests(unittest.TestCase):
             source.write_text("value = 1")
             script = root / "run.py"
             script.write_text(
-                "from frontends.gamespy.library.extentions.debug_helper import DebugHelper\n"
+                "from frontends.library.extentions.debug_helper import DebugHelper\n"
                 "DebugHelper.watch_if_requested('.')\n"
                 "from library.example import value\n"
                 "import os, time\n"

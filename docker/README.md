@@ -38,7 +38,7 @@ PostgreSQL. Readiness uses POST /health/ready and checks PostgreSQL.
 | gamespy-extended | gamespy-pt, gamespy-arcade, gamespy-bfmc, gamespy-account_web, gamespy-brigades, gamespy-direct2game |
 | activision, bioware, team17, public_api | One container per profile |
 | publishers | All ten services from the previous two rows |
-| ea, sce, dwc | One launcher per family |
+| ea, sce, dwc | One container per protocol within each platform file |
 | ssl-edge, matchbot | SSL Edge with GameSpy Web, or MatchBot with GameSpy Chat |
 | dnsmasq | Local DNS |
 | relay | QUIC server frontend, GameSpy QR and NATNEG |

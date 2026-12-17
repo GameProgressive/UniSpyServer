@@ -29,14 +29,9 @@ registration name stable. The filename selects the protocol except for
 | bioware.json, activision.json, team17.json | NWMaster, TonyHawk and Team17 |
 | common.json | SSLEdge and PublicAPI |
 
-The combined launcher starts the core GameSpy services by default. Group
-selection, SSL Edge and URS remain opt-in. Standalone group launchers use
-all group listeners unless a selection is specified. A listener entry alone
-does not activate an optional group.
-
-For additional addresses on gateway services, copy the entry under a unique
-key such as `NWMasterSecondary`, retain `server_name=NWMaster`, assign a new
-UUID and change the address or port. TCP and UDP entries are independent.
+Each protocol starts its own named listeners from `applications/server_launcher.py`.
+Compose selects containers. Adding JSON entries does not start services.
+See [deployment examples](protocols-compose.md) for separate platform hosts.
 CNCMangler also occupies the three UDP ports following its base port. URS
 and NATNEG allocate session ports from separate pools.
 
@@ -108,8 +103,6 @@ transport keys separate. The self-signed certificate expires on 2050-01-01.
 | `UNISPY_DWC_GAMESTATS2_ENVIRONMENT` | `CONFIG.nintendo_wifi_connection.game_stats_2.environment` |
 | `UNISPY_DWC_GAMESTATS2_MAX_REQUESTS_PER_SEC_PER_IP` | `CONFIG.nintendo_wifi_connection.game_stats_2.max_requests_per_sec_per_ip` |
 | `UNISPY_DWC_GAMESTATS2_TITLES` | `CONFIG.nintendo_wifi_connection.game_stats_2.titles` |
-| `UNISPY_DWC_SERVICES` | `CONFIG.nintendo_wifi_connection.nintendo_wifi_connection.services` |
-| `UNISPY_EA_SERVICES` | `CONFIG.electronic_arts.electronic_arts.services` |
 | `UNISPY_FESL_ACTIVITY_TIMEOUT_SECS` | `CONFIG.electronic_arts.fesl.activity_timeout_secs` |
 | `UNISPY_FESL_ALLOW_LEGACY` | `CONFIG.electronic_arts.fesl.allow_legacy` |
 | `UNISPY_FESL_CLIENT_SUBDOMAIN` | `CONFIG.electronic_arts.fesl.client_subdomain` |
@@ -210,7 +203,6 @@ transport keys separate. The self-signed certificate expires on 2050-01-01.
 | `UNISPY_PKMN_VLDT_RESPONSE_TAIL_HEX` | `CONFIG.nintendo_wifi_connection.pokemon_validation.response_tail_hex` |
 | `UNISPY_PKMN_VLDT_SIGNATURE_HEX` | `CONFIG.nintendo_wifi_connection.pokemon_validation.signature_hex` |
 | `UNISPY_PUBLIC_API_SERVICE_TOKEN` | `common/credentials/common/public_api.service_token` |
-| `UNISPY_PUBLISHERS_SERVICES` | `PUBLISHER_SERVICES in src/core/deployments.py` |
 | `UNISPY_RELAY_API_URL` | `CONFIG.common.relay.api_url` |
 | `UNISPY_RELAY_CONFIG` | `CONFIG.common.relay.config` |
 | `UNISPY_RELAY_NAT_HOST` | `CONFIG.common.relay.nat_host` |
@@ -223,7 +215,6 @@ transport keys separate. The self-signed certificate expires on 2050-01-01.
 | `UNISPY_SCE_DNAS_MASTER_SEED_FILE` | `common/credentials/sce/sce_dnas.master_seed_file` |
 | `UNISPY_SCE_DNAS_MATERIAL_FILE` | `CONFIG.sony_computer_entertainment.dynamic_network_authentication_system.material_file` |
 | `UNISPY_SCE_DNAS_SIG_TOKEN_PREFIX` | `CONFIG.sony_computer_entertainment.dynamic_network_authentication_system.sig_token_prefix` |
-| `UNISPY_SCE_SERVICES` | `CONFIG.sony_computer_entertainment.sony_computer_entertainment.services` |
 | `UNISPY_WEBSERVICES_TLS` | `CONFIG.gamespy.webservices.tls` |
 | `UNISPY_WIICONNECT24_HASH_KEY` | `CONFIG.nintendo_wifi_connection.wii_connect_24.hash_key` |
 | `UNISPY_WIICONNECT24_INTERNAL_TOKEN` | `CONFIG.nintendo_wifi_connection.wii_connect_24.internal_token` |

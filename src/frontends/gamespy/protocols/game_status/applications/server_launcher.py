@@ -19,7 +19,7 @@ class Service(ServiceBase):
 
 
 if __name__ == "__main__":
-    from frontends.gamespy.library.extentions.debug_helper import DebugHelper
+    from frontends.library.extentions.debug_helper import DebugHelper
 
     gs = Service()
     helper = DebugHelper("./frontends/", ServicesFactory([gs]))

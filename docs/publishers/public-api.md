@@ -1,6 +1,6 @@
 # Website API
 
-Select `PublicAPI` in `PUBLISHER_SERVICES in src/core/deployments.py`. The default is `127.0.0.1:8114` to leave 8100 available for C&C. Use `common.json → servers.PublicAPI` to override the address. Publish only the read routes through the website proxy. Public reads use JSON and permit cross-origin access. Keep claims private and disable request logging for credentials.
+Start the `public_api` Compose service. The default is `127.0.0.1:8114` to leave 8100 available for C&C. Use `common.json → servers.PublicAPI` to override the address. Publish only the read routes through the website proxy. Public reads use JSON and permit cross-origin access. Keep claims private and disable request logging for credentials.
 
 | GET path | Source and behavior |
 | --- | --- |

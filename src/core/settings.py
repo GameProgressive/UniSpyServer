@@ -10,7 +10,6 @@ from .deployments import (
     CONTAINER_LISTENERS,
     DEPLOYMENT,
     DEPLOYMENTS,
-    PUBLISHER_SERVICES,
 )
 from .listener import ServerConfig
 from .module_settings import ProtocolSettings
@@ -70,8 +69,6 @@ def protocol_defaults(deployment: str | None, credentials: Path):
     """Expose typed defaults and the string view used by protocol parsers."""
     profile = DEPLOYMENTS[deployment] if deployment else {}
     values = read_credentials(credentials)
-    if PUBLISHER_SERVICES:
-        values["UNISPY_PUBLISHERS_SERVICES"] = ",".join(PUBLISHER_SERVICES)
     modules = ProtocolSettings()
     for _, module in modules:
         for attribute, settings in module:

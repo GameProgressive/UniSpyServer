@@ -1,5 +1,6 @@
-from frontends.deployments.launcher import Service as ListenerService
-from frontends.deployments.launcher import launch
+from frontends.library.abstractions.server_launcher import ServicesFactory
+from frontends.library.extentions.debug_helper import DebugHelper
+from frontends.library.network.listener import Service as ListenerService
 from frontends.library.network.http_handler import HttpService
 from frontends.library.transport.peers import Peers
 
@@ -10,17 +11,16 @@ class Service(ListenerService):
     protocol_client = Client
     listeners = ("Arcade",)
 
-    def __init__(
-        self, routing: Peers | None = None, binding: str | None = None
-    ) -> None:
+    def __init__(self, routing: Peers | None = None) -> None:
         super().__init__(
             config_name="Arcade",
             client_cls=Client,
             network_server_cls=HttpService,
             routing=routing,
-            binding=binding,
         )
 
 
 if __name__ == "__main__":
-    launch(["Arcade"])
+    service = Service()
+    helper = DebugHelper("./frontends/", ServicesFactory([service]))
+    helper.start()

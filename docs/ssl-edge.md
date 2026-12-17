@@ -25,20 +25,19 @@ of a shared port 443 proxy. The proxy supports optional DNAS routing.
 
 ## Enable the listener
 
-Enable SSL Edge explicitly with CONFIG.common.ssl_edge.enabled. To try modern TLS
+Start SSL Edge explicitly using the GameSpy ssl-edge profile. To try modern TLS
 locally, point the built-in upstream address at your WebServices listener.
 
 ```sh
 export PYTHONPATH="$PWD/src"
-# CONFIG.common.ssl_edge.enabled = 1
 # common.json → servers.SSLEdge = 127.0.0.1:8443
 # CONFIG.common.ssl_edge.upstream_addr = 127.0.0.1:80
-python -m frontends.app
+python -m frontends.gamespy.ssl_edge.server_launcher
 ```
 
 Replace 80 with the WebServices port in your deployment. To run just this
 listener alongside an existing frontend, use
-`python -m frontends.deployments.ssl_edge.server_launcher`. This command starts the
+`python -m frontends.gamespy.ssl_edge.server_launcher`. This command starts the
 listener explicitly. Provide a running backend for registration. Do not
 run two listeners on the same address and port.
 
@@ -80,7 +79,7 @@ ClientHello framing is supported only for SSLv3 or TLS clients.
 ## Verify
 
 ```sh
-PYTHONPATH=src python -m unittest frontends.tests.deployments.ssl_edge.ssl_edge_tests frontends.tests.deployments.ssl_edge.legacy_ssl_tests
+PYTHONPATH=src python -m unittest frontends.tests.gamespy.ssl_edge.ssl_edge_tests frontends.tests.gamespy.ssl_edge.legacy_ssl_tests
 ```
 
 The tests use disposable keys and local sockets. Verify the selected chains

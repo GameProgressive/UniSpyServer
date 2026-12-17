@@ -1,9 +1,13 @@
+from contextlib import ExitStack
+from frontends.library.abstractions.server_launcher import ServiceBase
+from frontends.library.abstractions.server_launcher import ServicesFactory
+from frontends.library.extentions.debug_helper import DebugHelper
 from pydantic import TypeAdapter
 
 from core.contracts.listeners import Endpoint
 from core.settings import runtime_options
-from frontends.deployments.launcher import Service as ListenerService
-from frontends.deployments.launcher import TcpService, launch
+from frontends.library.network.listener import Service as ListenerService
+from frontends.library.network.listener import TcpService
 from frontends.library.network.tls.acceptor import TlsAcceptor
 from frontends.library.network.tls.config import TlsConfig
 from frontends.library.transport.peers import Peers
@@ -25,15 +29,12 @@ class Service(FeslService):
     protocol_client = Client
     listeners = ("FESL",)
 
-    def __init__(
-        self, routing: Peers | None = None, binding: str | None = None
-    ) -> None:
+    def __init__(self, routing: Peers | None = None) -> None:
         super().__init__(
             config_name="FESL",
             client_cls=Client,
             network_server_cls=TcpService,
             routing=routing,
-            binding=binding,
         )
 
 
@@ -41,17 +42,27 @@ class FESLServerService(FeslService):
     protocol_client = Client
     listeners = ("FESLServer",)
 
-    def __init__(
-        self, routing: Peers | None = None, binding: str | None = None
-    ) -> None:
+    def __init__(self, routing: Peers | None = None) -> None:
         super().__init__(
             config_name="FESLServer",
             client_cls=Client,
             network_server_cls=TcpService,
             routing=routing,
-            binding=binding,
         )
 
 
+def services() -> list[ServiceBase]:
+    with ExitStack() as cleanup:
+        routing = Peers()
+        listeners: list[ServiceBase] = []
+        listeners.append(Service(routing=routing))
+        cleanup.callback(listeners[-1].stop)
+        listeners.append(FESLServerService(routing=routing))
+        cleanup.callback(listeners[-1].stop)
+        cleanup.pop_all()
+        return listeners
+
+
 if __name__ == "__main__":
-    launch(["FESL", "FESLServer"])
+    helper = DebugHelper("./frontends/", ServicesFactory(services()))
+    helper.start()

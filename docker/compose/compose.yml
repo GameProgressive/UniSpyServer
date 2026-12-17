@@ -30,80 +30,249 @@ services:
     extends:
       file: frontends/gamespy.yml
       service: gamespy-chat
+    profiles:
+    - gamespy
+    - matchbot
     depends_on:
       backends: *healthy
   gamespy-cdkey:
     extends:
       file: frontends/gamespy.yml
       service: gamespy-cdkey
+    profiles:
+    - gamespy
     depends_on:
       backends: *healthy
   gamespy-gs:
     extends:
       file: frontends/gamespy.yml
       service: gamespy-gs
+    profiles:
+    - gamespy
     depends_on:
       backends: *healthy
   gamespy-pcm:
     extends:
       file: frontends/gamespy.yml
       service: gamespy-pcm
+    profiles:
+    - gamespy
     depends_on:
       backends: *healthy
   gamespy-psp:
     extends:
       file: frontends/gamespy.yml
       service: gamespy-psp
+    profiles:
+    - gamespy
     depends_on:
       backends: *healthy
   gamespy-qr:
     extends:
       file: frontends/gamespy.yml
       service: gamespy-qr
+    profiles:
+    - gamespy
+    - relay
     depends_on:
       backends: *healthy
   gamespy-sb:
     extends:
       file: frontends/gamespy.yml
       service: gamespy-sb
+    profiles:
+    - gamespy
     depends_on:
       backends: *healthy
   gamespy-natneg:
     extends:
       file: frontends/gamespy.yml
       service: gamespy-natneg
+    profiles:
+    - gamespy
+    - relay
     depends_on:
       backends: *healthy
   gamespy-web:
     extends:
       file: frontends/gamespy.yml
       service: gamespy-web
+    profiles:
+    - gamespy
+    - ssl-edge
     depends_on:
       backends: *healthy
-  dwc:
+  nintendo-wifi-connection-dls1:
     extends:
       file: frontends/nintendo_wifi_connection.yml
-      service: dwc
+      service: nintendo-wifi-connection-dls1
+    profiles: [dwc]
+    depends_on:
+      backends: *healthy
+  nintendo-wifi-connection-game-stats-2:
+    extends:
+      file: frontends/nintendo_wifi_connection.yml
+      service: nintendo-wifi-connection-game-stats-2
+    profiles: [dwc]
+    depends_on:
+      backends: *healthy
+  nintendo-wifi-connection-mario-kart-wii:
+    extends:
+      file: frontends/nintendo_wifi_connection.yml
+      service: nintendo-wifi-connection-mario-kart-wii
+    profiles: [dwc]
+    depends_on:
+      backends: *healthy
+  nintendo-wifi-connection-nintendo-authentication-server:
+    extends:
+      file: frontends/nintendo_wifi_connection.yml
+      service: nintendo-wifi-connection-nintendo-authentication-server
+    profiles: [dwc]
+    depends_on:
+      backends: *healthy
+  nintendo-wifi-connection-pokemon-game-sync:
+    extends:
+      file: frontends/nintendo_wifi_connection.yml
+      service: nintendo-wifi-connection-pokemon-game-sync
+    profiles: [dwc]
+    depends_on:
+      backends: *healthy
+  nintendo-wifi-connection-pokemon-global-terminal:
+    extends:
+      file: frontends/nintendo_wifi_connection.yml
+      service: nintendo-wifi-connection-pokemon-global-terminal
+    profiles: [dwc]
+    depends_on:
+      backends: *healthy
+  nintendo-wifi-connection-pokemon-global-trade-station:
+    extends:
+      file: frontends/nintendo_wifi_connection.yml
+      service: nintendo-wifi-connection-pokemon-global-trade-station
+    profiles: [dwc]
+    depends_on:
+      backends: *healthy
+  nintendo-wifi-connection-pokemon-plaza:
+    extends:
+      file: frontends/nintendo_wifi_connection.yml
+      service: nintendo-wifi-connection-pokemon-plaza
+    profiles: [dwc]
+    depends_on:
+      backends: *healthy
+  nintendo-wifi-connection-pokemon-validation:
+    extends:
+      file: frontends/nintendo_wifi_connection.yml
+      service: nintendo-wifi-connection-pokemon-validation
+    profiles: [dwc]
+    depends_on:
+      backends: *healthy
+  nintendo-wifi-connection-wapp:
+    extends:
+      file: frontends/nintendo_wifi_connection.yml
+      service: nintendo-wifi-connection-wapp
+    profiles: [dwc]
+    depends_on:
+      backends: *healthy
+  nintendo-wifi-connection-wii-connect-24:
+    extends:
+      file: frontends/nintendo_wifi_connection.yml
+      service: nintendo-wifi-connection-wii-connect-24
+    profiles: [dwc]
     depends_on:
       backends: *healthy
   ssl-edge:
     extends:
-      file: frontends/ssl_edge.yml
+      file: frontends/gamespy.yml
       service: ssl-edge
     depends_on:
       backends: *healthy
       gamespy-web:
         condition: service_started
-  ea:
+  electronic-arts-blaze-redirector:
     extends:
       file: frontends/electronic_arts.yml
-      service: ea
+      service: electronic-arts-blaze-redirector
     depends_on:
       backends: *healthy
-  sce:
+  electronic-arts-command-and-conquer:
+    extends:
+      file: frontends/electronic_arts.yml
+      service: electronic-arts-command-and-conquer
+    profiles: [ea]
+    depends_on:
+      backends: *healthy
+  electronic-arts-command-and-conquer-mangler:
+    extends:
+      file: frontends/electronic_arts.yml
+      service: electronic-arts-command-and-conquer-mangler
+    profiles: [ea]
+    depends_on:
+      backends: *healthy
+  electronic-arts-crysis-2:
+    extends:
+      file: frontends/electronic_arts.yml
+      service: electronic-arts-crysis-2
+    profiles: [ea]
+    depends_on:
+      backends: *healthy
+  electronic-arts-fesl:
+    extends:
+      file: frontends/electronic_arts.yml
+      service: electronic-arts-fesl
+    depends_on:
+      backends: *healthy
+  electronic-arts-theater:
+    extends:
+      file: frontends/electronic_arts.yml
+      service: electronic-arts-theater
+    profiles: [ea]
+    depends_on:
+      backends: *healthy
+  sony-computer-entertainment-dme:
     extends:
       file: frontends/sony_computer_entertainment.yml
-      service: sce
+      service: sony-computer-entertainment-dme
+    profiles: [sce]
+    depends_on:
+      backends: *healthy
+  sony-computer-entertainment-dynamic-network-authentication-system:
+    extends:
+      file: frontends/sony_computer_entertainment.yml
+      service: sony-computer-entertainment-dynamic-network-authentication-system
+    profiles: [sce]
+    depends_on:
+      backends: *healthy
+  sony-computer-entertainment-medius-authentication-server:
+    extends:
+      file: frontends/sony_computer_entertainment.yml
+      service: sony-computer-entertainment-medius-authentication-server
+    profiles: [sce]
+    depends_on:
+      backends: *healthy
+  sony-computer-entertainment-medius-lobby-server:
+    extends:
+      file: frontends/sony_computer_entertainment.yml
+      service: sony-computer-entertainment-medius-lobby-server
+    profiles: [sce]
+    depends_on:
+      backends: *healthy
+  sony-computer-entertainment-medius-universe-information-server:
+    extends:
+      file: frontends/sony_computer_entertainment.yml
+      service: sony-computer-entertainment-medius-universe-information-server
+    profiles: [sce]
+    depends_on:
+      backends: *healthy
+  sony-computer-entertainment-np:
+    extends:
+      file: frontends/sony_computer_entertainment.yml
+      service: sony-computer-entertainment-np
+    depends_on:
+      backends: *healthy
+  sony-computer-entertainment-svo:
+    extends:
+      file: frontends/sony_computer_entertainment.yml
+      service: sony-computer-entertainment-svo
+    profiles: [sce]
     depends_on:
       backends: *healthy
   matchbot:

@@ -14,7 +14,15 @@ services = json.load(sys.stdin)["services"]
 assert services["backends"]["depends_on"]["migrate"]["condition"] == "service_completed_successfully"
 assert services["migrate"]["depends_on"]["postgresql"]["condition"] == "service_healthy"
 for name, service in services.items():
-    for module in re.findall(r"python -u -m (?:core[.]launch [a-z0-9_-]+ )?([a-z0-9_.]+)", str(service.get("command"))):
+    command = service.get("command", [])
+    if isinstance(command, str):
+        command = command.split()
+    if name not in {"backends", "migrate", "postgresql", "dnsmasq"}:
+        assert command[:3] == ["python", "-u", "-m"], (name, command)
+        module = command[3]
+        assert module.startswith("frontends."), name
+        if name not in {"matchbot", "relay-player"}:
+            assert module.endswith(".server_launcher"), (name, module)
         path = pathlib.Path("../../src", *module.split("."))
         assert path.with_suffix(".py").is_file() or (path / "__main__.py").is_file(), name
     for volume in service.get("volumes", []):
@@ -27,7 +35,7 @@ for name, service in services.items():
             source = pathlib.Path(volume["source"]).resolve()
             relative = source.relative_to(pathlib.Path("../../common/credentials").resolve()).as_posix()
             allowed = {
-                "ea": {"ea"},
+                "electronic-arts-crysis-2": {"ea"},
                 "matchbot": {"ea_matchbot"},
                 "gamespy-pcm": {"gamespy_pcm"},
                 "gamespy-natneg": {"relay"},
@@ -41,13 +49,15 @@ trap 'docker compose --profile "*" logs --tail 40; docker compose --profile "*" 
 docker compose -f env.yml up -d --wait --wait-timeout 150
 docker compose -f backend.yml up -d --build --wait --wait-timeout 120
 docker compose exec -T backends python -m backends.library.database.migrate check
-docker compose up -d --wait --wait-timeout 120 gamespy-psp
+docker compose up -d --wait --wait-timeout 120 gamespy-psp electronic-arts-theater
 curl --retry 10 --retry-connrefused --retry-delay 1 --fail --silent --show-error \
     -H 'Content-Type: application/json' \
     -d '{"info":{"server_id":"00000000-0000-4000-8000-000000000001","client_ip":"127.0.0.1","client_port":8080},"data":{}}' \
     http://127.0.0.1:8080/health/ready
-for attempt in {1..20}; do
-    if (echo >/dev/tcp/127.0.0.1/29901) 2>/dev/null; then exit 0; fi
-    sleep 1
+for port in 29901 18275 18056; do
+    for attempt in {1..30}; do
+        if (echo >/dev/tcp/127.0.0.1/"$port") 2>/dev/null; then break; fi
+        if [[ $attempt == 30 ]]; then echo "Listener unavailable on $port"; exit 1; fi
+        sleep 1
+    done
 done
-exit 1

@@ -2,7 +2,7 @@
 
 DWC adds 11 services to the Python frontend and backend. Global Terminal has
 one TCP port for each generation, so enabling everything registers 12 listeners.
-The existing GameSpy launcher keeps DWC off until you select it.
+GameSpy and Nintendo run independently.
 
 ## Database
 
@@ -24,15 +24,10 @@ PYTHONPATH=src python -m uvicorn backends.routers.home:app --host 127.0.0.1 --po
 ```
 
 ```sh
-# CONFIG.nintendo_wifi_connection.nintendo_wifi_connection.services = NAS,GameStats2,DLS1
-# Set listening_address in common/config/nintendo_wifi_connection.json for local tests.
-PYTHONPATH=src python -m frontends.nintendo_wifi_connection.server_launcher
+docker compose -f docker/compose/frontends/nintendo_wifi_connection.yml up -d
 ```
 
-Use `python -m frontends.app` for a combined GameSpy and DWC frontend.
-Run only one launcher on a given address and port. Set `CONFIG.nintendo_wifi_connection.nintendo_wifi_connection.services=all`
-to start every DWC listener or select a comma-separated subset. The standalone launcher
-defaults to all DWC listeners. The combined launcher defaults to none.
+To run only NAS, use `PYTHONPATH=src python -m frontends.nintendo_wifi_connection.protocols.nintendo_authentication_server.applications.server_launcher`.
 
 ## Listener reference
 

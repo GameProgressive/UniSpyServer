@@ -1,25 +1,15 @@
 """Service defaults selected by the container entry point."""
 
-DEPLOYMENT: str | None = None
-PUBLISHER_SERVICES: tuple[str, ...] = ()
+import sys
 
 DEPLOYMENTS = {
-    "activision": {},
-    "bioware": {},
+    "matchbot": {"cnc_matchbot": {"peerchat": "chat:6667"}},
     "ea": {
-        "ea": {"services": "Theater,CNCOnline,CNCLadder,CNCMangler,Crysis2"},
         "fesl": {
             "tls": "on",
         },
     },
     "game_session_relay": {"urs": {"port_start": "31000", "port_end": "31031"}},
-    "gamespy-account_web": {},
-    "gamespy-arcade": {},
-    "gamespy-bfmc": {},
-    "gamespy-brigades": {},
-    "gamespy-direct2game": {},
-    "gamespy-pt": {},
-    "matchbot": {"cnc_matchbot": {"peerchat": "chat:6667"}},
     "public_api": {},
     "relay-player": {"relay": {"config": "/run/player/player.json"}},
     "relay": {
@@ -30,15 +20,12 @@ DEPLOYMENTS = {
             "qr_host": "gamespy-qr",
         }
     },
-    "sce": {
-        "sce": {"services": "MUIS,MAS,MLS,DME,SVO,DNAS"},
-    },
+    "sce": {},
     "ssl-edge": {
         "ssl_edge": {
             "upstream_addr": "web:80",
         }
     },
-    "team17": {},
 }
 
 # Publish only the intended loopback listeners inside isolated container networks.
@@ -48,3 +35,20 @@ CONTAINER_LISTENERS = {
     "game_session_relay": ("URS",),
     "relay": ("QUICRelay",),
 }
+
+
+def deployment_profile(arguments: list[str]) -> str | None:
+    """Select container defaults without importing or starting any listener."""
+    profiles = [
+        arg.removeprefix("--deployment=")
+        for arg in arguments
+        if arg.startswith("--deployment=")
+    ]
+    if not profiles:
+        return None
+    if len(profiles) != 1 or profiles[0] not in DEPLOYMENTS:
+        raise ValueError("Unknown or duplicate deployment profile")
+    return profiles[0]
+
+
+DEPLOYMENT = deployment_profile(sys.argv[1:])

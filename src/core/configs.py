@@ -67,6 +67,7 @@ class UnittestConfig(BaseModel):
 
 class FrontendConfig(BaseModel):
     backend: BackendEndpoint
+    peerchat: str | None = None
 
 
 class UniSpyServerConfig(ProtocolSettings):

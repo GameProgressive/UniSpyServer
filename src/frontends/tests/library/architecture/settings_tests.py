@@ -50,23 +50,17 @@ class ModuleSettingsTests(unittest.TestCase):
             self.assertEqual(options["UNISPY_BFMC_SIGNING_KEY"], "private-value")
             self.assertNotIn("private-value", repr(modules))
 
-    def test_optional_listeners_are_not_implicitly_enabled(self):
-        from unittest.mock import patch
+    def test_profiles_supply_defaults_without_selecting_listeners(self):
+        from core.deployments import deployment_profile
 
-        from core.settings import runtime_options
-        from frontends.deployments.launcher import selected
-        from frontends.deployments.ssl_edge.server_launcher import enabled
-        from frontends.nintendo_wifi_connection.server_launcher import (
-            selected as dwc_selected,
-        )
-
-        with patch.dict(runtime_options, {}, clear=True):
-            for group in ("ea", "sce", "publishers"):
-                self.assertEqual(selected(group), [])
-                self.assertTrue(selected(group, standalone=True))
-            self.assertEqual(dwc_selected(), [])
-            self.assertTrue(dwc_selected(standalone=True))
-            self.assertFalse(enabled())
+        self.assertIsNone(deployment_profile([]))
+        self.assertEqual(deployment_profile(["--deployment=ea"]), "ea")
+        for args in (["--deployment=unknown"], ["--deployment=sce", "--deployment=ea"]):
+            with self.assertRaises(ValueError):
+                deployment_profile(args)
+        for sections in DEPLOYMENTS.values():
+            for fields in sections.values():
+                self.assertNotIn("services", fields)
 
     def test_all_services_bind_their_configured_transport(self):
         from contextlib import ExitStack
@@ -78,8 +72,8 @@ class ModuleSettingsTests(unittest.TestCase):
             ServiceName,
         )
         from core.contracts.listeners import ENDPOINTS
-        from frontends.deployments.registry import service_type
-        from frontends.nintendo_wifi_connection.registry import service_type as console
+        from frontends.tests.support.gateway_listeners import service_type
+        from frontends.tests.support.console_listeners import service_type as console
         from frontends.library.network.http_handler import HttpService
         from frontends.library.network.tcp_handler import TcpService
         from frontends.library.network.udp_handler import UdpService
@@ -112,28 +106,42 @@ class ModuleSettingsTests(unittest.TestCase):
                 self.assertGreater(service.config.listening_port, 0)
                 self.assertEqual(config.listening_port, 0)
 
-    def test_multiple_binds_share_routing_and_keep_separate_ids(self):
+    def test_theater_owns_only_its_four_listeners(self):
+        from contextlib import ExitStack
         from unittest.mock import patch
-        from uuid import uuid4
-
         from core.configs import CONFIG
-        from frontends.deployments.launcher import build
+        from frontends.electronic_arts.protocols.theater.applications.server_launcher import (
+            services,
+        )
 
-        first = CONFIG.servers["NWMaster"].model_copy(
-            update={"listening_address": "127.0.0.1", "listening_port": 0}
-        )
-        second = first.model_copy(
-            update={"listening_address": "127.0.0.2", "server_id": uuid4()}
-        )
-        with patch.dict(CONFIG.servers, NWMaster=first, NWMasterSecondary=second):
-            services = build(["NWMaster"], "publishers", True)
-            for service in services:
-                self.addCleanup(service.stop)
-            self.assertEqual(
-                [service.config.server_id for service in services],
-                [first.server_id, second.server_id],
+        names = ["Theater", "TheaterServer", "TheaterUDP", "TheaterServerUDP"]
+        configs = {
+            name: CONFIG.servers[name].model_copy(
+                update={"listening_address": "127.0.0.1", "listening_port": 0}
             )
-            self.assertIs(services[0].routing, services[1].routing)
+            for name in names
+        }
+        with patch.dict(CONFIG.servers, configs, clear=True), ExitStack() as cleanup:
+            listeners = services()
+            for listener in listeners:
+                cleanup.callback(listener.stop)
+            self.assertEqual([s.config.server_name for s in listeners], names)
+            self.assertEqual(len({s.config.server_id for s in listeners}), 4)
+            self.assertEqual(len({id(getattr(s, "routing")) for s in listeners}), 1)
+
+    def test_partial_launch_releases_open_listeners(self):
+        from unittest.mock import patch
+        from frontends.electronic_arts.protocols.fesl.applications import (
+            server_launcher as fesl,
+        )
+
+        with (
+            patch.object(fesl, "Service") as first,
+            patch.object(fesl, "FESLServerService", side_effect=OSError),
+        ):
+            with self.assertRaises(OSError):
+                fesl.services()
+            first.return_value.stop.assert_called_once_with()
 
     def test_mangler_reserves_and_releases_four_adjacent_ports(self):
         import socket

@@ -17,21 +17,16 @@ Example for a local test with a backend URL of http://127.0.0.1:8080 in the conf
 ```sh
 export PYTHONPATH=src
 # Set listening_address to 127.0.0.1 in the module JSON for local tests.
-# CONFIG.electronic_arts.electronic_arts.services = Theater,Crysis2
-# CONFIG.sony_computer_entertainment.sony_computer_entertainment.services = MUIS,MAS,MLS,DME,SVO
-# PUBLISHER_SERVICES in src/core/deployments.py = PT,Team17,PublicAPI
 python -m uvicorn backends.routers.home:app --host 127.0.0.1 --port 8080
 ```
 
 ```sh
-python -m frontends.electronic_arts.server_launcher
-python -m frontends.sony_computer_entertainment.server_launcher
-python -m frontends.deployments.publishers
+python -m frontends.electronic_arts.protocols.theater.applications.server_launcher
+python -m frontends.sony_computer_entertainment.protocols.dme.applications.server_launcher
+python -m frontends.team17.protocols.content.applications.server_launcher
 ```
 
-The combined launcher starts core GameSpy by default. Select additional groups explicitly.
-Standalone group launchers start all listeners in the group unless narrowed by a selection.
-See [listener configuration](configuration.md#listener-addresses-and-startup) for ports and additional binds.
+Run each launcher in a separate process. See [listener configuration](configuration.md#listener-addresses-and-startup).
 
 ## Service coverage
 

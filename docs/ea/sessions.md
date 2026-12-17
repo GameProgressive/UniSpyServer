@@ -3,8 +3,7 @@
 Apply the shared protocol schemas before `common/migrations/ea.sql`. Start the backend on a trusted network. To select both EA services, run the following in the project environment.
 
 ```sh
-# CONFIG.electronic_arts.electronic_arts.services = fesl,theater
-PYTHONPATH=src python -m frontends.electronic_arts.server_launcher
+docker compose -f docker/compose/frontends/electronic_arts.yml up -d electronic-arts-fesl electronic-arts-theater
 ```
 
 | Listener | Clients | Dedicated servers |

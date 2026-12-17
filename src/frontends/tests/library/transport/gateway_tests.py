@@ -7,8 +7,12 @@ from pydantic import ValidationError
 from core.configs import CONFIG
 from core.contracts.gateway import Delivery, Response
 from core.contracts.listeners import ENDPOINTS
-from core.settings import runtime_options
-from frontends.deployments import launcher
+from frontends.electronic_arts.protocols.crysis_2.applications.server_launcher import (
+    Service as CrysisService,
+)
+from frontends.electronic_arts.protocols.command_and_conquer_mangler.applications.server_launcher import (
+    Service as ManglerService,
+)
 from frontends.library.network.stream import Channel, Peers, packet_size
 from frontends.library.transport import gateway
 
@@ -16,26 +20,15 @@ HOST = "127.0.0.1"
 
 
 class GatewayTests(unittest.TestCase):
-    def test_selection_and_limits(self):
-        with patch.dict(
-            runtime_options, UNISPY_SCE_SERVICES="dme,np", UNISPY_DME_BIND="[::1]:5000"
-        ):
-            self.assertEqual(
-                launcher.selected("sce"), ["DME", "DMEUDP", "DMENat", "NP", "NPUDP"]
-            )
-            self.assertEqual(CONFIG.servers["DME"].listening_port, 10079)
+    def test_listener_limits(self):
+        self.assertEqual(CONFIG.servers["DME"].listening_port, 10079)
         for host, port in (("0.0.0.0", 4321), ("127.0.0.1", 65535)):
             with (
                 patch.object(CONFIG.servers["CNCMangler"], "listening_address", host),
                 patch.object(CONFIG.servers["CNCMangler"], "listening_port", port),
                 self.assertRaises(ValueError),
             ):
-                launcher.build(["CNCMangler"], "ea", True)
-        with (
-            patch.dict(runtime_options, UNISPY_EA_SERVICES="DME"),
-            self.assertRaises(ValueError),
-        ):
-            launcher.selected("ea")
+                ManglerService()
         for name, data in (
             ("FESL", b"fsys" + bytes(8)),
             ("MLS", b"\x80\x01\x20"),
@@ -51,14 +44,8 @@ class GatewayTests(unittest.TestCase):
             Response(cookies=["x=a\nother: bad"])
 
     def test_http_boundaries(self):
-        with (
-            patch.dict(
-                runtime_options,
-                UNISPY_EA_SERVICES="Crysis2",
-            ),
-            patch.object(CONFIG.servers["Crysis2"], "listening_port", 0),
-        ):
-            (service,) = launcher.services("ea")
+        with patch.object(CONFIG.servers["Crysis2"], "listening_port", 0):
+            service = CrysisService()
         self.addCleanup(service.stop)
         service.start()
 

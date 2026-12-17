@@ -1,9 +1,11 @@
+from frontends.library.abstractions.server_launcher import ServicesFactory
+from frontends.library.extentions.debug_helper import DebugHelper
 import socket
 from ipaddress import ip_address
 
 from core.contracts.listeners import Endpoint
-from frontends.deployments.launcher import Service as ListenerService
-from frontends.deployments.launcher import UdpService, launch
+from frontends.library.network.listener import Service as ListenerService
+from frontends.library.network.listener import UdpService
 from frontends.library.abstractions.connections import ServerParams
 from frontends.library.transport.peers import Peers
 
@@ -43,17 +45,16 @@ class Service(ListenerService):
     protocol_client = Client
     listeners = ("CNCMangler",)
 
-    def __init__(
-        self, routing: Peers | None = None, binding: str | None = None
-    ) -> None:
+    def __init__(self, routing: Peers | None = None) -> None:
         super().__init__(
             config_name="CNCMangler",
             client_cls=Client,
             network_server_cls=ManglerUdpService,
             routing=routing,
-            binding=binding,
         )
 
 
 if __name__ == "__main__":
-    launch(["CNCMangler"])
+    service = Service()
+    helper = DebugHelper("./frontends/", ServicesFactory([service]))
+    helper.start()

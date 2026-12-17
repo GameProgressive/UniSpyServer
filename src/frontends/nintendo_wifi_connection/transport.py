@@ -35,14 +35,24 @@ class ConsoleSwitcher(RoutedSwitcher):
 
 class ConsoleClient(PacketClient):
     def exchange(self, service: ServiceName, packet: Request, post):
-        from .registry import service_type
-
         service = target(service, packet.path)
         status = check_packet(service, packet)
         if status:
             return Response(status=status)
         # Shared ranking host can route to GTS or Plaza on this same connection.
-        switcher = service_type(service).protocol_client.switcher_type
+        switcher = self.switcher_type
+        if service == ServiceName.GTS:
+            from frontends.nintendo_wifi_connection.protocols.pokemon_global_trade_station.applications.switcher import (
+                Switcher as GtsSwitcher,
+            )
+
+            switcher = GtsSwitcher
+        elif service == ServiceName.PLAZA:
+            from frontends.nintendo_wifi_connection.protocols.pokemon_plaza.applications.switcher import (
+                Switcher as PlazaSwitcher,
+            )
+
+            switcher = PlazaSwitcher
         response = self.process_packet(
             service.value, packet, post, switcher_type=switcher
         )

@@ -49,8 +49,3 @@ ENDPOINTS = {
     "Team17": Endpoint("team17", "content"),
     "PublicAPI": Endpoint("public_api", "service"),
 }
-GROUPS = {
-    "ea": ("ea",),
-    "sce": ("sce",),
-    "publishers": ("gamespy", "bioware", "activision", "team17", "public_api"),
-}

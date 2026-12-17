@@ -233,7 +233,7 @@ def protocol_violations():
 def frontend_violations():
     root = SRC / "frontends"
     for path in (root / "runtime").rglob("*.py"):
-        yield f"{path} keep transport in library and service wiring in deployments"
+        yield f"{path} keep transport in library and service wiring in protocol launchers"
     for legacy in ("gateway", "publishers", "ssl_edge", "relay"):
         if any((root / legacy).rglob("*.py")):
             yield f"{legacy} must not own protocol implementations"

@@ -1,11 +1,10 @@
-"""Run SSL Edge alone or alongside GameSpy with the common service registry."""
+"""Terminate legacy GameSpy HTTPS in a dedicated process."""
 
 import socketserver
 
-from pydantic import TypeAdapter
 
 from core.configs import CONFIG
-from core.settings import runtime_options
+from frontends.library.extentions.debug_helper import DebugHelper
 from frontends.library.abstractions.client import ClientBase
 from frontends.library.abstractions.connections import ServerParams
 from frontends.library.abstractions.server_launcher import ServiceBase, ServicesFactory
@@ -18,12 +17,6 @@ from frontends.library.transport.local import LocalHandler, LocalSwitcher
 
 from .config import EdgeConfig
 from .edge import Edge
-
-
-def enabled() -> bool:
-    return TypeAdapter(bool).validate_python(
-        runtime_options.get("UNISPY_SSL_EDGE_ENABLED", "0")
-    )
 
 
 def _configuration() -> EdgeConfig:
@@ -98,4 +91,5 @@ class Service(ServiceBase):
 
 
 if __name__ == "__main__":
-    ServicesFactory([Service()]).start()
+    service = Service()
+    DebugHelper("./frontends/", ServicesFactory([service])).start()

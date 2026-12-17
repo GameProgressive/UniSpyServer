@@ -118,12 +118,14 @@ relay_frontend() {
 }
 backend
 # GameSpy NATNEG also handles gameplay on the same registration.
+frontend_entry=frontends.app
 expected_online=10
 if [[ $MODE == direct ]]; then
     python -c 'from frontends.library.network.tls.identity import CERTIFICATE_PEM; import sys; sys.stdout.buffer.write(CERTIFICATE_PEM)' > "$CI_WORK/edge.pem"
+    frontend_entry=scripts/ci/frontend.py
     expected_online=57
 fi
-PYTHONPATH="$CI_WORK/frontends" python -u scripts/ci/launch.py "$CI_WORK/frontend-config" frontends.app >"$CI_WORK/frontend.log" 2>&1 &
+PYTHONPATH="$CI_WORK/frontends" python -u scripts/ci/launch.py "$CI_WORK/frontend-config" "$frontend_entry" >"$CI_WORK/frontend.log" 2>&1 &
 children+=("$!")
 wait_log "$CI_WORK/frontend.log" 'Server successfully launched'
 for _ in {1..50}; do

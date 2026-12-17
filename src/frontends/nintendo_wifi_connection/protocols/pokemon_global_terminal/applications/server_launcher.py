@@ -1,7 +1,11 @@
-from frontends.nintendo_wifi_connection.server_launcher import (
+from contextlib import ExitStack
+from frontends.library.abstractions.server_launcher import ServiceBase
+from frontends.library.abstractions.server_launcher import ServicesFactory
+from frontends.library.extentions.debug_helper import DebugHelper
+from frontends.nintendo_wifi_connection.listener import (
     Service as ListenerService,
 )
-from frontends.nintendo_wifi_connection.server_launcher import TerminalService, launch
+from frontends.nintendo_wifi_connection.listener import TerminalService
 
 from .client import Client
 
@@ -30,5 +34,17 @@ class PokemonGlobalTerminalGen5Service(ListenerService):
         )
 
 
+def services() -> list[ServiceBase]:
+    with ExitStack() as cleanup:
+        listeners: list[ServiceBase] = []
+        listeners.append(Service())
+        cleanup.callback(listeners[-1].stop)
+        listeners.append(PokemonGlobalTerminalGen5Service())
+        cleanup.callback(listeners[-1].stop)
+        cleanup.pop_all()
+        return listeners
+
+
 if __name__ == "__main__":
-    launch(["PokemonGlobalTerminalGen4", "PokemonGlobalTerminalGen5"])
+    helper = DebugHelper("./frontends/", ServicesFactory(services()))
+    helper.start()

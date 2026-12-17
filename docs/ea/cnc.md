@@ -1,6 +1,6 @@
 # C&C Online, Mangler and MatchBot
 
-Apply the EA schema migration once. To enable only these listeners, set `CONFIG.electronic_arts.electronic_arts.services=CNCOnline,CNCLadder,CNCMangler` and run `python -m frontends.electronic_arts.server_launcher` with `src` on the Python path. Each listener is independently selectable.
+Apply the EA schema migration once. Start `electronic-arts-command-and-conquer` and `electronic-arts-command-and-conquer-mangler` in electronic_arts.yml.
 
 | Listener | Frontend setting | Purpose |
 | --- | --- | --- |

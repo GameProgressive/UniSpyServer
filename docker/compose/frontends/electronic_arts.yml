@@ -1,31 +1,57 @@
 name: unispy
+x-listener: &listener
+  image: unispy-python
+  restart: unless-stopped
+  stop_grace_period: 40s
+  pull_policy: never
+  volumes:
+  - ${UNISPY_PROTOCOLS_EA_TLS_DIR:-/etc/unispy/protocols/ea}:/run/unispy/ea:ro
+  - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
+  - ../../../common/config/electronic_arts.json:/unispy-server/common/config/electronic_arts.json:ro
+  - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
 services:
-  ea:
-    image: unispy-python
-    restart: unless-stopped
-    stop_grace_period: 40s
-    profiles:
-    - ea
+  electronic-arts-blaze-redirector:
+    <<: *listener
+    profiles: [ea-blaze]
+    ports:
+    - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:42127:42127"
+    command: python -u -m frontends.electronic_arts.protocols.blaze_redirector.applications.server_launcher --deployment=ea
+  electronic-arts-command-and-conquer:
+    <<: *listener
+    ports:
+    - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:8100:8100"
+    - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:4325:4325"
+    command: python -u -m frontends.electronic_arts.protocols.command_and_conquer.applications.server_launcher --deployment=ea
+  electronic-arts-command-and-conquer-mangler:
+    <<: *listener
+    ports:
+    - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:4321-4324:4321-4324/udp"
+    command: python -u -m frontends.electronic_arts.protocols.command_and_conquer_mangler.applications.server_launcher --deployment=ea
+  electronic-arts-crysis-2:
+    <<: *listener
     volumes:
-    - ${UNISPY_PROTOCOLS_EA_TLS_DIR:-/etc/unispy/protocols/ea}:/run/unispy/ea:ro
     - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
     - ../../../common/config/electronic_arts.json:/unispy-server/common/config/electronic_arts.json:ro
     - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
     - ../../../common/credentials/ea:/unispy-server/common/credentials/ea:ro
     ports:
-    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:18270:18270
-    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:18051:18051
-    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:18275:18275
-    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:18275:18275/udp
-    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:18056:18056
-    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:18056:18056/udp
-    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:8100:8100
-    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:4325:4325
-    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:4321-4324:4321-4324/udp
-    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:8099:8099
-    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:42127:42127
-    command: python -u -m core.launch ea frontends.electronic_arts.server_launcher
-    pull_policy: never
+    - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:8099:8099"
+    command: python -u -m frontends.electronic_arts.protocols.crysis_2.applications.server_launcher --deployment=ea
+  electronic-arts-fesl:
+    <<: *listener
+    profiles: [ea-fesl]
+    ports:
+    - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:18270:18270"
+    - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:18051:18051"
+    command: python -u -m frontends.electronic_arts.protocols.fesl.applications.server_launcher --deployment=ea
+  electronic-arts-theater:
+    <<: *listener
+    ports:
+    - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:18275:18275"
+    - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:18056:18056"
+    - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:18275:18275/udp"
+    - "${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:18056:18056/udp"
+    command: python -u -m frontends.electronic_arts.protocols.theater.applications.server_launcher --deployment=ea
   matchbot:
     image: unispy-python
     restart: unless-stopped
@@ -37,7 +63,7 @@ services:
     - ../../../common/config/electronic_arts.json:/unispy-server/common/config/electronic_arts.json:ro
     - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
     - ../../../common/credentials/ea_matchbot:/unispy-server/common/credentials/ea_matchbot:ro
-    command: python -u -m core.launch matchbot frontends.electronic_arts.matchbot
+    command: python -u -m frontends.electronic_arts.matchbot --deployment=matchbot
     pull_policy: never
 networks:
   default:

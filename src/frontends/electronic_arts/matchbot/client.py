@@ -1,5 +1,6 @@
 """An outbound, encrypted PeerChat client for one C&C quickmatch room."""
 
+from core.configs import CONFIG
 from core.settings import runtime_options
 import asyncio
 import logging
@@ -49,13 +50,14 @@ class Config(BaseModel):
     @classmethod
     def from_config(cls):
         prefix = "UNISPY_CNC_MATCHBOT_"
-        return cls.model_validate(
-            {
-                k.removeprefix(prefix).lower(): v
-                for k, v in runtime_options.items()
-                if k.startswith(prefix)
-            }
-        )
+        fields = {
+            k.removeprefix(prefix).lower(): v
+            for k, v in runtime_options.items()
+            if k.startswith(prefix)
+        }
+        if CONFIG.client and CONFIG.client.peerchat:
+            fields["peerchat"] = CONFIG.client.peerchat
+        return cls.model_validate(fields)
 
 
 def peer_user(address: str, profileid: int) -> str:

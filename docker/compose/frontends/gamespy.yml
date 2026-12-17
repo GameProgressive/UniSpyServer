@@ -11,9 +11,6 @@ services:
     - 6667:6667
     command: python -u -m frontends.gamespy.protocols.chat.applications.server_launcher
     pull_policy: never
-    profiles:
-    - gamespy
-    - matchbot
     networks:
       default:
         aliases:
@@ -29,8 +26,6 @@ services:
     - 29910:29910/udp
     command: python -u -m frontends.gamespy.protocols.cdkey.applications.server_launcher
     pull_policy: never
-    profiles:
-    - gamespy
   gamespy-gs:
     image: unispy-python
     restart: always
@@ -42,8 +37,6 @@ services:
     - 29920:29920
     command: python -u -m frontends.gamespy.protocols.game_status.applications.server_launcher
     pull_policy: never
-    profiles:
-    - gamespy
   gamespy-pcm:
     image: unispy-python
     restart: always
@@ -56,8 +49,6 @@ services:
     - 29900:29900
     command: python -u -m frontends.gamespy.protocols.presence_connection_manager.applications.server_launcher
     pull_policy: never
-    profiles:
-    - gamespy
   gamespy-psp:
     image: unispy-python
     restart: always
@@ -69,8 +60,6 @@ services:
     - 29901:29901
     command: python -u -m frontends.gamespy.protocols.presence_search_player.applications.server_launcher
     pull_policy: never
-    profiles:
-    - gamespy
   gamespy-qr:
     image: unispy-python
     restart: always
@@ -82,9 +71,6 @@ services:
     - 27900:27900/udp
     command: python -u -m frontends.gamespy.protocols.query_report.applications.server_launcher
     pull_policy: never
-    profiles:
-    - gamespy
-    - relay
   gamespy-sb:
     image: unispy-python
     restart: always
@@ -97,8 +83,6 @@ services:
     - 28900:28900
     command: python -u -m frontends.gamespy.protocols.server_browser.applications.server_launcher
     pull_policy: never
-    profiles:
-    - gamespy
   gamespy-natneg:
     image: unispy-python
     restart: always
@@ -112,11 +96,8 @@ services:
     - "30001-30064:30001-30064/udp"
     - 127.0.0.1:30720:30720
     - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:${UNISPY_URS_PORT_START:-31000}-${UNISPY_URS_PORT_END:-31031}:${UNISPY_URS_PORT_START:-31000}-${UNISPY_URS_PORT_END:-31031}/udp
-    command: python -u -m core.launch game_session_relay frontends.gamespy.protocols.nat_negotiation.applications.server_launcher
+    command: python -u -m frontends.gamespy.protocols.nat_negotiation.applications.server_launcher --deployment=game_session_relay
     pull_policy: never
-    profiles:
-    - gamespy
-    - relay
   gamespy-web:
     image: unispy-python
     restart: always
@@ -129,9 +110,6 @@ services:
     - 80:80
     command: python -u -m frontends.gamespy.protocols.web_services.applications.server_launcher
     pull_policy: never
-    profiles:
-    - gamespy
-    - ssl-edge
     networks:
       default:
         aliases:
@@ -149,7 +127,7 @@ services:
     - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
     ports:
     - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:8085:8085
-    command: python -u -m core.launch gamespy-pt frontends.gamespy.protocols.patch_tracking.applications.server_launcher
+    command: python -u -m frontends.gamespy.protocols.patch_tracking.applications.server_launcher
     pull_policy: never
   gamespy-arcade:
     image: unispy-python
@@ -164,7 +142,7 @@ services:
     - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
     ports:
     - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:8110:8110
-    command: python -u -m core.launch gamespy-arcade frontends.gamespy.protocols.arcade.applications.server_launcher
+    command: python -u -m frontends.gamespy.protocols.arcade.applications.server_launcher
     pull_policy: never
   gamespy-bfmc:
     image: unispy-python
@@ -179,7 +157,7 @@ services:
     - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
     ports:
     - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:8084:8084
-    command: python -u -m core.launch gamespy-bfmc frontends.gamespy.protocols.bfmc.applications.server_launcher
+    command: python -u -m frontends.gamespy.protocols.bfmc.applications.server_launcher
     pull_policy: never
   gamespy-account_web:
     image: unispy-python
@@ -194,7 +172,7 @@ services:
     - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
     ports:
     - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:8101:8101
-    command: python -u -m core.launch gamespy-account_web frontends.gamespy.protocols.account_web.applications.server_launcher
+    command: python -u -m frontends.gamespy.protocols.account_web.applications.server_launcher
     pull_policy: never
   gamespy-brigades:
     image: unispy-python
@@ -209,7 +187,7 @@ services:
     - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
     ports:
     - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:8102:8102
-    command: python -u -m core.launch gamespy-brigades frontends.gamespy.protocols.brigades.applications.server_launcher
+    command: python -u -m frontends.gamespy.protocols.brigades.applications.server_launcher
     pull_policy: never
   gamespy-direct2game:
     image: unispy-python
@@ -224,7 +202,22 @@ services:
     - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
     ports:
     - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:8083:8083
-    command: python -u -m core.launch gamespy-direct2game frontends.gamespy.protocols.direct2game.applications.server_launcher
+    command: python -u -m frontends.gamespy.protocols.direct2game.applications.server_launcher
+    pull_policy: never
+  ssl-edge:
+    depends_on: [gamespy-web]
+    profiles:
+    - ssl-edge
+    image: unispy-python
+    restart: always
+    stop_grace_period: 40s
+    volumes:
+    - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
+    - ../../../common/config/common.json:/unispy-server/common/config/common.json:ro
+    - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
+    ports:
+    - 443:443
+    command: python -u -m frontends.gamespy.ssl_edge.server_launcher --deployment=ssl-edge
     pull_policy: never
 networks:
   default:

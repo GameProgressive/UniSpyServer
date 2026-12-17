@@ -11,29 +11,33 @@ docker compose -f docker/compose/compose.yml up -d --build --wait
 
 Verify that `common/config/` uses container-reachable database and backend addresses. Store private credentials outside the source tree. Restrict backend port 8080 to trusted frontends. There is no frontend Bearer check on these REST routes. Review the base files' host port mappings for PostgreSQL, GameSpy and the backend separately.
 
-The following example starts the backend and three HTTP listeners on loopback. Specify the desired services after `up -d` to avoid starting unrelated listeners.
+## One host per platform
+
+Install the frontend image on each platform host. Keep the same directory layout for the Compose files, configuration and required credentials. In each host's `common/config/frontend.json`, set `backend.url` to the private backend address, for example `10.0.0.10:8080`. Docker network aliases are local to a host. For MatchBot, set the optional top-level `peerchat` to the GameSpy Chat endpoint, for example `10.0.0.11:6667`. The backend host must bind `UNISPY_BACKEND_HOST` to its private interface and restrict access to trusted frontend hosts.
+
+Run the following commands from the repository root, each on its own host. Set `UNISPY_PROTOCOLS_HOST_IP` in the Compose environment file to the assigned private address for EA and Sony. Leave management ports on loopback.
 
 ```sh
-# CONFIG.electronic_arts.electronic_arts.services = Crysis2
-docker compose -f docker/compose/compose.yml up -d --build ea activision team17
-curl -f http://127.0.0.1:8099/webdata/pc/permissions.xml
-curl -f -H 'Host: www.thugonline.com' http://127.0.0.1:8112/levels/dir_list.txt
-curl -f -H 'Host: www.team17.com' http://127.0.0.1:8113/gamespy/web/motd/1073/english
+docker compose --env-file docker/compose/.env -f docker/compose/frontends/electronic_arts.yml up -d
+docker compose --env-file docker/compose/.env -f docker/compose/frontends/sony_computer_entertainment.yml up -d
+docker compose -f docker/compose/frontends/nintendo_wifi_connection.yml up -d
+docker compose -f docker/compose/frontends/gamespy.yml --profile ssl-edge up -d
 ```
 
-EA and SCE accept comma-separated listener names or `all`. Selecting a bundled listener also enables the corresponding companion sockets. The defaults below apply when no service selection has been exported.
+Each protocol runs its own launcher. Platforms on separate hosts can publish the same port. Within a host, reserve each address, port and transport combination once. A protocol can own several sockets, including Theater's TCP and UDP pairs. GameSpy SSL Edge forwards to `web:80` on the GameSpy host.
 
-| Profile | Selection variable | Default listeners |
+| Platform file | Default protocols | Additional profiles |
 | --- | --- | --- |
-| ea | `CONFIG.electronic_arts.electronic_arts.services` | Theater, CNCOnline, CNCLadder, CNCMangler, Crysis2 |
-| sce | `CONFIG.sony_computer_entertainment.sony_computer_entertainment.services` | MUIS, MAS, MLS, DME, SVO, DNAS |
-| publishers | Compose service names | PT, Arcade, BFMC, AccountWeb, Brigades, Direct2Game, NWMaster, TonyHawk, Team17, PublicAPI |
-| matchbot | `CONFIG.ea.cnc_matchbot` | One outbound client using the chat service |
-| gamespy-natneg (optional relay) | `CONFIG.common.urs` | One UDP relay node with a separate control API |
+| electronic_arts | Theater, C&C, Mangler, Crysis 2 | ea-fesl, ea-blaze, matchbot |
+| sony_computer_entertainment | MUIS, MAS, MLS, DME, SVO, DNAS | sce-np |
+| nintendo_wifi_connection | All eleven Nintendo protocols | None |
+| gamespy | Core GameSpy | gamespy-extended, ssl-edge |
 
-EA and SCE reserve their full port lists even when a subset of listeners is selected. Individual publisher containers publish only their own ports. These modules bind host ports to 127.0.0.1 by default. Set `UNISPY_PROTOCOLS_HOST_IP` to an assigned IPv4 address for a controlled deployment. MUIS administration (8171), DNAS (18111), PublicAPI (8114) and URS administration (30720) stay on host loopback. Other containers on the shared network can reach those listeners directly, so limit network membership to trusted services. Keep legacy authentication and unverified uploads away from public networks.
+For example, to start just FESL on the EA host, run `docker compose --env-file docker/compose/.env -f docker/compose/frontends/electronic_arts.yml up -d electronic-arts-fesl`. The aggregate Compose file retains the ea, sce, dwc and gamespy profiles for single-host development. Stop the previous platform containers before upgrading to avoid old port bindings.
 
-| Profile | TCP ports | UDP ports |
+EA and Sony bind host ports to 127.0.0.1 by default. Set `UNISPY_PROTOCOLS_HOST_IP` to an assigned IPv4 address for a controlled deployment. MUIS administration (8171), DNAS (18111), PublicAPI (8114) and URS administration (30720) stay on host loopback. Other containers on the shared network can reach those listeners directly, so limit network membership to trusted services. Keep legacy authentication and unverified uploads away from public networks.
+
+| Platform including optional listeners | TCP ports | UDP ports |
 | --- | --- | --- |
 | ea | 4325, 8099, 8100, 18051, 18056, 18270, 18275, 42127 | 4321–4324, 18056, 18275 |
 | sce | 8171, 10058, 10060, 10071, 10075, 10078, 10079, 18111, 31313 | 3657, 10070, 10079 |
@@ -41,14 +45,14 @@ EA and SCE reserve their full port lists even when a subset of listeners is sele
 | matchbot | None | None |
 | gamespy-natneg (optional relay) | 30720 | 31000–31031 |
 
-The `sce` service now reads `CONFIG.sony_computer_entertainment.medius.rsa_n`, `CONFIG.sony_computer_entertainment.medius.rsa_d` and
+Sony listeners read `CONFIG.sony_computer_entertainment.medius.rsa_n`, `CONFIG.sony_computer_entertainment.medius.rsa_d` and
 `CONFIG.sony_computer_entertainment.medius_authentication_server.ps3_hello_file`. For PS3, put the template in the SCE mount
 (`UNISPY_PROTOCOLS_SCE_TLS_DIR`) and set the path inside the container, for
 example `/run/unispy/sce/hello.bin`. The backend-only directory is inaccessible
 to this listener. Keep account configuration and database credentials on the
 backend.
 
-For additional NWMaster addresses or custom listener ports, adjust the corresponding mappings. The EA container selects its assigned IPv4 address for the four Mangler sockets. Client-visible hostnames and ports for FESL, Medius and SVO need to match the network clients use to reach the server.
+For custom listener ports, adjust the corresponding mappings. The EA container selects its assigned IPv4 address for the four Mangler sockets. Client-visible hostnames and ports for FESL, Medius and SVO need to match the network clients use to reach the server.
 
 ## Optional relay and presence notifications
 

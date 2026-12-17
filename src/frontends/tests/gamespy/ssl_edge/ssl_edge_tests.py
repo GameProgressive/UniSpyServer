@@ -18,8 +18,8 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 
 from core.contracts.listeners import ENDPOINTS
 from core.listener import LogWriter, ServerConfig
-from frontends.deployments.ssl_edge.config import EdgeConfig
-from frontends.deployments.ssl_edge.edge import Edge
+from frontends.gamespy.ssl_edge.config import EdgeConfig
+from frontends.gamespy.ssl_edge.edge import Edge
 from frontends.library.abstractions.connections import ServerParams
 from frontends.library.network.http_handler import (
     HttpClient,

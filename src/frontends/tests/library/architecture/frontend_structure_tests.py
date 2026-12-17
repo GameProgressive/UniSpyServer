@@ -56,8 +56,8 @@ class StructureTests(TestCase):
     def test_all_listener_bindings(self):
         from core.contracts.nintendo_wifi_connection.services import ServiceName
         from core.contracts.listeners import ENDPOINTS
-        from frontends.deployments.registry import service_type
-        from frontends.nintendo_wifi_connection.registry import service_type as console
+        from frontends.tests.support.gateway_listeners import service_type
+        from frontends.tests.support.console_listeners import service_type as console
         from frontends.library.abstractions.server_launcher import ServiceBase
 
         for name, spec in ENDPOINTS.items():
@@ -85,8 +85,8 @@ class StructureTests(TestCase):
 
         from core.contracts.nintendo_wifi_connection.services import ServiceName
         from core.contracts.listeners import ENDPOINTS
-        from frontends.deployments.registry import service_type
-        from frontends.nintendo_wifi_connection.registry import service_type as console
+        from frontends.tests.support.gateway_listeners import service_type
+        from frontends.tests.support.console_listeners import service_type as console
         from frontends.library.abstractions.client import ClientBase
         from frontends.library.abstractions.handler import CmdHandlerBase
         from frontends.library.abstractions.switcher import SwitcherBase

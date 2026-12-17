@@ -4,7 +4,7 @@ services:
     image: unispy-python
     pull_policy: never
     profiles: [relay]
-    command: python -u -m core.launch relay frontends.gamespy.protocols.quic_relay.applications.server_launcher
+    command: python -u -m frontends.gamespy.protocols.quic_relay.applications.server_launcher --deployment=relay
     volumes:
     - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
     - ../../../common/config/gamespy.json:/unispy-server/common/config/gamespy.json:ro
@@ -17,7 +17,7 @@ services:
     pull_policy: never
     profiles: [relay-player]
     network_mode: host
-    command: python -u -m core.launch relay-player frontends.app
+    command: python -u -m frontends.app --deployment=relay-player
     volumes:
     - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
     - ../../../common/config/gamespy.json:/unispy-server/common/config/gamespy.json:ro

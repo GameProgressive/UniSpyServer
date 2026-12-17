@@ -3,8 +3,7 @@
 Apply `common/migrations/publishers.sql` after the shared protocol schema upgrade. Restrict the backend to trusted frontends. The base installation supplies short, synthetic welcome messages and empty Underground vaults. Publish only content you can distribute.
 
 ```sh
-# PUBLISHER_SERVICES in src/core/deployments.py = TonyHawk,Team17
-PYTHONPATH=src python -m frontends.deployments.publishers
+docker compose -f docker/compose/compose.yml up -d activision team17
 curl -H 'Host: www.thugonline.com' http://127.0.0.1:8112/levels/dir_list.txt
 curl -H 'Host: www.team17.com' http://127.0.0.1:8113/gamespy/web/motd/1073/english
 ```

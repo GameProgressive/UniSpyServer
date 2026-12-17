@@ -1,12 +1,7 @@
-"""Select DWC services by registry name, allowing standalone and combined launches."""
-
-from contextlib import ExitStack
-
-from core.contracts.nintendo_wifi_connection.services import ServiceName
 from core.settings import runtime_options
 from frontends.library.abstractions.client import ClientBase
 from frontends.library.abstractions.connections import NetworkServiceBase, WorkerMixin
-from frontends.library.abstractions.server_launcher import ServiceBase, ServicesFactory
+from frontends.library.abstractions.server_launcher import ServiceBase
 from frontends.library.network.http_wire import RateLimit
 from frontends.library.network.parameters import ListenerParams
 from frontends.library.network.tcp_handler import TcpService
@@ -28,22 +23,6 @@ RATE_PREFIXES = {
     "PokemonGlobalTerminalGen4": "PKMN_GLOBAL_TERMINAL_GEN4",
     "PokemonGlobalTerminalGen5": "PKMN_GLOBAL_TERMINAL_GEN5",
 }
-
-
-def selected(standalone: bool = False) -> list[ServiceName]:
-    names = runtime_options.get("UNISPY_DWC_SERVICES")
-    if names is None:
-        return list(ServiceName) if standalone else []
-    if names.strip().lower() == "all":
-        return list(ServiceName)
-    by_name = {name.lower(): name for name in ServiceName}
-    result: list[ServiceName] = []
-    for key in names.lower().split(","):
-        if key := key.strip():
-            if key not in by_name or by_name[key] in result:
-                raise ValueError(f"Invalid or duplicate DWC service {key}")
-            result.append(by_name[key])
-    return result
 
 
 class TerminalService(TcpService):
@@ -80,30 +59,3 @@ class Service(ServiceBase):
         return ListenerParams(
             self.config, self._client_cls, self._logger, rate, Peers(), None
         )
-
-
-def services(standalone: bool = False) -> list[Service]:
-    return build(selected(standalone), standalone)
-
-
-def launch(names: list[str]):
-    ServicesFactory(build([ServiceName(name) for name in names], True)).start()
-
-
-def build(names, standalone):
-    from .registry import service_type
-
-    if not names and standalone:
-        raise ValueError("No DWC services selected")
-    with ExitStack() as cleanup:
-        result = []
-        for name in names:
-            listener = service_type(name)()
-            cleanup.callback(listener.stop)
-            result.append(listener)
-        cleanup.pop_all()
-        return result
-
-
-if __name__ == "__main__":
-    ServicesFactory(services(standalone=True)).start()

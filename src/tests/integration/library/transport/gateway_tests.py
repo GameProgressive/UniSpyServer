@@ -42,7 +42,7 @@ class GatewayTests(unittest.TestCase):
             self.assertEqual(response.status_code, 200)
             return response.json()["result"]
 
-        from frontends.deployments.registry import service_type
+        from frontends.tests.support.gateway_listeners import service_type
         from frontends.tests.support.replay import adapted, client_for
 
         duplicate = adapted(

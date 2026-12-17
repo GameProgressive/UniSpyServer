@@ -1,8 +1,7 @@
 # Nintendo DWC GameStats2
 
 GameStats2 registers under protocol `dwc` and listens on port 18087 by
-default. Use `CONFIG.nintendo_wifi_connection.nintendo_wifi_connection.services=GameStats2` to run only this listener,
-or add GameStats2 to a list of DWC listeners. Set
+default. Start the `nintendo-wifi-connection-game-stats-2` container. Set
 `nintendo_wifi_connection.json → servers.GameStats2` on the frontend to select an address and
 port.
 

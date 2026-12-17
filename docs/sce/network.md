@@ -2,7 +2,7 @@
 
 Apply the SCE migration once. The tables in `common/migrations/sce/network.sql` belong to the backend.
 Restrict the backend to trusted frontends.
-Set `CONFIG.sony_computer_entertainment.sony_computer_entertainment.services=NP,SVO,DNAS` to select these listeners. The NP and SVO names include their companion sockets.
+Use the NP, SVO and DNAS containers to select these listeners. The NP and SVO names include their companion sockets.
 
 | Service | Default ports | Frontend settings |
 | --- | --- | --- |
