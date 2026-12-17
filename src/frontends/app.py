@@ -5,14 +5,16 @@ from frontends.gamespy.library.extentions.debug_helper import DebugHelper
 if __name__ == "__main__":
     DebugHelper.watch_if_requested(Path(__file__).resolve().parent)
 
-    from core.contracts.gamespy.relay.settings import Player, load
+    from core.contracts.gamespy.quic_relay.settings import Player, load
 
     settings = load(Player)
     if settings.mode != "direct":
         import asyncio
         import logging
 
-        from frontends.gamespy.protocols.relay.applications.player_launcher import main
+        from frontends.gamespy.protocols.quic_relay.applications.player_launcher import (
+            main,
+        )
 
         logging.basicConfig(level=logging.INFO)
         asyncio.run(main(settings))
@@ -22,7 +24,9 @@ if __name__ == "__main__":
     from frontends.deployments.launcher import services as protocol_services
     from frontends.deployments.ssl_edge.server_launcher import Service as EdgeService
     from frontends.deployments.ssl_edge.server_launcher import enabled as edge_enabled
-    from frontends.dwc.server_launcher import services as dwc_services
+    from frontends.nintendo_wifi_connection.server_launcher import (
+        services as dwc_services,
+    )
     from frontends.gamespy.protocols.chat.applications.server_launcher import (
         Service as chat,
     )
@@ -32,7 +36,7 @@ if __name__ == "__main__":
     from frontends.gamespy.protocols.cdkey.applications.server_launcher import (
         Service as cdkey,
     )
-    from frontends.gamespy.protocols.natneg.applications.server_launcher import (
+    from frontends.gamespy.protocols.nat_negotiation.applications.server_launcher import (
         services as negotiation_services,
     )
     from frontends.gamespy.protocols.presence_connection_manager.applications.server_launcher import (

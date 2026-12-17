@@ -14,7 +14,7 @@ services:
     - ${UNISPY_PROTOCOLS_PUBLISHERS_DIR:-/etc/unispy/protocols/publishers}:/run/unispy/publishers:ro
     ports:
     - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:5121:5121/udp
-    command: python -u -m core.launch bioware frontends.bioware.protocols.nwmaster.applications.server_launcher
+    command: python -u -m core.launch bioware frontends.bioware.protocols.neverwinter_nights_master.applications.server_launcher
     pull_policy: never
 networks:
   default:

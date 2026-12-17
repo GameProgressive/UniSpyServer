@@ -1,0 +1,49 @@
+from core.contracts.routes import SCE_MAS
+from core.contracts.sony_computer_entertainment import (
+    medius_authentication_server_commands as mas_commands,
+)
+from frontends.library.transport.dispatch import OperationSwitcher
+
+from ..abstractions.contracts import RequestBase
+from ..aggregates.enums import CommandName
+from ..aggregates.exceptions import ProtocolError
+from . import handlers
+
+
+class Switcher(OperationSwitcher):
+    api = mas_commands
+    prefix = SCE_MAS
+    listener = staticmethod(RequestBase.listener)
+    protocol_error = ProtocolError
+    handlers = {
+        CommandName.CONNECT: handlers.ConnectHandler,
+        CommandName.DISCONNECT: handlers.DisconnectHandler,
+        CommandName.KEEPALIVE: handlers.KeepAliveHandler,
+        CommandName.AUTHORIZE: handlers.AuthorizeHandler,
+        CommandName.ECHO: handlers.EchoHandler,
+        CommandName.BEGINSESSION: handlers.BeginSessionHandler,
+        CommandName.CONFIRMSESSION: handlers.ConfirmSessionHandler,
+        CommandName.SERVERVERSION: handlers.ServerVersionHandler,
+        CommandName.GETMYADDRESS: handlers.GetMyAddressHandler,
+        CommandName.CREATEACCOUNT: handlers.CreateAccountHandler,
+        CommandName.LOGIN: handlers.LoginHandler,
+        CommandName.LOGOUT: handlers.LogoutHandler,
+        CommandName.ENDSESSION: handlers.EndSessionHandler,
+    }
+
+    def _process_raw_request(self):
+        name, packet = self.name, self.packet
+        from frontends.sony_computer_entertainment.library.medius.session import (
+            exchange,
+        )
+
+        return exchange(name, packet, self, self.channels)
+
+    def decode_command(self, operation, command):
+        if command.tag == 11:
+            from frontends.sony_computer_entertainment.library.medius.application import (
+                decode,
+            )
+
+            command = decode(command, operation)
+        return command

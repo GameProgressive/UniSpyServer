@@ -44,4 +44,4 @@ Use a trusted network and dedicated test credentials. The original clients requi
 
 The public key registry admits previously unseen IDs and honors `status='banned'`. It cannot establish game ownership or check a CD-key proof against the original publisher's private records. The backend stores public IDs only. To bound per-datagram work, name and public ID fields are limited to 256 bytes, email and module fields to 1024 bytes, and client key lists to 64 entries. Storage failures do not produce successful validation replies.
 
-Run `python -m unittest tests.integration.bioware.nwmaster.publisher_nwmaster_tests` in the disposable PostgreSQL test environment. The suite covers synthetic enrollment proofs, conflicting retries, login, server and buddy lifecycles, list limits, bans and expiry.
+Run `python -m unittest tests.integration.bioware.neverwinter_nights_master.publisher_nwmaster_tests` in the disposable PostgreSQL test environment. The suite covers synthetic enrollment proofs, conflicting retries, login, server and buddy lifecycles, list limits, bans and expiry.

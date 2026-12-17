@@ -13,15 +13,17 @@ class Options(BaseModel):
         return ()
 
 
-class ActivisionThOptions(Options):
+class ActivisionTonyHawkOptions(Options):
     pass
 
 
 class ActivisionSettings(Options):
-    th: ActivisionThOptions = Field(default_factory=ActivisionThOptions)
+    tony_hawk: ActivisionTonyHawkOptions = Field(
+        default_factory=ActivisionTonyHawkOptions
+    )
 
 
-class BiowareNwmasterOptions(Options):
+class BiowareNeverwinterNightsMasterOptions(Options):
     availability_ttl_secs: int | None = None
     game_version: str | None = None
     max_availabilities: str | None = None
@@ -35,7 +37,9 @@ class BiowareNwmasterOptions(Options):
 
 
 class BiowareSettings(Options):
-    nwmaster: BiowareNwmasterOptions = Field(default_factory=BiowareNwmasterOptions)
+    neverwinter_nights_master: BiowareNeverwinterNightsMasterOptions = Field(
+        default_factory=BiowareNeverwinterNightsMasterOptions
+    )
 
 
 class CommonRelayOptions(Options):
@@ -94,7 +98,7 @@ class CommonSettings(Options):
     public_api: CommonPublicApiOptions = Field(default_factory=CommonPublicApiOptions)
 
 
-class DwcDls1Options(Options):
+class NintendoWifiConnectionDls1Options(Options):
     environment: str | None = None
     internal_token: str | None = None
     max_requests_per_sec_per_ip: str | None = None
@@ -102,11 +106,11 @@ class DwcDls1Options(Options):
     require_title_policy: str | None = None
 
 
-class DwcDwcOptions(Options):
+class NintendoWifiConnectionGeneralOptions(Options):
     services: str | None = None
 
 
-class DwcDwcGamestats2Options(Options):
+class NintendoWifiConnectionGameStats2Options(Options):
     admin_allowed_ips: str | None = None
     challenge_ttl_secs: int | None = None
     environment: str | None = None
@@ -114,13 +118,13 @@ class DwcDwcGamestats2Options(Options):
     titles: str | None = None
 
 
-class DwcMkwRaceOptions(Options):
+class NintendoWifiConnectionMarioKartWiiRaceOptions(Options):
     download_game_id: str | None = None
     internal_token: str | None = None
     max_requests_per_sec_per_ip: str | None = None
 
 
-class DwcNasOptions(Options):
+class NintendoWifiConnectionNintendoAuthenticationServerOptions(Options):
     dls1_host: str | None = None
     login_retention_secs: int | None = None
     max_requests_per_sec_per_ip: str | None = None
@@ -132,7 +136,7 @@ class DwcNasOptions(Options):
     require_password: str | None = None
 
 
-class DwcPkmnGamesyncOptions(Options):
+class NintendoWifiConnectionPokemonGameSyncOptions(Options):
     allow_overwrite_uploaded_save: str | None = None
     allow_player_version_mismatch: str | None = None
     basic_auth_header: str | None = None
@@ -142,15 +146,15 @@ class DwcPkmnGamesyncOptions(Options):
     worldbattle_mode: str | None = None
 
 
-class DwcPkmnGlobalTerminalGen4Options(Options):
+class NintendoWifiConnectionPokemonGlobalTerminalGen4Options(Options):
     max_requests_per_sec_per_ip: str | None = None
 
 
-class DwcPkmnGlobalTerminalGen5Options(Options):
+class NintendoWifiConnectionPokemonGlobalTerminalGen5Options(Options):
     max_requests_per_sec_per_ip: str | None = None
 
 
-class DwcPkmnGtsOptions(Options):
+class NintendoWifiConnectionPokemonGlobalTradeStationOptions(Options):
     fled_after_secs: int | None = None
     info_mode: str | None = None
     max_requests_per_sec_per_ip: str | None = None
@@ -160,61 +164,81 @@ class DwcPkmnGtsOptions(Options):
     gen5_key: str | None = None
 
 
-class DwcPkmnPlazaOptions(Options):
+class NintendoWifiConnectionPokemonPlazaOptions(Options):
     internal_token: str | None = None
     key: str | None = None
     max_requests_per_sec_per_ip: str | None = None
     wrapper_token_ttl_secs: int | None = None
 
 
-class DwcPkmnVldtOptions(Options):
+class NintendoWifiConnectionPokemonValidationOptions(Options):
     max_requests_per_sec_per_ip: str | None = None
     response_tail_hex: str | None = None
     signature_hex: str | None = None
 
 
-class DwcWappOptions(Options):
+class NintendoWifiConnectionWappOptions(Options):
     internal_token: str | None = None
     max_requests_per_sec_per_ip: str | None = None
 
 
-class DwcWiiconnect24Options(Options):
+class NintendoWifiConnectionWiiConnect24Options(Options):
     hash_key: str | None = None
     internal_token: str | None = None
     mail_interval_minutes: str | None = None
     max_requests_per_sec_per_ip: str | None = None
 
 
-class DwcRemoteAuthOptions(Options):
+class NintendoWifiConnectionRemoteAuthOptions(Options):
     token_ttl_secs: int | None = None
 
 
-class DwcSettings(Options):
-    dls1: DwcDls1Options = Field(default_factory=DwcDls1Options)
-    dwc: DwcDwcOptions = Field(default_factory=DwcDwcOptions)
-    dwc_gamestats2: DwcDwcGamestats2Options = Field(
-        default_factory=DwcDwcGamestats2Options
+class NintendoWifiConnectionSettings(Options):
+    dls1: NintendoWifiConnectionDls1Options = Field(
+        default_factory=NintendoWifiConnectionDls1Options
     )
-    mkw_race: DwcMkwRaceOptions = Field(default_factory=DwcMkwRaceOptions)
-    nas: DwcNasOptions = Field(default_factory=DwcNasOptions)
-    pkmn_gamesync: DwcPkmnGamesyncOptions = Field(
-        default_factory=DwcPkmnGamesyncOptions
+    nintendo_wifi_connection: NintendoWifiConnectionGeneralOptions = Field(
+        default_factory=NintendoWifiConnectionGeneralOptions
     )
-    pkmn_global_terminal_gen4: DwcPkmnGlobalTerminalGen4Options = Field(
-        default_factory=DwcPkmnGlobalTerminalGen4Options
+    game_stats_2: NintendoWifiConnectionGameStats2Options = Field(
+        default_factory=NintendoWifiConnectionGameStats2Options
     )
-    pkmn_global_terminal_gen5: DwcPkmnGlobalTerminalGen5Options = Field(
-        default_factory=DwcPkmnGlobalTerminalGen5Options
+    mario_kart_wii_race: NintendoWifiConnectionMarioKartWiiRaceOptions = Field(
+        default_factory=NintendoWifiConnectionMarioKartWiiRaceOptions
     )
-    pkmn_gts: DwcPkmnGtsOptions = Field(default_factory=DwcPkmnGtsOptions)
-    pkmn_plaza: DwcPkmnPlazaOptions = Field(default_factory=DwcPkmnPlazaOptions)
-    pkmn_vldt: DwcPkmnVldtOptions = Field(default_factory=DwcPkmnVldtOptions)
-    wapp: DwcWappOptions = Field(default_factory=DwcWappOptions)
-    wiiconnect24: DwcWiiconnect24Options = Field(default_factory=DwcWiiconnect24Options)
-    remote_auth: DwcRemoteAuthOptions = Field(default_factory=DwcRemoteAuthOptions)
+    nintendo_authentication_server: NintendoWifiConnectionNintendoAuthenticationServerOptions = Field(
+        default_factory=NintendoWifiConnectionNintendoAuthenticationServerOptions
+    )
+    pokemon_game_sync: NintendoWifiConnectionPokemonGameSyncOptions = Field(
+        default_factory=NintendoWifiConnectionPokemonGameSyncOptions
+    )
+    pokemon_global_terminal_gen4: NintendoWifiConnectionPokemonGlobalTerminalGen4Options = Field(
+        default_factory=NintendoWifiConnectionPokemonGlobalTerminalGen4Options
+    )
+    pokemon_global_terminal_gen5: NintendoWifiConnectionPokemonGlobalTerminalGen5Options = Field(
+        default_factory=NintendoWifiConnectionPokemonGlobalTerminalGen5Options
+    )
+    pokemon_global_trade_station: NintendoWifiConnectionPokemonGlobalTradeStationOptions = Field(
+        default_factory=NintendoWifiConnectionPokemonGlobalTradeStationOptions
+    )
+    pokemon_plaza: NintendoWifiConnectionPokemonPlazaOptions = Field(
+        default_factory=NintendoWifiConnectionPokemonPlazaOptions
+    )
+    pokemon_validation: NintendoWifiConnectionPokemonValidationOptions = Field(
+        default_factory=NintendoWifiConnectionPokemonValidationOptions
+    )
+    wapp: NintendoWifiConnectionWappOptions = Field(
+        default_factory=NintendoWifiConnectionWappOptions
+    )
+    wii_connect_24: NintendoWifiConnectionWiiConnect24Options = Field(
+        default_factory=NintendoWifiConnectionWiiConnect24Options
+    )
+    remote_auth: NintendoWifiConnectionRemoteAuthOptions = Field(
+        default_factory=NintendoWifiConnectionRemoteAuthOptions
+    )
 
 
-class EaBlazeRedirectorOptions(Options):
+class ElectronicArtsBlazeRedirectorOptions(Options):
     allow_legacy: bool | None = None
     max_frame_bytes: int | None = 1048576
     server_instance_host: str | None = None
@@ -222,11 +246,11 @@ class EaBlazeRedirectorOptions(Options):
     server_instance_secure: str | None = None
 
 
-class EaCncManglerOptions(Options):
+class ElectronicArtsCommandAndConquerManglerOptions(Options):
     pass
 
 
-class EaCncMatchbotOptions(Options):
+class ElectronicArtsCommandAndConquerMatchbotOptions(Options):
     cdkey: str | None = None
     game: str | None = None
     groupid: str | None = None
@@ -236,11 +260,11 @@ class EaCncMatchbotOptions(Options):
     secret_key: str | None = None
 
 
-class EaCncOnlineOptions(Options):
+class ElectronicArtsCommandAndConquerOnlineOptions(Options):
     ladder_game: str | None = None
 
 
-class EaCrysis2Options(Options):
+class ElectronicArtsCrysis2Options(Options):
     anticheat_key_hex: str | None = None
     anticheat_salt_hex: str | None = None
     datapatch_cvars: str | None = None
@@ -249,11 +273,11 @@ class EaCrysis2Options(Options):
     max_upload_bytes: int | None = None
 
 
-class EaEaOptions(Options):
+class ElectronicArtsGeneralOptions(Options):
     services: str | None = None
 
 
-class EaFeslOptions(Options):
+class ElectronicArtsFeslOptions(Options):
     activity_timeout_secs: int | None = None
     allow_legacy: bool | None = None
     client_subdomain: str | None = None
@@ -272,21 +296,33 @@ class EaFeslOptions(Options):
     tls: str | None = None
 
 
-class EaTheaterOptions(Options):
+class ElectronicArtsTheaterOptions(Options):
     activity_timeout_secs: int | None = None
 
 
-class EaSettings(Options):
-    blaze_redirector: EaBlazeRedirectorOptions = Field(
-        default_factory=EaBlazeRedirectorOptions
+class ElectronicArtsSettings(Options):
+    blaze_redirector: ElectronicArtsBlazeRedirectorOptions = Field(
+        default_factory=ElectronicArtsBlazeRedirectorOptions
     )
-    cnc_mangler: EaCncManglerOptions = Field(default_factory=EaCncManglerOptions)
-    cnc_matchbot: EaCncMatchbotOptions = Field(default_factory=EaCncMatchbotOptions)
-    cnc_online: EaCncOnlineOptions = Field(default_factory=EaCncOnlineOptions)
-    crysis2: EaCrysis2Options = Field(default_factory=EaCrysis2Options)
-    ea: EaEaOptions = Field(default_factory=EaEaOptions)
-    fesl: EaFeslOptions = Field(default_factory=EaFeslOptions)
-    theater: EaTheaterOptions = Field(default_factory=EaTheaterOptions)
+    command_and_conquer_mangler: ElectronicArtsCommandAndConquerManglerOptions = Field(
+        default_factory=ElectronicArtsCommandAndConquerManglerOptions
+    )
+    command_and_conquer_matchbot: ElectronicArtsCommandAndConquerMatchbotOptions = (
+        Field(default_factory=ElectronicArtsCommandAndConquerMatchbotOptions)
+    )
+    command_and_conquer_online: ElectronicArtsCommandAndConquerOnlineOptions = Field(
+        default_factory=ElectronicArtsCommandAndConquerOnlineOptions
+    )
+    crysis_2: ElectronicArtsCrysis2Options = Field(
+        default_factory=ElectronicArtsCrysis2Options
+    )
+    electronic_arts: ElectronicArtsGeneralOptions = Field(
+        default_factory=ElectronicArtsGeneralOptions
+    )
+    fesl: ElectronicArtsFeslOptions = Field(default_factory=ElectronicArtsFeslOptions)
+    theater: ElectronicArtsTheaterOptions = Field(
+        default_factory=ElectronicArtsTheaterOptions
+    )
 
 
 class GamespyAtlasOptions(Options):
@@ -336,12 +372,12 @@ class GamespyDirect2gameOptions(Options):
     pass
 
 
-class GamespyNatnegOptions(Options):
+class GamespyNatNegotiationOptions(Options):
     mode: str | None = "auto"
     public_ip: str | None = None
 
 
-class GamespyPtOptions(Options):
+class GamespyPatchTrackingOptions(Options):
     pass
 
 
@@ -391,8 +427,12 @@ class GamespySettings(Options):
     direct2game: GamespyDirect2gameOptions = Field(
         default_factory=GamespyDirect2gameOptions
     )
-    natneg: GamespyNatnegOptions = Field(default_factory=GamespyNatnegOptions)
-    pt: GamespyPtOptions = Field(default_factory=GamespyPtOptions)
+    nat_negotiation: GamespyNatNegotiationOptions = Field(
+        default_factory=GamespyNatNegotiationOptions
+    )
+    patch_tracking: GamespyPatchTrackingOptions = Field(
+        default_factory=GamespyPatchTrackingOptions
+    )
     sake: GamespySakeOptions = Field(default_factory=GamespySakeOptions)
     webservices: GamespyWebservicesOptions = Field(
         default_factory=GamespyWebservicesOptions
@@ -404,7 +444,7 @@ class GamespySettings(Options):
     )
 
 
-class SceDmeOptions(Options):
+class SonyComputerEntertainmentDmeOptions(Options):
     address: str | None = None
     nat_address: str | None = None
     nat_port: int | None = None
@@ -414,7 +454,7 @@ class SceDmeOptions(Options):
     udp_port: int | None = None
 
 
-class SceMasOptions(Options):
+class SonyComputerEntertainmentMediusAuthenticationServerOptions(Options):
     auto_create_accounts: str | None = None
     mls_address: str | None = None
     mls_port: int | None = None
@@ -427,12 +467,12 @@ class SceMasOptions(Options):
     users_file: str | None = None
 
 
-class SceMediusOptions(Options):
+class SonyComputerEntertainmentMediusOptions(Options):
     rsa_d: str | None = None
     rsa_n: str | None = None
 
 
-class SceMlsOptions(Options):
+class SonyComputerEntertainmentMediusLobbyServerOptions(Options):
     address: str | None = None
     channels: str | None = None
     dme_address: str | None = None
@@ -445,7 +485,7 @@ class SceMlsOptions(Options):
     server_version: str | None = None
 
 
-class SceMuisOptions(Options):
+class SonyComputerEntertainmentMediusUniverseInformationServerOptions(Options):
     http_token: str | None = None
     max_users: str | None = None
     mum_address: str | None = None
@@ -453,36 +493,54 @@ class SceMuisOptions(Options):
     svo_url: str | None = None
 
 
-class SceNpOptions(Options):
+class SonyComputerEntertainmentNpOptions(Options):
     seed_servers: str | None = None
 
 
-class SceSceDnasOptions(Options):
+class SonyComputerEntertainmentDynamicNetworkAuthenticationSystemOptions(Options):
     admin_token: str | None = None
     material_file: str | None = None
     sig_token_prefix: str | None = None
     master_seed_file: str | None = None
 
 
-class SceSceOptions(Options):
+class SonyComputerEntertainmentGeneralOptions(Options):
     services: str | None = None
 
 
-class SceSvoOptions(Options):
+class SonyComputerEntertainmentSvoOptions(Options):
     domain: str | None = None
     motd: str | None = None
 
 
-class SceSettings(Options):
-    dme: SceDmeOptions = Field(default_factory=SceDmeOptions)
-    mas: SceMasOptions = Field(default_factory=SceMasOptions)
-    medius: SceMediusOptions = Field(default_factory=SceMediusOptions)
-    mls: SceMlsOptions = Field(default_factory=SceMlsOptions)
-    muis: SceMuisOptions = Field(default_factory=SceMuisOptions)
-    np: SceNpOptions = Field(default_factory=SceNpOptions)
-    sce_dnas: SceSceDnasOptions = Field(default_factory=SceSceDnasOptions)
-    sce: SceSceOptions = Field(default_factory=SceSceOptions)
-    svo: SceSvoOptions = Field(default_factory=SceSvoOptions)
+class SonyComputerEntertainmentSettings(Options):
+    dme: SonyComputerEntertainmentDmeOptions = Field(
+        default_factory=SonyComputerEntertainmentDmeOptions
+    )
+    medius_authentication_server: SonyComputerEntertainmentMediusAuthenticationServerOptions = Field(
+        default_factory=SonyComputerEntertainmentMediusAuthenticationServerOptions
+    )
+    medius: SonyComputerEntertainmentMediusOptions = Field(
+        default_factory=SonyComputerEntertainmentMediusOptions
+    )
+    medius_lobby_server: SonyComputerEntertainmentMediusLobbyServerOptions = Field(
+        default_factory=SonyComputerEntertainmentMediusLobbyServerOptions
+    )
+    medius_universe_information_server: SonyComputerEntertainmentMediusUniverseInformationServerOptions = Field(
+        default_factory=SonyComputerEntertainmentMediusUniverseInformationServerOptions
+    )
+    np: SonyComputerEntertainmentNpOptions = Field(
+        default_factory=SonyComputerEntertainmentNpOptions
+    )
+    dynamic_network_authentication_system: SonyComputerEntertainmentDynamicNetworkAuthenticationSystemOptions = Field(
+        default_factory=SonyComputerEntertainmentDynamicNetworkAuthenticationSystemOptions
+    )
+    sony_computer_entertainment: SonyComputerEntertainmentGeneralOptions = Field(
+        default_factory=SonyComputerEntertainmentGeneralOptions
+    )
+    svo: SonyComputerEntertainmentSvoOptions = Field(
+        default_factory=SonyComputerEntertainmentSvoOptions
+    )
 
 
 class Team17Team17ContentOptions(Options):
@@ -499,8 +557,14 @@ class ProtocolSettings(Options):
     activision: ActivisionSettings = Field(default_factory=ActivisionSettings)
     bioware: BiowareSettings = Field(default_factory=BiowareSettings)
     common: CommonSettings = Field(default_factory=CommonSettings)
-    dwc: DwcSettings = Field(default_factory=DwcSettings)
-    ea: EaSettings = Field(default_factory=EaSettings)
+    nintendo_wifi_connection: NintendoWifiConnectionSettings = Field(
+        default_factory=NintendoWifiConnectionSettings
+    )
+    electronic_arts: ElectronicArtsSettings = Field(
+        default_factory=ElectronicArtsSettings
+    )
     gamespy: GamespySettings = Field(default_factory=GamespySettings)
-    sce: SceSettings = Field(default_factory=SceSettings)
+    sony_computer_entertainment: SonyComputerEntertainmentSettings = Field(
+        default_factory=SonyComputerEntertainmentSettings
+    )
     team17: Team17Settings = Field(default_factory=Team17Settings)

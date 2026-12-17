@@ -5,7 +5,7 @@ from pydantic import ValidationError
 from core.contracts.chat.exceptions import NickNameInUseException as NickConflict
 from core.contracts.chat.requests import NickRequest
 from core.contracts.chat.results import NickResult
-from core.contracts.natneg.requests import InitRequest
+from core.contracts.nat_negotiation.requests import InitRequest
 from frontends.gamespy.protocols.chat.aggregates.exceptions import (
     NickNameInUseException,
 )
@@ -13,7 +13,7 @@ from frontends.gamespy.protocols.chat.contracts.requests import NickRequest as P
 from frontends.gamespy.protocols.chat.contracts.results import (
     NickResult as FrontendResult,
 )
-from frontends.gamespy.protocols.natneg.contracts.requests import (
+from frontends.gamespy.protocols.nat_negotiation.contracts.requests import (
     InitRequest as NatParser,
 )
 

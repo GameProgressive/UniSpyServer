@@ -113,7 +113,7 @@ wait_log() {
 }
 relay_frontend() {
     relay_index=${#children[@]}
-    PYTHONPATH="$CI_WORK/frontends" python scripts/ci/launch.py "$CI_WORK/relay-config" frontends.gamespy.protocols.relay.applications.server_launcher >>"$CI_WORK/relay.log" 2>&1 &
+    PYTHONPATH="$CI_WORK/frontends" python scripts/ci/launch.py "$CI_WORK/relay-config" frontends.gamespy.protocols.quic_relay.applications.server_launcher >>"$CI_WORK/relay.log" 2>&1 &
     children+=("$!")
 }
 backend

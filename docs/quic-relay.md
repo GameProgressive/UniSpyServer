@@ -5,8 +5,8 @@ the caller's ALPN and bounds queued datagrams and fragment reassembly.
 `frontends.library.network.relay` owns endpoint lifetimes, connected UDP
 forwarding and delivery between ready sessions. Neither layer parses NATNEG.
 
-`core.contracts.gamespy.relay` defines the v1 wire layout and settings.
-`frontends.gamespy.protocols.relay` owns parsing, player pairing, QR2,
+`core.contracts.gamespy.quic_relay` defines the v1 wire layout and settings.
+`frontends.gamespy.protocols.quic_relay` owns parsing, player pairing, QR2,
 peer path negotiation and the server and player launchers. Existing JSON
 settings, ports and relay-only v1 framing are unchanged. Automatic path negotiation requires upgraded adapters and a relay supporting Q1. Update custom
 Python launch commands to the module paths below.
@@ -41,7 +41,7 @@ An unreadable or invalid file fails startup.
 
 | Mode | Relay frontend | Player |
 | --- | --- | --- |
-| direct | Leave the relay stopped. Set CONFIG.gamespy.natneg.mode=direct on the API to skip relay selection. | Original full frontend, no local tunnel. |
+| direct | Leave the relay stopped. Set CONFIG.gamespy.nat_negotiation.mode=direct on the API to skip relay selection. | Original full frontend, no local tunnel. |
 | relay | QUIC relay only | Local adapter, no peer disclosure or direct probes |
 | auto | Permit encrypted IPv4 peer paths | Local adapter, opt in to peer probes |
 
@@ -78,7 +78,7 @@ python -m uvicorn backends.routers.home:app --port 8080
 # Set CONFIG.common.relay.config to null
 python -m frontends.app
 # CONFIG.common.relay.config = server.json
-python -m frontends.gamespy.protocols.relay.applications.server_launcher
+python -m frontends.gamespy.protocols.quic_relay.applications.server_launcher
 ```
 
 Run on each player machine with its own transport key. The adapter needs
@@ -97,7 +97,7 @@ SDK suite. For standalone adapters, pass --qr-port 27900 to enable QR checks.
 ### Automatic routing
 
 Set both player configurations and the relay to `auto`. Set
-`CONFIG.gamespy.natneg.mode=auto` on the API. Only the backend holds `common/credentials/common/relay.signing_key`. Restrict access to the API to trusted frontends. The listener uses the existing
+`CONFIG.gamespy.nat_negotiation.mode=auto` on the API. Only the backend holds `common/credentials/common/relay.signing_key`. Restrict access to the API to trusted frontends. The listener uses the existing
 private POST channel at `CONFIG.common.relay.api_url` (default
 `http://127.0.0.1:8080`, Compose `http://backends:8080`). Use HTTPS across
 untrusted networks. Missing authorization leaves gameplay on the relay.
@@ -137,20 +137,20 @@ From the UniSpyServer root in a separate shell:
 ```bash
 export PYTHONPATH="$PWD/src"
 python -m pip install -r requirements-relay.txt
-python -m unittest frontends.tests.gamespy.relay.quic_relay_tests
+python -m unittest frontends.tests.gamespy.quic_relay.quic_relay_tests
 umask 077
 d=$(mktemp -d)
 openssl rand -hex 32 > "$d/a"
 openssl rand -hex 32 > "$d/b"
 
-python -m frontends.gamespy.protocols.relay.applications.server_launcher \
+python -m frontends.gamespy.protocols.quic_relay.applications.server_launcher \
   --clients "$d/a" "$d/b" &
 relay=$!
 sleep 1
-python -m frontends.gamespy.protocols.relay.applications.player_launcher --server 127.0.0.1 \
+python -m frontends.gamespy.protocols.quic_relay.applications.player_launcher --server 127.0.0.1 \
   --client-key "$d/a" --bind 127.0.0.2 &
 first=$!
-python -m frontends.gamespy.protocols.relay.applications.player_launcher --server 127.0.0.1 \
+python -m frontends.gamespy.protocols.quic_relay.applications.player_launcher --server 127.0.0.1 \
   --client-key "$d/b" --bind 127.0.0.3 &
 second=$!
 ```

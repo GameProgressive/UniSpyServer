@@ -6,10 +6,12 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from core.configs import CONFIG, ServerConfig
-from core.contracts.ea.frames import encode
+from core.contracts.electronic_arts.frames import encode
 from core.settings import runtime_options
-from frontends.ea.protocols.fesl.applications.client import Client
-from frontends.ea.protocols.fesl.applications.server_launcher import Service
+from frontends.electronic_arts.protocols.fesl.applications.client import Client
+from frontends.electronic_arts.protocols.fesl.applications.server_launcher import (
+    Service,
+)
 from frontends.library.transport import gateway
 from frontends.library.transport.peers import Peers
 
@@ -63,7 +65,7 @@ class BindingTests(TestCase):
         self.assertNotEqual(calls[0][2], calls[-1][2])
 
     def test_medius_disconnect_notified_once_and_keys_released(self):
-        from frontends.sce.protocols.mas.applications.server_launcher import (
+        from frontends.sony_computer_entertainment.protocols.medius_authentication_server.applications.server_launcher import (
             Service as MAS,
         )
 
@@ -101,7 +103,7 @@ class BindingTests(TestCase):
         self.assertIn(("mas", "unrelated"), other.codecs)
 
     def test_heartbeat_is_built_locally_only_after_renewal(self):
-        from core.contracts.ea.frames import decode
+        from core.contracts.electronic_arts.frames import decode
         from core.contracts.gateway import Request
         from frontends.tests.support.replay import dispatch
 

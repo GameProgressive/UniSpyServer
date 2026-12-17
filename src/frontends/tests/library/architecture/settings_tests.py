@@ -56,7 +56,9 @@ class ModuleSettingsTests(unittest.TestCase):
         from core.settings import runtime_options
         from frontends.deployments.launcher import selected
         from frontends.deployments.ssl_edge.server_launcher import enabled
-        from frontends.dwc.server_launcher import selected as dwc_selected
+        from frontends.nintendo_wifi_connection.server_launcher import (
+            selected as dwc_selected,
+        )
 
         with patch.dict(runtime_options, {}, clear=True):
             for group in ("ea", "sce", "publishers"):
@@ -71,10 +73,13 @@ class ModuleSettingsTests(unittest.TestCase):
         from unittest.mock import patch
 
         from core.configs import CONFIG
-        from core.contracts.dwc.services import GENERATIONS, ServiceName
+        from core.contracts.nintendo_wifi_connection.services import (
+            GENERATIONS,
+            ServiceName,
+        )
         from core.contracts.listeners import ENDPOINTS
         from frontends.deployments.registry import service_type
-        from frontends.dwc.registry import service_type as console
+        from frontends.nintendo_wifi_connection.registry import service_type as console
         from frontends.library.network.http_handler import HttpService
         from frontends.library.network.tcp_handler import TcpService
         from frontends.library.network.udp_handler import UdpService
@@ -136,7 +141,9 @@ class ModuleSettingsTests(unittest.TestCase):
         from unittest.mock import patch
 
         from core.configs import CONFIG
-        from frontends.ea.protocols.mangler.applications.server_launcher import Service
+        from frontends.electronic_arts.protocols.command_and_conquer_mangler.applications.server_launcher import (
+            Service,
+        )
 
         host = "127.0.0.1"
         for _ in range(32):

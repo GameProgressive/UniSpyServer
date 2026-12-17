@@ -5,11 +5,11 @@ from . import (
     chat,
     game_stats,
     cdkey,
-    natneg,
+    nat_negotiation,
     presence_connection_manager,
     presence_search_player,
     query_report,
-    relay,
+    quic_relay,
     sake_files,
     server_browser,
     web_services,
@@ -19,11 +19,11 @@ from .arcade import router as arcade
 from .bfmc import router as bfmc
 from .brigades import router as brigades
 from .direct2game import router as direct2game
-from .pt import router as pt
+from .patch_tracking import router as patch_tracking
 
 router = APIRouter()
 
-router.include_router(pt)
+router.include_router(patch_tracking)
 
 router.include_router(arcade)
 
@@ -39,10 +39,10 @@ router.include_router(sake_files.router)
 router.include_router(atlas.router)
 router.include_router(chat.router)
 router.include_router(game_stats.router)
-router.include_router(natneg.router)
+router.include_router(nat_negotiation.router)
 router.include_router(presence_connection_manager.router)
 router.include_router(presence_search_player.router)
 router.include_router(query_report.router)
-router.include_router(relay.router)
+router.include_router(quic_relay.router)
 router.include_router(server_browser.router)
 router.include_router(web_services.router)

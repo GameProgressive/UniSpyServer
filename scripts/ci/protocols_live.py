@@ -8,7 +8,7 @@ from struct import pack
 
 import requests
 
-from core.contracts.ea.frames import HEADER, decode, encode
+from core.contracts.electronic_arts.frames import HEADER, decode, encode
 
 HOST = "127.0.0.1"
 

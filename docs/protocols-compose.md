@@ -14,7 +14,7 @@ Verify that `common/config/` uses container-reachable database and backend addre
 The following example starts the backend and three HTTP listeners on loopback. Specify the desired services after `up -d` to avoid starting unrelated listeners.
 
 ```sh
-# CONFIG.ea.ea.services = Crysis2
+# CONFIG.electronic_arts.electronic_arts.services = Crysis2
 docker compose -f docker/compose/compose.yml up -d --build ea activision team17
 curl -f http://127.0.0.1:8099/webdata/pc/permissions.xml
 curl -f -H 'Host: www.thugonline.com' http://127.0.0.1:8112/levels/dir_list.txt
@@ -25,8 +25,8 @@ EA and SCE accept comma-separated listener names or `all`. Selecting a bundled l
 
 | Profile | Selection variable | Default listeners |
 | --- | --- | --- |
-| ea | `CONFIG.ea.ea.services` | Theater, CNCOnline, CNCLadder, CNCMangler, Crysis2 |
-| sce | `CONFIG.sce.sce.services` | MUIS, MAS, MLS, DME, SVO, DNAS |
+| ea | `CONFIG.electronic_arts.electronic_arts.services` | Theater, CNCOnline, CNCLadder, CNCMangler, Crysis2 |
+| sce | `CONFIG.sony_computer_entertainment.sony_computer_entertainment.services` | MUIS, MAS, MLS, DME, SVO, DNAS |
 | publishers | Compose service names | PT, Arcade, BFMC, AccountWeb, Brigades, Direct2Game, NWMaster, TonyHawk, Team17, PublicAPI |
 | matchbot | `CONFIG.ea.cnc_matchbot` | One outbound client using the chat service |
 | gamespy-natneg (optional relay) | `CONFIG.common.urs` | One UDP relay node with a separate control API |
@@ -41,8 +41,8 @@ EA and SCE reserve their full port lists even when a subset of listeners is sele
 | matchbot | None | None |
 | gamespy-natneg (optional relay) | 30720 | 31000–31031 |
 
-The `sce` service now reads `CONFIG.sce.medius.rsa_n`, `CONFIG.sce.medius.rsa_d` and
-`CONFIG.sce.mas.ps3_hello_file`. For PS3, put the template in the SCE mount
+The `sce` service now reads `CONFIG.sony_computer_entertainment.medius.rsa_n`, `CONFIG.sony_computer_entertainment.medius.rsa_d` and
+`CONFIG.sony_computer_entertainment.medius_authentication_server.ps3_hello_file`. For PS3, put the template in the SCE mount
 (`UNISPY_PROTOCOLS_SCE_TLS_DIR`) and set the path inside the container, for
 example `/run/unispy/sce/hello.bin`. The backend-only directory is inaccessible
 to this listener. Keep account configuration and database credentials on the
@@ -69,9 +69,9 @@ are marked for encryption at delivery.
 
 | Frontend | Private settings | Container directory |
 | --- | --- | --- |
-| EA | `CONFIG.ea.fesl.login_crypto_private_key_file` and the [Crysis 2 keys and salts](ea/titles.md) | `/run/unispy/ea` |
-| SCE | `CONFIG.sce.sce_dnas.material_file` | `/run/unispy/sce` |
-| Publishers | `CONFIG.bioware.nwmaster.creation_key_file` | `/run/unispy/publishers` |
+| EA | `CONFIG.electronic_arts.fesl.login_crypto_private_key_file` and the [Crysis 2 keys and salts](ea/titles.md) | `/run/unispy/ea` |
+| SCE | `CONFIG.sony_computer_entertainment.dynamic_network_authentication_system.material_file` | `/run/unispy/sce` |
+| Publishers | `CONFIG.bioware.neverwinter_nights_master.creation_key_file` | `/run/unispy/publishers` |
 
 The publisher directory comes from `UNISPY_PROTOCOLS_PUBLISHERS_DIR`
 (default `/etc/unispy/protocols/publishers`). Reuse the existing keys

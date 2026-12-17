@@ -8,8 +8,8 @@ same PostgreSQL data, so an exchange can survive a frontend restart.
 ## Setup
 
 Apply the DWC migration as part of the server upgrade. Select PokemonGTS, GameStats2,
-or both in CONFIG.dwc.dwc.services on the frontend. The dedicated listener
-defaults to port 8087 and accepts dwc.json → servers.PokemonGTS.
+or both in CONFIG.nintendo_wifi_connection.nintendo_wifi_connection.services on the frontend. The dedicated listener
+defaults to port 8087 and accepts nintendo_wifi_connection.json → servers.PokemonGTS.
 
 Configure the title keys on the **backend** through a private runtime secret
 store. Supply the exact protocol string the client prefixes to its challenge.
@@ -61,10 +61,10 @@ replace the leader profile. Each rank and room can hold 4,096 participants.
 
 | Setting | Behavior |
 | --- | --- |
-| CONFIG.dwc.pkmn_gts.wrapper_token_ttl_secs | Positive lifetime in seconds, default 300. GTS and Plaza share a limit of 16,384 outstanding challenges. |
-| CONFIG.dwc.pkmn_gts.info_mode | available by default, or maintenance or crowded for the info replies |
-| CONFIG.dwc.pkmn_gts.result_mode | normal by default, or generic-error for the communication-error result |
-| CONFIG.dwc.pkmn_gts.fled_after_secs | Optional nonnegative age in seconds. The next result check removes the expired listing and reports that it fled. |
+| CONFIG.nintendo_wifi_connection.pokemon_global_trade_station.wrapper_token_ttl_secs | Positive lifetime in seconds, default 300. GTS and Plaza share a limit of 16,384 outstanding challenges. |
+| CONFIG.nintendo_wifi_connection.pokemon_global_trade_station.info_mode | available by default, or maintenance or crowded for the info replies |
+| CONFIG.nintendo_wifi_connection.pokemon_global_trade_station.result_mode | normal by default, or generic-error for the communication-error result |
+| CONFIG.nintendo_wifi_connection.pokemon_global_trade_station.fled_after_secs | Optional nonnegative age in seconds. The next result check removes the expired listing and reports that it fled. |
 
 The adapter validates packet layouts and trade criteria. Opaque creature
 data and the Gen V validation trailer are preserved or skipped as in the

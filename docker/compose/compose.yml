@@ -82,7 +82,7 @@ services:
       backends: *healthy
   dwc:
     extends:
-      file: frontends/dwc.yml
+      file: frontends/nintendo_wifi_connection.yml
       service: dwc
     depends_on:
       backends: *healthy
@@ -96,19 +96,19 @@ services:
         condition: service_started
   ea:
     extends:
-      file: frontends/ea.yml
+      file: frontends/electronic_arts.yml
       service: ea
     depends_on:
       backends: *healthy
   sce:
     extends:
-      file: frontends/sce.yml
+      file: frontends/sony_computer_entertainment.yml
       service: sce
     depends_on:
       backends: *healthy
   matchbot:
     extends:
-      file: frontends/ea.yml
+      file: frontends/electronic_arts.yml
       service: matchbot
     depends_on:
       backends: *healthy

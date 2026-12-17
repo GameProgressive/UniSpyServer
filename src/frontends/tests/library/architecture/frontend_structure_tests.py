@@ -4,6 +4,7 @@ from unittest import TestCase
 
 from pydantic import BaseModel
 
+from core.service_names import frontend_package
 from frontends.library.transport import commands
 
 
@@ -53,10 +54,10 @@ class StructureTests(TestCase):
         )
 
     def test_all_listener_bindings(self):
-        from core.contracts.dwc.services import ServiceName
+        from core.contracts.nintendo_wifi_connection.services import ServiceName
         from core.contracts.listeners import ENDPOINTS
         from frontends.deployments.registry import service_type
-        from frontends.dwc.registry import service_type as console
+        from frontends.nintendo_wifi_connection.registry import service_type as console
         from frontends.library.abstractions.server_launcher import ServiceBase
 
         for name, spec in ENDPOINTS.items():
@@ -66,7 +67,7 @@ class StructureTests(TestCase):
                 self.assertIn(name, cls.listeners)
                 self.assertEqual(
                     cls.protocol_client.__module__,
-                    f"frontends.{spec.family}.protocols.{spec.module}.applications.client",
+                    f"{frontend_package(spec.family, spec.module)}.applications.client",
                 )
         for listener in ServiceName:
             with self.subTest(name=listener):
@@ -75,17 +76,17 @@ class StructureTests(TestCase):
                 self.assertTrue(issubclass(cls, ServiceBase))
                 self.assertTrue(
                     cls.protocol_client.__module__.startswith(
-                        "frontends.dwc.protocols."
+                        "frontends.nintendo_wifi_connection.protocols."
                     )
                 )
 
     def test_registered_protocol_clients(self):
         from importlib import import_module
 
-        from core.contracts.dwc.services import ServiceName
+        from core.contracts.nintendo_wifi_connection.services import ServiceName
         from core.contracts.listeners import ENDPOINTS
         from frontends.deployments.registry import service_type
-        from frontends.dwc.registry import service_type as console
+        from frontends.nintendo_wifi_connection.registry import service_type as console
         from frontends.library.abstractions.client import ClientBase
         from frontends.library.abstractions.handler import CmdHandlerBase
         from frontends.library.abstractions.switcher import SwitcherBase
@@ -126,7 +127,7 @@ class StructureTests(TestCase):
         for module, (prefix, api) in SERVICES.items():
             family = next(x.family for x in ENDPOINTS.values() if x.module == module)
             switcher = import_module(
-                f"frontends.{family}.protocols.{module}.applications.switcher"
+                f"{frontend_package(family, module)}.applications.switcher"
             ).Switcher
             self.assertEqual(switcher.prefix, prefix)
             self.assertIs(switcher.api, api)

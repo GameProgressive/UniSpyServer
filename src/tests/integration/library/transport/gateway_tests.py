@@ -83,9 +83,11 @@ class GatewayTests(unittest.TestCase):
 
 class OperationRoutes(unittest.TestCase):
     def test_operation_routing(self):
-        from core.contracts.dwc.form import encode_dwc_form
-        from core.contracts.dwc.http import Request as ConsoleRequest
-        from core.contracts.ea.frames import encode
+        from core.contracts.nintendo_wifi_connection.form import encode_dwc_form
+        from core.contracts.nintendo_wifi_connection.http import (
+            Request as ConsoleRequest,
+        )
+        from core.contracts.electronic_arts.frames import encode
         from core.contracts.routes import route_for
 
         paths = app.openapi()["paths"]
@@ -111,7 +113,7 @@ class OperationRoutes(unittest.TestCase):
             if listener == "NAS":
                 self.assertEqual(route_for(listener, packet), path)
             else:
-                from frontends.ea.library.frames import ea_command
+                from frontends.electronic_arts.library.frames import ea_command
                 from frontends.tests.support.command_contracts import SERVICES
 
                 prefix, api = SERVICES[ENDPOINTS[listener].module]
@@ -124,7 +126,7 @@ class OperationRoutes(unittest.TestCase):
         )
 
     def test_wrong_operation_rejected(self):
-        from core.contracts.ea.frames import encode
+        from core.contracts.electronic_arts.frames import encode
 
         packet = Request(method="TCP", body=encode("acct", 1, {"TXN": "Login"}))
         client = TestClient(app)

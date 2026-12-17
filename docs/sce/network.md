@@ -2,13 +2,13 @@
 
 Apply the SCE migration once. The tables in `common/migrations/sce/network.sql` belong to the backend.
 Restrict the backend to trusted frontends.
-Set `CONFIG.sce.sce.services=NP,SVO,DNAS` to select these listeners. The NP and SVO names include their companion sockets.
+Set `CONFIG.sony_computer_entertainment.sony_computer_entertainment.services=NP,SVO,DNAS` to select these listeners. The NP and SVO names include their companion sockets.
 
 | Service | Default ports | Frontend settings |
 | --- | --- | --- |
-| NP v15 | TLS 31313, UDP 3657 | sce.json → servers.NP, sce.json → servers.NPUDP |
-| Warhawk SVO | HTTP 10058 and 10060 | sce.json → servers.SVO, sce.json → servers.SVOExtra |
-| DNAS | HTTP 18111 on loopback | sce.json → servers.DNAS |
+| NP v15 | TLS 31313, UDP 3657 | sony_computer_entertainment.json → servers.NP, sony_computer_entertainment.json → servers.NPUDP |
+| Warhawk SVO | HTTP 10058 and 10060 | sony_computer_entertainment.json → servers.SVO, sony_computer_entertainment.json → servers.SVOExtra |
+| DNAS | HTTP 18111 on loopback | sony_computer_entertainment.json → servers.DNAS |
 
 Use operator-controlled TLS identities. Keep the REST service and DNAS administration on trusted networks.
 Protect logs and backups. The protocol bodies can carry passwords, cookies or private keys.
@@ -21,7 +21,7 @@ PBKDF2 password hashes, relationships, current login leases and discovery data. 
 expires after six minutes without a heartbeat. An IPv4 UDP probe updates the observed port only
 for a live TCP account at the same IP. These legacy probes lack an independent identity check.
 
-Set backend `CONFIG.sce.np.seed_servers=ABCD12345:2:1,ABCD12345:2:3` to supply server and world
+Set backend `CONFIG.sony_computer_entertainment.np.seed_servers=ABCD12345:2:1,ABCD12345:2:3` to supply server and world
 IDs per nine-byte communication ID. Discovery fills missing lists with ID 1.
 Registration closes the connection. Login opens a session for friend requests, removals,
 blocks, discovery, peer signaling and unsigned local tickets. Tickets have no identity value
@@ -29,8 +29,8 @@ outside this compatibility service. Email verification, rooms and direct message
 
 ## Warhawk SVO
 
-The backend uses `CONFIG.sce.svo.domain` (host only, default 127.0.0.1) for links to port 10060
-and `CONFIG.sce.svo.motd` for ticker text. Under `/WARHAWK_SVML/` it supports the redirect,
+The backend uses `CONFIG.sony_computer_entertainment.svo.domain` (host only, default 127.0.0.1) for links to port 10060
+and `CONFIG.sony_computer_entertainment.svo.motd` for ticker text. Under `/WARHAWK_SVML/` it supports the redirect,
 URI table, login page, account and SP login submissions, logout and ticker. Other entries in
 the boot table are URI metadata. Requests require a 32-byte X-SVOMac header.
 The name in the fixed body field provisions one local account per application.
@@ -50,7 +50,7 @@ To add or update catalog rows from a trusted directory, run this command with th
 configuration and database permissions.
 
 ```sh
-PYTHONPATH=src python -m backends.protocols.sce.dnas.catalog /path/to/catalog
+PYTHONPATH=src python -m backends.protocols.sony_computer_entertainment.dynamic_network_authentication_system.catalog /path/to/catalog
 ```
 
 Supply `error-response.bin` at the root and optional files named
@@ -61,7 +61,7 @@ absent from this directory. Unknown requests receive the error body as image/gif
 
 ### Registered titles
 
-Use only material for your own local clients. Set `CONFIG.sce.sce_dnas.material_file` on the SCE frontend
+Use only material for your own local clients. Set `CONFIG.sony_computer_entertainment.dynamic_network_authentication_system.material_file` on the SCE frontend
 to a protected JSON file with hexadecimal strings. Connect templates require envelope_key
 (24 bytes) and envelope_iv (8 bytes). Registered connect generation also needs session_key
 (8 bytes) and session_block (32 bytes). The extended short follow-up needs short_tail (32 bytes).
@@ -71,10 +71,10 @@ The server reads all bytes, including any final newline. The seed derives regist
 and wraps explicit keys with AES-GCM. Back up this file separately. A seed change requires
 re-enrolling clients and importing explicit keys again.
 
-Set `CONFIG.sce.sce_dnas.admin_token` to enable Bearer authorization. Use a trusted encrypted
+Set `CONFIG.sony_computer_entertainment.dynamic_network_authentication_system.admin_token` to enable Bearer authorization. Use a trusted encrypted
 channel to GET or POST `/dnas/titles` and DELETE `/dnas/titles/<id>`. POST accepts title_id
 (16 lowercase hexadecimal characters), name (1–128 UTF-8 bytes), optional token_prefix
-(one printable ASCII character, default `CONFIG.sce.sce_dnas.sig_token_prefix` or U), and
+(one printable ASCII character, default `CONFIG.sony_computer_entertainment.dynamic_network_authentication_system.sig_token_prefix` or U), and
 key_ref. The default is derived. Explicit mode requires key_ref set to explicit and
 private_pem containing an operator-owned RSA-1024 PKCS#1 or PKCS#8 key.
 Registry responses omit all key material. Updating or deleting a title invalidates its sessions.
@@ -90,5 +90,5 @@ Use an isolated PostgreSQL database prepared with the migrations.
 ```sh
 # CONFIG.unittest.test.postgres = 1
 PYTHONPATH=src python -m unittest \
-  tests.integration.sce.np.sce_np_tests tests.integration.sce.svo.sce_svo_tests tests.integration.sce.dnas.sce_dnas_tests
+  tests.integration.sony_computer_entertainment.np.sce_np_tests tests.integration.sony_computer_entertainment.svo.sce_svo_tests tests.integration.sony_computer_entertainment.dynamic_network_authentication_system.sce_dnas_tests
 ```

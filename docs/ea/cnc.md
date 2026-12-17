@@ -1,12 +1,12 @@
 # C&C Online, Mangler and MatchBot
 
-Apply the EA schema migration once. To enable only these listeners, set `CONFIG.ea.ea.services=CNCOnline,CNCLadder,CNCMangler` and run `python -m frontends.ea.server_launcher` with `src` on the Python path. Each listener is independently selectable.
+Apply the EA schema migration once. To enable only these listeners, set `CONFIG.electronic_arts.electronic_arts.services=CNCOnline,CNCLadder,CNCMangler` and run `python -m frontends.electronic_arts.server_launcher` with `src` on the Python path. Each listener is independently selectable.
 
 | Listener | Frontend setting | Purpose |
 | --- | --- | --- |
-| CNCOnline | `ea.json → servers.CNCOnline` | HTTP GET and HEAD, default port 8100 |
-| CNCLadder | `ea.json → servers.CNCLadder` | One TCP report per connection, default port 4325 |
-| CNCMangler | `ea.json → servers.CNCMangler` | Comma-separated assigned IPv4 addresses with base ports, default 127.0.0.1:4321 |
+| CNCOnline | `electronic_arts.json → servers.CNCOnline` | HTTP GET and HEAD, default port 8100 |
+| CNCLadder | `electronic_arts.json → servers.CNCLadder` | One TCP report per connection, default port 4325 |
+| CNCMangler | `electronic_arts.json → servers.CNCMangler` | Comma-separated assigned IPv4 addresses with base ports, default 127.0.0.1:4321 |
 
 Each Mangler bind reserves four adjacent UDP ports. The base port accepts 20-byte datagrams. A valid normal request returns one observed address, while a blitz request returns up to four replies from the corresponding offsets to the original IP and consecutive client ports. Use different assigned IPv4 addresses for a multi-address deployment.
 
@@ -19,11 +19,11 @@ Populate `ea.cnc_content(path, body, last_modified)` with public assets only. Pa
 - `ccgenerals/display.html` and `ccgenzh/display.html` are public pages.
 - `/software/launch/arcadecount2.dll?svcname=ccgenzh` reads `ccgenzh/count.txt`. The same mapping applies for ccgenerals. The last backslash-delimited field must be a nonnegative 32-bit count.
 
-Set `CONFIG.ea.cnc_online.ladder_game` on the backend to `ccgenerals` or `ccgenzh` for the ladder listener. Reports carry no trustworthy title identifier. Close the write half of the TCP connection after the final size field. The backend validates the declared size and per-player statistics, then preserves the original bytes, source IP and receipt time in `ea.cnc_ladder_reports`. Treat this private table as unverified player reports. Scores and ratings remain unchanged.
+Set `CONFIG.electronic_arts.command_and_conquer_online.ladder_game` on the backend to `ccgenerals` or `ccgenzh` for the ladder listener. Reports carry no trustworthy title identifier. Close the write half of the TCP connection after the final size field. The backend validates the declared size and per-player statistics, then preserves the original bytes, source IP and receipt time in `ea.cnc_ladder_reports`. Treat this private table as unverified player reports. Scores and ratings remain unchanged.
 
 ## MatchBot
 
-Run `python -m frontends.ea.matchbot` as a separate process for each quickmatch room. Set these fields in lowercase under `CONFIG.ea.cnc_matchbot`.
+Run `python -m frontends.electronic_arts.matchbot` as a separate process for each quickmatch room. Set these fields in lowercase under `CONFIG.ea.cnc_matchbot`.
 
 | Suffix | Value |
 | --- | --- |
@@ -37,4 +37,4 @@ The bot negotiates CRYPT, registers, joins and waits for the end of the names li
 
 The PeerChat backend resolves a direct message to a registered server and TCP endpoint. The recipient frontend checks the current nickname and serializes channel and direct replies through the connection's stream cipher.
 
-Run `python -m unittest frontends.tests.ea.cnc.ea_cnc_tests tests.integration.ea.cnc.ea_cnc_tests frontends.tests.gamespy.chat.chat_directory_tests tests.integration.gamespy.chat.chat_directory_tests`. Use the disposable CI PostgreSQL setup for storage and chat integration cases.
+Run `python -m unittest frontends.tests.electronic_arts.command_and_conquer.ea_cnc_tests tests.integration.electronic_arts.command_and_conquer.ea_cnc_tests frontends.tests.gamespy.chat.chat_directory_tests tests.integration.gamespy.chat.chat_directory_tests`. Use the disposable CI PostgreSQL setup for storage and chat integration cases.

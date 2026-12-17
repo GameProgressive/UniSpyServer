@@ -1,0 +1,166 @@
+"""Pokémon GTS routes, policy and generation-specific GameStats dispatch."""
+
+from core.settings import runtime_options
+import time
+
+from sqlalchemy.orm import Session
+
+import core.contracts.nintendo_wifi_connection.pokemon_global_trade_station_requests as fnt
+from backends.library.abstractions.handler_base import HandlerBase
+from backends.protocols.nintendo_wifi_connection.pokemon import plain, resolve
+from core.contracts.nintendo_wifi_connection.http import Response
+
+from . import battle, world
+from . import data as storage
+from .requests import PokemonGTSRequest
+from .responses import PokemonGTSResponse
+
+_PREFIXES = {4: "/pokemondpds", 5: "/syachi2ds/web"}
+_ACTIONS = {
+    "common": ("setProfile",),
+    "worldexchange": (
+        "info",
+        "result",
+        "get",
+        "delete",
+        "return",
+        "post",
+        "post_finish",
+        "search",
+        "exchange",
+        "exchange_finish",
+    ),
+    "battletower": ("info", "roomnum", "download", "upload"),
+}
+_ROUTES = {
+    f"{prefix}/{family}/{action}.asp": (generation, family, action)
+    for generation, prefix in _PREFIXES.items()
+    for family, actions in _ACTIONS.items()
+    for action in actions
+}
+_INFO_MODE = {
+    "available": 1,
+    "normal": 1,
+    "online": 1,
+    "maintenance": 6,
+    "crowded": 7,
+    "busy": 7,
+}
+_ERRORS = {
+    "generic-error",
+    "generic_error",
+    "comms-error",
+    "communications-error",
+    "14",
+}
+
+
+def matches(path: str) -> bool:
+    return path in _ROUTES
+
+
+def _profile(
+    db: Session,
+    generation: int,
+    pid: int,
+    body: bytes | None,
+    now: int,
+    special_profile: bool,
+) -> bytes | Response:
+    if body is None:
+        mode = _INFO_MODE.get(
+            runtime_options.get("UNISPY_PKMN_GTS_INFO_MODE", "available")
+            .strip()
+            .lower()
+        )
+        if mode is None:
+            return plain("invalid info mode", 503)
+        if mode != 1:
+            return bytes((mode, 0))
+    elif len(body) != 100:
+        return plain("invalid setProfile body", 400)
+    storage.insert_gts_profiles(
+        db, {"g": generation, "pid": pid, "body": body, "now": now}
+    )
+    if body is None:
+        return b"\x01\x00"
+    if special_profile:
+        return b"\x00\x00\x00\x00\x02\x00\x00\x00"
+    return bytes(8)
+
+
+class PokemonGTSHandler(HandlerBase[PokemonGTSRequest]):
+    _request: PokemonGTSRequest
+    _result: Response
+    response: PokemonGTSResponse
+
+    def _request_check(self) -> None:
+        self._error = self._request.check()
+
+    def _data_operate(self) -> None:
+        if self._error:
+            self._result = Response(status=self._error)
+            return
+        if self._request.data.path == "/" and self._request.data.method in (
+            "GET",
+            "HEAD",
+        ):
+            self._result = Response(
+                body=b"ok", headers={"Content-Type": "text/plain; charset=utf-8"}
+            )
+            return
+        self._result = self._process(self._session, self._request.data)
+
+    def _process(self, db: Session, request: fnt.PokemonGTSRequest) -> Response:
+        if request.path == "/" and request.method in {"GET", "HEAD"}:
+            return plain("ok")
+        route = _ROUTES.get(request.path)
+        if route is None:
+            return plain("unknown pokemon route", 404)
+        generation, family, action = route
+        key = runtime_options.get(f"UNISPY_PKMN_GTS_GEN{generation}_KEY", "")
+        try:
+            ttl = int(
+                runtime_options.get("UNISPY_PKMN_GTS_WRAPPER_TOKEN_TTL_SECS", "300")
+            )
+            age = runtime_options.get("UNISPY_PKMN_GTS_FLED_AFTER_SECS")
+            fled_after = int(age) if age is not None else None
+        except ValueError:
+            return plain("invalid GTS lifetime", 503)
+        if ttl <= 0 or (fled_after is not None and fled_after < 0):
+            return plain("invalid GTS lifetime", 503)
+        resolved = resolve(db, request, key, ttl)
+        if isinstance(resolved, Response):
+            return resolved
+        pid, body = resolved
+        now = int(time.time())
+        if action in {"setProfile", "info"}:
+            result = _profile(
+                db,
+                generation,
+                pid,
+                body if action == "setProfile" else None,
+                now,
+                request.command.special_profile,
+            )
+        elif family == "battletower":
+            result = battle.handle(db, generation, pid, action, request.command)
+        else:
+            mode = (
+                runtime_options.get("UNISPY_PKMN_GTS_RESULT_MODE", "normal")
+                .strip()
+                .lower()
+            )
+            if action == "result" and mode in _ERRORS:
+                result = b"\x0e\x00"
+            elif action == "result" and mode not in {"normal", "default"}:
+                return plain("invalid result mode", 503)
+            else:
+                result = world.handle(
+                    db, generation, pid, action, request.command, now, fled_after
+                )
+        if isinstance(result, Response):
+            return result
+        return Response(
+            body=result, headers={"Content-Type": "application/octet-stream"}
+        )

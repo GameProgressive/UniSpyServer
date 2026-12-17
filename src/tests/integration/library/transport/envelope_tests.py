@@ -92,7 +92,9 @@ class EnvelopeTests(TestCase):
             core.ClientInfo.model_validate(dict(body["info"], client_port=0))
 
     def test_peer_binding_round_trip(self):
-        from backends.protocols.dwc.gamestats2.requests import GameStats2Request
+        from backends.protocols.nintendo_wifi_connection.game_stats_2.requests import (
+            GameStats2Request,
+        )
 
         info = core.ClientInfo(
             server_id=uuid5(NAMESPACE_URL, "dwc"),

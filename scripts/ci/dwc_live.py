@@ -12,8 +12,11 @@ from pathlib import Path
 import requests
 
 from core.configs import CONFIG
-from core.contracts.dwc.form import decode_dwc_form, encode_dwc_form
-from core.contracts.dwc.services import ServiceName
+from core.contracts.nintendo_wifi_connection.form import (
+    decode_dwc_form,
+    encode_dwc_form,
+)
+from core.contracts.nintendo_wifi_connection.services import ServiceName
 
 HOST = "127.0.0.1"
 PAYLOAD = bytes(range(256))

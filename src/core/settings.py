@@ -14,6 +14,7 @@ from .deployments import (
 )
 from .listener import ServerConfig
 from .module_settings import ProtocolSettings
+from .service_names import PLATFORM_IDS, OPTION_IDS
 
 
 def unique_fields(pairs):
@@ -49,7 +50,11 @@ def load_directory(directory: Path):
                     data["listening_address"] = socket.gethostbyname(
                         socket.gethostname()
                     )
-            protocol = "public_api" if service == "PublicAPI" else path.stem
+            protocol = (
+                "public_api"
+                if service == "PublicAPI"
+                else PLATFORM_IDS.get(path.stem, path.stem)
+            )
             servers[service] = ServerConfig.model_validate(
                 {"protocol": protocol, **data}
             )
@@ -69,7 +74,8 @@ def protocol_defaults(deployment: str | None, credentials: Path):
         values["UNISPY_PUBLISHERS_SERVICES"] = ",".join(PUBLISHER_SERVICES)
     modules = ProtocolSettings()
     for _, module in modules:
-        for section, settings in module:
+        for attribute, settings in module:
+            section = OPTION_IDS.get(attribute, attribute)
             prefix = "gamespy_chat" if section == "chat" else section
             fields = dict(profile.get(section, {}))
             for key in type(settings).model_fields:
@@ -77,7 +83,7 @@ def protocol_defaults(deployment: str | None, credentials: Path):
                 if name in values:
                     fields[key] = values[name]
             typed = type(settings).model_validate(fields)
-            setattr(module, section, typed)
+            setattr(module, attribute, typed)
             for key, value in typed:
                 if value is not None:
                     values[f"UNISPY_{prefix}_{key}".upper()] = (

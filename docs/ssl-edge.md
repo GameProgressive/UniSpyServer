@@ -12,7 +12,7 @@ The handshake, certificate selection and record processing live in
 
 | Listener | TLS policy |
 | --- | --- |
-| FESL and FESLServer | Set `CONFIG.ea.fesl.tls=1` to enable TLS. |
+| FESL and FESLServer | Set `CONFIG.electronic_arts.fesl.tls=1` to enable TLS. |
 | BlazeRedirector | Requires TLS under `CONFIG.ea.blaze_redirector`. |
 | NP | Uses the shared TLS identity. NPUDP is unchanged. |
 | GameSpy WebServices | Set `CONFIG.gamespy.webservices.tls=1` for direct HTTPS. |

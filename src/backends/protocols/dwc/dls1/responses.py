@@ -1,6 +1,0 @@
-from backends.library.abstractions.contracts import DataResponse
-from core.contracts.dwc.http import Response as DLS1Result
-
-
-class DLS1Response(DataResponse):
-    result: DLS1Result

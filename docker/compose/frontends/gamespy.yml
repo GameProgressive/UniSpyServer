@@ -112,7 +112,7 @@ services:
     - "30001-30064:30001-30064/udp"
     - 127.0.0.1:30720:30720
     - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:${UNISPY_URS_PORT_START:-31000}-${UNISPY_URS_PORT_END:-31031}:${UNISPY_URS_PORT_START:-31000}-${UNISPY_URS_PORT_END:-31031}/udp
-    command: python -u -m core.launch game_session_relay frontends.gamespy.protocols.natneg.applications.server_launcher
+    command: python -u -m core.launch game_session_relay frontends.gamespy.protocols.nat_negotiation.applications.server_launcher
     pull_policy: never
     profiles:
     - gamespy
@@ -149,7 +149,7 @@ services:
     - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
     ports:
     - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:8085:8085
-    command: python -u -m core.launch gamespy-pt frontends.gamespy.protocols.pt.applications.server_launcher
+    command: python -u -m core.launch gamespy-pt frontends.gamespy.protocols.patch_tracking.applications.server_launcher
     pull_policy: never
   gamespy-arcade:
     image: unispy-python

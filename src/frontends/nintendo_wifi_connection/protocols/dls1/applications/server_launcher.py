@@ -1,0 +1,23 @@
+from frontends.nintendo_wifi_connection.server_launcher import (
+    Service as ListenerService,
+)
+from frontends.nintendo_wifi_connection.server_launcher import launch
+from frontends.library.network.http_handler import HttpService
+
+from .client import Client
+
+
+class Service(ListenerService):
+    protocol_client = Client
+    listeners = ("DLS1",)
+
+    def __init__(self) -> None:
+        super().__init__(
+            config_name="DLS1",
+            client_cls=Client,
+            network_server_cls=HttpService,
+        )
+
+
+if __name__ == "__main__":
+    launch(["DLS1"])

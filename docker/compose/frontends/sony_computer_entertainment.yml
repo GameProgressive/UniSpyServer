@@ -1,0 +1,32 @@
+name: unispy
+services:
+  sce:
+    image: unispy-python
+    restart: unless-stopped
+    stop_grace_period: 40s
+    profiles:
+    - sce
+    volumes:
+    - ${UNISPY_PROTOCOLS_SCE_TLS_DIR:-/etc/unispy/protocols/sce}:/run/unispy/sce:ro
+    - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
+    - ../../../common/config/sony_computer_entertainment.json:/unispy-server/common/config/sony_computer_entertainment.json:ro
+    - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
+    ports:
+    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:10071:10071
+    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:10075:10075
+    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:10078:10078
+    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:10079:10079
+    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:10079:10079/udp
+    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:10070:10070/udp
+    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:31313:31313
+    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:3657:3657/udp
+    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:10058:10058
+    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:10060:10060
+    - 127.0.0.1:8171:8171
+    - 127.0.0.1:18111:18111
+    command: python -u -m core.launch sce frontends.sony_computer_entertainment.server_launcher
+    pull_policy: never
+networks:
+  default:
+    name: unispy
+    external: ${UNISPY_EXTERNAL_NETWORK:-false}

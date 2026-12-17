@@ -1,0 +1,321 @@
+import base64
+import hashlib
+import struct
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from unittest.mock import patch
+from uuid import uuid4
+
+import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql as pg
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
+
+from backends.library.database.engine import get_engine
+from backends.library.database.protocols.nintendo_wifi_connection import (
+    DwcGamestats2Bans,
+    DwcGamestats2Challenges,
+    DwcGamestats2Rankings,
+    DwcGamestats2Titles,
+)
+from backends.protocols.nintendo_wifi_connection.game_stats_2.handlers import (
+    GameStats2Handler,
+)
+from backends.protocols.nintendo_wifi_connection.game_stats_2.requests import (
+    GameStats2Request,
+)
+from core.contracts.nintendo_wifi_connection.http import Request, Response
+from core.settings import runtime_options
+from frontends.tests.nintendo_wifi_connection.game_stats_2.dwc_gamestats2_fixtures import (
+    _KEY,
+    _SALT,
+    _packet,
+    _query,
+)
+from tests.integration.support.protocol_helpers import in_session
+
+handle = in_session(GameStats2Handler, GameStats2Request)
+
+
+# Synthetic title, with a nontrivial modulus to exercise every cipher byte.
+_ENV = "UNISPY_DWC_GAMESTATS2_"
+
+
+def _request(title: str, resource: str, query: str) -> Request:
+    return Request(method="GET", path=f"/{title}/web/{resource}.asp", query=query)
+
+
+@unittest.skipUnless(
+    runtime_options.get("UNISPY_TEST_POSTGRES") == "1", "disposable PostgreSQL"
+)
+class RankingTests(unittest.TestCase):
+    def setUp(self):
+        self.db = self.enterContext(Session(get_engine()))
+        self.title = "test" + uuid4().hex
+        self.enterContext(
+            patch.dict(
+                runtime_options,
+                {
+                    _ENV + "TITLES": "",
+                    _ENV + "ADMIN_ALLOWED_IPS": "",
+                    _ENV + "ENVIRONMENT": "production",
+                    _ENV + "CHALLENGE_TTL_SECS": "120",
+                },
+            )
+        )
+        self.db.execute(
+            pg.insert(DwcGamestats2Titles)
+            .values(
+                {
+                    "gamename": sa.bindparam("p_name"),
+                    "ranking_key": sa.bindparam("p_key"),
+                }
+            )
+            .execution_options(dml_strategy="orm"),
+            {"p_name": self.title.upper(), "p_key": _KEY},
+        )
+
+    def challenge(self, endpoint: str, pid: int) -> str:
+        response = handle(
+            self.db, _request(self.title, f"client/{endpoint}", f"pid={pid}")
+        )
+        self.assertEqual(response.status, 200, response.body)
+        self.assertEqual(response.headers["Server"], "GSTPRDSTATSWEB2")
+        self.assertEqual(response.headers["X-Powered-By"], "ASP.NET")
+        self.assertRegex(response.body, rb"^[A-Za-z0-9]{32}$")
+        return hashlib.sha1(_SALT + response.body).hexdigest()
+
+    def exchange(
+        self, endpoint: str, pid: int, packet: str, status: int = 200
+    ) -> bytes:
+        digest = self.challenge(endpoint, pid)
+        request = _request(
+            self.title,
+            f"client/{endpoint}",
+            f"pid={pid}&hash={digest.upper()}&data={packet}",
+        )
+        response = handle(self.db, request)
+        self.assertEqual(response.status, status, response.body)
+        if status != 200:
+            return response.body
+        raw = response.body[:-40]
+        expected = hashlib.sha1(_SALT + base64.urlsafe_b64encode(raw) + _SALT)
+        self.assertEqual(response.body[-40:], expected.hexdigest().encode())
+        return raw
+
+    def put(self, pid: int, score: int, blob: bytes = b"", *, v2=True, region=4):
+        encoded = _packet(pid, score, blob, v2=v2, region=region)
+        self.assertEqual(self.exchange("put2" if v2 else "put", pid, encoded), b"done")
+
+    def test_all_six_ranking_modes(self):
+        for pid, score in [(10, 100), (20, 90), (30, 80), (40, 70)]:
+            self.put(pid, score)
+        for mode, total, pids in [
+            (0, 4, [20]),
+            (1, 4, [10, 20, 30]),
+            (2, 3, [20, 10, 30]),
+            (3, 2, [20, 10, 30]),
+            (4, 1, [20, 10]),
+            (5, 2, [20, 30, 40]),
+        ]:
+            friends = [0, 10, 20, 10, 30] if mode == 3 else []
+            raw = self.exchange("get2", 20, _query(mode=mode, friends=friends))
+            self.assertEqual(struct.unpack_from("<III", raw), (mode, len(pids), total))
+            rows = list(struct.iter_unpack("<IIiIII", raw[12:]))
+            self.assertEqual([row[1] for row in rows], pids)
+            self.assertEqual(rows[0][0], 0 if mode == 1 else 2)
+
+    def test_empty_ranking_and_missing_player(self):
+        for mode in (0, 1):
+            self.assertEqual(
+                self.exchange("get2", 20, _query(mode=mode)),
+                struct.pack("<III", mode, 0, 0),
+            )
+        raw = self.exchange("get2", 20, _query(mode=3, limit=65, friends=[0] * 64))
+        self.assertEqual(raw, struct.pack("<9I", 3, 1, 0, 1, 20, 0, 0xFFFFFFFF, 0, 0))
+
+    def test_replace_and_filter_signed_scores_with_opaque_data(self):
+        self.put(10, 1)
+        self.put(10, -2147483648, b"abc", v2=False)
+        self.put(20, 2147483647)
+        self.put(30, 12, region=8)
+        raw = self.exchange("get", 20, _query(sort=0, v2=False))
+        self.assertEqual(struct.unpack_from("<III", raw), (1, 2, 2))
+        self.assertEqual(
+            struct.unpack_from("<IIiIII", raw, 12), (0, 10, -2147483648, 4, 0, 4)
+        )
+        self.assertEqual(raw[36:40], b"abc\0")
+        self.assertEqual(struct.unpack_from("<i", raw, 48)[0], 2147483647)
+        raw = self.exchange("get2", 20, _query(mode=2))
+        self.assertEqual(struct.unpack_from("<I", raw, 40)[0], 10)
+        self.db.execute(
+            sa.update(DwcGamestats2Rankings)
+            .values({"updated_at": 0})
+            .where(
+                sa.and_(
+                    (DwcGamestats2Rankings.title == sa.bindparam("p_title")),
+                    (DwcGamestats2Rankings.pid == sa.literal(10)),
+                )
+            )
+            .execution_options(synchronize_session=False),
+            {"p_title": self.title},
+        )
+        self.assertEqual(len(self.exchange("get2", 20, _query(since=2))), 36)
+
+    def test_admin_export_and_region_ban(self):
+        def csv(query="") -> Response:
+            request = _request(self.title, "admin/getcsv", query)
+            request.headers["x-forwarded-for"] = "192.0.2.11"
+            return handle(self.db, request)
+
+        self.put(10, 777, b"player-data")
+        self.put(20, 7)
+        self.assertEqual(csv().status, 403)
+        runtime_options[_ENV + "ADMIN_ALLOWED_IPS"] = "192.0.2.11"
+        self.assertEqual(csv().status, 403)
+        runtime_options[_ENV + "ADMIN_ALLOWED_IPS"] = "127.0.0.1"
+        reply = csv(
+            "pid=10&sort=1&region=4&category=1&since=2020-01-01-00-00-00&limit=1"
+        )
+        self.assertEqual(reply.status, 200)
+        self.assertTrue(reply.body.startswith(b"10\t1\t4 "))
+        self.assertTrue(reply.body.endswith(b"\t777\tcGxheWVyLWRhdGE=\r\n"))
+        for bad in (
+            "limit=5001",
+            "category=1001",
+            "sort=2",
+            "since=never",
+            "region=0",
+            "pid=-1",
+        ):
+            self.assertEqual(csv(bad).status, 400)
+        self.db.execute(
+            pg.insert(DwcGamestats2Bans)
+            .values(
+                {
+                    "title": sa.bindparam("p_title"),
+                    "pid": 10,
+                    "region_mask": 4,
+                }
+            )
+            .execution_options(dml_strategy="orm"),
+            {"p_title": self.title},
+        )
+        self.assertEqual(len(csv().body.splitlines()), 1)
+        self.assertEqual(len(self.exchange("get2", 20, _query())), 36)
+        self.exchange("get2", 10, _query(10), 403)
+        self.exchange("put2", 10, _packet(10, 33, b""), 403)
+        self.put(10, 33, region=8)
+
+    def test_expiry_endpoint_binding_and_failed_proof_consumption(self):
+        def submit(endpoint: str, digest: str) -> int:
+            return handle(
+                self.db,
+                _request(
+                    self.title,
+                    f"client/{endpoint}",
+                    f"pid=20&hash={digest}&data={_query()}",
+                ),
+            ).status
+
+        initial = self.challenge("get2", 20)
+        self.assertEqual(submit("get", initial), 403)
+        self.assertEqual(submit("get2", initial), 200)
+        self.assertEqual(submit("get2", initial), 403)
+        correct = self.challenge("get2", 20)
+        self.assertEqual(submit("get2", "bad"), 403)
+        self.assertEqual(submit("get2", correct), 403)
+        expired = self.challenge("get2", 20)
+        self.db.execute(
+            sa.update(DwcGamestats2Challenges)
+            .values({"expires_at": 0})
+            .where(DwcGamestats2Challenges.title == sa.bindparam("p_title"))
+            .execution_options(synchronize_session=False),
+            {"p_title": self.title},
+        )
+        self.assertEqual(submit("get2", expired), 403)
+        self.exchange("get2", 20, "!!!", 400)
+
+    def test_case_insensitive_catalog_disabled_and_environment_override(self):
+        endpoint = _request(self.title, "client/get2", "pid=1")
+        self.assertEqual(handle(self.db, endpoint).status, 200)
+        self.db.execute(
+            sa.update(DwcGamestats2Titles)
+            .values({"enabled": sa.false()})
+            .where(
+                sa.func.lower(DwcGamestats2Titles.gamename) == sa.bindparam("p_title")
+            )
+            .execution_options(synchronize_session=False),
+            {"p_title": self.title},
+        )
+        self.assertEqual(handle(self.db, endpoint).status, 404)
+        runtime_options[_ENV + "TITLES"] = f"{self.title.upper()}:{_KEY}"
+        self.assertEqual(handle(self.db, endpoint).status, 200)
+        runtime_options[_ENV + "TITLES"] += f",{self.title}:{_KEY}"
+        self.assertEqual(handle(self.db, endpoint).status, 500)
+
+    def test_reject_unexpected_http_and_hide_storage_failures(self):
+        request = _request(self.title, "client/get2", "pid=1")
+        for field, value, status in [
+            ("query", "pid=4294967296", 400),
+            ("query", "pid=5&hash=bad", 400),
+            ("query", "invalid=1&" * 40, 400),
+            ("method", "POST", 405),
+            ("path", "/invalid", 404),
+        ]:
+            self.assertEqual(
+                handle(self.db, request.model_copy(update={field: value})).status,
+                status,
+            )
+        with patch.object(
+            self.db, "scalar", side_effect=SQLAlchemyError("private exception")
+        ):
+            reply = handle(self.db, request)
+            self.assertEqual(reply.status, 500)
+            self.assertNotIn(b"private exception", reply.body)
+            self.assertLess(len(reply.body), 128)
+        self.assertEqual(handle(self.db, request).status, 200)
+
+    def test_unsigned_pid_and_region_and_deterministic_ties(self):
+        for pid in (0xFFFFFFFF, 10, 20):
+            self.put(pid, -10, region=0x80000000)
+        pid = 0xFFFFFFFF
+        top = self.exchange("get2", pid, _query(pid, region=0xFFFFFFFF))
+        self.assertEqual(
+            [row[1] for row in struct.iter_unpack("<IIiIII", top[12:])], [10, 20, pid]
+        )
+        order = self.exchange("get2", pid, _query(pid, mode=0, region=0xFFFFFFFF))
+        self.assertEqual(
+            struct.unpack_from("<IIiI", order, 12), (1, pid, -10, 0x80000000)
+        )
+
+    def test_concurrent_challenge_has_only_one_winner(self):
+        digest = self.challenge("get2", 20)
+        self.db.commit()
+        try:
+            request = _request(
+                self.title, "client/get2", f"pid=20&hash={digest}&data={_query()}"
+            )
+
+            def send(_):
+                with Session(get_engine()) as db, db.begin():
+                    return handle(db, request).status
+
+            with ThreadPoolExecutor(max_workers=3) as pool:
+                self.assertEqual(sorted(pool.map(send, range(3))), [200, 403, 403])
+        finally:
+            self.db.execute(
+                sa.delete(DwcGamestats2Challenges)
+                .where(DwcGamestats2Challenges.title == sa.bindparam("title"))
+                .execution_options(synchronize_session=False),
+                {"title": self.title},
+            )
+            self.db.execute(
+                sa.delete(DwcGamestats2Titles)
+                .where(
+                    sa.func.lower(DwcGamestats2Titles.gamename) == sa.bindparam("title")
+                )
+                .execution_options(synchronize_session=False),
+                {"title": self.title},
+            )
+            self.db.commit()

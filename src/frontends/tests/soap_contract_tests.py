@@ -2,9 +2,15 @@ import unittest
 from xml.etree import ElementTree as ET
 
 from core.contracts.gateway import Request
-from frontends.dwc.protocols.mkw.contracts.requests import MKWRaceRequest
-from frontends.dwc.protocols.mkw.contracts.responses import MKWRaceResponse
-from frontends.dwc.protocols.mkw.contracts.results import MKWRaceResult
+from frontends.nintendo_wifi_connection.protocols.mario_kart_wii.contracts.requests import (
+    MKWRaceRequest,
+)
+from frontends.nintendo_wifi_connection.protocols.mario_kart_wii.contracts.responses import (
+    MKWRaceResponse,
+)
+from frontends.nintendo_wifi_connection.protocols.mario_kart_wii.contracts.results import (
+    MKWRaceResult,
+)
 from frontends.gamespy.protocols.brigades.contracts.requests import BrigadesRequest
 from frontends.gamespy.protocols.direct2game.contracts.requests import (
     Direct2GameRequest,

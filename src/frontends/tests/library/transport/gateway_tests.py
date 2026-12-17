@@ -133,10 +133,16 @@ class BoundaryTests(unittest.TestCase):
     def test_dwc_decodes_terminal_without_forwarding_frame(self):
         import struct
 
-        from core.contracts.dwc.http import Request as ConsoleRequest
-        from core.contracts.dwc.http import Response as ConsoleResponse
-        from core.contracts.dwc.services import ServiceName
-        from frontends.dwc.protocols.terminal.contracts.terminal import crypt_gen4
+        from core.contracts.nintendo_wifi_connection.http import (
+            Request as ConsoleRequest,
+        )
+        from core.contracts.nintendo_wifi_connection.http import (
+            Response as ConsoleResponse,
+        )
+        from core.contracts.nintendo_wifi_connection.services import ServiceName
+        from frontends.nintendo_wifi_connection.protocols.pokemon_global_terminal.contracts.terminal import (
+            crypt_gen4,
+        )
         from frontends.tests.support.replay import console as dispatch
 
         frame = struct.pack("<IBB2xI", 320, 0xF0, 77, 1234) + bytes(308)

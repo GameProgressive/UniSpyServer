@@ -12,7 +12,7 @@ from backends.services.relay import allocate, leases
 from core.configs import CONFIG
 from core.contracts.relay import CreateRelay, address
 from core.settings import runtime_options
-from frontends.gamespy.protocols.natneg.session_relay.applications.server_launcher import (
+from frontends.gamespy.protocols.nat_negotiation.session_relay.applications.server_launcher import (
     Service,
 )
 
@@ -36,7 +36,7 @@ class RelayTests(unittest.TestCase):
         from fastapi.testclient import TestClient
 
         from backends.routers.home import app
-        from frontends.gamespy.protocols.natneg import leases
+        from frontends.gamespy.protocols.nat_negotiation import leases
 
         self.enterContext(
             patch.object(leases, "control_client", return_value=TestClient(app))
@@ -114,7 +114,7 @@ class RelayTests(unittest.TestCase):
         self.a.sendto(b"*" * 21, dest)
         self.a.sendto(b"hello", dest)
         self.assertEqual(self.b.recvfrom(64), (b"hello", dest))
-        from frontends.gamespy.protocols.natneg.session_relay.applications.participant import (
+        from frontends.gamespy.protocols.nat_negotiation.session_relay.applications.participant import (
             Client,
         )
 
@@ -152,7 +152,7 @@ class RelayTests(unittest.TestCase):
         self.a.sendto(b"reply", dest)
         self.assertEqual(self.c.recv(64), b"reply")
         with patch(
-            "frontends.gamespy.protocols.natneg.session_relay.node.monotonic",
+            "frontends.gamespy.protocols.nat_negotiation.session_relay.node.monotonic",
             return_value=float("inf"),
         ):
             self.assertEqual(self.http.get(uri).status_code, 404)
@@ -188,7 +188,7 @@ class RelayTests(unittest.TestCase):
     def test_active_room_renews_then_expires_on_backend_outage(self):
         from time import monotonic, sleep
 
-        from frontends.gamespy.protocols.natneg.leases import LeaseClient
+        from frontends.gamespy.protocols.nat_negotiation.leases import LeaseClient
 
         data = self.http.post(
             "/v1/sessions", json={"kind": "peerchat", "ttl_secs": 1}
@@ -250,7 +250,9 @@ class RelayTests(unittest.TestCase):
         from unittest.mock import Mock
 
         from core.contracts.relay_requests import LeaseCommand
-        from frontends.gamespy.protocols.natneg.applications.relay import RelayPorts
+        from frontends.gamespy.protocols.nat_negotiation.applications.relay import (
+            RelayPorts,
+        )
 
         sock = self.enterContext(
             closing(socket.socket(socket.AF_INET, socket.SOCK_DGRAM))

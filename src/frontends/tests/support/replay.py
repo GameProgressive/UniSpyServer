@@ -46,8 +46,8 @@ adapted = dispatch
 
 
 def console(service, packet, post):
-    from frontends.dwc.registry import service_type as service_for
-    from frontends.dwc.transport import ConsoleClient
+    from frontends.nintendo_wifi_connection.registry import service_type as service_for
+    from frontends.nintendo_wifi_connection.transport import ConsoleClient
 
     client = client_for(service_for(service).protocol_client, service.value, packet)
     assert isinstance(client, ConsoleClient)

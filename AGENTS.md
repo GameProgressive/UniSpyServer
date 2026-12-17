@@ -267,3 +267,16 @@ def verify_email(email: str, session: Session) -> bool:
 - Put the listener in `common/config/<module>.json` under `servers` using the four fields in `gamespy.json`. Keep fixed listening ports out of shared protocol contracts and deployment profiles. Keep public endpoints advertised to clients separate from local binds.
 - List each concrete service in its static registry. Keep startup selection independent of the list of configured ports. Share peer routing within a launch group and keep limits and TLS state local to each listener.
 - Update Compose mounts and published ports, offline packaging, CI fixtures and listener tests together. Check TCP and UDP bindings separately, including cleanup when a later bind fails.
+
+## Service package names
+
+Use full snake_case platform and service names consistently across frontends,
+backend protocols and routers, shared contracts, tests, and listener config files.
+For example, use `electronic_arts`, `sony_computer_entertainment`, and
+`nintendo_wifi_connection`. Keep established protocol names when their expansion
+is uncertain. Keep the existing package hierarchy.
+
+Keep wire IDs, registration names, URLs, database schema names, credentials,
+environment variable prefixes and deployment IDs stable. Use
+`src/core/service_names.py` when translating those IDs to package names.
+GameSpy's `quic_relay` is distinct from the shared relay service.

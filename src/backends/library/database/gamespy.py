@@ -21,7 +21,7 @@ from sqlalchemy.dialects.postgresql import INET, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.types import TypeDecorator
 
-from core.contracts.natneg.enums import (
+from core.contracts.nat_negotiation.enums import (
     NatClientIndex,
     NatPortMappingScheme,
     NatPortType,

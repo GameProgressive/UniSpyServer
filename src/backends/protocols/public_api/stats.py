@@ -8,7 +8,10 @@ from sqlalchemy.orm import Session
 
 from backends.library.database.atlas import AtlasStatistic
 from backends.library.database.gamespy import Profiles, Users
-from backends.library.database.protocols.dwc import DwcMkwActive, DwcMkwLocalizations
+from backends.library.database.protocols.nintendo_wifi_connection import (
+    DwcMkwActive,
+    DwcMkwLocalizations,
+)
 from backends.library.database.protocols.public_api import (
     PublicApiGames,
     PublicApiServers,
@@ -16,7 +19,10 @@ from backends.library.database.protocols.public_api import (
 
 
 def countries(db: Session, online: bool):
-    from backends.library.database.protocols.ea import EaFeslAccounts, EaFeslSessions
+    from backends.library.database.protocols.electronic_arts import (
+        EaFeslAccounts,
+        EaFeslSessions,
+    )
 
     base = (
         sa.select(Profiles.extra_info["country"].astext.label("code"))

@@ -44,7 +44,7 @@ RETURNING root, filename;
 Run the following command in the backend environment. It validates a JSON catalogue and atomically replaces the assets, vault configuration and policy limits. Player uploads and reviewer addresses survive the replacement.
 
 ```sh
-PYTHONPATH=src python -m backends.protocols.activision.th.catalog /path/to/catalog.json
+PYTHONPATH=src python -m backends.protocols.activision.tony_hawk.catalog /path/to/catalog.json
 ```
 
 A minimal catalogue may contain the following entries.

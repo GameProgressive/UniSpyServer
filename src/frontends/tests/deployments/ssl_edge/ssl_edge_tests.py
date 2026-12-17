@@ -114,7 +114,7 @@ class EdgeTests(unittest.TestCase):
         )
 
     def test_shared_listener_and_quic_identity(self):
-        from frontends.gamespy.protocols.relay.applications.path import (
+        from frontends.gamespy.protocols.quic_relay.applications.path import (
             Identity as PeerIdentity,
         )
         from frontends.library.network.tls.identity import CERTIFICATE_PEM
@@ -142,13 +142,13 @@ class EdgeTests(unittest.TestCase):
                         self.assertEqual(conn.getpeercert(binary_form=True), expected)
 
     def test_protocol_tls_policy(self):
-        from frontends.ea.protocols.blaze.applications.server_launcher import (
+        from frontends.electronic_arts.protocols.blaze_redirector.applications.server_launcher import (
             Service as Blaze,
         )
-        from frontends.ea.protocols.fesl.applications.server_launcher import (
+        from frontends.electronic_arts.protocols.fesl.applications.server_launcher import (
             Service as Fesl,
         )
-        from frontends.sce.protocols.np.applications.server_launcher import (
+        from frontends.sony_computer_entertainment.protocols.np.applications.server_launcher import (
             Service as NP,
         )
 

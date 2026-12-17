@@ -1,7 +1,7 @@
 from pydantic import BaseModel, ConfigDict, model_validator
 
 import core.contracts.base as core
-import core.contracts.dwc.http as dwc
+import core.contracts.nintendo_wifi_connection.http as dwc
 import core.contracts.gateway as gateway
 
 

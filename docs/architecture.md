@@ -146,7 +146,7 @@ The runtime resolves service classes from the listener registry. The
 service client selects a switcher. Each handler declares its request,
 result and response types. Stateful protocols inject a connection-bound
 REST sender so one socket can carry several independently validated commands.
-Medius channel state and codecs live in `frontends/sce/library/medius`.
+Medius channel state and codecs live in `frontends/sony_computer_entertainment/library/medius`.
 DWC has its own listener registry and shared Pokémon codecs.
 
 The publishers Compose profile runs `python -m frontends.deployments.publishers`.
@@ -154,7 +154,7 @@ This group starts GameSpy, BioWare, Activision, Team17 and Public API
 listeners without owning their protocol code. The combined launcher and
 service selection is configured in the JSON files under `common/config/`.
 For a standalone module use, for example,
-`python -m frontends.ea.protocols.fesl.applications.server_launcher`.
+`python -m frontends.electronic_arts.protocols.fesl.applications.server_launcher`.
 This starts all listeners belonging to that module.
 
 ## Backend protocol packages

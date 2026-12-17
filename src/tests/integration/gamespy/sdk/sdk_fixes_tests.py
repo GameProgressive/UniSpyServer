@@ -5,14 +5,16 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from backends.library.database.pg_orm import InitPacketCaches
-from backends.protocols.gamespy.natneg.helpers import NatProtocolHelper
-from core.contracts.natneg.enums import ConnectPacketStatus
-from frontends.gamespy.protocols.natneg.contracts.requests import (
+from backends.protocols.gamespy.nat_negotiation.helpers import NatProtocolHelper
+from core.contracts.nat_negotiation.enums import ConnectPacketStatus
+from frontends.gamespy.protocols.nat_negotiation.contracts.requests import (
     InitRequest,
     ReportRequest,
 )
-from frontends.gamespy.protocols.natneg.contracts.responses import ConnectResponse
-from frontends.gamespy.protocols.natneg.contracts.results import ConnectResult
+from frontends.gamespy.protocols.nat_negotiation.contracts.responses import (
+    ConnectResponse,
+)
+from frontends.gamespy.protocols.nat_negotiation.contracts.results import ConnectResult
 
 PACKETS = json.loads(
     files("frontends.tests.gamespy.sdk").joinpath("sdk_fix_packets.json").read_text()
@@ -76,9 +78,11 @@ class SDKFixTests(unittest.TestCase):
         self.assertIsNotNone(check(digest, "fixture"))
 
     def test_default_report_uses_nn1_when_gp_missing(self):
-        from backends.protocols.gamespy.natneg import data
-        from backends.protocols.gamespy.natneg.handlers import ReportHandler
-        from frontends.gamespy.protocols.natneg.aggregates.enums import NatPortType
+        from backends.protocols.gamespy.nat_negotiation import data
+        from backends.protocols.gamespy.nat_negotiation.handlers import ReportHandler
+        from frontends.gamespy.protocols.nat_negotiation.aggregates.enums import (
+            NatPortType,
+        )
 
         handler = object.__new__(ReportHandler)
         handler._session = Mock()

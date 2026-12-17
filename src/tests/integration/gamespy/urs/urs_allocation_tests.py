@@ -14,26 +14,28 @@ from backends.library.abstractions import handler_base
 from backends.library.database.pg_orm import RelayServerCaches, get_engine
 from backends.protocols.gamespy.chat import handlers as chat
 from backends.protocols.gamespy.chat import requests as chat_api
-from backends.protocols.gamespy.natneg import handlers as nat
-from backends.protocols.gamespy.natneg import requests as nat_api
+from backends.protocols.gamespy.nat_negotiation import handlers as nat
+from backends.protocols.gamespy.nat_negotiation import requests as nat_api
 from core.configs import CONFIG
 from core.contracts.base import ClientInfo
 from core.contracts.chat.exceptions import NoSuchChannelException
-from core.contracts.natneg.base import MAGIC_DATA
-from core.contracts.natneg.enums import (
+from core.contracts.nat_negotiation.base import MAGIC_DATA
+from core.contracts.nat_negotiation.enums import (
     CommandName,
     ConnectPacketStatus,
     NatPortMappingScheme,
     NatPortType,
     NatType,
 )
-from core.contracts.natneg.requests import ReportRequest
+from core.contracts.nat_negotiation.requests import ReportRequest
 from core.settings import runtime_options
 from frontends.gamespy.protocols.chat.contracts import requests as irc
 from frontends.gamespy.protocols.chat.contracts.responses import RelayResponse
-from frontends.gamespy.protocols.natneg.contracts import requests as packets
-from frontends.gamespy.protocols.natneg.contracts.responses import ConnectResponse
-from frontends.gamespy.protocols.natneg.session_relay.applications.server_launcher import (
+from frontends.gamespy.protocols.nat_negotiation.contracts import requests as packets
+from frontends.gamespy.protocols.nat_negotiation.contracts.responses import (
+    ConnectResponse,
+)
+from frontends.gamespy.protocols.nat_negotiation.session_relay.applications.server_launcher import (
     Service,
 )
 
@@ -72,7 +74,7 @@ class AllocationTests(TestCase):
         from fastapi.testclient import TestClient
 
         from backends.routers.home import app
-        from frontends.gamespy.protocols.natneg import leases
+        from frontends.gamespy.protocols.nat_negotiation import leases
 
         self.enterContext(
             patch.object(leases, "control_client", return_value=TestClient(app))

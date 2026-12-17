@@ -170,14 +170,16 @@ class SDKLiveReplayTests(unittest.TestCase):
         self.assertEqual(response.sending_buffer.body, packet["response"])
 
     def test_nat_connect_and_report(self):
-        from frontends.gamespy.protocols.natneg.contracts.requests import (
+        from frontends.gamespy.protocols.nat_negotiation.contracts.requests import (
             InitRequest,
             ReportRequest,
         )
-        from frontends.gamespy.protocols.natneg.contracts.responses import (
+        from frontends.gamespy.protocols.nat_negotiation.contracts.responses import (
             ConnectResponse,
         )
-        from frontends.gamespy.protocols.natneg.contracts.results import ConnectResult
+        from frontends.gamespy.protocols.nat_negotiation.contracts.results import (
+            ConnectResult,
+        )
 
         for index in (0, 1):
             with self.subTest(index=index):

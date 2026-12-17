@@ -2,9 +2,9 @@
 
 import unittest
 from unittest.mock import Mock
-from core.contracts.natneg.base import MAGIC_DATA
+from core.contracts.nat_negotiation.base import MAGIC_DATA
 from core.contracts.presence_search_player.directory import DirectoryResult, Match
-from frontends.gamespy.protocols.natneg.applications.preinit import Pending
+from frontends.gamespy.protocols.nat_negotiation.applications.preinit import Pending
 from frontends.gamespy.protocols.presence_search_player.contracts.responses import (
     PMatchResponse,
     ProfileListResponse,

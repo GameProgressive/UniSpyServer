@@ -1,2 +1,2 @@
 # from .library.exceptions.general import UniSpyException
-# from .protocols.natneg import NatClientIndex
+# from .protocols.nat_negotiation import NatClientIndex

@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 
-from .th import router as th
+from .tony_hawk import router as tony_hawk
 
 router = APIRouter()
 
-router.include_router(th)
+router.include_router(tony_hawk)

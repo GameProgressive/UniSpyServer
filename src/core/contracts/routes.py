@@ -1,7 +1,7 @@
 """Static private REST paths shared by protocol adapters and FastAPI."""
 
-from core.contracts.dwc.form import decode_dwc_form
-from core.contracts.dwc.http import Request as ConsoleRequest
+from core.contracts.nintendo_wifi_connection.form import decode_dwc_form
+from core.contracts.nintendo_wifi_connection.http import Request as ConsoleRequest
 
 from .gateway import Request
 

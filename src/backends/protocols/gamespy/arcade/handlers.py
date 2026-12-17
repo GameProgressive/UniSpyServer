@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 import core.contracts.gamespy.arcade_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
-from backends.protocols.gamespy.pt import file_download
+from backends.protocols.gamespy.patch_tracking import file_download
 from core.contracts.gateway import Response
 
 from . import arena, catalog, chatclub, documents, media

@@ -17,15 +17,15 @@ Example for a local test with a backend URL of http://127.0.0.1:8080 in the conf
 ```sh
 export PYTHONPATH=src
 # Set listening_address to 127.0.0.1 in the module JSON for local tests.
-# CONFIG.ea.ea.services = Theater,Crysis2
-# CONFIG.sce.sce.services = MUIS,MAS,MLS,DME,SVO
+# CONFIG.electronic_arts.electronic_arts.services = Theater,Crysis2
+# CONFIG.sony_computer_entertainment.sony_computer_entertainment.services = MUIS,MAS,MLS,DME,SVO
 # PUBLISHER_SERVICES in src/core/deployments.py = PT,Team17,PublicAPI
 python -m uvicorn backends.routers.home:app --host 127.0.0.1 --port 8080
 ```
 
 ```sh
-python -m frontends.ea.server_launcher
-python -m frontends.sce.server_launcher
+python -m frontends.electronic_arts.server_launcher
+python -m frontends.sony_computer_entertainment.server_launcher
 python -m frontends.deployments.publishers
 ```
 
@@ -66,7 +66,7 @@ before switching revisions. Upgrade the backend and its listeners together.
 
 FESL, Theater, NP, MUIS, MAS, MLS and DME use command-specific REST requests.
 The frontend resolves wire commands through the allowlists in
-`core.contracts.ea` and `core.contracts.sce`. It posts the decoded command and
+`core.contracts.electronic_arts` and `core.contracts.sony_computer_entertainment`. It posts the decoded command and
 socket metadata to the corresponding typed route. The backend validates the
 operation, listener and transport before executing business logic. Each route
 has its own request, handler, result and response types. Examples include

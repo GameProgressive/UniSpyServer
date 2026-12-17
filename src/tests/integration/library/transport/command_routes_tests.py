@@ -5,12 +5,18 @@ from unittest import TestCase
 from fastapi.testclient import TestClient
 
 from backends.library.abstractions.handler_base import HandlerBase
-from backends.routers.ea import fesl, theater
+from backends.routers.electronic_arts import fesl, theater
 from backends.routers.home import app
-from backends.routers.sce import dme, mas, mls, muis, np
-from core.contracts.ea.frames import encode
+from backends.routers.sony_computer_entertainment import (
+    dme,
+    medius_authentication_server as mas,
+    medius_lobby_server as mls,
+    medius_universe_information_server as muis,
+    np,
+)
+from core.contracts.electronic_arts.frames import encode
 from core.contracts.gateway import Request
-from frontends.sce.library.medius.wire import frame
+from frontends.sony_computer_entertainment.library.medius.wire import frame
 from frontends.tests.support.command_contracts import SERVICES
 from frontends.tests.support.replay import dispatch
 

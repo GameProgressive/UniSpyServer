@@ -1,0 +1,45 @@
+name: unispy
+services:
+  ea:
+    image: unispy-python
+    restart: unless-stopped
+    stop_grace_period: 40s
+    profiles:
+    - ea
+    volumes:
+    - ${UNISPY_PROTOCOLS_EA_TLS_DIR:-/etc/unispy/protocols/ea}:/run/unispy/ea:ro
+    - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
+    - ../../../common/config/electronic_arts.json:/unispy-server/common/config/electronic_arts.json:ro
+    - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
+    - ../../../common/credentials/ea:/unispy-server/common/credentials/ea:ro
+    ports:
+    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:18270:18270
+    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:18051:18051
+    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:18275:18275
+    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:18275:18275/udp
+    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:18056:18056
+    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:18056:18056/udp
+    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:8100:8100
+    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:4325:4325
+    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:4321-4324:4321-4324/udp
+    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:8099:8099
+    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:42127:42127
+    command: python -u -m core.launch ea frontends.electronic_arts.server_launcher
+    pull_policy: never
+  matchbot:
+    image: unispy-python
+    restart: unless-stopped
+    stop_grace_period: 40s
+    profiles:
+    - matchbot
+    volumes:
+    - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
+    - ../../../common/config/electronic_arts.json:/unispy-server/common/config/electronic_arts.json:ro
+    - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
+    - ../../../common/credentials/ea_matchbot:/unispy-server/common/credentials/ea_matchbot:ro
+    command: python -u -m core.launch matchbot frontends.electronic_arts.matchbot
+    pull_policy: never
+networks:
+  default:
+    name: unispy
+    external: ${UNISPY_EXTERNAL_NETWORK:-false}

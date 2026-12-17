@@ -12,7 +12,7 @@ def in_session(handler_type, request_type):
     from typing import Any
 
     def run(db, request) -> Any:
-        from core.contracts.dwc.services import ServiceName
+        from core.contracts.nintendo_wifi_connection.services import ServiceName
         from frontends.tests.support.replay import ADAPTERS, adapted
         from frontends.tests.support.replay import console as dispatch
 

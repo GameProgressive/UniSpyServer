@@ -3,9 +3,13 @@
 import unittest
 from unittest.mock import Mock
 
-from frontends.gamespy.protocols.natneg.applications.client import Client as NatClient
-from frontends.gamespy.protocols.natneg.applications.handlers import InitHandler
-from frontends.gamespy.protocols.natneg.contracts.requests import InitRequest
+from frontends.gamespy.protocols.nat_negotiation.applications.client import (
+    Client as NatClient,
+)
+from frontends.gamespy.protocols.nat_negotiation.applications.handlers import (
+    InitHandler,
+)
+from frontends.gamespy.protocols.nat_negotiation.contracts.requests import InitRequest
 from frontends.gamespy.protocols.query_report.applications.client import (
     Client as QRClient,
 )

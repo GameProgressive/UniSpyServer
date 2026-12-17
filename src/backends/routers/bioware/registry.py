@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 
-from .nwmaster import router as nwmaster
+from .neverwinter_nights_master import router as neverwinter_nights_master
 
 router = APIRouter()
 
-router.include_router(nwmaster)
+router.include_router(neverwinter_nights_master)

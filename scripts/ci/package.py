@@ -69,13 +69,13 @@ def stage(dest: Path, tag: str):
     (dest / "common/config").mkdir()
     for name in (
         "gamespy",
-        "ea",
-        "sce",
+        "electronic_arts",
+        "sony_computer_entertainment",
         "bioware",
         "activision",
         "team17",
         "common",
-        "dwc",
+        "nintendo_wifi_connection",
         "frontend",
         "logging",
         "unittest",

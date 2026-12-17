@@ -1,6 +1,6 @@
 """Expected operation contracts, independent of the installed switchers."""
 
-from core.contracts.ea import fesl_commands, theater_commands
+from core.contracts.electronic_arts import fesl_commands, theater_commands
 from core.contracts.routes import (
     EA_FESL,
     EA_THEATER,
@@ -10,11 +10,11 @@ from core.contracts.routes import (
     SCE_MUIS,
     SCE_NP,
 )
-from core.contracts.sce import (
+from core.contracts.sony_computer_entertainment import (
     dme_commands,
-    mas_commands,
-    mls_commands,
-    muis_commands,
+    medius_authentication_server_commands as mas_commands,
+    medius_lobby_server_commands as mls_commands,
+    medius_universe_information_server_commands as muis_commands,
     np_commands,
 )
 

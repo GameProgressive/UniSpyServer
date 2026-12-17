@@ -5,7 +5,7 @@ from contextlib import suppress
 from time import monotonic
 from uuid import uuid4
 
-from core.contracts.ea.blaze import frame_size
+from core.contracts.electronic_arts.blaze_redirector import frame_size
 from core.contracts.gateway import Request, Response
 from core.contracts.listeners import ENDPOINTS, Endpoint
 

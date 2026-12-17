@@ -13,8 +13,8 @@ All examples below use operator-provided secrets and synthetic data.
 | PokemonValidation | HTTP 8088 | `POST /pokemon/validate` |
 | PokemonGameSync | HTTP 8089 | `GET` and `POST /dsio/gw` |
 
-Use `dwc.json → servers.PokemonGlobalTerminalGen4`, `dwc.json → servers.PokemonGlobalTerminalGen5`,
-`dwc.json → servers.PokemonPlaza`, `dwc.json → servers.PokemonValidation` or `dwc.json → servers.PokemonGameSync`
+Use `nintendo_wifi_connection.json → servers.PokemonGlobalTerminalGen4`, `nintendo_wifi_connection.json → servers.PokemonGlobalTerminalGen5`,
+`nintendo_wifi_connection.json → servers.PokemonPlaza`, `nintendo_wifi_connection.json → servers.PokemonValidation` or `nintendo_wifi_connection.json → servers.PokemonGameSync`
 on the frontend to change the listener addresses. The configuration below
 belongs on the backend. The separate [GTS guide](gts.md) covers trading and
 battle facilities.
@@ -50,14 +50,14 @@ official schedule or cryptographic verification of Gen V video signatures.
 
 ## Plaza
 
-Set `CONFIG.dwc.pkmn_plaza.key` to the title's GameStats wrapper key and optionally
-`CONFIG.dwc.pkmn_plaza.wrapper_token_ttl_secs` (default 300). The signed query
+Set `CONFIG.nintendo_wifi_connection.pokemon_plaza.key` to the title's GameStats wrapper key and optionally
+`CONFIG.nintendo_wifi_connection.pokemon_plaza.wrapper_token_ttl_secs` (default 300). The signed query
 exchange shares the GTS codec. Tokens are bound to the PID and path and
 consumed once. GameStats2 also routes Plaza requests. `checkProfile.asp`
 and `submitQuestionnaire.asp` persist profiles and replies. `getSchedule.asp`,
 `getVIP.asp` and `getQuestionnaire.asp` need a published runtime state.
 
-Set `CONFIG.dwc.pkmn_plaza.internal_token` to enable the private publication
+Set `CONFIG.nintendo_wifi_connection.pokemon_plaza.internal_token` to enable the private publication
 endpoint on the Plaza listener. Restrict it to the trusted management network.
 POST JSON to `/internal/pkmn-plaza/runtime-state` with a Bearer token. A first
 update must include all three fields. Later updates replace only the supplied
@@ -81,7 +81,7 @@ state = dict(
                        last_questionnaire_record=question,
                        last_result=[0,0,0], last_multi_result=[0,0,0]),
 )
-token = os.environ["CONFIG.dwc.pkmn_plaza.internal_token"]
+token = os.environ["CONFIG.nintendo_wifi_connection.pokemon_plaza.internal_token"]
 response = requests.post(
     "http://127.0.0.1:8092/internal/pkmn-plaza/runtime-state",
     headers={"Authorization": "Bearer " + token}, json=state, timeout=5,
@@ -101,17 +101,17 @@ The endpoint recognizes Random Matchup and GTS requests. It checks the
 forms, items, moves, abilities and EV totals. The token field is parsed
 as UTF-8. It does not establish a player identity. The reply includes a
 party flag, one status word per record and a 128-byte tail. Set
-`CONFIG.dwc.pkmn_vldt.response_tail_hex` to 256 hex digits to override the
-default zero tail. The legacy alias `CONFIG.dwc.pkmn_vldt.signature_hex` must
+`CONFIG.nintendo_wifi_connection.pokemon_validation.response_tail_hex` to 256 hex digits to override the
+default zero tail. The legacy alias `CONFIG.nintendo_wifi_connection.pokemon_validation.signature_hex` must
 agree if both are set. This is structural validation only. Battle Subway
 and unknown request types are rejected.
 
 ## Game Sync
 
-Configure `CONFIG.dwc.pkmn_gamesync.basic_auth_header` with the complete Basic
+Configure `CONFIG.nintendo_wifi_connection.pokemon_game_sync.basic_auth_header` with the complete Basic
 header value expected by the client. Keep the endpoint behind TLS. A trusted
 service must supply a separate time-limited session for each authenticated
-owner. It calls `backends.protocols.dwc.gamesync.issue_session(db, owner_id,
+owner. It calls `backends.protocols.nintendo_wifi_connection.pokemon_game_sync.issue_session(db, owner_id,
 ttl=300)` within a SQLAlchemy transaction and delivers the returned token
 privately after commit. The database stores the SHA-256 digest. There is no
 public issuance route or automatic NAS-to-Game-Sync session exchange.

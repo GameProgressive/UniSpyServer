@@ -3,8 +3,8 @@ from sqlalchemy.orm import Session
 
 from backends.library.database.atlas import AtlasStatistic
 from backends.library.database.gamespy import Profiles
-from backends.library.database.protocols.dwc import DwcMkwActive
-from backends.library.database.protocols.ea import EaFeslSessions
+from backends.library.database.protocols.nintendo_wifi_connection import DwcMkwActive
+from backends.library.database.protocols.electronic_arts import EaFeslSessions
 from backends.library.database.protocols.public_api import (
     PublicApiCatalog,
     PublicApiGames,

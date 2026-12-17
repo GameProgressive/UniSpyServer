@@ -8,11 +8,11 @@ and connectivity probes on GET `/`. The listener limits bodies to 16 KiB.
 
 Apply [the DWC migration](../../common/migrations/dwc.sql) after the
 [partner registry](../partner-auth.md). Keep the backend
-listener private. On the frontend, set `CONFIG.dwc.dwc.services=NAS,DLS1`
+listener private. On the frontend, set `CONFIG.nintendo_wifi_connection.nintendo_wifi_connection.services=NAS,DLS1`
 to run just those two Nintendo listeners. The default NAS port is 8090.
-Override the address and port with `dwc.json → servers.NAS`. The frontend limits
+Override the address and port with `nintendo_wifi_connection.json → servers.NAS`. The frontend limits
 requests per IP to 120 per second by default. Set
-`CONFIG.dwc.nas.max_requests_per_sec_per_ip` to a positive integer to change it.
+`CONFIG.nintendo_wifi_connection.nintendo_authentication_server.max_requests_per_sec_per_ip` to a positive integer to change it.
 
 NAS login needs an explicitly trusted partner issuer. The migration leaves
 this policy empty. For a disposable installation using the GameSpy SDK
@@ -35,14 +35,14 @@ backend only. Configure a single unambiguous route for these legacy tokens.
 
 ## Authentication
 
-**The backend requires a password by default.** With `CONFIG.dwc.nas.require_password=1`,
+**The backend requires a password by default.** With `CONFIG.nintendo_wifi_connection.nintendo_authentication_server.require_password=1`,
 `acctcreate` requires a nonempty `passwd`. Each account stores a fresh
 16-byte salt and a PBKDF2-HMAC-SHA256 digest with 600,000 iterations.
 Both `login` and `svcloc` check the password. Existing accounts with no
 password hash are denied. Enabling this setting does not invalidate
 previously issued grants. Disabling it leaves protected accounts protected.
 
-Explicitly setting `CONFIG.dwc.nas.require_password=0` matches the reference Rust behavior for clients
+Explicitly setting `CONFIG.nintendo_wifi_connection.nintendo_authentication_server.require_password=0` matches the reference Rust behavior for clients
 that omit credentials. New accounts ignore `passwd` in this mode. Anyone
 who knows an unprotected NAS userid can use that account, so reserve this
 mode for isolated compatibility testing. Modified Base64 provides no
@@ -67,13 +67,13 @@ Other service codes receive `n/a` as the host.
 
 | Setting | Default | Effect |
 | --- | --- | --- |
-| CONFIG.dwc.nas.remote_auth_issuer | nas | Local issuer name matching the trusted rule |
-| CONFIG.dwc.nas.remote_auth_token_ttl_secs | 900 | Grant lifetime from 1 to 86,400 seconds. Falls back to CONFIG.dwc.remote_auth.token_ttl_secs when set |
-| CONFIG.dwc.nas.login_retention_secs | 3600 | Console time lookup window. Zero disables retention limits and cleanup |
-| CONFIG.dwc.nas.dls1_host | First request Host value | Set the DLS1 host and port visible to clients explicitly when deployed on a different endpoint |
-| CONFIG.dwc.nas.node_header | wifiappe1 | Node response header |
-| CONFIG.dwc.nas.profanity_terms | Empty | Comma or newline separated terms |
-| CONFIG.dwc.nas.profanity_file | Empty | Additional UTF-8 terms loaded on first use. Restart after updates |
+| CONFIG.nintendo_wifi_connection.nintendo_authentication_server.remote_auth_issuer | nas | Local issuer name matching the trusted rule |
+| CONFIG.nintendo_wifi_connection.nintendo_authentication_server.remote_auth_token_ttl_secs | 900 | Grant lifetime from 1 to 86,400 seconds. Falls back to CONFIG.nintendo_wifi_connection.remote_auth.token_ttl_secs when set |
+| CONFIG.nintendo_wifi_connection.nintendo_authentication_server.login_retention_secs | 3600 | Console time lookup window. Zero disables retention limits and cleanup |
+| CONFIG.nintendo_wifi_connection.nintendo_authentication_server.dls1_host | First request Host value | Set the DLS1 host and port visible to clients explicitly when deployed on a different endpoint |
+| CONFIG.nintendo_wifi_connection.nintendo_authentication_server.node_header | wifiappe1 | Node response header |
+| CONFIG.nintendo_wifi_connection.nintendo_authentication_server.profanity_terms | Empty | Comma or newline separated terms |
+| CONFIG.nintendo_wifi_connection.nintendo_authentication_server.profanity_file | Empty | Additional UTF-8 terms loaded on first use. Restart after updates |
 
 Each successful login or service location request removes a batch of up
 to 64 stale records, preserving unexpired grants. Grant expiry is checked

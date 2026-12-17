@@ -1,6 +1,6 @@
 # GameSpy UDP relay
 
-Set `CONFIG.common.urs.enabled` to true in the source defaults and start `gamespy-natneg` or run `PYTHONPATH=src python -m frontends.gamespy.protocols.natneg.applications.server_launcher`. The combined launcher uses the same factory. The optional IPv4 relay retains its gamespy/URS registration for discovery. Stop the old standalone container before upgrading to free its ports. Sessions expire on restart.
+Set `CONFIG.common.urs.enabled` to true in the source defaults and start `gamespy-natneg` or run `PYTHONPATH=src python -m frontends.gamespy.protocols.nat_negotiation.applications.server_launcher`. The combined launcher uses the same factory. The optional IPv4 relay retains its gamespy/URS registration for discovery. Stop the old standalone container before upgrading to free its ports. Sessions expire on restart.
 
 In Compose, replace the former node hostname with `http://gamespy-natneg:30720` on a trusted private network and enable `CONFIG.gamespy.urs.allow_private_http`. The backend sets membership and idle limits before requesting a binding. The listener enforces socket ownership, verifies NAT negotiation pings and cleans up idle sockets. Unset the API URL to use local negotiation fallback.
 

@@ -14,7 +14,7 @@ issuer, catalog of title keys, live events or downloadable game files.
 
 Keep port 8080 on a private network accessible only to trusted frontends. Each publication API has its own credential.
 
-Use Python 3.12 and configure common/config/dwc.json. Apply the migration and set
+Use Python 3.12 and configure common/config/nintendo_wifi_connection.json. Apply the migration and set
 the required backend credentials for each service before restarting the
 backend. The following example uses one local frontend and one backend.
 Run each command in its own shell with the shared settings.
@@ -24,19 +24,19 @@ PYTHONPATH=src python -m uvicorn backends.routers.home:app --host 127.0.0.1 --po
 ```
 
 ```sh
-# CONFIG.dwc.dwc.services = NAS,GameStats2,DLS1
-# Set listening_address in common/config/dwc.json for local tests.
-PYTHONPATH=src python -m frontends.dwc.server_launcher
+# CONFIG.nintendo_wifi_connection.nintendo_wifi_connection.services = NAS,GameStats2,DLS1
+# Set listening_address in common/config/nintendo_wifi_connection.json for local tests.
+PYTHONPATH=src python -m frontends.nintendo_wifi_connection.server_launcher
 ```
 
 Use `python -m frontends.app` for a combined GameSpy and DWC frontend.
-Run only one launcher on a given address and port. Set `CONFIG.dwc.dwc.services=all`
+Run only one launcher on a given address and port. Set `CONFIG.nintendo_wifi_connection.nintendo_wifi_connection.services=all`
 to start every DWC listener or select a comma-separated subset. The standalone launcher
 defaults to all DWC listeners. The combined launcher defaults to none.
 
 ## Listener reference
 
-Edit the corresponding entry in `common/config/dwc.json` to change the
+Edit the corresponding entry in `common/config/nintendo_wifi_connection.json` to change the
 listening address and port. The last column identifies the rate limit prefix.
 
 | Registry name | Transport and port | Configuration prefix |
