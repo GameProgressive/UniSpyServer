@@ -15,7 +15,7 @@ from backends.protocols.sony_computer_entertainment.medius import Channel, load
 from core.contracts.sony_computer_entertainment import (
     medius_universe_information_server_commands as api,
 )
-from core.contracts.sony_computer_entertainment.commands import Reply as Response
+from core.contracts.sony_computer_entertainment.commands import Reply
 from core.contracts.sony_computer_entertainment.commands import record
 
 from . import data as storage
@@ -26,15 +26,15 @@ from .catalog import announcements, handle_app, world_status
 _COLUMNS = {10684: "uya_stats", 10724: "killzone_stats", 10444: "killzone_stats"}
 
 
-def _json(data: object) -> Response:
-    return Response(
+def _json(data: object) -> Reply:
+    return Reply(
         body=json.dumps(data, separators=(",", ":")).encode(),
         headers={"content-type": "application/json"},
     )
 
 
-def _one(row: Row | None) -> Response:
-    return _json(row._asdict()) if row else Response(status=404)
+def _one(row: Row | None) -> Reply:
+    return _json(row._asdict()) if row else Reply(status=404)
 
 
 def _uint(value: str, limit: int = 2**31 - 1) -> int:
@@ -45,13 +45,13 @@ def _uint(value: str, limit: int = 2**31 - 1) -> int:
 
 def _stats(
     db: Session, request: fnt.RequestBase, account: int, query: dict[str, str]
-) -> Response:
+) -> Reply:
     if request.method == "POST":
         if request.command.oversized:
-            return Response(status=413)
+            return Reply(status=413)
         data = request.command.stats
         if not isinstance(data, dict):
-            return Response(status=400)
+            return Reply(status=400)
         app = data.get("app_id")
         stats = data.get("wide_stats")
         if (
@@ -60,27 +60,27 @@ def _stats(
             or not isinstance(stats, list)
             or any(type(x) is not int or not -(2**31) <= x < 2**31 for x in stats)
         ):
-            return Response(status=400)
+            return Reply(status=400)
         column = _COLUMNS[app]
         row = storage.insert_muis_player_stats(
             db, column, {"id": account, "stats": stats}
         )
-        return Response(status=204 if row else 404)
+        return Reply(status=204 if row else 404)
     app = _uint(query["app_id"])
     if app not in _COLUMNS:
-        return Response(status=404)
+        return Reply(status=404)
     stats = storage.select_muis_player_stats(db, _COLUMNS, app, {"id": account})
     if stats is None:
-        return Response(status=404)
+        return Reply(status=404)
     return _json({"accountid": account, "app_id": app, "wide_stats": stats})
 
 
-def _ranking(db: Session, query: dict[str, str], around: str | None) -> Response:
+def _ranking(db: Session, query: dict[str, str], around: str | None) -> Reply:
     app = _uint(query["app_id"])
     index = _uint(query["stat_index"], 2**31 - 2)
     column = _COLUMNS.get(app)
     if not column:
-        return Response(status=404 if around else 400)
+        return Reply(status=404 if around else 400)
     account = _uint(around) if around else None
     size = 10 if around else _uint(query.get("size", "10"), 1000)
     start = 1 if around else _uint(query.get("start", "1"))
@@ -89,7 +89,7 @@ def _ranking(db: Session, query: dict[str, str], around: str | None) -> Response
         db, column, {"idx": index + 1, "account": account, "start": start, "size": size}
     ).all()
     if rows[0].first_rank is None:
-        return Response(status=404)
+        return Reply(status=404)
     entries = [
         {
             "rank": r.rank,
@@ -121,44 +121,44 @@ class ServiceHandler(HandlerBase[req.RequestBase]):
             .model_validate(reply, from_attributes=True)
         )
 
-    def run(self, db: Session, request: fnt.RequestBase) -> Response:
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
         channel = load(db, request, "muis")
         if not channel.established:
-            return Response(close=True)
+            return Reply(close=True)
 
         try:
             result = self.execute(db, request, channel, request.command.payload)
         except ValueError:
             channel.drop(db)
-            return Response(close=True)
+            return Reply(close=True)
         channel.save(db)
         return result
 
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: bytes
-    ) -> Response:
+    ) -> Reply:
         raise NotImplementedError
 
 
 class HttpHandler(ServiceHandler):
-    def run(self, db: Session, request: fnt.RequestBase) -> Response:
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
         if request.method not in ("GET", "HEAD", "POST"):
-            return Response(status=405)
+            return Reply(status=405)
         token = runtime_options.get("UNISPY_MUIS_HTTP_TOKEN", "").strip()
         if not token:
-            return Response(status=503)
+            return Reply(status=503)
         auth = request.headers.get("authorization", "")
         if not hmac.compare_digest(auth.encode(), b"Bearer " + token.encode()):
-            return Response(status=401, headers={"www-authenticate": "Bearer"})
+            return Reply(status=401, headers={"www-authenticate": "Bearer"})
         if request.method == "POST" and request.command.operation != "UpdateStats":
-            return Response(status=405)
+            return Reply(status=405)
         try:
             query = request.command.parameters
             if query is None:
                 raise ValueError
             return self.http(db, request, request.path.split("/"), query)
         except (ValueError, KeyError, RecursionError):
-            return Response(status=400)
+            return Reply(status=400)
 
     def http(
         self,
@@ -166,7 +166,7 @@ class HttpHandler(ServiceHandler):
         request: fnt.RequestBase,
         path: list[str],
         query: dict[str, str],
-    ) -> Response:
+    ) -> Reply:
         raise NotImplementedError
 
 
@@ -175,7 +175,7 @@ class ConnectHandler(ServiceHandler):
     _result: api.ConnectResult
     response: res.ConnectResponse
 
-    def run(self, db: Session, request: fnt.RequestBase) -> Response:
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
         ch = load(db, request, "muis")
         ch.save(db)
         return api.Reply(client_index=ch.client_index, count=ch.count)
@@ -186,10 +186,10 @@ class DisconnectHandler(ServiceHandler):
     _result: api.DisconnectResult
     response: res.DisconnectResponse
 
-    def run(self, db: Session, request: fnt.RequestBase) -> Response:
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
         ch = load(db, request, "muis")
         ch.drop(db)
-        return Response()
+        return Reply()
 
 
 class KeepAliveHandler(ServiceHandler):
@@ -197,9 +197,9 @@ class KeepAliveHandler(ServiceHandler):
     _result: api.KeepAliveResult
     response: res.KeepAliveResponse
 
-    def run(self, db: Session, request: fnt.RequestBase) -> Response:
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
         load(db, request, "muis")
-        return Response()
+        return Reply()
 
 
 class AuthorizeHandler(ServiceHandler):
@@ -207,14 +207,14 @@ class AuthorizeHandler(ServiceHandler):
     _result: api.AuthorizeResult
     response: res.AuthorizeResponse
 
-    def run(self, db: Session, request: fnt.RequestBase) -> Response:
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
         ch = load(db, request, "muis")
         if ch.established:
-            return Response(close=True)
+            return Reply(close=True)
         ch.established = True
         ch.app_id = request.command.app_id
         ch.version = request.command.version
-        result = Response()
+        result = Reply()
         ch.save(db)
         return result
 
@@ -226,8 +226,8 @@ class EchoHandler(ServiceHandler):
 
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: bytes
-    ) -> Response:
-        return Response(records=[record(5, payload)])
+    ) -> Reply:
+        return Reply(records=[record(5, payload)])
 
 
 class GetUniverseInformationHandler(ServiceHandler):
@@ -237,8 +237,8 @@ class GetUniverseInformationHandler(ServiceHandler):
 
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: bytes
-    ) -> Response:
-        return Response(
+    ) -> Reply:
+        return Reply(
             records=[
                 record(10, item)
                 for item in handle_app(db, ch, request, request.command.application)
@@ -257,7 +257,7 @@ class GetStatsHandler(HttpHandler):
         request: fnt.RequestBase,
         path: list[str],
         query: dict[str, str],
-    ) -> Response:
+    ) -> Reply:
         return _stats(db, request, _uint(path[2]), query)
 
 
@@ -272,7 +272,7 @@ class UpdateStatsHandler(HttpHandler):
         request: fnt.RequestBase,
         path: list[str],
         query: dict[str, str],
-    ) -> Response:
+    ) -> Reply:
         return _stats(
             db,
             request,
@@ -292,7 +292,7 @@ class GetAccountHandler(HttpHandler):
         request: fnt.RequestBase,
         path: list[str],
         query: dict[str, str],
-    ) -> Response:
+    ) -> Reply:
         return _one(
             storage.select_mas_accounts(db, {"id": _uint(path[2])}).one_or_none()
         )
@@ -309,10 +309,10 @@ class FindAccountHandler(HttpHandler):
         request: fnt.RequestBase,
         path: list[str],
         query: dict[str, str],
-    ) -> Response:
+    ) -> Reply:
         name = unquote(path[3])
         if "\0" in name:
-            return Response(status=400)
+            return Reply(status=400)
         return _one(storage.select_mas_accounts_http(db, {"name": name}).one_or_none())
 
 
@@ -327,7 +327,7 @@ class GetLeaderboardHandler(HttpHandler):
         request: fnt.RequestBase,
         path: list[str],
         query: dict[str, str],
-    ) -> Response:
+    ) -> Reply:
         return _ranking(db, query, path[4] if len(path) > 4 else None)
 
 
@@ -342,7 +342,7 @@ class GetClanHandler(HttpHandler):
         request: fnt.RequestBase,
         path: list[str],
         query: dict[str, str],
-    ) -> Response:
+    ) -> Reply:
         return _one(
             storage.select_muis_clan_members_http(
                 db, {"clan": _uint(path[2])}
@@ -361,7 +361,7 @@ class GetClanMembersHandler(HttpHandler):
         request: fnt.RequestBase,
         path: list[str],
         query: dict[str, str],
-    ) -> Response:
+    ) -> Reply:
         return _json(
             [
                 row._asdict()
@@ -383,7 +383,7 @@ class AnnouncementsHandler(HttpHandler):
         request: fnt.RequestBase,
         path: list[str],
         query: dict[str, str],
-    ) -> Response:
+    ) -> Reply:
         return _json(
             [row._asdict() for row in announcements(db, _uint(query["app_id"]))]
         )
@@ -400,7 +400,7 @@ class UniverseStatusHandler(HttpHandler):
         request: fnt.RequestBase,
         path: list[str],
         query: dict[str, str],
-    ) -> Response:
+    ) -> Reply:
         return _json(world_status(db, _uint(query["app_id"])))
 
 
@@ -415,5 +415,5 @@ class UnknownResourceHandler(HttpHandler):
         request: fnt.RequestBase,
         path: list[str],
         query: dict[str, str],
-    ) -> Response:
-        return Response(status=404)
+    ) -> Reply:
+        return Reply(status=404)

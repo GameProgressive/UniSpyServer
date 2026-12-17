@@ -22,7 +22,7 @@ from core.contracts.sony_computer_entertainment.np import (
     string,
     ticket,
 )
-from core.contracts.sony_computer_entertainment.np_commands import Reply as Response
+from core.contracts.sony_computer_entertainment.np_commands import Reply
 
 from . import data as storage
 from . import requests as req
@@ -69,7 +69,7 @@ def _create(db: Session, payload: api.Command) -> Result:
 
 
 def _login(
-    db: Session, request: Request, payload: api.Command, response: Response
+    db: Session, request: Request, payload: api.Command, response: Reply
 ) -> bytes:
     name, password, _ = payload.values
     row = storage.select_np_accounts_login(db, {"name": name}).first()
@@ -129,22 +129,22 @@ def _discover(db: Session, command: int, payload: api.Command) -> bytes:
     return struct.pack(f"<x{prefix}{len(ids)}{integer}", len(ids), *ids)
 
 
-def _udp(db: Session, request: fnt.RequestBase) -> Response:
+def _udp(db: Session, request: fnt.RequestBase) -> Reply:
     if request.command.uid is None or not request.client_port:
-        return Response()
+        return Reply()
     try:
         ip = IPv4Address(request.client_ip)
     except ValueError:
-        return Response()
+        return Reply()
     uid = request.command.uid
     # The legacy 9-byte probe has no authenticator. Require the TCP peer IP.
     valid = storage.update_np_sessions(
         db, {"uid": uid, "port": request.client_port, "ip": str(ip)}
     )
     return (
-        Response(body=struct.pack(">xx4sH", ip.packed, request.client_port))
+        Reply(body=struct.pack(">xx4sH", ip.packed, request.client_port))
         if valid
-        else Response()
+        else Reply()
     )
 
 
@@ -164,7 +164,7 @@ class ServiceHandler(HandlerBase[req.RequestBase]):
             .model_validate(result, from_attributes=True)
         )
 
-    def run(self, db: Session, request: fnt.RequestBase) -> Response:
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
         out = api.Reply(close=True)
         try:
             with db.begin_nested():
@@ -196,7 +196,7 @@ class ServiceHandler(HandlerBase[req.RequestBase]):
         request: fnt.RequestBase,
         user,
         payload: api.Command,
-        out: Response,
+        out: Reply,
     ) -> bytes:
         raise NotImplementedError
 
@@ -206,8 +206,8 @@ class ConnectHandler(ServiceHandler):
     _result: api.ConnectResult
     response: res.ConnectResponse
 
-    def run(self, db: Session, request: fnt.RequestBase) -> Response:
-        return Response()
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
+        return Reply()
 
 
 class DisconnectHandler(ServiceHandler):
@@ -215,7 +215,7 @@ class DisconnectHandler(ServiceHandler):
     _result: api.DisconnectResult
     response: res.DisconnectResponse
 
-    def run(self, db: Session, request: fnt.RequestBase) -> Response:
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
         return logout(db, request.connection_id)
 
 
@@ -224,9 +224,9 @@ class KeepAliveHandler(ServiceHandler):
     _result: api.KeepAliveResult
     response: res.KeepAliveResponse
 
-    def run(self, db: Session, request: fnt.RequestBase) -> Response:
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
         storage.update_np_sessions_handle(db, {"cid": request.connection_id})
-        return Response()
+        return Reply()
 
 
 class BindAddressHandler(ServiceHandler):
@@ -234,7 +234,7 @@ class BindAddressHandler(ServiceHandler):
     _result: api.BindAddressResult
     response: res.BindAddressResponse
 
-    def run(self, db: Session, request: fnt.RequestBase) -> Response:
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
         return _udp(db, request)
 
 
@@ -243,7 +243,7 @@ class LogoutHandler(ServiceHandler):
     _result: api.LogoutResult
     response: res.LogoutResponse
 
-    def run(self, db: Session, request: fnt.RequestBase) -> Response:
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
         return api.Reply(close=True)
 
 
@@ -259,7 +259,7 @@ class LoginHandler(ServiceHandler):
         request: fnt.RequestBase,
         user,
         payload: api.Command,
-        out: Response,
+        out: Reply,
     ) -> bytes:
         return _login(db, request, payload, out)
 
@@ -276,7 +276,7 @@ class CreateAccountHandler(ServiceHandler):
         request: fnt.RequestBase,
         user,
         payload: api.Command,
-        out: Response,
+        out: Reply,
     ) -> bytes:
         return bytes([_create(db, payload)])
 
@@ -292,7 +292,7 @@ class AddFriendHandler(ServiceHandler):
         request: fnt.RequestBase,
         user,
         payload: api.Command,
-        out: Response,
+        out: Reply,
     ) -> bytes:
         return change(db, user.user_id, user.npid, 4, payload.values[0], out)
 
@@ -308,7 +308,7 @@ class RemoveFriendHandler(ServiceHandler):
         request: fnt.RequestBase,
         user,
         payload: api.Command,
-        out: Response,
+        out: Reply,
     ) -> bytes:
         return change(db, user.user_id, user.npid, 5, payload.values[0], out)
 
@@ -324,7 +324,7 @@ class BlockUserHandler(ServiceHandler):
         request: fnt.RequestBase,
         user,
         payload: api.Command,
-        out: Response,
+        out: Reply,
     ) -> bytes:
         return change(db, user.user_id, user.npid, 6, payload.values[0], out)
 
@@ -340,7 +340,7 @@ class UnblockUserHandler(ServiceHandler):
         request: fnt.RequestBase,
         user,
         payload: api.Command,
-        out: Response,
+        out: Reply,
     ) -> bytes:
         return change(db, user.user_id, user.npid, 7, payload.values[0], out)
 
@@ -356,7 +356,7 @@ class ListServersHandler(ServiceHandler):
         request: fnt.RequestBase,
         user,
         payload: api.Command,
-        out: Response,
+        out: Reply,
     ) -> bytes:
         return _discover(db, 8, payload)
 
@@ -372,7 +372,7 @@ class ListWorldsHandler(ServiceHandler):
         request: fnt.RequestBase,
         user,
         payload: api.Command,
-        out: Response,
+        out: Reply,
     ) -> bytes:
         return _discover(db, 9, payload)
 
@@ -388,7 +388,7 @@ class GetPeerAddressHandler(ServiceHandler):
         request: fnt.RequestBase,
         user,
         payload: api.Command,
-        out: Response,
+        out: Reply,
     ) -> bytes:
         name = payload.values[0]
         if len(name.encode()) > 16:
@@ -413,7 +413,7 @@ class GetTicketHandler(ServiceHandler):
         request: fnt.RequestBase,
         user,
         payload: api.Command,
-        out: Response,
+        out: Reply,
     ) -> bytes:
         serial = storage.select_command(db)
         try:
@@ -439,7 +439,7 @@ class UnsupportedHandler(ServiceHandler):
         request: fnt.RequestBase,
         user,
         payload: api.Command,
-        out: Response,
+        out: Reply,
     ) -> bytes:
         return bytes([Result.UNSUPPORTED])
 
@@ -455,7 +455,7 @@ class InvalidHandler(ServiceHandler):
         request: fnt.RequestBase,
         user,
         payload: api.Command,
-        out: Response,
+        out: Reply,
     ) -> bytes:
         out.close = True
         return bytes([Result.INVALID])

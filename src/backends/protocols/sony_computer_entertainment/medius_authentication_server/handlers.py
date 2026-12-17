@@ -23,7 +23,7 @@ from core.contracts.sony_computer_entertainment import (
     medius_authentication_server_commands as api,
 )
 from core.contracts.sony_computer_entertainment.commands import Application, record
-from core.contracts.sony_computer_entertainment.commands import Reply as Response
+from core.contracts.sony_computer_entertainment.commands import Reply
 from core.contracts.sony_computer_entertainment.medius import fixed
 
 from . import data as storage
@@ -169,22 +169,22 @@ class ServiceHandler(HandlerBase[req.RequestBase]):
             .model_validate(reply, from_attributes=True)
         )
 
-    def run(self, db: Session, request: fnt.RequestBase) -> Response:
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
         channel = load(db, request, "mas")
         if not channel.established:
-            return Response(close=True)
+            return Reply(close=True)
 
         try:
             result = self.execute(db, request, channel, request.command.application)
         except ValueError:
             channel.drop(db)
-            return Response(close=True)
+            return Reply(close=True)
         channel.save(db)
         return result
 
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
-    ) -> Response:
+    ) -> Reply:
         raise NotImplementedError
 
 
@@ -197,7 +197,7 @@ class ConnectHandler(ServiceHandler):
     _result: api.ConnectResult
     response: res.ConnectResponse
 
-    def run(self, db: Session, request: fnt.RequestBase) -> Response:
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
         ch = load(db, request, "mas")
         ch.save(db)
         return api.Reply(client_index=ch.client_index, count=ch.count)
@@ -208,10 +208,10 @@ class DisconnectHandler(ServiceHandler):
     _result: api.DisconnectResult
     response: res.DisconnectResponse
 
-    def run(self, db: Session, request: fnt.RequestBase) -> Response:
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
         ch = load(db, request, "mas")
         ch.drop(db)
-        return Response()
+        return Reply()
 
 
 class KeepAliveHandler(ServiceHandler):
@@ -219,9 +219,9 @@ class KeepAliveHandler(ServiceHandler):
     _result: api.KeepAliveResult
     response: res.KeepAliveResponse
 
-    def run(self, db: Session, request: fnt.RequestBase) -> Response:
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
         load(db, request, "mas")
-        return Response()
+        return Reply()
 
 
 class AuthorizeHandler(ServiceHandler):
@@ -229,14 +229,14 @@ class AuthorizeHandler(ServiceHandler):
     _result: api.AuthorizeResult
     response: res.AuthorizeResponse
 
-    def run(self, db: Session, request: fnt.RequestBase) -> Response:
+    def run(self, db: Session, request: fnt.RequestBase) -> Reply:
         ch = load(db, request, "mas")
         if ch.established:
-            return Response(close=True)
+            return Reply(close=True)
         ch.established = True
         ch.app_id = request.command.app_id
         ch.version = request.command.version
-        result = Response()
+        result = Reply()
         ch.save(db)
         return result
 
@@ -248,8 +248,8 @@ class EchoHandler(ServiceHandler):
 
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
-    ) -> Response:
-        return Response(records=[record(5, request.command.payload)])
+    ) -> Reply:
+        return Reply(records=[record(5, request.command.payload)])
 
 
 class BeginSessionHandler(ServiceHandler):
@@ -259,12 +259,12 @@ class BeginSessionHandler(ServiceHandler):
 
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
-    ) -> Response:
+    ) -> Reply:
         if payload.size < 30:
-            return Response()
+            return Reply()
         data = payload
         ch.session_key = _token()
-        return Response(
+        return Reply(
             records=[record(10, _status(data) + fixed(ch.session_key, 17) + bytes(3))]
         )
 
@@ -276,11 +276,11 @@ class ConfirmSessionHandler(ServiceHandler):
 
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
-    ) -> Response:
+    ) -> Reply:
         if payload.size < 50:
-            return Response()
+            return Reply()
         data = payload
-        return Response(records=[record(10, _status(data))])
+        return Reply(records=[record(10, _status(data))])
 
 
 class ServerVersionHandler(ServiceHandler):
@@ -290,18 +290,16 @@ class ServerVersionHandler(ServiceHandler):
 
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
-    ) -> Response:
+    ) -> Reply:
         if payload.size < 40:
-            return Response()
+            return Reply()
         data = payload
         mid = data.message_id
         version = runtime_options.get(
             "UNISPY_MAS_SERVER_VERSION",
             "Medius Authentication Server Version 2.10.0009",
         )
-        return Response(
-            records=[record(10, pack("<H", 34561) + mid + fixed(version, 56))]
-        )
+        return Reply(records=[record(10, pack("<H", 34561) + mid + fixed(version, 56))])
 
 
 class GetMyAddressHandler(ServiceHandler):
@@ -311,12 +309,12 @@ class GetMyAddressHandler(ServiceHandler):
 
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
-    ) -> Response:
+    ) -> Reply:
         if payload.size < 40:
-            return Response()
+            return Reply()
         data = payload
         mid = data.message_id
-        return Response(
+        return Reply(
             records=[
                 record(
                     10, pack("<H", 7169) + mid + fixed(request.client_ip, 20) + bytes(7)
@@ -332,20 +330,20 @@ class CreateAccountHandler(ServiceHandler):
 
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
-    ) -> Response:
+    ) -> Reply:
         if payload.size < 110:
-            return Response()
+            return Reply()
         data = payload
         key = data.key
         if key != ch.session_key:
-            return Response(records=[record(10, _status(data, -993) + bytes(4))])
+            return Reply(records=[record(10, _status(data, -993) + bytes(4))])
         name, password = data.name, data.password
         if not name or not password:
-            return Response(records=[record(10, _status(data, -994) + bytes(4))])
+            return Reply(records=[record(10, _status(data, -994) + bytes(4))])
         if _configured_password(name):
-            return Response(records=[record(10, _status(data, -999) + bytes(4))])
+            return Reply(records=[record(10, _status(data, -999) + bytes(4))])
         account = _register(db, name, password, data.app)
-        return Response(
+        return Reply(
             records=[
                 record(
                     10, _status(data, 0 if account else -999) + pack("<i", account or 0)
@@ -361,11 +359,11 @@ class LoginHandler(ServiceHandler):
 
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
-    ) -> Response:
+    ) -> Reply:
         if payload.size < 104:
-            return Response()
+            return Reply()
         data = payload
-        return Response(records=[record(10, _login(db, ch, data))])
+        return Reply(records=[record(10, _login(db, ch, data))])
 
 
 class LogoutHandler(ServiceHandler):
@@ -375,21 +373,21 @@ class LogoutHandler(ServiceHandler):
 
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
-    ) -> Response:
+    ) -> Reply:
         if payload.size < 40:
-            return Response()
+            return Reply()
         data = payload
         key = data.key
         if key != ch.session_key and (
             ch.session_key or ch.account_id is not None or ch.access_key
         ):
-            return Response(records=[record(10, _status(data, -993))])
+            return Reply(records=[record(10, _status(data, -993))])
         if ch.access_key:
             revoke(db, ch.access_key)
         ch.account_id = None
         ch.access_key = ""
 
-        return Response(records=[record(10, _status(data))])
+        return Reply(records=[record(10, _status(data))])
 
 
 class EndSessionHandler(ServiceHandler):
@@ -399,18 +397,18 @@ class EndSessionHandler(ServiceHandler):
 
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
-    ) -> Response:
+    ) -> Reply:
         if payload.size < 40:
-            return Response()
+            return Reply()
         data = payload
         key = data.key
         if key != ch.session_key and (
             ch.session_key or ch.account_id is not None or ch.access_key
         ):
-            return Response(records=[record(10, _status(data, -993))])
+            return Reply(records=[record(10, _status(data, -993))])
         if ch.access_key:
             revoke(db, ch.access_key)
         ch.account_id = None
         ch.access_key = ""
         ch.session_key = ""
-        return Response(records=[record(10, _status(data))])
+        return Reply(records=[record(10, _status(data))])

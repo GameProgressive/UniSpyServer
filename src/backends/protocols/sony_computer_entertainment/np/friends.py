@@ -6,12 +6,12 @@ from sqlalchemy.orm import Session
 
 from core.contracts.sony_computer_entertainment.np import MAX_PAYLOAD, Result, string
 from core.contracts.sony_computer_entertainment.np_commands import Event
-from core.contracts.sony_computer_entertainment.np_commands import Reply as Response
+from core.contracts.sony_computer_entertainment.np_commands import Reply
 
 from . import data as storage
 
 
-def presence(db: Session, uid: int, name: str, online: bool, out: Response) -> bytes:
+def presence(db: Session, uid: int, name: str, online: bool, out: Reply) -> bytes:
     contacts = storage.select_np_relationships(db, {"uid": uid})
     groups: list[list[bytes]] = [[], [], [], []]
     for row in contacts:
@@ -38,8 +38,8 @@ def presence(db: Session, uid: int, name: str, online: bool, out: Response) -> b
     return b"".join(struct.pack("<I", len(g)) + b"".join(g) for g in groups)
 
 
-def logout(db: Session, connection_id: str) -> Response:
-    out = Response()
+def logout(db: Session, connection_id: str) -> Reply:
+    out = Reply()
     user = storage.delete_np_sessions_logout(db, {"cid": connection_id}).first()
     if user:
         presence(db, user.user_id, user.npid, False, out)
@@ -52,9 +52,7 @@ def _fits(db: Session, uid: int, peer: int) -> bool:
     return row.used <= MAX_PAYLOAD and row.total <= 4096
 
 
-def change(
-    db: Session, uid: int, owner: str, cmd: int, name: str, out: Response
-) -> bytes:
+def change(db: Session, uid: int, owner: str, cmd: int, name: str, out: Reply) -> bytes:
     owners = storage.select_np_accounts_change(db, {"uid": uid, "name": name}).all()
     if len(owners) != 2:
         return bytes(

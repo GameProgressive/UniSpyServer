@@ -4,7 +4,7 @@ from collections.abc import Mapping
 
 from pydantic import BaseModel, Field
 
-from core.contracts.gateway import Response
+from core.contracts.gateway import GatewayResultBase
 
 from .frames import Frame
 
@@ -14,7 +14,7 @@ class Command(BaseModel):
     frame: Frame | None = None
 
 
-class Reply(Response):
+class Reply(GatewayResultBase):
     frames: list[Frame] = Field(default_factory=list, repr=False)
     notifications: dict[str, Frame] = Field(default_factory=dict, repr=False)
 

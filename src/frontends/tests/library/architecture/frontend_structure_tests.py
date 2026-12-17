@@ -195,7 +195,7 @@ class StructureTests(TestCase):
         restored = BlazeRedirectorResult.model_validate_json(result.model_dump_json())
         response = BlazeRedirectorResponse(restored)
         response.build()
-        self.assertIsInstance(response.sending_buffer, gateway.Response)
+        assert isinstance(response.sending_buffer, gateway.Response)
         self.assertIsNot(response.sending_buffer, restored)
         self.assertEqual(response.sending_buffer.model_dump(), result.model_dump())
         response.sending_buffer.headers.clear()

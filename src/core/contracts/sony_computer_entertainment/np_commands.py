@@ -2,7 +2,7 @@ from typing import Literal
 
 from pydantic import Field
 
-from core.contracts.gateway import Message, Response
+from core.contracts.gateway import Message, GatewayResultBase
 
 from .np import MAX_PAYLOAD
 
@@ -40,7 +40,7 @@ class Event(Message):
     connection_id: str = ""
 
 
-class Reply(Response):
+class Reply(GatewayResultBase):
     events: list[Event] = Field(default_factory=list, max_length=4096)
 
     payload: bytes = Field(default=b"", repr=False, max_length=MAX_PAYLOAD)
