@@ -86,7 +86,7 @@ no PostgreSQL or GameSpy auth configuration.
 
 ```bash
 # CONFIG.common.relay.config = player.json
-python -m frontends.app
+python -m frontends.gamespy.protocols.quic_relay.applications.player_launcher
 ```
 
 For the two-adapter loopback SDK test below, set player bind addresses to

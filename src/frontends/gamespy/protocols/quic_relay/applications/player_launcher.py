@@ -96,7 +96,17 @@ async def main(args):
 
 
 if __name__ == "__main__":
+    from core.contracts.gamespy.quic_relay.settings import Player, load
+    from core.settings import runtime_options
+
     logging.basicConfig(level=logging.INFO)
+    if "UNISPY_RELAY_CONFIG" in runtime_options:
+        settings = load(Player)
+        if settings.mode == "direct":
+            raise SystemExit("The QUIC player requires relay or auto mode")
+        asyncio.run(main(settings))
+        raise SystemExit(0)
+
     parser = argparse.ArgumentParser()
     parser.add_argument("--server", required=True)
     parser.add_argument(

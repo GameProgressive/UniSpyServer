@@ -17,7 +17,7 @@ services:
     pull_policy: never
     profiles: [relay-player]
     network_mode: host
-    command: python -u -m frontends.app --deployment=relay-player
+    command: python -u -m frontends.gamespy.protocols.quic_relay.applications.player_launcher --deployment=relay-player
     volumes:
     - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
     - ../../../common/config/gamespy.json:/unispy-server/common/config/gamespy.json:ro

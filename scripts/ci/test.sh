@@ -135,8 +135,11 @@ for _ in {1..50}; do
 done
 [[ $online == "$expected_online" ]] || { echo "Expected $expected_online services, got $online" >&2; exit 1; }
 players() {
+    local player_entry=frontends.app
     for i in 2 3; do
-        PYTHONPATH="$CI_WORK/frontends" python -u scripts/ci/launch.py "$CI_WORK/player$i-config" frontends.app >"$CI_WORK/player$i.log" 2>&1 &
+        # Exercise both the compatibility entry point and the container entry point.
+        if [[ $i == 3 ]]; then player_entry=frontends.gamespy.protocols.quic_relay.applications.player_launcher; fi
+        PYTHONPATH="$CI_WORK/frontends" python -u scripts/ci/launch.py "$CI_WORK/player$i-config" "$player_entry" >"$CI_WORK/player$i.log" 2>&1 &
         children+=("$!")
         wait_log "$CI_WORK/player$i.log" 'QUIC relay ready'
     done

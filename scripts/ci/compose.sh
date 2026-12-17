@@ -21,7 +21,9 @@ for name, service in services.items():
         assert command[:3] == ["python", "-u", "-m"], (name, command)
         module = command[3]
         assert module.startswith("frontends."), name
-        if name not in {"matchbot", "relay-player"}:
+        if name == "relay-player":
+            assert module.endswith(".player_launcher"), module
+        elif name != "matchbot":
             assert module.endswith(".server_launcher"), (name, module)
         path = pathlib.Path("../../src", *module.split("."))
         assert path.with_suffix(".py").is_file() or (path / "__main__.py").is_file(), name

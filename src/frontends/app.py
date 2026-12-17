@@ -1,8 +1,12 @@
+from __future__ import annotations
+
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from frontends.library.extentions.debug_helper import DebugHelper
 
-from frontends.library.abstractions.server_launcher import ServiceBase, ServicesFactory
+if TYPE_CHECKING:
+    from frontends.library.abstractions.server_launcher import ServiceBase
 
 
 def gamespy_services() -> list[ServiceBase]:
@@ -72,5 +76,7 @@ if __name__ == "__main__":
         logging.basicConfig(level=logging.INFO)
         asyncio.run(main(settings))
         raise SystemExit(0)
+
+    from frontends.library.abstractions.server_launcher import ServicesFactory
 
     ServicesFactory(gamespy_services()).start()
