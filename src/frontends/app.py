@@ -29,8 +29,8 @@ if __name__ == "__main__":
     from frontends.gamespy.protocols.game_status.applications.server_launcher import (
         Service as gs,
     )
-    from frontends.gamespy.protocols.gcdkey.applications.server_launcher import (
-        Service as gcdkey,
+    from frontends.gamespy.protocols.cdkey.applications.server_launcher import (
+        Service as cdkey,
     )
     from frontends.gamespy.protocols.natneg.applications.server_launcher import (
         services as negotiation_services,
@@ -69,8 +69,8 @@ if __name__ == "__main__":
         sb2(),
         web(),
     ]
-    if "GCDKey" in CONFIG.servers:
-        launchers.append(gcdkey())
+    if "CDKey" in CONFIG.servers:
+        launchers.append(cdkey())
 
     launchers.extend(dwc_services())
     for group in ("ea", "sce", "publishers"):

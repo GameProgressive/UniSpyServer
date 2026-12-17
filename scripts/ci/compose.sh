@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 [[ "${GITHUB_ACTIONS:-}" == true ]] || { echo "Requires an isolated Actions runner"; exit 1; }
+python3 docker/configure_tests.py
 python3 docker/configure.py
 cd docker/compose
 diff -u <(printf '%s\n' backends migrate postgresql) <(docker compose config --services | sort)
@@ -22,7 +23,9 @@ for name, service in services.items():
             assert source.is_file() and source.is_relative_to(pathlib.Path("../../common/config").resolve()), name
             if name not in ("backends", "migrate"):
                 assert source.name != "backend.json", name
-            if source.name == "bfmc.json":
+            if source.parent.name == "private" and name != "backends":
+                assert (name, source.name) in {("ea", "ea.json"), ("matchbot", "ea_matchbot.json"), ("gamespy-pcm", "gamespy_pcm.json"), ("gamespy-natneg", "relay.json")}, name
+            if source.name == "gamespy_pcm.json":
                 assert name in ("backends", "gamespy-pcm"), name
     if name != "postgresql":
         assert not any(k.startswith("UNISPY_") for k in (service.get("environment") or {})), name

@@ -1,1 +1,0 @@
-"""GameSpy gcdkey protocol."""

@@ -1,0 +1,19 @@
+{
+  "options": {
+    "arcade": {
+      "room_key": null
+    },
+    "gamestats": {
+      "keys_file": null
+    },
+    "partner_auth": {
+      "resolver_issuer": null,
+      "resolver_request_key_id": null,
+      "resolver_request_private_key": null,
+      "resolver_response_key_id": null,
+      "resolver_response_private_key": null,
+      "source_ip": null,
+      "source_port": null
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "unittest": {
+    "is_raise_except": false,
+    "is_collect_request": false
+  },
+  "options": {
+    "test": {
+      "postgres": false
+    }
+  }
+}

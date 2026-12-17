@@ -2,6 +2,7 @@ import os
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, field_validator, Field
+from .module_settings import ProtocolSettings
 from .settings import documents, listeners
 
 from .listener import ServerConfig as ServerConfig
@@ -14,10 +15,6 @@ class PostgreSql(BaseModel):
     username: str
     password: str
     ssl_mode: str  # You might want to restrict this to specific values
-    trust_server_cert: bool
-    ssl_key: str | None = None  # Optional field for SSL key
-    ssl_password: str | None = None  # Optional field for SSL password
-    root_cert: str | None = None  # Optional field for root certificate
 
     @property
     def url(self) -> str:
@@ -38,9 +35,6 @@ class LoggingConfig(BaseModel):
 class BackendConfig(BaseModel):
     model_config = ConfigDict(hide_input_in_errors=True, extra="forbid")
     postgresql: PostgreSql
-    token_secret_key: str
-    token_algorithm: str
-    token_expire_time: int = 30
     is_check_public_ip: bool
 
 
@@ -61,11 +55,11 @@ class UnittestConfig(BaseModel):
     unittest related config
     """
 
-    is_raise_except: bool
+    is_raise_except: bool = False
     """
     whether raise exception after log it
     """
-    is_collect_request: bool
+    is_collect_request: bool = False
     """
     only connect the request do not actually do anything
     """
@@ -75,7 +69,7 @@ class FrontendConfig(BaseModel):
     backend: BackendEndpoint
 
 
-class UniSpyServerConfig(BaseModel):
+class UniSpyServerConfig(ProtocolSettings):
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
     private: BackendConfig | None = Field(default=None, alias="backend", repr=False)
     client: FrontendConfig | None = Field(default=None, alias="frontend")
@@ -94,24 +88,28 @@ class UniSpyServerConfig(BaseModel):
 
     servers: dict[str, ServerConfig]
     logging: LoggingConfig
-    unittest: UnittestConfig
+    unittest: UnittestConfig = Field(default_factory=UnittestConfig)
 
     @field_validator("servers")
     @classmethod
     def legacy_cdkey(cls, servers: dict[str, ServerConfig]):
-        # Older configs reserved CDKey on the same port but never launched it.
-        if "CDKey" in servers and "GCDKey" not in servers:
-            servers["GCDKey"] = servers.pop("CDKey").model_copy(
-                update={"server_name": "GCDKey"}
+        # Normalize legacy listener names before starting the service.
+        if "GCDKey" in servers:
+            if "CDKey" in servers:
+                raise ValueError("Duplicate CDKey listener")
+            servers["CDKey"] = servers.pop("GCDKey").model_copy(
+                update={"server_name": "CDKey"}
             )
         return servers
 
 
 CONFIG = UniSpyServerConfig.model_validate(
     {
+        **dict(documents["_modules"]),
         "backend": documents.get("backend"),
         "frontend": documents.get("frontend"),
         "servers": listeners,
         **documents["logging"],
+        **documents.get("unittest", {}),
     }
 )

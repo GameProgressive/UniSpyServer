@@ -10,7 +10,7 @@ services:
     volumes:
     - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
     - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
-    - ../../../common/config/public_api.json:/unispy-server/common/config/public_api.json:ro
+    - ../../../common/config/common.json:/unispy-server/common/config/common.json:ro
     - ../../../common/config/docker/public_api.json:/unispy-server/common/config/defaults.json:ro
     ports:
     - 127.0.0.1:8114:8114

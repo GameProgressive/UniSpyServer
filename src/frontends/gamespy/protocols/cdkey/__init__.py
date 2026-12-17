@@ -1,0 +1,1 @@
+"""GameSpy cdkey protocol."""

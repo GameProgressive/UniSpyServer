@@ -109,14 +109,13 @@ class ChatService:
         return channel, store.add(channel)
 
     @staticmethod
-    def can_kick(
+    def same_channel(
         *,
         channel: str | int,
         actor_channel: str | int,
         target_channel: str | int,
-        operator: bool,
     ) -> bool:
-        return operator and actor_channel == channel == target_channel
+        return actor_channel == channel == target_channel
 
     @staticmethod
     def broadcast[I, D: Hashable](

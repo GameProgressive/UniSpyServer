@@ -2,9 +2,5 @@
   "logging": {
     "path": "~/Downloads/unispy_server/log/",
     "min_log_level": "debug"
-  },
-  "unittest": {
-    "is_raise_except": false,
-    "is_collect_request": false
   }
 }

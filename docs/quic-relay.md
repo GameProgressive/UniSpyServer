@@ -35,7 +35,7 @@ Other GameSpy services still require their usual endpoints. Local DNS or launche
 ## Integrated launchers
 
 Install requirements-relay.txt alongside the usual dependencies. Set
-`relay.json → options.relay.config` **per process** to a JSON file. Use absolute paths for
+`common.json → options.relay.config` **per process** to a JSON file. Use absolute paths for
 key and certificate files. Leaving the variable unset preserves legacy behavior.
 An unreadable or invalid file fails startup.
 
@@ -69,15 +69,15 @@ Player example (player.json):
 Run from the repository root with PYTHONPATH set to src. Start the API and GameSpy frontend with
 common/config/backend.json. The separate QUIC frontend owns player tunnels.
 It contacts the NATNEG and QR frontends on loopback by default. Use
-relay.json → options.relay.nat_host and relay.json → options.relay.qr_host for separate frontend hosts.
+common.json → options.relay.nat_host and common.json → options.relay.qr_host for separate frontend hosts.
 Move any previous API relay certificate paths and client allowlist to the
 relay process. Never distribute server secrets to players.
 
 ```bash
 python -m uvicorn backends.routers.home:app --port 8080
-# Set relay.json → options.relay.config to null
+# Set common.json → options.relay.config to null
 python -m frontends.app
-# relay.json → options.relay.config = server.json
+# common.json → options.relay.config = server.json
 python -m frontends.gamespy.protocols.relay.applications.server_launcher
 ```
 
@@ -85,7 +85,7 @@ Run on each player machine with its own transport key. The adapter needs
 no PostgreSQL or GameSpy auth configuration.
 
 ```bash
-# relay.json → options.relay.config = player.json
+# common.json → options.relay.config = player.json
 python -m frontends.app
 ```
 
@@ -97,8 +97,8 @@ SDK suite. For standalone adapters, pass --qr-port 27900 to enable QR checks.
 ### Automatic routing
 
 Set both player configurations and the relay to `auto`. Set
-`gamespy.json → options.natneg.mode=auto` on the API. Only the backend holds `backend.json → options.relay.signing_key`. Restrict access to the API to trusted frontends. The listener uses the existing
-private POST channel at `relay.json → options.relay.api_url` (default
+`gamespy.json → options.natneg.mode=auto` on the API. Only the backend holds `private/common.json → options.relay.signing_key`. Restrict access to the API to trusted frontends. The listener uses the existing
+private POST channel at `common.json → options.relay.api_url` (default
 `http://127.0.0.1:8080`, Compose `http://backends:8080`). Use HTTPS across
 untrusted networks. Missing authorization leaves gameplay on the relay.
 The default installation still starts in direct mode without local adapters.

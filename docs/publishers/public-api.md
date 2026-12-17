@@ -1,6 +1,6 @@
 # Website API
 
-Select `PublicAPI` in `frontend.json → options.publishers.services`. The default is `127.0.0.1:8114` to leave 8100 available for C&C. Use `public_api.json → options.public_api.bind` to override the address. Publish only the read routes through the website proxy. Public reads use JSON and permit cross-origin access. Keep claims private and disable request logging for credentials.
+Select `PublicAPI` in `frontend.json → options.publishers.services`. The default is `127.0.0.1:8114` to leave 8100 available for C&C. Use `common.json → options.public_api.bind` to override the address. Publish only the read routes through the website proxy. Public reads use JSON and permit cross-origin access. Keep claims private and disable request logging for credentials.
 
 | GET path | Source and behavior |
 | --- | --- |
@@ -18,7 +18,7 @@ Standings prefer Ranked_1v1, then Overall, then Ranked_2v2. The latest version f
 
 ## Private ownership
 
-Use `public_api.json → options.public_api.service_token` on the backend with a separate random value at least 32 characters long. An unset or short token disables the claims routes. A trusted website service authenticates with this Bearer token and supplies the authenticated user's stable subject. Never give the service token to browsers.
+Use `private/common.json → options.public_api.service_token` on the backend with a separate random value at least 32 characters long. An unset or short token disables the claims routes. A trusted website service authenticates with this Bearer token and supplies the authenticated user's stable subject. Never give the service token to browsers.
 
 - `GET /v1/claims?sub=...` lists that subject's profiles.
 - `POST /v1/claims` accepts JSON fields sub, uniquenick and password. The backend checks the existing GameSpy verifier and stores only the linkage. A first claim returns 201, a repeat returns 200 and conflicting ownership returns 409.

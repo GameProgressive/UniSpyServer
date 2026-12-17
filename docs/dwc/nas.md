@@ -68,7 +68,7 @@ Other service codes receive `n/a` as the host.
 | Setting | Default | Effect |
 | --- | --- | --- |
 | dwc.json → options.nas.remote_auth_issuer | nas | Local issuer name matching the trusted rule |
-| dwc.json → options.nas.remote_auth_token_ttl_secs | 900 | Grant lifetime from 1 to 86,400 seconds. Falls back to backend.json → options.remote_auth.token_ttl_secs when set |
+| dwc.json → options.nas.remote_auth_token_ttl_secs | 900 | Grant lifetime from 1 to 86,400 seconds. Falls back to private/dwc.json → options.remote_auth.token_ttl_secs when set |
 | dwc.json → options.nas.login_retention_secs | 3600 | Console time lookup window. Zero disables retention limits and cleanup |
 | dwc.json → options.nas.dls1_host | First request Host value | Set the DLS1 host and port visible to clients explicitly when deployed on a different endpoint |
 | dwc.json → options.nas.node_header | wifiappe1 | Node response header |

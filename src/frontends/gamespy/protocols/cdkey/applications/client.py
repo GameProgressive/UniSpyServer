@@ -9,13 +9,13 @@ class Client(ClientBase):
 
     # Never copy authentication frames, hashes or proofs into packet logs.
     def log_network_receving(self, data: object) -> None:
-        self.log_debug("GCDKey datagram received")
+        self.log_debug("CDKey datagram received")
 
     def log_network_sending(self, data: object) -> None:
-        self.log_debug("GCDKey reply sent")
+        self.log_debug("CDKey reply sent")
 
     def log_network_upload(self, data: object) -> None:
-        self.log_debug("GCDKey backend request")
+        self.log_debug("CDKey backend request")
 
     def log_network_fetch(self, data: object) -> None:
-        self.log_debug("GCDKey backend response")
+        self.log_debug("CDKey backend response")

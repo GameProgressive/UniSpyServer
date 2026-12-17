@@ -36,7 +36,7 @@ Populate the following `gamespy` tables from trusted sources. Publish related ro
 
 `/software/imglib/` accepts authenticated binary user files up to 64 KiB and profile images up to 2 MiB. Portraits must be 96 by 96 pixels and icons 20 by 16 pixels. Accepted JPEG, PNG, GIF, BMP and supported PSD composites are re-encoded as JPEG. Upload paths are derived from the authenticated profile. Public file paths use the profile ID split into millions, thousands and units, followed by a filename or five-digit image number.
 
-`/software/chatclubs/club.aspx` provides owner-only room management using the existing profile verifier. Add `arcade.user_rooms.create` to subscription capabilities for eligible room creators. A profile may own five rooms. Private passwords require `backend.json → options.arcade.room_key` on every backend worker, containing the same protected Fernet key. Without this key public rooms remain available. The HTTP directory is independent of live PeerChat policy replication.
+`/software/chatclubs/club.aspx` provides owner-only room management using the existing profile verifier. Add `arcade.user_rooms.create` to subscription capabilities for eligible room creators. A profile may own five rooms. Private passwords require `private/gamespy.json → options.arcade.room_key` on every backend worker, containing the same protected Fernet key. Without this key public rooms remain available. The HTTP directory is independent of live PeerChat policy replication.
 
 `/crashupload.aspx` accepts private reports of up to 8 MiB. Storage stops at 1024 reports or 256 MiB of bodies. Restrict access to `arcade_crash_reports` and arrange retention or archival to release capacity.
 

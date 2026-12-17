@@ -38,7 +38,7 @@ from .gamespy import (
     Users,
     WebSession,
 )
-from .gcdkey import GCDKey, GCDKeySession
+from .cdkey import CDKey, CDKeySession
 from .partner_auth import Partner as PartnerIssuer
 from .partner_auth import (
     PartnerAccount,
@@ -64,8 +64,8 @@ __all__ = [
     "FriendRequest",
     "Friendlist",
     "FrontendInfo",
-    "GCDKey",
-    "GCDKeySession",
+    "CDKey",
+    "CDKeySession",
     "GPStatusCode",
     "GameServerCaches",
     "GameServerStatus",

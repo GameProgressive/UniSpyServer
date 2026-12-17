@@ -93,11 +93,10 @@ class ChannelHelper:
         assert isinstance(kicker.channel_name, str)
         assert isinstance(channel.channel_name, str)
         assert isinstance(kickee.channel_name, str)
-        if not ChatService.can_kick(
+        if not kicker.is_channel_operator or not ChatService.same_channel(
             channel=channel.channel_name,
             actor_channel=kicker.channel_name,
             target_channel=kickee.channel_name,
-            operator=kicker.is_channel_operator,
         ):
             raise BadChannelKeyException(
                 "kick failed, kicker is not channel operator", channel.channel_name

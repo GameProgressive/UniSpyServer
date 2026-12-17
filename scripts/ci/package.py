@@ -69,11 +69,11 @@ def stage(dest: Path, tag: str):
     shutil.copytree(
         "common/config",
         dest / "common/config",
-        ignore=shutil.ignore_patterns("backend.json", "bfmc.json"),
+        ignore=shutil.ignore_patterns("backend.json", "bfmc.json", "private"),
     )
     cfg = json.loads(Path("common/backend.example.json").read_text())
     cfg.pop("mongodb", None)
-    cfg["token_secret_key"] = ""
+    shutil.copytree("common/private.example", dest / "common/private.example")
     cfg["postgresql"]["password"] = ""
     (dest / "common/backend.example.json").write_text(json.dumps(cfg, indent=2))
     shutil.copyfile("docker/configure.py", dest / "configure.py")

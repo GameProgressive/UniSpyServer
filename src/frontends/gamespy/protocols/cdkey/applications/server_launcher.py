@@ -26,7 +26,7 @@ class KeymasterUDP(UdpService):
     def start(self) -> None:
         super().start()
         if self._expiry is None and not CONFIG.unittest.is_collect_request:
-            self._expiry = threading.Thread(target=self._expire, name="GCDKeyExpiry")
+            self._expiry = threading.Thread(target=self._expire, name="CDKeyExpiry")
             self._expiry.start()
 
     def stop(self) -> None:
@@ -40,7 +40,7 @@ class KeymasterUDP(UdpService):
     def _expire(self) -> None:
         from frontends.library.network.envelope import service_body
 
-        url = f"{CONFIG.frontend.backend.http_url}/GameSpy/GCDKey/ExpireHandler"
+        url = f"{CONFIG.frontend.backend.http_url}/GameSpy/CDKey/ExpireHandler"
         assert isinstance(self._server, UDPServer)
         # Poll promptly for pending proofs, including those left by a restart.
         # Ordinary idle listeners need only remove inactive server leases.
@@ -77,7 +77,7 @@ class KeymasterUDP(UdpService):
                             encode(reply), (str(reply.ip), reply.port)
                         )
                 except (OSError, UniSpyException, ValueError):
-                    self.unispy_param.logger.error("GCDKey expiry check failed")
+                    self.unispy_param.logger.error("CDKey expiry check failed")
         finally:
             backend.close()
 
@@ -85,7 +85,7 @@ class KeymasterUDP(UdpService):
 class Service(ServiceBase):
     def __init__(self) -> None:
         super().__init__(
-            config_name="GCDKey", client_cls=Client, network_server_cls=KeymasterUDP
+            config_name="CDKey", client_cls=Client, network_server_cls=KeymasterUDP
         )
 
 

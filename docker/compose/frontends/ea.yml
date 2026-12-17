@@ -10,6 +10,7 @@ services:
     - ../../../common/config/ea.json:/unispy-server/common/config/ea.json:ro
     - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
     - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
+    - ../../../common/config/private/ea.json:/unispy-server/common/config/private/ea.json:ro
     - ../../../common/config/docker/ea.json:/unispy-server/common/config/defaults.json:ro
     - ${UNISPY_PROTOCOLS_EA_TLS_DIR:-/etc/unispy/protocols/ea}:/run/unispy/ea:ro
     ports:
@@ -36,6 +37,7 @@ services:
     - ../../../common/config/ea.json:/unispy-server/common/config/ea.json:ro
     - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
     - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
+    - ../../../common/config/private/ea_matchbot.json:/unispy-server/common/config/private/ea_matchbot.json:ro
     - ../../../common/config/docker/matchbot.json:/unispy-server/common/config/defaults.json:ro
     command: python -u -m frontends.ea.matchbot
     pull_policy: never

@@ -171,3 +171,4 @@ src/unispy
 /common/config/backend.json
 /common/config/bfmc.json
 /docker/compose/.env
+/common/config/private/

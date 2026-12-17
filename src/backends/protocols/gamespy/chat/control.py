@@ -12,7 +12,7 @@ from backends.library.database.pg_orm import (
 )
 from core.contracts.chat.messages import KillNotification
 from core.contracts.chat.results import ControlReply, ControlResult
-from core.settings import runtime_options
+from core.configs import CONFIG
 
 from . import data, routing
 from .brocker import get_brocker
@@ -23,7 +23,7 @@ from .responses import ControlResponse as ControlResponse
 
 
 def authorized(db, profile_id):
-    allowed = runtime_options.get("UNISPY_CHAT_OPERATOR_IDS", "").split(",")
+    allowed = (CONFIG.gamespy.chat.operator_ids or "").split(",")
     if not profile_id or str(profile_id) not in {s.strip() for s in allowed}:
         return False
     return (

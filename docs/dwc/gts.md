@@ -18,8 +18,8 @@ generation. No title keys or game data ship with this module.
 
 | Generation | Backend setting | URL prefix | Exchange record | Post / offer upload |
 | --- | --- | --- | --- | --- |
-| IV | backend.json → options.pkmn_gts.gen4_key | /pokemondpds | 292 bytes | 292 / 296 bytes |
-| V | backend.json → options.pkmn_gts.gen5_key | /syachi2ds/web | 296 bytes | 432 / 432 bytes |
+| IV | private/dwc.json → options.pkmn_gts.gen4_key | /pokemondpds | 292 bytes | 292 / 296 bytes |
+| V | private/dwc.json → options.pkmn_gts.gen5_key | /syachi2ds/web | 296 bytes | 432 / 432 bytes |
 
 ## Protocol
 
@@ -76,5 +76,5 @@ deposits and trade history before admitting real players.
 
 The dwc_gts_tests module uses client-side codec vectors and synthetic
 records for both generations. The database tests require the disposable CI
-database with backend.json → options.test.postgres=1. They exercise concurrent buyers,
+database with unittest.json → options.test.postgres=1. They exercise concurrent buyers,
 duplicate confirmations, transaction rollback and battle room updates.

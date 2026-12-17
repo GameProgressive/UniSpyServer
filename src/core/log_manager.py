@@ -39,10 +39,7 @@ class LogManager:
         log_file_path = CONFIG.logging.path
         create_dir(log_file_path)
         file_name = f"{log_file_path}/{logger_name}.log"
-        if CONFIG.logging.min_log_level == "debug":
-            log_level = logging.DEBUG
-        else:
-            log_level = logging.INFO
+        log_level = logging.getLevelName(CONFIG.logging.min_log_level.upper())
 
         logging.basicConfig(
             filename=file_name,

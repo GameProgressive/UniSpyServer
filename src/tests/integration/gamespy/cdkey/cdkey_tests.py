@@ -15,24 +15,24 @@ from sqlalchemy import delete, update
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
-from backends.library.database.gcdkey import GCDKey, GCDKeySession
-from backends.protocols.gamespy.gcdkey import data
-from backends.protocols.gamespy.gcdkey.requests import PacketRequest
-from backends.routers.gamespy.gcdkey import router
+from backends.library.database.cdkey import CDKey, CDKeySession
+from backends.protocols.gamespy.cdkey import data
+from backends.protocols.gamespy.cdkey.requests import PacketRequest
+from backends.routers.gamespy.cdkey import router
 from core.configs import CONFIG
-from core.contracts.gcdkey import requests
-from core.contracts.gcdkey.results import Reply
+from core.contracts.cdkey import requests
+from core.contracts.cdkey.results import Reply
 from core.log_manager import LogWriter
 from frontends.gamespy.library.abstractions.connections import ServerParams
 from frontends.gamespy.library.network.backend_client import backend
-from frontends.gamespy.protocols.gcdkey.applications.client import Client
-from frontends.gamespy.protocols.gcdkey.applications.server_launcher import KeymasterUDP
-from frontends.gamespy.protocols.gcdkey.contracts.requests import (
+from frontends.gamespy.protocols.cdkey.applications.client import Client
+from frontends.gamespy.protocols.cdkey.applications.server_launcher import KeymasterUDP
+from frontends.gamespy.protocols.cdkey.contracts.requests import (
     PacketRequest as Parser,
 )
-from frontends.gamespy.protocols.gcdkey.contracts.requests import xcode
-from frontends.gamespy.protocols.gcdkey.contracts.responses import encode
-from frontends.tests.gamespy.gcdkey.gcdkey_fixtures import AUTH, HASH, frame
+from frontends.gamespy.protocols.cdkey.contracts.requests import xcode
+from frontends.gamespy.protocols.cdkey.contracts.responses import encode
+from frontends.tests.gamespy.cdkey.cdkey_fixtures import AUTH, HASH, frame
 
 # Fixed vectors for the synthetic SDK test key, never production data.
 PROOF = HASH + "001122331e4ea6957eb8120fd40d89a80122b0ad"
@@ -84,7 +84,7 @@ class KeymasterTests(unittest.TestCase):
         self.product = self.frontend.int & 0x7FFFFFFF
         self.now = datetime.now(UTC)
         with Session(get_engine()) as session, session.begin():
-            record = GCDKey(product_id=self.product, cd_key="test-cdkey")
+            record = CDKey(product_id=self.product, cd_key="test-cdkey")
             session.add(record)
             session.flush()
             self.key_id = record.id
@@ -92,7 +92,7 @@ class KeymasterTests(unittest.TestCase):
 
     def tearDown(self):
         with get_engine().begin() as conn:
-            conn.execute(delete(GCDKey).where(GCDKey.id == self.key_id))
+            conn.execute(delete(CDKey).where(CDKey.id == self.key_id))
 
     def send(self, port: int, wire: bytes, seconds=0) -> Reply | None:
         req = PacketRequest.model_validate(
@@ -119,13 +119,13 @@ class KeymasterTests(unittest.TestCase):
             self.assertEqual(reply.error, reason)
         with get_engine().begin() as conn:
             conn.execute(
-                update(GCDKey).where(GCDKey.id == self.key_id).values(enabled=False)
+                update(CDKey).where(CDKey.id == self.key_id).values(enabled=False)
             )
         reply = self.send(4001, frame(self.product))
         assert reply is not None
         self.assertEqual(reply.error, "Invalid CD Key")
         with Session(get_engine()) as session:
-            self.assertIsNone(session.get(GCDKeySession, (self.key_id, self.product)))
+            self.assertIsNone(session.get(CDKeySession, (self.key_id, self.product)))
 
     def test_reauth_and_disconnect(self):
         first = self.send(4001, frame(self.product))
@@ -207,7 +207,7 @@ class KeymasterTests(unittest.TestCase):
     def test_udp_and_http_route(self):
         app = FastAPI()
         app.include_router(router)
-        config = CONFIG.servers["GCDKey"].model_copy(
+        config = CONFIG.servers["CDKey"].model_copy(
             update={
                 "server_id": self.frontend,
                 "listening_address": "127.0.0.1",

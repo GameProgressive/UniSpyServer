@@ -72,9 +72,7 @@
     "server_browser": {
       "geoip_database": null
     },
-    "gpcm": {
-      "signing_key": null
-    },
+    "gpcm": {},
     "account_web": {
       "bind": null,
       "max_requests_per_sec_per_ip": 1,
@@ -118,6 +116,9 @@
       "tls_cert_file": null,
       "tls_key_file": null,
       "allow_legacy": null
+    },
+    "chat": {
+      "operator_ids": ""
     }
   }
 }

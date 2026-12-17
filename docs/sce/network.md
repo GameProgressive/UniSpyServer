@@ -66,7 +66,7 @@ to a protected JSON file with hexadecimal strings. Connect templates require env
 (24 bytes) and envelope_iv (8 bytes). Registered connect generation also needs session_key
 (8 bytes) and session_block (32 bytes). The extended short follow-up needs short_tail (32 bytes).
 
-On the backend, set `backend.json → options.sce_dnas.master_seed_file` to a protected binary file of at least 32 random bytes.
+On the backend, set `private/sce.json → options.sce_dnas.master_seed_file` to a protected binary file of at least 32 random bytes.
 The server reads all bytes, including any final newline. The seed derives registered keys
 and wraps explicit keys with AES-GCM. Back up this file separately. A seed change requires
 re-enrolling clients and importing explicit keys again.
@@ -88,7 +88,7 @@ key. The legacy ciphers and RSA size are confined to this protocol.
 Use an isolated PostgreSQL database prepared with the migrations.
 
 ```sh
-# backend.json → options.test.postgres = 1
+# unittest.json → options.test.postgres = 1
 PYTHONPATH=src python -m unittest \
   tests.integration.sce.np.sce_np_tests tests.integration.sce.svo.sce_svo_tests tests.integration.sce.dnas.sce_dnas_tests
 ```

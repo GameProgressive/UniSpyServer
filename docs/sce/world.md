@@ -17,4 +17,4 @@ MLS supports channel and player lists, broadcast and whisper, game creation, pas
 
 DME checks the registered world, host or admitted membership and credentials. Up to ten player slots can exchange broadcast, single and bit-list messages with receive flags. The auxiliary endpoint must have the TCP peer's IPv4 address. Once bound it stays fixed until reconnect. The NAT endpoint answers four-byte address probes and ignores NAT-init. Peer-to-peer host negotiation is unsupported.
 
-Run `backend.json → options.test.postgres=1 python -m unittest tests.integration.sce.world.sce_world_tests` against the disposable CI database. These tests use synthetic clients and ephemeral keys.
+Run `unittest.json → options.test.postgres=1 python -m unittest tests.integration.sce.world.sce_world_tests` against the disposable CI database. These tests use synthetic clients and ephemeral keys.

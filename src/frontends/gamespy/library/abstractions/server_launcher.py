@@ -11,7 +11,7 @@ _SERVER_FULL_SHORT_NAME_MAPPING = MappingProxyType(
     {
         "PresenceConnectionManager": "PCM",
         "PresenceSearchPlayer": "PSP",
-        "GCDKey": "GCDKey",
+        "CDKey": "CDKey",
         "ServerBrowserV1": "SBv1",
         "ServerBrowserV2": "SBv2",
         "QueryReport": "QR",

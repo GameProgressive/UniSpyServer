@@ -5,7 +5,7 @@ from pathlib import Path
 from xml.etree import ElementTree as ET
 
 from core.contracts.web_services.altas.report import Report
-from core.settings import runtime_options
+from core.configs import CONFIG
 
 from .atlas_operations import CounterRule, compile_counter
 
@@ -199,7 +199,7 @@ def parse(xml: str, title: str, version: int) -> list[Policy]:
 
 
 def load(game: int, title: str, version: int) -> list[Policy]:
-    directory = runtime_options.get("UNISPY_ATLAS_RULES_DIRECTORY")
+    directory = CONFIG.gamespy.atlas.rules_directory
     if not directory:
         return []
     path = Path(directory) / f"{game}-{version}.xml"

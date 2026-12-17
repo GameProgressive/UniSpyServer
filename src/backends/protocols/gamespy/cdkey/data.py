@@ -13,10 +13,10 @@ from sqlalchemy import delete, or_, select, update
 from sqlalchemy.orm import Session
 
 import core.contracts.base as core
-import core.contracts.gcdkey.requests as fnt
-from backends.library.database.gcdkey import GCDKey
-from backends.library.database.gcdkey import GCDKeySession as Lease
-from core.contracts.gcdkey.results import REAUTH_SECONDS, Failure, Reply
+import core.contracts.cdkey.requests as fnt
+from backends.library.database.cdkey import CDKey
+from backends.library.database.cdkey import CDKeySession as Lease
+from core.contracts.cdkey.results import REAUTH_SECONDS, Failure, Reply
 
 from .requests import PacketRequest
 
@@ -33,7 +33,7 @@ class Challenger(BaseModel):
     challenge: str
 
 
-def _valid(key: GCDKey, challenge: str, response: str, *, reauth: bool = False) -> bool:
+def _valid(key: CDKey, challenge: str, response: str, *, reauth: bool = False) -> bool:
     """Check the SDK's legacy proof against a server-provisioned product key."""
     if not RESPONSE.match(response) or response[:32].lower() != key.key_hash:
         return False
@@ -49,7 +49,7 @@ def _valid(key: GCDKey, challenge: str, response: str, *, reauth: bool = False) 
 
 def _resolve(
     lease: Lease,
-    key: GCDKey,
+    key: CDKey,
     pending: Challenger,
     now: datetime,
     *,
@@ -93,9 +93,9 @@ def _auth(
         return reply("Bad Response")
     # A product-specific denial takes precedence over a global catalog grant.
     key = session.scalar(
-        select(GCDKey)
-        .where(GCDKey.product_id.in_((cmd.product_id, -1)), GCDKey.key_hash == key_hash)
-        .order_by(GCDKey.product_id.desc())
+        select(CDKey)
+        .where(CDKey.product_id.in_((cmd.product_id, -1)), CDKey.key_hash == key_hash)
+        .order_by(CDKey.product_id.desc())
         .limit(1)
         .with_for_update()
     )
@@ -169,8 +169,8 @@ def process(session: Session, request: PacketRequest, now: datetime) -> Reply | 
         return None
 
     query = (
-        select(Lease, GCDKey)
-        .join(GCDKey, GCDKey.id == Lease.key_id)
+        select(Lease, CDKey)
+        .join(CDKey, CDKey.id == Lease.key_id)
         .where(*owner)
         .with_for_update(of=Lease)
     )
@@ -178,7 +178,7 @@ def process(session: Session, request: PacketRequest, now: datetime) -> Reply | 
         query = query.where(
             Lease.product_id == cmd.product_id,
             Lease.user_ip == cmd.user_ip,
-            GCDKey.key_hash == cmd.key_hash,
+            CDKey.key_hash == cmd.key_hash,
         )
     else:
         query = query.where(Lease.challenge_id == cmd.session_key)
@@ -212,8 +212,8 @@ def expire(session: Session, frontend_id: UUID, now: datetime) -> list[Reply]:
         )
     )
     rows = session.execute(
-        select(Lease, GCDKey)
-        .join(GCDKey, GCDKey.id == Lease.key_id)
+        select(Lease, CDKey)
+        .join(CDKey, CDKey.id == Lease.key_id)
         .where(Lease.frontend_id == frontend_id, Lease.pending_until <= now)
         .limit(256)
         .with_for_update(of=Lease, skip_locked=True)

@@ -124,7 +124,7 @@ class PushTests(unittest.TestCase):
         db = Mock()
         db.get.return_value = {"country": {"iso_code": "GB"}}
         with (
-            patch.dict(runtime_options, UNISPY_SERVER_BROWSER_GEOIP_DATABASE="test"),
+            patch.object(CONFIG.gamespy.server_browser, "geoip_database", "test"),
             patch.object(geolocation, "_reader", return_value=db),
         ):
             self.assertEqual(

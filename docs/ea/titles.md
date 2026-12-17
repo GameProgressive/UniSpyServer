@@ -22,8 +22,8 @@ GET and HEAD under `/webdata/pc/` serve a fixed set of resources. The backend ch
 
 The plaintext names for playlists, variants and terms are aliases that return the packed response. To generate a datapatch without a database override, set `ea.json → options.crysis2.datapatch_cvars` to comma-separated `name=value` items. Datapatch and anti-cheat resources require operator-provided key material in the EA frontend environment, each value encoding 37 bytes as hex.
 
-- `ea.json → options.crysis2.datapatch_key_hex` and `ea.json → options.crysis2.datapatch_salt_hex`
-- `ea.json → options.crysis2.anticheat_key_hex` and `ea.json → options.crysis2.anticheat_salt_hex`
+- `private/ea.json → options.crysis2.datapatch_key_hex` and `private/ea.json → options.crysis2.datapatch_salt_hex`
+- `private/ea.json → options.crysis2.anticheat_key_hex` and `private/ea.json → options.crysis2.anticheat_salt_hex`
 
 The legacy compressed envelope is for client compatibility only. Invalid, oversized, duplicate or unreadable publications return 503. Absent resources return 404.
 

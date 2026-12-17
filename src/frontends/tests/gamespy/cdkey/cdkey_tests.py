@@ -1,12 +1,12 @@
 import unittest
 
-from frontends.gamespy.protocols.gcdkey.contracts.requests import (
+from frontends.gamespy.protocols.cdkey.contracts.requests import (
     Auth,
     PacketParser as Parser,
 )
-from frontends.gamespy.protocols.gcdkey.contracts.requests import xcode
+from frontends.gamespy.protocols.cdkey.contracts.requests import xcode
 
-from .gcdkey_fixtures import frame
+from .cdkey_fixtures import frame
 
 # Fixed vectors for the synthetic SDK test key, never production data.
 

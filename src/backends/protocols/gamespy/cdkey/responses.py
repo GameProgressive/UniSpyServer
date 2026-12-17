@@ -1,6 +1,6 @@
 from backends.library.abstractions.contracts import DataResponse
-from core.contracts.gcdkey.results import ExpireResult as ExpireResult
-from core.contracts.gcdkey.results import PacketResult
+from core.contracts.cdkey.results import ExpireResult as ExpireResult
+from core.contracts.cdkey.results import PacketResult
 
 
 class PacketResponse(DataResponse):

@@ -86,19 +86,16 @@ class ChatServiceTests(unittest.TestCase):
         self.assertIs(Admission(capacity=2, occupied=2).denial(), JoinDenied.FULL)
         self.assertIsNone(Admission(capacity=2, occupied=1).denial())
 
-    def test_kick_requires_same_channel_and_operator(self):
-        for actor, target, operator, allowed in [
-            ("a", "a", True, True),
-            ("a", "a", False, False),
-            ("b", "a", True, False),
-            ("a", "b", True, False),
+    def test_same_channel_requires_both_members(self):
+        for actor, target, allowed in [
+            ("a", "a", True),
+            ("b", "a", False),
+            ("a", "b", False),
+            ("b", "b", False),
         ]:
             self.assertEqual(
-                ChatService.can_kick(
-                    channel="a",
-                    actor_channel=actor,
-                    target_channel=target,
-                    operator=operator,
+                ChatService.same_channel(
+                    channel="a", actor_channel=actor, target_channel=target
                 ),
                 allowed,
             )

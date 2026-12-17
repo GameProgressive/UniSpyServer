@@ -1,4 +1,4 @@
-from frontends.gamespy.protocols.gcdkey.contracts.requests import xcode
+from frontends.gamespy.protocols.cdkey.contracts.requests import xcode
 
 HASH = "018723ee49ad18040af6e7d49501ab50"
 

@@ -2,7 +2,7 @@
 
 import re
 
-import core.contracts.gcdkey.requests as fnt
+import core.contracts.cdkey.requests as fnt
 
 from ..abstractions.contracts import RequestBase, xcode as xcode
 from ..aggregates.enums import CommandName

@@ -4,7 +4,7 @@ from . import (
     atlas,
     chat,
     game_stats,
-    gcdkey,
+    cdkey,
     natneg,
     presence_connection_manager,
     presence_search_player,
@@ -34,7 +34,7 @@ router.include_router(account_web)
 router.include_router(brigades)
 
 router.include_router(direct2game)
-router.include_router(gcdkey.router)
+router.include_router(cdkey.router)
 router.include_router(sake_files.router)
 router.include_router(atlas.router)
 router.include_router(chat.router)

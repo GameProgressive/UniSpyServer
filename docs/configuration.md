@@ -1,17 +1,20 @@
 # UniSpy configuration
 
-For a fresh source checkout run `python3 docker/configure.py` once from the repository root. It generates private `common/config/backend.json`, `common/config/bfmc.json` and `docker/compose/.env` files. For existing volumes, migrate credentials from the previous deployment instead. The template is `common/backend.example.json`.
+For a fresh source checkout run `python3 docker/configure.py` once from the repository root. It generates private `common/config/backend.json`, `common/config/private/` and `docker/compose/.env` files. For existing volumes, migrate credentials from the previous deployment instead. The template is `common/backend.example.json`.
 
 
 Edit the JSON files in `common/config/` before starting UniSpy. Restart affected processes after changes. Application settings have no environment overrides. The Python loader validates JSON using Pydantic and rejects duplicate keys and settings. Keep private copies outside version control.
 
-* `backend.json` holds PostgreSQL, signing settings and backend-only options. Migrate the old backend fields except URL to the top level of this file.
+* `backend.json` holds PostgreSQL connection settings and is_check_public_ip.
+* `common.json` groups SSL Edge, public API, relay and URS. SSL Edge serves multiple protocols.
+* Credentials are generated from `common/private.example/`. Compose mounts private files by service. EA and Matchbot each receive separate keys. PCM shares signing keys with the backend, and NATNEG shares its URS token with the backend.
+* `gamespy.json → options.chat.operator_ids` lists GameSpy IRC operators by profile ID. Run the upgrade script to move the old backend setting before restarting.
 * `frontend.json` holds `backend.url` as host:port plus frontend defaults.
-* `backend.json → options.relay.signing_key` signs automatic peer grants on the backend only. Without a key the backend issues no grant.
-* `bfmc.json → options.bfmc.signing_key` signs clan events and authenticates the notification WebSocket. Only the backend and GameSpy PCM need this file.
+* `private/common.json → options.relay.signing_key` signs automatic peer grants on the backend only. Without a key the backend issues no grant.
+* `private/gamespy_pcm.json → options.bfmc.signing_key` signs clan events and authenticates the notification WebSocket. Only the backend and GameSpy PCM need this file.
 
-For existing installations run `python3 docker/configure.py --upgrade` (offline package: `python3 configure.py --upgrade`) before recreating containers. This adds missing keys and preserves database passwords, login keys and existing signing keys. Retire the old shared configuration after all instances are upgraded. Keep port 8080 restricted to trusted listeners. The REST endpoints do not verify a frontend token. ClientInfo carries connection metadata only.
-* `logging.json` holds logging and test behavior.
+For existing installations run `python3 docker/configure.py --upgrade` (offline package: `python3 configure.py --upgrade`) before recreating containers. This adds missing keys and preserves database passwords and existing signing keys. Retire the old shared configuration after all instances are upgraded. Keep port 8080 restricted to trusted listeners. The REST endpoints do not verify a frontend token. ClientInfo carries connection metadata only.
+* `logging.json` holds logging settings. Test flags live in `unittest.json`.
 * Each service file contains listener definitions under `servers` and protocol settings under `options`. Use JSON booleans, integers or strings. A null value leaves the protocol default in effect.
 * Docker mounts a service-specific JSON file from `common/config/docker/` as `defaults.json` when container defaults are needed. Explicit module values take precedence. Compose variables cover host bindings, volume paths, networking and database initialization. Keep database credentials in sync with backend.json.
 * Offline installations run `python3 configure.py` once to create backend.json and database initialization credentials. Preserve them on upgrades. Never enable `options.test.postgres` against persistent data.
@@ -27,7 +30,7 @@ The identifiers below are retained internally for protocol parsers. Set their JS
 | `UNISPY_ACCOUNT_WEB_REMINDER_COOLDOWN_SECS` | `gamespy.json → options.account_web.reminder_cooldown_secs` |
 | `UNISPY_ARCADE_BIND` | `gamespy.json → options.arcade.bind` |
 | `UNISPY_ARCADE_RA3_RATINGS` | `gamespy.json → options.arcade.ra3_ratings` |
-| `UNISPY_ARCADE_ROOM_KEY` | `backend.json → options.arcade.room_key` |
+| `UNISPY_ARCADE_ROOM_KEY` | `private/gamespy.json → options.arcade.room_key` |
 | `UNISPY_AUTH_KEY` | `gamespy.json → options.auth.key` |
 | `UNISPY_AUTH_PUBLIC_KEY` | `gamespy.json → options.auth.public_key` |
 | `UNISPY_BFMC_BIND` | `gamespy.json → options.bfmc.bind` |
@@ -45,22 +48,22 @@ The identifiers below are retained internally for protocol parsers. Set their JS
 | `UNISPY_BRIGADES_BIND` | `gamespy.json → options.brigades.bind` |
 | `UNISPY_BRIGADES_INTERNAL_TOKEN` | `gamespy.json → options.brigades.internal_token` |
 | `UNISPY_CNC_MANGLER_BIND` | `ea.json → options.cnc_mangler.bind` |
-| `UNISPY_CNC_MATCHBOT_CDKEY` | `ea.json → options.cnc_matchbot.cdkey` |
+| `UNISPY_CNC_MATCHBOT_CDKEY` | `private/ea_matchbot.json → options.cnc_matchbot.cdkey` |
 | `UNISPY_CNC_MATCHBOT_GAME` | `ea.json → options.cnc_matchbot.game` |
 | `UNISPY_CNC_MATCHBOT_GROUPID` | `ea.json → options.cnc_matchbot.groupid` |
 | `UNISPY_CNC_MATCHBOT_NICK` | `ea.json → options.cnc_matchbot.nick` |
 | `UNISPY_CNC_MATCHBOT_PEERCHAT` | `ea.json → options.cnc_matchbot.peerchat` |
 | `UNISPY_CNC_MATCHBOT_PROFILEID` | `ea.json → options.cnc_matchbot.profileid` |
-| `UNISPY_CNC_MATCHBOT_SECRET_KEY` | `ea.json → options.cnc_matchbot.secret_key` |
+| `UNISPY_CNC_MATCHBOT_SECRET_KEY` | `private/ea_matchbot.json → options.cnc_matchbot.secret_key` |
 | `UNISPY_CNC_ONLINE_BIND` | `ea.json → options.cnc_online.bind` |
 | `UNISPY_CNC_ONLINE_LADDER_BIND` | `ea.json → options.cnc_online.ladder_bind` |
 | `UNISPY_CNC_ONLINE_LADDER_GAME` | `ea.json → options.cnc_online.ladder_game` |
-| `UNISPY_CRYSIS2_ANTICHEAT_KEY_HEX` | `ea.json → options.crysis2.anticheat_key_hex` |
-| `UNISPY_CRYSIS2_ANTICHEAT_SALT_HEX` | `ea.json → options.crysis2.anticheat_salt_hex` |
+| `UNISPY_CRYSIS2_ANTICHEAT_KEY_HEX` | `private/ea.json → options.crysis2.anticheat_key_hex` |
+| `UNISPY_CRYSIS2_ANTICHEAT_SALT_HEX` | `private/ea.json → options.crysis2.anticheat_salt_hex` |
 | `UNISPY_CRYSIS2_BIND` | `ea.json → options.crysis2.bind` |
 | `UNISPY_CRYSIS2_DATAPATCH_CVARS` | `ea.json → options.crysis2.datapatch_cvars` |
-| `UNISPY_CRYSIS2_DATAPATCH_KEY_HEX` | `ea.json → options.crysis2.datapatch_key_hex` |
-| `UNISPY_CRYSIS2_DATAPATCH_SALT_HEX` | `ea.json → options.crysis2.datapatch_salt_hex` |
+| `UNISPY_CRYSIS2_DATAPATCH_KEY_HEX` | `private/ea.json → options.crysis2.datapatch_key_hex` |
+| `UNISPY_CRYSIS2_DATAPATCH_SALT_HEX` | `private/ea.json → options.crysis2.datapatch_salt_hex` |
 | `UNISPY_CRYSIS2_MAX_UPLOAD_BYTES` | `ea.json → options.crysis2.max_upload_bytes` |
 | `UNISPY_DIRECT2GAME_BIND` | `gamespy.json → options.direct2game.bind` |
 | `UNISPY_DLS1_BIND` | `dwc.json → options.dls1.bind` |
@@ -110,7 +113,7 @@ The identifiers below are retained internally for protocol parsers. Set their JS
 | `UNISPY_FESL_TLS` | `ea.json → options.fesl.tls` |
 | `UNISPY_FESL_TLS_CERT_FILE` | `ea.json → options.fesl.tls_cert_file` |
 | `UNISPY_FESL_TLS_KEY_FILE` | `ea.json → options.fesl.tls_key_file` |
-| `UNISPY_GAMESTATS_KEYS_FILE` | `backend.json → options.gamestats.keys_file` |
+| `UNISPY_GAMESTATS_KEYS_FILE` | `private/gamespy.json → options.gamestats.keys_file` |
 | `UNISPY_GATEWAY_BIND_IP` | `frontend.json → options.gateway.bind_ip` |
 | `UNISPY_MAS_AUTO_CREATE_ACCOUNTS` | `sce.json → options.mas.auto_create_accounts` |
 | `UNISPY_MAS_BIND` | `sce.json → options.mas.bind` |
@@ -121,8 +124,8 @@ The identifiers below are retained internally for protocol parsers. Set their JS
 | `UNISPY_MAS_PS3_HELLO_FILE` | `sce.json → options.mas.ps3_hello_file` |
 | `UNISPY_MAS_SERVER_VERSION` | `sce.json → options.mas.server_version` |
 | `UNISPY_MAS_SESSION_TTL_SECS` | `sce.json → options.mas.session_ttl_secs` |
-| `UNISPY_MAS_USERS` | `backend.json → options.mas.users` |
-| `UNISPY_MAS_USERS_FILE` | `backend.json → options.mas.users_file` |
+| `UNISPY_MAS_USERS` | `private/sce.json → options.mas.users` |
+| `UNISPY_MAS_USERS_FILE` | `private/sce.json → options.mas.users_file` |
 | `UNISPY_MEDIUS_RSA_D` | `sce.json → options.medius.rsa_d` |
 | `UNISPY_MEDIUS_RSA_N` | `sce.json → options.medius.rsa_n` |
 | `UNISPY_MKW_RACE_BIND` | `dwc.json → options.mkw_race.bind` |
@@ -164,7 +167,7 @@ The identifiers below are retained internally for protocol parsers. Set their JS
 | `UNISPY_NP_TLS_CERT` | `sce.json → options.np.tls_cert` |
 | `UNISPY_NP_TLS_KEY` | `sce.json → options.np.tls_key` |
 | `UNISPY_NP_UDP_BIND` | `sce.json → options.np.udp_bind` |
-| `UNISPY_NWMASTER_ACCOUNTS` | `backend.json → options.nwmaster.accounts` |
+| `UNISPY_NWMASTER_ACCOUNTS` | `private/bioware.json → options.nwmaster.accounts` |
 | `UNISPY_NWMASTER_AVAILABILITY_TTL_SECS` | `bioware.json → options.nwmaster.availability_ttl_secs` |
 | `UNISPY_NWMASTER_BIND` | `bioware.json → options.nwmaster.bind` |
 | `UNISPY_NWMASTER_BIND_EXTRA` | `bioware.json → options.nwmaster.bind_extra` |
@@ -176,13 +179,13 @@ The identifiers below are retained internally for protocol parsers. Set their JS
 | `UNISPY_NWMASTER_MOTD` | `bioware.json → options.nwmaster.motd` |
 | `UNISPY_NWMASTER_SERVER_TTL_SECS` | `bioware.json → options.nwmaster.server_ttl_secs` |
 | `UNISPY_NWMASTER_UNREGISTERED_PRESENCE_TTL_SECS` | `bioware.json → options.nwmaster.unregistered_presence_ttl_secs` |
-| `UNISPY_PARTNER_AUTH_RESOLVER_ISSUER` | `backend.json → options.partner_auth.resolver_issuer` |
-| `UNISPY_PARTNER_AUTH_RESOLVER_REQUEST_KEY_ID` | `backend.json → options.partner_auth.resolver_request_key_id` |
-| `UNISPY_PARTNER_AUTH_RESOLVER_REQUEST_PRIVATE_KEY` | `backend.json → options.partner_auth.resolver_request_private_key` |
-| `UNISPY_PARTNER_AUTH_RESOLVER_RESPONSE_KEY_ID` | `backend.json → options.partner_auth.resolver_response_key_id` |
-| `UNISPY_PARTNER_AUTH_RESOLVER_RESPONSE_PRIVATE_KEY` | `backend.json → options.partner_auth.resolver_response_private_key` |
-| `UNISPY_PARTNER_AUTH_SOURCE_IP` | `backend.json → options.partner_auth.source_ip` |
-| `UNISPY_PARTNER_AUTH_SOURCE_PORT` | `backend.json → options.partner_auth.source_port` |
+| `UNISPY_PARTNER_AUTH_RESOLVER_ISSUER` | `private/gamespy.json → options.partner_auth.resolver_issuer` |
+| `UNISPY_PARTNER_AUTH_RESOLVER_REQUEST_KEY_ID` | `private/gamespy.json → options.partner_auth.resolver_request_key_id` |
+| `UNISPY_PARTNER_AUTH_RESOLVER_REQUEST_PRIVATE_KEY` | `private/gamespy.json → options.partner_auth.resolver_request_private_key` |
+| `UNISPY_PARTNER_AUTH_RESOLVER_RESPONSE_KEY_ID` | `private/gamespy.json → options.partner_auth.resolver_response_key_id` |
+| `UNISPY_PARTNER_AUTH_RESOLVER_RESPONSE_PRIVATE_KEY` | `private/gamespy.json → options.partner_auth.resolver_response_private_key` |
+| `UNISPY_PARTNER_AUTH_SOURCE_IP` | `private/gamespy.json → options.partner_auth.source_ip` |
+| `UNISPY_PARTNER_AUTH_SOURCE_PORT` | `private/gamespy.json → options.partner_auth.source_port` |
 | `UNISPY_PKMN_GAMESYNC_ALLOW_OVERWRITE_UPLOADED_SAVE` | `dwc.json → options.pkmn_gamesync.allow_overwrite_uploaded_save` |
 | `UNISPY_PKMN_GAMESYNC_ALLOW_PLAYER_VERSION_MISMATCH` | `dwc.json → options.pkmn_gamesync.allow_player_version_mismatch` |
 | `UNISPY_PKMN_GAMESYNC_BASIC_AUTH_HEADER` | `dwc.json → options.pkmn_gamesync.basic_auth_header` |
@@ -197,8 +200,8 @@ The identifiers below are retained internally for protocol parsers. Set their JS
 | `UNISPY_PKMN_GLOBAL_TERMINAL_GEN5_MAX_REQUESTS_PER_SEC_PER_IP` | `dwc.json → options.pkmn_global_terminal_gen5.max_requests_per_sec_per_ip` |
 | `UNISPY_PKMN_GTS_BIND` | `dwc.json → options.pkmn_gts.bind` |
 | `UNISPY_PKMN_GTS_FLED_AFTER_SECS` | `dwc.json → options.pkmn_gts.fled_after_secs` |
-| `UNISPY_PKMN_GTS_GEN4_KEY` | `backend.json → options.pkmn_gts.gen4_key` |
-| `UNISPY_PKMN_GTS_GEN5_KEY` | `backend.json → options.pkmn_gts.gen5_key` |
+| `UNISPY_PKMN_GTS_GEN4_KEY` | `private/dwc.json → options.pkmn_gts.gen4_key` |
+| `UNISPY_PKMN_GTS_GEN5_KEY` | `private/dwc.json → options.pkmn_gts.gen5_key` |
 | `UNISPY_PKMN_GTS_INFO_MODE` | `dwc.json → options.pkmn_gts.info_mode` |
 | `UNISPY_PKMN_GTS_MAX_REQUESTS_PER_SEC_PER_IP` | `dwc.json → options.pkmn_gts.max_requests_per_sec_per_ip` |
 | `UNISPY_PKMN_GTS_RESULT_MODE` | `dwc.json → options.pkmn_gts.result_mode` |
@@ -213,82 +216,82 @@ The identifiers below are retained internally for protocol parsers. Set their JS
 | `UNISPY_PKMN_VLDT_RESPONSE_TAIL_HEX` | `dwc.json → options.pkmn_vldt.response_tail_hex` |
 | `UNISPY_PKMN_VLDT_SIGNATURE_HEX` | `dwc.json → options.pkmn_vldt.signature_hex` |
 | `UNISPY_PT_BIND` | `gamespy.json → options.pt.bind` |
-| `UNISPY_PUBLIC_API_BIND` | `public_api.json → options.public_api.bind` |
-| `UNISPY_PUBLIC_API_SERVICE_TOKEN` | `public_api.json → options.public_api.service_token` |
+| `UNISPY_PUBLIC_API_BIND` | `common.json → options.public_api.bind` |
+| `UNISPY_PUBLIC_API_SERVICE_TOKEN` | `private/common.json → options.public_api.service_token` |
 | `UNISPY_PUBLISHERS_SERVICES` | `frontend.json → options.publishers.services` |
-| `UNISPY_RELAY_API_URL` | `relay.json → options.relay.api_url` |
-| `UNISPY_RELAY_CONFIG` | `relay.json → options.relay.config` |
-| `UNISPY_RELAY_NAT_HOST` | `relay.json → options.relay.nat_host` |
-| `UNISPY_RELAY_QR_HOST` | `relay.json → options.relay.qr_host` |
-| `UNISPY_REMOTE_AUTH_TOKEN_TTL_SECS` | `backend.json → options.remote_auth.token_ttl_secs` |
+| `UNISPY_RELAY_API_URL` | `common.json → options.relay.api_url` |
+| `UNISPY_RELAY_CONFIG` | `common.json → options.relay.config` |
+| `UNISPY_RELAY_NAT_HOST` | `common.json → options.relay.nat_host` |
+| `UNISPY_RELAY_QR_HOST` | `common.json → options.relay.qr_host` |
+| `UNISPY_REMOTE_AUTH_TOKEN_TTL_SECS` | `private/dwc.json → options.remote_auth.token_ttl_secs` |
 | `UNISPY_SAKE_FILE_MAX_UPLOAD_BYTES` | `gamespy.json → options.sake.file_max_upload_bytes` |
 | `UNISPY_SAKE_FILE_OWNER_QUOTA_BYTES` | `gamespy.json → options.sake.file_owner_quota_bytes` |
 | `UNISPY_SAKE_FILE_REQUIRE_SESSION` | `gamespy.json → options.sake.file_require_session` |
 | `UNISPY_SCE_DNAS_ADMIN_TOKEN` | `sce.json → options.sce_dnas.admin_token` |
 | `UNISPY_SCE_DNAS_BIND` | `sce.json → options.sce_dnas.bind` |
-| `UNISPY_SCE_DNAS_MASTER_SEED_FILE` | `backend.json → options.sce_dnas.master_seed_file` |
+| `UNISPY_SCE_DNAS_MASTER_SEED_FILE` | `private/sce.json → options.sce_dnas.master_seed_file` |
 | `UNISPY_SCE_DNAS_MATERIAL_FILE` | `sce.json → options.sce_dnas.material_file` |
 | `UNISPY_SCE_DNAS_SIG_TOKEN_PREFIX` | `sce.json → options.sce_dnas.sig_token_prefix` |
 | `UNISPY_SCE_SERVICES` | `sce.json → options.sce.services` |
-| `UNISPY_SSL_EDGE_ALLOW_LEGACY` | `ssl_edge.json → options.ssl_edge.allow_legacy` |
-| `UNISPY_SSL_EDGE_BIND_ADDR` | `ssl_edge.json → options.ssl_edge.bind_addr` |
-| `UNISPY_SSL_EDGE_CERT_FILE` | `ssl_edge.json → options.ssl_edge.cert_file` |
-| `UNISPY_SSL_EDGE_CLIENT_HELLO_TIMEOUT_SECS` | `ssl_edge.json → options.ssl_edge.client_hello_timeout_secs` |
-| `UNISPY_SSL_EDGE_DRAIN_GRACE_SECS` | `ssl_edge.json → options.ssl_edge.drain_grace_secs` |
-| `UNISPY_SSL_EDGE_ENABLED` | `ssl_edge.json → options.ssl_edge.enabled` |
-| `UNISPY_SSL_EDGE_GAMESPY_CERT_FILE` | `ssl_edge.json → options.ssl_edge.gamespy_cert_file` |
-| `UNISPY_SSL_EDGE_GAMESPY_KEY_FILE` | `ssl_edge.json → options.ssl_edge.gamespy_key_file` |
-| `UNISPY_SSL_EDGE_HANDSHAKE_TIMEOUT_SECS` | `ssl_edge.json → options.ssl_edge.handshake_timeout_secs` |
-| `UNISPY_SSL_EDGE_HOST_CERTS` | `ssl_edge.json → options.ssl_edge.host_certs` |
-| `UNISPY_SSL_EDGE_IDLE_TIMEOUT_SECS` | `ssl_edge.json → options.ssl_edge.idle_timeout_secs` |
-| `UNISPY_SSL_EDGE_KEY_FILE` | `ssl_edge.json → options.ssl_edge.key_file` |
-| `UNISPY_SSL_EDGE_MAX_CONNECTIONS` | `ssl_edge.json → options.ssl_edge.max_connections` |
-| `UNISPY_SSL_EDGE_MAX_HTTP_BYTES` | `ssl_edge.json → options.ssl_edge.max_http_bytes` |
-| `UNISPY_SSL_EDGE_MODERN_CERT_FILE` | `ssl_edge.json → options.ssl_edge.modern_cert_file` |
-| `UNISPY_SSL_EDGE_MODERN_HOST_CERTS` | `ssl_edge.json → options.ssl_edge.modern_host_certs` |
-| `UNISPY_SSL_EDGE_MODERN_KEY_FILE` | `ssl_edge.json → options.ssl_edge.modern_key_file` |
-| `UNISPY_SSL_EDGE_NDS_CERT_FILE` | `ssl_edge.json → options.ssl_edge.nds_cert_file` |
-| `UNISPY_SSL_EDGE_NDS_KEY_FILE` | `ssl_edge.json → options.ssl_edge.nds_key_file` |
-| `UNISPY_SSL_EDGE_SCE_DNAS_CERT_FILE` | `ssl_edge.json → options.ssl_edge.sce_dnas_cert_file` |
-| `UNISPY_SSL_EDGE_SCE_DNAS_KEY_FILE` | `ssl_edge.json → options.ssl_edge.sce_dnas_key_file` |
-| `UNISPY_SSL_EDGE_SCE_DNAS_UPSTREAM_ADDR` | `ssl_edge.json → options.ssl_edge.sce_dnas_upstream_addr` |
-| `UNISPY_SSL_EDGE_TLS_RECORD_CERT_FILE` | `ssl_edge.json → options.ssl_edge.tls_record_cert_file` |
-| `UNISPY_SSL_EDGE_TLS_RECORD_KEY_FILE` | `ssl_edge.json → options.ssl_edge.tls_record_key_file` |
-| `UNISPY_SSL_EDGE_UPSTREAM_ADDR` | `ssl_edge.json → options.ssl_edge.upstream_addr` |
-| `UNISPY_SSL_EDGE_UPSTREAM_CONNECT_TIMEOUT_SECS` | `ssl_edge.json → options.ssl_edge.upstream_connect_timeout_secs` |
-| `UNISPY_SSL_EDGE_UPSTREAM_PROXY_PROTOCOL` | `ssl_edge.json → options.ssl_edge.upstream_proxy_protocol` |
-| `UNISPY_SSL_EDGE_WRITE_TIMEOUT_SECS` | `ssl_edge.json → options.ssl_edge.write_timeout_secs` |
+| `UNISPY_SSL_EDGE_ALLOW_LEGACY` | `common.json → options.ssl_edge.allow_legacy` |
+| `UNISPY_SSL_EDGE_BIND_ADDR` | `common.json → options.ssl_edge.bind_addr` |
+| `UNISPY_SSL_EDGE_CERT_FILE` | `common.json → options.ssl_edge.cert_file` |
+| `UNISPY_SSL_EDGE_CLIENT_HELLO_TIMEOUT_SECS` | `common.json → options.ssl_edge.client_hello_timeout_secs` |
+| `UNISPY_SSL_EDGE_DRAIN_GRACE_SECS` | `common.json → options.ssl_edge.drain_grace_secs` |
+| `UNISPY_SSL_EDGE_ENABLED` | `common.json → options.ssl_edge.enabled` |
+| `UNISPY_SSL_EDGE_GAMESPY_CERT_FILE` | `common.json → options.ssl_edge.gamespy_cert_file` |
+| `UNISPY_SSL_EDGE_GAMESPY_KEY_FILE` | `common.json → options.ssl_edge.gamespy_key_file` |
+| `UNISPY_SSL_EDGE_HANDSHAKE_TIMEOUT_SECS` | `common.json → options.ssl_edge.handshake_timeout_secs` |
+| `UNISPY_SSL_EDGE_HOST_CERTS` | `common.json → options.ssl_edge.host_certs` |
+| `UNISPY_SSL_EDGE_IDLE_TIMEOUT_SECS` | `common.json → options.ssl_edge.idle_timeout_secs` |
+| `UNISPY_SSL_EDGE_KEY_FILE` | `common.json → options.ssl_edge.key_file` |
+| `UNISPY_SSL_EDGE_MAX_CONNECTIONS` | `common.json → options.ssl_edge.max_connections` |
+| `UNISPY_SSL_EDGE_MAX_HTTP_BYTES` | `common.json → options.ssl_edge.max_http_bytes` |
+| `UNISPY_SSL_EDGE_MODERN_CERT_FILE` | `common.json → options.ssl_edge.modern_cert_file` |
+| `UNISPY_SSL_EDGE_MODERN_HOST_CERTS` | `common.json → options.ssl_edge.modern_host_certs` |
+| `UNISPY_SSL_EDGE_MODERN_KEY_FILE` | `common.json → options.ssl_edge.modern_key_file` |
+| `UNISPY_SSL_EDGE_NDS_CERT_FILE` | `common.json → options.ssl_edge.nds_cert_file` |
+| `UNISPY_SSL_EDGE_NDS_KEY_FILE` | `common.json → options.ssl_edge.nds_key_file` |
+| `UNISPY_SSL_EDGE_SCE_DNAS_CERT_FILE` | `common.json → options.ssl_edge.sce_dnas_cert_file` |
+| `UNISPY_SSL_EDGE_SCE_DNAS_KEY_FILE` | `common.json → options.ssl_edge.sce_dnas_key_file` |
+| `UNISPY_SSL_EDGE_SCE_DNAS_UPSTREAM_ADDR` | `common.json → options.ssl_edge.sce_dnas_upstream_addr` |
+| `UNISPY_SSL_EDGE_TLS_RECORD_CERT_FILE` | `common.json → options.ssl_edge.tls_record_cert_file` |
+| `UNISPY_SSL_EDGE_TLS_RECORD_KEY_FILE` | `common.json → options.ssl_edge.tls_record_key_file` |
+| `UNISPY_SSL_EDGE_UPSTREAM_ADDR` | `common.json → options.ssl_edge.upstream_addr` |
+| `UNISPY_SSL_EDGE_UPSTREAM_CONNECT_TIMEOUT_SECS` | `common.json → options.ssl_edge.upstream_connect_timeout_secs` |
+| `UNISPY_SSL_EDGE_UPSTREAM_PROXY_PROTOCOL` | `common.json → options.ssl_edge.upstream_proxy_protocol` |
+| `UNISPY_SSL_EDGE_WRITE_TIMEOUT_SECS` | `common.json → options.ssl_edge.write_timeout_secs` |
 | `UNISPY_SVO_BIND` | `sce.json → options.svo.bind` |
 | `UNISPY_SVO_BIND_EXTRA` | `sce.json → options.svo.bind_extra` |
 | `UNISPY_SVO_DOMAIN` | `sce.json → options.svo.domain` |
 | `UNISPY_SVO_MOTD` | `sce.json → options.svo.motd` |
 | `UNISPY_TEAM17_CONTENT_BIND` | `team17.json → options.team17_content.bind` |
-| `UNISPY_TEST_POSTGRES` | `backend.json → options.test.postgres` |
+| `UNISPY_TEST_POSTGRES` | `unittest.json → options.test.postgres` |
 | `UNISPY_THEATER_ACTIVITY_TIMEOUT_SECS` | `ea.json → options.theater.activity_timeout_secs` |
 | `UNISPY_THEATER_CLIENT_BIND` | `ea.json → options.theater.client_bind` |
 | `UNISPY_THEATER_CLIENT_BINDS` | `ea.json → options.theater.client_binds` |
 | `UNISPY_THEATER_SERVER_BIND` | `ea.json → options.theater.server_bind` |
 | `UNISPY_THEATER_SERVER_BINDS` | `ea.json → options.theater.server_binds` |
 | `UNISPY_TH_BIND` | `activision.json → options.th.bind` |
-| `UNISPY_URS_ADVERTISE_IP` | `relay.json → options.urs.advertise_ip` |
-| `UNISPY_URS_ALLOW_PRIVATE_HTTP` | `relay.json → options.urs.allow_private_http` |
-| `UNISPY_URS_API_BIND` | `relay.json → options.urs.api_bind` |
-| `UNISPY_URS_API_TOKEN` | `relay.json → options.urs.api_token` |
-| `UNISPY_URS_API_URL` | `relay.json → options.urs.api_url` |
-| `UNISPY_URS_BIND_IP` | `relay.json → options.urs.bind_ip` |
-| `UNISPY_URS_BYTES_PER_SEC` | `relay.json → options.urs.bytes_per_sec` |
-| `UNISPY_URS_ENABLED` | `relay.json → options.urs.enabled` |
-| `UNISPY_URS_MAX_PACKET_SIZE` | `relay.json → options.urs.max_packet_size` |
-| `UNISPY_URS_MAX_PARTICIPANTS` | `relay.json → options.urs.max_participants` |
-| `UNISPY_URS_MAX_SESSIONS` | `relay.json → options.urs.max_sessions` |
-| `UNISPY_URS_NODE_ID` | `relay.json → options.urs.node_id` |
-| `UNISPY_URS_PACKETS_PER_SEC` | `relay.json → options.urs.packets_per_sec` |
-| `UNISPY_URS_PORT_END` | `relay.json → options.urs.port_end` |
-| `UNISPY_URS_PORT_START` | `relay.json → options.urs.port_start` |
-| `UNISPY_URS_REGION` | `relay.json → options.urs.region` |
-| `UNISPY_URS_SESSION_BYTES_PER_SEC` | `relay.json → options.urs.session_bytes_per_sec` |
-| `UNISPY_URS_SESSION_PACKETS_PER_SEC` | `relay.json → options.urs.session_packets_per_sec` |
-| `UNISPY_URS_SESSION_TTL_SECS` | `relay.json → options.urs.session_ttl_secs` |
+| `UNISPY_URS_ADVERTISE_IP` | `common.json → options.urs.advertise_ip` |
+| `UNISPY_URS_ALLOW_PRIVATE_HTTP` | `common.json → options.urs.allow_private_http` |
+| `UNISPY_URS_API_BIND` | `common.json → options.urs.api_bind` |
+| `UNISPY_URS_API_TOKEN` | `private/relay.json → options.urs.api_token` |
+| `UNISPY_URS_API_URL` | `common.json → options.urs.api_url` |
+| `UNISPY_URS_BIND_IP` | `common.json → options.urs.bind_ip` |
+| `UNISPY_URS_BYTES_PER_SEC` | `common.json → options.urs.bytes_per_sec` |
+| `UNISPY_URS_ENABLED` | `common.json → options.urs.enabled` |
+| `UNISPY_URS_MAX_PACKET_SIZE` | `common.json → options.urs.max_packet_size` |
+| `UNISPY_URS_MAX_PARTICIPANTS` | `common.json → options.urs.max_participants` |
+| `UNISPY_URS_MAX_SESSIONS` | `common.json → options.urs.max_sessions` |
+| `UNISPY_URS_NODE_ID` | `common.json → options.urs.node_id` |
+| `UNISPY_URS_PACKETS_PER_SEC` | `common.json → options.urs.packets_per_sec` |
+| `UNISPY_URS_PORT_END` | `common.json → options.urs.port_end` |
+| `UNISPY_URS_PORT_START` | `common.json → options.urs.port_start` |
+| `UNISPY_URS_REGION` | `common.json → options.urs.region` |
+| `UNISPY_URS_SESSION_BYTES_PER_SEC` | `common.json → options.urs.session_bytes_per_sec` |
+| `UNISPY_URS_SESSION_PACKETS_PER_SEC` | `common.json → options.urs.session_packets_per_sec` |
+| `UNISPY_URS_SESSION_TTL_SECS` | `common.json → options.urs.session_ttl_secs` |
 | `UNISPY_WAPP_BIND` | `dwc.json → options.wapp.bind` |
 | `UNISPY_WAPP_INTERNAL_TOKEN` | `dwc.json → options.wapp.internal_token` |
 | `UNISPY_WAPP_MAX_REQUESTS_PER_SEC_PER_IP` | `dwc.json → options.wapp.max_requests_per_sec_per_ip` |

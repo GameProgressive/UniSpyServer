@@ -15,13 +15,11 @@
       "bind": null
     },
     "cnc_matchbot": {
-      "cdkey": null,
       "game": null,
       "groupid": null,
       "nick": null,
       "peerchat": null,
-      "profileid": null,
-      "secret_key": null
+      "profileid": null
     },
     "cnc_online": {
       "bind": null,
@@ -29,12 +27,8 @@
       "ladder_game": null
     },
     "crysis2": {
-      "anticheat_key_hex": null,
-      "anticheat_salt_hex": null,
       "bind": null,
       "datapatch_cvars": null,
-      "datapatch_key_hex": null,
-      "datapatch_salt_hex": null,
       "max_upload_bytes": null
     },
     "ea": {

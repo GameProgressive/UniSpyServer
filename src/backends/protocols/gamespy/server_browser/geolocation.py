@@ -4,7 +4,7 @@ from functools import lru_cache
 
 import maxminddb
 
-from core.settings import runtime_options
+from core.configs import CONFIG
 
 _REGIONS = {
     country: mask
@@ -45,7 +45,7 @@ def _reader(path: str):
 
 
 def locate(ip: str, fields: dict[str, str]) -> dict[str, str]:
-    path = runtime_options.get("UNISPY_SERVER_BROWSER_GEOIP_DATABASE")
+    path = CONFIG.gamespy.server_browser.geoip_database
     if not path:
         return fields
     result = fields.copy()

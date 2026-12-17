@@ -1,0 +1,10 @@
+{
+  "options": {
+    "bfmc": {
+      "signing_key": null
+    },
+    "gpcm": {
+      "signing_key": null
+    }
+  }
+}

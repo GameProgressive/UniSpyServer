@@ -20,7 +20,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from .gamespy import GameSpyBase
 
 
-class GCDKey(GameSpyBase):
+class CDKey(GameSpyBase):
     __tablename__ = "gcd_keys"
     __table_args__ = (
         UniqueConstraint("product_id", "key_hash"),
@@ -36,7 +36,7 @@ class GCDKey(GameSpyBase):
     enabled: Mapped[bool] = mapped_column(server_default=text("true"))
 
 
-class GCDKeySession(GameSpyBase):
+class CDKeySession(GameSpyBase):
     __tablename__ = "gcd_key_sessions"
     __table_args__ = (
         Index("gcd_owner", "owner_ip", "owner_port"),

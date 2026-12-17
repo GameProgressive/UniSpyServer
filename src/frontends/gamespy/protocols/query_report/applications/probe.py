@@ -6,7 +6,7 @@ import threading
 from ipaddress import IPv4Address
 from time import monotonic
 
-from core.settings import runtime_options
+from core.configs import CONFIG
 
 _slots = threading.BoundedSemaphore(32)
 
@@ -83,7 +83,7 @@ def _qr2(sock: socket.socket, key: bytes, deadline: float) -> bool:
 
 
 def reachable(ip: str, port: int, version: int) -> bool:
-    if runtime_options.get("UNISPY_QR_QUERY_PROBE", "0") != "1":
+    if not CONFIG.gamespy.qr.query_probe:
         return True
     address = IPv4Address(ip)
     if not address.is_global or address.is_multicast:

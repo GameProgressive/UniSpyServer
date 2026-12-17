@@ -11,7 +11,7 @@ class Switcher(SwitcherBase):
         try:
             cmd = PacketParser.gs_parse(self._raw_request)
         except ValueError:
-            self._client.log_debug("Discarded malformed GCDKey packet")
+            self._client.log_debug("Discarded malformed CDKey packet")
             return
         self._requests.append((cmd.command_name, cmd))
 

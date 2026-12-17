@@ -176,7 +176,7 @@ class CompetitionTests(unittest.TestCase):
 
         directory = self.enterContext(TemporaryDirectory())
         self.enterContext(
-            patch.dict(runtime_options, UNISPY_ATLAS_RULES_DIRECTORY=directory)
+            patch.object(CONFIG.gamespy.atlas, "rules_directory", directory)
         )
         path = Path(directory) / f"{self.game}-7.xml"
         xml = '<Atlas><Ruleset xmlSchemaVersion="3" version="7"><Category id="1" name="Overall"/><Stat id="1" categoryId="1" scope="Player" type="int" name="ELO" defaultValue="1200"/>'

@@ -14,7 +14,7 @@ registry. Existing accounts and registrations are retained.
 
 - GPSP uses one PMatch route. PeerChat supports LIST, LISTLIMIT and KICK,
   including notifications to other frontends. Chat processes must share PostgreSQL.
-- GCDKey listens on UDP 29910. Existing CDKey configuration is recognized.
+- CDKey listens on UDP 29910.
   Provision issued keys privately in `gamespy.gcd_keys` with the SDK product ID
   and the original CD key. The challenge calculation requires the original
   value. Restrict access to that table and backups. Product ID -1 explicitly
@@ -59,7 +59,7 @@ a semantic mode and, when required, a typed value. A failed change rolls
 back the whole request. The GameSpy and MLS adapters use the same admission
 policy while keeping protocol-specific directories and identities.
 
-To enable OPER, set `options.chat.operator_ids` in the backend JSON to a
+To enable GameSpy OPER, set `options.chat.operator_ids` in `gamespy.json` to a
 comma-separated list of trusted GameSpy profile IDs. The default is empty.
 OPER checks the namespace-zero unique nickname, email and stored credential.
 All listed operators have KILL and policy administration rights. Keep the
@@ -75,7 +75,7 @@ Deleting a rule affects subsequent joins. Existing members keep their roles.
 
 GPCM delivers buddy requests, approvals and presence changes to local clients
 by default. For multiple GPCM frontends, set the same private value in
-`gamespy.json` under `options.gpcm.signing_key` on the backend and each frontend.
+`private/gamespy_pcm.json` under `options.gpcm.signing_key` on the backend and PCM frontend.
 Use at least 32 random printable ASCII characters without spaces. Leave the
 key null for a single frontend. With a key configured, the backend publishes
 events in the current PostgreSQL transaction. Frontends subscribe through
@@ -205,7 +205,7 @@ computes its proof from a player secret and the match challenge. By default
 the server uses the stored account value. A GP password digest cannot verify
 a proof built from the original cleartext password.
 
-For independent GameStats credentials, set `backend.json → options.gamestats.keys_file` on
+For independent GameStats credentials, set `private/gamespy.json → options.gamestats.keys_file` on
 all backend workers and the management process. Use a private JSON object
 mapping decimal profile IDs to dedicated secret strings. Give clients the
 matching GameStats secret. Do not store GP passwords in this file. When set,

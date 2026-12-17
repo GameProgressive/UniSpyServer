@@ -32,10 +32,10 @@ services:
       service: gamespy-chat
     depends_on:
       backends: *healthy
-  gamespy-gcdkey:
+  gamespy-cdkey:
     extends:
       file: frontends/gamespy.yml
-      service: gamespy-gcdkey
+      service: gamespy-cdkey
     depends_on:
       backends: *healthy
   gamespy-gs:

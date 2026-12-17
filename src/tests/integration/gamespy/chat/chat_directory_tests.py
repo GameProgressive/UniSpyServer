@@ -176,9 +176,10 @@ class ChatDirectoryTests(TestCase):
         owner = self.connect("Owner")
         visitor = self.connect("Visitor")
         oper = "OPER TestOperator chat-admin@example.test test"
-        self.assertIn("Authentication failed", self.replay(owner, oper))
+        with patch.dict(runtime_options, UNISPY_CHAT_OPERATOR_IDS=str(profile.id)):
+            self.assertIn("Authentication failed", self.replay(owner, oper))
         self.enterContext(
-            patch.dict(runtime_options, UNISPY_CHAT_OPERATOR_IDS=str(profile.id))
+            patch.object(CONFIG.gamespy.chat, "operator_ids", str(profile.id))
         )
         self.assertIn(" 381 ", self.replay(owner, oper))
         self.join(owner, "#room")

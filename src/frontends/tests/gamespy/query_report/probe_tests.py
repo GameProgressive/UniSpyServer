@@ -2,7 +2,7 @@ import unittest
 from time import monotonic
 from unittest.mock import Mock, patch
 
-from core.settings import runtime_options
+from core.configs import CONFIG
 from frontends.gamespy.protocols.query_report.applications import probe
 
 
@@ -39,7 +39,7 @@ class ProbeTests(unittest.TestCase):
 
     def test_probe_scope_and_timeout(self):
         with (
-            patch.dict(runtime_options, UNISPY_QR_QUERY_PROBE="1"),
+            patch.object(CONFIG.gamespy.qr, "query_probe", True),
             patch.object(probe.socket, "socket") as factory,
         ):
             self.assertTrue(probe.reachable("127.0.0.1", 6500, 1))
@@ -50,7 +50,6 @@ class ProbeTests(unittest.TestCase):
             sock.connect.assert_called_once_with(("8.8.8.8", 6500))
 
     def test_legacy_status_dispatch_and_rejected_probe(self):
-        from core.configs import CONFIG
 
         from .mock_objects import create_client
 

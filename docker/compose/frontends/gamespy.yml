@@ -18,7 +18,7 @@ services:
       default:
         aliases:
         - chat
-  gamespy-gcdkey:
+  gamespy-cdkey:
     image: unispy-python
     restart: always
     volumes:
@@ -27,7 +27,7 @@ services:
     - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
     ports:
     - 29910:29910/udp
-    command: python -u -m frontends.gamespy.protocols.gcdkey.applications.server_launcher
+    command: python -u -m frontends.gamespy.protocols.cdkey.applications.server_launcher
     pull_policy: never
     profiles:
     - gamespy
@@ -48,7 +48,7 @@ services:
     image: unispy-python
     restart: always
     volumes:
-    - ../../../common/config/bfmc.json:/unispy-server/common/config/bfmc.json:ro
+    - ../../../common/config/private/gamespy_pcm.json:/unispy-server/common/config/private/gamespy_pcm.json:ro
     - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
     - ../../../common/config/gamespy.json:/unispy-server/common/config/gamespy.json:ro
     - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
@@ -106,7 +106,8 @@ services:
     - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
     - ../../../common/config/gamespy.json:/unispy-server/common/config/gamespy.json:ro
     - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
-    - ../../../common/config/relay.json:/unispy-server/common/config/relay.json:ro
+    - ../../../common/config/private/relay.json:/unispy-server/common/config/private/relay.json:ro
+    - ../../../common/config/common.json:/unispy-server/common/config/common.json:ro
     - ../../../common/config/docker/game_session_relay.json:/unispy-server/common/config/defaults.json:ro
     ports:
     - 27901:27901/udp

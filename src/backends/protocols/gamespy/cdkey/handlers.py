@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 
 from backends.library.abstractions.handler_base import HandlerBase
-from core.contracts.gcdkey.results import ExpireResult, PacketResult
+from core.contracts.cdkey.results import ExpireResult, PacketResult
 
 from .data import process
 from .requests import PacketRequest

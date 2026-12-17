@@ -4,7 +4,7 @@ from pydantic import field_validator
 
 import backends.library.abstractions.contracts as lib
 import core.contracts.base as core
-import core.contracts.gcdkey.requests as fnt
+import core.contracts.cdkey.requests as fnt
 import core.contracts.services as services
 
 

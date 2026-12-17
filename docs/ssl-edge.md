@@ -31,18 +31,18 @@ SNI certificates and optional DNAS routing.
 ## Enable the listener
 
 The combined frontend leaves SSL Edge disabled unless it finds an SSLEdge
-entry in the servers configuration or ssl_edge.json → options.ssl_edge.enabled is true.
+entry in the servers configuration or common.json → options.ssl_edge.enabled is true.
 An explicit false disables it even when the entry exists. To try modern TLS
 locally, point the following JSON settings at
 your certificate chain, private key and running WebServices listener.
 
 ```sh
 export PYTHONPATH="$PWD/src"
-# ssl_edge.json → options.ssl_edge.enabled = 1
-# ssl_edge.json → options.ssl_edge.bind_addr = 127.0.0.1:8443
-# ssl_edge.json → options.ssl_edge.upstream_addr = 127.0.0.1:80
-# ssl_edge.json → options.ssl_edge.modern_cert_file = /run/certs/service-chain.pem
-# ssl_edge.json → options.ssl_edge.modern_key_file = /run/certs/service-key.pem
+# common.json → options.ssl_edge.enabled = 1
+# common.json → options.ssl_edge.bind_addr = 127.0.0.1:8443
+# common.json → options.ssl_edge.upstream_addr = 127.0.0.1:80
+# common.json → options.ssl_edge.modern_cert_file = /run/certs/service-chain.pem
+# common.json → options.ssl_edge.modern_key_file = /run/certs/service-key.pem
 python -m frontends.app
 ```
 
@@ -54,7 +54,7 @@ run two listeners on the same address and port.
 
 ## Routing and limits
 
-Use lowercase fields under `ssl_edge.json → options.ssl_edge` for the tables below. The upstream
+Use lowercase fields under `common.json → options.ssl_edge` for the tables below. The upstream
 accepts a DNS hostname or literal IP and a port. Enclose IPv6 literals in
 brackets. The configured destination is resolved at startup. Client SNI
 and HTTP headers never supply the destination.

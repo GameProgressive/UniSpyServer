@@ -8,7 +8,7 @@ services:
     volumes:
     - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
     - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
-    - ../../../common/config/relay.json:/unispy-server/common/config/relay.json:ro
+    - ../../../common/config/common.json:/unispy-server/common/config/common.json:ro
     - ../../../common/config/docker/relay.json:/unispy-server/common/config/defaults.json:ro
     - ${UNISPY_RELAY_DIR:-/etc/unispy/relay}:/run/relay:ro
     ports:
@@ -22,7 +22,7 @@ services:
     volumes:
     - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
     - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
-    - ../../../common/config/relay.json:/unispy-server/common/config/relay.json:ro
+    - ../../../common/config/common.json:/unispy-server/common/config/common.json:ro
     - ../../../common/config/docker/relay-player.json:/unispy-server/common/config/defaults.json:ro
     - ${UNISPY_PLAYER_DIR:-/etc/unispy/player}:/run/player:ro
 networks:

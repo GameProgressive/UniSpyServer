@@ -94,7 +94,7 @@ The wc24-mail builder supports challenge, challenge_script, records, inv_reply
 and visible_invite in mail.kind. Its JSON result can be submitted to the
 WiiConnect24 mail route. Building a message alone never queues it.
 
-Run the backend tests in a disposable CI database with backend.json → options.test.postgres=1.
+Run the backend tests in a disposable CI database with unittest.json → options.test.postgres=1.
 
 ~~~sh
 python -m unittest tests.integration.dwc.wc24.dwc_wc24_tests tests.integration.dwc.mkw.dwc_mkw_tests

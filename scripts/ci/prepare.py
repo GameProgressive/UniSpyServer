@@ -102,7 +102,12 @@ configs = {
     p.stem: json.loads(p.read_text()) for p in Path("common/config").glob("*.json")
 }
 c = configs["backend"] = json.loads(Path("common/backend.example.json").read_text())
-c.update(token_secret_key=secrets.token_hex(32), is_check_public_ip=False)
+configs.update(
+    {
+        "private/" + p.stem: json.loads(p.read_text())
+        for p in Path("common/private.example").glob("*.json")
+    }
+)
 c["postgresql"].update(
     server="127.0.0.1",
     port=5432,
@@ -176,6 +181,7 @@ if mode == "direct":
 def write_role(name, exclude="", **extra):
     directory = work / name
     directory.mkdir()
+    (directory / "private").mkdir()
     remaining = {**overrides, **extra}
     for module, data in deepcopy(configs).items():
         for section, fields in data.get("options", {}).items():
@@ -183,6 +189,20 @@ def write_role(name, exclude="", **extra):
                 option = f"{section}_{key}".upper()
                 if option in remaining:
                     fields[key] = remaining.pop(option)
+        if (
+            exclude == "backend"
+            and module.startswith("private/")
+            and module
+            not in (
+                "private/gamespy_pcm",
+                "private/relay",
+                "private/ea",
+                "private/ea_matchbot",
+            )
+        ):
+            continue
+        if exclude == "frontend" and module in ("private/ea", "private/ea_matchbot"):
+            continue
         if module != exclude:
             (directory / (module + ".json")).write_text(json.dumps(data))
     if remaining:

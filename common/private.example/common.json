@@ -1,8 +1,9 @@
 {
-  "servers": {},
   "options": {
+    "relay": {
+      "signing_key": null
+    },
     "public_api": {
-      "bind": null,
       "service_token": null
     }
   }

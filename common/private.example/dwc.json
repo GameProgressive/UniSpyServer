@@ -1,0 +1,11 @@
+{
+  "options": {
+    "pkmn_gts": {
+      "gen4_key": null,
+      "gen5_key": null
+    },
+    "remote_auth": {
+      "token_ttl_secs": null
+    }
+  }
+}
