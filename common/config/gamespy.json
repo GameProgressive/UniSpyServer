@@ -7,55 +7,55 @@
       "listening_port": 29900
     },
     "PresenceSearchPlayer": {
-      "server_id": "950b7638-a90d-469b-ac1f-861e63c8c613",
+      "server_id": "f1978eff-8631-459f-9040-80f43c97a509",
       "server_name": "PresenceSearchPlayer",
       "listening_address": "0.0.0.0",
       "listening_port": 29901
     },
     "CDKey": {
-      "server_id": "950b7638-a90d-469b-ac1f-861e63c8c613",
+      "server_id": "0270a33d-34f9-4ad4-a8e6-ec41d1dbb380",
       "server_name": "CDKey",
       "listening_address": "0.0.0.0",
       "listening_port": 29910
     },
     "ServerBrowserV1": {
-      "server_id": "950b7638-a90d-469b-ac1f-861e63c8c613",
+      "server_id": "3e8e966e-3346-4d3a-9858-b9e35807339b",
       "server_name": "ServerBrowserV1",
       "listening_address": "0.0.0.0",
       "listening_port": 28900
     },
     "ServerBrowserV2": {
-      "server_id": "950b7638-a90d-469b-ac1f-861e63c8c613",
+      "server_id": "a8ded8a6-9cb3-4bac-90b0-3250d74147cd",
       "server_name": "ServerBrowserV2",
       "listening_address": "0.0.0.0",
       "listening_port": 28910
     },
     "QueryReport": {
-      "server_id": "950b7638-a90d-469b-ac1f-861e63c8c613",
+      "server_id": "21ac5f67-26c2-419a-98ab-4376d9587506",
       "server_name": "QueryReport",
       "listening_address": "0.0.0.0",
       "listening_port": 27900
     },
     "NatNegotiation": {
-      "server_id": "950b7638-a90d-469b-ac1f-861e63c8c613",
+      "server_id": "eacf6870-a757-4c1e-95c1-28b36bef8b56",
       "server_name": "NatNegotiation",
       "listening_address": "0.0.0.0",
       "listening_port": 27901
     },
     "GameStatus": {
-      "server_id": "950b7638-a90d-469b-ac1f-861e63c8c613",
+      "server_id": "01283d77-81fe-4c9e-abc3-bb673c4aef44",
       "server_name": "GameStatus",
       "listening_address": "0.0.0.0",
       "listening_port": 29920
     },
     "Chat": {
-      "server_id": "950b7638-a90d-469b-ac1f-861e63c8c613",
+      "server_id": "3ecdc62c-8cc9-4461-917d-8478c4ae480b",
       "server_name": "Chat",
       "listening_address": "0.0.0.0",
       "listening_port": 6667
     },
     "WebServices": {
-      "server_id": "950b7638-a90d-469b-ac1f-861e63c8c613",
+      "server_id": "39077370-2dbd-4f38-888f-93d64ac6eb50",
       "server_name": "WebServices",
       "listening_address": "0.0.0.0",
       "listening_port": 80

@@ -5,7 +5,6 @@ import ssl
 from contextlib import closing
 from typing import TYPE_CHECKING
 
-from .certificates import ConsoleCertificates
 from .config import TlsConfig
 from .modern import modern_context
 
@@ -19,21 +18,20 @@ class TlsAcceptor:
     def __init__(self, config: TlsConfig):
         self.config = config
         self.modern = modern_context(config)
-        self.console = ConsoleCertificates(config) if config.allow_legacy else None
+        self.console = None
+        if config.allow_legacy:
+            from .legacy import Identity
 
-    def accept(self, sock: socket.socket) -> tuple[ssl.SSLSocket | LegacySocket, bool]:
+            self.console = Identity.load(*config.default_identity)
+
+    def accept(self, sock: socket.socket) -> ssl.SSLSocket | LegacySocket:
         config = self.config
         if self.console is not None:
             from .legacy import accept, peek_hello
 
             hello = peek_hello(sock, config.client_hello_timeout_secs)
             if hello.path != "modern":
-                identity = self.console.select(hello)
-                stream = accept(sock, hello, identity, config.handshake_timeout_secs)
-                return (
-                    stream,
-                    hello.path == "sce_dnas",
-                )
+                return accept(sock, hello, self.console, config.handshake_timeout_secs)
         else:
             sock.settimeout(config.client_hello_timeout_secs)
             if not sock.recv(1, socket.MSG_PEEK):
@@ -44,12 +42,12 @@ class TlsAcceptor:
             accepted.settimeout(config.handshake_timeout_secs)
             return self.modern.wrap_socket(
                 accepted, server_side=True, suppress_ragged_eofs=False
-            ), False
+            )
 
     def dispatch(self, request: socket.socket, client_address, server) -> None:
         """Handshake inside the bounded worker before dispatching application data."""
         try:
-            stream, _ = self.accept(request)
+            stream = self.accept(request)
         except (OSError, ValueError):
             return
         with closing(stream):

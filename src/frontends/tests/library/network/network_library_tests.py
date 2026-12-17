@@ -231,6 +231,49 @@ class TransportTests(unittest.TestCase):
         self.assertEqual(packet["data"]["raw_request"], "")
         conn.handler.request.sendall.assert_called_once_with(b"reply")
 
+    def test_configured_id_is_used_for_every_route(self):
+        template_id = self.config.server_id
+        first, second = self.launch(TcpService), self.launch(TcpService)
+        self.assertEqual(self.config.server_id, template_id)
+        self.assertNotEqual(first._instance, second._instance)
+        with patch(
+            "frontends.library.abstractions.server_launcher.WebSocketListener"
+        ) as broker:
+            for service in (first, second):
+                service._start_websocket()
+                route = str(template_id)
+                self.assertEqual(service._registration()["info"]["server_id"], route)
+                self.assertEqual(
+                    service._registration()["data"]["config"]["server_id"], route
+                )
+                self.assertEqual(
+                    service._network_server.unispy_param.config.server_id,
+                    service.config.server_id,
+                )
+                self.assertEqual(
+                    urlsplit(broker.call_args.kwargs["url"]).query, "server_id=" + route
+                )
+
+    def test_duplicate_registration_stops_startup(self):
+        from frontends.library.abstractions.server_launcher import ServicesFactory
+
+        service = ServiceBase(self.config, Echo, TcpService)
+        with (
+            patch.object(
+                backend,
+                "post_json",
+                return_value=(409, {"detail": "duplicate server ID"}),
+            ),
+            patch.object(backend, "post") as unregister,
+            patch.object(service, "start") as start,
+            patch("builtins.print"),
+            self.assertRaisesRegex(RuntimeError, "409"),
+        ):
+            ServicesFactory([service]).start()
+        start.assert_not_called()
+        unregister.assert_not_called()
+        self.assertFalse(service._scheduler.jobs)
+
     def test_lifecycle_keeps_instance_after_rejected_heartbeat(self):
         with (
             patch.object(

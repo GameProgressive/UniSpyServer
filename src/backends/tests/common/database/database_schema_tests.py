@@ -262,13 +262,18 @@ class SchemaTests(unittest.TestCase):
             }
 
         register.register_services(config, "127.0.0.1", old, db=session)
+        with self.assertRaises(register.LeaseConflict):
+            register.register_services(dwc, "127.0.0.1", nintendo, db=session)
+        with self.assertRaises(register.LeaseConflict):
+            register.register_services(config, "127.0.0.1", current, db=session)
+        self.assertTrue(register.unregister(server, "Test", old, db=session))
         register.register_services(dwc, "127.0.0.1", nintendo, db=session)
-        register.register_services(config, "127.0.0.1", current, db=session)
         self.assertFalse(register.unregister(server, "Test", old, db=session))
-        self.assertEqual(states(), {"gamespy": True, "dwc": True})
+        self.assertEqual(states(), {"gamespy": False, "dwc": True})
         self.assertTrue(
             register.unregister(server, "Test", nintendo, "dwc", db=session)
         )
+        register.register_services(config, "127.0.0.1", current, db=session)
         self.assertEqual(states(), {"gamespy": True, "dwc": False})
         self.assertTrue(register.unregister(server, "Test", current, db=session))
         self.assertEqual(states(), {"gamespy": False, "dwc": False})

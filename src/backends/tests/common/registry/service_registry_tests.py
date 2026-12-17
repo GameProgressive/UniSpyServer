@@ -15,7 +15,6 @@ from backends.library.database.common import FrontendInfo
 from backends.library.database.engine import get_engine
 from backends.routers.common.services import router
 from backends.services import register
-from core.configs import ServerConfig
 from core.settings import runtime_options
 
 
@@ -86,19 +85,9 @@ class RegistryTests(TestCase):
             self.post("").json(), {"status": "online", "ttl": register.LEASE_SECONDS}
         )
         self.assertEqual(self.post("heartbeat").status_code, 200)
-        self.assertEqual(
-            self.post("register", self.old, protocol="dwc").status_code, 200
-        )
-        self.assertEqual(
-            self.post("register", self.current, server_name="Other").status_code, 200
-        )
-        self.assertEqual(len(self.discover()), 3)
-        self.assertEqual(len(self.discover(name="Directory", online=True)), 2)
-        self.assertEqual(
-            self.post("unregister", self.old, protocol="dwc").json(), {"removed": True}
-        )
-        offline = self.discover(online=False)
-        self.assertEqual([s["protocol"] for s in offline], ["dwc"])
+        for fields in ({"protocol": "dwc"}, {"server_name": "Other"}, {}):
+            self.assertEqual(self.post("register", self.old, **fields).status_code, 409)
+        self.assertEqual(len(self.discover()), 1)
         rows = self.discover("/services/gamespy/Directory", online=True)
         self.assertEqual(
             rows, self.discover(protocol="gamespy", server_name="Directory")
@@ -120,6 +109,11 @@ class RegistryTests(TestCase):
     def test_stale_heartbeat_and_unregister_after_expiry(self):
         self.assertEqual(self.post("heartbeat", self.old).status_code, 409)
         self.assertEqual(self.post("register", self.old).status_code, 200)
+        self.assertEqual(
+            self.post("register", self.current, listening_port=2222).status_code, 409
+        )
+        self.assertEqual(self.discover(online=True)[0]["listening_port"], 1111)
+        self.expire()
         self.assertEqual(
             self.post("register", self.current, listening_port=2222).status_code, 200
         )
@@ -163,48 +157,28 @@ class RegistryTests(TestCase):
         self.assertEqual(self.post("heartbeat", self.old).status_code, 409)
         self.assertEqual(len(self.discover(online=True)), 1)
 
-    def test_concurrent_replacement_and_old_heartbeat(self):
-        config = ServerConfig.model_validate(self.body)
-        with Session(get_engine()) as session, session.begin():
-            register.register_services(config, "127.0.0.1", self.old, session)
+    def test_concurrent_first_registration(self):
         barrier = Barrier(2, timeout=5)
 
-        def renew():
+        def claim(instance, name):
             barrier.wait()
-            try:
-                with Session(get_engine()) as session, session.begin():
-                    register.heartbeat_services(config, "127.0.0.1", self.old, session)
-            except register.LeaseConflict:
-                # The new registration already won the row lock.
-                pass
+            return self.post("register", instance, server_name=name).status_code
 
-        with ThreadPoolExecutor(max_workers=1) as pool:
-            old = pool.submit(renew)
-            barrier.wait()
-            self.assertEqual(
-                self.post("register", self.current, listening_port=2222).status_code,
-                200,
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            one = pool.submit(claim, self.old, "Chat")
+            two = pool.submit(claim, self.current, "QueryReport")
+            self.assertCountEqual(
+                [one.result(timeout=5), two.result(timeout=5)], [200, 409]
             )
-            old.result(timeout=5)
+        self.assertEqual(len(self.discover(online=True)), 1)
+
+    def test_expired_route_cannot_displace_another_service(self):
+        self.assertEqual(self.post("register", self.old).status_code, 200)
+        self.expire()
+        self.assertEqual(
+            self.post("register", self.current, server_name="Other").status_code, 200
+        )
         self.assertEqual(self.post("heartbeat", self.old).status_code, 409)
-        self.assertEqual(self.discover(online=True)[0]["listening_port"], 2222)
-
-    def test_shared_id_has_independent_service_heartbeats(self):
-        for name in ("Chat", "QueryReport"):
-            self.assertEqual(
-                self.post("register", self.current, server_name=name).status_code, 200
-            )
         self.assertEqual(
-            self.post("unregister", self.current, server_name="Chat").json(),
-            {"removed": True},
-        )
-        self.assertEqual(
-            self.post("heartbeat", self.current, server_name="Chat").status_code, 409
-        )
-        self.assertEqual(
-            self.post("heartbeat", self.current, server_name="QueryReport").status_code,
-            200,
-        )
-        self.assertEqual(
-            [row["server_name"] for row in self.discover(online=True)], ["QueryReport"]
+            [row["server_name"] for row in self.discover(online=True)], ["Other"]
         )

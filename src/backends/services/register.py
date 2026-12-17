@@ -28,7 +28,7 @@ def _online():
 
 
 class LeaseConflict(Exception):
-    """A heartbeat cannot register a new frontend or replace another one."""
+    """The requested server ID is busy or the caller does not own the lease."""
 
 
 def init_registry(session: Session) -> None:
@@ -50,6 +50,21 @@ def _activate(
 ) -> dict:
     if instance == REVOKED:
         raise LeaseConflict("A nonzero instance UUID is required")
+    # Serialize claims even when no row exists yet. The historical unique
+    # constraint includes protocol and name, but a live UUID is global.
+    lock_key = int.from_bytes(config.server_id.bytes[:8], "big", signed=True)
+    db.execute(select(func.pg_advisory_xact_lock(lock_key)))
+    active = select(FrontendInfo.id).where(
+        FrontendInfo.server_id == config.server_id, _online()
+    )
+    if renew:
+        # The owner may renew its own row, never revive a superseded route.
+        active = active.where(
+            (FrontendInfo.protocol != config.protocol)
+            | (FrontendInfo.server_name != config.server_name)
+        )
+    if db.scalar(active) is not None:
+        raise LeaseConflict(f"Server ID {config.server_id} is already registered")
     metadata = {
         "instance_id": instance,
         "external_ip": external_ip,

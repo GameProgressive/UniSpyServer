@@ -33,8 +33,8 @@ from frontends.library.network.tls.legacy import Identity, LegacySocket
 from .legacy_ssl_tests import console_client
 
 
-def _identity(folder: Path, host: str) -> tuple[Path, Path]:
-    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+def _identity(folder: Path, host: str, bits: int = 2048) -> tuple[Path, Path]:
+    key = rsa.generate_private_key(public_exponent=65537, key_size=bits)
     name = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, host)])
     now = datetime.now(UTC)
     cert = (
@@ -81,7 +81,20 @@ class TransportTlsTests(unittest.TestCase):
 
     def setUp(self):
         self.pool = self.enterContext(ThreadPoolExecutor(max_workers=2))
-        self.listener = self.enterContext(socket.create_server(("127.0.0.1", 0)))
+
+    def test_console_only_identity(self):
+        directory = Path(self.enterContext(TemporaryDirectory()))
+        files = _identity(directory, "console.test", bits=1024)
+        acceptor = TlsAcceptor(TlsConfig(default_identity=files, allow_legacy=True))
+        left, right = socket.socketpair()
+        with left, right:
+            right.settimeout(3)
+            future = self.pool.submit(acceptor.accept, left)
+            client = console_client(right, Identity.load(*files))
+            server = future.result(timeout=3)
+            self.addCleanup(server.close)
+            client.sendall(b"ping")
+            self.assertEqual(server.recv(4), b"ping")
 
     def test_shared_listener_and_quic_identity(self):
         from frontends.gamespy.protocols.quic_relay.applications.path import (
@@ -106,7 +119,7 @@ class TransportTlsTests(unittest.TestCase):
                 right.settimeout(3)
                 future = self.pool.submit(acceptor.accept, left)
                 with client.wrap_socket(right, server_hostname="localhost") as conn:
-                    server, _ = future.result(timeout=3)
+                    server = future.result(timeout=3)
                     assert isinstance(server, ssl.SSLSocket)
                     with server:
                         self.assertEqual(conn.getpeercert(binary_form=True), expected)

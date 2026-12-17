@@ -12,6 +12,10 @@ The handshake, certificate selection and record processing live in
 
 FESL, BlazeRedirector and WebServices use the shared identity. Legacy handshakes require explicit opt-in. NP uses modern TLS only.
 
+Each listener uses one certificate and key for both modern and enabled
+legacy handshakes. The shared identity is embedded in Python and is public.
+Client fingerprints select legacy framing only. GameSpy Web Auth credentials
+are separate and retain their existing configuration and signing flow.
 
 Use HttpsService for HTTP and SSLService for raw TCP. Both use network/tls
 inside bounded workers. For HTTPS on port 443, set the WebServices listening

@@ -4,6 +4,33 @@ Use the section for the layer being edited. Frontend requests parse wire input.
 Backend requests wrap the shared contract in `data`. Only the frontend uses
 `_response` and `sending_buffer`. The backend uses `response`.
 
+## Frontend deployment and trust boundaries
+
+The frontend runs on the user's device as a protocol adapter between the
+game and the backend. Keep game-facing communication, including SSL/TLS,
+as simple as the game requires. Game compatibility keys and certificates
+may be embedded directly in Python. Treat these distributed keys as public
+and never use them to establish trust in the frontend or the backend.
+
+Read each listener's server_id from configuration and use it unchanged.
+The backend must reject duplicate online UUIDs across protocols and service
+names with HTTP 409. A per-launch instance UUID tracks lease ownership only.
+
+For now, retain plaintext HTTP and WebSocket (WS) communication with the
+backend. Keep existing listener addresses and deployment defaults unchanged.
+Do not send UniSpyNet login credentials or JWTs over plaintext connections.
+
+In a later phase, the frontend will load the backend certificate or trusted
+CA certificate from a file at startup and verify the backend's identity
+and hostname over HTTPS and WSS. The frontend will then log in to the
+backend with an account registered on UniSpyNet. After successful login,
+the backend will issue a JWT and validate it on subsequent requests and
+WebSocket connections. Keep backend private keys and JWT signing keys
+on the backend.
+
+GameSpy Web Auth certificates and keys are independent of transport TLS.
+Preserve their existing configuration, issuance and verification behavior.
+
 ## Frontend protocol contracts
 
 Apply these rules to every new or modified frontend protocol command under

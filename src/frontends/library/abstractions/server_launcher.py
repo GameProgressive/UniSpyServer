@@ -123,6 +123,10 @@ class ServiceBase:
             timeout=(1, 2),
             headers={"Content-Type": "application/json"},
         )
+        if status == 409 and url.endswith("/register"):
+            raise RuntimeError(
+                f"Frontend registration rejected (HTTP 409): {data.get('detail', 'duplicate server ID')}"
+            )
         if status != 200:
             raise UniSpyException(f"Backend registration failed (HTTP {status})")
         return data
@@ -190,10 +194,11 @@ class ServicesFactory:
             for launcher in self._launchers:
                 cleanup.callback(launcher.stop)
             self.__show_unispy_logo()
+            # Check ownership before opening routed WebSockets or serving games.
+            self._run_post_tasks()
             self._launch_servers()
             print("Server successfully launched.")
             print("Press ctr+c to Quit")
-            self._run_post_tasks()
             self._keep_running()
 
     def _run_post_tasks(self):
