@@ -111,7 +111,12 @@ class RegistrationIntegrationTests(unittest.TestCase):
         req = RequestBase.model_construct(
             info=SimpleNamespace(client_ip="127.0.0.1"),
             data=SimpleNamespace(
-                email=email, password="fixture", nick=nick, namespace_id=0, product_id=1
+                game_name="fixture",
+                email=email,
+                password="fixture",
+                nick=nick,
+                namespace_id=0,
+                product_id=1,
             ),
         )
         with patch.object(
