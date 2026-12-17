@@ -1,18 +1,14 @@
 from contextlib import ExitStack
-from frontends.library.abstractions.server_launcher import ServiceBase
 from frontends.library.abstractions.server_launcher import ServicesFactory
 from frontends.library.extentions.debug_helper import DebugHelper
-from frontends.library.network.listener import Service as ListenerService
+from frontends.library.network.listener import ServiceBase
 from frontends.library.network.listener import TcpService, UdpService
 from frontends.library.transport.peers import Peers
 
 from .client import Client
 
 
-class Service(ListenerService):
-    protocol_client = Client
-    listeners = ("Theater",)
-
+class Service(ServiceBase):
     def __init__(self, routing: Peers | None = None) -> None:
         super().__init__(
             config_name="Theater",
@@ -22,10 +18,7 @@ class Service(ListenerService):
         )
 
 
-class TheaterServerService(ListenerService):
-    protocol_client = Client
-    listeners = ("TheaterServer",)
-
+class TheaterServerService(ServiceBase):
     def __init__(self, routing: Peers | None = None) -> None:
         super().__init__(
             config_name="TheaterServer",
@@ -35,10 +28,7 @@ class TheaterServerService(ListenerService):
         )
 
 
-class TheaterUDPService(ListenerService):
-    protocol_client = Client
-    listeners = ("TheaterUDP",)
-
+class TheaterUDPService(ServiceBase):
     def __init__(self, routing: Peers | None = None) -> None:
         super().__init__(
             config_name="TheaterUDP",
@@ -48,10 +38,7 @@ class TheaterUDPService(ListenerService):
         )
 
 
-class TheaterServerUDPService(ListenerService):
-    protocol_client = Client
-    listeners = ("TheaterServerUDP",)
-
+class TheaterServerUDPService(ServiceBase):
     def __init__(self, routing: Peers | None = None) -> None:
         super().__init__(
             config_name="TheaterServerUDP",

@@ -42,7 +42,7 @@ class GatewayTests(unittest.TestCase):
             self.assertEqual(response.status_code, 200)
             return response.json()["result"]
 
-        from frontends.tests.support.gateway_listeners import service_type
+        from frontends.public_api.protocols.service.applications.client import Client
         from frontends.tests.support.replay import adapted, client_for
 
         duplicate = adapted(
@@ -61,9 +61,7 @@ class GatewayTests(unittest.TestCase):
             ).json()["result"],
         ):
             request = Request(method="GET", path="/healthz", client_port=1024)
-            peer = client_for(
-                service_type("PublicAPI").protocol_client, "PublicAPI", request
-            )
+            peer = client_for(Client, "PublicAPI", request)
             assert isinstance(peer, gateway.GatewayClient)
             self.assertEqual(
                 peer.exchange(request).body,

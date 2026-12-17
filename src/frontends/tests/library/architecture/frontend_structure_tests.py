@@ -57,25 +57,36 @@ class StructureTests(TestCase):
         from core.contracts.nintendo_wifi_connection.services import ServiceName
         from core.contracts.listeners import ENDPOINTS
         from frontends.tests.support.gateway_listeners import service_type
+        from frontends.tests.support.listener_binding import client_type
         from frontends.tests.support.console_listeners import service_type as console
         from frontends.library.abstractions.server_launcher import ServiceBase
 
+        from unittest.mock import patch
+
+        def check_binding(cls, name):
+            self.assertTrue(issubclass(cls, ServiceBase))
+            with patch.object(
+                cls.__base__, "__init__", autospec=True, return_value=None
+            ) as init:
+                cls()
+            init.assert_called_once()
+            binding = init.call_args.kwargs
+            self.assertEqual(binding["config_name"], name)
+            self.assertIs(binding["client_cls"], client_type(cls))
+            return binding["client_cls"]
+
         for name, spec in ENDPOINTS.items():
             with self.subTest(name=name):
-                cls = service_type(name)
-                self.assertTrue(issubclass(cls, ServiceBase))
-                self.assertIn(name, cls.listeners)
+                client = check_binding(service_type(name), name)
                 self.assertEqual(
-                    cls.protocol_client.__module__,
+                    client.__module__,
                     f"{frontend_package(spec.family, spec.module)}.applications.client",
                 )
         for listener in ServiceName:
             with self.subTest(name=listener):
-                cls = console(listener)
-                self.assertIn(listener.value, cls.listeners)
-                self.assertTrue(issubclass(cls, ServiceBase))
+                client = check_binding(console(listener), listener.value)
                 self.assertTrue(
-                    cls.protocol_client.__module__.startswith(
+                    client.__module__.startswith(
                         "frontends.nintendo_wifi_connection.protocols."
                     )
                 )
@@ -86,6 +97,7 @@ class StructureTests(TestCase):
         from core.contracts.nintendo_wifi_connection.services import ServiceName
         from core.contracts.listeners import ENDPOINTS
         from frontends.tests.support.gateway_listeners import service_type
+        from frontends.tests.support.listener_binding import client_type
         from frontends.tests.support.console_listeners import service_type as console
         from frontends.library.abstractions.client import ClientBase
         from frontends.library.abstractions.handler import CmdHandlerBase
@@ -95,7 +107,7 @@ class StructureTests(TestCase):
         services.extend(console(service) for service in ServiceName)
         modules = {}
         for service in services:
-            client = service.protocol_client
+            client = client_type(service)
             package = service.__module__.rsplit(".", 1)[0]
             self.assertTrue(issubclass(client, ClientBase))
             self.assertEqual(client.__module__, package + ".client")

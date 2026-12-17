@@ -1,18 +1,14 @@
 from contextlib import ExitStack
-from frontends.library.abstractions.server_launcher import ServiceBase
 from frontends.library.abstractions.server_launcher import ServicesFactory
 from frontends.library.extentions.debug_helper import DebugHelper
-from frontends.library.network.listener import Service as ListenerService
+from frontends.library.network.listener import ServiceBase
 from frontends.library.network.listener import TcpService, UdpService
 from frontends.library.transport.peers import Peers
 
 from .client import Client
 
 
-class Service(ListenerService):
-    protocol_client = Client
-    listeners = ("DME",)
-
+class Service(ServiceBase):
     def __init__(self, routing: Peers | None = None) -> None:
         super().__init__(
             config_name="DME",
@@ -22,10 +18,7 @@ class Service(ListenerService):
         )
 
 
-class DMEUDPService(ListenerService):
-    protocol_client = Client
-    listeners = ("DMEUDP",)
-
+class DMEUDPService(ServiceBase):
     def __init__(self, routing: Peers | None = None) -> None:
         super().__init__(
             config_name="DMEUDP",
@@ -35,10 +28,7 @@ class DMEUDPService(ListenerService):
         )
 
 
-class DMENatService(ListenerService):
-    protocol_client = Client
-    listeners = ("DMENat",)
-
+class DMENatService(ServiceBase):
     def __init__(self, routing: Peers | None = None) -> None:
         super().__init__(
             config_name="DMENat",

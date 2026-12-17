@@ -1,17 +1,12 @@
 from frontends.library.abstractions.server_launcher import ServicesFactory
 from frontends.library.extentions.debug_helper import DebugHelper
-from frontends.nintendo_wifi_connection.listener import (
-    Service as ListenerService,
-)
+from frontends.nintendo_wifi_connection.listener import ServiceBase
 from frontends.library.network.http_handler import HttpService
 
 from .client import Client
 
 
-class Service(ListenerService):
-    protocol_client = Client
-    listeners = ("GameStats2",)
-
+class Service(ServiceBase):
     def __init__(self) -> None:
         super().__init__(
             config_name="GameStats2",

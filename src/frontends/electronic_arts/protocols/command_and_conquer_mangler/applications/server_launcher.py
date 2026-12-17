@@ -4,7 +4,7 @@ import socket
 from ipaddress import ip_address
 
 from core.contracts.listeners import Endpoint
-from frontends.library.network.listener import Service as ListenerService
+from frontends.library.network.listener import ServiceBase
 from frontends.library.network.listener import UdpService
 from frontends.library.abstractions.connections import ServerParams
 from frontends.library.transport.peers import Peers
@@ -40,10 +40,8 @@ class ManglerUdpService(UdpService):
             self.extra.callback(peers.bind(spec, sock))
 
 
-class Service(ListenerService):
+class Service(ServiceBase):
     requests_per_second = 200
-    protocol_client = Client
-    listeners = ("CNCMangler",)
 
     def __init__(self, routing: Peers | None = None) -> None:
         super().__init__(

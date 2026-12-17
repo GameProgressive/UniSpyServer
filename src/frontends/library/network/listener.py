@@ -9,7 +9,7 @@ from ..abstractions.connections import (
     ServerParams,
     WorkerMixin,
 )
-from ..abstractions.server_launcher import ServiceBase
+from ..abstractions.server_launcher import ServiceBase as BaseService
 from .http_wire import RateLimit
 from .parameters import ListenerParams
 from .stream import Connection, Datagram, Peers
@@ -44,8 +44,7 @@ class UdpService(BaseUdpService):
             self.extra.close()
 
 
-class Service(ServiceBase):
-    protocol_client: type[GatewayClient]
+class ServiceBase(BaseService):
     requests_per_second: int | None = None
 
     @staticmethod

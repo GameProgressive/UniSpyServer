@@ -1,8 +1,7 @@
 from contextlib import ExitStack
-from frontends.library.abstractions.server_launcher import ServiceBase
 from frontends.library.abstractions.server_launcher import ServicesFactory
 from frontends.library.extentions.debug_helper import DebugHelper
-from frontends.library.network.listener import Service as ListenerService
+from frontends.library.network.listener import ServiceBase
 from frontends.library.network.listener import TcpService
 from frontends.library.network.http_handler import HttpService
 from frontends.library.transport.peers import Peers
@@ -10,10 +9,7 @@ from frontends.library.transport.peers import Peers
 from .client import Client
 
 
-class Service(ListenerService):
-    protocol_client = Client
-    listeners = ("CNCOnline",)
-
+class Service(ServiceBase):
     def __init__(self, routing: Peers | None = None) -> None:
         super().__init__(
             config_name="CNCOnline",
@@ -23,10 +19,8 @@ class Service(ListenerService):
         )
 
 
-class CNCLadderService(ListenerService):
+class CNCLadderService(ServiceBase):
     requests_per_second = 20
-    protocol_client = Client
-    listeners = ("CNCLadder",)
 
     def __init__(self, routing: Peers | None = None) -> None:
         super().__init__(

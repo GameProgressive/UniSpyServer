@@ -1,9 +1,8 @@
 from contextlib import ExitStack
-from frontends.library.abstractions.server_launcher import ServiceBase
 from frontends.library.abstractions.server_launcher import ServicesFactory
 from frontends.library.extentions.debug_helper import DebugHelper
 from core.contracts.listeners import Endpoint
-from frontends.library.network.listener import Service as ListenerService
+from frontends.library.network.listener import ServiceBase
 from frontends.library.network.listener import TcpService, UdpService
 from frontends.library.network.tls.acceptor import TlsAcceptor
 from frontends.library.network.tls.config import TlsConfig
@@ -12,10 +11,7 @@ from frontends.library.transport.peers import Peers
 from .client import Client
 
 
-class Service(ListenerService):
-    protocol_client = Client
-    listeners = ("NP",)
-
+class Service(ServiceBase):
     def __init__(self, routing: Peers | None = None) -> None:
         super().__init__(
             config_name="NP",
@@ -31,10 +27,7 @@ class Service(ListenerService):
         return TlsAcceptor(TlsConfig.shared("NP"))
 
 
-class NPUDPService(ListenerService):
-    protocol_client = Client
-    listeners = ("NPUDP",)
-
+class NPUDPService(ServiceBase):
     def __init__(self, routing: Peers | None = None) -> None:
         super().__init__(
             config_name="NPUDP",

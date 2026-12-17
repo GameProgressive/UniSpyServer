@@ -7,6 +7,7 @@ from core.configs import ServerConfig
 from core.contracts.listeners import ENDPOINTS
 from core.log_manager import GLOBAL_LOGGER
 from .gateway_listeners import service_type
+from .listener_binding import client_type
 from frontends.library.abstractions.connections import ConnectionBase, ServerParams
 from .command_contracts import SERVICES
 
@@ -34,7 +35,7 @@ def client_for(cls, name, packet, server_id=None):
 
 
 def dispatch(name, packet, send, *, channels=None):
-    cls = service_type(name).protocol_client
+    cls = client_type(service_type(name))
     client = client_for(cls, name, packet)
     from frontends.library.transport.gateway import GatewayClient
 
@@ -49,6 +50,6 @@ def console(service, packet, post):
     from .console_listeners import service_type as service_for
     from frontends.nintendo_wifi_connection.transport import ConsoleClient
 
-    client = client_for(service_for(service).protocol_client, service.value, packet)
+    client = client_for(client_type(service_for(service)), service.value, packet)
     assert isinstance(client, ConsoleClient)
     return client.exchange(service, packet, post)

@@ -282,6 +282,7 @@ def verify_email(email: str, session: Session) -> bool:
 ## Frontend listener definitions
 
 - Follow `src/frontends/gamespy/protocols/presence_search_player/applications/server_launcher.py`. Define one concrete service class for each fixed listener. Pass `config_name`, `client_cls` and `network_server_cls` explicitly to the base constructor.
+- Use the appropriate ServiceBase directly. Keep transport-specific setup in the shared gateway or Nintendo ServiceBase. Do not duplicate constructor bindings as `protocol_client` or `listeners` class attributes or annotations. Verify the arguments passed to the base constructor in tests.
 - Put the listener in `common/config/<module>.json` under `servers` using the four fields in `gamespy.json`. Keep fixed listening ports out of shared protocol contracts and deployment profiles. Keep public endpoints advertised to clients separate from local binds.
 - Instantiate local service classes in each protocol's own `applications/server_launcher.py`. Use a guarded `__main__` entry point, `DebugHelper` and `ServicesFactory`. For multi-listener protocols use a local `services()` factory, share peer routing within the protocol and release partially constructed listeners on failure.
 - Keep reusable transport in `frontends/library`. Production startup must not resolve class names through a registry or depend on test fixtures.

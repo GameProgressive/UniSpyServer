@@ -232,6 +232,24 @@ def protocol_violations():
 
 def frontend_violations():
     root = SRC / "frontends"
+    for filename in ("server_launcher.py", "listener.py"):
+        for path in root.rglob(filename):
+            for cls in ast.walk(ast.parse(path.read_bytes())):
+                if not isinstance(cls, ast.ClassDef):
+                    continue
+                for node in cls.body:
+                    if isinstance(node, ast.Assign):
+                        targets = node.targets
+                    elif isinstance(node, ast.AnnAssign):
+                        targets = [node.target]
+                    else:
+                        continue
+                    for target in targets:
+                        if isinstance(target, ast.Name) and target.id in {
+                            "protocol_client",
+                            "listeners",
+                        }:
+                            yield f"{path}:{node.lineno} use constructor bindings instead of {target.id}"
     for path in (root / "runtime").rglob("*.py"):
         yield f"{path} keep transport in library and service wiring in protocol launchers"
     for legacy in ("gateway", "publishers", "ssl_edge", "relay"):

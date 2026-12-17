@@ -1,7 +1,7 @@
 from core.settings import runtime_options
 from frontends.library.abstractions.client import ClientBase
 from frontends.library.abstractions.connections import NetworkServiceBase, WorkerMixin
-from frontends.library.abstractions.server_launcher import ServiceBase
+from frontends.library.abstractions.server_launcher import ServiceBase as BaseService
 from frontends.library.network.http_wire import RateLimit
 from frontends.library.network.parameters import ListenerParams
 from frontends.library.network.tcp_handler import TcpService
@@ -29,9 +29,7 @@ class TerminalService(TcpService):
     handler_cls = TerminalHandler
 
 
-class Service(ServiceBase):
-    protocol_client: type[ClientBase]
-
+class ServiceBase(BaseService):
     def __init__(
         self,
         config_name: str,
