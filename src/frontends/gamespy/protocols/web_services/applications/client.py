@@ -12,6 +12,7 @@ from frontends.gamespy.library.network.http_handler import (
     HttpData,
     HttpHandler,
 )
+from frontends.library.recorder import recorder
 
 from ..aggregates.enums import ServicePath
 
@@ -71,13 +72,16 @@ class Client(HttpClient):
         if not HttpSwitcher(self, handler).handle():
             super().on_http_request(handler)
 
+    @recorder.capture("received")
     def on_received(self, buffer: bytes) -> None:
         try:
             switcher = self._create_switcher(buffer)
-        except ValueError:
+        except ValueError as exc:
+            recorder.error(exc)
             cast(BaseHTTPRequestHandler, self.connection.handler).send_error(400)
             return
-        except UniSpyException:
+        except UniSpyException as exc:
+            recorder.error(exc)
             cast(BaseHTTPRequestHandler, self.connection.handler).send_error(404)
             return
         switcher.handle()

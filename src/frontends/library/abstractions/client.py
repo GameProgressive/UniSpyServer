@@ -5,6 +5,8 @@ from core.contracts.http_data import HttpData
 from core.exceptions.general import UniSpyException
 from core.listener import LogWriter, ServerConfig
 
+from ..recorder import recorder
+
 if TYPE_CHECKING:
     from .connections import ConnectionBase
     from .contracts import ResponseBase
@@ -68,6 +70,7 @@ class ClientBase:
     def _create_switcher(self, buffer: bytes) -> "SwitcherBase":
         raise NotImplementedError("Override on_received or provide a protocol switcher")
 
+    @recorder.capture("received")
     def on_received(self, buffer: bytes) -> None:
         if not isinstance(buffer, bytes):
             raise UniSpyException("buffer type is invalid")
@@ -76,6 +79,7 @@ class ClientBase:
             buffer = self.crypto.decrypt(buffer)
         self.dispatch_frame(buffer)
 
+    @recorder.capture("decoded")
     def dispatch_frame(
         self, buffer: bytes, *, switcher: "SwitcherBase | None" = None
     ) -> object:
@@ -90,6 +94,7 @@ class ClientBase:
         else:
             return buffer
 
+    @recorder.capture("send")
     def send(self, response: "ResponseBase") -> None:
         from .contracts import ResponseBase
 
@@ -104,11 +109,21 @@ class ClientBase:
         else:
             raise UniSpyException("not supported buffer type")
 
+        recorder.event("built", wire=buffer)
         self.log_network_sending(buffer)
         if self.crypto is not None and isinstance(buffer, bytes):
             buffer = self.crypto.encrypt(buffer)
 
+        self.send_wire(buffer)
+
+    @recorder.capture("write")
+    def send_wire(self, buffer: bytes | HttpData) -> None:
         self.connection.send(buffer)
+        recorder.event(
+            "sent",
+            wire=buffer if self.crypto is None else None,
+            encrypted=self.crypto is not None,
+        )
 
     def log_debug(self, message: str) -> None:
         self.logger.debug(f"{self._log_prefix}: {message}")
@@ -124,7 +139,7 @@ class ClientBase:
 
     def _log_network(self, direction: str, data: object) -> None:
         # Except for explicit per-protocol opt-in, never log credentials or packets.
-        if self.is_log_raw:
+        if self.is_log_raw and recorder.config is None:
             self.logger.info(f"{self._log_prefix} [{direction}] {data}")
         else:
             self.logger.debug(f"{self._log_prefix} [{direction}]")

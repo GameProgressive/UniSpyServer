@@ -78,7 +78,7 @@ class Client(ClientBase):
             )
         )
         self.log_network_sending(buffer)
-        self.connection.send(buffer)
+        self.send_wire(buffer)
 
     @staticmethod
     def websocket_message_callback(message: str) -> None:

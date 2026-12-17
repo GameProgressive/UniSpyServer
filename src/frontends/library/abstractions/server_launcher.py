@@ -18,6 +18,7 @@ from core.version import VERSION
 from ..exceptions.general import UniSpyException
 from ..network.backend_client import backend
 from ..network.websocket import WebSocketListener
+from ..recorder import recorder
 from .client import ClientBase
 from .connections import (
     NetworkServiceBase,
@@ -45,6 +46,8 @@ class ServiceBase:
         self.config = (
             CONFIG.servers[config_name] if isinstance(config_name, str) else config_name
         )
+        if CONFIG.client is not None:
+            recorder.configure(CONFIG.client.protocol_recorder)
         self._instance = uuid4()
         self._scheduler = schedule.Scheduler()
         self._registered = False

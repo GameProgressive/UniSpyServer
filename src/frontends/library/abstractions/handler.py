@@ -5,6 +5,7 @@ from core.exceptions.general import UniSpyException
 
 from ..network.backend_client import backend
 from ..network.envelope import request_body
+from ..recorder import recorder
 from .client import ClientBase
 from .contracts import (
     RequestBase,
@@ -63,8 +64,14 @@ class CmdHandlerBase:
 
     def handle(self) -> None:
         try:
+            recorder.event(
+                "command",
+                command=type(self).__name__,
+                payload=getattr(self, "_request", None),
+            )
             self._run_command()
         except Exception as ex:
+            recorder.error(ex)
             self._handle_exception(ex)
 
     def _run_command(self) -> None:
@@ -73,6 +80,7 @@ class CmdHandlerBase:
         if self._collect_only():
             return
         self._data_operate()
+        recorder.event("result", payload=getattr(self, "_result", None))
         self._response_construct()
         if self._response is None:
             return

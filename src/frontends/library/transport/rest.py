@@ -4,6 +4,7 @@ from core.configs import CONFIG
 from core.contracts.gateway import MAX_BYTES
 
 from ..network.backend_client import backend
+from ..recorder import recorder
 
 
 def send(path: str, envelope: dict) -> dict:
@@ -17,4 +18,6 @@ def send(path: str, envelope: dict) -> dict:
     ) as reply:
         if reply.status_code != 200 or len(reply.content) > 2 * MAX_BYTES:
             raise ValueError("Backend POST failed")
-        return reply.json()["result"]
+        result = reply.json()
+        recorder.event("backend_response", payload=result)
+        return result["result"]

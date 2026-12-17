@@ -6,6 +6,8 @@ import requests
 
 from core.exceptions.general import UniSpyException
 
+from ..recorder import recorder
+
 
 class BackendClient:
     def __init__(self, timeout=(3, 10)):
@@ -24,12 +26,15 @@ class BackendClient:
         session = self._local.session
         session.cookies.clear()
         try:
-            return session.post(
+            recorder.event("backend_request", payload=kwargs.get("json"))
+            response = session.post(
                 url,
                 timeout=kwargs.pop("timeout", self.timeout),
                 allow_redirects=False,
                 **kwargs,
             )
+            recorder.event("backend_status", status=response.status_code)
+            return response
         except requests.RequestException as exc:
             self.close()
             raise UniSpyException(
@@ -39,7 +44,9 @@ class BackendClient:
     def post_json(self, url, **kwargs):
         response = self.post(url, **kwargs)
         try:
-            return response.status_code, response.json()
+            result = response.json()
+            recorder.event("backend_response", payload=result)
+            return response.status_code, result
         except ValueError as exc:
             raise UniSpyException(
                 f"Invalid backend JSON (HTTP {response.status_code})"
