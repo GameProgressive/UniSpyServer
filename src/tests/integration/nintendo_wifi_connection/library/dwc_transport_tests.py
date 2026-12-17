@@ -7,7 +7,10 @@ from backends.protocols.nintendo_wifi_connection.nintendo_authentication_server.
     NASHandler,
 )
 from backends.routers.home import app
-from core.contracts.nintendo_wifi_connection.http import Request, Response
+from core.contracts.nintendo_wifi_connection.http import Request
+from core.contracts.nintendo_wifi_connection.nintendo_authentication_server_results import (
+    NASResult,
+)
 
 
 class BoundaryTests(unittest.TestCase):
@@ -18,7 +21,7 @@ class BoundaryTests(unittest.TestCase):
         self.assertEqual(client.post(route, content=b"bad").status_code, 400)
         self.assertEqual(client.post(route, content=bytes(320000)).status_code, 413)
         with patch.object(
-            NASHandler, "_process", return_value=Response(body=b"\0\xff")
+            NASHandler, "_process", return_value=NASResult(body=b"\0\xff")
         ) as spy:
             msg = Request(method="GET", path="/")
             from uuid import uuid4
@@ -32,6 +35,6 @@ class BoundaryTests(unittest.TestCase):
                 1234,
             )(route, msg.model_dump(mode="json"))
             self.assertEqual(
-                Response.model_validate(reply.json()["result"]).body, b"\0\xff"
+                NASResult.model_validate(reply.json()["result"]).body, b"\0\xff"
             )
             self.assertEqual(spy.call_args.args[-1].path, msg.path)
