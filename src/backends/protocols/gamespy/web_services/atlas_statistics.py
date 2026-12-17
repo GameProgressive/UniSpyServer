@@ -15,6 +15,7 @@ from core.contracts.web_services.altas.statistics import (
 )
 
 from .data import profile_for
+from .submission import certificate_profile
 
 
 def _selection(
@@ -48,7 +49,19 @@ def standings(
     db: Session, request: StatisticsRequest, query: StatsQuery, token: str
 ) -> StatisticsResult:
     action = request.command_name
-    if not token or not profile_for(db, query.gameid, token):
+    params = request.request_dict
+    if "authcertificate" in params or "authproof" in params:
+        profile = certificate_profile(
+            db,
+            {
+                "certificate": params.get("authcertificate"),
+                "proof": params.get("authproof"),
+            },
+            query.gameid,
+        )
+    else:
+        profile = profile_for(db, query.gameid, token) if token else None
+    if not profile:
         return StatisticsResult(action=action, status=90)
     scope = SCOPES[action]
     category = "Overall"
@@ -102,8 +115,8 @@ def statistics(request: StatisticsRequest, session: Session) -> StatisticsResult
         parsed = StatsQuery.model_validate(query)
         headers = request.raw_request.headers or {}
         token = {k.lower(): v for k, v in headers.items()}.get("sessiontoken")
-        if not isinstance(token, str):
+        if token is not None and not isinstance(token, str):
             return StatisticsResult(action=request.command_name, status=90)
-        return standings(session, request, parsed, token)
+        return standings(session, request, parsed, token or "")
     except (TypeError, ValueError):
         return StatisticsResult(action=request.command_name, status=2)

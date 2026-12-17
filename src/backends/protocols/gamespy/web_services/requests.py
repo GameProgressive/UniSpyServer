@@ -3,6 +3,7 @@ import core.contracts.web_services.altas.statistics as statistics
 import core.contracts.web_services.auth.requests as fnt_auth
 import core.contracts.web_services.base as fnt
 import core.contracts.web_services.direct2game.requests as fnt_d2g
+import core.contracts.web_services.requests as fnt_submission
 import core.contracts.web_services.sake.requests as fnt_sake
 
 
@@ -112,3 +113,11 @@ class TransferRequest(WebRequestBase):
 
 class StatisticsEnvelope(RequestBase):
     data: statistics.StatisticsRequest
+
+
+class SubmissionRequest(WebRequestBase):
+    data: fnt_submission.SubmissionRequest
+
+
+class LoginFacebookRequest(AuthRequestBase):
+    data: fnt_auth.LoginFacebookRequest

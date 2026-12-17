@@ -4,7 +4,6 @@ import json
 from copy import deepcopy
 from datetime import datetime
 from uuid import uuid4
-from xml.etree import ElementTree as ET
 
 import sqlalchemy as sa
 from sqlalchemy import RowMapping
@@ -15,6 +14,7 @@ from backends.library.database.protocols.gamespy import GamespyDirect2gameOrders
 from . import data as storage
 from .catalog import FREE_ACCOUNT
 from .wire import Order, checked, collection, fields, money, time_string
+from .wire import add as append_record
 
 _MESSAGES = {
     1: "Success",
@@ -59,7 +59,7 @@ def _line(item: RowMapping, quantity: int) -> Order:
     }
 
 
-def quote(db: Session, actor: int, game: int, order: Order, data: ET.Element) -> None:
+def quote(db: Session, actor: int, game: int, order: Order, data: dict) -> None:
     catalog = _items(db, game, [line["itemid"] for line in order["items"]])
     subtotal = tax = 0
     statuses = []
@@ -190,7 +190,7 @@ def _fulfill(db: Session, row: RowMapping) -> None:
 
 
 def place(
-    db: Session, actor: int, game: int, root: str, order: Order, data: ET.Element
+    db: Session, actor: int, game: int, root: str, order: Order, data: dict
 ) -> bool:
     # An SDK retry can omit rootorderid. The original line order, names and all
     # monetary values must still match before choosing a quote to lock.
@@ -213,7 +213,7 @@ def placed(
     actor: int,
     game: int,
     root: str,
-    data: ET.Element,
+    data: dict,
     *,
     refresh: bool = True,
 ) -> bool:
@@ -253,7 +253,7 @@ def placed(
     return True
 
 
-def history(db: Session, actor: int, game: int, token: str, data: ET.Element) -> None:
+def history(db: Session, actor: int, game: int, token: str, data: dict) -> None:
     rows = (
         storage.select_direct2game_orders_history(
             db, {"actor": actor, "game": game, "token": token}
@@ -266,7 +266,7 @@ def history(db: Session, actor: int, game: int, token: str, data: ET.Element) ->
         _receipt(listing, row)
 
 
-def _receipt(parent: ET.Element, row: RowMapping) -> None:
+def _receipt(parent: dict, row: RowMapping) -> None:
     _render(
         parent,
         row["purchase"],
@@ -278,10 +278,10 @@ def _receipt(parent: ET.Element, row: RowMapping) -> None:
     )
 
 
-def _validation(parent: ET.Element, code: int, *, line: bool = False) -> None:
+def _validation(parent: dict, code: int, *, line: bool = False) -> None:
     prefix = "orderitem" if line else "order"
     fields(
-        ET.SubElement(parent, prefix + "validation"),
+        append_record(parent, prefix + "validation"),
         isvalid=str(code in (1, 61)).lower(),
         message=_MESSAGES[code],
         **{prefix + "statuscode": code},
@@ -289,7 +289,7 @@ def _validation(parent: ET.Element, code: int, *, line: bool = False) -> None:
 
 
 def _render(
-    parent: ET.Element,
+    parent: dict,
     order: Order,
     root: str,
     date: datetime,
@@ -298,7 +298,7 @@ def _render(
     *,
     purchased: bool,
 ) -> None:
-    node = ET.SubElement(parent, "orderpurchase" if purchased else "ordertotal")
+    node = append_record(parent, "orderpurchase" if purchased else "ordertotal")
     fields(
         node,
         accountid=order["accountid"],
@@ -315,12 +315,12 @@ def _render(
 
 
 def _render_items(
-    parent: ET.Element, items: list[Order], lines: list[int], *, purchased: bool
+    parent: dict, items: list[Order], lines: list[int], *, purchased: bool
 ) -> None:
     tag = "orderitempurchase" if purchased else "orderitemtotal"
     listing = collection(parent, tag + "s", len(items))
     for item, code in zip(items, lines, strict=True):
-        node = ET.SubElement(listing, tag)
+        node = append_record(listing, tag)
         fields(
             node,
             itemid=item["itemid"],
@@ -337,12 +337,12 @@ def _render_items(
             licenses = item.get("licenses", {})
             keys = collection(node, "licenses", len(licenses))
             for name, key in sorted(licenses.items()):
-                fields(ET.SubElement(keys, "license"), licensekey=key, licensename=name)
+                fields(append_record(keys, "license"), licensekey=key, licensename=name)
             downloads = item.get("downloads", [])
             files = collection(node, "downloads", len(downloads))
             for download in downloads:
                 fields(
-                    ET.SubElement(files, "download"),
+                    append_record(files, "download"),
                     **{
                         name: download[name]
                         for name in (

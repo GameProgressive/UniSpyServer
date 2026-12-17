@@ -1,4 +1,10 @@
+from xml.etree import ElementTree as ET
+
+from frontends.gamespy.library.network.http_data import HttpData
+from frontends.gamespy.protocols.web_services.abstractions.contracts import ResponseBase
+
 from ..abstractions.contracts import (
+    NAMESPACE,
     LoginResponseBase,
 )
 from .requests import (
@@ -6,10 +12,12 @@ from .requests import (
 )
 from .results import (
     CreateUserAccountResult,
-    LoginUniqueNickResult,
-    LoginRemoteAuthResult,
+    LoginFacebookResult,
     LoginProfileResult,
     LoginPs3CertResult,
+    LoginRemoteAuthResult,
+    LoginUniqueNickResult,
+    ProviderResult,
 )
 
 
@@ -22,18 +30,46 @@ class LoginProfileResponse(LoginResponseBase):
         super().__init__(result)
 
 
-class LoginPs3CertResponse(LoginResponseBase):
-    _result: LoginPs3CertResult
+class ProviderResponse(ResponseBase):
+    _result: ProviderResult
 
-    def __init__(self, result: LoginPs3CertResult) -> None:
-        assert isinstance(result, LoginPs3CertResult)
+    def __init__(self, result: ProviderResult) -> None:
         super().__init__(result)
 
     def build(self) -> None:
-        self._content.add("responseCode", self._result.response_code)
-        self._content.add("authToken", self._result.auth_token)
-        self._content.add("partnerChallenge", self._result.partner_challenge)
-        super().build()
+        action = self._result.command_name.value
+        envelope = ET.Element(
+            "soap:Envelope", {"xmlns:soap": "http://schemas.xmlsoap.org/soap/envelope/"}
+        )
+        body = ET.SubElement(envelope, "soap:Body")
+        response = ET.SubElement(body, action + "Response", {"xmlns": NAMESPACE})
+        node = ET.SubElement(response, action + "Result")
+        ET.SubElement(node, "responseCode").text = str(self._result.response_code)
+        if isinstance(self._result, LoginFacebookResult):
+            ET.SubElement(node, "responseMsg").text = self._result.response_message
+        xml = ET.tostring(envelope, encoding="unicode")
+        self.sending_buffer = HttpData(
+            path=None,
+            headers={
+                "Content-Type": "text/xml; charset=utf-8",
+                "Content-Length": len(xml.encode()),
+            },
+            body=xml,
+        )
+
+
+class LoginPs3CertResponse(ProviderResponse):
+    _result: LoginPs3CertResult
+
+    def __init__(self, result: LoginPs3CertResult) -> None:
+        super().__init__(result)
+
+
+class LoginFacebookResponse(ProviderResponse):
+    _result: LoginFacebookResult
+
+    def __init__(self, result: LoginFacebookResult) -> None:
+        super().__init__(result)
 
 
 class LoginRemoteAuthResponse(LoginResponseBase):

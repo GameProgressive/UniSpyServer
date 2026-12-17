@@ -13,7 +13,9 @@ def _query(fields: dict) -> dict:
     if not isinstance(params, dict):
         return {}
     query = {
-        key: params[key] for key in ("gameid", "version", "queryid") if key in params
+        key: params[key]
+        for key in ("gameid", "version", "queryid", "authcertificate", "authproof")
+        if key in params
     }
     pairs = params.get("parameters")
     if pairs is not None:

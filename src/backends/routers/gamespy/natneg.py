@@ -43,7 +43,7 @@ def ert_ack(request: ErtAckRequest) -> Response:
 
 
 @router.post(f"{NATNEG}/InitHandler", responses=RESPONSES_DEF)
-def init(request: InitRequest) -> Response:
+def init(request: InitRequest) -> OKResponse:
     handler = InitHandler(request)
     handler.handle()
     return handler.response

@@ -1,7 +1,5 @@
 """Direct2Game catalog, account, purchase and update SOAP endpoints."""
 
-from xml.etree import ElementTree as ET
-
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -9,7 +7,7 @@ import core.contracts.gamespy.direct2game_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.gamespy.certificate import verify
 from backends.protocols.gamespy.partner import allows_title
-from core.contracts.gateway import Response
+from core.contracts.gamespy.direct2game_results import Direct2GameResult as Response
 
 from . import catalog, orders, wire
 from . import data as storage
@@ -17,28 +15,27 @@ from .requests import Direct2GameRequest
 from .responses import Direct2GameResponse
 
 
-def _actor(db: Session, request: ET.Element, game: int | None) -> int | None:
-    try:
-        certificate = wire.child(request, "certificate")
-        proof = wire.field(request, "proof")
-    except ValueError:
+def _actor(
+    db: Session, command: fnt.Direct2GameCommand, game: int | None
+) -> int | None:
+    if not command.certificate or not command.proof:
         return None
-    values = {
-        field.tag: (field.text or "").strip() for field in certificate if not len(field)
-    }
-    if len(values) != len(certificate):
-        return None
-    return verify(db, values, proof, game)
+    return verify(
+        db,
+        {key: value.strip() for key, value in command.certificate.items()},
+        command.proof.strip(),
+        game,
+    )
 
 
-def _lookup(db: Session, request: ET.Element, data: ET.Element) -> Response:
+def _lookup(db: Session, command: fnt.Direct2GameCommand, data: dict) -> Response:
     # The SDK omits gameid on this action. Authenticate the caller before
     # resolving the title through an order owned by that profile.
     action = "GetPlacedOrder"
-    root = wire.field(request, "rootorderid")
+    root = command.root_order_id
     if not root:
         raise ValueError("Missing order ID")
-    actor = _actor(db, request, None)
+    actor = _actor(db, command, None)
     if actor is None:
         return wire.reply(action, code=3, message="Invalid certificate")
     game = storage.select_direct2game_orders(db, {"root": root, "actor": actor}).first()
@@ -51,33 +48,28 @@ def _lookup(db: Session, request: ET.Element, data: ET.Element) -> Response:
     return wire.reply(action, data)
 
 
-def _dispatch(db: Session, operation: ET.Element) -> Response:
-    action = operation.tag
-    request = wire.child(operation, "request")
-    data = ET.Element("payload")
+def _dispatch(db: Session, command: fnt.Direct2GameCommand) -> Response:
+    action = command.command_name
+    if command.malformed:
+        raise ValueError
+    data = {}
     if action == "GetPlacedOrder":
-        return _lookup(db, request, data)
-    game = wire.number(request, "gameid")
-    root = ""
-    order = {}
-    versions = {}
+        return _lookup(db, command, data)
+    game = command.game_id
+    if game is None:
+        raise ValueError
     if action in wire.PUBLIC:
-        catalog.browse(db, action, request, game, data)
+        catalog.browse(db, action, command, game, data)
         return wire.reply(action, data)
 
-    # Validate optional fields too. Malformed inputs have a different SOAP status
-    # from well-formed requests carrying an invalid certificate.
-    if action in ("GetOrderTotal", "PlaceOrder"):
-        root, order = wire.order_input(request)
-    valid = action == "GetUserCreditCards" and wire.flag(request, "returnvalidonly")
-    required = action == "CheckForContentUpdates" and wire.flag(request, "requiredonly")
-    if action == "CheckForContentUpdates":
-        versions = wire.installed(request)
-    file_id = wire.number(request, "fileid") if action == "GetDownloadInfo" else 0
-    package = (
-        wire.number(request, "packageid") if action == "GetItemActivationData" else 0
-    )
-    actor = _actor(db, request, game)
+    if action in ("GetOrderTotal", "PlaceOrder") and not command.order:
+        raise ValueError
+    order = command.order.model_dump() if command.order else {}
+    root = command.root_order_id
+    file_id, package = command.file_id, command.package_id
+    valid, required = command.valid_only, command.required_only
+    versions = {(item, url): version for item, url, version in command.downloads}
+    actor = _actor(db, command, game)
     if actor is None:
         return wire.reply(action, code=3, message="Invalid certificate")
 
@@ -90,9 +82,7 @@ def _dispatch(db: Session, operation: ET.Element) -> Response:
             if not orders.place(db, actor, game, root, order, data):
                 return wire.reply(action, code=1, message="Quoted order not found")
         case "GetPurchaseHistory":
-            orders.history(
-                db, actor, game, wire.field(request, "accesstoken", ""), data
-            )
+            orders.history(db, actor, game, command.access_token, data)
         case "GetDownloadInfo":
             catalog.download(db, actor, game, file_id, data)
         case "GetItemActivationData":
@@ -130,12 +120,12 @@ class Direct2GameHandler(HandlerBase[Direct2GameRequest]):
             return Response(status=413)
         try:
             operation = wire.parse(request)
-        except (ET.ParseError, ValueError):
+        except ValueError:
             return Response(status=400, body=b"Invalid SOAP request")
         try:
             with db.begin_nested():
-                return _dispatch(db, operation)
+                return _dispatch(db, request.command)
         except ValueError:
-            return wire.reply(operation.tag, code=1, message="Malformed request")
+            return wire.reply(operation, code=1, message="Malformed request")
         except SQLAlchemyError:
-            return wire.reply(operation.tag, code=1, message="Server error")
+            return wire.reply(operation, code=1, message="Server error")

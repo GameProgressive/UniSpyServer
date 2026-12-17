@@ -36,6 +36,9 @@ from core.contracts.presence_connection_manager.results import (
 from core.contracts.presence_connection_manager.results import (
     GetProfileResult as GetProfileResult,
 )
+from core.contracts.presence_connection_manager.results import (
+    KeepAliveResult as KeepAliveResult,
+)
 from core.contracts.presence_connection_manager.results import LoginData as LoginData
 from core.contracts.presence_connection_manager.results import (
     LoginResult as LoginResult,
@@ -58,13 +61,16 @@ from core.contracts.presence_connection_manager.results import (
 from core.contracts.presence_connection_manager.results import (
     StatusResult as StatusResult,
 )
-from core.contracts.presence_connection_manager.results import (
-    KeepAliveResult as KeepAliveResult,
+from core.contracts.presence_connection_manager.social import BuddyEvent as BuddyEvent
+from core.contracts.presence_connection_manager.social import (
+    BuddyEventsResult as BuddyEventsResult,
 )
 from core.contracts.presence_connection_manager.social import (
-    SocialResult as SocialResult,
+    DeleteProfileResult as DeleteProfileResult,
 )
 from core.contracts.presence_connection_manager.social import (
     SocialNotificationResult as SocialNotificationResult,
-    DeleteProfileResult as DeleteProfileResult,
+)
+from core.contracts.presence_connection_manager.social import (
+    SocialResult as SocialResult,
 )

@@ -1,30 +1,12 @@
-"""GameSpy Brigades SOAP request fields and SDK result envelopes."""
+"""GameSpy Brigades action validation and business results."""
 
 from datetime import UTC, datetime
-from xml.etree import ElementTree as ET
 
 import core.contracts.gamespy.brigades_requests as fnt
-from core.contracts.gateway import Response
+from core.contracts.gamespy.brigades_results import LISTS
+from core.contracts.gamespy.brigades_results import BrigadesResult as Response
+from core.contracts.soap import scalar
 
-NAMESPACE = "http://gamespy.net/brigades/2008/08"
-LISTS = {
-    "BrigadeSearch": ("BrigadeList", "Brigade"),
-    "BrigadesByProfileIDGet": ("BrigadeList", "Brigade"),
-    "PlayerSearch": ("PlayerList", "BrigadeMember"),
-    "BrigadeMemberListByStatusGet": ("BrigadeMemberList", "BrigadeMember"),
-    "BrigadeMembersByBrigadeIDGet": ("BrigadeMemberList", "BrigadeMember"),
-    "EntitlementListByGameIDGet": ("EntitlementList", "Entitlement"),
-    "RoleListByBrigadeIDGet": ("RoleList", "Role"),
-    "RoleEntitlementListGet": ("RoleEntitlementList", "RoleEntitlement"),
-    "RoleEntitlementListByRoleIDGet": ("RoleEntitlementList", "RoleEntitlement"),
-    "RoleEntitlementListByEntitlementIDGet": ("RoleEntitlementList", "RoleEntitlement"),
-    "BrigadeMemberBrigadeListByStatusGet": (
-        "BrigadeMemberWithBrigadeList",
-        "BrigadeMemberWithBrigade",
-    ),
-    "BrigadeHistoryGet": ("HistoryList", "HistoryEntry"),
-    "BrigadeMatchHistoryGet": ("HistoryList", "HistoryEntry"),
-}
 ACTIONS = set(LISTS) | {
     "BrigadeUpdate",
     "BrigadeDisband",
@@ -75,51 +57,39 @@ class Rejected(Exception):
         self.code = code
 
 
-def parse(request: fnt.BrigadesRequest, soap_action: str) -> ET.Element:
-    root = request.command.operation()
+def parse(request: fnt.BrigadesRequest, soap_action: str) -> str:
+    root = request.command.command_name
     expected = soap_action.strip().strip('"').split("/")[-1]
-    if root.tag not in ACTIONS or (expected and expected != root.tag):
+    if root not in ACTIONS or (expected and expected != root):
         raise ValueError
     return root
 
 
-def child(node: ET.Element, name: str) -> ET.Element:
-    items = node.findall(name)
-    if len(items) != 1:
-        raise ValueError
-    return items[0]
-
-
-def string(
-    node: ET.Element, key: str, default: str | None = None, maxlen: int = 2048
-) -> str:
-    if default is not None and node.find(key) is None:
+def string(node: dict, key: str, default: str | None = None, maxlen: int = 2048) -> str:
+    if default is not None and key not in node:
         return default
-    field = child(node, key)
-    value = (field.text or "").strip()
-    if len(field) or len(value) > maxlen or (not value and default is None):
+    value = scalar(node, key)
+    if len(value) > maxlen or (not value and default is None):
         raise ValueError
     return value
 
 
-def number(node: ET.Element, key: str, default: int | None = None) -> int:
-    raw = string(node, key, str(default) if default is not None else None, 10)
-    if not raw.isascii() or not raw.isdigit() or int(raw) > 0xFFFFFFFF:
-        raise ValueError
-    return int(raw)
+def number(node: dict, key: str, default: int | None = None) -> int:
+    value = node.get(key, default)
+    if type(value) is not int:
+        raise ValueError("Missing integer")
+    return value
 
 
-def _add(node: ET.Element, tag: str, value: object):
-    element = ET.SubElement(node, tag)
-    if isinstance(value, dict):
-        for key, item in value.items():
-            _add(element, key, item)
-    elif isinstance(value, bool):
-        element.text = "true" if value else "false"
-    elif isinstance(value, datetime):
-        element.text = value.astimezone(UTC).isoformat(timespec="seconds")
-    else:
-        element.text = str(value)
+def _values(row: dict) -> dict:
+    return {
+        name: value.astimezone(UTC).isoformat(timespec="seconds")
+        if isinstance(value, datetime)
+        else _values(value)
+        if isinstance(value, dict)
+        else value
+        for name, value in row.items()
+    }
 
 
 def response(
@@ -130,34 +100,10 @@ def response(
     code: int = 0,
     message: str = "Success",
 ) -> Response:
-    rows = rows or []
-    env = ET.Element(
-        "soap:Envelope", {"xmlns:soap": "http://schemas.xmlsoap.org/soap/envelope/"}
+    return Response(
+        command_name=action,
+        status_code=status,
+        code=code,
+        message=message,
+        rows=[_values(row) for row in rows or []],
     )
-    body = ET.SubElement(env, "soap:Body")
-    wrapper = ET.SubElement(body, action + "Response", {"xmlns": NAMESPACE})
-    result = ET.SubElement(wrapper, action + "Result")
-    _add(result, "StatusCode", status)
-    details = ET.SubElement(result, "Status")
-    _add(details, "Count", int(bool(code)))
-    if code:
-        _add(details, "Code", code)
-    _add(details, "Message", message)
-    if status == 0:
-        if action in LISTS:
-            container, item = LISTS[action]
-            target = ET.SubElement(result, container)
-            _add(target, "Count", len(rows))
-            for row in rows:
-                _add(target, item, row)
-        elif action == "BrigadeByIDGet" and rows:
-            _add(result, "Brigade", rows[0])
-        elif action in ("BrigadeUpdate", "RoleUpdate"):
-            tag = "RoleID" if action == "RoleUpdate" else "BrigadeID"
-            _add(result, tag, rows[0][tag] if rows else 0)
-    xml = ET.tostring(
-        env, encoding="utf-8", xml_declaration=True, short_empty_elements=False
-    )
-    if len(xml) > 4 * 1024**2:
-        return response(action, status=1, message="Backend error")
-    return Response(body=xml, headers={"Content-Type": "text/xml; charset=utf-8"})

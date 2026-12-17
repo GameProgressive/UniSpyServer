@@ -1,5 +1,10 @@
+import hashlib
+import hmac
 from datetime import datetime
+from time import time
 from typing import TYPE_CHECKING, cast
+
+from sqlalchemy import and_, or_
 
 # region General
 from sqlalchemy.orm import Session
@@ -23,6 +28,7 @@ from core.contracts.presence_connection_manager.results import (
     GetProfileData,
     LoginData,
 )
+from core.contracts.presence_connection_manager.social import BuddyEvent
 from core.contracts.presence_search_player.exceptions import (
     GPAddBuddyException,
     GPDatabaseException,
@@ -47,31 +53,13 @@ def update_online_time(ip: str, port: int, session: Session):
 def get_blocked_profile_id_list(
     profile_id: int, namespace_id: int, session: Session
 ) -> list[int]:
-    result = (
-        session.query(Blacklist.target_id)
-        .where(
-            Blacklist.profile_id == profile_id, Blacklist.namespace_id == namespace_id
-        )
-        .all()
-    )
-    if TYPE_CHECKING:
-        result = cast(list[int], result)
-    return result
+    return get_block_list(profile_id, namespace_id, session)
 
 
 def get_friend_profile_id_list(
     profile_id: int, namespace_id: int, session: Session
 ) -> list[int]:
-    result = (
-        session.query(Friendlist.target_id)
-        .where(
-            Friendlist.profile_id == profile_id, Friendlist.namespace_id == namespace_id
-        )
-        .all()
-    )
-    if TYPE_CHECKING:
-        result = cast(list[int], result)
-    return result
+    return get_buddy_list(profile_id, namespace_id, session)
 
 
 # region Profile
@@ -259,10 +247,14 @@ def update_online_status(subprofile_id: int, status: LoginStatus, session: Sessi
 
     if result is None:
         return
-    user, profile, subprofile = result.tuple()
+    user, profile, _ = result.tuple()
     user.last_online = datetime.now()
     if status == LoginStatus.DISCONNECTED:
         profile.status = GPStatusCode.OFFLINE
+    elif status == LoginStatus.COMPLETED:
+        profile.status = GPStatusCode.ONLINE
+        profile.status_string = "Online"
+        profile.extra_info = {**(profile.extra_info or {}), "locstring": ""}
     session.flush()
 
 
@@ -275,16 +267,10 @@ def get_block_list(profile_id: int, namespace_id: int, session: Session) -> list
         )
         .all()
     )
-    if TYPE_CHECKING:
-        result = cast(list[int], result)
-    return result
-
-
-# region Buddy
+    return [row[0] for row in result]
 
 
 def get_buddy_list(profile_id: int, namespace_id: int, session: Session) -> list[int]:
-    pass
     result = (
         session.query(Friendlist.target_id)
         .where(
@@ -293,175 +279,218 @@ def get_buddy_list(profile_id: int, namespace_id: int, session: Session) -> list
         .all()
     )
 
-    data = [r[0] for r in result]
-    return data
+    return [row[0] for row in result]
 
 
-def add_block(subprofile_id: int, target_id: int, session: Session) -> None:
-    subprofile = get_subprofile_by_id(subprofile_id, session)
-    result = (
-        session.query(Blacklist)
-        .join(SubProfiles, SubProfiles.namespace_id == Blacklist.namespace_id)
-        .where(
-            Blacklist.target_id == target_id,
-            Blacklist.profile_id == subprofile.profile_id,
-            SubProfiles.namespace_id == subprofile.namespace_id,
-        )
-        .first()
+def blocked_ids(profile: int, namespace: int, session: Session) -> set[int]:
+    rows = session.query(Blacklist).where(
+        Blacklist.namespace_id == namespace,
+        or_(Blacklist.profile_id == profile, Blacklist.target_id == profile),
     )
-    if result is None:
-        b = Blacklist(
-            target_id=target_id,
-            namespace_id=subprofile.namespace_id,
-            profile_id=subprofile.profile_id,
-        )
-        session.add(b)
-        session.flush()
+    return {
+        row.target_id if row.profile_id == profile else row.profile_id for row in rows
+    }
 
 
-def remove_block(subprofile_id: int, target_profile_id: int, session: Session):
-    subprofile = get_subprofile_by_id(subprofile_id, session)
-    result = (
-        session.query(Blacklist)
-        .join(SubProfiles, SubProfiles.namespace_id == Blacklist.namespace_id)
-        .where(
-            Blacklist.target_id == target_profile_id,
-            Blacklist.profile_id == subprofile.profile_id,
-            SubProfiles.namespace_id == subprofile.namespace_id,
-        )
-        .first()
+def lock_pair(actor: SubProfiles, target: int, session: Session) -> None:
+    # Use the same lock order for reciprocal requests, approval and blocking.
+    pair = (
+        session.query(Profiles.id)
+        .where(Profiles.id.in_([actor.profile_id, target]))
+        .order_by(Profiles.id)
+        .with_for_update()
+        .all()
     )
-    if result is None:
-        return
-    session.delete(result)
+    if len(pair) != 2:
+        raise GPAddBuddyException("Invalid buddy profile")
+
+
+def add_block(subprofile_id: int, target_id: int, session: Session) -> bool:
+    actor = get_subprofile_by_id(subprofile_id, session)
+    lock_pair(actor, target_id, session)
+    pid, ns = actor.profile_id, actor.namespace_id
+    if target_id in get_block_list(pid, ns, session):
+        return False
+    session.add(Blacklist(profile_id=pid, target_id=target_id, namespace_id=ns))
+    session.query(FriendRequest).where(
+        FriendRequest.namespace_id == ns,
+        or_(
+            and_(
+                FriendRequest.sender_profile_id == pid,
+                FriendRequest.receiver_profile_id == target_id,
+            ),
+            and_(
+                FriendRequest.sender_profile_id == target_id,
+                FriendRequest.receiver_profile_id == pid,
+            ),
+        ),
+    ).delete()
     session.flush()
+    return True
+
+
+def remove_block(subprofile_id: int, target_profile_id: int, session: Session) -> bool:
+    actor = get_subprofile_by_id(subprofile_id, session)
+    lock_pair(actor, target_profile_id, session)
+    return bool(
+        session.query(Blacklist)
+        .filter_by(
+            profile_id=actor.profile_id,
+            target_id=target_profile_id,
+            namespace_id=actor.namespace_id,
+        )
+        .delete()
+    )
+
+
+def request_signature(row: FriendRequest) -> str:
+    # Opaque SDK echo token. Authorization also requires the recipient's ticket.
+    value = f"gp-request:{row.sender_profile_id}:{row.receiver_profile_id}:{row.id}:{row.update_time.isoformat()}"
+    return hashlib.md5(value.encode(), usedforsecurity=False).hexdigest()
 
 
 def add_buddy(
-    sender_subprofile_id: int,
-    receiver_profile_id: int,
-    reason: str,
-    session: Session,
-) -> None:
-    sender_subprofile = get_subprofile_by_id(sender_subprofile_id, session)
-    is_buddy_exist = (
-        session.query(Friendlist)
-        .where(
-            FriendRequest.sender_profile_id == sender_subprofile.profile_id,
-            FriendRequest.receiver_profile_id == receiver_profile_id,
-            FriendRequest.namespace_id == sender_subprofile.namespace_id,
-        )
-        .count()
-    )
-
-    if is_buddy_exist != 0:
-        raise GPAddBuddyException("buddy is already added, ignore the request")
-
-    data = (
+    sender_subprofile_id: int, receiver_profile_id: int, reason: str, session: Session
+) -> FriendRequest:
+    actor = get_subprofile_by_id(sender_subprofile_id, session)
+    lock_pair(actor, receiver_profile_id, session)
+    pid, ns = actor.profile_id, actor.namespace_id
+    if receiver_profile_id in blocked_ids(
+        pid, ns, session
+    ) or receiver_profile_id in get_buddy_list(pid, ns, session):
+        raise GPAddBuddyException("Buddy unavailable")
+    row = (
         session.query(FriendRequest)
-        .join(SubProfiles, SubProfiles.namespace_id == FriendRequest.namespace_id)
-        .where(
-            FriendRequest.sender_profile_id == sender_subprofile.profile_id,
-            FriendRequest.receiver_profile_id == receiver_profile_id,
-            SubProfiles.namespace_id == sender_subprofile.namespace_id,
+        .filter_by(
+            sender_profile_id=pid,
+            receiver_profile_id=receiver_profile_id,
+            namespace_id=ns,
         )
         .first()
     )
-    if data is not None:
-        data.update_time = datetime.now()
-        return
-
-    request = FriendRequest(
-        sender_profile_id=sender_subprofile.profile_id,
-        receiver_profile_id=receiver_profile_id,
-        namespace_id=sender_subprofile.namespace_id,
-        reason=reason,
-        update_time=datetime.now(),
+    if row is None:
+        row = FriendRequest(
+            sender_profile_id=pid,
+            receiver_profile_id=receiver_profile_id,
+            namespace_id=ns,
+        )
+        session.add(row)
+    row.reason = (
+        "".join(ch if ch.isprintable() and ch not in "|\\" else " " for ch in reason)
+        .encode()[:1024]
+        .decode(errors="ignore")
     )
-    session.add(request)
+    row.update_time = datetime.now()
     session.flush()
+    return row
 
 
 def get_friend_add_info(
     profile_id: int, namespace_id: int, session: Session
 ) -> list[BuddyMessageFriendAddResult.BuddyMessageFriendAddData]:
-    result = (
+    blocked = blocked_ids(profile_id, namespace_id, session)
+    pending = (
         session.query(FriendRequest)
-        .join(SubProfiles, SubProfiles.namespace_id == FriendRequest.namespace_id)
-        .where(
-            FriendRequest.sender_profile_id == profile_id,
-            SubProfiles.namespace_id == namespace_id,
-        )
-        .all()
+        .filter_by(receiver_profile_id=profile_id, namespace_id=namespace_id)
+        .order_by(FriendRequest.id)
     )
-    data = []
-    for r in result:
-        d = BuddyMessageFriendAddResult.BuddyMessageFriendAddData(
-            from_profile_id=r.sender_profile_id,
-            date=r.update_time,
-            message=r.reason,
-            signature="fake_signature",
+    return [
+        BuddyMessageFriendAddResult.BuddyMessageFriendAddData(
+            from_profile_id=row.sender_profile_id,
+            date=row.update_time,
+            message=row.reason,
+            signature=request_signature(row),
         )
-        data.append(d)
-    return data
+        for row in pending
+        if row.sender_profile_id not in blocked
+    ]
 
 
 def set_friendship_bidirectional(
-    sender_subprofile_id: int,
-    receiver_profile_id: int,
+    recipient_subprofile_id: int,
+    sender_profile_id: int,
+    signature: str,
     session: Session,
-):
-    sender_subprofile = get_subprofile_by_id(sender_subprofile_id, session)
-
-    result = (
+) -> None:
+    actor = get_subprofile_by_id(recipient_subprofile_id, session)
+    lock_pair(actor, sender_profile_id, session)
+    pid, ns = actor.profile_id, actor.namespace_id
+    row = (
         session.query(FriendRequest)
-        .where(
-            FriendRequest.sender_profile_id == sender_subprofile.profile_id,
-            FriendRequest.receiver_profile_id == receiver_profile_id,
-            FriendRequest.namespace_id == sender_subprofile.namespace_id,
+        .filter_by(
+            sender_profile_id=sender_profile_id,
+            receiver_profile_id=pid,
+            namespace_id=ns,
         )
+        .with_for_update()
         .first()
     )
-    if result is None:
-        raise GPAddBuddyException("no friend add request found")
-
-    from_to = (
-        session.query(Friendlist)
-        .where(
-            Friendlist.profile_id == sender_subprofile.profile_id,
-            Friendlist.target_id == receiver_profile_id,
-            Friendlist.namespace_id == sender_subprofile.namespace_id,
-        )
-        .count()
-    )
-    to_from = (
-        session.query(Friendlist)
-        .where(
-            Friendlist.profile_id == receiver_profile_id,
-            Friendlist.target_id == sender_subprofile.profile_id,
-            Friendlist.namespace_id == sender_subprofile.namespace_id,
-        )
-        .count()
-    )
-
-    if from_to == 0:
-        from_to_relation = Friendlist(
-            profile_id=sender_subprofile.profile_id,
-            target_id=receiver_profile_id,
-            namespace_id=sender_subprofile.namespace_id,
-        )
-        session.add(from_to_relation)
-
-    if to_from == 0:
-        to_from_relation = Friendlist(
-            profile_id=receiver_profile_id,
-            target_id=sender_subprofile.profile_id,
-            namespace_id=sender_subprofile.namespace_id,
-        )
-        session.add(to_from_relation)
-
-    session.delete(result)
+    if (
+        row is None
+        or sender_profile_id in blocked_ids(pid, ns, session)
+        or not hmac.compare_digest(signature.encode(), request_signature(row).encode())
+    ):
+        raise GPAddBuddyException("Invalid friend request")
+    for source, target in ((pid, sender_profile_id), (sender_profile_id, pid)):
+        if target not in get_buddy_list(source, ns, session):
+            session.add(
+                Friendlist(profile_id=source, target_id=target, namespace_id=ns)
+            )
+        session.query(FriendRequest).filter_by(
+            namespace_id=ns, sender_profile_id=source, receiver_profile_id=target
+        ).delete()
     session.flush()
+
+
+def status_events(
+    profile_id: int,
+    namespace: int,
+    snapshot: bool,
+    session: Session,
+    *,
+    peer: int | None = None,
+    hidden: bool = False,
+) -> list[BuddyEvent]:
+    peers = set(get_buddy_list(profile_id, namespace, session))
+    if peer is not None:
+        peers.intersection_update({peer})
+    if not hidden:
+        peers -= blocked_ids(profile_id, namespace, session)
+    if not peers:
+        return []
+    sources = peers if snapshot else {profile_id}
+    events = []
+    for profile in session.query(Profiles).where(Profiles.id.in_(sources)):
+        state = GPStatusCode.OFFLINE if hidden else profile.status
+        label = profile.status_string if state else "Offline"
+        location = (profile.extra_info or {}).get("locstring", "") if state else ""
+        events.append(
+            BuddyEvent(
+                operation_id=0,
+                namespace=namespace,
+                sender_id=profile.id,
+                recipients=[profile_id] if snapshot else sorted(peers),
+                timestamp=int(time()),
+                kind=100,
+                state=state,
+                message=label,
+                location=location,
+                status={},
+            )
+        )
+    return events
+
+
+def pair_status(
+    pid: int, peer: int, namespace: int, session: Session, *, hidden: bool = False
+) -> list[BuddyEvent]:
+    return [
+        event
+        for source, target in ((pid, peer), (peer, pid))
+        for event in status_events(
+            source, namespace, False, session, peer=target, hidden=hidden
+        )
+    ]
 
 
 def update_friend_info(
@@ -585,7 +614,7 @@ def update_new_nick(subprofile_id: int, old_nick: str, new_nick: str, session: S
 def update_cdkey(subprofile_id: int, cdkey: str, session: Session):
     subprofile = get_subprofile_by_id(subprofile_id, session)
     if subprofile is None:
-        raise GPDatabaseException(f"no subprofile found with subprofile id")
+        raise GPDatabaseException("no subprofile found with subprofile id")
 
     subprofile.cd_key_enc = cdkey
 

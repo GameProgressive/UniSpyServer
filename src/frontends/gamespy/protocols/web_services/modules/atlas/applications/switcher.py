@@ -15,16 +15,25 @@ from .handlers import StatisticsHandler
 
 
 class Switcher(web.Switcher):
+    attachment: bytes | None = None
+
     def _create_cmd_handlers(
         self, name: str, raw_request: HttpData
     ) -> CmdHandlerBase | None:
+        if self.attachment is not None and name != "SubmitReport":
+            raise ValueError("Unexpected DIME action")
         if name in ("GetPlayerStats", "GetGameStats", "GetTeamStats"):
             return StatisticsHandler(
                 self._client, StatisticsRequest.gs_parse(raw_request)
             )
-        if name in ("CreateSession", "SetReportIntention", "SubmitReportData"):
+        if name in (
+            "CreateSession",
+            "SetReportIntention",
+            "SubmitReportData",
+            "SubmitReport",
+        ):
             request = SubmissionRequest.gs_parse(raw_request)
-            if name == "SubmitReportData":
+            if name in ("SubmitReportData", "SubmitReport"):
                 from hashlib import sha256
                 from uuid import UUID
 
@@ -40,9 +49,17 @@ class Switcher(web.Switcher):
                 params.pop("report", None)
                 params.pop("snapshotDigest", None)
                 try:
-                    if not isinstance(encoded, str) or len(encoded) > 2 * MAX_REPORT:
-                        raise ValueError
-                    payload = bytes.fromhex(encoded)
+                    if name == "SubmitReport":
+                        if self.attachment is None or encoded is not None:
+                            raise ValueError
+                        payload = self.attachment
+                    else:
+                        if (
+                            not isinstance(encoded, str)
+                            or len(encoded) > 2 * MAX_REPORT
+                        ):
+                            raise ValueError
+                        payload = bytes.fromhex(encoded)
                     report = validate_snapshot(payload, UUID(str(params["ccid"])))
                     params["report"] = report_model.dump_python(report, mode="json")
                     params["snapshotDigest"] = sha256(payload).hexdigest()

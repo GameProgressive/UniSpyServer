@@ -28,7 +28,11 @@ class RequestBase(shared.RequestBase, lib.RequestBase):
         processed_data = remove_namespace(parsed_data)
         assert isinstance(processed_data, dict)
         body = processed_data["Envelope"]["Body"]
-        data.command_name = next(iter(body))
+        actions = [key for key in body if not key.startswith("@")]
+        if len(actions) != 1:
+            raise ValueError("Expected one SOAP action")
+        data.command_name = actions[0]
+        data.raw_request = raw_request.model_copy(update={"body": ""})
         request_dict = body[data.command_name]
         data = RequestBase(**data.model_dump(), request_dict=request_dict)
         return data

@@ -13,6 +13,7 @@ from .base import (
     ServerListUpdateOptionResultBase,
 )
 from .enums import (
+    DataKeyType,
     GameServerFlags,
 )
 
@@ -39,3 +40,21 @@ class ClientMessage(ResultBase):
     sb_sender_id: UUID
     natneg_message: str
     server_info: GameServerInfo
+
+
+# Default SDK field order used by both the field declaration and delta encoder.
+PUSH_KEYS = (
+    ("country", DataKeyType.STRING),
+    ("gamemode", DataKeyType.STRING),
+    ("gametype", DataKeyType.STRING),
+    ("gamever", DataKeyType.STRING),
+    ("hostname", DataKeyType.STRING),
+    ("mapname", DataKeyType.STRING),
+    ("maxplayers", DataKeyType.BYTE),
+    ("numplayers", DataKeyType.BYTE),
+    ("password", DataKeyType.BYTE),
+)
+
+
+class PushKeysResult(ResultBase):
+    keys: tuple[tuple[str, DataKeyType], ...] = PUSH_KEYS

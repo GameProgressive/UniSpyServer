@@ -36,11 +36,12 @@ class ServerListUpdateOptionHandlerBase(CmdHandlerBase):
         super()._data_operate()
         self._client.info.client_challenge = self._request.client_challenge
         self._client.info.game_secret_key = self._result.game_secret_key
-        # use secret key to construct _client.crypto
-        self._client.crypto = EnctypeX(
-            self._client.info.game_secret_key, self._client.info.client_challenge
-        )
 
     def _response_send(self) -> None:
-        super()._response_send()
-        self._client.crypto = None
+        with self._client.output_lock:
+            self._client.refresh = None
+            self._client.crypto = EnctypeX(
+                self._result.game_secret_key, self._request.client_challenge
+            )
+            super()._response_send()
+            self._client.crypto = None

@@ -45,8 +45,10 @@ class Switcher(SwitcherBase):
         self._requests.append((CommandName(name), self._raw_request))
 
     def _create_cmd_handlers(
-        self, name: int, raw_request: bytes
+        self, name: object, raw_request: object
     ) -> CmdHandlerBase | None:
+        if not isinstance(raw_request, bytes):
+            raise SBException("Expected a binary frame")
         req = raw_request
         if TYPE_CHECKING:
             self._client = cast(Client, self._client)
@@ -73,7 +75,13 @@ class Switcher(SwitcherBase):
             | ServerListUpdateOption.LIMIT_RESULT_COUNT
             | ServerListUpdateOption.NO_LIST_CACHE
             | ServerListUpdateOption.ALTERNATE_SOURCE_IP
+            | ServerListUpdateOption.PUSH_UPDATES
         )
+        if (
+            req.update_option & ServerListUpdateOption.PUSH_UPDATES
+            and not req.update_option & ServerListUpdateOption.P2P_GROUP_ROOM_LIST
+        ):
+            return ServerMainListHandler(self._client, req)
         match int(req.update_option) & ~int(modifiers):
             case (
                 ServerListUpdateOption.SERVER_MAIN_LIST

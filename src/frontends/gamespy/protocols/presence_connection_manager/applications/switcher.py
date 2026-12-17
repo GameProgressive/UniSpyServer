@@ -16,7 +16,6 @@ from ..aggregates.exceptions import (
     GPParseException,
 )
 from ..contracts.requests import (
-    SocialRequest,
     AddBlockRequest,
     AddBuddyRequest,
     AuthAddBuddyRequest,
@@ -29,6 +28,7 @@ from ..contracts.requests import (
     RegisterCDKeyRequest,
     RegisterNickRequest,
     RemoveBlockRequest,
+    SocialRequest,
     StatusRequest,
 )
 from .client import (

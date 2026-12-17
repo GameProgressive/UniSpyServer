@@ -4,15 +4,15 @@ from core.contracts.presence_connection_manager.enums import CommandName, LoginS
 
 from ..abstractions.handler import LoginedHandlerBase
 from ..contracts.requests import SocialRequest
-from ..contracts.results import (
-    DeleteProfileResult,
-    SocialNotificationResult,
-    SocialResult,
-)
 from ..contracts.responses import (
     DeleteProfileResponse,
     SocialErrorResponse,
     SocialNotificationResponse,
+)
+from ..contracts.results import (
+    DeleteProfileResult,
+    SocialNotificationResult,
+    SocialResult,
 )
 from .client import Client
 

@@ -1,7 +1,6 @@
 from sqlalchemy import and_, or_
 
 import core.contracts.presence_connection_manager.requests as fnt
-from backends.library.abstractions.contracts import DataResponse, RequestBase
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.library.database.pg_orm import (
     Blacklist,
@@ -15,21 +14,17 @@ from backends.protocols.gamespy.partner import is_managed
 from backends.services.chat.service import ChatService
 from core.contracts.presence_connection_manager.enums import CommandName, GPStatusCode
 from core.contracts.presence_connection_manager.social import (
-    SocialCommand,
     SocialResult,
 )
 
-
-class SocialRequest(RequestBase):
-    data: SocialCommand
-
-
-class SocialResponse(DataResponse):
-    result: SocialResult
+from .requests import SocialRequest as SocialRequest
+from .responses import SocialResponse as SocialResponse
 
 
 class SocialHandler(HandlerBase):
     _request: SocialRequest
+    _result: SocialResult
+    response: SocialResponse
     command: CommandName
 
     def _data_operate(self) -> None:
@@ -297,50 +292,70 @@ class SocialHandler(HandlerBase):
 
 
 class UpdateProfileHandler(SocialHandler):
+    _request: SocialRequest
+    _result: SocialResult
     command = CommandName.UPDATEPRO
     response: SocialResponse
 
 
 class UpdateUserInfoHandler(SocialHandler):
+    _request: SocialRequest
+    _result: SocialResult
     command = CommandName.UPDATEUI
     response: SocialResponse
 
 
 class DelBuddyHandler(SocialHandler):
+    _request: SocialRequest
+    _result: SocialResult
     command = CommandName.DELBUDDY
     response: SocialResponse
 
 
 class BuddyMessageHandler(SocialHandler):
+    _request: SocialRequest
+    _result: SocialResult
     command = CommandName.BM
     response: SocialResponse
 
 
 class StatusInfoHandler(SocialHandler):
+    _request: SocialRequest
+    _result: SocialResult
     command = CommandName.STATUSINFO
     response: SocialResponse
 
 
 class InviteToHandler(SocialHandler):
+    _request: SocialRequest
+    _result: SocialResult
     command = CommandName.INVITETO
     response: SocialResponse
 
 
 class PlayerInviteHandler(SocialHandler):
+    _request: SocialRequest
+    _result: SocialResult
     command = CommandName.PINVITE
     response: SocialResponse
 
 
 class QuietHandler(SocialHandler):
+    _request: SocialRequest
+    _result: SocialResult
     command = CommandName.QUIET
     response: SocialResponse
 
 
 class RevokeHandler(SocialHandler):
+    _request: SocialRequest
+    _result: SocialResult
     command = CommandName.REVOKE
     response: SocialResponse
 
 
 class DeleteProfileHandler(SocialHandler):
+    _request: SocialRequest
+    _result: SocialResult
     command = CommandName.DELPROFILE
     response: SocialResponse

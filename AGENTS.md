@@ -1,11 +1,17 @@
-# Frontend protocol contracts
+# UniSpy protocol contracts
+
+Use the section for the layer being edited. Frontend requests parse wire input.
+Backend requests wrap the shared contract in `data`. Only the frontend uses
+`_response` and `sending_buffer`. The backend uses `response`.
+
+## Frontend protocol contracts
 
 Apply these rules to every new or modified frontend protocol command under
 `src/frontends/` and its shared contracts in `src/core/contracts/`. This includes
 ports from other languages. Follow the GameSpy `presence_search_player` pattern
 even when neighboring code still uses a different design.
 
-## Read before editing
+### Read before editing
 
 Trace the Check command through these files. Use Nicks for collection results.
 Paths are relative to the repository root.
@@ -19,7 +25,7 @@ Paths are relative to the repository root.
 - [Switcher](src/frontends/gamespy/protocols/presence_search_player/applications/switcher.py)
 - [Handlers](src/frontends/gamespy/protocols/presence_search_player/applications/handlers.py)
 
-## Request
+### Request
 
 - Define typed fields in the shared request contract. Import the protocol's
   shared requests module as `fnt` in frontend `contracts/requests.py`.
@@ -44,7 +50,7 @@ Paths are relative to the repository root.
   layer once. Avoid model wrappers, generic classmethod factories and inheritance
   from another protocol's concrete request.
 
-## Result
+### Result
 
 - Define `XxxResult(ResultBase)` once in shared `contracts/<protocol>/results.py`
   under `src/core/`. Use typed fields and explicit Pydantic models for nested
@@ -59,7 +65,7 @@ Paths are relative to the repository root.
 - Keep the same class identity across frontend and backend. Do not duplicate,
   subclass or wrap results in the frontend. Keep wire formatting in Response.
 
-## Response
+### Response
 
 - In frontend `contracts/responses.py`, follow `CheckResponse` for each reply.
   Import the result from local `.results`. Use this class structure.
@@ -81,7 +87,7 @@ Paths are relative to the repository root.
   framing, error responses and empty results. Keep transport sends and business
   logic outside `build()`. Preserve one-way commands without inventing replies.
 
-## Integration and verification
+### Integration and verification
 
 - Dispatch through `XxxRequest.gs_parse(raw_request)` in the switcher. Follow
   `CheckHandler` for concrete class annotations on `_request`, `_result` and
@@ -92,3 +98,165 @@ Paths are relative to the repository root.
 - Add or update tests for concrete parsed types and mapped values, shared result
   identity, dispatch and exact encoded replies. Cover relevant error and empty
   cases. Run affected tests and type checks. Report any checks that could not run.
+
+## Backend protocol contracts and database access
+
+Apply these rules to new and modified code under `src/backends/` and the
+corresponding shared models in `src/core/contracts/`. Follow the Check command
+in GameSpy `presence_search_player` when adding a protocol or porting a command.
+Older commands in the same module can deviate from these rules.
+
+### Read before editing
+
+- [Router](src/backends/routers/gamespy/presence_search_player.py)
+- [Request envelopes](src/backends/protocols/gamespy/presence_search_player/requests.py)
+- [CheckHandler](src/backends/protocols/gamespy/presence_search_player/handlers.py)
+- [ORM functions](src/backends/protocols/gamespy/presence_search_player/data.py)
+- [Shared results](src/core/contracts/presence_search_player/results.py)
+- [Response envelopes](src/backends/protocols/gamespy/presence_search_player/responses.py)
+- [Transaction and response lifecycle](src/backends/library/abstractions/handler_base.py)
+- [Backend base contracts](src/backends/library/abstractions/contracts.py)
+
+### Request, result and response
+
+- In protocol `requests.py`, import shared request definitions as `fnt`. Derive
+  the protocol request base from the backend library request base. Declare
+  `data: fnt.XxxRequest` on the concrete envelope. Keep client metadata in
+  `info`. Read command fields through `self._request.data`.
+- Define each result and its nested records once in Core. Import the same
+  types in the backend handler and response. Keep protocol parsing, wire
+  encoding, database sessions and ORM entities out of the shared contracts.
+- In `responses.py`, derive data responses from `DataResponse` and declare
+  `result: XxxResult`. For acknowledgement-only commands preserve the
+  `OKResponse` contract and leave the handler result unset.
+- Keep routers thin. Accept a typed request, instantiate the matching handler,
+  call `handler.handle()` and return `handler.response` with its concrete
+  return annotation. Keep database access and business decisions in the
+  handler and data layers.
+
+### Backend Request and Response review
+
+Audit both envelopes for every command, including commands outside the usual
+file names, common services and routes registered by `register_commands()`.
+Use the actual imported classes and inherited fields when reviewing aliases.
+A matching class name alone does not establish compatibility.
+
+```python
+# requests.py
+import backends.library.abstractions.contracts as lib
+import core.contracts.presence_search_player.requests as fnt
+
+
+class RequestBase(lib.RequestBase):
+    data: fnt.RequestBase
+
+
+class CheckRequest(RequestBase):
+    data: fnt.CheckRequest
+```
+
+```python
+# responses.py
+from backends.library.abstractions.contracts import DataResponse
+from core.contracts.presence_search_player.results import CheckResult
+
+
+class CheckResponse(DataResponse):
+    result: CheckResult
+```
+
+- Keep concrete envelopes in the protocol's `requests.py` and `responses.py`.
+  Put handlers in `handlers.py`. Check spelling and capitalization across
+  imports, especially Request, Response and Result suffixes. Preserve existing
+  endpoint paths and external aliases during renames.
+- Verify the router parameter and the handler's `_request` refer to the same
+  backend request. Resolve `data` to the specific shared input accepted by
+  the backend. Preserve typed intermediate bases, envelope validation and
+  the separation of trusted `info` from client payloads. Check protocol
+  adapters against the actual serialized payload.
+- Verify that the handler's `_result`, the object it constructs and the
+  response's `result` agree. Define shared payloads in Core. Keep outbound
+  formatting, database operations and handler execution out of envelopes.
+- Verify the handler's `response` and the route's return annotation or
+  explicit FastAPI response model agree. Declare all valid alternatives for
+  conditional acknowledgements. For an endpoint that unwraps a payload or
+  streams a file, verify its public return type separately from its internal
+  envelope. Avoid changing its wire format to satisfy a naming convention.
+- Exercise a valid request, invalid or missing fields, response serialization
+  and the relevant acknowledgement or error paths. Check the registered
+  route's request and response models as well as the Python annotations.
+
+### Handler lifecycle
+
+For a command returning data, declare all three attributes directly on the
+concrete handler. The handler stores `_result`. The response envelope exposes
+`result`. The base class reads the concrete class's `response` annotation at
+runtime, so it must resolve to the response class.
+
+```python
+class ValidHandler(HandlerBase):
+    _request: ValidRequest
+    _result: ValidResult
+    response: ValidResponse
+
+    def _data_operate(self) -> None:
+        self._is_exist = data.is_email_exist(self._request.data.email, self._session)
+
+    def _result_construct(self) -> None:
+        self._result = ValidResult(is_account_valid=self._is_exist)
+```
+
+- Use `_request_check()` for request and authorization checks,
+  `_data_operate()` for business decisions and calls to data functions, and
+  `_result_construct()` for building typed shared results. Preserve the
+  protocol's error mapping. Let `HandlerBase._response_construct()` wrap the
+  result. Never override this final method.
+- For an acknowledgement, declare the concrete request, `_result: None` and
+  the appropriate OK response. Keep one-way behavior intact.
+- Keep shared algorithms in services. Pass the current session to collaborating
+  services and use `handle_in_session(session)` for nested handler operations
+  that belong to the same transaction.
+
+### ORM and session ownership
+
+- The handler layer owns the transaction. Reuse the existing
+  `HandlerBase.handle()` scope with `Session(engine)` and `session.begin()`.
+  It commits on success and rolls back on exceptions. Propagate failures so
+  incomplete changes cannot be committed.
+- Put protocol queries and mutations in `data.py`. Use dedicated shared data
+  modules for persistence reused by multiple protocols. Pass a required typed
+  `session: Session` argument explicitly. Prefer the final argument for new
+  functions, following `verify_email`. Keep existing public call signatures
+  compatible when migrating code.
+- Data functions must never open a connection, create a session, start or end
+  the caller's transaction, or call `commit()`, `rollback()` or `close()`.
+  Use `session.flush()` when generated keys or pending changes are needed.
+- Use mapped SQLAlchemy models and attributes for every business query and
+  write. Follow the reference's `session.query(Model).where(...)` style.
+  ORM `select(Model)`, `session.get()`, `session.add()`, `session.delete()`
+  and mapped ORM statements passed to `session.execute()` are valid.
+  Preserve bound values, locking, conflict handling and transaction semantics.
+- Do not use raw SQL strings, interpolated SQL, `text()`, `literal_column()`,
+  driver SQL or cursors for business data. Schema migrations, model DDL and
+  PostgreSQL broker control commands such as `LISTEN` belong in their
+  infrastructure modules. Never use those paths to bypass the ORM.
+- Standalone jobs and startup checks own their scope at their outer entry
+  point and pass a session into data functions. Keep schema changes separate
+  from contract refactoring. Never modify an applied migration.
+
+```python
+def verify_email(email: str, session: Session) -> bool:
+    count = session.query(Users).where(Users.email == email).count()
+    return count == 1
+```
+
+### Backend verification
+
+- Test the request envelope, concrete handler annotations, shared result type,
+  response payload or acknowledgement, and error cases. For writes, verify
+  commit and rollback using an isolated test database. Verify composed
+  operations share the same session.
+- Run affected backend and integration suites, plus frontend contract tests
+  when shared types change. Run `python scripts/ci/architecture.py`,
+  `python scripts/ci/import_style.py` and the repository's type and formatting
+  checks. Report skipped checks and any remaining deviations.

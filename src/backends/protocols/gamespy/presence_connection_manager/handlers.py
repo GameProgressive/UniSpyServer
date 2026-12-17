@@ -1,7 +1,14 @@
 import hashlib
+from time import time
 
 from backends.library.abstractions.contracts import OKResponse
 from backends.library.abstractions.handler_base import HandlerBase
+from backends.protocols.gamespy.presence_search_player.handlers import (
+    NewUserHandler as RegisterAccount,
+)
+from backends.protocols.gamespy.presence_search_player.requests import (
+    NewUserRequest as RegistrationRequest,
+)
 from core.contracts.presence_connection_manager.enums import (
     LoginStatus,
     LoginType,
@@ -15,8 +22,13 @@ from core.contracts.presence_connection_manager.results import (
     GetProfileResult,
     LoginData,
     LoginResult,
+    NewUserResult,
     RegisterCDKeyResult,
     RegisterNickResult,
+)
+from core.contracts.presence_connection_manager.social import (
+    BuddyEvent,
+    BuddyEventsResult,
 )
 from core.contracts.presence_search_player.exceptions import (
     GPLoginBadEmailException,
@@ -26,6 +38,7 @@ from core.contracts.presence_search_player.exceptions import (
 )
 
 from . import data
+from .notifications import publish
 from .requests import (
     AddBlockRequest,
     AddBuddyRequest,
@@ -33,6 +46,7 @@ from .requests import (
     BlockListRetriveRequest,
     BuddyListRetriveRequest,
     BuddyMessageFriendAddRequest,
+    BuddyStatusRetrieveRequest,
     GetProfileRequest,
     KeepAliveRequest,
     LoginRequest,
@@ -42,23 +56,28 @@ from .requests import (
     RegisterCDKeyRequest,
     RegisterNickRequest,
     RemoveBlockRequest,
+    SessionRequest,
     StatusRequest,
 )
 from .responses import (
     BlockListRetriveResponse,
+    BuddyEventsResponse,
     BuddyListRetriveResponse,
     BuddyMessageFriendAddResponse,
     GetProfileResponse,
     LoginResponse,
+    NewUserResponse,
     RegisterCDKeyResponse,
     RegisterNickResponse,
 )
+from .tickets import resolve, revoke
 
 # region General
 
 
 class KeepAliveHandler(HandlerBase):
     _request: KeepAliveRequest
+    _result: None
     response: OKResponse
 
     def _data_operate(self) -> None:
@@ -69,6 +88,7 @@ class KeepAliveHandler(HandlerBase):
 
 class LoginHandler(HandlerBase):
     _request: LoginRequest
+    _result: LoginResult
     _data: LoginData | None
     response: LoginResponse
 
@@ -161,7 +181,18 @@ class LoginHandler(HandlerBase):
             req.user_challenge,
             self._data.password_hash,
         )
+        data.update_online_status(
+            self._data.subprofile_id, LoginStatus.COMPLETED, self._session
+        )
+        presence = BuddyEventsResult(
+            operation_id=req.operation_id,
+            events=data.status_events(
+                self._data.profile_id, self._data.namespace_id, False, self._session
+            ),
+        )
+        publish(presence, self._session)
         self._result = LoginResult(
+            presence=presence,
             login_ticket=ticket,
             operation_id=req.operation_id,
             data=self._data.model_copy(update={"password_hash": ""}),
@@ -178,35 +209,83 @@ class LoginHandler(HandlerBase):
         )
 
 
-class LogoutHandler(HandlerBase):
+class SessionHandler(HandlerBase):
+    _request: SessionRequest
+
+    def _request_check(self) -> None:
+        req = self._request.data
+        pid = resolve(self._request.data.ticket, self._session)
+        if pid is None:
+            raise GPLoginBadPreAuthException()
+        actor = getattr(req, "subprofile_id", None)
+        if actor is not None:
+            self.actor = data.get_subprofile_by_id(actor, self._session)
+            if self.actor.profile_id != pid:
+                raise GPLoginBadPreAuthException()
+        elif getattr(req, "profile_id", None) != pid:
+            raise GPLoginBadPreAuthException()
+
+
+class EventHandler(SessionHandler):
+    def _result_construct(self) -> None:
+        assert isinstance(self._result, BuddyEventsResult)
+        publish(self._result, self._session)
+
+
+class LogoutHandler(EventHandler):
     _request: LogoutRequest
-    response: OKResponse
+    _result: BuddyEventsResult
+    response: BuddyEventsResponse
 
     def _data_operate(self) -> None:
-        from .tickets import revoke
-
-        if self._request.data.ticket:
-            revoke(self._request.data.ticket, self._session)
+        revoke(self._request.data.ticket, self._session)
         data.update_online_status(
-            subprofile_id=self._request.data.subprofile_id,
-            status=LoginStatus.DISCONNECTED,
-            session=self._session,
+            self.actor.id, LoginStatus.DISCONNECTED, self._session
+        )
+        self._result = BuddyEventsResult(
+            operation_id=self._request.data.operation_id,
+            events=data.status_events(
+                self.actor.profile_id, self.actor.namespace_id, False, self._session
+            ),
         )
 
 
 class NewUserHandler(HandlerBase):
-    response: OKResponse
+    _request: NewUserRequest
+    _result: NewUserResult
+    response: NewUserResponse
 
-    def __init__(self, request: NewUserRequest) -> None:
-        raise NotImplementedError("Use presence search player newuser router")
-        super().__init__(request)
-        # region Profile
+    def _data_operate(self) -> None:
+        registration = RegisterAccount(
+            RegistrationRequest(info=self._request.info, data=self._request.data)
+        )
+        registration.handle_in_session(self._session)
+        account = registration.response.result
+        self._result = NewUserResult(
+            operation_id=self._request.data.operation_id,
+            user_id=account.user_id,
+            profile_id=account.profile_id,
+        )
 
-        # region Buddy
+
+class BuddyStatusRetrieveHandler(SessionHandler):
+    _request: BuddyStatusRetrieveRequest
+    _result: BuddyEventsResult
+    response: BuddyEventsResponse
+
+    def _data_operate(self) -> None:
+        req = self._request.data
+        self._result = BuddyEventsResult(
+            operation_id=req.operation_id,
+            events=data.status_events(
+                req.profile_id, req.namespace_id, True, self._session
+            ),
+        )
 
 
-class BuddyListRetriveHandler(HandlerBase):
+class BuddyListRetriveHandler(SessionHandler):
     _request: BuddyListRetriveRequest
+    _result: BuddyListResult
     response: BuddyListRetriveResponse
 
     def _data_operate(self) -> None:
@@ -222,8 +301,9 @@ class BuddyListRetriveHandler(HandlerBase):
         )
 
 
-class BlockListRetriveHandler(HandlerBase):
+class BlockListRetriveHandler(SessionHandler):
     _request: BlockListRetriveRequest
+    _result: BlockListResult
     response: BlockListRetriveResponse
 
     def _data_operate(self) -> None:
@@ -239,21 +319,33 @@ class BlockListRetriveHandler(HandlerBase):
         )
 
 
-class AddBuddyHandler(HandlerBase):
+class AddBuddyHandler(EventHandler):
     _request: AddBuddyRequest
-    response: OKResponse
+    _result: BuddyEventsResult
+    response: BuddyEventsResponse
 
     def _data_operate(self) -> None:
-        data.add_buddy(
-            self._request.data.subprofile_id,
-            self._request.data.target_profile_id,
-            self._request.data.reason,
-            self._session,
+        req = self._request.data
+        row = data.add_buddy(
+            req.subprofile_id, req.target_profile_id, req.reason, self._session
         )
+        event = BuddyEvent(
+            operation_id=req.operation_id,
+            namespace=row.namespace_id,
+            sender_id=row.sender_profile_id,
+            recipients=[row.receiver_profile_id],
+            timestamp=int(row.update_time.timestamp()),
+            kind=2,
+            message=row.reason,
+            signature=data.request_signature(row),
+            status={},
+        )
+        self._result = BuddyEventsResult(operation_id=req.operation_id, events=[event])
 
 
-class BuddyMessageFriendAddHandler(HandlerBase):
+class BuddyMessageFriendAddHandler(SessionHandler):
     _request: BuddyMessageFriendAddRequest
+    _result: BuddyMessageFriendAddResult
     response: BuddyMessageFriendAddResponse
 
     def _data_operate(self) -> None:
@@ -269,37 +361,61 @@ class BuddyMessageFriendAddHandler(HandlerBase):
         )
 
 
-class AuthAddBuddyHandler(HandlerBase):
-    """
-    authenticate the add buddy request
-    """
-
+class AuthAddBuddyHandler(EventHandler):
     _request: AuthAddBuddyRequest
+    _result: BuddyEventsResult
+    response: BuddyEventsResponse
 
     def _data_operate(self) -> None:
-        self._data = data.set_friendship_bidirectional(
-            self._request.data.subprofile_id,
-            self._request.data.receiver_profile_id,
-            self._session,
+        req = self._request.data
+        sender = req.receiver_profile_id
+        data.set_friendship_bidirectional(
+            req.subprofile_id, sender, req.sig, self._session
         )
+        pid, ns = self.actor.profile_id, self.actor.namespace_id
+        events = [
+            BuddyEvent(
+                operation_id=req.operation_id,
+                namespace=ns,
+                sender_id=pid,
+                recipients=[sender],
+                timestamp=int(time()),
+                kind=4,
+                message="",
+                status={},
+            )
+        ]
+        events.extend(data.pair_status(pid, sender, ns, self._session))
+        self._result = BuddyEventsResult(operation_id=req.operation_id, events=events)
 
 
-class AddBlockHandler(HandlerBase):
+class AddBlockHandler(EventHandler):
     _request: AddBlockRequest
-    response: OKResponse
+    _result: BuddyEventsResult
+    response: BuddyEventsResponse
 
     def _data_operate(self) -> None:
-        # TODO make session key functional!!
-        data.add_block(
-            self._request.data.subprofile_id,
-            self._request.data.target_profile_id,
-            self._session,
+        req = self._request.data
+        added = data.add_block(req.subprofile_id, req.target_profile_id, self._session)
+        self._result = BuddyEventsResult(
+            operation_id=req.operation_id,
+            error=0 if added else 0x1201,
+            events=data.pair_status(
+                self.actor.profile_id,
+                req.target_profile_id,
+                self.actor.namespace_id,
+                self._session,
+                hidden=True,
+            )
+            if added
+            else [],
         )
 
 
-class StatusHandler(HandlerBase):
+class StatusHandler(EventHandler):
     _request: StatusRequest
-    response: OKResponse
+    _result: BuddyEventsResult
+    response: BuddyEventsResponse
 
     def _data_operate(self) -> None:
         data.update_status(
@@ -309,6 +425,12 @@ class StatusHandler(HandlerBase):
             self._request.data.status_string,
             self._session,
         )
+        self._result = BuddyEventsResult(
+            operation_id=self._request.data.operation_id or 0,
+            events=data.status_events(
+                self.actor.profile_id, self.actor.namespace_id, False, self._session
+            ),
+        )
 
 
 # region Profile
@@ -316,6 +438,7 @@ class StatusHandler(HandlerBase):
 
 class GetProfileHandler(HandlerBase):
     _request: GetProfileRequest
+    _result: GetProfileResult
     response: GetProfileResponse
 
     def _data_operate(self) -> None:
@@ -337,6 +460,7 @@ class NewProfileHandler(HandlerBase):
     """
 
     _request: NewProfileRequest
+    _result: None
     response: OKResponse
 
     def _data_operate(self) -> None:
@@ -353,6 +477,7 @@ class NewProfileHandler(HandlerBase):
 
 class RegisterCDKeyHandler(HandlerBase):
     _request: RegisterCDKeyRequest
+    _result: RegisterCDKeyResult
     response: RegisterCDKeyResponse
 
     def _data_operate(self):
@@ -372,6 +497,7 @@ class RegisterNickHandler(HandlerBase):
     """
 
     _request: RegisterNickRequest
+    _result: RegisterNickResult
     response: RegisterNickResponse
 
     def _data_operate(self):
@@ -385,12 +511,27 @@ class RegisterNickHandler(HandlerBase):
         self._result = RegisterNickResult(operation_id=self._request.data.operation_id)
 
 
-class RemoveBlockHandler(HandlerBase):
+class RemoveBlockHandler(EventHandler):
     _request: RemoveBlockRequest
+    _result: BuddyEventsResult
+    response: BuddyEventsResponse
 
     def _data_operate(self) -> None:
-        data.remove_block(
+        removed = data.remove_block(
             self._request.data.subprofile_id,
             self._request.data.target_profile_id,
             self._session,
+        )
+
+        self._result = BuddyEventsResult(
+            operation_id=self._request.data.operation_id,
+            error=0 if removed else 0x1301,
+            events=data.pair_status(
+                self.actor.profile_id,
+                self._request.data.target_profile_id,
+                self.actor.namespace_id,
+                self._session,
+            )
+            if removed
+            else [],
         )

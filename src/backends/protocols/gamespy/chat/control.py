@@ -3,7 +3,6 @@ import hmac
 import sqlalchemy as sa
 from sqlalchemy.exc import SQLAlchemyError
 
-from backends.library.abstractions.contracts import DataResponse
 from backends.library.database.pg_orm import (
     ChatChannelCaches,
     ChatUserCaches,
@@ -12,7 +11,6 @@ from backends.library.database.pg_orm import (
     Users,
 )
 from core.contracts.chat.messages import KillNotification
-from core.contracts.chat.requests import ControlRequest as ControlCommand
 from core.contracts.chat.results import ControlReply, ControlResult
 from core.settings import runtime_options
 
@@ -20,15 +18,8 @@ from . import data, routing
 from .brocker import get_brocker
 from .handlers import HandlerBase
 from .policy import policies
-from .requests import RequestBase
-
-
-class ControlRequest(RequestBase):
-    data: ControlCommand
-
-
-class ControlResponse(DataResponse):
-    result: ControlResult
+from .requests import ControlRequest as ControlRequest
+from .responses import ControlResponse as ControlResponse
 
 
 def authorized(db, profile_id):

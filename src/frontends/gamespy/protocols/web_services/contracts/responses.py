@@ -1,3 +1,5 @@
+import xmltodict
+
 from frontends.gamespy.library.abstractions.contracts import ResponseBase
 from frontends.gamespy.library.network.http_data import HttpData
 
@@ -12,7 +14,21 @@ class SubmissionResponse(ResponseBase):
         super().__init__(result)
 
     def build(self) -> None:
-        body = self._result.body
+        action = self._result.action
+        content = {action + "Response": self._result.body}
+        if self._result.competition:
+            content = {
+                "soap:Envelope": {
+                    "@xmlns:soap": "http://schemas.xmlsoap.org/soap/envelope/",
+                    "soap:Body": {
+                        action + "Response": {
+                            "@xmlns": "http://gamespy.net/competition/",
+                            action + "Result": self._result.body,
+                        }
+                    },
+                }
+            }
+        body = xmltodict.unparse(content)
         self.sending_buffer = HttpData(
             path=None,
             body=body,

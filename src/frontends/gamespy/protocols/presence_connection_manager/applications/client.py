@@ -13,6 +13,7 @@ from ..aggregates.enums import (
     LoginStatus,
     SdkRevisionType,
 )
+from ..contracts.results import BuddyEvent
 
 LOGIN_TICKET = "0000000000000000000000__"
 
@@ -95,6 +96,36 @@ class Client(ClientBase):
             ):
                 with suppress(OSError):
                     peer.connection.send(packet)
+
+    @staticmethod
+    def deliver(event: BuddyEvent) -> None:
+        from ..contracts.responses import SocialNotificationResponse
+
+        packet = SocialNotificationResponse(event)
+        packet.build()
+        for peer in list(Client.client_pool.values()):
+            info = peer.info
+            if (
+                info.login_status == LoginStatus.COMPLETED
+                and info.proof_verified
+                and info.namespace_id == event.namespace
+                and info.profile_id in event.recipients
+            ):
+                if event.kind in (2, 4) and info.quiet_flags & 4:
+                    continue
+                with suppress(OSError):
+                    peer.connection.send(packet.sending_buffer.encode())
+
+    def on_disconnected(self) -> None:
+        super().on_disconnected()
+        if self.info.proof_verified and self.info.login_status == LoginStatus.COMPLETED:
+            from ..contracts.requests import LogoutRequest
+            from .handlers import LogoutHandler
+
+            request = LogoutRequest.gs_parse(
+                f"\\logout\\\\sesskey\\{self.info.subprofile_id}\\final\\"
+            )
+            LogoutHandler(self, request).handle()
 
     def _create_switcher(self, buffer: bytes) -> SwitcherBase:
         from .switcher import (

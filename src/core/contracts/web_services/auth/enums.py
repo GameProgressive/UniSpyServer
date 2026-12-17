@@ -18,6 +18,7 @@ class AuthCode(Enum):
 
 
 class CommandName(Enum):
+    LOGIN_FACEBOOK = "LoginFacebook"
     LOGIN_PROFILE = "LoginProfile"
     LOGIN_PROFILE_WITH_GAME_ID = "LoginProfileWithGameId"
     LOGIN_PS3_CERT = "LoginPs3Cert"

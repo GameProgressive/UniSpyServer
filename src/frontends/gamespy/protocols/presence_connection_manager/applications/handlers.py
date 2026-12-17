@@ -1,4 +1,4 @@
-from typing import TYPE_CHECKING, final
+from typing import final
 
 from ..abstractions.handler import (
     CmdHandlerBase,
@@ -30,7 +30,6 @@ from ..contracts.requests import (
     StatusRequest,
 )
 from ..contracts.responses import (
-    AddBuddyResponse,
     BlockListResponse,
     BuddyListResponse,
     BuddyMessageFriendAddResponse,
@@ -41,29 +40,26 @@ from ..contracts.responses import (
     NewUserResponse,
     RegisterCDKeyResponse,
     RegisterNickResponse,
+    SocialErrorResponse,
+    SocialNotificationResponse,
 )
 from ..contracts.results import (
-    AddBuddyResult,
-    KeepAliveResult,
     BlockListResult,
+    BuddyEventsResult,
     BuddyListResult,
     BuddyMessageFriendAddResult,
     GetProfileResult,
+    KeepAliveResult,
     LoginResult,
     NewProfileResult,
     NewUserResult,
     RegisterCDKeyResult,
     RegisterNickResult,
-    StatusResult,
+    SocialResult,
 )
 from .client import (
     Client,
 )
-
-if TYPE_CHECKING:
-    from .client import (
-        Client,
-    )
 
 # region General
 
@@ -104,6 +100,10 @@ class LoginHandler(CmdHandlerBase):
         # * currently we make session key as subprofile id
         self._client.info.subprofile_id = self._result.subprofile_id
         self._client.info.login_status = LoginStatus.COMPLETED
+        self._client.info.quiet_flags = self._request.quiet_mode_flags
+        if self._result.presence:
+            for event in self._result.presence.events:
+                Client.deliver(event)
         sdk_req = SdkRevisionRequest(
             command_name=CommandName.LOGIN,
             raw_request="",
@@ -119,28 +119,61 @@ class LoginHandler(CmdHandlerBase):
         handler.handle()
 
 
-@final
-class LogoutHandler(LoginedHandlerBase):
-    _request: LogoutRequest
+class SessionHandler(LoginedHandlerBase):
+    def _request_check(self) -> None:
+        super()._request_check()
+        info = self._client.info
+        if (
+            not info.proof_verified
+            or getattr(self._request, "subprofile_id", info.subprofile_id)
+            != info.subprofile_id
+        ):
+            self._client.send(
+                SocialErrorResponse(
+                    SocialResult(operation_id=self._request.operation_id or 0, error=4)
+                )
+            )
+            raise ValueError("Invalid GP session")
 
-    def _data_operate(self) -> None:
-        self._request.ticket = self._client.info.login_ticket
+    def _prepare_data(self) -> None:
+        super()._prepare_data()
+        self._temp_data["data"]["ticket"] = self._client.info.login_ticket
+
+
+class EventHandler(SessionHandler):
+    _result: BuddyEventsResult
+
+    def _response_construct(self) -> None:
+        if self._result.error:
+            self._client.send(
+                SocialErrorResponse(
+                    SocialResult(
+                        operation_id=self._result.operation_id, error=self._result.error
+                    )
+                )
+            )
+            return
+        for event in self._result.events:
+            Client.deliver(event)
+
+
+@final
+class LogoutHandler(EventHandler):
+    _request: LogoutRequest
+    _result: BuddyEventsResult
+
+    def _response_construct(self) -> None:
         self._client.info.login_ticket = ""
         self._client.info.proof_verified = False
-        super()._data_operate()
-
-    def __init__(self, client: Client, request: LogoutRequest) -> None:
-        assert isinstance(request, LogoutRequest)
-        super().__init__(client, request)
+        self._client.info.login_status = LoginStatus.DISCONNECTED
+        super()._response_construct()
 
 
 @final
-# todo create new handler
 class NewUserHandler(CmdHandlerBase):
     _request: NewUserRequest
     _result: NewUserResult
     _response: NewUserResponse
-    # todo create seperate request and result
 
     def __init__(self, client: Client, request: NewUserRequest) -> None:
         assert isinstance(request, NewUserRequest)
@@ -177,79 +210,37 @@ class SdkRevisionHandler(CmdHandlerBase):
                 ),
             )
             bl.handle()
-        elif (
-            SdkRevisionType.GPINEW_REVOKE_NOTIFICATION in self._client.info.sdk_revision
-            or SdkRevisionType.GPINEW_AUTH_NOTIFICATION
-            in self._client.info.sdk_revision
-        ):
-            # todo fix buddy message functions
-            bmh = BuddyMessageFriendAddHandler(
-                self._client,
-                BuddyMessageFriendAddRequest(**self._request.model_dump()),
-            )
-            bmh.handle()
-        elif (
-            SdkRevisionType.GPINEW_STATUS_NOTIFICATION in self._client.info.sdk_revision
-        ):
-            bs = BuddyStatusRetrieveHandler(
-                self._client,
-                BuddyStatusRetrieveRequest(
-                    **self._request.model_dump(),
-                ),
-            )
-            bs.handle()
-        else:
-            pass
-
-            # todo: add other revision operations
-
-
-# region Buddy
+        # A pending request is delivered on login even for legacy clients.
+        BuddyMessageFriendAddHandler(
+            self._client, BuddyMessageFriendAddRequest(**self._request.model_dump())
+        ).handle()
+        if SdkRevisionType.GPINEW_STATUS_NOTIFICATION in self._client.info.sdk_revision:
+            BuddyStatusRetrieveHandler(
+                self._client, BuddyStatusRetrieveRequest(**self._request.model_dump())
+            ).handle()
 
 
 @final
-class AddBuddyHandler(CmdHandlerBase):
+class AddBuddyHandler(EventHandler):
     _request: AddBuddyRequest
-
-    def __init__(self, client: Client, request: AddBuddyRequest) -> None:
-        assert isinstance(request, AddBuddyRequest)
-        super().__init__(client, request)
-        self._is_fetching = False
-
-    def _data_operate(self) -> None:
-        # Preserve the legacy local acknowledgement until GP supplies a signed reply.
-        result = AddBuddyResult(
-            operation_id=self._request.operation_id,
-            sender_id=3,
-            timestamp=1777530486,
-            signature="1" * 32,
-        )
-        self._client.send(AddBuddyResponse(result))
-        super()._data_operate()
+    _result: BuddyEventsResult
 
 
 @final
-class AuthAddBuddyHandler(CmdHandlerBase):
+class AuthAddBuddyHandler(EventHandler):
     _request: AuthAddBuddyRequest
-
-    def __init__(self, client: Client, request: AuthAddBuddyRequest) -> None:
-        assert isinstance(request, AuthAddBuddyRequest)
-        super().__init__(client, request)
-        self._is_fetching = False
-
-    def _data_operate(self) -> None:
-        super()._data_operate()
+    _result: BuddyEventsResult
 
 
 @final
-class BlockListRetriveHandler(CmdHandlerBase):
+class BlockListRetriveHandler(SessionHandler):
     _request: BlockListRetriveRequest
     _result: BlockListResult
     _response: BlockListResponse
 
 
 @final
-class BuddyListRetriveHandler(LoginedHandlerBase):
+class BuddyListRetriveHandler(SessionHandler):
     _request: BuddyListRetriveRequest
     _result: BuddyListResult
     _response: BuddyListResponse
@@ -259,7 +250,7 @@ class BuddyListRetriveHandler(LoginedHandlerBase):
 
 
 @final
-class BuddyMessageFriendAddHandler(LoginedHandlerBase):
+class BuddyMessageFriendAddHandler(SessionHandler):
     """
     retrive the friend add request from server
     """
@@ -268,43 +259,37 @@ class BuddyMessageFriendAddHandler(LoginedHandlerBase):
     _result: BuddyMessageFriendAddResult
     _response: BuddyMessageFriendAddResponse
 
+    def _response_construct(self) -> None:
+        if self._result.data:
+            super()._response_construct()
+
 
 @final
-class StatusHandler(CmdHandlerBase):
+class StatusHandler(EventHandler):
     _request: StatusRequest
-    _result: StatusResult
-
-    def __init__(self, client: Client, request: StatusRequest) -> None:
-        assert isinstance(request, StatusRequest)
-        super().__init__(client, request)
-        self._is_fetching = False
+    _result: BuddyEventsResult
 
 
 @final
-class BuddyStatusRetrieveHandler(LoginedHandlerBase):
-    pass
+class BuddyStatusRetrieveHandler(EventHandler):
+    _request: BuddyStatusRetrieveRequest
+    _result: BuddyEventsResult
 
-
-# region Profile
+    def _response_construct(self) -> None:
+        for event in self._result.events:
+            self._client.send(SocialNotificationResponse(event))
 
 
 @final
-class AddBlockHandler(CmdHandlerBase):
+class AddBlockHandler(EventHandler):
     _request: AddBlockRequest
-
-    def __init__(self, client: Client, request: AddBlockRequest) -> None:
-        assert isinstance(request, AddBlockRequest)
-        super().__init__(client, request)
-        self._is_fetching = False
+    _result: BuddyEventsResult
 
 
-class RemoveBlockHandler(CmdHandlerBase):
+@final
+class RemoveBlockHandler(EventHandler):
     _request: RemoveBlockRequest
-
-    def __init__(self, client: Client, request: RemoveBlockRequest) -> None:
-        assert isinstance(request, RemoveBlockRequest)
-        super().__init__(client, request)
-        self._is_fetching = False
+    _result: BuddyEventsResult
 
 
 @final

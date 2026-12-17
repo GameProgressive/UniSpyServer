@@ -1,7 +1,29 @@
-import core.contracts.web_command as web_command
+from pydantic import BaseModel, Field
 
-from . import http as http
+from core.contracts.gateway import Message
+
+from . import http
+
+
+class Score(Message):
+    course_id: int = Field(ge=0, le=0xFFFFFFFF)
+    time_ms: int = Field(gt=0, le=0xFFFFFFFF)
+    player: bytes = Field(min_length=80, max_length=80, repr=False)
+
+
+class RaceCommand(BaseModel):
+    command_name: str = ""
+    malformed: bool = False
+    invalid_fields: bool = False
+    game_id: int = Field(default=0, ge=0, le=0xFFFFFFFF)
+    region_id: int = Field(default=0, ge=0, le=0xFFFFFFFF)
+    course_id: int = Field(default=0, ge=0, le=0xFFFFFFFF)
+    profile_id: int = Field(default=0, ge=0, le=0xFFFFFFFF)
+    score_mode: int = Field(default=0, ge=0, le=1)
+    file_id: int = Field(default=0, ge=0, le=0xFFFFFFFF)
+    score: int = Field(default=0, ge=0, le=0xFFFFFFFF)
+    scores: list[Score] = Field(default_factory=list, max_length=256)
 
 
 class MKWRaceRequest(http.Request):
-    command: web_command.WebCommand
+    command: RaceCommand

@@ -1,7 +1,6 @@
 """Transactional brigade state. All authority comes from the authenticated actor."""
 
 from datetime import datetime
-from xml.etree.ElementTree import Element
 
 import sqlalchemy as sa
 from sqlalchemy import Row
@@ -16,8 +15,10 @@ from backends.library.database.protocols.gamespy import (
     GamespyBrigadesMessages,
     GamespyBrigadesRoles,
 )
+from core.contracts.soap import object_field as child
+from core.contracts.soap import repeated
 
-from .soap import Rejected, child, number, string
+from .soap import Rejected, number, string
 
 ENTITLEMENTS = (
     "InviteMember",
@@ -159,7 +160,7 @@ class Store:
             match=match,
         )
 
-    def history(self, node: Element, match: bool) -> list[dict]:
+    def history(self, node: dict, match: bool) -> list[dict]:
         target = number(node, "TargetProfileID", 0)
         level = number(node, "BrigadeHistoryEntryType", 31)
         reference = number(node, "MatchID") if match else 0
@@ -390,7 +391,7 @@ class Store:
             status=status,
         )
 
-    def save(self, node: Element) -> list[dict]:
+    def save(self, node: dict) -> list[dict]:
         node = child(node, "Brigade")
         if number(node, "GameID") != self.game:
             raise Rejected(6)
@@ -506,7 +507,7 @@ class Store:
         self.record("BrigadeUpdate" if bid else "BrigadeCreate", self.actor, access=15)
         return [{"BrigadeID": self.bid}]
 
-    def search(self, action: str, node: Element) -> list[dict]:
+    def search(self, action: str, node: dict) -> list[dict]:
         if action == "BrigadesByProfileIDGet":
             rows = self.run(
                 sa.select(
@@ -548,8 +549,8 @@ class Store:
             if not rows:
                 raise Rejected(6)
             return [_group(r) for r in rows]
-        params = node.findall("ExtraParams")
-        if len(params) > 6 or any((p.text or "").strip() for p in params):
+        params = repeated(node, "ExtraParams")
+        if len(params) > 6 or any(not isinstance(p, str) or p.strip() for p in params):
             raise Rejected(32)
         limit = min(512, number(node, "MaxResults", 512))
         pattern = string(node, "SearchPattern", "", 128)
@@ -608,14 +609,13 @@ class Store:
                 raise Rejected(6)
             return [_member(r) for r in rows]
         if not pattern and all(
-            node.find(k) is None
-            for k in ("BrigadeID", "BrigadeRecruitingType", "DateCreated")
+            k not in node for k in ("BrigadeID", "BrigadeRecruitingType", "DateCreated")
         ):
             raise Rejected(31)
         bid = number(node, "BrigadeID", 0)
         recruiting = (
             number(node, "BrigadeRecruitingType")
-            if node.find("BrigadeRecruitingType") is not None
+            if "BrigadeRecruitingType" in node
             else -1
         )
         date = string(node, "DateCreated", "")
@@ -688,7 +688,7 @@ class Store:
             raise Rejected(6)
         return [_group(r) for r in rows]
 
-    def perform(self, group: Row, node: Element):
+    def perform(self, group: Row, node: dict):
         action = string(node, "Action")
         self_actions = {"RequestJoin", "InviteAccept", "InviteDecline", "LeaveBrigade"}
         permissions = {
@@ -792,7 +792,7 @@ class Store:
             )
         self.record(action, target)
 
-    def update_member(self, action: str, group: Row, node: Element):
+    def update_member(self, action: str, group: Row, node: dict):
         if action == "BrigadeMemberEmailAndNickUpdate":
             if not self.membership(self.actor):
                 raise Rejected(11)
@@ -895,7 +895,7 @@ class Store:
             )
         self.record(action, member.profile_id)
 
-    def roles(self, action: str, node: Element) -> list[dict]:
+    def roles(self, action: str, node: dict) -> list[dict]:
         roles = self.run(
             sa.select(
                 GamespyBrigadesRoles.brigade_id,
@@ -946,7 +946,7 @@ class Store:
             if value not in ("1", "0", "true", "false"):
                 raise ValueError
             default = value in ("1", "true")
-            rights = sorted({int(n.text or "") for n in node.findall("EntitlementIDs")})
+            rights = sorted({int(str(n)) for n in repeated(node, "EntitlementIDs")})
             if any(i < 1 or i > len(ENTITLEMENTS) for i in rights):
                 raise Rejected(29)
             if not role:
@@ -1068,7 +1068,7 @@ class Store:
         self.record(action)
         return []
 
-    def message(self, action: str, node: Element):
+    def message(self, action: str, node: dict):
         message = string(node, "Message")
         to = 0
         if action == "BrigadeMemberMessageSend":
@@ -1143,7 +1143,7 @@ class Store:
             target=to,
         )
 
-    def execute(self, action: str, node: Element) -> list[dict]:
+    def execute(self, action: str, node: dict) -> list[dict]:
         # Serialize writes affecting the per-game one-membership limit. Every
         # group operation below checks its immutable game id before any writes.
         if not action.endswith(("Get", "Search")):

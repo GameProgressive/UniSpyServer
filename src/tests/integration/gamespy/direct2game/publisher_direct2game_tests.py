@@ -226,7 +226,8 @@ class StoreTests(unittest.TestCase):
         ).hex()
         proof = hashlib.md5(private.lstrip(b"\0")).hexdigest()
         xml = ET.Element("certificate")
-        wire.fields(xml, **certificate)
+        for key, value in certificate.items():
+            ET.SubElement(xml, key).text = value
         return ET.tostring(
             xml, encoding="unicode"
         ) + f"<proof>{proof}</proof>", profile.id

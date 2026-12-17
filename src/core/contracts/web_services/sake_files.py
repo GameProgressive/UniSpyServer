@@ -4,11 +4,13 @@ The HTTP body carries the original file bytes. Only the small metadata model
 travels in a JSON header, so arbitrary binary data needs no text conversion.
 """
 
-from core.settings import runtime_options
 from enum import IntEnum
 from typing import Annotated
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
+
+import core.contracts.base as core
+from core.settings import runtime_options
 
 FILE_PATH = "/GameSpy/WebServices/SakeFileHandler"
 METADATA = "X-UniSpy-File"
@@ -55,12 +57,14 @@ class FileResponse(FileMetadata):
     file_id: Identifier | None = None
 
 
-from pydantic import ConfigDict
-
-
 class TransferRequest(BaseModel):
     model_config = ConfigDict(
         extra="forbid", ser_json_bytes="base64", val_json_bytes="base64"
     )
     metadata: FileRequest
     payload: bytes = Field(max_length=MAX_UPLOAD_BYTES)
+
+
+class TransferResult(core.ResultBase):
+    metadata: FileResponse
+    payload: bytes

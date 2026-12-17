@@ -5,6 +5,7 @@ from ..abstractions.handler import (
 )
 from ..contracts.requests import (
     CreateUserAccountRequest,
+    LoginFacebookRequest,
     LoginProfileRequest,
     LoginPs3CertRequest,
     LoginRemoteAuthRequest,
@@ -12,6 +13,7 @@ from ..contracts.requests import (
 )
 from ..contracts.responses import (
     CreateUserAccountResponse,
+    LoginFacebookResponse,
     LoginProfileResponse,
     LoginPs3CertResponse,
     LoginRemoteAuthResponse,
@@ -19,6 +21,7 @@ from ..contracts.responses import (
 )
 from ..contracts.results import (
     CreateUserAccountResult,
+    LoginFacebookResult,
     LoginProfileResult,
     LoginPs3CertResult,
     LoginRemoteAuthResult,
@@ -76,3 +79,9 @@ class CreateUserAccountHandler(CmdHandlerBase):
     def __init__(self, client: Client, request: CreateUserAccountRequest) -> None:
         assert isinstance(request, CreateUserAccountRequest)
         super().__init__(client, request)
+
+
+class LoginFacebookHandler(CmdHandlerBase):
+    _request: LoginFacebookRequest
+    _result: LoginFacebookResult
+    _response: LoginFacebookResponse

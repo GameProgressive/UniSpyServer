@@ -1,6 +1,7 @@
 from backends.library.abstractions.contracts import DataResponse
 from core.contracts.chat.results import (
     AtmResult,
+    ControlResult,
     CryptResult,
     GetChannelKeyResult,
     GetCKeyResult,
@@ -41,7 +42,7 @@ class ListResponse(DataResponse):
     result: ListResult
 
 
-class NicksResponse(DataResponse):
+class NickResponse(DataResponse):
     result: NickResult
 
 
@@ -65,7 +66,7 @@ class GetChannelKeyResponse(DataResponse):
     result: GetChannelKeyResult
 
 
-class GetCkeyResponse(DataResponse):
+class GetCKeyResponse(DataResponse):
     result: GetCKeyResult
 
 
@@ -119,3 +120,12 @@ from core.contracts.chat.results import RelayResult
 
 class RelayResponse(DataResponse):
     result: RelayResult
+
+
+class ControlResponse(DataResponse):
+    result: ControlResult
+
+
+# Compatibility aliases for existing Python imports.
+NicksResponse = NickResponse
+GetCkeyResponse = GetCKeyResponse

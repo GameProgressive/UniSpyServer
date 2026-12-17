@@ -11,6 +11,7 @@ from backends.library.database.pg_orm import (
     GroupList,
 )
 from backends.protocols.gamespy.query_report.data import __expire_time
+from backends.protocols.gamespy.server_browser.geolocation import locate
 from core.contracts.chat.peer_room import PeerRoom
 from core.contracts.query_report.enums import GameServerStatus
 from core.contracts.query_report.game_server_info import (
@@ -92,15 +93,16 @@ def get_server_info_list_with_game_name(
         .where(
             GameServerCaches.game_name == game_name,
             GameServerCaches.update_time >= __expire_time(),
-            GameServerCaches.available == True,
+            GameServerCaches.available.is_(True),
+            GameServerCaches.status != GameServerStatus.SHUTDOWN,
         )
+        .order_by(GameServerCaches.host_ip_address, GameServerCaches.query_report_port)
         .all()
     )
     data = []
     for info in result:
         assert isinstance(info.server_id, UUID)
         assert isinstance(info.host_ip_address, str)
-        assert isinstance(info.instant_key, str)
         assert isinstance(info.game_name, str)
         assert isinstance(info.query_report_port, int)
         assert isinstance(info.update_time, datetime)
@@ -111,12 +113,12 @@ def get_server_info_list_with_game_name(
             GameServerInfo(
                 server_id=info.server_id,
                 host_ip_address=info.host_ip_address,
-                instant_key=info.instant_key,
+                instant_key=info.instant_key or "",
                 game_name=info.game_name,
                 query_report_port=info.query_report_port,
                 update_time=info.update_time,
                 status=info.status,
-                data=info.data,
+                data=locate(info.host_ip_address, info.data),
             )
         )
     return data

@@ -17,7 +17,7 @@ from core.contracts.query_report.game_server_info import (
 
 
 def __expire_time():
-    return datetime.now() - timedelta(5)
+    return datetime.now() - timedelta(seconds=180)
 
 
 def get_peer_staging_channels(

@@ -3,7 +3,6 @@
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
-import xmltodict
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
@@ -13,6 +12,7 @@ from backends.library.database.pg_orm import (
     AtlasSession,
     SakeStorage,
 )
+from backends.protocols.gamespy.certificate import verify
 from core.contracts.web_services.altas.report import report_model
 
 from .atlas_scoring import save_report
@@ -21,7 +21,7 @@ from .data import (
     profile_for,
     token_digest,
 )
-from .requests import WebRequestBase
+from .requests import SubmissionRequest
 
 __all__ = ["submit"]
 
@@ -116,7 +116,7 @@ def atlas(db, command, params, game, profile):
             ).returning(AtlasConnection.id)
         )
         return {"result": 0, "ccid": str(cid)}
-    if command != "SubmitReportData":
+    if command not in ("SubmitReportData", "SubmitReport"):
         raise ValueError("Invalid action")
     cid = UUID(params["ccid"])
     digest = params["snapshotDigest"]
@@ -140,7 +140,18 @@ def atlas(db, command, params, game, profile):
     return {"result": 0}
 
 
-def submit(request: WebRequestBase, db: Session):
+def certificate_profile(db: Session, params: dict, game: int) -> int | None:
+    cert = params.get("certificate")
+    proof = params.get("proof")
+    if not isinstance(cert, dict) or not isinstance(proof, str):
+        return None
+    fields = {k: v or "" for k, v in cert.items() if not k.startswith("@")}
+    if not all(isinstance(v, str) for v in fields.values()):
+        return None
+    return verify(db, fields, proof, game)
+
+
+def submit(request: SubmissionRequest, db: Session) -> dict:
     req = request.data
     cmd = req.command_name
     if cmd not in (
@@ -148,6 +159,7 @@ def submit(request: WebRequestBase, db: Session):
         "CreateSession",
         "SetReportIntention",
         "SubmitReportData",
+        "SubmitReport",
     ):
         raise ValueError("Unsupported action")
     try:
@@ -157,10 +169,18 @@ def submit(request: WebRequestBase, db: Session):
         token = {k.lower(): v for k, v in (req.raw_request.headers or {}).items()}.get(
             "sessiontoken"
         )
-        if not isinstance(token, str) or not token:
-            raise ValueError("Missing session token")
         with db.begin_nested():
-            profile = profile_for(db, game, token)
+            if cmd != "ExecuteAdapter" and (
+                "certificate" in req.request_dict
+                or "proof" in req.request_dict
+                or cmd == "SubmitReport"
+                or "competitionservice/" in (req.raw_request.path or "").lower()
+            ):
+                profile = certificate_profile(db, req.request_dict, game)
+            elif isinstance(token, str) and token:
+                profile = profile_for(db, game, token)
+            else:
+                raise ValueError("Missing session token")
             if not profile:
                 raise ValueError("Invalid session")
             if cmd == "ExecuteAdapter":
@@ -175,4 +195,4 @@ def submit(request: WebRequestBase, db: Session):
             if cmd == "ExecuteAdapter"
             else {"result": 1, "message": "Invalid request or session"}
         )
-    return {"result": {"body": xmltodict.unparse({cmd + "Response": result})}}
+    return result

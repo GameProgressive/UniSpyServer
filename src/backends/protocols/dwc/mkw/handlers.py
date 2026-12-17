@@ -1,6 +1,5 @@
 """RaceService routes and bearer-protected score and event provisioning."""
 
-from core.settings import runtime_options
 import base64
 import json
 import re
@@ -12,7 +11,9 @@ from sqlalchemy.orm import Session
 import core.contracts.dwc.mkw_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.dwc.admin import authorized
-from core.contracts.dwc.http import Request, Response
+from core.contracts.dwc.http import Request
+from core.contracts.dwc.mkw_results import MKWRaceResult as Response
+from core.settings import runtime_options
 
 from . import data as storage
 from . import formats

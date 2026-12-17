@@ -1,4 +1,5 @@
 from backends.library.abstractions.contracts import DataResponse
+from core.contracts.presence_search_player.directory import DirectoryResult
 from core.contracts.presence_search_player.results import (
     CheckResult,
     NewUserResult,
@@ -46,3 +47,15 @@ class ValidResponse(DataResponse):
 
 class UniqueSearchResponse(DataResponse):
     result: UniqueSearchResult
+
+
+class DirectoryResponse(DataResponse):
+    result: DirectoryResult
+
+
+class PMatchResponse(DataResponse):
+    result: DirectoryResult
+
+
+class ProfileListResponse(DataResponse):
+    result: DirectoryResult

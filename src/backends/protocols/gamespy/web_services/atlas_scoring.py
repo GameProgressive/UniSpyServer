@@ -1,7 +1,6 @@
 """One authoritative score per match. All writes use the submission transaction."""
 
 from datetime import UTC, datetime
-from math import copysign, floor
 from uuid import UUID
 
 from sqlalchemy import select
@@ -15,6 +14,9 @@ from core.contracts.web_services.altas.report import (
     report_model,
     validate_snapshot,
 )
+
+from . import atlas_elo, atlas_rules
+from .atlas_operations import FIELDS
 
 
 def _sides(
@@ -33,7 +35,7 @@ def _sides(
             sides.setdefault(player.team, []).append(cid)
     elif len(report.players) == 2:
         sides = {i: [cid] for i, cid in enumerate(report.players)}
-    elif derive and len(report.players) == 4:
+    elif derive and len(report.players) >= 4:
         # The RA3 ranked 2v2 SDK may omit the team section and team identifiers.
         for cid, player in report.players.items():
             if player.team != 0 or player.result == 2:
@@ -60,6 +62,7 @@ def _record(
     owners: dict[UUID, int],
     category: str,
     rate: bool,
+    policy: atlas_rules.Policy | None = None,
 ) -> None:
     outcomes: dict[tuple[str, int], int | None] = {("Game", 0): None}
     for cid, player in report.players.items():
@@ -76,6 +79,7 @@ def _record(
             "category": category,
             "scope": scope,
             "owner_id": owner,
+            "rating": policy.initial if policy and scope == "Player" else 1000,
         }
         for scope, owner in sorted(outcomes)
     ]
@@ -94,8 +98,18 @@ def _record(
         .with_for_update()
     )
     players: dict[int, Stat] = {}
+    prior_games: dict[int, int] = {}
+    player_values = {
+        owners[cid]: player.values for cid, player in report.players.items()
+    }
     for stat in rows:
+        current = (
+            {field: getattr(stat, field) for field in FIELDS.values()}
+            if policy and policy.counters
+            else {}
+        )
         if stat.scope == "Player":
+            prior_games[stat.owner_id] = stat.played
             players[stat.owner_id] = stat
         stat.played += 1
         if report.relative:
@@ -110,7 +124,48 @@ def _record(
                     stat.disconnects += 1
                 case 4:
                     stat.desyncs += 1
-    sides = _sides(report, category == "Ranked_2v2") if rate else None
+        if policy and policy.counters:
+            values = (
+                report.values
+                if stat.scope == "Game"
+                else player_values[stat.owner_id]
+                if stat.scope == "Player"
+                else report.teams[stat.owner_id][1]
+            )
+            outcome = outcomes[stat.scope, stat.owner_id] if report.relative else None
+            for counter in policy.counters:
+                if counter.scope == stat.scope:
+                    current[counter.field] = counter.calculate(current, values, outcome)
+                    setattr(stat, counter.field, current[counter.field])
+    if not rate or policy and not policy.elo:
+        return
+    key = (
+        atlas_elo.placement_key(game, report.version)
+        if rate and category == "Overall"
+        else None
+    )
+    if policy:
+        key = policy.placement
+    settings = policy or atlas_rules.Policy(derive=category == "Ranked_2v2")
+    factors = {
+        cid: settings.factor(prior_games[owner]) for cid, owner in owners.items()
+    }
+    if key is not None:
+        if report.relative and any(
+            player.result in (3, 4) for player in report.players.values()
+        ):
+            return
+        ratings = {cid: players[owner].rating for cid, owner in owners.items()}
+        for cid, value in atlas_elo.placements(
+            report, key, ratings, factors, settings.scale
+        ).items():
+            players[owners[cid]].rating = value
+        return
+    sides = _sides(report, settings.derive) if rate else None
+    if policy and (
+        not sides or (settings.team_size and len(sides[0]) != settings.team_size)
+    ):
+        raise ValueError("Invalid ranked roster")
     if not sides:
         return
     left, right = sides
@@ -118,14 +173,17 @@ def _record(
     def mean(side: list[UUID]) -> float:
         return sum(players[owners[cid]].rating for cid in side) / len(side)
 
-    expected = 1 / (1 + 10 ** ((mean(right) - mean(left)) / 400))
+    expected = atlas_elo.expected(mean(left), mean(right), settings.scale)
     actual = (1, 0, 0.5)[report.players[left[0]].result]
-    delta = 32 * (actual - expected)
-    change = int(copysign(floor(abs(delta) + 0.5), delta))
-    for cid in left:
-        players[owners[cid]].rating += change
-    for cid in right:
-        players[owners[cid]].rating -= change
+    for side, sign in ((left, 1), (right, -1)):
+        for cid in side:
+            row = players[owners[cid]]
+            rating = row.rating + atlas_elo.rounded(
+                sign * factors[cid] * (actual - expected)
+            )
+            if not -(2**31) <= rating < 2**31:
+                raise ValueError("Elo rating overflow")
+            row.rating = rating
 
 
 def _check_results(host: Report, peer: Report) -> None:
@@ -232,8 +290,24 @@ def save_report(
     if is_host and report.authoritative and report.status < 2:
         title = db.scalar(select(Games.game_name).where(Games.game_id == match.game_id))
         ra3 = title == "redalert3pc" and report.version == 5
-        _record(db, match.game_id, report, owners, "Overall", not ra3)
-        if ra3:
+        rules = atlas_rules.load(match.game_id, title or "", report.version)
+        if rules:
+            active = {rule.category: rule for rule in rules if rule.enabled(report)}
+            overall = active.pop("Overall", None)
+            _record(
+                db,
+                match.game_id,
+                report,
+                owners,
+                "Overall",
+                overall is not None,
+                overall,
+            )
+            for category, rule in active.items():
+                _record(db, match.game_id, report, owners, category, True, rule)
+        else:
+            _record(db, match.game_id, report, owners, "Overall", not ra3)
+        if ra3 and not rules:
             for key, size in ((74, 1), (75, 2)):
                 if report.values.get(key) == 1:
                     if len(owners) != 2 * size or not _sides(report, size == 2):

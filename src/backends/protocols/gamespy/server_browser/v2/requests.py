@@ -3,7 +3,7 @@ import core.contracts.server_browser.v2.requests as fnt
 
 
 class RequestBase(lib.RequestBase):
-    pass
+    data: fnt.RequestBase
 
 
 class ServerListRequest(RequestBase):

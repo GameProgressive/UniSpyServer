@@ -21,6 +21,31 @@ registry. Existing accounts and registrations are retained.
   shares a key across products. Unregistered or disabled keys are rejected.
   Active leases, duplicate challenges and disconnects use `gcd_key_sessions`.
 
+## Query Report and Server Browser
+
+Set `options.qr.query_probe` in gamespy.json to true to check the UDP return
+path before forwarding QR1 status reports or QR2 heartbeats and keepalives.
+This is off by default. Only the observed public IPv4 sender is checked.
+Private and loopback servers keep their existing behavior. The check uses
+a random QR1 echo or a QR2 challenge and query, with a 750 ms deadline and
+32 concurrent checks per process. Failed checks do not refresh the listing.
+Servers expire after 180 seconds without a refresh.
+
+Server Browser V2 clients requesting flag 0x04 receive the push-key table
+and encrypted updates. Every three seconds the frontend refreshes subscribed
+lists through the normal backend query. The same filter and limit apply on
+each refresh. Supported predicates include comparisons, LIKE, bit masks,
+parentheses and AND/OR. A new list request replaces the previous subscription.
+To derive country and GameSpy region from IP addresses, set
+`options.server_browser.geoip_database` to a local MaxMind country database
+path on the backend. With the default null value, reported fields are retained.
+
+## Provider login compatibility
+
+LoginPs3Cert, LoginPs3CertWithGameId and LoginFacebook return SOAP error 7.
+No external provider verification is configured. These calls never create
+a session, issue certificates or forward provider tickets to the backend.
+
 ## PeerChat and presence
 
 PeerChat checks the room key, ban masks, invitation and capacity on JOIN.
@@ -47,6 +72,17 @@ DELUSERMODE accept the record ID. Room key, limit and invite overrides apply
 when joining. The directory reflects visibility, group, topic and capacity.
 User masks support hostmask and profileid with b, I, v, o and O on entry.
 Deleting a rule affects subsequent joins. Existing members keep their roles.
+
+GPCM delivers buddy requests, approvals and presence changes to local clients
+by default. For multiple GPCM frontends, set the same private value in
+`gamespy.json` under `options.gpcm.signing_key` on the backend and each frontend.
+Use at least 32 random printable ASCII characters without spaces. Leave the
+key null for a single frontend. With a key configured, the backend publishes
+events in the current PostgreSQL transaction. Frontends subscribe through
+`/GameSpy/PresenceConnectionManager/presence` on the private backend network.
+Pending requests are replayed on login until accepted or blocked. Ordinary
+buddy messages remain local to a frontend and return GP error 0x903 when
+the recipient is offline.
 
 GPCM quiet flags apply to the current session. Revoke removes the reverse
 friend edge. Delprofile removes the active profile from its authenticated
@@ -87,11 +123,79 @@ host report scores a match. The backend records game, player and team results
 and updates player Elo for eligible results. The Red Alert 3 PC version 5
 rules also support Ranked_1v1 and Ranked_2v2.
 
+To enable free-for-all Elo for a dedicated report version, set
+`options.atlas.ffa_place_keys` in `gamespy.json` to a space-separated string
+of `gameID:version:keyID` entries. For example, `"15:7:23"` selects player
+string key 23 (ARENA_FFA_PLACE) for game 15 version 7. Leave it null to
+preserve existing scoring. The built-in Red Alert 3 PC version 5 rules take
+precedence. Use a separate version for duels or team play.
+
+FFA reports require 3 to 256 players with team ID zero and no team section.
+Use competition ranks such as `1`, `2t2`, `2t2`, `4` for two players tied for
+second. Each player's Overall Elo change averages the pairwise differences
+between actual and expected scores with K = 32 and scale = 400. Invalid
+placements roll back the submission.
+
 The SOAP endpoint `/ATLAS/DataService/2.0/StatisticsService.svc` accepts
 GetGameStats, GetPlayerStats and GetTeamStats. Omit queryid for Overall or
 register a title-specific query UUID with its scope, category, version and
 game ID in `gamespy.atlas_stat_queries`. Unregistered UUIDs are rejected.
-Certificate/DIME submission and custom XML scoring rules are outside this API.
+CompetitionService also accepts a login certificate and proof on CreateSession
+and SetReportIntention. SubmitReport uses an unchunked application/dime message
+with the SOAP envelope (cid:id0) followed by the binary SDK report (report).
+The backend verifies the certificate with the configured Auth public key.
+StatisticsService accepts authcertificate and authproof in the request.
+Do not send credentials over an untrusted connection.
+
+The frontend parses SOAP and DIME before forwarding JSON. The original HTTP
+body is empty in the internal request. SubmissionHandler returns structured
+action, competition and body fields. Deploy both sides together so that the
+frontend can render the corresponding XML response.
+
+### ATLAS scoring configuration
+
+Set `options.atlas.rules_directory` in gamespy.json to a backend directory.
+Each file is named `<gameID>-<version>.xml`, for example `15-7.xml`.
+Missing files use built-in rules. Invalid files reject the submission.
+A file overrides the default Elo and FFA policy for its game and version.
+Keep the same files on all backend workers. Use a new version to change
+the meaning of stored counters. Existing matches are not recalculated.
+
+This example uses K = 64 for the first ten matches per player and 24 later.
+
+```xml
+<Atlas>
+  <Ruleset xmlSchemaVersion="3" version="7">
+    <Category id="1" name="Overall"/>
+    <Stat id="1" categoryId="1" scope="Player" type="int" name="ELO" defaultValue="1000"/>
+    <Stat id="2" scope="Static" type="int" name="ELO_K_FACTOR" defaultValue="24"/>
+    <Stat id="3" scope="Static" type="int" name="ELO_SCALE" defaultValue="400"/>
+    <Stat id="4" scope="Static" type="int" name="ELO_PROVISIONAL_K_FACTOR" defaultValue="64"/>
+    <Stat id="5" scope="Static" type="int" name="ARENA_PROVISIONAL_STATUS" defaultValue="10"/>
+    <Rule id="1" operation="StandardELO" statId="1">
+      <InputStat statId="1"/>
+      <InputStat statId="2"/>
+      <InputStat statId="3"/>
+      <InputStat statId="4"/>
+      <InputStat statId="5"/>
+      <OutputStat statId="1"/>
+    </Rule>
+  </Ruleset>
+</Atlas>
+```
+
+The supported categories are Overall, Ranked_1v1 and Ranked_2v2. Each accepts
+one StandardELO rule. ELO_TEAM_SIZE, ELO_TEAM_SOURCE (Report or Results),
+ELO_QUALIFIER_SCOPE (Player or Game), byte qualifier keys and ARENA_FFA_PLACE
+can be supplied as additional inputs. The provisional count uses the previous
+GAMES value in that category.
+
+Integer rules can override GAMES, WINS, LOSSES, DRAWS, DISCONNECTS and DESYNCS
+using InputKey, InputConstant or InputStat. Supported operations include
+Replace, Add, Subtract, Multiply, Divide, Ratio, Minimum, Maximum, Increment,
+result-specific increments and win/loss/tie streaks. Division truncates toward
+zero. Missing keys and zero divisors leave the previous value unchanged.
+Custom floating-point fields and external Arena ladder updates are unsupported.
 
 ## GameStats and Statsmaster
 

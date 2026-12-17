@@ -1,10 +1,10 @@
-from backends.services.relay.allocation import ObservedPeer, allocate_pair
 from datetime import datetime
 from time import sleep
 
 from backends.library.abstractions.contracts import OKResponse
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.library.database.pg_orm import InitPacketCaches, NatResultCaches
+from backends.services.relay.allocation import ObservedPeer, allocate_pair
 from core.contracts.natneg.enums import (
     ConnectPacketStatus,
     NatClientIndex,
@@ -25,6 +25,7 @@ from .responses import ConnectResponse
 
 class InitHandler(HandlerBase):
     _request: InitRequest
+    _result: None
     response: OKResponse
 
     def __init__(self, request: InitRequest) -> None:
@@ -67,6 +68,7 @@ class InitHandler(HandlerBase):
 
 class ConnectHandler(HandlerBase):
     _request: ConnectRequest
+    _result: ConnectResult
     _strategy: NatStrategy | None
     _is_valid: bool
     response: ConnectResponse
@@ -196,6 +198,7 @@ class ConnectHandler(HandlerBase):
 
 class ReportHandler(HandlerBase):
     _request: ReportRequest
+    _result: None
     response: OKResponse
 
     def _data_operate(self) -> None:

@@ -3,10 +3,11 @@ from sqlalchemy.orm import Session
 import core.contracts.base as core
 import core.contracts.relay as fnt
 from backends.library.abstractions.handler_base import HandlerBase
+from core.contracts.relay import AllocationResult
 
 from .data import post_allocation
 from .requests import AllocateRequest
-from .responses import AllocationResponse, AllocationResult
+from .responses import AllocationResponse
 
 
 class AllocateHandler(HandlerBase[AllocateRequest]):

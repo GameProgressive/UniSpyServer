@@ -11,7 +11,7 @@ from backends.protocols.gamespy.query_report.handlers import (
 from backends.protocols.gamespy.query_report.requests import (
     AvaliableRequest,
     ChallengeRequest,
-    ClientMessageRequest,
+    ClientMessageAckRequest,
     EchoRequest,
     HeartBeatRequest,
     HeartbeatRequestV1,
@@ -48,7 +48,7 @@ def available(request: AvaliableRequest) -> QueryReportAck:
 
 
 @router.post(f"{QUERY_REPORT}/ClientMessageAckHandler", responses=RESPONSES_DEF)
-def client_message(request: ClientMessageRequest) -> QueryReportAck:
+def client_message(request: ClientMessageAckRequest) -> QueryReportAck:
     raise NotImplementedError()
 
 

@@ -1,7 +1,11 @@
 from fastapi import APIRouter
 
 import backends.protocols.gamespy.server_browser.v1.handlers as v1
+import backends.protocols.gamespy.server_browser.v1.requests as v1_requests
+import backends.protocols.gamespy.server_browser.v1.responses as v1_responses
 import backends.protocols.gamespy.server_browser.v2.handlers as v2
+import backends.protocols.gamespy.server_browser.v2.requests as v2_requests
+import backends.protocols.gamespy.server_browser.v2.responses as v2_responses
 from backends.library.abstractions.contracts import RESPONSES_DEF, OKResponse
 from backends.urls import SERVER_BROWSER_V1, SERVER_BROWSER_V2
 
@@ -10,21 +14,27 @@ router = APIRouter(tags=["Server browser"])
 
 
 @router.post(f"{SERVER_BROWSER_V1}/ServerInfoHandler", responses=RESPONSES_DEF)
-def server_info_v1(request: v1.ServerListRequest):
+def server_info_v1(
+    request: v1_requests.ServerListRequest,
+) -> v1_responses.ServerInfoResponse:
     handler = v1.ServerInfoHandler(request)
     handler.handle()
     return handler.response
 
 
 @router.post(f"{SERVER_BROWSER_V1}/ServerListCompressHandler", responses=RESPONSES_DEF)
-def server_list_v1(request: v1.ServerListRequest):
+def server_list_v1(
+    request: v1_requests.ServerListRequest,
+) -> v1_responses.ServerListCompressResponse:
     handler = v1.ServerListCompressHandler(request)
     handler.handle()
     return handler.response
 
 
 @router.post(f"{SERVER_BROWSER_V1}/GroupListHandler", responses=RESPONSES_DEF)
-def group_list_v1(request: v1.ServerListRequest):
+def group_list_v1(
+    request: v1_requests.ServerListRequest,
+) -> v1_responses.GroupListResponse:
     handler = v1.GroupListHandler(request)
     handler.handle()
     return handler.response
@@ -34,7 +44,7 @@ def group_list_v1(request: v1.ServerListRequest):
 
 
 @router.post(f"{SERVER_BROWSER_V2}/ClientMessageHandler", responses=RESPONSES_DEF)
-def send_message_v2(request: v2.ClientMessageRequest) -> OKResponse:
+def send_message_v2(request: v2_requests.ClientMessageRequest) -> OKResponse:
     """
     receive natneg initial message broadcast to brocker
     """
@@ -45,22 +55,26 @@ def send_message_v2(request: v2.ClientMessageRequest) -> OKResponse:
 
 @router.post(f"{SERVER_BROWSER_V2}/P2PGroupRoomListHandler", responses=RESPONSES_DEF)
 def p2p_group_room_list_v2(
-    request: v2.ServerListRequest,
-) -> v2.P2PGroupRoomListResponse:
+    request: v2_requests.ServerListRequest,
+) -> v2_responses.P2PGroupRoomListResponse:
     handler = v2.P2PGroupRoomListHandler(request)
     handler.handle()
     return handler.response
 
 
 @router.post(f"{SERVER_BROWSER_V2}/ServerInfoHandler", responses=RESPONSES_DEF)
-def server_info_v2(request: v2.ServerInfoRequest) -> v2.ServerInfoResponse:
+def server_info_v2(
+    request: v2_requests.ServerInfoRequest,
+) -> v2_responses.ServerInfoResponse:
     handler = v2.ServerInfoHandler(request)
     handler.handle()
     return handler.response
 
 
 @router.post(f"{SERVER_BROWSER_V2}/ServerMainListHandler", responses=RESPONSES_DEF)
-def server_list_v2(request: v2.ServerListRequest) -> v2.ServerMainListResponse:
+def server_list_v2(
+    request: v2_requests.ServerListRequest,
+) -> v2_responses.ServerMainListResponse:
     """we send all server data to client to make it have HAS_FULL_RULES_FLAG
     and will not send ServerBrowserAuxUpdateServer(sb, server, async, fullUpdate) to
     """
@@ -70,7 +84,9 @@ def server_list_v2(request: v2.ServerListRequest) -> v2.ServerMainListResponse:
 
 
 @router.post(f"{SERVER_BROWSER_V2}/ServerFullInfoListHandler", responses=RESPONSES_DEF)
-def full_info_list_v2(request: v2.ServerListRequest) -> v2.ServerFullInfoListResponse:
+def full_info_list_v2(
+    request: v2_requests.ServerListRequest,
+) -> v2_responses.ServerFullInfoListResponse:
     handler = v2.ServerFullInfoListHandler(request)
     handler.handle()
     return handler.response

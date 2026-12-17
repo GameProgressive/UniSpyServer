@@ -21,3 +21,4 @@ httpx==0.28.1
 cryptography>=50
 pycryptodome==3.23.0
 Pillow>=11.3
+maxminddb==3.3.0

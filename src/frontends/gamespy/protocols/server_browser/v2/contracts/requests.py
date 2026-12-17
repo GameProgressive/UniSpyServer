@@ -19,7 +19,7 @@ class ServerListRequest(fnt.ServerListRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes) -> "ServerListRequest":
         data = RequestBase.gs_parse(raw_request)
-        data.command_name = CommandName(raw_request[0])
+        data.command_name = CommandName(raw_request[2])
         if data.command_name != CommandName.SERVER_LIST_REQUEST:
             raise SBException("raw request is not valid server list request")
         data_dict = data.model_dump()
@@ -48,9 +48,13 @@ class ServerListRequest(fnt.ServerListRequest, RequestBase):
         remain_data = remain_data[filter_index + 1 :]
 
         keys_index = remain_data.index(0)
-        data_dict["keys"] = remain_data[1:keys_index].decode().split("\\")
+        data_dict["keys"] = [
+            key for key in remain_data[:keys_index].decode().split("\\") if key
+        ]
         remain_data = remain_data[keys_index + 1 :]
 
+        if len(remain_data) < 4:
+            raise SBException("Missing update flags")
         byte_update_options = remain_data[:4]
         data_dict["update_option"] = ServerListUpdateOption(
             int.from_bytes(byte_update_options)

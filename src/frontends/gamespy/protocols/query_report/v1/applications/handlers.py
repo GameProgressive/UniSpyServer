@@ -1,3 +1,5 @@
+from frontends.gamespy.protocols.query_report.applications.probe import reachable
+
 from ..abstractions.contracts import (
     RequestBase,
 )
@@ -36,6 +38,13 @@ class HeartbeatPreHandler(CmdHandlerBase):
 
 class LegacyHeartbeatHandler(CmdHandlerBase):
     _request: LegacyHeartbeatRequest
+
+    def _data_operate(self) -> None:
+        peer = self._client.connection
+        if not reachable(peer.remote_ip, peer.remote_port, 1):
+            self._client.log_warn("QR1 return-path check failed")
+            return
+        super()._data_operate()
 
     def __init__(self, client: Client, request: RequestBase) -> None:
         super().__init__(client, request)

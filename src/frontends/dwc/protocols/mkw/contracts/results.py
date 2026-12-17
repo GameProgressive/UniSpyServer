@@ -1,3 +1,3 @@
-from core.contracts.dwc.http import Response as MKWRaceResult
+from core.contracts.dwc.mkw_results import Ghost, MKWRaceResult, Ranking, Region
 
-__all__ = ["MKWRaceResult"]
+__all__ = ["Ghost", "MKWRaceResult", "Ranking", "Region"]

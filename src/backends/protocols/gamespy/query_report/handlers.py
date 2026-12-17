@@ -7,6 +7,7 @@ from core.contracts.websocket import WebsocketMessage
 from . import data
 from .requests import (
     AvaliableRequest,
+    ChallengeRequest,
     ClientMessageRequest,
     HeartBeatRequest,
     HeartbeatRequestV1,
@@ -17,11 +18,13 @@ from .responses import QueryReportAck
 
 class AvaliableHandler(HandlerBase):
     _request: AvaliableRequest
+    _result: None
     response: QueryReportAck
 
 
 class ChallengeHandler(HandlerBase):
-    _request: HeartBeatRequest
+    _request: ChallengeRequest
+    _result: None
     response: QueryReportAck
 
     def _data_operate(self) -> None:
@@ -35,6 +38,7 @@ class HeartbeatHandler(HandlerBase):
     """
 
     _request: HeartBeatRequest
+    _result: None
     response: QueryReportAck
 
     def _data_operate(self) -> None:
@@ -82,6 +86,7 @@ class HeartbeatHandlerV1(HandlerBase):
     """
 
     _request: HeartbeatRequestV1
+    _result: None
     response: QueryReportAck
 
     def _data_operate(self) -> None:
@@ -120,6 +125,7 @@ class HeartbeatHandlerV1(HandlerBase):
 
 class KeepAliveHandler(HandlerBase):
     _request: KeepAliveRequest
+    _result: None
     response: QueryReportAck
 
     def _data_operate(self) -> None:
@@ -131,6 +137,7 @@ class KeepAliveHandler(HandlerBase):
 
 class ClientMessageHandler(HandlerBase):
     _request: ClientMessageRequest
+    _result: None
     response: QueryReportAck
 
     def _data_operate(self) -> None:

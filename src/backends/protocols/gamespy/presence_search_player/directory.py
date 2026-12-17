@@ -1,26 +1,22 @@
 from sqlalchemy import and_, func, or_
 
-from backends.library.abstractions.contracts import DataResponse, RequestBase
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.library.database.pg_orm import Friendlist, Profiles, SubProfiles, Users
 from backends.protocols.gamespy.presence_connection_manager.tickets import resolve
 from core.contracts.presence_connection_manager.enums import GPStatusCode
-from core.contracts.presence_search_player.base import RequestBase as Query
 from core.contracts.presence_search_player.directory import DirectoryResult, Match
 from core.contracts.presence_search_player.exceptions import GPParseException
 
-
-class DirectoryRequest(RequestBase):
-    data: Query
-
-
-class DirectoryResponse(DataResponse):
-    result: DirectoryResult
+from .requests import DirectoryRequest as DirectoryRequest
+from .requests import PMatchRequest, ProfileListRequest
+from .responses import DirectoryResponse as DirectoryResponse
+from .responses import PMatchResponse, ProfileListResponse
 
 
 class PMatchHandler(HandlerBase):
-    _request: DirectoryRequest
-    response: DirectoryResponse
+    _request: PMatchRequest
+    _result: DirectoryResult
+    response: PMatchResponse
 
     @staticmethod
     def _parse_id(value: str) -> int:
@@ -83,8 +79,9 @@ class PMatchHandler(HandlerBase):
 
 
 class ProfileListHandler(HandlerBase):
-    _request: DirectoryRequest
-    response: DirectoryResponse
+    _request: ProfileListRequest
+    _result: DirectoryResult
+    response: ProfileListResponse
 
     def _data_operate(self) -> None:
         req = self._request.data

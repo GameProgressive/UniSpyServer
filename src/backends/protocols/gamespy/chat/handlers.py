@@ -97,6 +97,7 @@ from .requests import (
     NickRequest,
     NoticeRequest,
     PartRequest,
+    PingRequest,
     PrivateRequest,
     QuitRequest,
     RequestBase,
@@ -112,7 +113,8 @@ from .requests import (
 from .responses import (
     AtmResponse,
     CryptResponse,
-    GetCkeyResponse,
+    GetChannelKeyResponse,
+    GetCKeyResponse,
     GetKeyResponse,
     JoinResponse,
     KickResponse,
@@ -120,7 +122,7 @@ from .responses import (
     LoginResponse,
     ModeResponse,
     NamesResponse,
-    NicksResponse,
+    NickResponse,
     NoticeResponse,
     PartResponse,
     PingResponse,
@@ -241,6 +243,8 @@ class MessageHandlerBase(ChannelHandlerBase):
 
 
 class PingHandler(HandlerBase):
+    _request: PingRequest
+    _result: PingResult
     response: PingResponse
 
     def _result_construct(self) -> None:
@@ -254,6 +258,8 @@ class PingHandler(HandlerBase):
 
 class CdKeyHandler(HandlerBase):
     _request: CdkeyRequest
+    _result: None
+    response: OKResponse
 
     def _data_operate(self) -> None:
         is_valid = data.is_cdkey_valid(self._request.data.cdkey, self._session)
@@ -263,6 +269,7 @@ class CdKeyHandler(HandlerBase):
 
 class CryptHandler(HandlerBase):
     _request: CryptRequest
+    _result: CryptResult
     response: CryptResponse
     _secret_key: str | None
 
@@ -283,6 +290,7 @@ class CryptHandler(HandlerBase):
 
 class GetKeyHandler(HandlerBase):
     _request: GetKeyRequest
+    _result: GetKeyResult
     response: GetKeyResponse
 
     def _data_operate(self) -> None:
@@ -306,6 +314,7 @@ class GetKeyHandler(HandlerBase):
 
 class GetUdpRelayHandler(HandlerBase):
     _request: GetUdpRelayRequest
+    _result: RelayResult
     response: RelayResponse
 
     def _data_operate(self) -> None:
@@ -331,6 +340,8 @@ class GetUdpRelayHandler(HandlerBase):
 
 class InviteHandler(HandlerBase):
     _request: InviteRequest
+    _result: None
+    response: OKResponse
 
     def _data_operate(self) -> None:
         chann = data.get_channel_by_name_and_ip_port(
@@ -366,6 +377,7 @@ class InviteHandler(HandlerBase):
 
 class ListHandler(HandlerBase):
     _request: ListRequest
+    _result: ListResult
     response: ListResponse
 
     def _request_check(self) -> None:
@@ -384,6 +396,7 @@ class ListHandler(HandlerBase):
 
 class LoginPreAuthHandler(HandlerBase):
     _request: LoginPreAuthRequest
+    _result: LoginResult
     response: LoginResponse
 
     def _request_check(self) -> None:
@@ -481,7 +494,8 @@ class LoginHandler(HandlerBase):
 
 class NickHandler(HandlerBase):
     _request: NickRequest
-    response: NicksResponse
+    _result: NickResult
+    response: NickResponse
 
     def _data_operate(self) -> None:
         assert self._user is not None
@@ -501,6 +515,7 @@ class NickHandler(HandlerBase):
 
 class QuitHandler(HandlerBase):
     _request: QuitRequest
+    _result: None
     response: OKResponse
 
     def _request_check(self) -> None:
@@ -521,6 +536,7 @@ class QuitHandler(HandlerBase):
 
 class SetKeyHandler(HandlerBase):
     _request: SetKeyRequest
+    _result: None
     response: OKResponse
 
     def _data_operate(self) -> None:
@@ -536,6 +552,8 @@ class SetKeyHandler(HandlerBase):
 
 class UserHandler(HandlerBase):
     _request: UserRequest
+    _result: None
+    response: OKResponse
 
     def _request_check(self) -> None:
         data.clean_expired_channel_user_cache(self._session)
@@ -581,6 +599,7 @@ class UserHandler(HandlerBase):
 
 class WhoHandler(HandlerBase):
     _request: WhoRequest
+    _result: WhoResult
     response: WhoResponse
 
     def _data_operate(self) -> None:
@@ -611,6 +630,7 @@ class WhoHandler(HandlerBase):
 
 class WhoIsHandler(HandlerBase):
     _request: WhoIsRequest
+    _result: WhoIsResult
     response: WhoIsResponse
 
     def _data_operate(self) -> None:
@@ -670,6 +690,8 @@ class JoinHandler(ChannelHandlerBase):
 
 class GetChannelKeyHandler(ChannelHandlerBase):
     _request: GetChannelKeyRequest
+    _result: GetChannelKeyResult
+    response: GetChannelKeyResponse
     _values: list
 
     def _result_construct(self) -> None:
@@ -690,7 +712,8 @@ class GetChannelKeyHandler(ChannelHandlerBase):
 
 class GetCKeyHandler(ChannelHandlerBase):
     _request: GetCKeyRequest
-    response: GetCkeyResponse
+    _result: GetCKeyResult
+    response: GetCKeyResponse
 
     def _data_operate(self) -> None:
         match self._request.data.request_type:
@@ -735,6 +758,7 @@ class GetCKeyHandler(ChannelHandlerBase):
 
 class KickHandler(ChannelHandlerBase):
     _request: KickRequest
+    _result: KickResult
     response: KickResponse
 
     def _request_check(self) -> None:
@@ -803,6 +827,7 @@ class KickHandler(ChannelHandlerBase):
 
 class ModeHandler(ChannelHandlerBase):
     _request: ModeRequest
+    _result: ModeResult
     response: ModeResponse
 
     def _get_channel(self):
@@ -834,6 +859,7 @@ class ModeHandler(ChannelHandlerBase):
 
 class NamesHandler(ChannelHandlerBase):
     _request: NamesRequest
+    _result: NamesResult
     response: NamesResponse
 
     def _request_check(self) -> None:
@@ -870,6 +896,7 @@ class NamesHandler(ChannelHandlerBase):
 
 class PartHandler(ChannelHandlerBase):
     _request: PartRequest
+    _result: PartResult
     response: PartResponse
 
     def _data_operate(self) -> None:
@@ -898,6 +925,7 @@ class PartHandler(ChannelHandlerBase):
 
 class SetChannelKeyHandler(ChannelHandlerBase):
     _request: SetChannelKeyRequest
+    _result: SetChannelKeyResult
     response: SetChannelKeyResponse
 
     def _request_check(self) -> None:
@@ -929,6 +957,7 @@ class SetCKeyHandler(ChannelHandlerBase):
     """
 
     _request: SetCKeyRequest
+    _result: SetCKeyResult
     response: SetCKeyResponse
 
     def _data_operate(self) -> None:
@@ -952,6 +981,7 @@ class SetCKeyHandler(ChannelHandlerBase):
 
 class TopicHandler(ChannelHandlerBase):
     _request: TopicRequest
+    _result: TopicResult
     response: TopicResponse
 
     def _data_operate(self) -> None:
@@ -983,6 +1013,7 @@ class TopicHandler(ChannelHandlerBase):
 
 class AtmHandler(MessageHandlerBase):
     _request: AtmRequest
+    _result: AtmResult
     response: AtmResponse
 
     def _result_construct(self) -> None:
@@ -1000,6 +1031,7 @@ class AtmHandler(MessageHandlerBase):
 
 class UtmHandler(MessageHandlerBase):
     _request: UtmRequest
+    _result: UtmResult
     response: UtmResponse
 
     def _result_construct(self) -> None:
@@ -1035,6 +1067,7 @@ class NoticeHandler(MessageHandlerBase):
 
 class PrivateHandler(MessageHandlerBase):
     _request: PrivateRequest
+    _result: PrivateResult
     response: PrivateResponse
     _recipient: tuple[UUID, str] | None = None
 

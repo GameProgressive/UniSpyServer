@@ -1,6 +1,9 @@
 import core.contracts.web_services.auth.requests as fnt
 from frontends.gamespy.library.extentions.password_encoder import get_md5_hash
 from frontends.gamespy.library.network.http_data import HttpData
+from frontends.gamespy.protocols.web_services.abstractions.contracts import (
+    RequestBase as SoapRequest,
+)
 
 from ..abstractions.contracts import (
     RequestBase,
@@ -31,15 +34,55 @@ class LoginProfileRequest(fnt.LoginProfileRequest, RequestBase):
         return data
 
 
+def _provider_fields(data: SoapRequest) -> dict:
+    # An unavailable provider must not receive or log any ticket or session secret.
+    fields = data.request_dict
+    return dict(
+        raw_request=data.raw_request.model_copy(update={"body": "", "headers": {}}),
+        command_name=data.command_name,
+        request_dict={},
+        version=fields.get("version", 1),
+        partner_code=fields.get("partnercode", 0),
+        namespace_id=fields.get("namespaceid", 0),
+        game_id=fields.get("gameid"),
+    )
+
+
 class LoginPs3CertRequest(fnt.LoginPs3CertRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "LoginPs3CertRequest":
-        data = RequestBase.gs_parse(raw_request)
-        data_dict = data.model_dump()
-        data_dict["ps3_cert"] = data.str_mapping["ps3sert"]
-        data_dict["npticket"] = data.str_mapping["npticket"]
-        data = LoginPs3CertRequest(**data_dict)
-        return data
+        data = SoapRequest.gs_parse(raw_request)
+        ticket = data.request_dict.get("npticket", "")
+        if isinstance(ticket, dict):
+            ticket = ticket.get("Value", "")
+        return LoginPs3CertRequest(
+            **_provider_fields(data),
+            ps3_cert=str(data.request_dict.get("ps3sert", "")),
+            npticket=str(ticket),
+        )
+
+
+class LoginFacebookRequest(fnt.LoginFacebookRequest, RequestBase):
+    @staticmethod
+    def gs_parse(raw_request: HttpData) -> "LoginFacebookRequest":
+        data = SoapRequest.gs_parse(raw_request)
+        fields = data.request_dict
+        uid = str(fields.get("uid", "")).strip()
+        valid = (
+            uid.isascii()
+            and uid.isdecimal()
+            and len(uid) <= 20
+            and 0 < int(uid) < 2**64
+            and all(
+                isinstance(value, str) and value.strip()
+                for value in (
+                    fields.get("apiKey"),
+                    fields.get("sessionKey"),
+                    fields.get("sessionSecret"),
+                )
+            )
+        )
+        return LoginFacebookRequest(**_provider_fields(data), valid_fields=valid)
 
 
 class LoginRemoteAuthRequest(fnt.LoginRemoteAuthRequest, RequestBase):

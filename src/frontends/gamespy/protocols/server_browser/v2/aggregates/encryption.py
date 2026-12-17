@@ -33,6 +33,7 @@ class EnctypeX(EncryptBase):
     def __init__(self, secretKey: str, clientChallenge: str):
         assert isinstance(secretKey, str)
         assert isinstance(clientChallenge, str)
+        self._first_frame = True
         self._enc_params = EncryptionParameters()
         self._clientChallenge = Byte.from_bytes(clientChallenge.encode("ascii"))
         self._serverChallenge = Byte.from_bytes(SERVER_CHALLENGE.encode("ascii"))
@@ -153,9 +154,11 @@ class EnctypeX(EncryptBase):
         return random_sum, key_position, swap_index
 
     def encrypt(self, data: bytes):
-        # skip first 14 bytes
-        head_buffer = data[:14]
-        body_buffer = data[14:]
+        # Only the initial list has an unencrypted challenge header.
+        offset = 14 if self._first_frame else 0
+        self._first_frame = False
+        head_buffer = data[:offset]
+        body_buffer = data[offset:]
         cipher_body = bytearray(body_buffer)
         for i in range(len(body_buffer)):
             c = self.byte_shift(Byte(body_buffer[i]))

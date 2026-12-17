@@ -1,4 +1,3 @@
-from core.settings import runtime_options
 import struct
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -25,6 +24,7 @@ from backends.library.database.gamespy import (
 from backends.protocols.gamespy.web_services.data import issue_session, token_digest
 from backends.routers.gamespy import atlas, web_services
 from core.configs import CONFIG
+from core.settings import runtime_options
 from frontends.gamespy.library.network.backend_client import backend
 from frontends.gamespy.library.network.http_data import HttpData
 from frontends.gamespy.protocols.web_services.applications.client import Client
@@ -95,7 +95,131 @@ class CompetitionTests(unittest.TestCase):
             db.execute(delete(Profiles).where(Profiles.user_id.in_(self.accounts)))
             db.execute(delete(Users).where(Users.id.in_(self.accounts)))
 
+    def test_certificate_dime(self):
+        import hashlib
+        import time
+
+        from cryptography.hazmat.primitives import hashes
+        from cryptography.hazmat.primitives.asymmetric import padding, rsa
+
+        from core.contracts.web_services.auth.certificate import (
+            server_data,
+            signed_data,
+        )
+
+        signer = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        peer = rsa.generate_private_key(
+            public_exponent=65537, key_size=1024
+        ).private_numbers()
+        secret = peer.d.to_bytes(128)
+        cert = {
+            "length": "0",
+            "version": "1",
+            "partnercode": "0",
+            "namespaceid": "0",
+            "userid": str(self.accounts[0]),
+            "profileid": str(self.host_id),
+            "expiretime": str(int(time.time()) + 300),
+            "profilenick": "test",
+            "uniquenick": "test",
+            "cdkeyhash": "",
+            "peerkeymodulus": peer.public_numbers.n.to_bytes(128).hex(),
+            "peerkeyexponent": "010001",
+            "serverdata": server_data(secret),
+        }
+        cert["signature"] = signer.sign(
+            signed_data(cert), padding.PKCS1v15(), hashes.MD5()
+        ).hex()
+        proof = hashlib.md5(secret.lstrip(b"\0")).hexdigest()
+        fields = "".join(f"<{k}>{v}</{k}>" for k, v in cert.items())
+
+        def record(flags, kind, name, media, data):
+            header = struct.pack(
+                ">BBHHHI", flags, kind, 0, len(name), len(media), len(data)
+            )
+            return header + b"".join(
+                item + bytes(-len(item) % 4) for item in (name, media, data)
+            )
+
+        self.enterContext(
+            patch(
+                "backends.protocols.gamespy.certificate._public_key",
+                return_value=signer.public_key(),
+            )
+        )
+        for challenge, expected in (("00" * 16, "1"), (proof, "0")):
+            body = f'<Envelope><Body><SubmitReport xmlns="http://gamespy.net/competition/"><certificate>{fields}</certificate><proof>{challenge}</proof><csid>{self.sid}</csid><ccid>{self.a}</ccid><authoritative>1</authoritative><gameid>{self.game}</gameid></SubmitReport></Body></Envelope>'.encode()
+            packet = record(
+                12, 32, b"cid:id0", b"http://schemas.xmlsoap.org/soap/envelope/", body
+            ) + record(10, 16, b"report", b"application/bin", snapshot(self.a, self.b))
+            client = Client.__new__(Client)
+            client.server_config = CONFIG.servers["WebServices"]
+            client.connection = Mock(remote_ip="127.0.0.1", remote_port=1024)
+            client.connection.handler.path = (
+                "/CompetitionService/CompetitionService.asmx"
+            )
+            client.connection.handler.headers = {"Content-Type": "application/dime"}
+            client.logger = Mock()
+            client.crypto = None
+            client._log_prefix = ""
+            client.on_received(packet)
+            client.connection.send.assert_called_once()
+            reply = ET.fromstring(client.connection.send.call_args.args[0].body)
+            self.assertEqual(reply.findtext(".//{*}result"), expected)
+        self.assertEqual(
+            self.query(self.host, profileid=self.host_id)[1]["ELO"], "1016"
+        )
+
+    def test_xml_provisional(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        directory = self.enterContext(TemporaryDirectory())
+        self.enterContext(
+            patch.dict(runtime_options, UNISPY_ATLAS_RULES_DIRECTORY=directory)
+        )
+        path = Path(directory) / f"{self.game}-7.xml"
+        xml = '<Atlas><Ruleset xmlSchemaVersion="3" version="7"><Category id="1" name="Overall"/><Stat id="1" categoryId="1" scope="Player" type="int" name="ELO" defaultValue="1200"/>'
+        for i, (name, value) in enumerate(
+            [
+                ("ELO_K_FACTOR", 16),
+                ("ELO_SCALE", 400),
+                ("ELO_PROVISIONAL_K_FACTOR", 64),
+                ("ARENA_PROVISIONAL_STATUS", 1),
+            ],
+            2,
+        ):
+            xml += f'<Stat id="{i}" scope="Static" type="int" name="{name}" defaultValue="{value}"/>'
+        xml += (
+            '<Rule statId="1" operation="StandardELO">'
+            + "".join(f'<InputStat statId="{i}"/>' for i in range(1, 6))
+            + '<OutputStat statId="1"/></Rule></Ruleset></Atlas>'
+        )
+        xml = xml.replace(
+            "</Ruleset>",
+            '<Stat id="6" name="WINS" scope="Player" categoryId="1" type="int"/><Rule statId="6" operation="Add"><InputStat statId="6"/><InputConstant value="2"/><OutputStat statId="6"/></Rule></Ruleset>',
+        )
+        path.write_text(xml.replace("StandardELO", "Unknown"))
+        self.assertEqual(self.send(self.host, self.a, snapshot(self.a, self.b)), "1")
+        path.write_text(xml)
+        self.assertEqual(self.send(self.host, self.a, snapshot(self.a, self.b)), "0")
+        self.assertEqual(
+            self.query(self.host, profileid=self.host_id)[1]["ELO"], "1232"
+        )
+        self.sid = self.submit(self.host, "CreateSession")["csid"]
+        a, b = (
+            UUID(self.submit(token, "SetReportIntention")["ccid"])
+            for token in (self.host, self.peer)
+        )
+        self.assertEqual(self.send(self.host, a, snapshot(a, b)), "0")
+        self.assertEqual(
+            self.query(self.host, profileid=self.host_id)[1]["ELO"], "1239"
+        )
+        self.assertEqual(self.query(self.host, profileid=self.host_id)[1]["WINS"], "4")
+
     def forward(self, url, **kwargs):
+        self.assertNotIn("<soap:", str(kwargs["json"]))
+        self.assertNotIn("<Envelope", str(kwargs["json"]))
         response = self.http.post(url, **kwargs)
         self.assertEqual(response.status_code, 200, response.text[:300])
         return response.status_code, response.json()
@@ -242,6 +366,49 @@ class CompetitionTests(unittest.TestCase):
             login.expires_at = datetime.now(UTC) - timedelta(seconds=1)
         self.assertEqual(self.send(self.host, self.a, snapshot(self.a, self.b)), "1")
         self.assertEqual(self.query(self.host), ("90", {}))
+
+    def test_ffa_placement_rollback_and_replay(self):
+        with Session(get_engine()) as db, db.begin():
+            third, _ = self.account(db)
+        c = UUID(self.submit(third, "SetReportIntention")["ccid"])
+        roster = b"".join(cid.bytes + bytes(4) for cid in (self.a, self.b, c))
+        header = struct.pack(
+            ">II16sII6H6I",
+            2,
+            7,
+            bytes(16),
+            0,
+            3,
+            3,
+            0,
+            0,
+            3,
+            0,
+            0,
+            60,
+            48,
+            12,
+            0,
+            24,
+            0,
+        )
+
+        def payload(places):
+            keys = b"".join(struct.pack(">HHHB", 1, 23, 3, 1) + p for p in places)
+            return sign(header + roster + bytes(60) + keys)
+
+        with patch.dict(
+            runtime_options, UNISPY_ATLAS_FFA_PLACE_KEYS=f"{self.game}:7:23"
+        ):
+            self.assertEqual(
+                self.send(self.host, self.a, payload([b"1", b"1", b"3"])), "1"
+            )
+            report = payload([b"1", b"3", b"2"])
+            for _ in range(2):
+                self.assertEqual(self.send(self.host, self.a, report), "0")
+            self.assertEqual(
+                self.query(self.host, profileid=self.peer_id)[1]["ELO"], "984"
+            )
 
     def test_ranked_two_vs_two_and_independent_categories(self):
         qid = uuid4()

@@ -1,9 +1,5 @@
-import core.contracts.base as core
 from backends.library.abstractions.contracts import DataResponse
-
-
-class AllocationResult(core.ResultBase):
-    address: tuple[int, str, int] | None
+from core.contracts.relay import AllocationResult as AllocationResult
 
 
 class AllocationResponse(DataResponse):

@@ -4,6 +4,7 @@ from uuid import UUID
 from backends.library.abstractions.contracts import OKResponse
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.gamespy.query_report.broker import get_broker
+from backends.protocols.gamespy.server_browser.filters import compile_filter
 from core.contracts.query_report.game_server_info import (
     GameServerInfo,
 )
@@ -12,11 +13,13 @@ from core.contracts.query_report.peer_room_info import (
 )
 from core.contracts.server_browser.v2.enums import (
     GameServerFlags,
+    ServerListUpdateOption,
 )
 from core.contracts.server_browser.v2.exceptions import (
     SBException,
 )
 from core.contracts.server_browser.v2.results import (
+    PUSH_KEYS,
     P2PGroupRoomListResult,
     ServerFullInfoListResult,
     ServerInfoResult,
@@ -42,6 +45,7 @@ from .responses import (
 
 class P2PGroupRoomListHandler(HandlerBase):
     _request: ServerListRequest
+    _result: P2PGroupRoomListResult
     _caches: list[PeerRoomInfo]
     response: P2PGroupRoomListResponse
 
@@ -73,6 +77,7 @@ class P2PGroupRoomListHandler(HandlerBase):
 
 class ServerMainListHandler(HandlerBase):
     _request: ServerListRequest
+    _result: ServerMainListResult
     _caches: list[GameServerInfo]
     _secret_key: str
     response: ServerMainListResponse
@@ -84,15 +89,15 @@ class ServerMainListHandler(HandlerBase):
         self._caches = data.get_server_info_list_with_game_name(
             self._request.data.game_name, self._session
         )
+        matches = compile_filter(self._request.data.filter)
+        self._caches = [server for server in self._caches if matches(server.data)]
         if self._request.data.max_servers is not None:
             self._caches = self._caches[: self._request.data.max_servers]
-        # we just need server data
+        keys = set(self._request.data.keys)
+        if self._request.data.update_option & ServerListUpdateOption.PUSH_UPDATES:
+            keys.update(key for key, _ in PUSH_KEYS)
         for cache in self._caches:
-            filtered_data = {}
-            for key in self._request.data.keys:
-                if key in cache.data:
-                    filtered_data[key] = cache.data[key]
-            cache.data = filtered_data
+            cache.data = {key: cache.data.get(key, "") for key in keys}
 
     def _result_construct(self):
         assert isinstance(self._caches, list) and all(
@@ -111,6 +116,7 @@ class ServerMainListHandler(HandlerBase):
 
 class ServerFullInfoListHandler(HandlerBase):
     _request: ServerListRequest
+    _result: ServerFullInfoListResult
     _caches: list[GameServerInfo]
     response: ServerFullInfoListResponse
 
@@ -142,6 +148,8 @@ class ServerFullInfoListHandler(HandlerBase):
 
 class AdHocHandler(HandlerBase):
     _request: AdHocRequestBase
+    _result: None
+    response: OKResponse
 
     def _data_operate(self):
         raise NotImplementedError()
@@ -153,6 +161,7 @@ class ClientMessageHandler(HandlerBase):
     """
 
     _request: ClientMessageRequest
+    _result: None
     response: OKResponse
 
     def _data_operate(self):
@@ -183,6 +192,7 @@ class ClientMessageHandler(HandlerBase):
 
 class ServerInfoHandler(HandlerBase):
     _request: ServerInfoRequest
+    _result: ServerInfoResult
     response: ServerInfoResponse
 
     def __init__(self, request: ServerInfoRequest) -> None:

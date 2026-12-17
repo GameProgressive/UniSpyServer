@@ -62,6 +62,10 @@ class ConsoleClient(PacketClient):
 def _post(path: str, envelope: dict) -> Response:
     import json
 
+    from core.contracts.dwc.mkw_results import MKWRaceResult
+
+    result_type = MKWRaceResult if path == ROUTES[ServiceName.MKW.value] else Response
+
     try:
         with backend.post(
             f"{CONFIG.frontend.backend.http_url}{path}",
@@ -72,16 +76,16 @@ def _post(path: str, envelope: dict) -> Response:
             timeout=(2, 30),
         ) as reply:
             if reply.status_code != 200 or len(reply.content) > 2 * MAX_REPLY:
-                return Response(status=502)
+                return result_type(status=502)
             result = reply.json()["result"]
             if path == ROUTES[ServiceName.STATS.value]:
                 from core.contracts.dwc.rankings import GameStats2Result
 
                 return GameStats2Result.model_validate(result)
-            return Response.model_validate(result)
+            return result_type.model_validate(result)
     except (UniSpyException, ValueError, TypeError, KeyError):
         # A lost reply may follow a committed upload or trade. Never retry here.
-        return Response(status=502)
+        return result_type(status=502)
 
 
 def _http_request(handler: HttpHandler, service: ServiceName, ip: str) -> Request:

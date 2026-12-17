@@ -1,10 +1,13 @@
 """Wire contracts shared by relay clients and the node's control API."""
 
-from core.settings import runtime_options
 from ipaddress import IPv4Address
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from core.settings import runtime_options
+
+from . import base as core
 
 Address = tuple[str, int]
 
@@ -51,3 +54,7 @@ class CreateRelay(BaseModel):
 class AddParticipant(BaseModel):
     model_config = ConfigDict(extra="forbid")
     participant: str
+
+
+class AllocationResult(core.ResultBase):
+    address: tuple[int, str, int] | None

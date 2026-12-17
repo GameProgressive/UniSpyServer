@@ -1,8 +1,8 @@
-import core.contracts.base as core
 from backends.library.abstractions.contracts import DataResponse
 from core.contracts.web_services.altas.statistics import StatisticsResult
 from core.contracts.web_services.auth.results import (
     CreateUserAccountResult,
+    LoginFacebookResult,
     LoginProfileResult,
     LoginPs3CertResult,
     LoginRemoteAuthResult,
@@ -10,7 +10,9 @@ from core.contracts.web_services.auth.results import (
 )
 from core.contracts.web_services.direct2game.results import (
     GetPurchaseHistoryResult,
+    GetStoreAvailabilityResult,
 )
+from core.contracts.web_services.results import SubmissionResult
 from core.contracts.web_services.sake.results import (
     CreateRecordResult,
     DeleteRecordResult,
@@ -23,7 +25,7 @@ from core.contracts.web_services.sake.results import (
     SearchForRecordsResult,
     UpdateRecordResult,
 )
-from core.contracts.web_services.sake_files import FileResponse
+from core.contracts.web_services.sake_files import TransferResult as TransferResult
 
 # region Auth
 
@@ -32,11 +34,11 @@ class LoginProfileResponse(DataResponse):
     result: LoginProfileResult
 
 
-class LoginPS3CertRepsonse(DataResponse):
+class LoginPs3CertResponse(DataResponse):
     result: LoginPs3CertResult
 
 
-class LoginRemoteAuthRepsonse(DataResponse):
+class LoginRemoteAuthResponse(DataResponse):
     result: LoginRemoteAuthResult
 
 
@@ -44,7 +46,7 @@ class LoginUniqueNickResponse(DataResponse):
     result: LoginUniqueNickResult
 
 
-class GetPurchaceHistoryResponse(DataResponse):
+class GetPurchaseHistoryResponse(DataResponse):
     result: GetPurchaseHistoryResult
 
 
@@ -98,14 +100,27 @@ class RateRecordResponse(DataResponse):
     result: RateRecordResult
 
 
-class TransferResult(core.ResultBase):
-    metadata: FileResponse
-    payload: bytes
-
-
 class TransferResponse(DataResponse):
     result: TransferResult
 
 
 class StatisticsResponse(DataResponse):
     result: StatisticsResult
+
+
+class GetStoreAvailabilityResponse(DataResponse):
+    result: GetStoreAvailabilityResult
+
+
+class SubmissionResponse(DataResponse):
+    result: SubmissionResult
+
+
+# Compatibility aliases for existing Python imports.
+LoginPS3CertRepsonse = LoginPs3CertResponse
+LoginRemoteAuthRepsonse = LoginRemoteAuthResponse
+GetPurchaceHistoryResponse = GetPurchaseHistoryResponse
+
+
+class LoginFacebookResponse(DataResponse):
+    result: LoginFacebookResult

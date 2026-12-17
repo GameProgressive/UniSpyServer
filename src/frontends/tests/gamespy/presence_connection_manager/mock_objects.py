@@ -41,6 +41,7 @@ def create_client() -> Client:
         LoginHandler,
         {
             "response_proof": "7f2c9c6685570ea18b7207d2cbd72452",
+            "login_ticket": "0123456789012345678901__",
             "data": {
                 "user_id": 0,
                 "profile_id": 0,

@@ -1,15 +1,10 @@
-from concurrent.futures import ProcessPoolExecutor
-from typing import TYPE_CHECKING, cast
-
-from frontends.gamespy.protocols.query_report.aggregates.enums import GameServerStatus
-from frontends.gamespy.protocols.query_report.aggregates.game_server_info import (
-    GameServerInfo,
-)
+from core.contracts.query_report.game_server_info import GameServerInfo
 
 from ..abstractions.handler import (
     CmdHandlerBase,
     ServerListUpdateOptionHandlerBase,
 )
+from ..aggregates.encryption import EnctypeX
 from ..aggregates.enums import (
     # RequestType,
     ServerListUpdateOption,
@@ -20,14 +15,17 @@ from ..contracts.requests import (
     ServerListRequest,
 )
 from ..contracts.responses import (
-    DeleteServerInfoResponse,
     P2PGroupRoomListResponse,
+    PushDeleteResponse,
+    PushKeysResponse,
+    PushServerResponse,
     ServerFullInfoListResponse,
     ServerInfoResponse,
     ServerMainListResponse,
 )
 from ..contracts.results import (
     P2PGroupRoomListResult,
+    PushKeysResult,
     ServerFullInfoListResult,
     ServerInfoResult,
     ServerMainListResult,
@@ -35,58 +33,10 @@ from ..contracts.results import (
 from .client import Client
 
 
-def get_clients(game_name: str):
-    client_list = []
-    assert isinstance(game_name, str)
-    for ip, client in Client.pool.items():
-        if TYPE_CHECKING:
-            client = cast(Client, client)
-        if client.info.game_name == game_name:
-            client_list.append(client)
-
-    return client_list
-
-
-class AdHocHandler(CmdHandlerBase):
-    _message: GameServerInfo
-    # !fix this
-    _result: ServerInfoResult
-
-    def __init__(self, message: GameServerInfo) -> None:
-        self._log_current_class()
-        self._message = message
-
-    def handle(self) -> None:
-        result = ServerInfoResult(game_server_info=self._message)
-        match self._message.status:
-            case status if (
-                status == GameServerStatus.NORMAL
-                or status == GameServerStatus.UPDATE
-                or status == GameServerStatus.PLAYING
-            ):
-                self.response = ServerInfoResponse(result)
-            case GameServerStatus.SHUTDOWN:
-                self.response = DeleteServerInfoResponse(result)
-            case _:
-                pass
-
-        clients = get_clients(self._message.game_name)
-
-        with ProcessPoolExecutor() as executor:
-            executor.map(self.send_message, clients)
-
-    def send_message(self, client: Client):
-        if (
-            client.info.game_name == self._message.game_name
-            and client.crypto is not None
-            and (
-                client.info.search_type == ServerListUpdateOption.SERVER_MAIN_LIST
-                or client.info.search_type
-                == ServerListUpdateOption.P2P_SERVER_MAIN_LIST
-            )
-        ):
-            client.log_info(f"Sending AdHoc message {self._message.status} to client")
-            client.send(self.response)
+def _snapshot(servers: list[GameServerInfo]) -> dict[tuple[str, int], GameServerInfo]:
+    return {
+        (server.host_ip_address, server.query_report_port): server for server in servers
+    }
 
 
 class ClientMessageHandler(CmdHandlerBase):
@@ -121,6 +71,50 @@ class ServerMainListHandler(ServerListUpdateOptionHandlerBase):
     def __init__(self, client: Client, request: ServerListRequest) -> None:
         assert isinstance(request, ServerListRequest)
         super().__init__(client, request)
+
+    def _response_send(self) -> None:
+        if not self._request.update_option & ServerListUpdateOption.PUSH_UPDATES:
+            super()._response_send()
+            return
+        client = self._client
+        with client.output_lock:
+            if client.closed:
+                return
+            client.refresh = None
+            client.crypto = EnctypeX(
+                self._result.game_secret_key, self._request.client_challenge
+            )
+            client.send(self._response)
+            client.send(PushKeysResponse(PushKeysResult()))
+            self._snapshot = _snapshot(self._result.servers_info)
+            client.refresh = self.refresh
+
+    def refresh(self) -> None:
+        if self._client.closed or self._client.refresh != self.refresh:
+            return
+        # Reuse the original request and backend filtering, without resetting EnctypeX.
+        CmdHandlerBase._data_operate(self)
+        current = _snapshot(self._result.servers_info)
+        client = self._client
+        with client.output_lock:
+            if client.closed or client.refresh != self.refresh:
+                return
+            for key, old in self._snapshot.items():
+                if key not in current:
+                    client.send(
+                        PushDeleteResponse(ServerInfoResult(game_server_info=old))
+                    )
+            for key, server in current.items():
+                old = self._snapshot.get(key)
+                if (
+                    old is None
+                    or old.data != server.data
+                    or old.status != server.status
+                ):
+                    client.send(
+                        PushServerResponse(ServerInfoResult(game_server_info=server))
+                    )
+            self._snapshot = current
 
 
 class P2PGroupRoomListHandler(ServerListUpdateOptionHandlerBase):

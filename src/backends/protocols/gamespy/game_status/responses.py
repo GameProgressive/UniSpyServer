@@ -6,6 +6,7 @@ from core.contracts.game_status.results import (
     GetProfileIdResult,
     SetPlayerDataResult,
 )
+from core.contracts.game_status.results import StatisticsResult as StatisticsResult
 
 
 class AuthGameResponse(DataResponse):
@@ -26,14 +27,6 @@ class GetProfileIdResponse(DataResponse):
 
 class SetPlayerDataResponse(DataResponse):
     result: SetPlayerDataResult
-
-
-import core.contracts.base as core
-from backends.library.abstractions.contracts import DataResponse
-
-
-class StatisticsResult(core.ResultBase):
-    text: str | None
 
 
 class StatisticsResponse(DataResponse):

@@ -4,13 +4,17 @@ from frontends.gamespy.protocols.web_services.applications import switcher as we
 
 from ..contracts.requests import (
     CreateUserAccountRequest,
+    LoginFacebookRequest,
     LoginProfileRequest,
+    LoginPs3CertRequest,
     LoginRemoteAuthRequest,
     LoginUniqueNickRequest,
 )
 from .handlers import (
     CreateUserAccountHandler,
+    LoginFacebookHandler,
     LoginProfileHandler,
+    LoginPs3CertHandler,
     LoginRemoteAuthHandler,
     LoginUniqueNickHandler,
 )
@@ -21,7 +25,14 @@ class Switcher(web.Switcher):
         self, name: str, raw_request: HttpData
     ) -> CmdHandlerBase | None:
         match name:
-            # Auth services
+            case "LoginPs3Cert" | "LoginPs3CertWithGameId":
+                return LoginPs3CertHandler(
+                    self._client, LoginPs3CertRequest.gs_parse(raw_request)
+                )
+            case "LoginFacebook":
+                return LoginFacebookHandler(
+                    self._client, LoginFacebookRequest.gs_parse(raw_request)
+                )
             case "LoginProfile" | "LoginProfileWithGameId":
                 return LoginProfileHandler(
                     self._client, LoginProfileRequest.gs_parse(raw_request)

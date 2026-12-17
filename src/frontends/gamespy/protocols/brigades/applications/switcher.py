@@ -6,6 +6,6 @@ from .handlers import BrigadesHandler
 
 
 class Switcher(RoutedSwitcher):
-    listener = staticmethod(RequestBase.listener)
+    listener = staticmethod(RequestBase.parse_listener)
     codec = staticmethod(exchange)
     handler_type = BrigadesHandler

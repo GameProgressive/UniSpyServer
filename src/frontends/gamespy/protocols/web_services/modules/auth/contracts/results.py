@@ -4,6 +4,9 @@ from core.contracts.web_services.auth.results import (
     CreateUserAccountResult as CreateUserAccountResult,
 )
 from core.contracts.web_services.auth.results import (
+    LoginFacebookResult as LoginFacebookResult,
+)
+from core.contracts.web_services.auth.results import (
     LoginProfileResult as LoginProfileResult,
 )
 from core.contracts.web_services.auth.results import (
@@ -15,3 +18,4 @@ from core.contracts.web_services.auth.results import (
 from core.contracts.web_services.auth.results import (
     LoginUniqueNickResult as LoginUniqueNickResult,
 )
+from core.contracts.web_services.auth.results import ProviderResult as ProviderResult

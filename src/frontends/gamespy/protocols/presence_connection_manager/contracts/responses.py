@@ -7,7 +7,6 @@ from frontends.gamespy.library.extentions.gamespy_ramdoms import (
 
 from ..abstractions.contracts import (
     ResponseBase,
-    ResultBase,
 )
 from ..aggregates.enums import (
     BuddyMessageType,
@@ -26,12 +25,9 @@ from .requests import (
     NewUserRequest,
 )
 from .results import (
-    SocialResult,
-    SocialNotificationResult,
-    DeleteProfileResult,
-    KeepAliveResult,
     AddBuddyResult,
     BlockListResult,
+    BuddyEvent,
     BuddyListResult,
     BuddyMessageAuthResult,
     BuddyMessageDataBase,
@@ -40,12 +36,16 @@ from .results import (
     BuddyMessageResultBase,
     BuddyMessageRevokResult,
     BuddyMessageUTMResult,
+    DeleteProfileResult,
     GetProfileResult,
+    KeepAliveResult,
     LoginResult,
     NewProfileResult,
     NewUserResult,
     RegisterCDKeyResult,
     RegisterNickResult,
+    SocialNotificationResult,
+    SocialResult,
     StatusInfoResult,
 )
 
@@ -359,6 +359,14 @@ class SocialNotificationResponse(ResponseBase):
 
     def build(self) -> None:
         result = self._result
+        message = result.message
+        if isinstance(result, BuddyEvent):
+            if result.signature is not None:
+                message = f"{result.message}|signed|{result.signature}"
+            elif result.state is not None:
+                message = (
+                    f"|s|{int(result.state)}|ss|{result.message}|ls|{result.location}"
+                )
         if result.status:
             fields = {"bsi": "", "profile": result.sender_id, **result.status}
         else:
@@ -366,7 +374,7 @@ class SocialNotificationResponse(ResponseBase):
                 "bm": result.kind,
                 "f": result.sender_id,
                 "date": result.timestamp,
-                "msg": result.message,
+                "msg": message,
             }
         self.sending_buffer = (
             "".join(f"\\{key}\\{value}" for key, value in fields.items()) + "\\final\\"

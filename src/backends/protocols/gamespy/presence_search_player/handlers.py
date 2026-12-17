@@ -1,3 +1,4 @@
+import hmac
 from datetime import datetime
 
 from backends.library.abstractions.handler_base import HandlerBase
@@ -9,6 +10,7 @@ from core.contracts.presence_search_player.enums import (
 from core.contracts.presence_search_player.exceptions import (
     CheckException,
     GPException,
+    GPNewUserBadPasswordException,
 )
 from core.contracts.presence_search_player.results import (
     CheckResult,
@@ -94,6 +96,10 @@ class NewUserHandler(HandlerBase):
             self._create_user()
         elif is_managed(self._session, self.user.id):
             raise GPException("Account managed by a partner")
+        elif not hmac.compare_digest(
+            self.user.password.encode(), self._request.data.password.encode()
+        ):
+            raise GPNewUserBadPasswordException()
 
         assert self.user
         assert isinstance(self.user.id, int)
@@ -206,7 +212,7 @@ class OthersHandler(HandlerBase):
 
 class OthersListHandler(HandlerBase):
     _request: OthersListRequest
-    result: OthersListResult
+    _result: OthersListResult
     response: OthersListResponse
 
     def _data_operate(self) -> None:

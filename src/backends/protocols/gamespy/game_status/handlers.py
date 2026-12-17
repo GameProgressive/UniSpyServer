@@ -13,6 +13,7 @@ from core.contracts.game_status.results import (
     GetPlayerDataResult,
     GetProfileIdResult,
     SetPlayerDataResult,
+    StatisticsResult,
 )
 
 from . import data, statsmaster
@@ -36,6 +37,7 @@ from .responses import (
 
 class AuthGameHandler(HandlerBase):
     _request: AuthGameRequest
+    _result: AuthGameResult
     response: AuthGameResponse
 
     def _data_operate(self) -> None:
@@ -68,6 +70,7 @@ class AuthGameHandler(HandlerBase):
 
 class AuthPlayerHandler(HandlerBase):
     _request: AuthPlayerRequest
+    _result: AuthPlayerResult
     response: AuthPlayerResponse
 
     def _data_operate(self):
@@ -105,6 +108,7 @@ class AuthPlayerHandler(HandlerBase):
 
 class GetPlayerDataHandler(HandlerBase):
     _request: GetPlayerDataRequest
+    _result: GetPlayerDataResult
     response: GetPlayerDataResponse
 
     def _data_operate(self):
@@ -170,6 +174,7 @@ class GetPlayerDataHandler(HandlerBase):
 
 class GetProfileIdHandler(HandlerBase):
     _request: GetProfileIdRequest
+    _result: GetProfileIdResult
     response: GetProfileIdResponse
 
     def _data_operate(self):
@@ -191,6 +196,7 @@ class NewGameHandler(HandlerBase):
     """
 
     _request: NewGameRequest
+    _result: None
     response: OKResponse
 
     def _data_operate(self):
@@ -237,6 +243,7 @@ class SetPlayerDataHandler(HandlerBase):
 
 class UpdateGameHandler(HandlerBase):
     _request: UpdateGameRequest
+    _result: None
     response: OKResponse
 
     def _data_operate(self) -> None:
@@ -244,7 +251,7 @@ class UpdateGameHandler(HandlerBase):
 
 
 from .requests import StatisticsRequestEnvelope
-from .responses import StatisticsResponse, StatisticsResult
+from .responses import StatisticsResponse
 from .statsmaster import render
 
 

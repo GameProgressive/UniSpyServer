@@ -1,15 +1,24 @@
 from .base import (
     LoginResultBase,
+    ResultBase,
 )
+from .enums import CommandName
 
 
 class LoginProfileResult(LoginResultBase):
     pass
 
 
-class LoginPs3CertResult(LoginResultBase):
-    auth_token: str
-    partner_challenge: str
+class ProviderResult(ResultBase):
+    command_name: CommandName
+
+
+class LoginPs3CertResult(ProviderResult):
+    pass
+
+
+class LoginFacebookResult(ProviderResult):
+    response_message: str
 
 
 class LoginRemoteAuthResult(LoginResultBase):

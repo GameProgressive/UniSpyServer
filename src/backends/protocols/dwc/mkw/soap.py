@@ -1,9 +1,7 @@
 """NintendoRacingService SOAP methods and event-scoped PostgreSQL rankings."""
 
 import base64
-import re
 import time
-from xml.etree import ElementTree as ET
 
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql as pg
@@ -19,7 +17,7 @@ from backends.library.database.protocols.dwc import (
     DwcMkwRankings,
     DwcMkwRegions,
 )
-from core.contracts.dwc.http import Response
+from core.contracts.dwc.mkw_results import MKWRaceResult as Response
 
 RANKINGS = {"GetTopTenRankings", "GetTenAboveRankings", "GetFriendRankings"}
 ACTIONS = RANKINGS | {
@@ -28,26 +26,6 @@ ACTIONS = RANKINGS | {
     "SubmitScores",
     "SubmitGhost",
 }
-NAMESPACE = "http://gamespy.net/RaceService/"
-ENVELOPE = (
-    '<?xml version="1.0" encoding="utf-8"?>'
-    '<soap:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" '
-    'xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">'
-    "<soap:Body>"
-)
-
-
-def _number(node: ET.Element, name: str, default: int | None = None) -> int:
-    raw = node.findtext(name)
-    if raw is None and default is not None:
-        return default
-    if (
-        raw is None
-        or not re.fullmatch(r"[0-9]{1,10}", raw.strip())
-        or int(raw) > 0xFFFFFFFF
-    ):
-        raise ValueError
-    return int(raw)
 
 
 def _scope(
@@ -100,27 +78,14 @@ def _scope(
     return scopes.pop() if len(scopes) == 1 else None
 
 
-def _submit(
-    db: Session, node: ET.Element, game: int, region: int, players: list[bytes | None]
-) -> None:
-    profile = _number(node, "profileid")
-    mode = _number(node, "scoremode", 0)
-    entries = node.findall("ScoreDatas/ScoreData") or node.findall(
-        "scoredatas/ScoreData"
-    )
-    if not profile or not game or mode > 1 or not 1 <= len(entries) <= 256:
+def _submit(db: Session, command: fnt.RaceCommand) -> None:
+    game, region = command.game_id, command.region_id
+    profile, mode = command.profile_id, command.score_mode
+    if not profile or not game or not command.scores:
         raise ValueError
-    scores = []
-    for entry in entries:
-        course = _number(entry, "courseid")
-        score = _number(entry, "time")
-        index = int(entry.findtext("playerinfobase64", ""))
-        if not 0 <= index < len(players):
-            raise ValueError
-        data = players[index]
-        if not score or data is None or len(data) != 80:
-            raise ValueError
-        scores.append((course, score, data))
+    scores = [
+        (entry.course_id, entry.time_ms, entry.player) for entry in command.scores
+    ]
     event = 0
     if mode:
         scope = _scope(db, game, scores[0][0])
@@ -176,10 +141,9 @@ def _submit(
     )
 
 
-def _ghost(db: Session, node: ET.Element, game: int, region: int, course: int) -> None:
-    profile = _number(node, "profileid")
-    file_id = _number(node, "fileid")
-    score = _number(node, "score")
+def _ghost(db: Session, command: fnt.RaceCommand) -> None:
+    game, region, course = command.game_id, command.region_id, command.course_id
+    profile, file_id, score = command.profile_id, command.file_id, command.score
     scope = _scope(db, game, course)
     if (
         not all((game, profile, file_id, score))
@@ -218,15 +182,9 @@ def _ghost(db: Session, node: ET.Element, game: int, region: int, course: int) -
         raise ValueError
 
 
-def _rankings(
-    db: Session,
-    node: ET.Element,
-    game: int,
-    region: int,
-    course: int,
-    result: ET.Element,
-) -> None:
-    profile = 0 if node.tag == "GetTopTenRankings" else _number(node, "profileid")
+def _rankings(db: Session, command: fnt.RaceCommand, result: dict) -> None:
+    game, region, course = command.game_id, command.region_id, command.course_id
+    profile, action = command.profile_id, command.command_name
     scope = _scope(db, game, course, reading=True)
     rows = []
     if scope:
@@ -306,28 +264,25 @@ def _rankings(
                 "region": region,
                 "course": scope[0],
                 "event": scope[1],
-                "action": node.tag,
+                "action": action,
                 "profile": profile,
             },
         ).all()
-    array = ET.SubElement(result, "dataArray")
-    ET.SubElement(array, "numrecords").text = str(len(rows))
-    data = ET.SubElement(array, "data")
-    for player, position, score, info in rows:
-        row = ET.SubElement(data, "RankingData")
-        ET.SubElement(row, "ownerid").text = str(player)
-        ET.SubElement(row, "rank").text = str(position)
-        ET.SubElement(row, "time").text = str(score)
-        ET.SubElement(row, "userdata").text = base64.b64encode(info).decode()
+    result["rankings"] = [
+        {
+            "ownerid": player,
+            "rank": position,
+            "time": score,
+            "userdata": base64.b64encode(info).decode(),
+        }
+        for player, position, score, info in rows
+    ]
 
 
-def _run(
-    db: Session, node: ET.Element, result: ET.Element, players: list[bytes | None]
-) -> None:
-    action = node.tag
-    if action == "SubmitScores" and (nested := node.find("gameData")) is not None:
-        node = nested
-    game = _number(node, "gameid")
+def _run(db: Session, command: fnt.RaceCommand, result: dict) -> None:
+    if command.invalid_fields:
+        raise ValueError
+    action, game = command.command_name, command.game_id
     if action == "GetRegionalData":
         regions = db.execute(
             sa.select(DwcMkwRegions.region_id, DwcMkwRegions.region_name)
@@ -336,18 +291,15 @@ def _run(
             .order_by(DwcMkwRegions.region_id),
             {"game": game},
         ).all() or [(0, "Worldwide")]
-        ET.SubElement(result, "regioncount").text = str(len(regions))
-        array = ET.SubElement(result, "regionDataArray")
-        for number, name in regions:
-            row = ET.SubElement(array, "RegionData")
-            ET.SubElement(row, "regionid").text = str(number)
-            ET.SubElement(row, "regionname").text = name
+        result["regions"] = [
+            {"regionid": number, "regionname": name} for number, name in regions
+        ]
         return
-    region = _number(node, "regionid")
+    region = command.region_id
     if action == "SubmitScores":
-        _submit(db, node, game, region, players)
+        _submit(db, command)
         return
-    course = _number(node, "courseid")
+    course = command.course_id
     if action == "GetContestData":
         record = db.execute(
             sa.select(
@@ -367,60 +319,32 @@ def _run(
         ).first()
         if not record:
             raise ValueError
-        ET.SubElement(result, "contestmessage").text = record.contest_message
-        ET.SubElement(result, "specialmessage").text = record.special_message
-        ET.SubElement(result, "ghostcount").text = str(len(record.ghosts))
-        array = ET.SubElement(result, "contestGhostDataArray")
-        for ghost in record.ghosts:
-            row = ET.SubElement(array, "ContestGhostData")
-            for tag, key in (
-                ("profileid", "profile_id"),
-                ("courseid", "course_id"),
-                ("level", "level"),
-                ("rawdata", "raw_data_hex"),
-            ):
-                ET.SubElement(row, tag).text = str(ghost[key])
+        result.update(
+            contestmessage=record.contest_message,
+            specialmessage=record.special_message,
+            ghosts=record.ghosts,
+        )
     elif action == "SubmitGhost":
-        _ghost(db, node, game, region, course)
+        _ghost(db, command)
     else:
-        _rankings(db, node, game, region, course, result)
+        _rankings(db, command, result)
 
 
 def soap(db: Session, request: fnt.MKWRaceRequest) -> Response:
-    try:
-        document = request.command.operation()
-    except (ET.ParseError, ValueError):
+    command = request.command
+    if command.malformed:
         return Response(status=400, body=b"invalid soap body")
-    nodes = []
-    for element in document.iter():
-        if element.tag in ACTIONS:
-            nodes.append(element)
+    action = command.command_name
     header = request.headers.get("soapaction", "").strip().strip('"').rsplit("/", 1)[-1]
-    if len(nodes) != 1 or (header in ACTIONS and header != nodes[0].tag):
+    if action not in ACTIONS or (header in ACTIONS and header != action):
         return Response(status=400, body=b"missing or unsupported SOAPAction")
-    node = nodes[0]
-    action = node.tag
-    response = ET.Element(
-        "RankingDataResponse" if action in RANKINGS else action + "Response",
-        xmlns=NAMESPACE,
-    )
-    result = (
-        response if action in RANKINGS else ET.SubElement(response, action + "Result")
-    )
-    code = result if action == "SubmitGhost" else ET.SubElement(result, "responseCode")
+    result = {}
     try:
         with db.begin_nested():
-            _run(db, node, result, request.command.players)
-        code.text = "0"
+            _run(db, command, result)
+        code = 0
     except ValueError:
-        code.text = "7"
+        code = 7
     except SQLAlchemyError:
-        code.text = "6"
-    xml = (
-        ENVELOPE
-        + ET.tostring(response, encoding="unicode", short_empty_elements=False)
-        + "</soap:Body></soap:Envelope>"
-    )
-    return Response(
-        body=xml.encode(), headers={"content-type": "text/xml; charset=utf-8"}
-    )
+        code = 6
+    return Response(command_name=action, code=code, **(result if not code else {}))

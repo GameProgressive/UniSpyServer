@@ -3,6 +3,7 @@ from typing import Any
 import backends.library.abstractions.contracts as lib
 import core.contracts.presence_connection_manager.enums as enums
 import core.contracts.presence_connection_manager.requests as fnt
+import core.contracts.presence_connection_manager.social as social
 import core.contracts.presence_search_player.exceptions as exceptions
 
 
@@ -10,34 +11,34 @@ class RequestBase(lib.RequestBase):
     data: fnt.RequestBase
 
 
-class ErrorOnParse(RequestBase):
-    pass
+class SessionRequest(RequestBase):
+    data: fnt.SessionRequest
 
 
 # region buddy
 
 
-class AddBlockRequest(RequestBase):
+class AddBlockRequest(SessionRequest):
     data: fnt.AddBlockRequest
 
 
-class RemoveBlockRequest(RequestBase):
+class RemoveBlockRequest(SessionRequest):
     data: fnt.RemoveBlockRequest
 
 
-class BuddyListRetriveRequest(RequestBase):
+class BuddyListRetriveRequest(SessionRequest):
     data: fnt.BuddyListRetriveRequest
 
 
-class BlockListRetriveRequest(RequestBase):
+class BlockListRetriveRequest(SessionRequest):
     data: fnt.BlockListRetriveRequest
 
 
-class AddBuddyRequest(RequestBase):
+class AddBuddyRequest(SessionRequest):
     data: fnt.AddBuddyRequest
 
 
-class BuddyMessageFriendAddRequest(RequestBase):
+class BuddyMessageFriendAddRequest(SessionRequest):
     data: fnt.BuddyMessageFriendAddRequest
 
 
@@ -45,7 +46,7 @@ class DelBuddyRequest(RequestBase):
     data: fnt.DelBuddyRequest
 
 
-class AuthAddBuddyRequest(RequestBase):
+class AuthAddBuddyRequest(SessionRequest):
     data: fnt.AuthAddBuddyRequest
 
 
@@ -57,7 +58,7 @@ class StatusInfoRequest(RequestBase):
     data: fnt.StatusInfoRequest
 
 
-class StatusRequest(RequestBase):
+class StatusRequest(SessionRequest):
     data: fnt.StatusRequest
 
 
@@ -94,7 +95,7 @@ class LoginRequest(RequestBase):
             raise exceptions.GPException(f"request type {self.data.type} not found.")
 
 
-class LogoutRequest(RequestBase):
+class LogoutRequest(SessionRequest):
     data: fnt.LogoutRequest
 
 
@@ -127,3 +128,11 @@ class UpdateUserInfoRequest(RequestBase):
 
 if __name__ == "__main__":
     pass
+
+
+class SocialRequest(RequestBase):
+    data: social.SocialCommand
+
+
+class BuddyStatusRetrieveRequest(SessionRequest):
+    data: fnt.BuddyStatusRetrieveRequest

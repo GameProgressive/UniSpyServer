@@ -8,6 +8,7 @@ from .base import (
     RequestBase,
 )
 from .enums import (
+    CommandName,
     GPStatusCode,
     LoginType,
     SdkRevisionType,
@@ -117,16 +118,20 @@ class LoginRequest(RequestBase):
                 raise ValueError("uniquenick or namespace is missing")
 
 
-class LogoutRequest(RequestBase):
+class SessionRequest(RequestBase):
+    # Filled from the authenticated connection, never read from wire fields.
     ticket: str = ""
+
+
+class LogoutRequest(SessionRequest):
     subprofile_id: int
 
 
 class NewUserRequest(psp.NewUserRequest, RequestBase):
-    pass
+    command_name: CommandName
 
 
-class BuddyRequestBase(RequestBase):
+class BuddyRequestBase(SessionRequest):
     profile_id: int
     namespace_id: int
     operation_id: int
@@ -156,7 +161,7 @@ class BuddyMessageRequest(BuddyRequestBase):
     pass
 
 
-class AuthAddBuddyRequest(RequestBase):
+class AuthAddBuddyRequest(SessionRequest):
     """
     verify the friend add request after the client accept the friend invitation
     """
@@ -167,7 +172,7 @@ class AuthAddBuddyRequest(RequestBase):
     auto_sync: bool
 
 
-class AddBuddyRequest(RequestBase):
+class AddBuddyRequest(SessionRequest):
     target_profile_id: int
     subprofile_id: int
     reason: str
@@ -206,12 +211,12 @@ class StatusInfoRequest(RequestBase):
     raw_request: str | None
 
 
-class BuddyStatusRetrieveRequest(RequestBase):
+class BuddyStatusRetrieveRequest(SessionRequest):
     profile_id: int
     namespace_id: int
 
 
-class StatusRequest(RequestBase):
+class StatusRequest(SessionRequest):
     current_status: GPStatusCode
     location_string: str
     status_string: str
@@ -219,12 +224,12 @@ class StatusRequest(RequestBase):
     operation_id: int | None = None
 
 
-class AddBlockRequest(RequestBase):
+class AddBlockRequest(SessionRequest):
     target_profile_id: int
     subprofile_id: int
 
 
-class RemoveBlockRequest(RequestBase):
+class RemoveBlockRequest(SessionRequest):
     subprofile_id: int
     target_profile_id: int
 

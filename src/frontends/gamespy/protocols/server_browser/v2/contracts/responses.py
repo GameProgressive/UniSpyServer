@@ -5,9 +5,11 @@ from frontends.gamespy.protocols.query_report.aggregates.peer_room_info import (
 
 from ..abstractions.contracts import (
     AdHocResponseBase,
+    ResponseBase,
     ServerListUpdateOptionResponseBase,
 )
 from ..aggregates.enums import (
+    DataKeyType,
     GameServerFlags,
     ResponseType,
 )
@@ -23,11 +25,61 @@ from ..aggregates.string_flags import (
     STRING_SPLITER,
 )
 from .results import (
+    PUSH_KEYS,
     P2PGroupRoomListResult,
+    PushKeysResult,
     ServerFullInfoListResult,
     ServerInfoResult,
     ServerMainListResult,
 )
+
+
+def _frame(payload: bytes | bytearray) -> bytes:
+    size = len(payload) + 2
+    if size > 65535:
+        raise SBException("Push frame too large")
+    return size.to_bytes(2, "big") + bytes(payload)
+
+
+class PushKeysResponse(ResponseBase):
+    _result: PushKeysResult
+
+    def __init__(self, result: PushKeysResult) -> None:
+        super().__init__(result)
+
+    def build(self) -> None:
+        payload = bytearray([ResponseType.PUSH_KEYS_MESSAGE, len(self._result.keys)])
+        for key, kind in self._result.keys:
+            payload.append(kind)
+            payload.extend(key.encode("ascii") + b"\0")
+        self.sending_buffer = _frame(payload)
+
+
+class PushServerResponse(AdHocResponseBase):
+    _result: ServerInfoResult
+
+    def __init__(self, result: ServerInfoResult) -> None:
+        super().__init__(result)
+
+    def build(self) -> None:
+        info = self._result.game_server_info
+        payload = bytearray([ResponseType.PUSH_SERVER_MESSAGE])
+        payload.extend(build_server_info_header(GameServerFlags.HAS_KEYS_FLAG, info))
+        for key, kind in PUSH_KEYS:
+            value = info.data.get(key, "")
+            if kind == DataKeyType.STRING:
+                payload.extend(get_bytes(value.replace("\0", "")))
+                payload.append(0)
+            else:
+                payload.append(
+                    int(value)
+                    if value.isascii()
+                    and value.isdecimal()
+                    and len(value) <= 3
+                    and int(value) <= 255
+                    else 0
+                )
+        self.sending_buffer = _frame(payload)
 
 
 class DeleteServerInfoResponse(AdHocResponseBase):
@@ -44,6 +96,19 @@ class DeleteServerInfoResponse(AdHocResponseBase):
         self.sending_buffer = bytes(buffer)
 
 
+class PushDeleteResponse(DeleteServerInfoResponse):
+    _result: ServerInfoResult
+
+    def __init__(self, result: ServerInfoResult) -> None:
+        super().__init__(result)
+
+    def build(self) -> None:
+        super().build()
+        self.sending_buffer = _frame(
+            self.sending_buffer + self._result.game_server_info.query_report_port_bytes
+        )
+
+
 class ServerInfoResponse(AdHocResponseBase):
     _result: ServerInfoResult
 
@@ -55,10 +120,7 @@ class ServerInfoResponse(AdHocResponseBase):
     def build(self) -> None:
         self._buffer.append(ResponseType.PUSH_SERVER_MESSAGE)
         self.__build_single_server_full_info()
-        msg_leng = bytearray(len(self._buffer).to_bytes(2, "big"))
-        # make sure the msg_leng is at first 2 bytes
-        self._buffer = msg_leng + self._buffer
-        self.sending_buffer = bytes(self._buffer)
+        self.sending_buffer = len(self._buffer).to_bytes(2, "big") + bytes(self._buffer)
 
     def __build_single_server_full_info(self):
         header = build_server_info_header(

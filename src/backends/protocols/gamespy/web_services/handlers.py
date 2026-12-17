@@ -13,7 +13,9 @@ from core.contracts.web_services.auth.exceptions import (
 )
 from core.contracts.web_services.auth.results import (
     CreateUserAccountResult,
+    LoginFacebookResult,
     LoginProfileResult,
+    LoginPs3CertResult,
     LoginRemoteAuthResult,
     LoginUniqueNickResult,
 )
@@ -21,6 +23,7 @@ from core.contracts.web_services.direct2game.results import (
     GetPurchaseHistoryResult,
     GetStoreAvailabilityResult,
 )
+from core.contracts.web_services.results import SubmissionResult
 from core.contracts.web_services.sake.results import (
     CreateRecordResult,
     DeleteRecordResult,
@@ -33,6 +36,7 @@ from core.contracts.web_services.sake.results import (
     SearchForRecordsResult,
     UpdateRecordResult,
 )
+from core.contracts.web_services.sake_files import TransferResult
 
 from . import data
 from .atlas_statistics import statistics
@@ -47,6 +51,7 @@ from .requests import (
     GetRecordLimitRequest,
     GetSpecificRecordsRequest,
     GetStoreAvailabilityRequest,
+    LoginFacebookRequest,
     LoginProfileRequest,
     LoginPs3CertRequest,
     LoginRemoteAuthRequest,
@@ -54,6 +59,7 @@ from .requests import (
     RateRecordRequest,
     SearchForRecordsRequest,
     StatisticsEnvelope,
+    SubmissionRequest,
     TransferRequest,
     UpdateRecordRequest,
 )
@@ -62,21 +68,26 @@ from .responses import (
     CreateUserAccountResponse,
     DeleteRecordResponse,
     GetMyRecordsResponse,
+    GetPurchaseHistoryResponse,
     GetRandomRecordsResponse,
     GetRecordCountResponse,
     GetRecordLimitResponse,
     GetSpecificRecordsResponse,
+    GetStoreAvailabilityResponse,
+    LoginFacebookResponse,
     LoginProfileResponse,
-    LoginRemoteAuthRepsonse,
+    LoginPs3CertResponse,
+    LoginRemoteAuthResponse,
     LoginUniqueNickResponse,
     RateRecordResponse,
     SearchForRecordsResponse,
     StatisticsResponse,
+    SubmissionResponse,
     TransferResponse,
-    TransferResult,
     UpdateRecordResponse,
 )
 from .sake_files import transfer
+from .submission import submit
 
 # region altas
 
@@ -85,6 +96,7 @@ from .sake_files import transfer
 
 class LoginProfileHandler(HandlerBase):
     _request: LoginProfileRequest
+    _result: LoginProfileResult
     response: LoginProfileResponse
 
     def _data_operate(self) -> None:
@@ -122,16 +134,41 @@ class LoginProfileHandler(HandlerBase):
         )
 
 
-class LoginPS3CertHandler(HandlerBase):
+class LoginPs3CertHandler(HandlerBase):
     _request: LoginPs3CertRequest
+    _result: LoginPs3CertResult
+    response: LoginPs3CertResponse
 
     def _data_operate(self) -> None:
-        raise NotImplementedError()
+        self._result = LoginPs3CertResult(
+            command_name=self._request.data.command_name, response_code=7, headers={}
+        )
+
+
+LoginPS3CertHandler = LoginPs3CertHandler
+
+
+class LoginFacebookHandler(HandlerBase):
+    _request: LoginFacebookRequest
+    _result: LoginFacebookResult
+    response: LoginFacebookResponse
+
+    def _data_operate(self) -> None:
+        req = self._request.data
+        self._result = LoginFacebookResult(
+            command_name=req.command_name,
+            response_code=7,
+            headers={},
+            response_message="Provider verification is unavailable"
+            if req.valid_fields
+            else "Invalid Facebook request",
+        )
 
 
 class LoginRemoteAuthHandler(HandlerBase):
     _request: LoginRemoteAuthRequest
-    response: LoginRemoteAuthRepsonse
+    _result: LoginRemoteAuthResult
+    response: LoginRemoteAuthResponse
 
     def _data_operate(self) -> None:
         req = self._request.data
@@ -176,6 +213,7 @@ class LoginRemoteAuthHandler(HandlerBase):
 
 class LoginUniqueNickHandler(HandlerBase):
     _request: LoginUniqueNickRequest
+    _result: LoginUniqueNickResult
     response: LoginUniqueNickResponse
 
     def _data_operate(self) -> None:
@@ -214,6 +252,7 @@ class LoginUniqueNickHandler(HandlerBase):
 
 class CreateUserAccountHandler(HandlerBase):
     _request: CreateUserAccountRequest
+    _result: CreateUserAccountResult
     response: CreateUserAccountResponse
 
     def _data_operate(self) -> None:
@@ -275,8 +314,10 @@ class CreateUserAccountHandler(HandlerBase):
 # region d2g
 
 
-class GetPurchaceHistoryHandler(HandlerBase):
+class GetPurchaseHistoryHandler(HandlerBase):
     _request: GetPurchaseHistoryRequest
+    _result: GetPurchaseHistoryResult
+    response: GetPurchaseHistoryResponse
 
     def _result_construct(self) -> None:
         assert self._request.data.raw_request.headers
@@ -288,6 +329,8 @@ class GetPurchaceHistoryHandler(HandlerBase):
 
 class GetStoreAvailabilityHandler(HandlerBase):
     _request: GetStoreAvailabilityRequest
+    _result: GetStoreAvailabilityResult
+    response: GetStoreAvailabilityResponse
 
     def _result_construct(self) -> None:
         assert self._request.data.raw_request.headers is not None
@@ -306,7 +349,7 @@ class GetTargettedAdHandler(HandlerBase):
         raise NotImplementedError()
 
 
-class ReportAdUsageRequest(HandlerBase):
+class ReportAdUsageHandler(HandlerBase):
     def __init__(self, request: RequestBase) -> None:
         super().__init__(request)
         raise NotImplementedError()
@@ -321,6 +364,7 @@ class ReportAdUsageRequest(HandlerBase):
 
 class CreateRecordHandler(HandlerBase):
     _request: CreateRecordRequest
+    _result: CreateRecordResult
     response: CreateRecordResponse
 
     def _data_operate(self) -> None:
@@ -339,6 +383,7 @@ class CreateRecordHandler(HandlerBase):
 
 class UpdateRecordHandler(HandlerBase):
     _request: UpdateRecordRequest
+    _result: UpdateRecordResult
     response: UpdateRecordResponse
 
     def _data_operate(self) -> None:
@@ -356,6 +401,7 @@ class UpdateRecordHandler(HandlerBase):
 
 class DeleteRecordHandler(HandlerBase):
     _request: DeleteRecordRequest
+    _result: DeleteRecordResult
     response: DeleteRecordResponse
 
     def _data_operate(self) -> None:
@@ -371,6 +417,7 @@ class DeleteRecordHandler(HandlerBase):
 
 class GetMyRecordsHandler(HandlerBase):
     _request: GetMyRecordsRequest
+    _result: GetMyRecordsResult
     response: GetMyRecordsResponse
 
     def _data_operate(self):
@@ -388,6 +435,7 @@ class GetMyRecordsHandler(HandlerBase):
 
 class SearchForRecordsHandler(HandlerBase):
     _request: SearchForRecordsRequest
+    _result: SearchForRecordsResult
     response: SearchForRecordsResponse
 
     def _data_operate(self) -> None:
@@ -405,6 +453,7 @@ class SearchForRecordsHandler(HandlerBase):
 
 class GetRecordCountHandler(HandlerBase):
     _request: GetRecordCountRequest
+    _result: GetRecordCountResult
     response: GetRecordCountResponse
 
     def _data_operate(self) -> None:
@@ -421,6 +470,7 @@ class GetRecordCountHandler(HandlerBase):
 
 class GetSpecificRecordsHandler(HandlerBase):
     _request: GetSpecificRecordsRequest
+    _result: GetSpecificRecordsResult
     response: GetSpecificRecordsResponse
 
     def _data_operate(self) -> None:
@@ -437,6 +487,7 @@ class GetSpecificRecordsHandler(HandlerBase):
 
 class GetRandomRecordsHandler(HandlerBase):
     _request: GetRandomRecordsRequest
+    _result: GetRandomRecordsResult
     response: GetRandomRecordsResponse
 
     def _data_operate(self) -> None:
@@ -453,6 +504,7 @@ class GetRandomRecordsHandler(HandlerBase):
 
 class GetRecordLimitHandler(HandlerBase):
     _request: GetRecordLimitRequest
+    _result: GetRecordLimitResult
     response: GetRecordLimitResponse
 
     def _data_operate(self) -> None:
@@ -469,6 +521,7 @@ class GetRecordLimitHandler(HandlerBase):
 
 class RateRecordHandler(HandlerBase):
     _request: RateRecordRequest
+    _result: RateRecordResult
     response: RateRecordResponse
 
     def _data_operate(self) -> None:
@@ -502,3 +555,25 @@ class StatisticsHandler(HandlerBase[StatisticsEnvelope]):
 
     def _data_operate(self) -> None:
         self._result = statistics(self._request.data, self._session)
+
+
+class SubmissionHandler(HandlerBase):
+    _request: SubmissionRequest
+    _result: SubmissionResult
+    response: SubmissionResponse
+
+    def _data_operate(self) -> None:
+        self._body = submit(self._request, self._session)
+
+    def _result_construct(self) -> None:
+        self._result = SubmissionResult(
+            body=self._body,
+            action=self._request.data.command_name,
+            competition="competitionservice/"
+            in (self._request.data.raw_request.path or "").lower()
+            or self._request.data.command_name == "SubmitReport",
+        )
+
+
+GetPurchaceHistoryHandler = GetPurchaseHistoryHandler
+ReportAdUsageRequest = ReportAdUsageHandler

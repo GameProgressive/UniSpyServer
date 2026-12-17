@@ -1,9 +1,7 @@
 """Gateway for BrigadesService.svc and its optional internal match feed."""
 
-from core.settings import runtime_options
 import hmac
 from typing import Annotated
-from xml.etree import ElementTree as ET
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy.orm import Session
@@ -12,7 +10,9 @@ import core.contracts.gamespy.brigades_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.gamespy.certificate import verify
 from backends.protocols.gamespy.web_services.data import profile_for
-from core.contracts.gateway import Request, Response
+from core.contracts.gamespy.brigades_results import BrigadesResult as Response
+from core.contracts.gateway import Request
+from core.settings import runtime_options
 
 from . import data as storage
 from . import soap
@@ -70,17 +70,14 @@ def _match(db: Session, request: Request, authorization: str) -> Response:
     return Response(status=204)
 
 
-def _authenticate(db: Session, node: ET.Element, game: int, token: str) -> int | None:
-    if node.find("LoginCertificate") is None and node.find("Proof") is None:
+def _authenticate(
+    db: Session, command: fnt.BrigadesCommand, game: int, token: str
+) -> int | None:
+    if command.certificate is None and command.proof is None:
         return profile_for(db, game, token) if token else None
-    try:
-        cert = soap.child(node, "LoginCertificate")
-        fields = {field.tag: field.text or "" for field in cert}
-        if len(fields) != len(cert):
-            return None
-        actor = verify(db, fields, soap.string(node, "Proof"), game)
-    except ValueError:
+    if not command.certificate or not command.proof:
         return None
+    actor = verify(db, command.certificate, command.proof.strip(), game)
     if token and actor != profile_for(db, game, token):
         return None
     return actor
@@ -113,21 +110,26 @@ class BrigadesHandler(HandlerBase[BrigadesRequest]):
         if request.method != "POST":
             return Response(status=405)
         try:
-            action_node = soap.parse(request, headers.get("soapaction", ""))
-        except (ET.ParseError, ValueError):
+            action = soap.parse(request, headers.get("soapaction", ""))
+        except ValueError:
             return Response(status=400, body=b"Malformed SOAP body or action")
-        action = action_node.tag
         try:
-            node = soap.child(action_node, "Request")
-            game = soap.number(node, "GameID")
-            if game >= 2**31:
+            node = request.command.fields.model_dump(by_alias=True, exclude_none=True)
+            game = request.command.game_id
+            if request.command.malformed or game is None or game >= 2**31:
                 raise ValueError
-            actor = _authenticate(db, node, game, headers.get("sessiontoken", ""))
+            actor = _authenticate(
+                db, request.command, game, headers.get("sessiontoken", "")
+            )
             if actor is None:
                 return soap.response(action, status=3, message="Invalid certificate")
             if action == "BrigadeLogoUpdate":
-                soap.number(node, "FileID")
-                Store(db, game, actor).group(soap.number(node, "BrigadeID"))
+                if (
+                    request.command.fields.file_id is None
+                    or request.command.fields.brigade_id is None
+                ):
+                    raise ValueError
+                Store(db, game, actor).group(request.command.fields.brigade_id)
                 return soap.response(
                     action, status=1, message="Logo updates are not supported"
                 )

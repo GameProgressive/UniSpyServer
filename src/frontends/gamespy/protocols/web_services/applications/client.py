@@ -51,6 +51,12 @@ class Client(HttpClient):
             marker in message
             for marker in (
                 "loginprofile",
+                "loginps3cert",
+                "loginfacebook",
+                "npticket",
+                "certificate",
+                "proof",
+                "sessionsecret",
                 "sessiontoken",
                 "loginticket",
                 "password",
@@ -68,7 +74,7 @@ class Client(HttpClient):
     def on_received(self, buffer: bytes) -> None:
         try:
             switcher = self._create_switcher(buffer)
-        except UnicodeDecodeError:
+        except ValueError:
             cast(BaseHTTPRequestHandler, self.connection.handler).send_error(400)
             return
         except UniSpyException:
@@ -87,10 +93,31 @@ class Client(HttpClient):
             switcher as sake,
         )
 
+        attachment = None
         if isinstance(buffer, bytes):
             handler = cast(BaseHTTPRequestHandler, self.connection.handler)
+            if (
+                buffer.startswith(b"\x0c\x20")
+                or handler.headers.get("Content-Type", "")
+                .partition(";")[0]
+                .strip()
+                .lower()
+                == "application/dime"
+            ):
+                from frontends.gamespy.protocols.web_services.modules.atlas.dime import (
+                    decode,
+                )
+
+                if (
+                    ServicePath.COMPETITION.lower() not in handler.path.lower()
+                    and handler.path != ServicePath.SUBMISSION
+                ):
+                    raise ValueError("Unexpected DIME route")
+                body, attachment = decode(buffer)
+            else:
+                body = buffer.decode()
             buffer = HttpData(
-                path=handler.path, headers=dict(handler.headers), body=buffer.decode()
+                path=handler.path, headers=dict(handler.headers), body=body
             )
 
         if buffer.path is None:
@@ -107,10 +134,12 @@ class Client(HttpClient):
         elif ServicePath.AUTH in buffer.path:
             return auth.Switcher(self, buffer)
         elif (
-            ServicePath.COMPETITION in buffer.path
+            ServicePath.COMPETITION.lower() in buffer.path.lower()
             or buffer.path == ServicePath.SUBMISSION
             or ServicePath.CONFIG in buffer.path
             or buffer.path == ServicePath.STATISTICS
         ):
-            return atlas.Switcher(self, buffer)
+            switch = atlas.Switcher(self, buffer)
+            switch.attachment = attachment
+            return switch
         raise UniSpyException("Unsupported web service")

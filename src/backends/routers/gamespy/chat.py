@@ -7,8 +7,6 @@ from backends.protocols.gamespy.chat.brocker import (
 )
 from backends.protocols.gamespy.chat.control import (
     ControlHandler,
-    ControlRequest,
-    ControlResponse,
 )
 from backends.protocols.gamespy.chat.handlers import (
     CdKeyHandler,
@@ -32,7 +30,6 @@ from backends.protocols.gamespy.chat.handlers import (
     PingHandler,
     PrivateHandler,
     QuitHandler,
-    RelayResponse,
     SetCKeyHandler,
     SetKeyHandler,
     TopicHandler,
@@ -44,6 +41,7 @@ from backends.protocols.gamespy.chat.requests import (
     AtmRequest,
     BroadcastRequest,
     CdkeyRequest,
+    ControlRequest,
     CryptRequest,
     GetChannelKeyRequest,
     GetCKeyRequest,
@@ -77,8 +75,10 @@ from backends.protocols.gamespy.chat.requests import (
 )
 from backends.protocols.gamespy.chat.responses import (
     AtmResponse,
+    ControlResponse,
     CryptResponse,
-    GetCkeyResponse,
+    GetChannelKeyResponse,
+    GetCKeyResponse,
     GetKeyResponse,
     JoinResponse,
     KickResponse,
@@ -86,11 +86,12 @@ from backends.protocols.gamespy.chat.responses import (
     LoginResponse,
     ModeResponse,
     NamesResponse,
-    NicksResponse,
+    NickResponse,
     NoticeResponse,
     PartResponse,
     PingResponse,
     PrivateResponse,
+    RelayResponse,
     SetChannelKeyResponse,
     SetCKeyResponse,
     TopicResponse,
@@ -123,7 +124,7 @@ async def websocket_endpoint(ws: WebSocket, server_id: str = Query(...)):
 
 
 @router.post(f"{CHAT}/WebsocketIpBind", responses=RESPONSES_DEF)
-def client_ip_bind(request: WebsocketIpBindRequest):
+def client_ip_bind(request: WebsocketIpBindRequest) -> None:
     if request.data.client_ws_address in get_manager().client_pool:
         client = get_manager().client_pool[request.data.client_ws_address]
         del get_manager().client_pool[request.data.client_ws_address]
@@ -134,7 +135,7 @@ def client_ip_bind(request: WebsocketIpBindRequest):
 
 
 @router.post(f"{CHAT}/CdKeyHandler", responses=RESPONSES_DEF)
-def cdkey(request: CdkeyRequest) -> Response:
+def cdkey(request: CdkeyRequest) -> OKResponse:
     handler = CdKeyHandler(request)
     handler.handle()
     return handler.response
@@ -155,7 +156,7 @@ def get_udp_relay(request: GetUdpRelayRequest) -> RelayResponse:
 
 
 @router.post(f"{CHAT}/InviteHandler", responses=RESPONSES_DEF)
-def invite(request: InviteRequest) -> Response:
+def invite(request: InviteRequest) -> OKResponse:
     handler = InviteHandler(request)
     handler.handle()
     return handler.response
@@ -190,7 +191,7 @@ def login(request: LoginRequest) -> LoginResponse:
 
 
 @router.post(f"{CHAT}/NickHandler", responses=RESPONSES_DEF)
-def nick(request: NickRequest) -> NicksResponse:
+def nick(request: NickRequest) -> NickResponse:
     handler = NickHandler(request)
     handler.handle()
     return handler.response
@@ -204,7 +205,7 @@ def ping(request: PingRequest) -> PingResponse:
 
 
 @router.post(f"{CHAT}/QuitHandler", responses=RESPONSES_DEF)
-def quit(request: QuitRequest) -> Response:
+def quit(request: QuitRequest) -> OKResponse:
     handler = QuitHandler(request)
     handler.handle()
     return handler.response
@@ -218,7 +219,7 @@ def set_key(request: SetKeyRequest) -> OKResponse:
 
 
 @router.post(f"{CHAT}/UserHandler", responses=RESPONSES_DEF)
-def user(request: UserRequest) -> Response:
+def user(request: UserRequest) -> OKResponse:
     handler = UserHandler(request)
     handler.handle()
     return handler.response
@@ -245,14 +246,14 @@ def whois(request: WhoIsRequest) -> WhoIsResponse:
 
 # region channel
 @router.post(f"{CHAT}/GetChannelKeyHandler", responses=RESPONSES_DEF)
-def get_channel_key(request: GetChannelKeyRequest) -> Response:
+def get_channel_key(request: GetChannelKeyRequest) -> GetChannelKeyResponse:
     handler = GetChannelKeyHandler(request)
     handler.handle()
     return handler.response
 
 
 @router.post(f"{CHAT}/GetCKeyHandler", responses=RESPONSES_DEF)
-def get_ckey(request: GetCKeyRequest) -> GetCkeyResponse:
+def get_ckey(request: GetCKeyRequest) -> GetCKeyResponse:
     handler = GetCKeyHandler(request)
     handler.handle()
     return handler.response

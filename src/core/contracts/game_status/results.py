@@ -1,6 +1,8 @@
 from datetime import datetime
 from typing import final
 
+import core.contracts.base as core
+
 from .base import ResultBase
 
 
@@ -31,3 +33,7 @@ class GetProfileIdResult(ResultBase):
 class SetPlayerDataResult(ResultBase):
     profile_id: int
     modified: datetime
+
+
+class StatisticsResult(core.ResultBase):
+    text: str | None

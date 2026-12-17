@@ -18,7 +18,9 @@ class HeartbeatPreRequest(fnt.HeartbeatPreRequest, RequestBase):
         data_dict = data.model_dump()
         data_dict["game_name"] = data.request_dict["gamename"]
         data_dict["game_port"] = data.request_dict["heartbeat"]
-        data_dict["status"] = data.request_dict.get("statechanged", ServerStatus.START)
+        data_dict["status"] = ServerStatus(
+            int(data.request_dict.get("statechanged", "0"))
+        )
         data = HeartbeatPreRequest(**data_dict)
         return data
 
@@ -30,7 +32,7 @@ class LegacyHeartbeatRequest(fnt.LegacyHeartbeatRequest, RequestBase):
     def gs_parse(raw_request: str) -> "LegacyHeartbeatRequest":
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
-        data_dict["command_name"] = CommandName.HEARTBEAT
+        data_dict["command_name"] = CommandName.HEARTBEAT_ACK
         data_dict["query_id"] = data.request_dict["queryid"]
         data_dict["game_name"] = data.request_dict["gamename"]
         data_dict["group_id"] = data.request_dict.get("groupid")

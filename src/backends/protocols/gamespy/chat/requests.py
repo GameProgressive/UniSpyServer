@@ -172,3 +172,7 @@ class WebsocketIpBindRequest(RequestBase):
 
 class BroadcastRequest(RequestBase):
     data: messages.WebsocketMessage
+
+
+class ControlRequest(RequestBase):
+    data: fnt.ControlRequest

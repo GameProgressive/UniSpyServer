@@ -10,6 +10,7 @@ from .enums import (
     GPStatusCode,
     LoginType,
 )
+from .social import BuddyEventsResult
 
 # region General
 
@@ -32,6 +33,7 @@ class LoginData(BaseModel):
 
 
 class LoginResult(ResultBase):
+    presence: BuddyEventsResult | None = None
     server_proof: str | None = None
     remote_auth_ids: bool = False
     login_ticket: str | None = None

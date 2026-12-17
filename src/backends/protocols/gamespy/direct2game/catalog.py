@@ -1,23 +1,26 @@
 """Scoped catalog reads and downloads for fulfilled orders."""
 
-from xml.etree import ElementTree as ET
-
 from sqlalchemy.orm import Session
 
+from core.contracts.gamespy.direct2game_requests import Direct2GameCommand
+
 from . import data as storage
-from .wire import child, collection, field, fields, money, number, pairs, time_string
+from .wire import add as append_record
+from .wire import collection, fields, money, pairs, time_string
 
 FREE_ACCOUNT = 2147483647
 
 
 def browse(
-    db: Session, action: str, request: ET.Element, game: int, data: ET.Element
+    db: Session, action: str, request: Direct2GameCommand, game: int, data: dict
 ) -> None:
+    if request.version is None:
+        raise ValueError
     scope = {
         "game": game,
-        "version": number(request, "version"),
-        "region": field(request, "region", ""),
-        "token": field(request, "accesstoken", ""),
+        "version": request.version,
+        "region": request.region,
+        "token": request.access_token,
     }
     store = storage.select_direct2game_stores_browse(db, scope).first()
     if action == "GetStoreAvailability":
@@ -26,18 +29,17 @@ def browse(
     if action == "GetStoreExtensionData":
         pairs(data, "extensiondata", store.extensions if store else {})
         return
-    item = number(request, "itemid") if action == "GetItemDetails" else None
-    category = (
-        field(child(request, "category"), "name")
-        if action == "GetItemsByCategory"
-        else None
-    )
+    item, category = request.item_id, request.category
+    if (action == "GetItemDetails" and item is None) or (
+        action == "GetItemsByCategory" and category is None
+    ):
+        raise ValueError
     items = storage.select_direct2game_items_browse(
         db, {**scope, "item": item, "category": category}
     ).all()
     listing = collection(data, "catalogitemlist", len(items))
     for row in items:
-        entry = ET.SubElement(listing, "catalogitem")
+        entry = append_record(listing, "catalogitem")
         fields(
             entry,
             itemid=row.item_id,
@@ -55,16 +57,14 @@ def browse(
         )
         categories = collection(entry, "categorylist", len(row.categories))
         for name in row.categories:
-            fields(ET.SubElement(categories, "category"), name=name)
+            fields(append_record(categories, "category"), name=name)
         images = collection(entry, "imagelist", len(row.images))
         for url in row.images:
-            fields(ET.SubElement(images, "image"), url=url)
+            fields(append_record(images, "image"), url=url)
         pairs(entry, "extensiondata", row.extensions)
 
 
-def accounts(
-    db: Session, actor: int, game: int, valid_only: bool, data: ET.Element
-) -> None:
+def accounts(db: Session, actor: int, game: int, valid_only: bool, data: dict) -> None:
     rows = storage.select_direct2game_accounts_accounts(
         db, {"game": game, "actor": actor, "valid": valid_only}
     ).all()
@@ -73,7 +73,7 @@ def accounts(
 
     def add(account: int, expires: str, name: str, default: bool) -> None:
         # The SDK switches to a plural tag after the first element.
-        item = ET.SubElement(
+        item = append_record(
             listing, "creditcard" if len(listing) == 1 else "creditcards"
         )
         fields(
@@ -96,15 +96,13 @@ def accounts(
         )
 
 
-def download(
-    db: Session, actor: int, game: int, file_id: int, data: ET.Element
-) -> None:
+def download(db: Session, actor: int, game: int, file_id: int, data: dict) -> None:
     row = storage.select_direct2game_downloads_download(
         db, {"game": game, "actor": actor, "file": file_id}
     ).first()
-    info = ET.SubElement(data, "downloadinfo")
+    info = append_record(data, "downloadinfo")
     fields(
-        ET.SubElement(info, "status"),
+        append_record(info, "status"),
         code=1 if row else 220,
         message="Success" if row else "File not owned by user",
     )
@@ -112,9 +110,7 @@ def download(
     pairs(info, "urlrequestheader", row.headers if row else {})
 
 
-def activation(
-    db: Session, actor: int, game: int, package: int, data: ET.Element
-) -> bool:
+def activation(db: Session, actor: int, game: int, package: int, data: dict) -> bool:
     row = storage.select_direct2game_items_activation(
         db, {"game": game, "actor": actor, "package": package}
     ).first()
@@ -129,7 +125,7 @@ def updates(
     game: int,
     required: bool,
     versions: dict[tuple[int, int], float],
-    data: ET.Element,
+    data: dict,
 ) -> None:
     rows = storage.select_direct2game_downloads_updates(
         db, {"game": game, "actor": actor}
@@ -169,7 +165,7 @@ def updates(
         level,
     ) in changes:
         fields(
-            ET.SubElement(listing, "download"),
+            append_record(listing, "download"),
             itemid=item_id,
             downloadurlid=url_id,
             changetype=change,

@@ -1,4 +1,5 @@
 from core.configs import CONFIG
+from core.contracts.presence_connection_manager import notifications
 from core.contracts.presence_connection_manager.clan import authorization, enabled
 from frontends.gamespy.library.abstractions.server_launcher import (
     ServiceBase,
@@ -21,6 +22,18 @@ class Service(ServiceBase):
         )
 
     def start(self):
+        if notifications.enabled():
+            self._presence = WebSocketListener(
+                "GPCM",
+                CONFIG.frontend.backend.ws_url
+                + "/GameSpy/PresenceConnectionManager/presence",
+                self._logger,
+                lambda message: Client.deliver(notifications.verified(message)),
+            )
+            self._presence.additional_headers = {
+                "Authorization": notifications.authorization()
+            }
+            self._presence.subscribe()
         if enabled():
             self._broker = WebSocketListener(
                 "BFMC",

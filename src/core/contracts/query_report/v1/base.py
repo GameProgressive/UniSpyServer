@@ -4,7 +4,8 @@ from .enums import CommandName
 
 
 class RequestBase(core.RequestBase):
-    raw_request: CommandName
+    raw_request: str
+    command_name: CommandName
     request_dict: dict[str, str]
 
 

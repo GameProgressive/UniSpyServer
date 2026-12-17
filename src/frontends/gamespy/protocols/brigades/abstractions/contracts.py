@@ -7,7 +7,7 @@ from ..aggregates.exceptions import ProtocolError
 
 class RequestBase(Parser):
     @staticmethod
-    def listener(name: str):
+    def parse_listener(name: str):
         try:
             return Listener(name)
         except ValueError as exc:

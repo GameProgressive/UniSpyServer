@@ -45,3 +45,15 @@ class UniqueSearchRequest(RequestBase):
 
 class ValidRequest(RequestBase):
     data: fnt.ValidRequest
+
+
+class DirectoryRequest(RequestBase):
+    data: fnt.RequestBase
+
+
+class PMatchRequest(DirectoryRequest):
+    data: fnt.PMatchRequest
+
+
+class ProfileListRequest(DirectoryRequest):
+    data: fnt.ProfileListRequest

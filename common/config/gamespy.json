@@ -62,6 +62,19 @@
     }
   },
   "options": {
+    "atlas": {
+      "rules_directory": null,
+      "ffa_place_keys": null
+    },
+    "qr": {
+      "query_probe": false
+    },
+    "server_browser": {
+      "geoip_database": null
+    },
+    "gpcm": {
+      "signing_key": null
+    },
     "account_web": {
       "bind": null,
       "max_requests_per_sec_per_ip": 1,

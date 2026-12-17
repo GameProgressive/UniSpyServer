@@ -4,7 +4,7 @@ import core.contracts.query_report.v2.requests as fnt_v2
 
 
 class RequestBase(lib.RequestBase):
-    pass
+    data: fnt_v1.RequestBase | fnt_v2.RequestBase
 
 
 # region v2

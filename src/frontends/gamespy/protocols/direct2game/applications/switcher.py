@@ -6,6 +6,6 @@ from .handlers import Direct2GameHandler
 
 
 class Switcher(RoutedSwitcher):
-    listener = staticmethod(RequestBase.listener)
+    listener = staticmethod(RequestBase.parse_listener)
     codec = staticmethod(exchange)
     handler_type = Direct2GameHandler

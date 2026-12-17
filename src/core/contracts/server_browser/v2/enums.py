@@ -51,6 +51,7 @@ class ServerListUpdateOption(IntFlag):
     get the full info of a server
     """
     P2P_SERVER_MAIN_LIST = 4
+    PUSH_UPDATES = 4
     ALTERNATE_SOURCE_IP = 8
     P2P_GROUP_ROOM_LIST = 32
     NO_LIST_CACHE = 64

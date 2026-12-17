@@ -19,6 +19,8 @@ from backends.protocols.gamespy.presence_search_player.requests import (
     NicksRequest,
     OthersListRequest,
     OthersRequest,
+    PMatchRequest,
+    ProfileListRequest,
     SearchRequest,
     SearchUniqueRequest,
     UniqueSearchRequest,
@@ -30,6 +32,8 @@ from backends.protocols.gamespy.presence_search_player.responses import (
     NicksResponse,
     OthersListResponse,
     OthersResponse,
+    PMatchResponse,
+    ProfileListResponse,
     SearchResponse,
     SearchUniqueResponse,
     UniqueSearchResponse,
@@ -104,14 +108,14 @@ def valid(request: ValidRequest) -> ValidResponse:
 
 
 @router.post(f"{PRESENCE_SEARCH_PLAYER}/PMatchHandler", responses=RESPONSES_DEF)
-def pmatch(request: directory.DirectoryRequest) -> directory.DirectoryResponse:
+def pmatch(request: PMatchRequest) -> PMatchResponse:
     handler = directory.PMatchHandler(request)
     handler.handle()
     return handler.response
 
 
 @router.post(f"{PRESENCE_SEARCH_PLAYER}/ProfileListHandler", responses=RESPONSES_DEF)
-def profile_list(request: directory.DirectoryRequest) -> directory.DirectoryResponse:
+def profile_list(request: ProfileListRequest) -> ProfileListResponse:
     handler = directory.ProfileListHandler(request)
     handler.handle()
     return handler.response

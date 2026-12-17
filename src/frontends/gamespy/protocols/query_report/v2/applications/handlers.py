@@ -1,5 +1,8 @@
 from typing import final
 
+from core.contracts.query_report.enums import GameServerStatus
+from frontends.gamespy.protocols.query_report.applications.probe import reachable
+
 from ..abstractions.handler import (
     CmdHandlerBase,
 )
@@ -87,11 +90,23 @@ class EchoHandler(CmdHandlerBase):
 class HeartbeatHandler(CmdHandlerBase):
     _request: HeartbeatRequest
 
+    def _data_operate(self) -> None:
+        peer = self._client.connection
+        if self._request.status != GameServerStatus.SHUTDOWN and not reachable(
+            peer.remote_ip, peer.remote_port, 2
+        ):
+            self._is_uploading = False
+            self._client.log_warn("QR2 return-path check failed")
+            return
+        super()._data_operate()
+
     def __init__(self, client: Client, request: HeartbeatRequest) -> None:
         assert isinstance(request, HeartbeatRequest)
         super().__init__(client, request)
 
     def _response_construct(self) -> None:
+        if not self._is_uploading:
+            return
         self._result = HeartbeatResult(
             remote_ip=self._client.connection.remote_ip,
             remote_port=self._client.connection.remote_port,
@@ -103,6 +118,13 @@ class HeartbeatHandler(CmdHandlerBase):
 
 @final
 class KeepAliveHandler(CmdHandlerBase):
+    _request: KeepAliveRequest
+
+    def _data_operate(self) -> None:
+        peer = self._client.connection
+        if reachable(peer.remote_ip, peer.remote_port, 2):
+            super()._data_operate()
+
     def __init__(self, client: Client, request: KeepAliveRequest) -> None:
         assert isinstance(request, KeepAliveRequest)
         super().__init__(client, request)

@@ -1,9 +1,7 @@
 #!/usr/bin/env python3
 from fastapi import APIRouter
-from sqlalchemy.orm import Session
 
 from backends.library.abstractions.contracts import RESPONSES_DEF
-from backends.library.database.engine import get_engine
 from backends.protocols.gamespy.web_services.handlers import (
     CreateRecordHandler,
     CreateUserAccountHandler,
@@ -13,11 +11,14 @@ from backends.protocols.gamespy.web_services.handlers import (
     GetRecordCountHandler,
     GetRecordLimitHandler,
     GetSpecificRecordsHandler,
+    LoginFacebookHandler,
     LoginProfileHandler,
+    LoginPs3CertHandler,
     LoginRemoteAuthHandler,
     LoginUniqueNickHandler,
     RateRecordHandler,
     SearchForRecordsHandler,
+    SubmissionHandler,
     UpdateRecordHandler,
 )
 from backends.protocols.gamespy.web_services.requests import (
@@ -29,36 +30,55 @@ from backends.protocols.gamespy.web_services.requests import (
     GetRecordCountRequest,
     GetRecordLimitRequest,
     GetSpecificRecordsRequest,
+    LoginFacebookRequest,
     LoginProfileRequest,
+    LoginPs3CertRequest,
     LoginRemoteAuthRequest,
     LoginUniqueNickRequest,
     RateRecordRequest,
     SearchForRecordsRequest,
+    SubmissionRequest,
     UpdateRecordRequest,
-    WebRequestBase,
 )
 from backends.protocols.gamespy.web_services.responses import (
     CreateRecordResponse,
+    CreateUserAccountResponse,
     DeleteRecordResponse,
     GetMyRecordsResponse,
     GetRandomRecordsResponse,
     GetRecordCountResponse,
     GetRecordLimitResponse,
     GetSpecificRecordsResponse,
+    LoginFacebookResponse,
     LoginProfileResponse,
-    LoginRemoteAuthRepsonse,
+    LoginPs3CertResponse,
+    LoginRemoteAuthResponse,
     LoginUniqueNickResponse,
     RateRecordResponse,
     SearchForRecordsResponse,
+    SubmissionResponse,
     UpdateRecordResponse,
 )
-from backends.protocols.gamespy.web_services.submission import submit
 from backends.urls import WEB_SERVICES
 
 router = APIRouter(tags=["Soap services"])
 
 
 # region Auth
+@router.post(f"{WEB_SERVICES}/LoginPs3CertHandler", responses=RESPONSES_DEF)
+def login_ps3_cert(request: LoginPs3CertRequest) -> LoginPs3CertResponse:
+    handler = LoginPs3CertHandler(request)
+    handler.handle()
+    return handler.response
+
+
+@router.post(f"{WEB_SERVICES}/LoginFacebookHandler", responses=RESPONSES_DEF)
+def login_facebook(request: LoginFacebookRequest) -> LoginFacebookResponse:
+    handler = LoginFacebookHandler(request)
+    handler.handle()
+    return handler.response
+
+
 @router.post(f"{WEB_SERVICES}/LoginProfileHandler", responses=RESPONSES_DEF)
 def login_profile(request: LoginProfileRequest) -> LoginProfileResponse:
     handler = LoginProfileHandler(request)
@@ -72,7 +92,7 @@ def login_profile_with_game_id(request: LoginProfileRequest) -> LoginProfileResp
 
 
 @router.post(f"{WEB_SERVICES}/LoginRemoteAuthHandler", responses=RESPONSES_DEF)
-def login_remote_auth(request: LoginRemoteAuthRequest) -> LoginRemoteAuthRepsonse:
+def login_remote_auth(request: LoginRemoteAuthRequest) -> LoginRemoteAuthResponse:
     handler = LoginRemoteAuthHandler(request)
     handler.handle()
     return handler.response
@@ -83,7 +103,7 @@ def login_remote_auth(request: LoginRemoteAuthRequest) -> LoginRemoteAuthRepsons
 )
 def login_remote_auth_with_game_id(
     request: LoginRemoteAuthRequest,
-) -> LoginRemoteAuthRepsonse:
+) -> LoginRemoteAuthResponse:
     return login_remote_auth(request)
 
 
@@ -104,7 +124,7 @@ def login_uniquenick_with_game_id(
 
 
 @router.post(f"{WEB_SERVICES}/CreateUserAccountHandler", responses=RESPONSES_DEF)
-def create_user_account(request: CreateUserAccountRequest):
+def create_user_account(request: CreateUserAccountRequest) -> CreateUserAccountResponse:
     handler = CreateUserAccountHandler(request)
     handler.handle()
     return handler.response
@@ -185,10 +205,15 @@ def get_record_count(request: GetRecordCountRequest) -> GetRecordCountResponse:
     return handler.response
 
 
-@router.post(f"{WEB_SERVICES}/SubmissionHandler")
-def submit_game_data(request: WebRequestBase):
-    with Session(get_engine()) as session, session.begin():
-        return submit(request, session)
+@router.post(
+    f"{WEB_SERVICES}/SubmissionHandler",
+    responses=RESPONSES_DEF,
+    response_model_exclude={"message"},
+)
+def submit_game_data(request: SubmissionRequest) -> SubmissionResponse:
+    handler = SubmissionHandler(request)
+    handler.handle()
+    return handler.response
 
 
 if __name__ == "__main__":

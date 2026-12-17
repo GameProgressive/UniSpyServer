@@ -25,3 +25,7 @@ class Reply(BaseModel):
 
 class PacketResult(core.ResultBase):
     reply: Reply | None
+
+
+class ExpireResult(core.ResultBase):
+    replies: list[Reply]

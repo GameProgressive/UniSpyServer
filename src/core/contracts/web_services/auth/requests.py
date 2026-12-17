@@ -1,3 +1,5 @@
+from pydantic import Field
+
 from .base import (
     RequestBase,
 )
@@ -15,8 +17,12 @@ class LoginProfileRequest(RequestBase):
 
 
 class LoginPs3CertRequest(RequestBase):
-    ps3_cert: str
-    npticket: str
+    ps3_cert: str = Field(default="", exclude=True, repr=False)
+    npticket: str = Field(default="", exclude=True, repr=False)
+
+
+class LoginFacebookRequest(RequestBase):
+    valid_fields: bool
 
 
 class LoginRemoteAuthRequest(RequestBase):

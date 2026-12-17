@@ -5,8 +5,13 @@ from core.contracts.presence_connection_manager.results import (
     BuddyMessageFriendAddResult,
     GetProfileResult,
     LoginResult,
+    NewUserResult,
     RegisterCDKeyResult,
     RegisterNickResult,
+)
+from core.contracts.presence_connection_manager.social import (
+    BuddyEventsResult,
+    SocialResult,
 )
 
 
@@ -36,3 +41,15 @@ class RegisterCDKeyResponse(DataResponse):
 
 class RegisterNickResponse(DataResponse):
     result: RegisterNickResult
+
+
+class SocialResponse(DataResponse):
+    result: SocialResult
+
+
+class NewUserResponse(DataResponse):
+    result: NewUserResult
+
+
+class BuddyEventsResponse(DataResponse):
+    result: BuddyEventsResult
