@@ -207,6 +207,9 @@ class LegacySocket:
     def pending(self) -> int:
         return len(self.buffer)
 
+    def getsockname(self):
+        return self.sock.getsockname()
+
     def fileno(self) -> int:
         return self.sock.fileno()
 

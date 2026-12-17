@@ -1,11 +1,9 @@
 """Run all protocol fixtures together on the isolated direct-mode CI host."""
 
-from frontends.app import gamespy_services
-from frontends.gamespy.ssl_edge.server_launcher import Service as EdgeService
-from frontends.library.abstractions.server_launcher import ServicesFactory
 from frontends.activision.protocols.tony_hawk.applications import (
     server_launcher as tony_hawk,
 )
+from frontends.app import gamespy_services
 from frontends.bioware.protocols.neverwinter_nights_master.applications import (
     server_launcher as neverwinter_nights_master,
 )
@@ -41,6 +39,7 @@ from frontends.gamespy.protocols.direct2game.applications import (
 from frontends.gamespy.protocols.patch_tracking.applications import (
     server_launcher as patch_tracking,
 )
+from frontends.library.abstractions.server_launcher import ServicesFactory
 from frontends.nintendo_wifi_connection.protocols.dls1.applications import (
     server_launcher as dls1,
 )
@@ -135,5 +134,4 @@ listeners.extend(medius_universe_information_server.services())
 listeners.extend(np.services())
 listeners.extend(svo.services())
 listeners.append(content.Service())
-listeners.append(EdgeService())
 ServicesFactory(listeners).start()

@@ -106,11 +106,9 @@ An explicit shutdown revokes only the owning instance. Database records
 remain available for offline discovery. PostgreSQL also handles replay protection, notifications and readiness checks.
 
 Use POST /services with optional protocol, name, server_id and online filters.
-POST /services/common/SSLEdge with data.online=true returns active SSL Edge instances.
 Keep discovery and backend REST on a trusted network. The unused public
 /token placeholder has been removed. Per-protocol provider identities use
-[signed partner authentication](partner-auth.md). See [SSL Edge](ssl-edge.md)
-for certificate selection and deployment.
+[signed partner authentication](partner-auth.md). See [listener TLS](tls.md).
 
 ## Nintendo DWC
 
@@ -128,8 +126,7 @@ Protocols live under `frontends/<family>/protocols/<module>`. Each leaf
 owns abstractions, aggregates, applications and contracts following the
 Presence Search Player layout. Its directory.py implements PSP searches
 only. Shared Query Report and SOAP sockets belong to the parent service.
-Server Browser has separate versioned listeners. Transport-only SSL Edge
-and relay processes remain separate from game protocols.
+Server Browser has separate versioned listeners.
 
 The [listener runtime](protocols.md) accepts only the named listeners in
 `core.contracts.listeners`. Socket framing, TLS, peer addresses and bounded

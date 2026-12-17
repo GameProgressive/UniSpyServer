@@ -1,12 +1,12 @@
 from contextlib import ExitStack
-from frontends.library.abstractions.server_launcher import ServicesFactory
-from frontends.library.extentions.debug_helper import DebugHelper
+
 from pydantic import TypeAdapter
 
 from core.contracts.listeners import Endpoint
 from core.settings import runtime_options
-from frontends.library.network.listener import ServiceBase
-from frontends.library.network.listener import TcpService
+from frontends.library.abstractions.server_launcher import ServicesFactory
+from frontends.library.extentions.debug_helper import DebugHelper
+from frontends.library.network.listener import ServiceBase, SSLService, TcpService
 from frontends.library.network.tls.acceptor import TlsAcceptor
 from frontends.library.network.tls.config import TlsConfig
 from frontends.library.transport.peers import Peers
@@ -14,12 +14,16 @@ from frontends.library.transport.peers import Peers
 from .client import Client
 
 
+def tls_enabled() -> bool:
+    return TypeAdapter(bool).validate_python(
+        runtime_options.get("UNISPY_FESL_TLS", "off")
+    )
+
+
 class FeslService(ServiceBase):
     @staticmethod
     def tls_for(spec: Endpoint) -> TlsAcceptor | None:
-        if not TypeAdapter(bool).validate_python(
-            runtime_options.get("UNISPY_FESL_TLS", "off")
-        ):
+        if not tls_enabled():
             return None
         return TlsAcceptor(TlsConfig.shared("FESL", allow_legacy=True))
 
@@ -29,7 +33,7 @@ class Service(FeslService):
         super().__init__(
             config_name="FESL",
             client_cls=Client,
-            network_server_cls=TcpService,
+            network_server_cls=SSLService if tls_enabled() else TcpService,
             routing=routing,
         )
 
@@ -39,7 +43,7 @@ class FESLServerService(FeslService):
         super().__init__(
             config_name="FESLServer",
             client_cls=Client,
-            network_server_cls=TcpService,
+            network_server_cls=SSLService if tls_enabled() else TcpService,
             routing=routing,
         )
 

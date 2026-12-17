@@ -40,7 +40,7 @@ based on this session. AuthKey digests expire after 24 hours.
 ## DNAS
 
 The six regional POST paths use `/{eu,gai,us}-gw/v2.5_i-connect` and `/{eu,gai,us}-gw/v2.5_others`.
-Use the [SSL edge](../ssl-edge.md) when the client requires TLS. The request limit is 64 KiB.
+Use a dedicated external TLS proxy when the client requires TLS. The request limit is 64 KiB.
 No title, root identity, key, error body or captured response ships with this service.
 Missing operator data produces HTTP 503 when no valid response is available.
 

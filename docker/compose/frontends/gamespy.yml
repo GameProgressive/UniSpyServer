@@ -107,7 +107,7 @@ services:
     - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
     - ${UNISPY_PROTOCOLS_WEB_DIR:-/etc/unispy/protocols/web}:/run/unispy/web:ro
     ports:
-    - 80:80
+    - "${UNISPY_WEB_PORT:-80}:${UNISPY_WEB_PORT:-80}"
     command: python -u -m frontends.gamespy.protocols.web_services.applications.server_launcher
     pull_policy: never
     networks:
@@ -203,21 +203,6 @@ services:
     ports:
     - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:8083:8083
     command: python -u -m frontends.gamespy.protocols.direct2game.applications.server_launcher
-    pull_policy: never
-  ssl-edge:
-    depends_on: [gamespy-web]
-    profiles:
-    - ssl-edge
-    image: unispy-python
-    restart: always
-    stop_grace_period: 40s
-    volumes:
-    - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
-    - ../../../common/config/common.json:/unispy-server/common/config/common.json:ro
-    - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
-    ports:
-    - 443:443
-    command: python -u -m frontends.gamespy.ssl_edge.server_launcher --deployment=ssl-edge
     pull_policy: never
 networks:
   default:

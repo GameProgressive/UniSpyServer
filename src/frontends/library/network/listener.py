@@ -4,23 +4,29 @@ from contextlib import ExitStack
 
 from core.configs import CONFIG
 from core.contracts.listeners import ENDPOINTS, Endpoint
+
 from ..abstractions.connections import (
     NetworkServiceBase,
     ServerParams,
     WorkerMixin,
 )
 from ..abstractions.server_launcher import ServiceBase as BaseService
+from ..transport.gateway import GatewayClient
 from .http_wire import RateLimit
 from .parameters import ListenerParams
 from .stream import Connection, Datagram, Peers
+from .tcp_handler import SSLService as BaseSSLService
 from .tcp_handler import TcpService as BaseTcpService
 from .tls.acceptor import TlsAcceptor
 from .udp_handler import FullDatagramServer
 from .udp_handler import UdpService as BaseUdpService
-from ..transport.gateway import GatewayClient
 
 
 class TcpService(BaseTcpService):
+    handler_cls = Connection
+
+
+class SSLService(BaseSSLService):
     handler_cls = Connection
 
 

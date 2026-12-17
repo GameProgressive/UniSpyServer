@@ -89,7 +89,6 @@ servers = configs["gamespy"]["servers"]
 for data in configs.values():
     for service in data.get("servers", {}).values():
         service["listening_address"] = "127.0.0.1"
-configs["common"]["servers"]["SSLEdge"]["listening_port"] = 18443
 servers["WebServices"]["listening_port"] = 18080
 overrides = {"NATNEG_MODE": os.environ["MODE"]}
 if mode == "unit":
@@ -112,7 +111,7 @@ if mode == "direct":
                 "BLAZE_REDIRECTOR_SERVER_INSTANCE_HOST": "127.0.0.1",
                 "BLAZE_REDIRECTOR_SERVER_INSTANCE_PORT": "42127",
                 "BLAZE_REDIRECTOR_SERVER_INSTANCE_SECURE": "1",
-                "SSL_EDGE_UPSTREAM_ADDR": "127.0.0.1:18080",
+                "WEBSERVICES_TLS": "on",
                 "FESL_TLS": "on",
             }.items()
         }

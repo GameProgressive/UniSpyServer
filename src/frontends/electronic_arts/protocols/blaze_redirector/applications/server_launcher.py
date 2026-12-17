@@ -1,8 +1,7 @@
+from core.contracts.listeners import Endpoint
 from frontends.library.abstractions.server_launcher import ServicesFactory
 from frontends.library.extentions.debug_helper import DebugHelper
-from core.contracts.listeners import Endpoint
-from frontends.library.network.listener import ServiceBase
-from frontends.library.network.listener import TcpService
+from frontends.library.network.listener import ServiceBase, SSLService
 from frontends.library.network.tls.acceptor import TlsAcceptor
 from frontends.library.network.tls.config import TlsConfig
 from frontends.library.transport.peers import Peers
@@ -15,7 +14,7 @@ class Service(ServiceBase):
         super().__init__(
             config_name="BlazeRedirector",
             client_cls=Client,
-            network_server_cls=TcpService,
+            network_server_cls=SSLService,
             routing=routing,
         )
 

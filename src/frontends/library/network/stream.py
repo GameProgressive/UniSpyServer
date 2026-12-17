@@ -159,8 +159,6 @@ class Connection(socketserver.BaseRequestHandler):
         assert isinstance(self.server, _ThreadingTcpServer)
         params = listener_params(self.server.unispy_param)
         ip, port = self.client_address[:2]
-        if not params.rate.accept(ip):
-            return
         spec = ENDPOINTS[params.config.server_name]
         host, local_port = self.request.getsockname()[:2]
         key = uuid4().hex
@@ -173,17 +171,7 @@ class Connection(socketserver.BaseRequestHandler):
             server_port=local_port,
             connection_id=key,
         )
-        try:
-            stream: Stream = (
-                params.tls.accept(self.request)[0] if params.tls else self.request
-            )
-        except (OSError, ValueError):
-            return
-        try:
-            conn = TcpConnection(self, params)
-            client = conn._client
-            assert isinstance(client, SocketClient)
-            client.serve(stream, template, params.peers)
-        finally:
-            if params.tls:
-                stream.close()
+        conn = TcpConnection(self, params)
+        client = conn._client
+        assert isinstance(client, SocketClient)
+        client.serve(self.request, template, params.peers)

@@ -47,7 +47,7 @@ The pinned SAKE probe supplies a placeholder ticket. The Python test harness
 prepares a temporary copy of the SDK test client that logs into GP and uses
 the live ticket for its SAKE requests. The SDK checkout stays unchanged.
 The live jobs wait for the eleven GameSpy services, including CDKey.
-The direct job also starts SSL Edge with the shared frontend certificate.
+The direct job enables HTTPS on WebServices with the shared frontend certificate.
 It verifies service registration, a TLS request to WebServices, and graceful
 unregistration. Unit tests generate their own legacy test credentials.
 

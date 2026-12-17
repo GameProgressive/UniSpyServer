@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import socket
 import ssl
+from contextlib import closing
 from typing import TYPE_CHECKING
 
 from .certificates import ConsoleCertificates
@@ -13,7 +14,7 @@ if TYPE_CHECKING:
 
 
 class TlsAcceptor:
-    """TLS termination shared by SSL Edge and protocol-specific TCP listeners."""
+    """TLS termination shared by HTTP and TCP listeners."""
 
     def __init__(self, config: TlsConfig):
         self.config = config
@@ -44,3 +45,13 @@ class TlsAcceptor:
             return self.modern.wrap_socket(
                 accepted, server_side=True, suppress_ragged_eofs=False
             ), False
+
+    def dispatch(self, request: socket.socket, client_address, server) -> None:
+        """Handshake inside the bounded worker before dispatching application data."""
+        try:
+            stream, _ = self.accept(request)
+        except (OSError, ValueError):
+            return
+        with closing(stream):
+            stream.settimeout(server.idle_timeout)
+            server.RequestHandlerClass(stream, client_address, server)

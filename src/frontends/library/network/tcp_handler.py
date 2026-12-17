@@ -10,6 +10,9 @@ from ..abstractions.connections import (
     WorkerMixin,
 )
 from . import DATA_SIZE
+from .parameters import ListenerParams
+from .tls.acceptor import TlsAcceptor
+from .tls.config import TlsConfig
 
 
 class TcpConnection(TcpConnectionBase):
@@ -33,12 +36,29 @@ class TcpConnection(TcpConnectionBase):
 class _ThreadingTcpServer(WorkerMixin, socketserver.ThreadingTCPServer):
     allow_reuse_address = True
 
-    def __init__(self, unispy_param: ServerParams, RequestHandlerClass) -> None:
+    def __init__(
+        self,
+        unispy_param: ServerParams,
+        RequestHandlerClass,
+        tls: TlsAcceptor | None = None,
+    ) -> None:
+        self.tls = tls
         self.unispy_param = unispy_param
         config = unispy_param.config
         super().__init__(
             (config.listening_address, config.listening_port), RequestHandlerClass
         )
+
+    def finish_request(self, request, client_address) -> None:
+        params = self.unispy_param
+        if isinstance(params, ListenerParams) and not params.rate.accept(
+            client_address[0]
+        ):
+            return
+        if self.tls is None:
+            return super().finish_request(request, client_address)
+        assert isinstance(request, socket.socket)
+        self.tls.dispatch(request, client_address, self)
 
 
 class TcpHandler(socketserver.BaseRequestHandler):
@@ -65,6 +85,21 @@ class TcpHandler(socketserver.BaseRequestHandler):
 class TcpService(NetworkServiceBase):
     handler_cls: type[socketserver.BaseRequestHandler] = TcpHandler
 
-    def __init__(self, param: ServerParams) -> None:
+    def __init__(self, param: ServerParams, *, tls: TlsAcceptor | None = None) -> None:
         super().__init__(param)
-        self._server = _ThreadingTcpServer(param, self.handler_cls)
+        if tls is None and isinstance(param, ListenerParams):
+            tls = param.tls
+        self._server = _ThreadingTcpServer(param, self.handler_cls, tls)
+
+
+class SSLService(TcpService):
+    def __init__(self, param: ServerParams, *, tls: TlsAcceptor | None = None) -> None:
+        if tls is None and isinstance(param, ListenerParams):
+            tls = param.tls
+            if tls is None:
+                raise ValueError("SSLService requires a TLS policy")
+        if tls is None:
+            tls = TlsAcceptor(
+                TlsConfig.shared(param.config.server_name.upper(), allow_legacy=True)
+            )
+        super().__init__(param, tls=tls)

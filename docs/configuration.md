@@ -27,7 +27,7 @@ registration name stable. The filename selects the protocol except for
 | sony_computer_entertainment.json | Medius, DNAS, SVO and NP |
 | nintendo_wifi_connection.json | Nintendo and Pokémon services |
 | bioware.json, activision.json, team17.json | NWMaster, TonyHawk and Team17 |
-| common.json | SSLEdge and PublicAPI |
+| common.json | PublicAPI |
 
 Each protocol starts its own named listeners from `applications/server_launcher.py`.
 Compose selects containers. Adding JSON entries does not start services.

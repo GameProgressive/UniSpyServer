@@ -64,7 +64,7 @@ local GTS or Plaza backend.
 Production is the default. The backend denies exports unless the frontend's
 observed client IP appears in `CONFIG.nintendo_wifi_connection.game_stats_2.admin_allowed_ips`
 as an exact, comma-separated IPv4 or IPv6 address. A shared reverse proxy
-or SSL Edge address would authorize every client behind it. Keep that address
+address would authorize every client behind it. Keep that address
 off the list. Setting `CONFIG.nintendo_wifi_connection.game_stats_2.environment=development`
 allows unrestricted export and is suitable only on an isolated test network.
 

@@ -21,17 +21,16 @@ Run the following commands from the repository root, each on its own host. Set `
 docker compose --env-file docker/compose/.env -f docker/compose/frontends/electronic_arts.yml up -d
 docker compose --env-file docker/compose/.env -f docker/compose/frontends/sony_computer_entertainment.yml up -d
 docker compose -f docker/compose/frontends/nintendo_wifi_connection.yml up -d
-docker compose -f docker/compose/frontends/gamespy.yml --profile ssl-edge up -d
 ```
 
-Each protocol runs its own launcher. Platforms on separate hosts can publish the same port. Within a host, reserve each address, port and transport combination once. A protocol can own several sockets, including Theater's TCP and UDP pairs. GameSpy SSL Edge forwards to `web:80` on the GameSpy host.
+Each protocol runs its own launcher. Platforms on separate hosts can publish the same port. Within a host, reserve each address, port and transport combination once. A protocol can own several sockets, including Theater's TCP and UDP pairs.
 
 | Platform file | Default protocols | Additional profiles |
 | --- | --- | --- |
 | electronic_arts | Theater, C&C, Mangler, Crysis 2 | ea-fesl, ea-blaze, matchbot |
 | sony_computer_entertainment | MUIS, MAS, MLS, DME, SVO, DNAS | sce-np |
 | nintendo_wifi_connection | All eleven Nintendo protocols | None |
-| gamespy | Core GameSpy | gamespy-extended, ssl-edge |
+| gamespy | Core GameSpy | gamespy-extended |
 
 For example, to start just FESL on the EA host, run `docker compose --env-file docker/compose/.env -f docker/compose/frontends/electronic_arts.yml up -d electronic-arts-fesl`. The aggregate Compose file retains the ea, sce, dwc and gamespy profiles for single-host development. Stop the previous platform containers before upgrading to avoid old port bindings.
 

@@ -21,11 +21,6 @@ DEPLOYMENTS = {
         }
     },
     "sce": {},
-    "ssl-edge": {
-        "ssl_edge": {
-            "upstream_addr": "web:80",
-        }
-    },
 }
 
 # Publish only the intended loopback listeners inside isolated container networks.

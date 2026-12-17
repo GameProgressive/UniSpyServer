@@ -73,10 +73,7 @@ on an isolated network. Configure the NAS issuer, its allowed game names,
 the DLS1 host and private GameStats2 keys. Game Sync sessions are issued
 by a trusted provider. No public token minting endpoint is provided.
 
-For TLS, point a separate [SSL Edge](../ssl-edge.md) instance at the
-desired HTTP listener, for example `CONFIG.common.ssl_edge.upstream_addr=127.0.0.1:8090`.
-Leave PROXY protocol off. Preserve the existing GameSpy upstream if it
-shares the host. Use a separate address or port for the second edge.
+For TLS, use a dedicated external TLS proxy for the desired HTTP listener.
 Keep legacy protocols disabled on public networks. Test each game's
 routing, certificate chain and downloadable assets on the intended console.
 

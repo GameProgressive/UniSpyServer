@@ -39,13 +39,13 @@ PostgreSQL. Readiness uses POST /health/ready and checks PostgreSQL.
 | activision, bioware, team17, public_api | One container per profile |
 | publishers | All ten services from the previous two rows |
 | ea, sce, dwc | One container per protocol within each platform file |
-| ssl-edge, matchbot | SSL Edge with GameSpy Web, or MatchBot with GameSpy Chat |
+| matchbot | MatchBot with GameSpy Chat |
 | dnsmasq | Local DNS |
 | relay | QUIC server frontend, GameSpy QR and NATNEG |
 | relay-player | Local player adapter on a separate Linux host |
 
 Configure [protocol credentials](../docs/database-migrations.md),
-[DWC](../docs/dwc/README.md) and [SSL Edge](../docs/ssl-edge.md) before
+[DWC](../docs/dwc/README.md) and [listener TLS](../docs/tls.md) before
 enabling their profiles. The wildcard profile requires all credentials.
 For [QUIC](../docs/quic-relay.md), move server.json and the server keys
 into UNISPY_RELAY_DIR. Use paths under /run/relay, bind 0.0.0.0 on UDP

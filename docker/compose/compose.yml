@@ -99,7 +99,6 @@ services:
       service: gamespy-web
     profiles:
     - gamespy
-    - ssl-edge
     depends_on:
       backends: *healthy
   nintendo-wifi-connection-dls1:
@@ -179,14 +178,6 @@ services:
     profiles: [dwc]
     depends_on:
       backends: *healthy
-  ssl-edge:
-    extends:
-      file: frontends/gamespy.yml
-      service: ssl-edge
-    depends_on:
-      backends: *healthy
-      gamespy-web:
-        condition: service_started
   electronic-arts-blaze-redirector:
     extends:
       file: frontends/electronic_arts.yml

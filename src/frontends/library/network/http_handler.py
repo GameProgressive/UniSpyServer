@@ -1,5 +1,4 @@
 import socket
-from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from core.contracts.http_data import HttpData
@@ -12,6 +11,7 @@ from ..abstractions.connections import (
     WorkerMixin,
 )
 from .tls.acceptor import TlsAcceptor
+from .tls.config import TlsConfig
 
 
 class HttpConnection(ConnectionBase):
@@ -109,20 +109,21 @@ class _ThreadingHTTPServer(WorkerMixin, ThreadingHTTPServer):
         if self.tls is None:
             return super().finish_request(request, client_address)
         assert isinstance(request, socket.socket)
-        # Handshake inside the bounded worker, before HTTP parsing.
-        with closing(self.tls.accept(request)[0]) as stream:
-            stream.settimeout(self.idle_timeout)
-            self.RequestHandlerClass(stream, client_address, self)
+        self.tls.dispatch(request, client_address, self)
 
 
 class HttpService(NetworkServiceBase):
-    tls: TlsAcceptor | None = None
     handler_cls: type[HttpHandler] = HttpHandler
 
-    def __init__(self, param: ServerParams) -> None:
+    def __init__(self, param: ServerParams, *, tls: TlsAcceptor | None = None) -> None:
         super().__init__(param)
-        self._server = _ThreadingHTTPServer(
-            param,
-            self.handler_cls,
-            self.tls,
-        )
+        self._server = _ThreadingHTTPServer(param, self.handler_cls, tls)
+
+
+class HttpsService(HttpService):
+    def __init__(self, param: ServerParams, *, tls: TlsAcceptor | None = None) -> None:
+        if tls is None:
+            tls = TlsAcceptor(
+                TlsConfig.shared(param.config.server_name.upper(), allow_legacy=True)
+            )
+        super().__init__(param, tls=tls)

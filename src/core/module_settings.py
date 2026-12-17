@@ -71,21 +71,6 @@ class CommonUrsOptions(Options):
     api_token: str | None = None
 
 
-class CommonSslEdgeOptions(Options):
-    allow_legacy: bool | None = None
-    client_hello_timeout_secs: int | None = None
-    drain_grace_secs: int | None = None
-    handshake_timeout_secs: int | None = None
-    idle_timeout_secs: int | None = None
-    max_connections: int | None = None
-    max_http_bytes: int | None = None
-    sce_dnas_upstream_addr: str | None = None
-    upstream_addr: str | None = None
-    upstream_connect_timeout_secs: int | None = None
-    upstream_proxy_protocol: str | None = None
-    write_timeout_secs: int | None = None
-
-
 class CommonPublicApiOptions(Options):
     service_token: str | None = None
 
@@ -93,7 +78,6 @@ class CommonPublicApiOptions(Options):
 class CommonSettings(Options):
     relay: CommonRelayOptions = Field(default_factory=CommonRelayOptions)
     urs: CommonUrsOptions = Field(default_factory=CommonUrsOptions)
-    ssl_edge: CommonSslEdgeOptions = Field(default_factory=CommonSslEdgeOptions)
     public_api: CommonPublicApiOptions = Field(default_factory=CommonPublicApiOptions)
 
 
