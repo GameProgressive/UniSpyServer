@@ -5,8 +5,8 @@ the following fields in `common/config/dwc.json` on the frontend.
 
 ~~~sh
 # CONFIG.dwc.dwc.services = WiiConnect24,MKWRace
-# CONFIG.dwc.wiiconnect24.bind = 127.0.0.1:8097
-# CONFIG.dwc.mkw_race.bind = 127.0.0.1:8086
+# dwc.json → servers.WiiConnect24 = 127.0.0.1:8097
+# dwc.json → servers.MKWRace = 127.0.0.1:8086
 ~~~
 
 Use an isolated network for old clients. The console protocols carry credentials

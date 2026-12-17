@@ -1,6 +1,5 @@
 """Exercise NATNEG and PeerChat handlers against a real loopback URS control API."""
 
-from core.settings import runtime_options
 import secrets
 import socket
 from contextlib import closing
@@ -17,6 +16,7 @@ from backends.protocols.gamespy.chat import handlers as chat
 from backends.protocols.gamespy.chat import requests as chat_api
 from backends.protocols.gamespy.natneg import handlers as nat
 from backends.protocols.gamespy.natneg import requests as nat_api
+from core.configs import CONFIG
 from core.contracts.base import ClientInfo
 from core.contracts.chat.exceptions import NoSuchChannelException
 from core.contracts.natneg.base import MAGIC_DATA
@@ -28,6 +28,7 @@ from core.contracts.natneg.enums import (
     NatType,
 )
 from core.contracts.natneg.requests import ReportRequest
+from core.settings import runtime_options
 from frontends.gamespy.protocols.chat.contracts import requests as irc
 from frontends.gamespy.protocols.chat.contracts.responses import RelayResponse
 from frontends.gamespy.protocols.natneg.contracts import requests as packets
@@ -63,20 +64,21 @@ class AllocationTests(TestCase):
             patch.dict(
                 runtime_options,
                 UNISPY_URS_API_TOKEN=token,
-                UNISPY_URS_API_BIND="127.0.0.1:0",
                 UNISPY_URS_BIND_IP="127.0.0.1",
                 UNISPY_URS_ADVERTISE_IP="127.0.0.1",
                 UNISPY_URS_MAX_SESSIONS="4",
             )
         )
         from fastapi.testclient import TestClient
+
         from backends.routers.home import app
         from frontends.gamespy.protocols.natneg import leases
 
         self.enterContext(
             patch.object(leases, "control_client", return_value=TestClient(app))
         )
-        service = Service()
+        with patch.object(CONFIG.servers["URS"], "listening_port", 0):
+            service = Service()
         self.addCleanup(service.stop)
         service.start()
         url = f"http://127.0.0.1:{service.config.listening_port}"

@@ -67,7 +67,19 @@ def stage(dest: Path, tag: str):
         raise ValueError("Unexpected data or destructive SQL in schema")
     (dest / "common/UniSpy_pg.sql").write_text(sql)
     (dest / "common/config").mkdir()
-    for name in ("gamespy", "frontend", "logging", "unittest"):
+    for name in (
+        "gamespy",
+        "ea",
+        "sce",
+        "bioware",
+        "activision",
+        "team17",
+        "common",
+        "dwc",
+        "frontend",
+        "logging",
+        "unittest",
+    ):
         path = Path("common/config") / (name + ".json")
         if "options" in json.loads(path.read_text()):
             raise ValueError(f"Upgrade legacy options before packaging {path}")

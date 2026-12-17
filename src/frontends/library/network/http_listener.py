@@ -8,7 +8,8 @@ from core.contracts.listeners import ENDPOINTS
 
 from ..transport.gateway import GatewayClient
 from .http_handler import HttpClient, HttpHandler
-from .http_wire import RateLimit, request_headers, send_reply
+from .http_wire import request_headers, send_reply
+from .parameters import listener_params
 
 # Large telemetry uploads are buffered until the HTTP request is complete.
 _buffers = BoundedSemaphore(2)
@@ -44,14 +45,14 @@ def read_body(handler: HttpHandler, limit: int) -> bytes:
 
 
 class Client(GatewayClient, HttpClient):
-    limiter: RateLimit
-
     def dispatch(self, handler: HttpHandler, request: Request) -> Response | None:
         return self.exchange(request)
 
     def _serve(self, handler: HttpHandler) -> Response | None:
         ip = self.connection.remote_ip
-        if not self.limiter.accept(ip):
+        params = listener_params(self.connection.unispy_param)
+        self.codecs = params.peers.codecs
+        if not params.rate.accept(ip):
             return Response(status=429)
         name = self.server_config.server_name
         spec = ENDPOINTS[name]

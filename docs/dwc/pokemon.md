@@ -13,8 +13,8 @@ All examples below use operator-provided secrets and synthetic data.
 | PokemonValidation | HTTP 8088 | `POST /pokemon/validate` |
 | PokemonGameSync | HTTP 8089 | `GET` and `POST /dsio/gw` |
 
-Use `CONFIG.dwc.pkmn_global_terminal_gen4.bind`, `CONFIG.dwc.pkmn_global_terminal_gen5.bind`,
-`CONFIG.dwc.pkmn_plaza.bind`, `CONFIG.dwc.pkmn_vldt.bind` or `CONFIG.dwc.pkmn_gamesync.bind`
+Use `dwc.json → servers.PokemonGlobalTerminalGen4`, `dwc.json → servers.PokemonGlobalTerminalGen5`,
+`dwc.json → servers.PokemonPlaza`, `dwc.json → servers.PokemonValidation` or `dwc.json → servers.PokemonGameSync`
 on the frontend to change the listener addresses. The configuration below
 belongs on the backend. The separate [GTS guide](gts.md) covers trading and
 battle facilities.

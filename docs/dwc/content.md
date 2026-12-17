@@ -9,8 +9,8 @@ ports. Set `CONFIG.dwc.dwc.services=NAS,DLS1,WAPP` to select these listeners.
 
 | Process | Variable | Purpose |
 | --- | --- | --- |
-| Frontend | CONFIG.dwc.dls1.bind | DLS1 HTTP address, default 0.0.0.0:8091 |
-| Frontend | CONFIG.dwc.wapp.bind | WAPP HTTP address, default 0.0.0.0:8098 |
+| Frontend | dwc.json → servers.DLS1 | DLS1 HTTP address, default 0.0.0.0:8091 |
+| Frontend | dwc.json → servers.WAPP | WAPP HTTP address, default 0.0.0.0:8098 |
 | Backend | CONFIG.dwc.nas.dls1_host | DLS1 hostname and optional port returned by NAS service location |
 | Backend | CONFIG.dwc.dls1.public_url | Public URL for X-DLS-Host, otherwise derived from the Host header |
 | Backend | CONFIG.dwc.dls1.environment | development (default) or production, each with its own content and policies |

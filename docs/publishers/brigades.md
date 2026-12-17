@@ -1,6 +1,6 @@
 # GameSpy Brigades
 
-Install `common/migrations/publishers.sql` after the GameSpy schema. The HTTP listener uses `CONFIG.gamespy.brigades.bind`. A GET on `/BrigadesService.svc` returns `GameSpy Brigades endpoint`. POST SOAP requests to that path using namespace `http://gamespy.net/brigades/2008/08`.
+Install `common/migrations/publishers.sql` after the GameSpy schema. The HTTP listener uses `gamespy.json → servers.Brigades`. A GET on `/BrigadesService.svc` returns `GameSpy Brigades endpoint`. POST SOAP requests to that path using namespace `http://gamespy.net/brigades/2008/08`.
 
 ## Identity
 

@@ -4,9 +4,9 @@ Apply the EA schema migration once. To enable only these listeners, set `CONFIG.
 
 | Listener | Frontend setting | Purpose |
 | --- | --- | --- |
-| CNCOnline | `CONFIG.ea.cnc_online.bind` | HTTP GET and HEAD, default port 8100 |
-| CNCLadder | `CONFIG.ea.cnc_online.ladder_bind` | One TCP report per connection, default port 4325 |
-| CNCMangler | `CONFIG.ea.cnc_mangler.bind` | Comma-separated assigned IPv4 addresses with base ports, default 127.0.0.1:4321 |
+| CNCOnline | `ea.json → servers.CNCOnline` | HTTP GET and HEAD, default port 8100 |
+| CNCLadder | `ea.json → servers.CNCLadder` | One TCP report per connection, default port 4325 |
+| CNCMangler | `ea.json → servers.CNCMangler` | Comma-separated assigned IPv4 addresses with base ports, default 127.0.0.1:4321 |
 
 Each Mangler bind reserves four adjacent UDP ports. The base port accepts 20-byte datagrams. A valid normal request returns one observed address, while a blitz request returns up to four replies from the corresponding offsets to the original IP and consecutive client ports. Use different assigned IPv4 addresses for a multi-address deployment.
 

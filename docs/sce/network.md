@@ -6,9 +6,9 @@ Set `CONFIG.sce.sce.services=NP,SVO,DNAS` to select these listeners. The NP and 
 
 | Service | Default ports | Frontend settings |
 | --- | --- | --- |
-| NP v15 | TLS 31313, UDP 3657 | CONFIG.sce.np.bind, CONFIG.sce.np.udp_bind |
-| Warhawk SVO | HTTP 10058 and 10060 | CONFIG.sce.svo.bind, CONFIG.sce.svo.bind_extra |
-| DNAS | HTTP 18111 on loopback | CONFIG.sce.sce_dnas.bind |
+| NP v15 | TLS 31313, UDP 3657 | sce.json → servers.NP, sce.json → servers.NPUDP |
+| Warhawk SVO | HTTP 10058 and 10060 | sce.json → servers.SVO, sce.json → servers.SVOExtra |
+| DNAS | HTTP 18111 on loopback | sce.json → servers.DNAS |
 
 Use operator-controlled TLS identities. Keep the REST service and DNAS administration on trusted networks.
 Protect logs and backups. The protocol bodies can carry passwords, cookies or private keys.

@@ -1,0 +1,76 @@
+{
+  "servers": {
+    "MUIS": {
+      "server_id": "9ac507ad-c52d-5925-930a-82c8b565a143",
+      "server_name": "MUIS",
+      "listening_address": "0.0.0.0",
+      "listening_port": 10071
+    },
+    "MUISApi": {
+      "server_id": "dad27f27-a400-5a83-977c-3296fc4a53de",
+      "server_name": "MUISApi",
+      "listening_address": "127.0.0.1",
+      "listening_port": 8171
+    },
+    "MAS": {
+      "server_id": "a2750305-4e87-522a-a14d-ecfb44422889",
+      "server_name": "MAS",
+      "listening_address": "0.0.0.0",
+      "listening_port": 10075
+    },
+    "MLS": {
+      "server_id": "ba43c162-cb12-54c1-91a7-5fa6447a9b73",
+      "server_name": "MLS",
+      "listening_address": "0.0.0.0",
+      "listening_port": 10078
+    },
+    "DME": {
+      "server_id": "57426847-e718-52ea-bb14-b8971f2d2aef",
+      "server_name": "DME",
+      "listening_address": "0.0.0.0",
+      "listening_port": 10079
+    },
+    "DMEUDP": {
+      "server_id": "a1601332-8f6c-5b78-8396-b70e335de056",
+      "server_name": "DMEUDP",
+      "listening_address": "0.0.0.0",
+      "listening_port": 10079
+    },
+    "DMENat": {
+      "server_id": "043470fb-06f0-5e6d-aa31-4844b3c54420",
+      "server_name": "DMENat",
+      "listening_address": "0.0.0.0",
+      "listening_port": 10070
+    },
+    "DNAS": {
+      "server_id": "6a0eb002-342b-52d8-a4d2-a12be9fe529a",
+      "server_name": "DNAS",
+      "listening_address": "127.0.0.1",
+      "listening_port": 18111
+    },
+    "NP": {
+      "server_id": "a6ecd4cd-d92a-53a6-8285-c3dcd72256db",
+      "server_name": "NP",
+      "listening_address": "0.0.0.0",
+      "listening_port": 31313
+    },
+    "NPUDP": {
+      "server_id": "7aeacf33-35fd-5dbe-8ecf-9127422d991e",
+      "server_name": "NPUDP",
+      "listening_address": "0.0.0.0",
+      "listening_port": 3657
+    },
+    "SVO": {
+      "server_id": "4cc4d386-f128-5d25-9f51-ec21df16a0d0",
+      "server_name": "SVO",
+      "listening_address": "0.0.0.0",
+      "listening_port": 10058
+    },
+    "SVOExtra": {
+      "server_id": "cbe8ec84-be41-55d1-9350-ee1a20fb2c52",
+      "server_name": "SVOExtra",
+      "listening_address": "0.0.0.0",
+      "listening_port": 10060
+    }
+  }
+}

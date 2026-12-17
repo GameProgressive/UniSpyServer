@@ -8,14 +8,15 @@ from functools import partial
 from aioquic.asyncio.client import connect
 
 import core.contracts.gamespy.relay.wire as wire
+from core.configs import CONFIG
 from frontends.library.network.quic.connection import configuration, read_key
 from frontends.library.network.relay.session import (
     expire,
 )
+from frontends.library.network.tls.identity import CERTIFICATE_PEM
 
 from ..aggregates.exceptions import RegistrationError
 from .adapter import Adapter
-from frontends.library.network.tls.identity import CERTIFICATE_PEM
 from .player import PlayerTunnel
 
 
@@ -98,9 +99,13 @@ if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
     parser = argparse.ArgumentParser()
     parser.add_argument("--server", required=True)
-    parser.add_argument("--port", type=int, default=4433)
+    parser.add_argument(
+        "--port", type=int, default=CONFIG.servers["QUICRelay"].listening_port
+    )
     parser.add_argument("--bind", default="127.0.0.1")
-    parser.add_argument("--nat-port", type=int, default=27901)
+    parser.add_argument(
+        "--nat-port", type=int, default=CONFIG.servers["NatNegotiation"].listening_port
+    )
     parser.add_argument("--mode", choices=["relay", "auto"], default="relay")
     parser.add_argument("--qr-port", type=int, default=0)
     parser.add_argument("--client-key", required=True)

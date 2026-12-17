@@ -7,6 +7,7 @@ services:
     command: python -u -m core.launch relay frontends.gamespy.protocols.relay.applications.server_launcher
     volumes:
     - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
+    - ../../../common/config/gamespy.json:/unispy-server/common/config/gamespy.json:ro
     - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
     - ${UNISPY_RELAY_DIR:-/etc/unispy/relay}:/run/relay:ro
     ports:
@@ -19,6 +20,7 @@ services:
     command: python -u -m core.launch relay-player frontends.app
     volumes:
     - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
+    - ../../../common/config/gamespy.json:/unispy-server/common/config/gamespy.json:ro
     - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
     - ${UNISPY_PLAYER_DIR:-/etc/unispy/player}:/run/player:ro
 networks:

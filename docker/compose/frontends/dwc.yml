@@ -7,6 +7,7 @@ services:
     restart: always
     volumes:
     - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
+    - ../../../common/config/dwc.json:/unispy-server/common/config/dwc.json:ro
     - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
     ports:
     - 8086-8092:8086-8092

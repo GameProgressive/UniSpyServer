@@ -59,6 +59,54 @@
       "server_name": "WebServices",
       "listening_address": "0.0.0.0",
       "listening_port": 80
+    },
+    "PT": {
+      "server_id": "7a3f09a4-7cda-5f67-bd16-dff26fc58b1d",
+      "server_name": "PT",
+      "listening_address": "0.0.0.0",
+      "listening_port": 8085
+    },
+    "Arcade": {
+      "server_id": "4319e8ec-8395-5429-a751-9919c6d173c8",
+      "server_name": "Arcade",
+      "listening_address": "0.0.0.0",
+      "listening_port": 8110
+    },
+    "BFMC": {
+      "server_id": "869b2b17-c9ac-5687-b531-cecbcd232ee7",
+      "server_name": "BFMC",
+      "listening_address": "0.0.0.0",
+      "listening_port": 8084
+    },
+    "AccountWeb": {
+      "server_id": "300846c6-43bb-5ebb-ba30-3345b2dd59b2",
+      "server_name": "AccountWeb",
+      "listening_address": "0.0.0.0",
+      "listening_port": 8101
+    },
+    "Brigades": {
+      "server_id": "5135d9f8-0926-5b7c-9759-525a24b06ef3",
+      "server_name": "Brigades",
+      "listening_address": "0.0.0.0",
+      "listening_port": 8102
+    },
+    "Direct2Game": {
+      "server_id": "505f3b63-e4ba-5413-bd87-d785865cf9ed",
+      "server_name": "Direct2Game",
+      "listening_address": "0.0.0.0",
+      "listening_port": 8083
+    },
+    "URS": {
+      "server_id": "d28f4f86-5b1a-50f6-8cf5-88ab83daf75f",
+      "server_name": "URS",
+      "listening_address": "127.0.0.1",
+      "listening_port": 30720
+    },
+    "QUICRelay": {
+      "server_id": "5bb77aaf-fe1c-5809-afed-89b93b6c445f",
+      "server_name": "QUICRelay",
+      "listening_address": "127.0.0.1",
+      "listening_port": 4433
     }
   }
 }

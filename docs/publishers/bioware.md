@@ -7,9 +7,9 @@ NWMaster supports the BioWare UDP protocol used by Neverwinter Nights 1 and 2. A
 Run `python -m frontends.deployments.publishers` with `src` on the Python path. For a local test with both game ports, configure the frontend as follows.
 
 ```sh
-# deployments.py / publishers.services = NWMaster
-# CONFIG.bioware.nwmaster.bind = 127.0.0.1:5121
-# CONFIG.bioware.nwmaster.bind_extra = 127.0.0.1:6121
+# PUBLISHER_SERVICES in src/core/deployments.py = NWMaster
+# bioware.json → servers.NWMaster = 127.0.0.1:5121
+# bioware.json → servers.NWMasterSecondary = 127.0.0.1:6121
 ```
 
 The primary port defaults to 5121. Additional binds accept comma-separated addresses. Replies go to the observed source endpoint from the receiving socket. Invalid datagrams, acknowledgments and server-direction messages are ignored.

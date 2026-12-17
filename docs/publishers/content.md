@@ -3,13 +3,13 @@
 Apply `common/migrations/publishers.sql` after the shared protocol schema upgrade. Restrict the backend to trusted frontends. The base installation supplies short, synthetic welcome messages and empty Underground vaults. Publish only content you can distribute.
 
 ```sh
-# deployments.py / publishers.services = TonyHawk,Team17
+# PUBLISHER_SERVICES in src/core/deployments.py = TonyHawk,Team17
 PYTHONPATH=src python -m frontends.deployments.publishers
 curl -H 'Host: www.thugonline.com' http://127.0.0.1:8112/levels/dir_list.txt
 curl -H 'Host: www.team17.com' http://127.0.0.1:8113/gamespy/web/motd/1073/english
 ```
 
-The default ports can be changed with `CONFIG.activision.th.bind` and `CONFIG.team17.team17_content.bind`. Both services support GET and HEAD. The HTTP Host header selects a publication. PostgreSQL commits become visible to subsequent requests.
+The default ports can be changed with `activision.json → servers.TonyHawk` and `team17.json → servers.Team17`. Both services support GET and HEAD. The HTTP Host header selects a publication. PostgreSQL commits become visible to subsequent requests.
 
 ## Tony Hawk Underground
 

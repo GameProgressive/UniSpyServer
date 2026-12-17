@@ -1,11 +1,17 @@
 """Load listener and process configuration. Protocol behavior lives in Python."""
 
 import json
+import socket
 from pathlib import Path
 
 from . import CONFIG_DIR
 from .credentials import read_credentials
-from .deployments import DEPLOYMENT, DEPLOYMENTS
+from .deployments import (
+    CONTAINER_LISTENERS,
+    DEPLOYMENT,
+    DEPLOYMENTS,
+    PUBLISHER_SERVICES,
+)
 from .listener import ServerConfig
 from .module_settings import ProtocolSettings
 
@@ -35,7 +41,18 @@ def load_directory(directory: Path):
         for service, data in obj.pop("servers", {}).items():
             if service in servers:
                 raise ValueError(f"Duplicate listener {service} in {path}")
-            servers[service] = ServerConfig.model_validate(data)
+            # Container network namespaces need reachable addresses for published ports.
+            if DEPLOYMENT and data.get("listening_address") == "127.0.0.1":
+                if service in CONTAINER_LISTENERS.get(DEPLOYMENT, ()):
+                    data["listening_address"] = "0.0.0.0"
+                elif DEPLOYMENT == "ea" and service == "CNCMangler":
+                    data["listening_address"] = socket.gethostbyname(
+                        socket.gethostname()
+                    )
+            protocol = "public_api" if service == "PublicAPI" else path.stem
+            servers[service] = ServerConfig.model_validate(
+                {"protocol": protocol, **data}
+            )
         if path.stem not in ("backend", "frontend", "logging", "unittest") and obj:
             raise ValueError(f"Unknown section in {path}")
         documents[path.stem] = obj
@@ -48,6 +65,8 @@ def protocol_defaults(deployment: str | None, credentials: Path):
     """Expose typed defaults and the string view used by protocol parsers."""
     profile = DEPLOYMENTS[deployment] if deployment else {}
     values = read_credentials(credentials)
+    if PUBLISHER_SERVICES:
+        values["UNISPY_PUBLISHERS_SERVICES"] = ",".join(PUBLISHER_SERVICES)
     modules = ProtocolSettings()
     for _, module in modules:
         for section, settings in module:
@@ -64,8 +83,6 @@ def protocol_defaults(deployment: str | None, credentials: Path):
                     values[f"UNISPY_{prefix}_{key}".upper()] = (
                         str(int(value)) if isinstance(value, bool) else str(value)
                     )
-    for key, value in profile.get("gateway", {}).items():
-        values[f"UNISPY_GATEWAY_{key}".upper()] = value
     return modules, values
 
 

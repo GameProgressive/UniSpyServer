@@ -1,4 +1,3 @@
-from core.settings import runtime_options
 import socket
 import struct
 import unittest
@@ -8,11 +7,14 @@ from unittest.mock import patch
 import requests
 from pydantic import ValidationError
 
+from core.configs import CONFIG
 from core.contracts.dwc import services as dwc
 from core.contracts.dwc.http import Request, Response
 from core.contracts.dwc.services import ServiceName
+from core.settings import runtime_options
 from frontends.dwc import server_launcher as launcher
 from frontends.dwc import transport
+from frontends.library.network.http_wire import RateLimit
 
 
 class BoundaryTests(unittest.TestCase):
@@ -45,7 +47,7 @@ class BoundaryTests(unittest.TestCase):
             transport.request_headers(headers)
 
     def test_rate_limit(self):
-        rate = transport.RateLimit(1)
+        rate = RateLimit(1)
         with patch(
             "frontends.library.network.http_wire.monotonic", side_effect=[2, 2, 2, 3]
         ):
@@ -55,17 +57,16 @@ class BoundaryTests(unittest.TestCase):
             self.assertTrue(rate.accept("127.0.0.1"))
 
     def test_launch_settings(self):
-        self.assertEqual(set(launcher.LISTENERS), set(ServiceName))
+        self.assertEqual(set(launcher.RATE_PREFIXES), set(ServiceName))
         with patch.dict(
             runtime_options,
             UNISPY_DWC_SERVICES="NAS,GameStats2",
-            UNISPY_NAS_BIND="[::1]:8000",
         ):
             self.assertEqual(launcher.selected(), [ServiceName.NAS, ServiceName.STATS])
-            config = launcher.configuration(ServiceName.NAS)
+            config = CONFIG.servers["NAS"]
             self.assertEqual(
-                (config.protocol, config.listening_address, config.listening_port),
-                ("dwc", "::1", 8000),
+                (config.protocol, config.server_name, config.listening_port),
+                ("dwc", "NAS", 8090),
             )
             with patch.object(launcher, "build") as build:
                 launcher.services()
@@ -94,11 +95,10 @@ class BoundaryTests(unittest.TestCase):
 
 class SocketTests(unittest.TestCase):
     def launch(self, name):
-        var = f"UNISPY_{launcher.LISTENERS[name][0]}_BIND"
-        with patch.dict(runtime_options, {var: "127.0.0.1:0"}):
+        with patch.object(CONFIG.servers[name], "listening_port", 0):
             from frontends.dwc.registry import service_type
 
-            service = service_type(name)(name)
+            service = service_type(name)()
         self.addCleanup(service.stop)
         service.start()
         return service.config.listening_port

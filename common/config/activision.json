@@ -1,0 +1,10 @@
+{
+  "servers": {
+    "TonyHawk": {
+      "server_id": "aae2aac5-ae05-5ddf-ab38-deb3aa73b90d",
+      "server_name": "TonyHawk",
+      "listening_address": "0.0.0.0",
+      "listening_port": 8112
+    }
+  }
+}

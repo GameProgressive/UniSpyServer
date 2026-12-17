@@ -59,12 +59,15 @@ class ServiceBase:
     def _websocket_path(self) -> str:
         return f"/{self.config.protocol}/{self.config.server_name}/ws"
 
+    def _server_params(self) -> ServerParams:
+        return ServerParams(self.config, self._client_cls, self._logger)
+
     @final
     def _create_network_server(self):
         assert self._logger is not None
         assert self._network_server_cls is not None
         assert self._client_cls is not None
-        s_param = ServerParams(self.config, self._client_cls, self._logger)
+        s_param = self._server_params()
         self._network_server = self._network_server_cls(s_param)
         # Register the bound port for ephemeral listeners without mutating CONFIG.
         if self.config.listening_port == 0:

@@ -1,22 +1,24 @@
 """Opt-in launchers built on the existing frontend registry and bounded workers."""
 
-from core.settings import runtime_options
-import socket
-import socketserver
 from contextlib import ExitStack
 from ipaddress import ip_address
-from uuid import NAMESPACE_URL, uuid5
 
-from core.configs import CONFIG, ServerConfig
+from core.configs import CONFIG
 from core.contracts.listeners import ENDPOINTS, GROUPS, Endpoint
-from frontends.library.abstractions.connections import ServerParams, WorkerMixin
+from core.settings import runtime_options
+from frontends.library.abstractions.connections import (
+    NetworkServiceBase,
+    ServerParams,
+    WorkerMixin,
+)
 from frontends.library.abstractions.server_launcher import ServiceBase, ServicesFactory
-from frontends.library.network.http_handler import HttpService
 from frontends.library.network.http_wire import RateLimit
+from frontends.library.network.parameters import ListenerParams
 from frontends.library.network.stream import Connection, Datagram, Peers
-from frontends.library.network.tcp_handler import TcpService
+from frontends.library.network.tcp_handler import TcpService as BaseTcpService
 from frontends.library.network.tls.acceptor import TlsAcceptor
-from frontends.library.network.udp_handler import FullDatagramServer, UdpService
+from frontends.library.network.udp_handler import FullDatagramServer
+from frontends.library.network.udp_handler import UdpService as BaseUdpService
 from frontends.library.transport.gateway import GatewayClient
 
 _BUNDLES = {
@@ -35,9 +37,8 @@ def selected(group: str, standalone: bool = False) -> list[str]:
     }
     names = runtime_options.get(f"UNISPY_{group.upper()}_SERVICES")
     if names is None:
-        configured = [name for name in choices.values() if name in CONFIG.servers]
-        if configured or not standalone:
-            return configured
+        if not standalone:
+            return []
         names = "all"
     if names.strip().lower() == "all":
         return list(choices.values())
@@ -53,72 +54,32 @@ def selected(group: str, standalone: bool = False) -> list[str]:
     return result
 
 
-def _bind(address: str) -> tuple[str, int]:
-    host, _, port = address.strip().rpartition(":")
-    if host.startswith("[") and host.endswith("]"):
-        host = host[1:-1]
-    elif ":" in host:
-        raise ValueError("Enclose IPv6 in brackets")
-    if not port.isascii() or not port.isdecimal() or int(port) > 65535:
-        raise ValueError("Expected IP:port")
-    return str(ip_address(host)), int(port)
-
-
-def endpoints(name: str) -> list[ServerConfig]:
-    spec = ENDPOINTS[name]
-    key = "UNISPY_" + spec.env
-    raw = runtime_options.get(key, "")
-    if spec.module in ("fesl", "theater"):
-        raw = runtime_options.get(key + "S") or raw
-    entry = CONFIG.servers.get(name)
-    if name == "CNCMangler" and raw == "hostname:4321":
-        raw = socket.gethostbyname(socket.gethostname()) + ":4321"
-    if raw:
-        addresses = [_bind(addr) for addr in raw.split(",")]
-    elif entry:
-        addresses = [(str(ip_address(entry.listening_address)), entry.listening_port)]
-    else:
-        host = (
-            "127.0.0.1"
-            if spec.local
-            else runtime_options.get("UNISPY_GATEWAY_BIND_IP", "0.0.0.0")
-        )
-        addresses = [(str(ip_address(host)), spec.port)]
-    if name == "NWMaster" and (
-        extra := runtime_options.get("UNISPY_NWMASTER_BIND_EXTRA")
-    ):
-        addresses.extend(_bind(x) for x in extra.split(","))
-    if len(set(addresses)) != len(addresses):
-        raise ValueError(f"Duplicate binds for {name}")
-    if name == "CNCMangler" and any(
-        ip_address(host).version != 4
-        or ip_address(host).is_unspecified
-        or ip_address(host).is_multicast
-        or not 1 <= port <= 65532
-        for host, port in addresses
-    ):
-        raise ValueError(
-            "CNCMangler requires assigned IPv4 addresses and four available UDP ports"
-        )
-    return [
-        ServerConfig(
-            protocol=spec.family,
-            server_name=name,
-            listening_address=host,
-            listening_port=port,
-            server_id=entry.server_id
-            if entry and len(addresses) == 1
-            else uuid5(
-                NAMESPACE_URL,
-                f"unispy:{spec.family}:{name}:{socket.gethostname()}:{host}:{port}",
-            ),
-        )
-        for host, port in addresses
+def bindings(name: str) -> list[str]:
+    """Extra entries with the same server_name represent additional sockets."""
+    if name not in CONFIG.servers:
+        raise ValueError(f"Missing listener {name}")
+    keys = [name] + [
+        key
+        for key, config in CONFIG.servers.items()
+        if key != name and config.server_name == name
     ]
+    addresses = set()
+    for key in keys:
+        config = CONFIG.servers[key]
+        host = ip_address(config.listening_address)
+        port = config.listening_port
+        if (host, port) in addresses:
+            raise ValueError(f"Duplicate binds for {name}")
+        addresses.add((host, port))
+    return keys
 
 
-class RelayPorts(UdpService):
-    """Mangler replies must originate from the requested adjacent ports."""
+class TcpService(BaseTcpService):
+    handler_cls = Connection
+
+
+class UdpService(BaseUdpService):
+    handler_cls = Datagram
 
     server_cls = FullDatagramServer
 
@@ -126,14 +87,9 @@ class RelayPorts(UdpService):
         self.extra = ExitStack()
         super().__init__(param)
 
-    def adjacent(self, peers: Peers, spec: Endpoint):
-        config = self.unispy_param.config
-        for offset in range(1, 4):
-            sock = self.extra.enter_context(
-                socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-            )
-            sock.bind((config.listening_address, config.listening_port + offset))
-            self.extra.callback(peers.bind(spec, sock))
+    def bind_peers(self, peers: Peers, spec: Endpoint):
+        assert isinstance(self._server, FullDatagramServer)
+        self.extra.callback(peers.bind(spec, self._server.socket))
 
     def stop(self):
         try:
@@ -144,72 +100,51 @@ class RelayPorts(UdpService):
 
 class Service(ServiceBase):
     protocol_client: type[GatewayClient]
+    requests_per_second: int | None = None
 
     @staticmethod
     def tls_for(spec: Endpoint) -> TlsAcceptor | None:
         return None
 
-    def __init__(self, config: ServerConfig, routing: Peers):
-        service = config.server_name
-        spec = ENDPOINTS[service]
-        limit = RateLimit(
-            20
-            if spec.transport == "ladder"
-            else 200
-            if spec.module == "mangler"
-            else 1024
-            if spec.transport == "udp"
-            else 120
+    def __init__(
+        self,
+        config_name: str,
+        client_cls: type[GatewayClient],
+        network_server_cls: type[NetworkServiceBase],
+        *,
+        routing: Peers | None = None,
+        binding: str | None = None,
+    ):
+        self.routing = routing if routing is not None else Peers()
+        key = binding or config_name
+        if CONFIG.servers[key].server_name != config_name:
+            raise ValueError(f"Listener {key} must identify {config_name}")
+        super().__init__(
+            config_name=key,
+            client_cls=client_cls,
+            network_server_cls=network_server_cls,
         )
-        if spec.transport == "http":
-            Http = type(
-                "Http",
-                (self.protocol_client,),
-                {"limiter": limit, "codecs": routing.codecs},
-            )
-
-            acceptor = self.tls_for(spec)
-
-            class HTTP(HttpService):
-                tls = acceptor
-
-            super().__init__(config, Http, HTTP)
-        elif spec.transport == "udp":
-
-            class Packet(Datagram):
-                name = service
-                peers = routing
-                rate = limit
-
-            class UDP(RelayPorts):
-                handler_cls = Packet
-
-            super().__init__(config, self.protocol_client, UDP)
-        else:
-            acceptor = self.tls_for(spec)
-
-            class SocketHandler(Connection):
-                name = service
-                peers = routing
-                rate = limit
-                tls = acceptor
-
-            class TCP(TcpService):
-                handler_cls = SocketHandler
-
-            super().__init__(config, self.protocol_client, TCP)
         server = self._network_server._server
         assert isinstance(server, WorkerMixin)
         server.idle_timeout = 30
-        if isinstance(server, socketserver.UDPServer):
-            assert isinstance(self._network_server, RelayPorts)
-            self._network_server.extra.callback(routing.bind(spec, server.socket))
-            if spec.module == "mangler":
-                try:
-                    self._network_server.adjacent(routing, spec)
-                except OSError:
-                    self._network_server.stop()
-                    raise
+        if isinstance(self._network_server, UdpService):
+            try:
+                self._network_server.bind_peers(self.routing, ENDPOINTS[config_name])
+            except Exception:
+                self._network_server.stop()
+                raise
+
+    def _server_params(self) -> ListenerParams:
+        spec = ENDPOINTS[self.config.server_name]
+        limit = self.requests_per_second or (1024 if spec.transport == "udp" else 120)
+        return ListenerParams(
+            self.config,
+            self._client_cls,
+            self._logger,
+            RateLimit(limit),
+            self.routing,
+            self.tls_for(spec),
+        )
 
 
 def services(group: str, standalone: bool = False) -> list[Service]:
@@ -217,23 +152,21 @@ def services(group: str, standalone: bool = False) -> list[Service]:
     return build(chosen, group, standalone)
 
 
-def launch(cls):
-    ServicesFactory(
-        build([item.value for item in cls.listeners], cls.__name__, True)
-    ).start()
+def launch(names: list[str]):
+    ServicesFactory(build(names, "standalone", True)).start()
 
 
 def build(chosen, group, standalone):
+    from .registry import service_type
+
     if not chosen and standalone:
         raise ValueError(f"No {group} services selected")
     routing = Peers()
     result = []
     with ExitStack() as cleanup:
         for name in chosen:
-            for config in endpoints(name):
-                from .registry import service_type
-
-                server = service_type(name)(config, routing)
+            for binding in bindings(name):
+                server = service_type(name)(routing=routing, binding=binding)
                 cleanup.callback(server.stop)
                 result.append(server)
         cleanup.pop_all()

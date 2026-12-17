@@ -19,7 +19,8 @@ from core.exceptions.general import UniSpyException
 from frontends.library.network.backend_client import backend
 from frontends.library.network.envelope import bind_sender
 from frontends.library.network.http_handler import HttpClient, HttpHandler
-from frontends.library.network.http_wire import RateLimit, request_headers, send_reply
+from frontends.library.network.http_wire import request_headers, send_reply
+from frontends.library.network.parameters import listener_params
 from frontends.library.network.tcp_handler import TcpConnection, _ThreadingTcpServer
 from frontends.library.transport.dispatch import PacketClient, RoutedSwitcher
 
@@ -109,13 +110,11 @@ def _http_request(handler: HttpHandler, service: ServiceName, ip: str) -> Reques
 
 
 class Client(ConsoleClient, HttpClient):
-    limiter: RateLimit
-
     def on_http_request(self, handler: HttpHandler) -> None:
         ip = self.connection.remote_ip
         service = ServiceName(self.server_config.server_name)
         try:
-            if not self.limiter.accept(ip):
+            if not listener_params(self.connection.unispy_param).rate.accept(ip):
                 reply = Response(status=429)
             elif handler.command not in {"GET", "POST", "DELETE", "HEAD", "PUT"}:
                 reply = Response(status=405)
@@ -172,12 +171,12 @@ class TerminalClient(ConsoleClient):
 
 
 class TerminalHandler(socketserver.BaseRequestHandler):
-    limiter: RateLimit
-
     def handle(self) -> None:
-        if not self.limiter.accept(self.client_address[0]):
-            return
         assert isinstance(self.server, _ThreadingTcpServer)
+        if not listener_params(self.server.unispy_param).rate.accept(
+            self.client_address[0]
+        ):
+            return
         conn = TcpConnection(self, self.server.unispy_param)
         client = conn._client
         assert isinstance(client, TerminalClient)

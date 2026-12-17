@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 import core.contracts.base as core
 from backends.library.database.engine import get_engine
 from backends.services.relay import allocate, leases
+from core.configs import CONFIG
 from core.contracts.relay import CreateRelay, address
 from core.settings import runtime_options
 from frontends.gamespy.protocols.natneg.session_relay.applications.server_launcher import (
@@ -26,7 +27,6 @@ class RelayTests(unittest.TestCase):
         self.enterContext(
             patch.dict(
                 runtime_options,
-                UNISPY_URS_API_BIND="127.0.0.1:0",
                 UNISPY_URS_API_TOKEN="a" * 32,
                 UNISPY_URS_BIND_IP="127.0.0.1",
                 UNISPY_URS_MAX_SESSIONS="1",
@@ -41,7 +41,8 @@ class RelayTests(unittest.TestCase):
         self.enterContext(
             patch.object(leases, "control_client", return_value=TestClient(app))
         )
-        service = Service()
+        with patch.object(CONFIG.servers["URS"], "listening_port", 0):
+            service = Service()
         self.addCleanup(service.stop)
         service.start()
         self.info = core.ClientInfo(
@@ -248,7 +249,6 @@ class RelayTests(unittest.TestCase):
         from time import monotonic, sleep
         from unittest.mock import Mock
 
-        from core.configs import CONFIG
         from core.contracts.relay_requests import LeaseCommand
         from frontends.gamespy.protocols.natneg.applications.relay import RelayPorts
 

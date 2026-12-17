@@ -14,7 +14,7 @@ class Options(BaseModel):
 
 
 class ActivisionThOptions(Options):
-    bind: str | None = None
+    pass
 
 
 class ActivisionSettings(Options):
@@ -23,8 +23,6 @@ class ActivisionSettings(Options):
 
 class BiowareNwmasterOptions(Options):
     availability_ttl_secs: int | None = None
-    bind: str | None = None
-    bind_extra: str | None = None
     game_version: str | None = None
     max_availabilities: str | None = None
     max_presence: str | None = None
@@ -51,7 +49,6 @@ class CommonRelayOptions(Options):
 class CommonUrsOptions(Options):
     advertise_ip: str | None = None
     allow_private_http: bool | None = None
-    api_bind: str | None = None
     api_url: str | None = None
     bind_ip: str | None = None
     bytes_per_sec: str | None = None
@@ -72,7 +69,6 @@ class CommonUrsOptions(Options):
 
 class CommonSslEdgeOptions(Options):
     allow_legacy: bool | None = None
-    bind_addr: str | None = None
     client_hello_timeout_secs: int | None = None
     drain_grace_secs: int | None = None
     enabled: bool | None = None
@@ -88,7 +84,6 @@ class CommonSslEdgeOptions(Options):
 
 
 class CommonPublicApiOptions(Options):
-    bind: str | None = None
     service_token: str | None = None
 
 
@@ -100,7 +95,6 @@ class CommonSettings(Options):
 
 
 class DwcDls1Options(Options):
-    bind: str | None = None
     environment: str | None = None
     internal_token: str | None = None
     max_requests_per_sec_per_ip: str | None = None
@@ -109,13 +103,11 @@ class DwcDls1Options(Options):
 
 
 class DwcDwcOptions(Options):
-    bind_ip: str | None = None
     services: str | None = None
 
 
 class DwcDwcGamestats2Options(Options):
     admin_allowed_ips: str | None = None
-    bind: str | None = None
     challenge_ttl_secs: int | None = None
     environment: str | None = None
     max_requests_per_sec_per_ip: str | None = None
@@ -123,14 +115,12 @@ class DwcDwcGamestats2Options(Options):
 
 
 class DwcMkwRaceOptions(Options):
-    bind: str | None = None
     download_game_id: str | None = None
     internal_token: str | None = None
     max_requests_per_sec_per_ip: str | None = None
 
 
 class DwcNasOptions(Options):
-    bind: str | None = None
     dls1_host: str | None = None
     login_retention_secs: int | None = None
     max_requests_per_sec_per_ip: str | None = None
@@ -146,7 +136,6 @@ class DwcPkmnGamesyncOptions(Options):
     allow_overwrite_uploaded_save: str | None = None
     allow_player_version_mismatch: str | None = None
     basic_auth_header: str | None = None
-    bind: str | None = None
     clear_download_payload_on_wake: str | None = None
     max_requests_per_sec_per_ip: str | None = None
     sleepy_bitlist_hex: str | None = None
@@ -154,17 +143,14 @@ class DwcPkmnGamesyncOptions(Options):
 
 
 class DwcPkmnGlobalTerminalGen4Options(Options):
-    bind: str | None = None
     max_requests_per_sec_per_ip: str | None = None
 
 
 class DwcPkmnGlobalTerminalGen5Options(Options):
-    bind: str | None = None
     max_requests_per_sec_per_ip: str | None = None
 
 
 class DwcPkmnGtsOptions(Options):
-    bind: str | None = None
     fled_after_secs: int | None = None
     info_mode: str | None = None
     max_requests_per_sec_per_ip: str | None = None
@@ -175,7 +161,6 @@ class DwcPkmnGtsOptions(Options):
 
 
 class DwcPkmnPlazaOptions(Options):
-    bind: str | None = None
     internal_token: str | None = None
     key: str | None = None
     max_requests_per_sec_per_ip: str | None = None
@@ -183,20 +168,17 @@ class DwcPkmnPlazaOptions(Options):
 
 
 class DwcPkmnVldtOptions(Options):
-    bind: str | None = None
     max_requests_per_sec_per_ip: str | None = None
     response_tail_hex: str | None = None
     signature_hex: str | None = None
 
 
 class DwcWappOptions(Options):
-    bind: str | None = None
     internal_token: str | None = None
     max_requests_per_sec_per_ip: str | None = None
 
 
 class DwcWiiconnect24Options(Options):
-    bind: str | None = None
     hash_key: str | None = None
     internal_token: str | None = None
     mail_interval_minutes: str | None = None
@@ -234,7 +216,6 @@ class DwcSettings(Options):
 
 class EaBlazeRedirectorOptions(Options):
     allow_legacy: bool | None = None
-    bind: str | None = None
     max_frame_bytes: int | None = 1048576
     server_instance_host: str | None = None
     server_instance_port: int | None = None
@@ -242,7 +223,7 @@ class EaBlazeRedirectorOptions(Options):
 
 
 class EaCncManglerOptions(Options):
-    bind: str | None = None
+    pass
 
 
 class EaCncMatchbotOptions(Options):
@@ -256,15 +237,12 @@ class EaCncMatchbotOptions(Options):
 
 
 class EaCncOnlineOptions(Options):
-    bind: str | None = None
-    ladder_bind: str | None = None
     ladder_game: str | None = None
 
 
 class EaCrysis2Options(Options):
     anticheat_key_hex: str | None = None
     anticheat_salt_hex: str | None = None
-    bind: str | None = None
     datapatch_cvars: str | None = None
     datapatch_key_hex: str | None = None
     datapatch_salt_hex: str | None = None
@@ -278,8 +256,6 @@ class EaEaOptions(Options):
 class EaFeslOptions(Options):
     activity_timeout_secs: int | None = None
     allow_legacy: bool | None = None
-    client_bind: str | None = None
-    client_binds: str | None = None
     client_subdomain: str | None = None
     domain: str | None = None
     gamespy_namespaceid: str | None = None
@@ -289,8 +265,6 @@ class EaFeslOptions(Options):
     messenger_port: int | None = None
     remote_auth_issuer: str | None = None
     remote_auth_token_ttl_secs: int | None = None
-    server_bind: str | None = None
-    server_binds: str | None = None
     server_subdomain: str | None = None
     theater_client_port: int | None = None
     theater_host: str | None = None
@@ -300,10 +274,6 @@ class EaFeslOptions(Options):
 
 class EaTheaterOptions(Options):
     activity_timeout_secs: int | None = None
-    client_bind: str | None = None
-    client_binds: str | None = None
-    server_bind: str | None = None
-    server_binds: str | None = None
 
 
 class EaSettings(Options):
@@ -337,13 +307,11 @@ class GamespyGpcmOptions(Options):
 
 
 class GamespyAccountWebOptions(Options):
-    bind: str | None = None
     max_requests_per_sec_per_ip: int | None = 1
     reminder_cooldown_secs: int | None = 300
 
 
 class GamespyArcadeOptions(Options):
-    bind: str | None = None
     ra3_ratings: str | None = None
     room_key: str | None = None
 
@@ -354,7 +322,6 @@ class GamespyAuthOptions(Options):
 
 
 class GamespyBfmcOptions(Options):
-    bind: str | None = None
     gamename: str | None = None
     namespace_id: str | None = None
     notifications: str | None = None
@@ -362,12 +329,11 @@ class GamespyBfmcOptions(Options):
 
 
 class GamespyBrigadesOptions(Options):
-    bind: str | None = None
     internal_token: str | None = None
 
 
 class GamespyDirect2gameOptions(Options):
-    bind: str | None = None
+    pass
 
 
 class GamespyNatnegOptions(Options):
@@ -376,7 +342,7 @@ class GamespyNatnegOptions(Options):
 
 
 class GamespyPtOptions(Options):
-    bind: str | None = None
+    pass
 
 
 class GamespySakeOptions(Options):
@@ -440,20 +406,16 @@ class GamespySettings(Options):
 
 class SceDmeOptions(Options):
     address: str | None = None
-    bind: str | None = None
     nat_address: str | None = None
-    nat_bind: str | None = None
     nat_port: int | None = None
     port: str | None = None
     server_version: str | None = None
     udp_address: str | None = None
-    udp_bind: str | None = None
     udp_port: int | None = None
 
 
 class SceMasOptions(Options):
     auto_create_accounts: str | None = None
-    bind: str | None = None
     mls_address: str | None = None
     mls_port: int | None = None
     nat_address: str | None = None
@@ -472,7 +434,6 @@ class SceMediusOptions(Options):
 
 class SceMlsOptions(Options):
     address: str | None = None
-    bind: str | None = None
     channels: str | None = None
     dme_address: str | None = None
     dme_port: int | None = None
@@ -485,8 +446,6 @@ class SceMlsOptions(Options):
 
 
 class SceMuisOptions(Options):
-    bind: str | None = None
-    http_bind: str | None = None
     http_token: str | None = None
     max_users: str | None = None
     mum_address: str | None = None
@@ -495,14 +454,11 @@ class SceMuisOptions(Options):
 
 
 class SceNpOptions(Options):
-    bind: str | None = None
     seed_servers: str | None = None
-    udp_bind: str | None = None
 
 
 class SceSceDnasOptions(Options):
     admin_token: str | None = None
-    bind: str | None = None
     material_file: str | None = None
     sig_token_prefix: str | None = None
     master_seed_file: str | None = None
@@ -513,8 +469,6 @@ class SceSceOptions(Options):
 
 
 class SceSvoOptions(Options):
-    bind: str | None = None
-    bind_extra: str | None = None
     domain: str | None = None
     motd: str | None = None
 
@@ -532,7 +486,7 @@ class SceSettings(Options):
 
 
 class Team17Team17ContentOptions(Options):
-    bind: str | None = None
+    pass
 
 
 class Team17Settings(Options):

@@ -1,0 +1,10 @@
+{
+  "servers": {
+    "NWMaster": {
+      "server_id": "c28b1f68-43c6-572d-81df-c884dfaf6a0f",
+      "server_name": "NWMaster",
+      "listening_address": "0.0.0.0",
+      "listening_port": 5121
+    }
+  }
+}

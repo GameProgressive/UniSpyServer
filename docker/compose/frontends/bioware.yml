@@ -9,6 +9,7 @@ services:
     - publishers
     volumes:
     - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
+    - ../../../common/config/bioware.json:/unispy-server/common/config/bioware.json:ro
     - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
     - ${UNISPY_PROTOCOLS_PUBLISHERS_DIR:-/etc/unispy/protocols/publishers}:/run/unispy/publishers:ro
     ports:

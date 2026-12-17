@@ -9,7 +9,7 @@ same PostgreSQL data, so an exchange can survive a frontend restart.
 
 Apply the DWC migration as part of the server upgrade. Select PokemonGTS, GameStats2,
 or both in CONFIG.dwc.dwc.services on the frontend. The dedicated listener
-defaults to port 8087 and accepts CONFIG.dwc.pkmn_gts.bind.
+defaults to port 8087 and accepts dwc.json → servers.PokemonGTS.
 
 Configure the title keys on the **backend** through a private runtime secret
 store. Supply the exact protocol string the client prefixes to its challenge.

@@ -10,7 +10,7 @@ Apply [the DWC migration](../../common/migrations/dwc.sql) after the
 [partner registry](../partner-auth.md). Keep the backend
 listener private. On the frontend, set `CONFIG.dwc.dwc.services=NAS,DLS1`
 to run just those two Nintendo listeners. The default NAS port is 8090.
-Override the address and port with `CONFIG.dwc.nas.bind`. The frontend limits
+Override the address and port with `dwc.json → servers.NAS`. The frontend limits
 requests per IP to 120 per second by default. Set
 `CONFIG.dwc.nas.max_requests_per_sec_per_ip` to a positive integer to change it.
 

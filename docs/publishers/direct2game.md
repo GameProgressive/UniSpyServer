@@ -1,8 +1,8 @@
 # GameSpy Direct2Game
 
 The Python listener accepts SOAP 1.1 requests on HTTP port 8083. Use
-`deployments.py / publishers.services=Direct2Game` to select it and
-`CONFIG.gamespy.direct2game.bind` to change its address. Apply the publisher
+`PUBLISHER_SERVICES in src/core/deployments.py=Direct2Game` to select it and
+`gamespy.json → servers.Direct2Game` to change its address. Apply the publisher
 migration once before serving requests. Keep the backend private. Use TLS
 for traffic carrying certificate proofs, activation data or download headers.
 

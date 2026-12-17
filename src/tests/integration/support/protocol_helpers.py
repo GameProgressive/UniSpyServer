@@ -2,6 +2,7 @@
 
 from uuid import uuid4
 
+from core.configs import CONFIG
 from core.contracts.gateway import Request
 from core.contracts.listeners import ENDPOINTS
 from frontends.library.network.envelope import bind_sender
@@ -108,7 +109,9 @@ def _metadata(packet, request):
         if spec.transport != "http":
             packet.path = spec.path
             packet.client_port = request.client_port or 30000
-            packet.server_port = request.server_port or spec.port
+            packet.server_port = (
+                request.server_port or CONFIG.servers[name].listening_port
+            )
             if spec.transport != "udp":
                 packet.connection_id = request.connection_id or "test-connection"
         break

@@ -8,6 +8,7 @@ services:
     stop_grace_period: 40s
     volumes:
     - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
+    - ../../../common/config/common.json:/unispy-server/common/config/common.json:ro
     - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
     ports:
     - 443:443

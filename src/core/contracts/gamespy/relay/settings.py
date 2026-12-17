@@ -1,10 +1,11 @@
 """Role-specific config. An adapter never needs the game database config."""
 
-from core.settings import runtime_options
 from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, FilePath, model_validator
+
+from core.settings import listeners, runtime_options
 
 
 class Settings(BaseModel):
@@ -19,9 +20,17 @@ class Settings(BaseModel):
 
     mode: Literal["direct", "auto", "relay"]
     bind: str = "127.0.0.1"
-    port: int = Field(default=4433, ge=1, le=65535)
-    nat_port: int = Field(default=27901, ge=1, le=65535)
-    qr_port: int = Field(default=27900, ge=1, le=65535)
+    port: int = Field(
+        default_factory=lambda: listeners["QUICRelay"].listening_port, ge=1, le=65535
+    )
+    nat_port: int = Field(
+        default_factory=lambda: listeners["NatNegotiation"].listening_port,
+        ge=1,
+        le=65535,
+    )
+    qr_port: int = Field(
+        default_factory=lambda: listeners["QueryReport"].listening_port, ge=1, le=65535
+    )
 
 
 class Player(Settings):
@@ -36,6 +45,7 @@ class Player(Settings):
 
 
 class Relay(Settings):
+    bind: str = Field(default_factory=lambda: listeners["QUICRelay"].listening_address)
     clients: list[FilePath] = Field(default_factory=list)
 
     @model_validator(mode="after")

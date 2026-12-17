@@ -1,0 +1,16 @@
+{
+  "servers": {
+    "PublicAPI": {
+      "server_id": "ccc2107e-cff7-513e-ad7b-84fa81886877",
+      "server_name": "PublicAPI",
+      "listening_address": "127.0.0.1",
+      "listening_port": 8114
+    },
+    "SSLEdge": {
+      "server_id": "70206995-d412-5043-80cb-1b3917f5aa9f",
+      "server_name": "SSLEdge",
+      "listening_address": "0.0.0.0",
+      "listening_port": 443
+    }
+  }
+}

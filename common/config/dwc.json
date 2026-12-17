@@ -1,0 +1,76 @@
+{
+  "servers": {
+    "NAS": {
+      "server_id": "dd93e012-be07-5f96-ac14-1f0503fede81",
+      "server_name": "NAS",
+      "listening_address": "0.0.0.0",
+      "listening_port": 8090
+    },
+    "GameStats2": {
+      "server_id": "a5859996-8b21-5b0f-beae-8b51ea08ecde",
+      "server_name": "GameStats2",
+      "listening_address": "0.0.0.0",
+      "listening_port": 18087
+    },
+    "DLS1": {
+      "server_id": "af1e0228-eb90-5d3d-bc3b-e0db95f366db",
+      "server_name": "DLS1",
+      "listening_address": "0.0.0.0",
+      "listening_port": 8091
+    },
+    "WiiConnect24": {
+      "server_id": "a3b94624-48a2-55c8-9e80-bda0d891a69b",
+      "server_name": "WiiConnect24",
+      "listening_address": "0.0.0.0",
+      "listening_port": 8097
+    },
+    "WAPP": {
+      "server_id": "4c01b6c1-9abe-513f-a845-559360a41557",
+      "server_name": "WAPP",
+      "listening_address": "0.0.0.0",
+      "listening_port": 8098
+    },
+    "MKWRace": {
+      "server_id": "cea44e3a-da38-504c-a233-d97c5abe0b6d",
+      "server_name": "MKWRace",
+      "listening_address": "0.0.0.0",
+      "listening_port": 8086
+    },
+    "PokemonGTS": {
+      "server_id": "b4e98743-4a57-5836-9069-7575d2fc52e1",
+      "server_name": "PokemonGTS",
+      "listening_address": "0.0.0.0",
+      "listening_port": 8087
+    },
+    "PokemonPlaza": {
+      "server_id": "d6bd31cd-041b-5065-8d87-d7646bf152ee",
+      "server_name": "PokemonPlaza",
+      "listening_address": "0.0.0.0",
+      "listening_port": 8092
+    },
+    "PokemonValidation": {
+      "server_id": "f32b0f9d-aa7a-5cb9-8fe3-7ae98ca298a7",
+      "server_name": "PokemonValidation",
+      "listening_address": "0.0.0.0",
+      "listening_port": 8088
+    },
+    "PokemonGameSync": {
+      "server_id": "f1ff967b-cef2-5c17-8b71-6f89a26d3919",
+      "server_name": "PokemonGameSync",
+      "listening_address": "0.0.0.0",
+      "listening_port": 8089
+    },
+    "PokemonGlobalTerminalGen4": {
+      "server_id": "f3064b15-00fe-51f8-9607-14173a220454",
+      "server_name": "PokemonGlobalTerminalGen4",
+      "listening_address": "0.0.0.0",
+      "listening_port": 12400
+    },
+    "PokemonGlobalTerminalGen5": {
+      "server_id": "bfda1fb1-601f-5d7a-a4df-9a34c336b6d3",
+      "server_name": "PokemonGlobalTerminalGen5",
+      "listening_address": "0.0.0.0",
+      "listening_port": 12401
+    }
+  }
+}

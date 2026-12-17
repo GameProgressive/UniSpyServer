@@ -11,7 +11,7 @@ class ServerConfig(BaseModel):
     server_id: UUID
     server_name: str
     listening_address: str
-    listening_port: int  # Ensures listening_port is between 1 and 65535
+    listening_port: int = Field(ge=0, le=65535)
 
 
 class LogWriter:

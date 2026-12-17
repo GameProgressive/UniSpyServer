@@ -1,0 +1,10 @@
+{
+  "servers": {
+    "Team17": {
+      "server_id": "871c7112-2b11-5e4f-b12f-f92ed1087a21",
+      "server_name": "Team17",
+      "listening_address": "0.0.0.0",
+      "listening_port": 8113
+    }
+  }
+}

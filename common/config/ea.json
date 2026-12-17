@@ -1,0 +1,70 @@
+{
+  "servers": {
+    "FESL": {
+      "server_id": "16d7bc60-cc8d-5e75-87a4-97023e0b1a67",
+      "server_name": "FESL",
+      "listening_address": "0.0.0.0",
+      "listening_port": 18270
+    },
+    "FESLServer": {
+      "server_id": "35d3dcb7-d0c5-5680-9644-cd99f774b66d",
+      "server_name": "FESLServer",
+      "listening_address": "0.0.0.0",
+      "listening_port": 18051
+    },
+    "Theater": {
+      "server_id": "efedf138-6c18-5dee-b9b6-b2988836dea0",
+      "server_name": "Theater",
+      "listening_address": "0.0.0.0",
+      "listening_port": 18275
+    },
+    "TheaterServer": {
+      "server_id": "0fb24da0-503f-505f-b086-f8879e8e09c3",
+      "server_name": "TheaterServer",
+      "listening_address": "0.0.0.0",
+      "listening_port": 18056
+    },
+    "TheaterUDP": {
+      "server_id": "bb07477d-d837-550c-a3c2-438e7ce30bb1",
+      "server_name": "TheaterUDP",
+      "listening_address": "0.0.0.0",
+      "listening_port": 18275
+    },
+    "TheaterServerUDP": {
+      "server_id": "40b808ad-a803-54f9-9f66-8a00e4d12ec5",
+      "server_name": "TheaterServerUDP",
+      "listening_address": "0.0.0.0",
+      "listening_port": 18056
+    },
+    "CNCOnline": {
+      "server_id": "9893bda2-67d5-59b8-83ae-ece68af7d69e",
+      "server_name": "CNCOnline",
+      "listening_address": "0.0.0.0",
+      "listening_port": 8100
+    },
+    "CNCLadder": {
+      "server_id": "e10078a2-467c-5dbd-8a30-cf6b7740f042",
+      "server_name": "CNCLadder",
+      "listening_address": "0.0.0.0",
+      "listening_port": 4325
+    },
+    "CNCMangler": {
+      "server_id": "4fe81f0b-9249-57a4-9ce9-303c315b9d6e",
+      "server_name": "CNCMangler",
+      "listening_address": "127.0.0.1",
+      "listening_port": 4321
+    },
+    "Crysis2": {
+      "server_id": "6191acf1-497c-5b3c-aa57-1c9bcc6ebbd7",
+      "server_name": "Crysis2",
+      "listening_address": "0.0.0.0",
+      "listening_port": 8099
+    },
+    "BlazeRedirector": {
+      "server_id": "725adf40-e2cb-541e-bcbf-495d0070230a",
+      "server_name": "BlazeRedirector",
+      "listening_address": "0.0.0.0",
+      "listening_port": 42127
+    }
+  }
+}

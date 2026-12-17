@@ -9,6 +9,7 @@ services:
     - publishers
     volumes:
     - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
+    - ../../../common/config/activision.json:/unispy-server/common/config/activision.json:ro
     - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
     ports:
     - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:8112:8112

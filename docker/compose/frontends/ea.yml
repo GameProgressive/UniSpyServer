@@ -9,6 +9,7 @@ services:
     volumes:
     - ${UNISPY_PROTOCOLS_EA_TLS_DIR:-/etc/unispy/protocols/ea}:/run/unispy/ea:ro
     - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
+    - ../../../common/config/ea.json:/unispy-server/common/config/ea.json:ro
     - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
     - ../../../common/credentials/ea:/unispy-server/common/credentials/ea:ro
     ports:
@@ -33,6 +34,7 @@ services:
     - matchbot
     volumes:
     - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
+    - ../../../common/config/ea.json:/unispy-server/common/config/ea.json:ro
     - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
     - ../../../common/credentials/ea_matchbot:/unispy-server/common/credentials/ea_matchbot:ro
     command: python -u -m core.launch matchbot frontends.ea.matchbot

@@ -25,25 +25,19 @@ PYTHONPATH=src python -m uvicorn backends.routers.home:app --host 127.0.0.1 --po
 
 ```sh
 # CONFIG.dwc.dwc.services = NAS,GameStats2,DLS1
-# CONFIG.dwc.dwc.bind_ip = 127.0.0.1
+# Set listening_address in common/config/dwc.json for local tests.
 PYTHONPATH=src python -m frontends.dwc.server_launcher
 ```
 
 Use `python -m frontends.app` for a combined GameSpy and DWC frontend.
 Run only one launcher on a given address and port. Set `CONFIG.dwc.dwc.services=all`
-to start every DWC listener. An explicit comma-separated list overrides
-the server entries in the configuration. If the variable is absent the
-launcher selects configured DWC entries by registry name. Without such
-entries the standalone launcher starts all listeners and the combined
-launcher starts none.
+to start every DWC listener or select a comma-separated subset. The standalone launcher
+defaults to all DWC listeners. The combined launcher defaults to none.
 
 ## Listener reference
 
-The default bind IP is 0.0.0.0. Set `CONFIG.dwc.dwc.bind_ip` to change the default,
-or use the corresponding registry name as a server configuration entry with
-a stable UUID, listening address and port. A service-specific bind variable
-takes precedence. Specify a literal address such as `127.0.0.1:8090` or
-`[::1]:8090`. The last column gives the portion between `UNISPY_` and `_BIND`.
+Edit the corresponding entry in `common/config/dwc.json` to change the
+listening address and port. The last column identifies the rate limit prefix.
 
 | Registry name | Transport and port | Configuration prefix |
 | --- | --- | --- |

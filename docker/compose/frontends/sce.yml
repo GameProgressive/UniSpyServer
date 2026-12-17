@@ -9,6 +9,7 @@ services:
     volumes:
     - ${UNISPY_PROTOCOLS_SCE_TLS_DIR:-/etc/unispy/protocols/sce}:/run/unispy/sce:ro
     - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
+    - ../../../common/config/sce.json:/unispy-server/common/config/sce.json:ro
     - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
     ports:
     - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:10071:10071

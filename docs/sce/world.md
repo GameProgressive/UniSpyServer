@@ -4,10 +4,10 @@ Apply `common/migrations/sce.sql` once after the protocol schemas. The SCE gatew
 
 | Service | Listener | Advertised endpoint |
 | --- | --- | --- |
-| MLS | `CONFIG.sce.mls.bind` TCP 10078 | `CONFIG.sce.mls.address`, `CONFIG.sce.mls.port` |
-| DME | `CONFIG.sce.dme.bind` TCP 10079 | `CONFIG.sce.mls.dme_address`, `CONFIG.sce.mls.dme_port` |
-| DME auxiliary | `CONFIG.sce.dme.udp_bind` UDP 10079 | `CONFIG.sce.dme.udp_address`, `CONFIG.sce.dme.udp_port` |
-| NAT | `CONFIG.sce.dme.nat_bind` UDP 10070 | `CONFIG.sce.mls.nat_address`, `CONFIG.sce.mls.nat_port` |
+| MLS | `sce.json → servers.MLS` TCP 10078 | `CONFIG.sce.mls.address`, `CONFIG.sce.mls.port` |
+| DME | `sce.json → servers.DME` TCP 10079 | `CONFIG.sce.mls.dme_address`, `CONFIG.sce.mls.dme_port` |
+| DME auxiliary | `sce.json → servers.DMEUDP` UDP 10079 | `CONFIG.sce.dme.udp_address`, `CONFIG.sce.dme.udp_port` |
+| NAT | `sce.json → servers.DMENat` UDP 10070 | `CONFIG.sce.mls.nat_address`, `CONFIG.sce.mls.nat_port` |
 
 Advertised IPv4 addresses default to loopback. Host registration uses `CONFIG.sce.dme.address`, `CONFIG.sce.dme.port`, `CONFIG.sce.dme.nat_address` and `CONFIG.sce.dme.nat_port`. For the encrypted handshake supply the same Medius key pair as MAS.
 

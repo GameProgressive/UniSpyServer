@@ -1,11 +1,8 @@
-from .datagram import MAX_PAYLOAD
-
 """One reader per stream, serialized writes, and process-local peer routing."""
 
 import socketserver
 from contextlib import suppress
 from time import monotonic
-from typing import Protocol
 from uuid import uuid4
 
 from core.contracts.ea.blaze import frame_size
@@ -16,13 +13,10 @@ from ..transport.gateway import GatewayClient
 from ..transport.peers import Channel as Channel
 from ..transport.peers import Peers as Peers
 from ..transport.peers import Stream
-from .http_wire import RateLimit
+from .datagram import MAX_PAYLOAD
+from .parameters import listener_params
 from .tcp_handler import TcpConnection, _ThreadingTcpServer
 from .udp_handler import UdpConnection, _ThreadingUDPServer
-
-
-class StreamAcceptor(Protocol):
-    def accept(self, sock, /) -> tuple[Stream, bool]: ...
 
 
 def packet_size(endpoint: Endpoint, buffer: bytearray) -> int | None:
@@ -145,35 +139,29 @@ class SocketClient(GatewayClient):
 
 
 class Datagram(socketserver.BaseRequestHandler):
-    name: str
-    peers: Peers
-    rate: RateLimit
-
     def handle(self):
+        assert isinstance(self.server, _ThreadingUDPServer)
+        params = listener_params(self.server.unispy_param)
         data, sock = self.request
-        spec = ENDPOINTS[self.name]
+        spec = ENDPOINTS[params.config.server_name]
         host, port = sock.getsockname()[:2]
         ip = self.client_address[0]
-        if not data or len(data) > spec.limit or not self.rate.accept(ip):
+        if not data or len(data) > spec.limit or not params.rate.accept(ip):
             return
-        assert isinstance(self.server, _ThreadingUDPServer)
-        conn = UdpConnection(self, self.server.unispy_param)
+        conn = UdpConnection(self, params)
         client = conn._client
         assert isinstance(client, SocketClient)
-        client.datagram(data, host, port, self.peers)
+        client.datagram(data, host, port, params.peers)
 
 
 class Connection(socketserver.BaseRequestHandler):
-    name: str
-    peers: Peers
-    rate: RateLimit
-    tls: StreamAcceptor | None
-
     def handle(self):
+        assert isinstance(self.server, _ThreadingTcpServer)
+        params = listener_params(self.server.unispy_param)
         ip, port = self.client_address[:2]
-        if not self.rate.accept(ip):
+        if not params.rate.accept(ip):
             return
-        spec = ENDPOINTS[self.name]
+        spec = ENDPOINTS[params.config.server_name]
         host, local_port = self.request.getsockname()[:2]
         key = uuid4().hex
         template = Request(
@@ -187,16 +175,15 @@ class Connection(socketserver.BaseRequestHandler):
         )
         try:
             stream: Stream = (
-                self.tls.accept(self.request)[0] if self.tls else self.request
+                params.tls.accept(self.request)[0] if params.tls else self.request
             )
         except (OSError, ValueError):
             return
         try:
-            assert isinstance(self.server, _ThreadingTcpServer)
-            conn = TcpConnection(self, self.server.unispy_param)
+            conn = TcpConnection(self, params)
             client = conn._client
             assert isinstance(client, SocketClient)
-            client.serve(stream, template, self.peers)
+            client.serve(stream, template, params.peers)
         finally:
-            if self.tls:
+            if params.tls:
                 stream.close()

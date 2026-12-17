@@ -1,4 +1,3 @@
-from core.settings import runtime_options
 import argparse
 import asyncio
 from contextlib import asynccontextmanager
@@ -7,14 +6,16 @@ from functools import partial
 from aioquic.asyncio.server import serve
 
 import core.contracts.gamespy.relay.wire as wire
+from core.configs import CONFIG
 from core.contracts.gamespy.relay.settings import Relay, load
+from core.settings import runtime_options
 from frontends.library.network.quic.connection import configuration, read_key
 from frontends.library.network.relay.session import (
     expire,
 )
 
-from .policy import Policy
 from .path import Identity
+from .policy import Policy
 from .server import Server
 
 
@@ -65,10 +66,16 @@ if __name__ == "__main__":
         asyncio.run(main(settings))
         raise SystemExit(0)
     parser = argparse.ArgumentParser()
-    parser.add_argument("--bind", default="127.0.0.1")
-    parser.add_argument("--port", type=int, default=4433)
-    parser.add_argument("--nat-port", type=int, default=27901)
-    parser.add_argument("--qr-port", type=int, default=27900)
+    parser.add_argument("--bind", default=CONFIG.servers["QUICRelay"].listening_address)
+    parser.add_argument(
+        "--port", type=int, default=CONFIG.servers["QUICRelay"].listening_port
+    )
+    parser.add_argument(
+        "--nat-port", type=int, default=CONFIG.servers["NatNegotiation"].listening_port
+    )
+    parser.add_argument(
+        "--qr-port", type=int, default=CONFIG.servers["QueryReport"].listening_port
+    )
     parser.add_argument("--mode", choices=["relay", "auto"], default="relay")
     parser.add_argument("--clients", nargs="+", required=True)
     asyncio.run(main(parser.parse_args()))

@@ -8,7 +8,7 @@ Set a dedicated random `common/credentials/relay/urs.api_token` of at least 32 p
 
 | Lowercase field in CONFIG.common.urs | Default | Meaning |
 | --- | --- | --- |
-| API_BIND | 127.0.0.1:30720 | Private HTTP control endpoint |
+| gamespy.json → servers.URS | 127.0.0.1:30720 | Private HTTP control endpoint |
 | BIND_IP, ADVERTISE_IP | 0.0.0.0, 127.0.0.1 | UDP bind and address sent to players |
 | PORT_START, PORT_END | 31000, 31999 | Inclusive UDP range, one port per session |
 | NODE_ID, REGION | node-0, default | This node's identity |

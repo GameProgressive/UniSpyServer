@@ -1,14 +1,21 @@
 from frontends.dwc.server_launcher import Service as ListenerService
 from frontends.dwc.server_launcher import launch
+from frontends.library.network.http_handler import HttpService
 
-from ..aggregates.enums import Listener
 from .client import Client
 
 
 class Service(ListenerService):
     protocol_client = Client
-    listeners = tuple(Listener)
+    listeners = ("WAPP",)
+
+    def __init__(self) -> None:
+        super().__init__(
+            config_name="WAPP",
+            client_cls=Client,
+            network_server_cls=HttpService,
+        )
 
 
 if __name__ == "__main__":
-    launch(Service)
+    launch(["WAPP"])

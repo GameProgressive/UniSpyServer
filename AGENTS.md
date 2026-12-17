@@ -260,3 +260,10 @@ def verify_email(email: str, session: Session) -> bool:
   when shared types change. Run `python scripts/ci/architecture.py`,
   `python scripts/ci/import_style.py` and the repository's type and formatting
   checks. Report skipped checks and any remaining deviations.
+
+## Frontend listener definitions
+
+- Follow `src/frontends/gamespy/protocols/presence_search_player/applications/server_launcher.py`. Define one concrete service class for each fixed listener. Pass `config_name`, `client_cls` and `network_server_cls` explicitly to the base constructor.
+- Put the listener in `common/config/<module>.json` under `servers` using the four fields in `gamespy.json`. Keep fixed listening ports out of shared protocol contracts and deployment profiles. Keep public endpoints advertised to clients separate from local binds.
+- List each concrete service in its static registry. Keep startup selection independent of the list of configured ports. Share peer routing within a launch group and keep limits and TLS state local to each listener.
+- Update Compose mounts and published ports, offline packaging, CI fixtures and listener tests together. Check TCP and UDP bindings separately, including cleanup when a later bind fails.

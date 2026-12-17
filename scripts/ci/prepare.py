@@ -71,7 +71,6 @@ else:
 # Generate separate JSON fixtures, including a combined view for integration tests.
 import base64
 
-
 configs = {
     p.stem: json.loads(p.read_text()) for p in Path("common/config").glob("*.json")
 }
@@ -87,8 +86,10 @@ c["postgresql"].update(
 configs["frontend"]["backend"]["url"] = "127.0.0.1:8080"
 configs["logging"]["logging"]["path"] = str(work / "logs") + "/"
 servers = configs["gamespy"]["servers"]
-for service in servers.values():
-    service["listening_address"] = "127.0.0.1"
+for data in configs.values():
+    for service in data.get("servers", {}).values():
+        service["listening_address"] = "127.0.0.1"
+configs["common"]["servers"]["SSLEdge"]["listening_port"] = 18443
 servers["WebServices"]["listening_port"] = 18080
 overrides = {"NATNEG_MODE": os.environ["MODE"]}
 if mode == "unit":
@@ -102,12 +103,10 @@ if mode == "direct":
             k: v.format(work=work)
             for k, v in {
                 "DWC_SERVICES": "all",
-                "DWC_BIND_IP": "127.0.0.1",
                 "NAS_DLS1_HOST": "127.0.0.1:8091",
                 "NAS_REQUIRE_PASSWORD": "1",
                 "DWC_GAMESTATS2_TITLES": "testdwc:AAAAAAAAAAAAAAAAAAAA0001966100001a2b00fffffb89abcdef",
                 "DWC_GAMESTATS2_ADMIN_ALLOWED_IPS": "192.0.2.8",
-                "GATEWAY_BIND_IP": "127.0.0.1",
                 "EA_SERVICES": "all",
                 "SCE_SERVICES": "all",
                 "PUBLISHERS_SERVICES": "all",
@@ -117,7 +116,6 @@ if mode == "direct":
                 "BLAZE_REDIRECTOR_SERVER_INSTANCE_PORT": "42127",
                 "BLAZE_REDIRECTOR_SERVER_INSTANCE_SECURE": "1",
                 "SSL_EDGE_ENABLED": "1",
-                "SSL_EDGE_BIND_ADDR": "127.0.0.1:18443",
                 "SSL_EDGE_UPSTREAM_ADDR": "127.0.0.1:18080",
                 "FESL_TLS": "on",
             }.items()

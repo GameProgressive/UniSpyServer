@@ -45,6 +45,8 @@ An unreadable or invalid file fails startup.
 | relay | QUIC relay only | Local adapter, no peer disclosure or direct probes |
 | auto | Permit encrypted IPv4 peer paths | Local adapter, opt in to peer probes |
 
+The relay defaults to the QUICRelay, NatNegotiation and QueryReport entries in gamespy.json. Explicit CLI or role file settings override the corresponding defaults.
+
 Relay frontend example (server.json):
 
 ```json

@@ -25,15 +25,13 @@ of a shared port 443 proxy. The proxy supports optional DNAS routing.
 
 ## Enable the listener
 
-The combined frontend leaves SSL Edge disabled unless it finds an SSLEdge
-entry in the servers configuration or CONFIG.common.ssl_edge.enabled is true.
-An explicit false disables it even when the entry exists. To try modern TLS
+Enable SSL Edge explicitly with CONFIG.common.ssl_edge.enabled. To try modern TLS
 locally, point the built-in upstream address at your WebServices listener.
 
 ```sh
 export PYTHONPATH="$PWD/src"
 # CONFIG.common.ssl_edge.enabled = 1
-# CONFIG.common.ssl_edge.bind_addr = 127.0.0.1:8443
+# common.json → servers.SSLEdge = 127.0.0.1:8443
 # CONFIG.common.ssl_edge.upstream_addr = 127.0.0.1:80
 python -m frontends.app
 ```
@@ -53,7 +51,7 @@ and HTTP headers never supply the destination.
 
 | Suffix | Default | Purpose |
 | --- | --- | --- |
-| BIND_ADDR | SSLEdge server entry or 0.0.0.0:443 | Listening IP and port |
+| common.json → servers.SSLEdge | SSLEdge server entry or 0.0.0.0:443 | Listening IP and port |
 | UPSTREAM_ADDR | 127.0.0.1:80 | Plaintext TCP target |
 | SCE_DNAS_UPSTREAM_ADDR | Main upstream | Dedicated legacy DNAS target |
 | UPSTREAM_PROXY_PROTOCOL | false | Prepend a PROXY v1 line to the main upstream only |

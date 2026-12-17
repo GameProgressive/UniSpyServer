@@ -1,13 +1,13 @@
 """Exercise live socket ownership independently of backend availability."""
 
-from core.settings import runtime_options
 import socket
 from unittest import TestCase
 from unittest.mock import patch
 from uuid import uuid4
 
-from core.configs import ServerConfig
+from core.configs import CONFIG, ServerConfig
 from core.contracts.ea.frames import encode
+from core.settings import runtime_options
 from frontends.ea.protocols.fesl.applications.client import Client
 from frontends.ea.protocols.fesl.applications.server_launcher import Service
 from frontends.library.transport import gateway
@@ -23,8 +23,11 @@ class BindingTests(TestCase):
             listening_address="127.0.0.1",
             listening_port=0,
         )
-        with patch.dict(runtime_options, UNISPY_FESL_TLS="off"):
-            service = Service(config, Peers())
+        with (
+            patch.dict(runtime_options, UNISPY_FESL_TLS="off"),
+            patch.dict(CONFIG.servers, FESL=config),
+        ):
+            service = Service()
         calls = []
 
         def send(path, body):
@@ -74,7 +77,8 @@ class BindingTests(TestCase):
         peers = Peers()
         other = Peers()
         other.codecs[("mas", "unrelated")] = object()
-        service = MAS(config, peers)
+        with patch.dict(CONFIG.servers, MAS=config):
+            service = MAS(routing=peers)
         calls = []
 
         def send(path, body):
@@ -97,8 +101,8 @@ class BindingTests(TestCase):
         self.assertIn(("mas", "unrelated"), other.codecs)
 
     def test_heartbeat_is_built_locally_only_after_renewal(self):
-        from core.contracts.gateway import Request
         from core.contracts.ea.frames import decode
+        from core.contracts.gateway import Request
         from frontends.tests.support.replay import dispatch
 
         for name, kind in (("FESL", "fsys"), ("Theater", "PING")):

@@ -16,10 +16,10 @@ Example for a local test with a backend URL of http://127.0.0.1:8080 in the conf
 
 ```sh
 export PYTHONPATH=src
-# deployments.py / gateway.bind_ip = 127.0.0.1
+# Set listening_address to 127.0.0.1 in the module JSON for local tests.
 # CONFIG.ea.ea.services = Theater,Crysis2
 # CONFIG.sce.sce.services = MUIS,MAS,MLS,DME,SVO
-# deployments.py / publishers.services = PT,Team17,PublicAPI
+# PUBLISHER_SERVICES in src/core/deployments.py = PT,Team17,PublicAPI
 python -m uvicorn backends.routers.home:app --host 127.0.0.1 --port 8080
 ```
 
@@ -29,9 +29,9 @@ python -m frontends.sce.server_launcher
 python -m frontends.deployments.publishers
 ```
 
-Alternatively the direct-mode combined launcher `python src/frontends/app.py` adds explicitly selected listeners to GameSpy. It starts none of the new groups by default unless configured in the JSON server map. Standalone group launchers use the configured listeners or all listeners if no selection exists. Setting a group variable to `all` includes TLS services. Supply certificates before starting NP or Blaze. Configure FESL TLS when credentials cross a network.
-
-Listener names and overrides are defined in [listeners.py](../src/core/contracts/listeners.py). The environment bind takes precedence over JSON and protocol defaults. Use a literal IP and port. Multiple binds get independent service IDs. Most public listeners default to 0.0.0.0. MUIS administration, DNAS, PublicAPI and Mangler default to loopback. Mangler requires an assigned IPv4 address. Limit unauthenticated legacy traffic to controlled networks.
+The combined launcher starts core GameSpy by default. Select additional groups explicitly.
+Standalone group launchers start all listeners in the group unless narrowed by a selection.
+See [listener configuration](configuration.md#listener-addresses-and-startup) for ports and additional binds.
 
 ## Service coverage
 

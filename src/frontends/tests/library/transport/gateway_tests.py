@@ -1,12 +1,13 @@
-from core.settings import runtime_options
 import socket
 import unittest
 from unittest.mock import patch
 
 from pydantic import ValidationError
 
+from core.configs import CONFIG
 from core.contracts.gateway import Delivery, Response
 from core.contracts.listeners import ENDPOINTS
+from core.settings import runtime_options
 from frontends.deployments import launcher
 from frontends.library.network.stream import Channel, Peers, packet_size
 from frontends.library.transport import gateway
@@ -22,16 +23,14 @@ class GatewayTests(unittest.TestCase):
             self.assertEqual(
                 launcher.selected("sce"), ["DME", "DMEUDP", "DMENat", "NP", "NPUDP"]
             )
-            self.assertEqual(launcher.endpoints("DME")[0].listening_address, "::1")
-        for key, value in (
-            ("UNISPY_CNC_MANGLER_BIND", "0.0.0.0:4321"),
-            ("UNISPY_CNC_MANGLER_BIND", "127.0.0.1:65535"),
-        ):
+            self.assertEqual(CONFIG.servers["DME"].listening_port, 10079)
+        for host, port in (("0.0.0.0", 4321), ("127.0.0.1", 65535)):
             with (
-                patch.dict(runtime_options, {key: value}),
+                patch.object(CONFIG.servers["CNCMangler"], "listening_address", host),
+                patch.object(CONFIG.servers["CNCMangler"], "listening_port", port),
                 self.assertRaises(ValueError),
             ):
-                launcher.endpoints("CNCMangler")
+                launcher.build(["CNCMangler"], "ea", True)
         with (
             patch.dict(runtime_options, UNISPY_EA_SERVICES="DME"),
             self.assertRaises(ValueError),
@@ -52,10 +51,12 @@ class GatewayTests(unittest.TestCase):
             Response(cookies=["x=a\nother: bad"])
 
     def test_http_boundaries(self):
-        with patch.dict(
-            runtime_options,
-            UNISPY_EA_SERVICES="Crysis2",
-            UNISPY_CRYSIS2_BIND="127.0.0.1:0",
+        with (
+            patch.dict(
+                runtime_options,
+                UNISPY_EA_SERVICES="Crysis2",
+            ),
+            patch.object(CONFIG.servers["Crysis2"], "listening_port", 0),
         ):
             (service,) = launcher.services("ea")
         self.addCleanup(service.stop)
