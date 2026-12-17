@@ -286,3 +286,7 @@ On the backend only, create common/credentials/common/game_auth.json with restri
 GameSpy uses the lower-case game name. FESL uses one shared mapping. Enable only the entries you need. For a new GameSpy account use the registered email or username@unispy.invalid and enter the current six digits as password. FESL creates the account and persona on first successful login. Each successful registration or sign-in consumes one code. Games that automatically sign in with the registration password will need a manual retry with the next code.
 
 Existing password accounts retain their old credentials. Linked accounts require UniSpyNet even when the mapping is removed. Unmapped games retain legacy registration, so do not enter codes in them. Never distribute the backend key to players.
+
+## Desktop listener selection
+
+From src, run `python -m frontends.desktop direct electronic_arts gamespy` to start only those groups. Run `python -m frontends.desktop dns electronic_arts gamespy` separately for matching DNS overrides. Supply one or more groups from common/dns/dns.json. Unselected domains go upstream. No system DNS settings or config files are modified. The standalone server commands keep their original defaults. Use the normal backend and configured ports, including the required permission for privileged ports.
