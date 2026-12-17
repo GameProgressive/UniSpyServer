@@ -101,7 +101,9 @@ Paths are relative to the repository root.
   individual features. Import them from that module in switchers and tests.
 - Keep reusable handler bases in `abstractions/handler.py`. Connection state,
   codecs, socket adapters and switchers retain their existing responsibilities.
-  A nested protocol or protocol version owns its own handlers.py.
+  A nested protocol or protocol version owns its own handlers.py. SSL Edge
+  keeps its handshake command in applications/handlers.py and its low-level
+  socketserver adapter in server_launcher.py.
 
 ### Integration and verification
 

@@ -2,18 +2,18 @@
 
 import socketserver
 
-
 from core.configs import CONFIG
-from frontends.library.extentions.debug_helper import DebugHelper
+from frontends.gamespy.ssl_edge.applications.handlers import HandshakeHandler
 from frontends.library.abstractions.client import ClientBase
 from frontends.library.abstractions.connections import ServerParams
 from frontends.library.abstractions.server_launcher import ServiceBase, ServicesFactory
+from frontends.library.extentions.debug_helper import DebugHelper
 from frontends.library.network.tcp_handler import (
     TcpConnection,
     TcpService,
     _ThreadingTcpServer,
 )
-from frontends.library.transport.local import LocalHandler, LocalSwitcher
+from frontends.library.transport.local import LocalSwitcher
 
 from .config import EdgeConfig
 from .edge import Edge
@@ -24,11 +24,6 @@ def _configuration() -> EdgeConfig:
     return EdgeConfig.from_config().model_copy(
         update={"bind_addr": (entry.listening_address, entry.listening_port)}
     )
-
-
-class HandshakeHandler(LocalHandler):
-    def execute(self, edge):
-        edge.handle(self._client.connection.handler.request)
 
 
 class Switcher(LocalSwitcher):
