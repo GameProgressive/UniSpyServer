@@ -39,7 +39,11 @@ from frontends.gamespy.protocols.direct2game.applications import (
 from frontends.gamespy.protocols.patch_tracking.applications import (
     server_launcher as patch_tracking,
 )
-from frontends.library.abstractions.server_launcher import ServicesFactory
+from frontends.gamespy.protocols.web_services.applications.client import (
+    Client as WebClient,
+)
+from frontends.library.abstractions.server_launcher import ServiceBase, ServicesFactory
+from frontends.library.network.http_handler import HttpsService
 from frontends.nintendo_wifi_connection.protocols.dls1.applications import (
     server_launcher as dls1,
 )
@@ -100,6 +104,13 @@ from frontends.sony_computer_entertainment.protocols.svo.applications import (
 from frontends.team17.protocols.content.applications import server_launcher as content
 
 listeners = gamespy_services()
+listeners.append(
+    ServiceBase(
+        config_name="WebServicesHTTPS",
+        client_cls=WebClient,
+        network_server_cls=HttpsService,
+    )
+)
 listeners.append(tony_hawk.Service())
 listeners.append(neverwinter_nights_master.Service())
 listeners.append(blaze_redirector.Service())

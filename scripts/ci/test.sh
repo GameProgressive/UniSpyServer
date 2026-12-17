@@ -123,7 +123,7 @@ expected_online=10
 if [[ $MODE == direct ]]; then
     python -c 'from frontends.library.network.tls.identity import CERTIFICATE_PEM; import sys; sys.stdout.buffer.write(CERTIFICATE_PEM)' > "$CI_WORK/web.pem"
     frontend_entry=scripts/ci/frontend.py
-    expected_online=56
+    expected_online=57
 fi
 PYTHONPATH="$CI_WORK/frontends" python -u scripts/ci/launch.py "$CI_WORK/frontend-config" "$frontend_entry" >"$CI_WORK/frontend.log" 2>&1 &
 children+=("$!")
@@ -203,8 +203,10 @@ if [[ $MODE == direct ]]; then
     python scripts/ci/launch.py "$CI_WORK/config" scripts/ci/protocols_live.py | tee -a "$report/sdk.txt"
     python scripts/ci/launch.py "$CI_WORK/config" scripts/ci/dwc_live.py | tee -a "$report/sdk.txt"
     services='{"protocol":"gamespy","name":"WebServices","online":true}'
-    post_internal services "$services" | python -c 'import json,sys; assert [s["listening_port"] for s in json.load(sys.stdin)] == [18080]'
-    result=$(curl --max-time 10 -fsS --cacert "$CI_WORK/web.pem" https://127.0.0.1:18080/st_highscore/top_1.txt)
+    post_internal services "$services" | python -c 'import json,sys; assert sorted(s["listening_port"] for s in json.load(sys.stdin)) == [18080, 18443]'
+    result=$(curl --max-time 10 -fsS http://127.0.0.1:18080/st_highscore/top_1.txt)
+    [[ $result == 0 ]]
+    result=$(curl --max-time 10 -fsS --cacert "$CI_WORK/web.pem" https://127.0.0.1:18443/st_highscore/top_1.txt)
     [[ $result == 0 ]]
     kill -TERM "${children[1]}"
     wait "${children[1]}"

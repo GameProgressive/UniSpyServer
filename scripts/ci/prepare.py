@@ -97,6 +97,12 @@ else:
     overrides["AUTH_KEY"] = sys.argv[1] + "/auth.pem"
 overrides["RELAY_SIGNING_KEY"] = secrets.token_hex(32)
 if mode == "direct":
+    # The pinned SDK speaks HTTP on 18080. Give the TLS probe its own lease.
+    servers["WebServicesHTTPS"] = {
+        **servers["WebServices"],
+        "server_id": "0349ef86-f9a9-4334-8ecb-623f3d781e49",
+        "listening_port": 18443,
+    }
     overrides.update(
         {
             k: v.format(work=work)
@@ -111,7 +117,7 @@ if mode == "direct":
                 "BLAZE_REDIRECTOR_SERVER_INSTANCE_HOST": "127.0.0.1",
                 "BLAZE_REDIRECTOR_SERVER_INSTANCE_PORT": "42127",
                 "BLAZE_REDIRECTOR_SERVER_INSTANCE_SECURE": "1",
-                "WEBSERVICES_TLS": "on",
+                "WEBSERVICES_TLS": "off",
                 "FESL_TLS": "on",
             }.items()
         }

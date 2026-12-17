@@ -47,9 +47,10 @@ The pinned SAKE probe supplies a placeholder ticket. The Python test harness
 prepares a temporary copy of the SDK test client that logs into GP and uses
 the live ticket for its SAKE requests. The SDK checkout stays unchanged.
 The live jobs wait for the eleven GameSpy services, including CDKey.
-The direct job enables HTTPS on WebServices with the shared frontend certificate.
-It verifies service registration, a TLS request to WebServices, and graceful
-unregistration. Unit tests generate their own legacy test credentials.
+The direct job keeps WebServices on HTTP port 18080 for the SDK. A second
+WebServices listener uses a distinct UUID and serves HTTPS on port 18443.
+CI checks both registrations, requests the same resource on each port,
+verifies the shared frontend certificate and checks graceful unregistration. Unit tests generate their own legacy test credentials.
 
 The direct job also starts all twelve [DWC listeners](dwc/README.md) on
 loopback alongside the other protocol listeners. The Python client in
