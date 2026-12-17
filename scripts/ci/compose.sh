@@ -14,7 +14,7 @@ services = json.load(sys.stdin)["services"]
 assert services["backends"]["depends_on"]["migrate"]["condition"] == "service_completed_successfully"
 assert services["migrate"]["depends_on"]["postgresql"]["condition"] == "service_healthy"
 for name, service in services.items():
-    for module in re.findall(r"python -u -m ([a-z0-9_.]+)", str(service.get("command"))):
+    for module in re.findall(r"python -u -m (?:core[.]launch [a-z0-9_-]+ )?([a-z0-9_.]+)", str(service.get("command"))):
         path = pathlib.Path("../../src", *module.split("."))
         assert path.with_suffix(".py").is_file() or (path / "__main__.py").is_file(), name
     for volume in service.get("volumes", []):
@@ -23,10 +23,17 @@ for name, service in services.items():
             assert source.is_file() and source.is_relative_to(pathlib.Path("../../common/config").resolve()), name
             if name not in ("backends", "migrate"):
                 assert source.name != "backend.json", name
-            if source.parent.name == "private" and name != "backends":
-                assert (name, source.name) in {("ea", "ea.json"), ("matchbot", "ea_matchbot.json"), ("gamespy-pcm", "gamespy_pcm.json"), ("gamespy-natneg", "relay.json")}, name
-            if source.name == "gamespy_pcm.json":
-                assert name in ("backends", "gamespy-pcm"), name
+        if volume["target"].startswith("/unispy-server/common/credentials/"):
+            source = pathlib.Path(volume["source"]).resolve()
+            relative = source.relative_to(pathlib.Path("../../common/credentials").resolve()).as_posix()
+            allowed = {
+                "ea": {"ea"},
+                "matchbot": {"ea_matchbot"},
+                "gamespy-pcm": {"gamespy_pcm"},
+                "gamespy-natneg": {"relay"},
+                "backends": {"common", "gamespy", "gamespy_pcm", "relay", "dwc", "sce", "bioware"},
+            }
+            assert source.is_dir() and relative in allowed.get(name, set()), name
     if name != "postgresql":
         assert not any(k.startswith("UNISPY_") for k in (service.get("environment") or {})), name
 '

@@ -30,7 +30,7 @@ sha256sum infrastructure.tar.gz > SHA256SUMS
 smoke=$(mktemp -d)
 # Let the runner own the bind mount so it can unlink container-written logs.
 mkdir "$smoke/log"
-cp -r common docker configure.py SHA256SUMS "$smoke/"
+cp -r common docker src configure.py SHA256SUMS "$smoke/"
 ln -s "$out"/unispy-*.tar.gz "$out/deployment/infrastructure.tar.gz" "$smoke/"
 cd "$smoke"
 sha256sum -c SHA256SUMS

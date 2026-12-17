@@ -1,6 +1,5 @@
 """Exercise the real, split frontend/backend deployment with disposable credentials."""
 
-import os
 from core.settings import runtime_options
 import socket
 import ssl
@@ -27,9 +26,9 @@ def connect(port):
 
 
 def tls(port):
-    ctx = ssl.create_default_context(
-        cafile=runtime_options["UNISPY_SSL_EDGE_MODERN_CERT_FILE"]
-    )
+    from frontends.library.network.tls.identity import CERTIFICATE_PEM
+
+    ctx = ssl.create_default_context(cadata=CERTIFICATE_PEM.decode("ascii"))
     return ctx.wrap_socket(connect(port), server_hostname=HOST)
 
 

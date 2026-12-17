@@ -21,9 +21,7 @@ class Service(ServiceBase):
         ):
 
             class HttpsService(HttpService):
-                tls = TlsAcceptor(
-                    TlsConfig.from_files("WEBSERVICES", allow_legacy=True)
-                )
+                tls = TlsAcceptor(TlsConfig.shared("WEBSERVICES", allow_legacy=True))
 
             network = HttpsService
         super().__init__(

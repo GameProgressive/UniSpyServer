@@ -15,14 +15,15 @@ from frontends.library.network.relay.session import (
 
 from ..aggregates.exceptions import RegistrationError
 from .adapter import Adapter
+from frontends.library.network.tls.identity import CERTIFICATE_PEM
 from .player import PlayerTunnel
 
 
 async def run(args, adapter):
     config = configuration(True, wire.ALPN)
     config.verify_mode = ssl.CERT_REQUIRED
-    if args.ca:
-        config.load_verify_locations(args.ca)
+    config.cadata = CERTIFICATE_PEM
+    config.server_name = "unispy.invalid"
     key = read_key(args.client_key)
     delay = 1
     while True:
@@ -102,6 +103,5 @@ if __name__ == "__main__":
     parser.add_argument("--nat-port", type=int, default=27901)
     parser.add_argument("--mode", choices=["relay", "auto"], default="relay")
     parser.add_argument("--qr-port", type=int, default=0)
-    parser.add_argument("--ca")
     parser.add_argument("--client-key", required=True)
     asyncio.run(main(parser.parse_args()))

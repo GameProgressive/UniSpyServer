@@ -43,29 +43,6 @@ with Session(create_engine("postgresql+psycopg://")) as db, db.begin():
 if mode in ("unit", "direct"):
     (work / "server.json").write_text('{"mode":"direct"}')
 else:
-    subprocess.run(
-        [
-            "openssl",
-            "req",
-            "-x509",
-            "-newkey",
-            "rsa:2048",
-            "-nodes",
-            "-days",
-            "1",
-            "-subj",
-            "/CN=localhost",
-            "-addext",
-            "subjectAltName=IP:127.0.0.1",
-            "-keyout",
-            "key",
-            "-out",
-            "cert",
-        ],
-        cwd=work,
-        check=True,
-        stderr=subprocess.DEVNULL,
-    )
     keys = []
     for index in (2, 3):
         file = work / f"k{index}"
@@ -78,7 +55,6 @@ else:
                     "mode": client_mode,
                     "bind": f"127.0.0.{index}",
                     "server": "127.0.0.1",
-                    "ca": str(work / "cert"),
                     "client_key": str(file),
                 }
             )
@@ -87,8 +63,6 @@ else:
         json.dumps(
             {
                 "mode": "auto" if mode == "mixed" else mode,
-                "cert": str(work / "cert"),
-                "key": str(work / "key"),
                 "clients": keys,
             }
         )
@@ -96,18 +70,12 @@ else:
 
 # Generate separate JSON fixtures, including a combined view for integration tests.
 import base64
-from copy import deepcopy
+
 
 configs = {
     p.stem: json.loads(p.read_text()) for p in Path("common/config").glob("*.json")
 }
 c = configs["backend"] = json.loads(Path("common/backend.example.json").read_text())
-configs.update(
-    {
-        "private/" + p.stem: json.loads(p.read_text())
-        for p in Path("common/private.example").glob("*.json")
-    }
-)
 c["postgresql"].update(
     server="127.0.0.1",
     port=5432,
@@ -151,11 +119,7 @@ if mode == "direct":
                 "SSL_EDGE_ENABLED": "1",
                 "SSL_EDGE_BIND_ADDR": "127.0.0.1:18443",
                 "SSL_EDGE_UPSTREAM_ADDR": "127.0.0.1:18080",
-                "SSL_EDGE_MODERN_CERT_FILE": "{work}/edge.pem",
-                "SSL_EDGE_MODERN_KEY_FILE": "{work}/edge.key",
                 "FESL_TLS": "on",
-                "NP_TLS_CERT": "{work}/edge.pem",
-                "NP_TLS_KEY": "{work}/edge.key",
             }.items()
         }
     )
@@ -173,40 +137,21 @@ if mode == "direct":
     overrides["PKMN_GAMESYNC_BASIC_AUTH_HEADER"] = (
         "Basic " + base64.b64encode(secrets.token_bytes(24)).decode()
     )
-    for service in ("FESL", "BLAZE_REDIRECTOR"):
-        overrides[service + "_TLS_CERT_FILE"] = str(work / "edge.pem")
-        overrides[service + "_TLS_KEY_FILE"] = str(work / "edge.key")
 
 
 def write_role(name, exclude="", **extra):
     directory = work / name
     directory.mkdir()
-    (directory / "private").mkdir()
-    remaining = {**overrides, **extra}
-    for module, data in deepcopy(configs).items():
-        for section, fields in data.get("options", {}).items():
-            for key in fields:
-                option = f"{section}_{key}".upper()
-                if option in remaining:
-                    fields[key] = remaining.pop(option)
-        if (
-            exclude == "backend"
-            and module.startswith("private/")
-            and module
-            not in (
-                "private/gamespy_pcm",
-                "private/relay",
-                "private/ea",
-                "private/ea_matchbot",
-            )
-        ):
-            continue
-        if exclude == "frontend" and module in ("private/ea", "private/ea_matchbot"):
-            continue
+    for module, data in configs.items():
         if module != exclude:
             (directory / (module + ".json")).write_text(json.dumps(data))
-    if remaining:
-        raise ValueError(list(remaining))
+    # Only the CI runner consumes these disposable test inputs.
+    inputs = {**overrides, **extra}
+    if exclude == "backend":
+        inputs.pop("RELAY_SIGNING_KEY", None)
+    fixture = work / (name + ".fixture")
+    fixture.touch(mode=0o600)
+    fixture.write_text(json.dumps({"UNISPY_" + k: v for k, v in inputs.items()}))
 
 
 write_role("config")

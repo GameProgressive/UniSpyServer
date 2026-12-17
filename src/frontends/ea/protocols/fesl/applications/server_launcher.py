@@ -22,7 +22,7 @@ class Service(ListenerService):
             runtime_options.get("UNISPY_FESL_TLS", "off")
         ):
             return None
-        return TlsAcceptor(TlsConfig.from_files("FESL", allow_legacy=True))
+        return TlsAcceptor(TlsConfig.shared("FESL", allow_legacy=True))
 
 
 if __name__ == "__main__":

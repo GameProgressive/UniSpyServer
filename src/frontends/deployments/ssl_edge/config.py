@@ -14,6 +14,7 @@ from pydantic import (
 
 type Address = tuple[str, Annotated[int, Field(gt=0, le=65535)]]
 from frontends.library.network.tls.config import TlsConfig
+from frontends.library.network.tls.identity import identity_files
 
 _PREFIX = "UNISPY_SSL_EDGE_"
 _DNS_LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
@@ -113,4 +114,6 @@ class EdgeConfig(TlsConfig):
                 settings[field] = _host_certs(value)
             else:
                 settings[field] = value
+        if not any(name.endswith(("_identity", "host_certs")) for name in settings):
+            settings["default_identity"] = identity_files()
         return cls.model_validate(settings)

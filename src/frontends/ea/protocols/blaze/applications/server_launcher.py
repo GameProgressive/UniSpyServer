@@ -14,7 +14,7 @@ class Service(ListenerService):
 
     @staticmethod
     def tls_for(spec: Endpoint) -> TlsAcceptor | None:
-        return TlsAcceptor(TlsConfig.from_files("BLAZE_REDIRECTOR", allow_legacy=True))
+        return TlsAcceptor(TlsConfig.shared("BLAZE_REDIRECTOR", allow_legacy=True))
 
 
 if __name__ == "__main__":

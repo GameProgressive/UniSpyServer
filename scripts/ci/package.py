@@ -66,14 +66,17 @@ def stage(dest: Path, tag: str):
     if re.search(r"^\s*(COPY|INSERT|TRUNCATE|DROP)\b", sql, re.M | re.I):
         raise ValueError("Unexpected data or destructive SQL in schema")
     (dest / "common/UniSpy_pg.sql").write_text(sql)
-    shutil.copytree(
-        "common/config",
-        dest / "common/config",
-        ignore=shutil.ignore_patterns("backend.json", "bfmc.json", "private"),
-    )
+    (dest / "common/config").mkdir()
+    for name in ("gamespy", "frontend", "logging", "unittest"):
+        path = Path("common/config") / (name + ".json")
+        if "options" in json.loads(path.read_text()):
+            raise ValueError(f"Upgrade legacy options before packaging {path}")
+        shutil.copyfile(path, dest / path)
     cfg = json.loads(Path("common/backend.example.json").read_text())
     cfg.pop("mongodb", None)
-    shutil.copytree("common/private.example", dest / "common/private.example")
+    (dest / "src/core").mkdir(parents=True)
+    for filename in ("__init__.py", "credentials.py"):
+        shutil.copyfile(Path("src/core") / filename, dest / "src/core" / filename)
     cfg["postgresql"]["password"] = ""
     (dest / "common/backend.example.json").write_text(json.dumps(cfg, indent=2))
     shutil.copyfile("docker/configure.py", dest / "configure.py")

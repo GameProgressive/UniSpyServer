@@ -1,9 +1,9 @@
 # Nintendo DWC GameStats2
 
 GameStats2 registers under protocol `dwc` and listens on port 18087 by
-default. Use `dwc.json → options.dwc.services=GameStats2` to run only this listener,
+default. Use `CONFIG.dwc.dwc.services=GameStats2` to run only this listener,
 or add GameStats2 to a list of DWC listeners. Set
-`dwc.json → options.dwc_gamestats2.bind` on the frontend to select an address and
+`CONFIG.dwc.dwc_gamestats2.bind` on the frontend to select an address and
 port.
 
 ## Provision titles
@@ -31,7 +31,7 @@ awk '/^COPY dwc_gamestats2_titles /{records=1;next} /^\\\.$/{exit} records' "$SE
 ```
 
 The backend reads enabled titles on demand. Title lookup is case-insensitive.
-`dwc.json → options.dwc_gamestats2.titles` optionally provides comma-separated
+`CONFIG.dwc.dwc_gamestats2.titles` optionally provides comma-separated
 `gamename:key` entries and overrides database rows, including disabled
 ones. Remove matching overrides when disabling a title. Unknown titles return 404.
 
@@ -43,7 +43,7 @@ title salt followed by the challenge with SHA-1. Its second GET to the same
 endpoint supplies the hex digest in `hash` and URL-safe Base64 packet in
 `data`, keeping the same `pid`. Each challenge is scoped to a
 title, endpoint and pid. A failed proof consumes the challenge. The default
-lifetime is 120 seconds. Set `dwc.json → options.dwc_gamestats2.challenge_ttl_secs`
+lifetime is 120 seconds. Set `CONFIG.dwc.dwc_gamestats2.challenge_ttl_secs`
 on the backend to change it. GameStats2 verifies the legacy game protocol
 proof. It does not independently authenticate ownership of the supplied pid.
 
@@ -63,10 +63,10 @@ local GTS or Plaza backend.
 ## Restrict exports
 
 Production is the default. The backend denies exports unless the frontend's
-observed client IP appears in `dwc.json → options.dwc_gamestats2.admin_allowed_ips`
+observed client IP appears in `CONFIG.dwc.dwc_gamestats2.admin_allowed_ips`
 as an exact, comma-separated IPv4 or IPv6 address. A shared reverse proxy
 or SSL Edge address would authorize every client behind it. Keep that address
-off the list. Setting `dwc.json → options.dwc_gamestats2.environment=development`
+off the list. Setting `CONFIG.dwc.dwc_gamestats2.environment=development`
 allows unrestricted export and is suitable only on an isolated test network.
 
 The optional query parameters are sort (0 ascending or 1 descending), region

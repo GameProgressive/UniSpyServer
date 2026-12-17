@@ -1,13 +1,5 @@
 {
   "backend": {
     "url": "unispy_backends:8080"
-  },
-  "options": {
-    "gateway": {
-      "bind_ip": null
-    },
-    "publishers": {
-      "services": null
-    }
   }
 }

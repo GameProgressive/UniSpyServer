@@ -16,3 +16,5 @@ src/.*
 **/*.key
 **/*.p12
 **/.env*
+common/credentials/**
+common/legacy-settings/**

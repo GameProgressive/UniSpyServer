@@ -172,3 +172,5 @@ src/unispy
 /common/config/bfmc.json
 /docker/compose/.env
 /common/config/private/
+/common/credentials/
+/common/legacy-settings/

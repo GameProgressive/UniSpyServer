@@ -4,9 +4,9 @@ Run the common DWC migration. Select the two HTTP listeners with
 the following fields in `common/config/dwc.json` on the frontend.
 
 ~~~sh
-# dwc.json → options.dwc.services = WiiConnect24,MKWRace
-# dwc.json → options.wiiconnect24.bind = 127.0.0.1:8097
-# dwc.json → options.mkw_race.bind = 127.0.0.1:8086
+# CONFIG.dwc.dwc.services = WiiConnect24,MKWRace
+# CONFIG.dwc.wiiconnect24.bind = 127.0.0.1:8097
+# CONFIG.dwc.mkw_race.bind = 127.0.0.1:8086
 ~~~
 
 Use an isolated network for old clients. The console protocols carry credentials
@@ -16,10 +16,10 @@ operator token disables its routes. The server ships without course archives or 
 
 ## WiiConnect24
 
-Set a persistent random **dwc.json → options.wiiconnect24.hash_key** on the backend before
+Set a persistent random **CONFIG.dwc.wiiconnect24.hash_key** on the backend before
 registering consoles. Losing or changing this key invalidates stored mail
 credentials. Without it the mail endpoints return 503. The variable
-dwc.json → options.wiiconnect24.mail_interval_minutes defaults to 10.
+CONFIG.dwc.wiiconnect24.mail_interval_minutes defaults to 10.
 
 The console posts to account.cgi, check.cgi, send.cgi, receive.cgi and
 delete.cgi under /cgi-bin/. Registration returns a random password and mail
@@ -29,7 +29,7 @@ accounts, up to eight recipients per message and sixteen messages per request.
 The mailbox replays unacknowledged messages before delivering a new batch.
 Deletion only removes messages previously returned to that recipient.
 
-Set dwc.json → options.wiiconnect24.internal_token on the backend to use these paths under
+Set CONFIG.dwc.wiiconnect24.internal_token on the backend to use these paths under
 /internal/wiiconnect24/ with Authorization set to Bearer followed by the token.
 
 | Path | Method | Fields |
@@ -59,9 +59,9 @@ preserve rank positions. The latter reads the local GameSpy friend list.
 As in the reference implementation the console supplies its profile ID.
 Run this service on a trusted game network.
 
-Set dwc.json → options.mkw_race.internal_token on the backend. POST JSON to the following
+Set CONFIG.dwc.mkw_race.internal_token on the backend. POST JSON to the following
 paths under /internal/mkw-race/ with a bearer token. Use game_id 1687 for
-the default download service or set dwc.json → options.mkw_race.download_game_id.
+the default download service or set CONFIG.dwc.mkw_race.download_game_id.
 
 | Path | Required fields in addition to game_id |
 | --- | --- |
@@ -94,7 +94,7 @@ The wc24-mail builder supports challenge, challenge_script, records, inv_reply
 and visible_invite in mail.kind. Its JSON result can be submitted to the
 WiiConnect24 mail route. Building a message alone never queues it.
 
-Run the backend tests in a disposable CI database with unittest.json → options.test.postgres=1.
+Run the backend tests in a disposable CI database with CONFIG.unittest.test.postgres=1.
 
 ~~~sh
 python -m unittest tests.integration.dwc.wc24.dwc_wc24_tests tests.integration.dwc.mkw.dwc_mkw_tests

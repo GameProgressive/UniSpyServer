@@ -26,7 +26,7 @@ Other GameSpy services still require their usual endpoints. Local DNS or launche
   Keep this listener private. The existing service calls the FastAPI backend.
   Relayed gameplay uses hop-by-hop encryption. Authorized direct gameplay uses a separate end-to-end QUIC connection.
 - Each player needs a distinct random 32-byte transport key. Send it privately
-  to that player only. Never distribute the server private key. These keys are
+  to that player only. The shared TLS key is public and does not identify a player. These keys are
   independent of GameSpy credentials. Use a dedicated relay and allowlist for
   a trusted group. The first authorized client to claim a cookie/role owns it
   until expiry. This version has no matchmaking-issued session authorization.
@@ -35,13 +35,13 @@ Other GameSpy services still require their usual endpoints. Local DNS or launche
 ## Integrated launchers
 
 Install requirements-relay.txt alongside the usual dependencies. Set
-`common.json → options.relay.config` **per process** to a JSON file. Use absolute paths for
-key and certificate files. Leaving the variable unset preserves legacy behavior.
+`CONFIG.common.relay.config` **per process** to a JSON file. Use absolute paths for
+player key files. Leaving the variable unset preserves legacy behavior.
 An unreadable or invalid file fails startup.
 
 | Mode | Relay frontend | Player |
 | --- | --- | --- |
-| direct | Leave the relay stopped. Set gamespy.json → options.natneg.mode=direct on the API to skip relay selection. | Original full frontend, no local tunnel. |
+| direct | Leave the relay stopped. Set CONFIG.gamespy.natneg.mode=direct on the API to skip relay selection. | Original full frontend, no local tunnel. |
 | relay | QUIC relay only | Local adapter, no peer disclosure or direct probes |
 | auto | Permit encrypted IPv4 peer paths | Local adapter, opt in to peer probes |
 
@@ -50,7 +50,6 @@ Relay frontend example (server.json):
 ```json
 {
   "mode": "relay", "bind": "0.0.0.0", "port": 4433,
-  "cert": "/etc/unispy/server.crt", "key": "/etc/unispy/server.key",
   "clients": ["/etc/unispy/a.key", "/etc/unispy/b.key"],
   "nat_port": 27901, "qr_port": 27900
 }
@@ -61,7 +60,7 @@ Player example (player.json):
 ```json
 {
   "mode": "relay", "server": "relay.example.com", "port": 4433,
-  "client_key": "/etc/unispy/a.key", "ca": "/etc/unispy/ca.crt",
+  "client_key": "/etc/unispy/a.key",
   "bind": "127.0.0.1", "nat_port": 27901, "qr_port": 27900
 }
 ```
@@ -69,15 +68,14 @@ Player example (player.json):
 Run from the repository root with PYTHONPATH set to src. Start the API and GameSpy frontend with
 common/config/backend.json. The separate QUIC frontend owns player tunnels.
 It contacts the NATNEG and QR frontends on loopback by default. Use
-common.json → options.relay.nat_host and common.json → options.relay.qr_host for separate frontend hosts.
-Move any previous API relay certificate paths and client allowlist to the
-relay process. Never distribute server secrets to players.
+CONFIG.common.relay.nat_host and CONFIG.common.relay.qr_host for separate frontend hosts.
+Keep the client allowlist on the relay. Both endpoints use the fixed frontend TLS identity. Old cert, key and ca settings are ignored.
 
 ```bash
 python -m uvicorn backends.routers.home:app --port 8080
-# Set common.json → options.relay.config to null
+# Set CONFIG.common.relay.config to null
 python -m frontends.app
-# common.json → options.relay.config = server.json
+# CONFIG.common.relay.config = server.json
 python -m frontends.gamespy.protocols.relay.applications.server_launcher
 ```
 
@@ -85,7 +83,7 @@ Run on each player machine with its own transport key. The adapter needs
 no PostgreSQL or GameSpy auth configuration.
 
 ```bash
-# common.json → options.relay.config = player.json
+# CONFIG.common.relay.config = player.json
 python -m frontends.app
 ```
 
@@ -97,8 +95,8 @@ SDK suite. For standalone adapters, pass --qr-port 27900 to enable QR checks.
 ### Automatic routing
 
 Set both player configurations and the relay to `auto`. Set
-`gamespy.json → options.natneg.mode=auto` on the API. Only the backend holds `private/common.json → options.relay.signing_key`. Restrict access to the API to trusted frontends. The listener uses the existing
-private POST channel at `common.json → options.relay.api_url` (default
+`CONFIG.gamespy.natneg.mode=auto` on the API. Only the backend holds `common/credentials/common/relay.signing_key`. Restrict access to the API to trusted frontends. The listener uses the existing
+private POST channel at `CONFIG.common.relay.api_url` (default
 `http://127.0.0.1:8080`, Compose `http://backends:8080`). Use HTTPS across
 untrusted networks. Missing authorization leaves gameplay on the relay.
 The default installation still starts in direct mode without local adapters.
@@ -111,7 +109,7 @@ opt in. Enabling auto discloses their observed addresses to each other.
 The relay distributes grants over the authenticated player tunnels.
 
 The adapters reuse the UDP sockets that established those tunnels. Role 1
-opens the reverse NAT mapping and accepts QUIC. Role 0 checks its ephemeral
+opens the reverse NAT mapping and accepts QUIC. Role 0 checks the shared
 certificate and hostname. Both sides prove possession of the session grant
 inside QUIC and carry game data in DATAGRAM frames with ALPN
 `unispy-peer/1`. The old AES-GCM UDP format is no longer accepted.
@@ -140,19 +138,17 @@ python -m pip install -r requirements-relay.txt
 python -m unittest frontends.tests.gamespy.relay.quic_relay_tests
 umask 077
 d=$(mktemp -d)
-openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost \
-  -addext subjectAltName=IP:127.0.0.1 -keyout "$d/key" -out "$d/cert"
 openssl rand -hex 32 > "$d/a"
 openssl rand -hex 32 > "$d/b"
 
-python -m frontends.gamespy.protocols.relay.applications.server_launcher --cert "$d/cert" --key "$d/key" \
+python -m frontends.gamespy.protocols.relay.applications.server_launcher \
   --clients "$d/a" "$d/b" &
 relay=$!
 sleep 1
-python -m frontends.gamespy.protocols.relay.applications.player_launcher --server 127.0.0.1 --ca "$d/cert" \
+python -m frontends.gamespy.protocols.relay.applications.player_launcher --server 127.0.0.1 \
   --client-key "$d/a" --bind 127.0.0.2 &
 first=$!
-python -m frontends.gamespy.protocols.relay.applications.player_launcher --server 127.0.0.1 --ca "$d/cert" \
+python -m frontends.gamespy.protocols.relay.applications.player_launcher --server 127.0.0.1 \
   --client-key "$d/b" --bind 127.0.0.3 &
 second=$!
 ```
@@ -173,9 +169,7 @@ To test restart on a fresh stack, launch both pair binaries with
 print their first counts, restart only the relay using the same keys. Both
 repeat the exchange after 22 seconds. Missing datagrams are never retransmitted.
 
-For separate hosts bind the server to its reachable address, use a certificate
-matching the relay hostname and point each adapter's --server to it. Use
---ca for a private CA. The default client bind is 127.0.0.1 on each machine.
+For separate hosts, bind the server to a reachable address and point each adapter at it with --server. The client verifies the shared certificate using unispy.invalid. The default client bind is 127.0.0.1.
 The SDK probe's .2/.3 addresses are specific to the single-host test.
 
 ## Limits

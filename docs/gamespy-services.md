@@ -23,7 +23,7 @@ registry. Existing accounts and registrations are retained.
 
 ## Query Report and Server Browser
 
-Set `options.qr.query_probe` in gamespy.json to true to check the UDP return
+Set `CONFIG.gamespy.qr.query_probe` to true to check the UDP return
 path before forwarding QR1 status reports or QR2 heartbeats and keepalives.
 This is off by default. Only the observed public IPv4 sender is checked.
 Private and loopback servers keep their existing behavior. The check uses
@@ -37,7 +37,7 @@ lists through the normal backend query. The same filter and limit apply on
 each refresh. Supported predicates include comparisons, LIKE, bit masks,
 parentheses and AND/OR. A new list request replaces the previous subscription.
 To derive country and GameSpy region from IP addresses, set
-`options.server_browser.geoip_database` to a local MaxMind country database
+`CONFIG.gamespy.server_browser.geoip_database` to a local MaxMind country database
 path on the backend. With the default null value, reported fields are retained.
 
 ## Provider login compatibility
@@ -59,7 +59,7 @@ a semantic mode and, when required, a typed value. A failed change rolls
 back the whole request. The GameSpy and MLS adapters use the same admission
 policy while keeping protocol-specific directories and identities.
 
-To enable GameSpy OPER, set `options.chat.operator_ids` in `gamespy.json` to a
+To enable GameSpy OPER, set `CONFIG.gamespy.chat.operator_ids` to a
 comma-separated list of trusted GameSpy profile IDs. The default is empty.
 OPER checks the namespace-zero unique nickname, email and stored credential.
 All listed operators have KILL and policy administration rights. Keep the
@@ -75,7 +75,7 @@ Deleting a rule affects subsequent joins. Existing members keep their roles.
 
 GPCM delivers buddy requests, approvals and presence changes to local clients
 by default. For multiple GPCM frontends, set the same private value in
-`private/gamespy_pcm.json` under `options.gpcm.signing_key` on the backend and PCM frontend.
+`common/credentials/gamespy_pcm/gpcm.signing_key` on the backend and PCM frontend.
 Use at least 32 random printable ASCII characters without spaces. Leave the
 key null for a single frontend. With a key configured, the backend publishes
 events in the current PostgreSQL transaction. Frontends subscribe through
@@ -105,13 +105,13 @@ Files in the same game are shared, independently of record permissions.
 
 | JSON field | Where to set | Default |
 | --- | --- | --- |
-| gamespy.json → options.sake.file_max_upload_bytes | Frontend and backend | 33554432 |
-| gamespy.json → options.sake.file_owner_quota_bytes | Backend, per game and owner | 268435456 |
-| gamespy.json → options.sake.file_require_session | Backend | 0 |
+| CONFIG.gamespy.sake.file_max_upload_bytes | Frontend and backend | 33554432 |
+| CONFIG.gamespy.sake.file_owner_quota_bytes | Backend, per game and owner | 268435456 |
+| CONFIG.gamespy.sake.file_require_session | Backend | 0 |
 
 Legacy SDK file requests identify a profile by pid alone. Anyone knowing a
 valid profile ID can claim that identity in this mode. For clients able to send
-a SessionToken header, set gamespy.json → options.sake.file_require_session=1 to enforce it.
+a SessionToken header, set CONFIG.gamespy.sake.file_require_session=1 to enforce it.
 A supplied token must always match the game and profile. File retention is
 operator-managed.
 
@@ -124,7 +124,7 @@ and updates player Elo for eligible results. The Red Alert 3 PC version 5
 rules also support Ranked_1v1 and Ranked_2v2.
 
 To enable free-for-all Elo for a dedicated report version, set
-`options.atlas.ffa_place_keys` in `gamespy.json` to a space-separated string
+`CONFIG.gamespy.atlas.ffa_place_keys` to a space-separated string
 of `gameID:version:keyID` entries. For example, `"15:7:23"` selects player
 string key 23 (ARENA_FFA_PLACE) for game 15 version 7. Leave it null to
 preserve existing scoring. The built-in Red Alert 3 PC version 5 rules take
@@ -154,7 +154,7 @@ frontend can render the corresponding XML response.
 
 ### ATLAS scoring configuration
 
-Set `options.atlas.rules_directory` in gamespy.json to a backend directory.
+Set `CONFIG.gamespy.atlas.rules_directory` to a backend directory.
 Each file is named `<gameID>-<version>.xml`, for example `15-7.xml`.
 Missing files use built-in rules. Invalid files reject the submission.
 A file overrides the default Elo and FFA policy for its game and version.
@@ -205,7 +205,7 @@ computes its proof from a player secret and the match challenge. By default
 the server uses the stored account value. A GP password digest cannot verify
 a proof built from the original cleartext password.
 
-For independent GameStats credentials, set `private/gamespy.json → options.gamestats.keys_file` on
+For independent GameStats credentials, set `common/credentials/gamespy/gamestats.keys_file` on
 all backend workers and the management process. Use a private JSON object
 mapping decimal profile IDs to dedicated secret strings. Give clients the
 matching GameStats secret. Do not store GP passwords in this file. When set,

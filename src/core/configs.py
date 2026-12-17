@@ -3,7 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, field_validator, Field
 from .module_settings import ProtocolSettings
-from .settings import documents, listeners
+from .settings import documents, listeners, modules
 
 from .listener import ServerConfig as ServerConfig
 
@@ -105,7 +105,7 @@ class UniSpyServerConfig(ProtocolSettings):
 
 CONFIG = UniSpyServerConfig.model_validate(
     {
-        **dict(documents["_modules"]),
+        **dict(modules),
         "backend": documents.get("backend"),
         "frontend": documents.get("frontend"),
         "servers": listeners,

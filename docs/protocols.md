@@ -16,10 +16,10 @@ Example for a local test with a backend URL of http://127.0.0.1:8080 in the conf
 
 ```sh
 export PYTHONPATH=src
-# frontend.json → options.gateway.bind_ip = 127.0.0.1
-# ea.json → options.ea.services = Theater,Crysis2
-# sce.json → options.sce.services = MUIS,MAS,MLS,DME,SVO
-# frontend.json → options.publishers.services = PT,Team17,PublicAPI
+# deployments.py / gateway.bind_ip = 127.0.0.1
+# CONFIG.ea.ea.services = Theater,Crysis2
+# CONFIG.sce.sce.services = MUIS,MAS,MLS,DME,SVO
+# deployments.py / publishers.services = PT,Team17,PublicAPI
 python -m uvicorn backends.routers.home:app --host 127.0.0.1 --port 8080
 ```
 

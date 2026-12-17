@@ -113,6 +113,34 @@ class EdgeTests(unittest.TestCase):
             root.wrap_socket(sock, server_hostname=host, suppress_ragged_eofs=False)
         )
 
+    def test_shared_listener_and_quic_identity(self):
+        from frontends.gamespy.protocols.relay.applications.path import (
+            Identity as PeerIdentity,
+        )
+        from frontends.library.network.tls.identity import CERTIFICATE_PEM
+
+        expected = ssl.PEM_cert_to_DER_cert(CERTIFICATE_PEM.decode("ascii"))
+        self.assertEqual(PeerIdentity.der, expected)
+        self.assertLessEqual(len(expected), 900)
+        configs: list[TlsConfig] = [EdgeConfig.from_config({})]
+        configs.extend(
+            TlsConfig.shared(service)
+            for service in ("BLAZE_REDIRECTOR", "FESL", "NP", "WEBSERVICES")
+        )
+        client = ssl.create_default_context(cadata=CERTIFICATE_PEM.decode("ascii"))
+        for config in configs:
+            acceptor = TlsAcceptor(config)
+            left, right = socket.socketpair()
+            with left, right:
+                left.settimeout(3)
+                right.settimeout(3)
+                future = self.pool.submit(acceptor.accept, left)
+                with client.wrap_socket(right, server_hostname="localhost") as conn:
+                    server, _ = future.result(timeout=3)
+                    assert isinstance(server, ssl.SSLSocket)
+                    with server:
+                        self.assertEqual(conn.getpeercert(binary_form=True), expected)
+
     def test_protocol_tls_policy(self):
         from frontends.ea.protocols.blaze.applications.server_launcher import (
             Service as Blaze,
@@ -128,13 +156,8 @@ class EdgeTests(unittest.TestCase):
             self.assertIsNone(NP.tls_for(ENDPOINTS["NPUDP"]))
             self.assertIsNone(Fesl.tls_for(ENDPOINTS["FESL"]))
             for service, name in ((NP, "NP"), (Blaze, "BlazeRedirector")):
-                with self.assertRaises(ValueError):
-                    service.tls_for(ENDPOINTS[name])
-            runtime_options.update(
-                UNISPY_FESL_TLS="on",
-                UNISPY_FESL_TLS_CERT_FILE=str(self.default[0]),
-                UNISPY_FESL_TLS_KEY_FILE=str(self.default[1]),
-            )
+                self.assertIsInstance(service.tls_for(ENDPOINTS[name]), TlsAcceptor)
+            runtime_options["UNISPY_FESL_TLS"] = "on"
             for name in ("FESL", "FESLServer"):
                 self.assertIsInstance(Fesl.tls_for(ENDPOINTS[name]), TlsAcceptor)
 

@@ -53,7 +53,9 @@ class ModeTests(unittest.TestCase):
     def paths(self, wrong_cert=False):
         identity = Identity()
         key = secrets.token_bytes(32)
-        der = Identity().der if wrong_cert else identity.der
+        der = identity.der
+        if wrong_cert:
+            der = der[:-1] + bytes([der[-1] ^ 1])
         return (
             PeerPath((1, 0), bytes.fromhex("7f000001abcd") + key + der, identity),
             PeerPath((1, 1), bytes.fromhex("7f000001abcd") + key, identity),

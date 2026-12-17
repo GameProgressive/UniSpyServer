@@ -7,11 +7,9 @@ services:
     profiles:
     - sce
     volumes:
+    - ${UNISPY_PROTOCOLS_SCE_TLS_DIR:-/etc/unispy/protocols/sce}:/run/unispy/sce:ro
     - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
     - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
-    - ../../../common/config/sce.json:/unispy-server/common/config/sce.json:ro
-    - ../../../common/config/docker/sce.json:/unispy-server/common/config/defaults.json:ro
-    - ${UNISPY_PROTOCOLS_SCE_TLS_DIR:-/etc/unispy/protocols/sce}:/run/unispy/sce:ro
     ports:
     - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:10071:10071
     - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:10075:10075
@@ -25,7 +23,7 @@ services:
     - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:10060:10060
     - 127.0.0.1:8171:8171
     - 127.0.0.1:18111:18111
-    command: python -u -m frontends.sce.server_launcher
+    command: python -u -m core.launch sce frontends.sce.server_launcher
     pull_policy: never
 networks:
   default:

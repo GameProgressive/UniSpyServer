@@ -2,6 +2,7 @@
 
 from core.settings import runtime_options
 from typing import Self
+from .identity import identity_files
 
 from pydantic import (
     BaseModel,
@@ -43,15 +44,11 @@ class TlsConfig(BaseModel):
         return self
 
     @classmethod
-    def from_files(cls, name: str, *, allow_legacy: bool = False) -> Self:
+    def shared(cls, name: str, *, allow_legacy: bool = False) -> Self:
         prefix = f"UNISPY_{name}_"
-        cert = runtime_options.get(prefix + "TLS_CERT_FILE")
-        key = runtime_options.get(prefix + "TLS_KEY_FILE")
-        if not cert or not key:
-            raise ValueError(f"TLS certificate and key required for {name}")
         legacy = allow_legacy and TypeAdapter(bool).validate_python(
             runtime_options.get(prefix + "ALLOW_LEGACY", "0")
         )
         return cls.model_validate(
-            {"default_identity": (cert, key), "allow_legacy": legacy}
+            {"default_identity": identity_files(), "allow_legacy": legacy}
         )

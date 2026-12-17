@@ -18,23 +18,16 @@ services:
         condition: service_completed_successfully
     restart: always
     volumes:
-    - ../../common/config/private/bioware.json:/unispy-server/common/config/private/bioware.json:ro
-    - ../../common/config/private/common.json:/unispy-server/common/config/private/common.json:ro
-    - ../../common/config/private/dwc.json:/unispy-server/common/config/private/dwc.json:ro
-    - ../../common/config/private/gamespy.json:/unispy-server/common/config/private/gamespy.json:ro
-    - ../../common/config/private/gamespy_pcm.json:/unispy-server/common/config/private/gamespy_pcm.json:ro
-    - ../../common/config/private/relay.json:/unispy-server/common/config/private/relay.json:ro
-    - ../../common/config/private/sce.json:/unispy-server/common/config/private/sce.json:ro
-    - ../../common/config/activision.json:/unispy-server/common/config/activision.json:ro
+    - ../../common/credentials/bioware:/unispy-server/common/credentials/bioware:ro
+    - ../../common/credentials/common:/unispy-server/common/credentials/common:ro
+    - ../../common/credentials/dwc:/unispy-server/common/credentials/dwc:ro
+    - ../../common/credentials/gamespy:/unispy-server/common/credentials/gamespy:ro
+    - ../../common/credentials/gamespy_pcm:/unispy-server/common/credentials/gamespy_pcm:ro
+    - ../../common/credentials/relay:/unispy-server/common/credentials/relay:ro
+    - ../../common/credentials/sce:/unispy-server/common/credentials/sce:ro
     - ../../common/config/backend.json:/unispy-server/common/config/backend.json:ro
-    - ../../common/config/bioware.json:/unispy-server/common/config/bioware.json:ro
-    - ../../common/config/dwc.json:/unispy-server/common/config/dwc.json:ro
-    - ../../common/config/ea.json:/unispy-server/common/config/ea.json:ro
     - ../../common/config/gamespy.json:/unispy-server/common/config/gamespy.json:ro
     - ../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
-    - ../../common/config/common.json:/unispy-server/common/config/common.json:ro
-    - ../../common/config/sce.json:/unispy-server/common/config/sce.json:ro
-    - ../../common/config/team17.json:/unispy-server/common/config/team17.json:ro
     - ${UNISPY_PROTOCOLS_BACKEND_DIR:-/etc/unispy/protocols/backend}:/run/unispy/backend:ro
     - ../../log:/root/Downloads/unispy_server/log
     ports:

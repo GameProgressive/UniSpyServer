@@ -1,12 +1,12 @@
 # GameSpy UDP relay
 
-Set `options.urs.enabled` to true in `common/config/common.json` and start `gamespy-natneg` or run `PYTHONPATH=src python -m frontends.gamespy.protocols.natneg.applications.server_launcher`. The combined launcher uses the same factory. The optional IPv4 relay retains its gamespy/URS registration for discovery. Stop the old standalone container before upgrading to free its ports. Sessions expire on restart.
+Set `CONFIG.common.urs.enabled` to true in the source defaults and start `gamespy-natneg` or run `PYTHONPATH=src python -m frontends.gamespy.protocols.natneg.applications.server_launcher`. The combined launcher uses the same factory. The optional IPv4 relay retains its gamespy/URS registration for discovery. Stop the old standalone container before upgrading to free its ports. Sessions expire on restart.
 
-In Compose, replace the former node hostname with `http://gamespy-natneg:30720` on a trusted private network and enable `options.urs.allow_private_http`. The backend sets membership and idle limits before requesting a binding. The listener enforces socket ownership, verifies NAT negotiation pings and cleans up idle sockets. Unset the API URL to use local negotiation fallback.
+In Compose, replace the former node hostname with `http://gamespy-natneg:30720` on a trusted private network and enable `CONFIG.gamespy.urs.allow_private_http`. The backend sets membership and idle limits before requesting a binding. The listener enforces socket ownership, verifies NAT negotiation pings and cleans up idle sockets. Unset the API URL to use local negotiation fallback.
 
-Set a dedicated random `private/relay.json → options.urs.api_token` of at least 32 printable ASCII characters without spaces on the node and backend. Every control request needs this Bearer token. The default control bind is `127.0.0.1:30720`. Set `common.json → options.urs.api_url=http://127.0.0.1:30720` on the backend to enable allocation. For a remote API use a trusted HTTPS reverse proxy. Setting `common.json → options.urs.allow_private_http=1` also allows an IPv4 destination in 10/8, 172.16/12 or 192.168/16 on an isolated network. The backend resolves and pins the destination for each POST. An invalid URL, bad token or unavailable configured node fails allocation.
+Set a dedicated random `common/credentials/relay/urs.api_token` of at least 32 printable ASCII characters without spaces on the node and backend. Every control request needs this Bearer token. The default control bind is `127.0.0.1:30720`. Set `CONFIG.common.urs.api_url=http://127.0.0.1:30720` on the backend to enable allocation. For a remote API use a trusted HTTPS reverse proxy. Setting `CONFIG.common.urs.allow_private_http=1` also allows an IPv4 destination in 10/8, 172.16/12 or 192.168/16 on an isolated network. The backend resolves and pins the destination for each POST. An invalid URL, bad token or unavailable configured node fails allocation.
 
-| Lowercase field in common.json → options.urs | Default | Meaning |
+| Lowercase field in CONFIG.common.urs | Default | Meaning |
 | --- | --- | --- |
 | API_BIND | 127.0.0.1:30720 | Private HTTP control endpoint |
 | BIND_IP, ADVERTISE_IP | 0.0.0.0, 127.0.0.1 | UDP bind and address sent to players |

@@ -120,10 +120,7 @@ backend
 # GameSpy NATNEG also handles gameplay on the same registration.
 expected_online=10
 if [[ $MODE == direct ]]; then
-    # An ephemeral certificate and a real upstream exercise the shared TLS listener.
-    openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost \
-        -addext subjectAltName=IP:127.0.0.1 -keyout "$CI_WORK/edge.key" \
-        -out "$CI_WORK/edge.pem" 2>"$CI_WORK/openssl.log"
+    python -c 'from frontends.library.network.tls.identity import CERTIFICATE_PEM; import sys; sys.stdout.buffer.write(CERTIFICATE_PEM)' > "$CI_WORK/edge.pem"
     expected_online=57
 fi
 PYTHONPATH="$CI_WORK/frontends" python -u scripts/ci/launch.py "$CI_WORK/frontend-config" frontends.app >"$CI_WORK/frontend.log" 2>&1 &

@@ -1,4 +1,4 @@
-"""Typed module settings. Services may mount only the sections they use."""
+"""Built-in protocol defaults. None delegates to the protocol implementation."""
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -56,45 +56,31 @@ class CommonUrsOptions(Options):
     bind_ip: str | None = None
     bytes_per_sec: str | None = None
     enabled: bool | None = None
-    max_packet_size: int | None = None
-    max_participants: int | None = None
-    max_sessions: int | None = None
+    max_packet_size: int | None = 2048
+    max_participants: int | None = 8
+    max_sessions: int | None = 4096
     node_id: str | None = None
     packets_per_sec: str | None = None
     port_end: int | None = None
-    port_start: int | None = None
+    port_start: int | None = 31000
     region: str | None = None
     session_bytes_per_sec: str | None = None
     session_packets_per_sec: str | None = None
-    session_ttl_secs: int | None = None
+    session_ttl_secs: int | None = 120
     api_token: str | None = None
 
 
 class CommonSslEdgeOptions(Options):
     allow_legacy: bool | None = None
     bind_addr: str | None = None
-    cert_file: str | None = None
     client_hello_timeout_secs: int | None = None
     drain_grace_secs: int | None = None
     enabled: bool | None = None
-    gamespy_cert_file: str | None = None
-    gamespy_key_file: str | None = None
     handshake_timeout_secs: int | None = None
-    host_certs: str | None = None
     idle_timeout_secs: int | None = None
-    key_file: str | None = None
     max_connections: int | None = None
     max_http_bytes: int | None = None
-    modern_cert_file: str | None = None
-    modern_host_certs: str | None = None
-    modern_key_file: str | None = None
-    nds_cert_file: str | None = None
-    nds_key_file: str | None = None
-    sce_dnas_cert_file: str | None = None
-    sce_dnas_key_file: str | None = None
     sce_dnas_upstream_addr: str | None = None
-    tls_record_cert_file: str | None = None
-    tls_record_key_file: str | None = None
     upstream_addr: str | None = None
     upstream_connect_timeout_secs: int | None = None
     upstream_proxy_protocol: str | None = None
@@ -249,12 +235,10 @@ class DwcSettings(Options):
 class EaBlazeRedirectorOptions(Options):
     allow_legacy: bool | None = None
     bind: str | None = None
-    max_frame_bytes: int | None = None
+    max_frame_bytes: int | None = 1048576
     server_instance_host: str | None = None
     server_instance_port: int | None = None
     server_instance_secure: str | None = None
-    tls_cert_file: str | None = None
-    tls_key_file: str | None = None
 
 
 class EaCncManglerOptions(Options):
@@ -312,8 +296,6 @@ class EaFeslOptions(Options):
     theater_host: str | None = None
     theater_server_port: int | None = None
     tls: str | None = None
-    tls_cert_file: str | None = None
-    tls_key_file: str | None = None
 
 
 class EaTheaterOptions(Options):
@@ -343,7 +325,7 @@ class GamespyAtlasOptions(Options):
 
 
 class GamespyQrOptions(Options):
-    query_probe: bool | None = None
+    query_probe: bool | None = False
 
 
 class GamespyServerBrowserOptions(Options):
@@ -356,8 +338,8 @@ class GamespyGpcmOptions(Options):
 
 class GamespyAccountWebOptions(Options):
     bind: str | None = None
-    max_requests_per_sec_per_ip: int | None = None
-    reminder_cooldown_secs: int | None = None
+    max_requests_per_sec_per_ip: int | None = 1
+    reminder_cooldown_secs: int | None = 300
 
 
 class GamespyArcadeOptions(Options):
@@ -389,7 +371,7 @@ class GamespyDirect2gameOptions(Options):
 
 
 class GamespyNatnegOptions(Options):
-    mode: str | None = None
+    mode: str | None = "auto"
     public_ip: str | None = None
 
 
@@ -398,20 +380,18 @@ class GamespyPtOptions(Options):
 
 
 class GamespySakeOptions(Options):
-    file_max_upload_bytes: int | None = None
-    file_owner_quota_bytes: int | None = None
+    file_max_upload_bytes: int | None = 33554432
+    file_owner_quota_bytes: int | None = 268435456
     file_require_session: str | None = None
 
 
 class GamespyWebservicesOptions(Options):
     tls: str | None = None
-    tls_cert_file: str | None = None
-    tls_key_file: str | None = None
     allow_legacy: bool | None = None
 
 
 class GamespyChatOptions(Options):
-    operator_ids: str | None = None
+    operator_ids: str | None = ""
 
 
 class GamespyGamestatsOptions(Options):
@@ -517,8 +497,6 @@ class SceMuisOptions(Options):
 class SceNpOptions(Options):
     bind: str | None = None
     seed_servers: str | None = None
-    tls_cert: str | None = None
-    tls_key: str | None = None
     udp_bind: str | None = None
 
 

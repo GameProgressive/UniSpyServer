@@ -9,12 +9,9 @@ services:
     volumes:
     - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
     - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
-    - ../../../common/config/common.json:/unispy-server/common/config/common.json:ro
-    - ../../../common/config/docker/ssl-edge.json:/unispy-server/common/config/defaults.json:ro
-    - ${UNISPY_SSL_EDGE_CERT_DIR:-/etc/unispy/ssl-edge}:/run/ssl-edge:ro
     ports:
     - 443:443
-    command: python -u -m frontends.deployments.ssl_edge.server_launcher
+    command: python -u -m core.launch ssl-edge frontends.deployments.ssl_edge.server_launcher
     pull_policy: never
 networks:
   default:

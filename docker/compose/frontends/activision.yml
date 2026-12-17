@@ -8,13 +8,11 @@ services:
     - activision
     - publishers
     volumes:
-    - ../../../common/config/activision.json:/unispy-server/common/config/activision.json:ro
     - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
     - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
-    - ../../../common/config/docker/activision.json:/unispy-server/common/config/defaults.json:ro
     ports:
     - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:8112:8112
-    command: python -u -m frontends.activision.protocols.th.applications.server_launcher
+    command: python -u -m core.launch activision frontends.activision.protocols.th.applications.server_launcher
     pull_policy: never
 networks:
   default:

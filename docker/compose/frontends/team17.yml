@@ -10,11 +10,9 @@ services:
     volumes:
     - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
     - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
-    - ../../../common/config/team17.json:/unispy-server/common/config/team17.json:ro
-    - ../../../common/config/docker/team17.json:/unispy-server/common/config/defaults.json:ro
     ports:
     - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:8113:8113
-    command: python -u -m frontends.team17.protocols.content.applications.server_launcher
+    command: python -u -m core.launch team17 frontends.team17.protocols.content.applications.server_launcher
     pull_policy: never
 networks:
   default:

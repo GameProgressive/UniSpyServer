@@ -14,7 +14,7 @@ Verify that `common/config/` uses container-reachable database and backend addre
 The following example starts the backend and three HTTP listeners on loopback. Specify the desired services after `up -d` to avoid starting unrelated listeners.
 
 ```sh
-# ea.json → options.ea.services = Crysis2
+# CONFIG.ea.ea.services = Crysis2
 docker compose -f docker/compose/compose.yml up -d --build ea activision team17
 curl -f http://127.0.0.1:8099/webdata/pc/permissions.xml
 curl -f -H 'Host: www.thugonline.com' http://127.0.0.1:8112/levels/dir_list.txt
@@ -25,11 +25,11 @@ EA and SCE accept comma-separated listener names or `all`. Selecting a bundled l
 
 | Profile | Selection variable | Default listeners |
 | --- | --- | --- |
-| ea | `ea.json → options.ea.services` | Theater, CNCOnline, CNCLadder, CNCMangler, Crysis2 |
-| sce | `sce.json → options.sce.services` | MUIS, MAS, MLS, DME, SVO, DNAS |
+| ea | `CONFIG.ea.ea.services` | Theater, CNCOnline, CNCLadder, CNCMangler, Crysis2 |
+| sce | `CONFIG.sce.sce.services` | MUIS, MAS, MLS, DME, SVO, DNAS |
 | publishers | Compose service names | PT, Arcade, BFMC, AccountWeb, Brigades, Direct2Game, NWMaster, TonyHawk, Team17, PublicAPI |
-| matchbot | `ea.json → options.cnc_matchbot` | One outbound client using the chat service |
-| gamespy-natneg (optional relay) | `common.json → options.urs` | One UDP relay node with a separate control API |
+| matchbot | `CONFIG.ea.cnc_matchbot` | One outbound client using the chat service |
+| gamespy-natneg (optional relay) | `CONFIG.common.urs` | One UDP relay node with a separate control API |
 
 EA and SCE reserve their full port lists even when a subset of listeners is selected. Individual publisher containers publish only their own ports. These modules bind host ports to 127.0.0.1 by default. Set `UNISPY_PROTOCOLS_HOST_IP` to an assigned IPv4 address for a controlled deployment. MUIS administration (8171), DNAS (18111), PublicAPI (8114) and URS administration (30720) stay on host loopback. Other containers on the shared network can reach those listeners directly, so limit network membership to trusted services. Keep legacy authentication and unverified uploads away from public networks.
 
@@ -41,8 +41,8 @@ EA and SCE reserve their full port lists even when a subset of listeners is sele
 | matchbot | None | None |
 | gamespy-natneg (optional relay) | 30720 | 31000–31031 |
 
-The `sce` service now reads `sce.json → options.medius.rsa_n`, `sce.json → options.medius.rsa_d` and
-`sce.json → options.mas.ps3_hello_file`. For PS3, put the template in the SCE mount
+The `sce` service now reads `CONFIG.sce.medius.rsa_n`, `CONFIG.sce.medius.rsa_d` and
+`CONFIG.sce.mas.ps3_hello_file`. For PS3, put the template in the SCE mount
 (`UNISPY_PROTOCOLS_SCE_TLS_DIR`) and set the path inside the container, for
 example `/run/unispy/sce/hello.bin`. The backend-only directory is inaccessible
 to this listener. Keep account configuration and database credentials on the
@@ -52,11 +52,11 @@ For additional NWMaster addresses or custom listener ports, adjust the correspon
 
 ## Optional relay and presence notifications
 
-Set `common.json → options.urs.enabled=true` on gamespy-natneg. This requires a separate `private/relay.json → options.urs.api_token` of at least 32 printable ASCII characters without spaces on the backend and relay. Set `common.json → options.urs.advertise_ip` to an IPv4 address reachable by clients. Compose reserves 32 UDP ports by default. The `common.json → options.urs.port_start` and `common.json → options.urs.port_end` settings control both the published range and the node allocation pool.
+Set `CONFIG.common.urs.enabled=true` on gamespy-natneg. This requires a separate `common/credentials/relay/urs.api_token` of at least 32 printable ASCII characters without spaces on the backend and relay. Set `CONFIG.common.urs.advertise_ip` to an IPv4 address reachable by clients. Compose reserves 32 UDP ports by default. The `CONFIG.common.urs.port_start` and `CONFIG.common.urs.port_end` settings control both the published range and the node allocation pool.
 
-Set `common.json → options.urs.api_url` on the backend to enable relay allocation. The backend requires HTTPS for a remote control API except on loopback. For an isolated Compose network with trusted containers only, explicitly set `common.json → options.urs.allow_private_http=1` and `common.json → options.urs.api_url=http://gamespy-natneg:30720`. Keep that HTTP exception disabled on other networks. Leave the URL unset to keep the normal direct path.
+Set `CONFIG.common.urs.api_url` on the backend to enable relay allocation. The backend requires HTTPS for a remote control API except on loopback. For an isolated Compose network with trusted containers only, explicitly set `CONFIG.common.urs.allow_private_http=1` and `CONFIG.common.urs.api_url=http://gamespy-natneg:30720`. Keep that HTTP exception disabled on other networks. Leave the URL unset to keep the normal direct path.
 
-For optional BFMC clan notifications, set `gamespy.json → options.bfmc.notifications=1` and start the `gamespy-pcm` service. Both the backend and presence service receive the shared `private/gamespy_pcm.json → options.bfmc.signing_key`.
+For optional BFMC clan notifications, set `CONFIG.gamespy.bfmc.notifications=1` and start the `gamespy-pcm` service. Both the backend and presence service receive the shared `common/credentials/gamespy_pcm/bfmc.signing_key`.
 
 ## Upgrading listener keys and stored content
 
@@ -69,9 +69,9 @@ are marked for encryption at delivery.
 
 | Frontend | Private settings | Container directory |
 | --- | --- | --- |
-| EA | `ea.json → options.fesl.login_crypto_private_key_file` and the [Crysis 2 keys and salts](ea/titles.md) | `/run/unispy/ea` |
-| SCE | `sce.json → options.sce_dnas.material_file` | `/run/unispy/sce` |
-| Publishers | `bioware.json → options.nwmaster.creation_key_file` | `/run/unispy/publishers` |
+| EA | `CONFIG.ea.fesl.login_crypto_private_key_file` and the [Crysis 2 keys and salts](ea/titles.md) | `/run/unispy/ea` |
+| SCE | `CONFIG.sce.sce_dnas.material_file` | `/run/unispy/sce` |
+| Publishers | `CONFIG.bioware.nwmaster.creation_key_file` | `/run/unispy/publishers` |
 
 The publisher directory comes from `UNISPY_PROTOCOLS_PUBLISHERS_DIR`
 (default `/etc/unispy/protocols/publishers`). Reuse the existing keys
@@ -79,17 +79,11 @@ when moving files. Keep the DNAS registry master seed on the backend.
 
 ## Private files and protocol setup
 
-The backend receives `UNISPY_PROTOCOLS_BACKEND_DIR` (default `/etc/unispy/protocols/backend`) as a read-only mount at `/run/unispy/backend`. Backend file settings such as `private/sce.json → options.mas.users_file` must reference paths inside the container. The listener containers receive separate certificate directories. Keep private keys out of the repository and upload directories.
+The backend receives `UNISPY_PROTOCOLS_BACKEND_DIR` (default `/etc/unispy/protocols/backend`) as a read-only mount at `/run/unispy/backend`. Backend file settings such as `common/credentials/sce/mas.users_file` must reference paths inside the container. Keep backend secrets and login signing keys outside the repository.
 
-For signed GameSpy requests, place the login signing key in the separate `UNISPY_PROTOCOLS_WEB_DIR` directory (default `/etc/unispy/protocols/web`). Set `gamespy.json → options.auth.key` to its path under `/run/unispy/web` and `gamespy.json → options.auth.public_key` to its matching public PEM under `/run/unispy/backend`. Start the web service as well when clients need to obtain login certificates.
+For signed GameSpy requests, place the login signing key in the separate `UNISPY_PROTOCOLS_WEB_DIR` directory (default `/etc/unispy/protocols/web`). Set `CONFIG.gamespy.auth.key` to its path under `/run/unispy/web` and `CONFIG.gamespy.auth.public_key` to its matching public PEM under `/run/unispy/backend`. Start the web service as well when clients need to obtain login certificates.
 
-| Additional listener | Host directory setting | Required PEM files |
-| --- | --- | --- |
-| FESL | `UNISPY_PROTOCOLS_EA_TLS_DIR` (default `/etc/unispy/protocols/ea`) | `fesl.crt`, `fesl.key` |
-| BlazeRedirector | Same EA directory | `blaze.crt`, `blaze.key` |
-| NP | `UNISPY_PROTOCOLS_SCE_TLS_DIR` (default `/etc/unispy/protocols/sce`) | `np.crt`, `np.key` |
-
-Prepare these files before selecting those listeners or requesting all EA or SCE services. FESL defaults to TLS in Compose. Other listener-specific requirements include the Blaze target, Medius key material, DNAS registration and operator-supplied game data.
+FESL, Blaze and NP use the [shared frontend identity](configuration.md#shared-frontend-tls-identity). FESL defaults to TLS in Compose. Other listener-specific requirements include the Blaze target, Medius key material, DNAS registration and operator-supplied game data.
 
 - [FESL and Theater](ea/sessions.md), [C&C and MatchBot](ea/cnc.md), [Crysis 2 and Blaze](ea/titles.md)
 - [Medius](sce/accounts.md), [NP, DNAS and SVO](sce/network.md)

@@ -24,13 +24,13 @@ PYTHONPATH=src python -m uvicorn backends.routers.home:app --host 127.0.0.1 --po
 ```
 
 ```sh
-# dwc.json → options.dwc.services = NAS,GameStats2,DLS1
-# dwc.json → options.dwc.bind_ip = 127.0.0.1
+# CONFIG.dwc.dwc.services = NAS,GameStats2,DLS1
+# CONFIG.dwc.dwc.bind_ip = 127.0.0.1
 PYTHONPATH=src python -m frontends.dwc.server_launcher
 ```
 
 Use `python -m frontends.app` for a combined GameSpy and DWC frontend.
-Run only one launcher on a given address and port. Set `dwc.json → options.dwc.services=all`
+Run only one launcher on a given address and port. Set `CONFIG.dwc.dwc.services=all`
 to start every DWC listener. An explicit comma-separated list overrides
 the server entries in the configuration. If the variable is absent the
 launcher selects configured DWC entries by registry name. Without such
@@ -39,7 +39,7 @@ launcher starts none.
 
 ## Listener reference
 
-The default bind IP is 0.0.0.0. Set `dwc.json → options.dwc.bind_ip` to change the default,
+The default bind IP is 0.0.0.0. Set `CONFIG.dwc.dwc.bind_ip` to change the default,
 or use the corresponding registry name as a server configuration entry with
 a stable UUID, listening address and port. A service-specific bind variable
 takes precedence. Specify a literal address such as `127.0.0.1:8090` or
@@ -85,7 +85,7 @@ the DLS1 host and private GameStats2 keys. Game Sync sessions are issued
 by a trusted provider. No public token minting endpoint is provided.
 
 For TLS, point a separate [SSL Edge](../ssl-edge.md) instance at the
-desired HTTP listener, for example `common.json → options.ssl_edge.upstream_addr=127.0.0.1:8090`.
+desired HTTP listener, for example `CONFIG.common.ssl_edge.upstream_addr=127.0.0.1:8090`.
 Leave PROXY protocol off. Preserve the existing GameSpy upstream if it
 shares the host. Use a separate address or port for the second edge.
 Keep legacy protocols disabled on public networks. Test each game's
@@ -99,7 +99,7 @@ The migration service includes DWC on both new and existing volumes.
 docker compose -f docker/compose/env.yml up -d
 ```
 
-After setting service options in dwc.json, start the optional profile.
+After updating the DWC defaults in src/core/module_settings.py, start the optional profile.
 
 ```sh
 docker compose -f docker/compose/compose.yml --profile dwc up -d --build

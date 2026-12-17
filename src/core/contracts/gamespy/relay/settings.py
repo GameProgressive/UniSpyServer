@@ -9,6 +9,14 @@ from pydantic import BaseModel, ConfigDict, Field, FilePath, model_validator
 
 class Settings(BaseModel):
     model_config = ConfigDict(extra="forbid", validate_default=True)
+
+    @model_validator(mode="before")
+    @classmethod
+    def drop_legacy_tls_paths(cls, data):
+        if isinstance(data, dict):
+            return {k: v for k, v in data.items() if k not in ("cert", "key", "ca")}
+        return data
+
     mode: Literal["direct", "auto", "relay"]
     bind: str = "127.0.0.1"
     port: int = Field(default=4433, ge=1, le=65535)
@@ -19,7 +27,6 @@ class Settings(BaseModel):
 class Player(Settings):
     server: str | None = None
     client_key: FilePath | None = None
-    ca: FilePath | None = None
 
     @model_validator(mode="after")
     def validate_tunnel(self):
@@ -29,14 +36,12 @@ class Player(Settings):
 
 
 class Relay(Settings):
-    cert: FilePath | None = None
-    key: FilePath | None = None
     clients: list[FilePath] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def validate_tunnel(self):
-        if self.mode != "direct" and not (self.cert and self.key and self.clients):
-            raise ValueError("QUIC relay requires cert, key and clients")
+        if self.mode != "direct" and not self.clients:
+            raise ValueError("QUIC relay requires clients")
         return self
 
 

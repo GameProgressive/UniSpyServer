@@ -3,11 +3,11 @@
 Apply `common/migrations/publishers.sql` after the shared protocol schemas. Start the frontend gateway with the same backend configuration as the other protocols.
 
 ```sh
-# frontend.json → options.publishers.services = PT,Arcade
+# deployments.py / publishers.services = PT,Arcade
 PYTHONPATH=src python -m frontends.deployments.publishers
 ```
 
-The default ports are 8085 for PT and 8110 for Arcade. Override `gamespy.json → options.pt.bind` and `gamespy.json → options.arcade.bind` on the frontend. Hosts matter for preserved documents, search and ladder APIs. Forward the original `Host` header. Some clients include credentials in URLs. Keep the listener and its REST transport on a private network, terminate TLS where supported, and exclude query strings and bodies from access logs.
+The default ports are 8085 for PT and 8110 for Arcade. Override `CONFIG.gamespy.pt.bind` and `CONFIG.gamespy.arcade.bind` on the frontend. Hosts matter for preserved documents, search and ladder APIs. Forward the original `Host` header. Some clients include credentials in URLs. Keep the listener and its REST transport on a private network, terminate TLS where supported, and exclude query strings and bodies from access logs.
 
 ## Patch tracking
 
@@ -36,7 +36,7 @@ Populate the following `gamespy` tables from trusted sources. Publish related ro
 
 `/software/imglib/` accepts authenticated binary user files up to 64 KiB and profile images up to 2 MiB. Portraits must be 96 by 96 pixels and icons 20 by 16 pixels. Accepted JPEG, PNG, GIF, BMP and supported PSD composites are re-encoded as JPEG. Upload paths are derived from the authenticated profile. Public file paths use the profile ID split into millions, thousands and units, followed by a filename or five-digit image number.
 
-`/software/chatclubs/club.aspx` provides owner-only room management using the existing profile verifier. Add `arcade.user_rooms.create` to subscription capabilities for eligible room creators. A profile may own five rooms. Private passwords require `private/gamespy.json → options.arcade.room_key` on every backend worker, containing the same protected Fernet key. Without this key public rooms remain available. The HTTP directory is independent of live PeerChat policy replication.
+`/software/chatclubs/club.aspx` provides owner-only room management using the existing profile verifier. Add `arcade.user_rooms.create` to subscription capabilities for eligible room creators. A profile may own five rooms. Private passwords require `common/credentials/gamespy/arcade.room_key` on every backend worker, containing the same protected Fernet key. Without this key public rooms remain available. The HTTP directory is independent of live PeerChat policy replication.
 
 `/crashupload.aspx` accepts private reports of up to 8 MiB. Storage stops at 1024 reports or 256 MiB of bodies. Restrict access to `arcade_crash_reports` and arrange retention or archival to release capacity.
 
@@ -44,6 +44,6 @@ Populate the following `gamespy` tables from trusted sources. Publish related ro
 
 For `<game>.arenasdk.gamespy.com`, publish `arcade_arena_ladders` and `arcade_arena_endpoints`. Supply `arcade_arena_teams` and optional `arcade_arena_members` for a team snapshot, or set all three `atlas_` binding columns on an endpoint for live Atlas player standings. `/ladderstats.sdk` handles `action=COUNT` and `/ladderrank.sdk` returns ranks for a profile across two requested ladders.
 
-Set `gamespy.json → options.arcade.ra3_ratings=1` on the backend for `redalert3services.gamespy.com/GetPlayerLadderRatings.aspx`. The `gp` parameter must be an active Python GP ticket in the shared PostgreSQL database. This endpoint respects account and partner restrictions, reads `redalert3pc` Atlas version 5 player statistics and returns ranks for `Ranked_1v1` and `Ranked_2v2`. It never falls back to an archived page.
+Set `CONFIG.gamespy.arcade.ra3_ratings=1` on the backend for `redalert3services.gamespy.com/GetPlayerLadderRatings.aspx`. The `gp` parameter must be an active Python GP ticket in the shared PostgreSQL database. This endpoint respects account and partner restrictions, reads `redalert3pc` Atlas version 5 player statistics and returns ranks for `Ranked_1v1` and `Ranked_2v2`. It never falls back to an archived page.
 
 The service supports host-scoped captures, search, selected portal redirects, and SDK data. Historical web assets must be provided by the operator. The original Rust service's full template-specific portal rewriting and archive publication tooling are outside this implementation.

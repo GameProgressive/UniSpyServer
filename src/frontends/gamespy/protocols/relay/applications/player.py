@@ -40,12 +40,8 @@ class PlayerTunnel(Tunnel):
 
     async def check_paths(self):
         assert self.identity is not None
-        rotate_at = asyncio.get_running_loop().time() + 6 * 86400
         while self.established:
             now = asyncio.get_running_loop().time()
-            if now >= rotate_at:
-                self.identity = Identity()
-                rotate_at = now + 6 * 86400
             for game in self.adapter.games.values():
                 if game.next_offer <= now and now - game.last < 115:
                     self.send(

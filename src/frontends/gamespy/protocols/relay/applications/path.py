@@ -7,7 +7,6 @@ import secrets
 import socket
 import ssl
 import time
-from datetime import UTC, datetime, timedelta
 
 from aioquic._buffer import Buffer
 from aioquic.quic.connection import QuicConnection
@@ -18,8 +17,8 @@ from aioquic.quic.events import (
 )
 from aioquic.quic.packet import QuicPacketType, pull_quic_header
 from cryptography import x509
-from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives import serialization
+from frontends.library.network.tls.identity import CERTIFICATE_PEM, PRIVATE_KEY_PEM
 
 import core.contracts.gamespy.relay.wire as wire
 from frontends.library.network.quic.connection import configuration
@@ -30,26 +29,11 @@ ALPN = "unispy-peer/1"
 
 
 class Identity:
-    """The private key stays on the accepting frontend."""
+    """The same compatibility identity is advertised by every player."""
 
-    def __init__(self):
-        self.key = ec.generate_private_key(ec.SECP256R1())
-        now = datetime.now(UTC)
-        name = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, NAME)])
-        self.cert = (
-            x509.CertificateBuilder()
-            .subject_name(name)
-            .issuer_name(name)
-            .public_key(self.key.public_key())
-            .serial_number(x509.random_serial_number())
-            .not_valid_before(now - timedelta(minutes=5))
-            .not_valid_after(now + timedelta(days=7))
-            .add_extension(
-                x509.SubjectAlternativeName([x509.DNSName(NAME)]), critical=False
-            )
-            .sign(self.key, hashes.SHA256())
-        )
-        self.der = self.cert.public_bytes(serialization.Encoding.DER)
+    key = serialization.load_pem_private_key(PRIVATE_KEY_PEM, password=None)
+    cert = x509.load_pem_x509_certificate(CERTIFICATE_PEM)
+    der = cert.public_bytes(serialization.Encoding.DER)
 
 
 class PeerPath:
@@ -63,8 +47,7 @@ class PeerPath:
         self.config = configuration(self.client, ALPN)
         self.config.idle_timeout = 6
         if self.client:
-            cert = x509.load_der_x509_certificate(offer[38:])
-            self.config.cadata = cert.public_bytes(serialization.Encoding.PEM)
+            self.config.cadata = CERTIFICATE_PEM
             self.config.server_name = NAME
             self.config.verify_mode = ssl.CERT_REQUIRED
             self.config.token = self.token

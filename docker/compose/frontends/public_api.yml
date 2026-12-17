@@ -10,11 +10,9 @@ services:
     volumes:
     - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
     - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
-    - ../../../common/config/common.json:/unispy-server/common/config/common.json:ro
-    - ../../../common/config/docker/public_api.json:/unispy-server/common/config/defaults.json:ro
     ports:
     - 127.0.0.1:8114:8114
-    command: python -u -m frontends.public_api.protocols.service.applications.server_launcher
+    command: python -u -m core.launch public_api frontends.public_api.protocols.service.applications.server_launcher
     pull_policy: never
 networks:
   default:

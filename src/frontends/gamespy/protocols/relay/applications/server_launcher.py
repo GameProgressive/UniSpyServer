@@ -14,13 +14,15 @@ from frontends.library.network.relay.session import (
 )
 
 from .policy import Policy
+from .path import Identity
 from .server import Server
 
 
 @asynccontextmanager
 async def running(args):
     config = configuration(False, wire.ALPN)
-    config.load_cert_chain(args.cert, args.key)
+    config.certificate = Identity.cert
+    config.private_key = Identity.key
     legs = {}
     policy = Policy() if args.mode == "auto" else None
     factory = partial(
@@ -68,7 +70,5 @@ if __name__ == "__main__":
     parser.add_argument("--nat-port", type=int, default=27901)
     parser.add_argument("--qr-port", type=int, default=27900)
     parser.add_argument("--mode", choices=["relay", "auto"], default="relay")
-    parser.add_argument("--cert", required=True)
-    parser.add_argument("--key", required=True)
     parser.add_argument("--clients", nargs="+", required=True)
     asyncio.run(main(parser.parse_args()))

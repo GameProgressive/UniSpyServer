@@ -1,306 +1,239 @@
 # UniSpy configuration
 
-For a fresh source checkout run `python3 docker/configure.py` once from the repository root. It generates private `common/config/backend.json`, `common/config/private/` and `docker/compose/.env` files. For existing volumes, migrate credentials from the previous deployment instead. The template is `common/backend.example.json`.
+Run `python3 docker/configure.py` from a fresh checkout with OpenSSL installed. Offline packages use `python3 configure.py`. For existing deployments, back up the old files, stop the services and add `--upgrade` before recreating containers. Keep the database password in sync with `docker/compose/.env`.
 
+The installer preserves signing keys and database credentials. Previous JSON documents with options are archived under `common/legacy-settings/` before cleanup. This archive can contain secrets. Review custom settings against the source defaults before restarting, particularly GameSpy operator IDs, TLS endpoints and relay limits. Archived options are never loaded at startup.
 
-Edit the JSON files in `common/config/` before starting UniSpy. Restart affected processes after changes. Application settings have no environment overrides. The Python loader validates JSON using Pydantic and rejects duplicate keys and settings. Keep private copies outside version control.
+## Runtime files
 
-* `backend.json` holds PostgreSQL connection settings and is_check_public_ip.
-* `common.json` groups SSL Edge, public API, relay and URS. SSL Edge serves multiple protocols.
-* Credentials are generated from `common/private.example/`. Compose mounts private files by service. EA and Matchbot each receive separate keys. PCM shares signing keys with the backend, and NATNEG shares its URS token with the backend.
-* `gamespy.json → options.chat.operator_ids` lists GameSpy IRC operators by profile ID. Run the upgrade script to move the old backend setting before restarting.
-* `frontend.json` holds `backend.url` as host:port plus frontend defaults.
-* `private/common.json → options.relay.signing_key` signs automatic peer grants on the backend only. Without a key the backend issues no grant.
-* `private/gamespy_pcm.json → options.bfmc.signing_key` signs clan events and authenticates the notification WebSocket. Only the backend and GameSpy PCM need this file.
+* `common/config/backend.json` holds PostgreSQL settings and the public IP check.
+* `frontend.json` holds the backend endpoint. `gamespy.json` contains listeners.
+* `logging.json` and `unittest.json` contain logging and test behavior.
+* Protocol defaults live in `src/core/module_settings.py`. The names below refer to Python fields such as `CONFIG.gamespy.chat.operator_ids`. Change the corresponding model default and rebuild. Container launch values live in `src/core/deployments.py` and take precedence. JSON options are rejected.
+* `src/core/credentials.py` lists the credential files. Write each value directly to its file with mode 0600. Keep credentials outside version control. The backend shares PCM signing keys with GameSpy PCM and the URS token with NATNEG. Keep port 8080 restricted to trusted frontends.
+* The CI runner injects disposable fixtures for isolated tests. Production services never load those fixtures.
 
-For existing installations run `python3 docker/configure.py --upgrade` (offline package: `python3 configure.py --upgrade`) before recreating containers. This adds missing keys and preserves database passwords and existing signing keys. Retire the old shared configuration after all instances are upgraded. Keep port 8080 restricted to trusted listeners. The REST endpoints do not verify a frontend token. ClientInfo carries connection metadata only.
-* `logging.json` holds logging settings. Test flags live in `unittest.json`.
-* Each service file contains listener definitions under `servers` and protocol settings under `options`. Use JSON booleans, integers or strings. A null value leaves the protocol default in effect.
-* Docker mounts a service-specific JSON file from `common/config/docker/` as `defaults.json` when container defaults are needed. Explicit module values take precedence. Compose variables cover host bindings, volume paths, networking and database initialization. Keep database credentials in sync with backend.json.
-* Offline installations run `python3 configure.py` once to create backend.json and database initialization credentials. Preserve them on upgrades. Never enable `options.test.postgres` against persistent data.
+## Shared frontend TLS identity
 
-## Migration index
+All frontend TLS and QUIC listeners use the fixed certificate and RSA key in
+`src/frontends/library/network/tls/identity.py`. Installation and startup never
+generate or rotate them. File-based TLS APIs receive temporary copies of the
+same bytes. No certificate mounts are needed. TLS enablement remains specific
+to each listener.
 
-The identifiers below are retained internally for protocol parsers. Set their JSON fields directly. No export or conversion script is required.
+The key is distributed to players. Any player can impersonate a listener using
+this identity. Keep GameSpy login signing keys, backend credentials and player
+transport keys separate. The self-signed certificate expires on 2050-01-01.
 
-| Previous variable | File and field |
+## Protocol index
+
+| Internal parser identifier | Python field or credential file |
 | --- | --- |
-| `UNISPY_ACCOUNT_WEB_BIND` | `gamespy.json → options.account_web.bind` |
-| `UNISPY_ACCOUNT_WEB_MAX_REQUESTS_PER_SEC_PER_IP` | `gamespy.json → options.account_web.max_requests_per_sec_per_ip` |
-| `UNISPY_ACCOUNT_WEB_REMINDER_COOLDOWN_SECS` | `gamespy.json → options.account_web.reminder_cooldown_secs` |
-| `UNISPY_ARCADE_BIND` | `gamespy.json → options.arcade.bind` |
-| `UNISPY_ARCADE_RA3_RATINGS` | `gamespy.json → options.arcade.ra3_ratings` |
-| `UNISPY_ARCADE_ROOM_KEY` | `private/gamespy.json → options.arcade.room_key` |
-| `UNISPY_AUTH_KEY` | `gamespy.json → options.auth.key` |
-| `UNISPY_AUTH_PUBLIC_KEY` | `gamespy.json → options.auth.public_key` |
-| `UNISPY_BFMC_BIND` | `gamespy.json → options.bfmc.bind` |
-| `UNISPY_BFMC_GAMENAME` | `gamespy.json → options.bfmc.gamename` |
-| `UNISPY_BFMC_NAMESPACE_ID` | `gamespy.json → options.bfmc.namespace_id` |
-| `UNISPY_BFMC_NOTIFICATIONS` | `gamespy.json → options.bfmc.notifications` |
-| `UNISPY_BLAZE_REDIRECTOR_ALLOW_LEGACY` | `ea.json → options.blaze_redirector.allow_legacy` |
-| `UNISPY_BLAZE_REDIRECTOR_BIND` | `ea.json → options.blaze_redirector.bind` |
-| `UNISPY_BLAZE_REDIRECTOR_MAX_FRAME_BYTES` | `ea.json → options.blaze_redirector.max_frame_bytes` |
-| `UNISPY_BLAZE_REDIRECTOR_SERVER_INSTANCE_HOST` | `ea.json → options.blaze_redirector.server_instance_host` |
-| `UNISPY_BLAZE_REDIRECTOR_SERVER_INSTANCE_PORT` | `ea.json → options.blaze_redirector.server_instance_port` |
-| `UNISPY_BLAZE_REDIRECTOR_SERVER_INSTANCE_SECURE` | `ea.json → options.blaze_redirector.server_instance_secure` |
-| `UNISPY_BLAZE_REDIRECTOR_TLS_CERT_FILE` | `ea.json → options.blaze_redirector.tls_cert_file` |
-| `UNISPY_BLAZE_REDIRECTOR_TLS_KEY_FILE` | `ea.json → options.blaze_redirector.tls_key_file` |
-| `UNISPY_BRIGADES_BIND` | `gamespy.json → options.brigades.bind` |
-| `UNISPY_BRIGADES_INTERNAL_TOKEN` | `gamespy.json → options.brigades.internal_token` |
-| `UNISPY_CNC_MANGLER_BIND` | `ea.json → options.cnc_mangler.bind` |
-| `UNISPY_CNC_MATCHBOT_CDKEY` | `private/ea_matchbot.json → options.cnc_matchbot.cdkey` |
-| `UNISPY_CNC_MATCHBOT_GAME` | `ea.json → options.cnc_matchbot.game` |
-| `UNISPY_CNC_MATCHBOT_GROUPID` | `ea.json → options.cnc_matchbot.groupid` |
-| `UNISPY_CNC_MATCHBOT_NICK` | `ea.json → options.cnc_matchbot.nick` |
-| `UNISPY_CNC_MATCHBOT_PEERCHAT` | `ea.json → options.cnc_matchbot.peerchat` |
-| `UNISPY_CNC_MATCHBOT_PROFILEID` | `ea.json → options.cnc_matchbot.profileid` |
-| `UNISPY_CNC_MATCHBOT_SECRET_KEY` | `private/ea_matchbot.json → options.cnc_matchbot.secret_key` |
-| `UNISPY_CNC_ONLINE_BIND` | `ea.json → options.cnc_online.bind` |
-| `UNISPY_CNC_ONLINE_LADDER_BIND` | `ea.json → options.cnc_online.ladder_bind` |
-| `UNISPY_CNC_ONLINE_LADDER_GAME` | `ea.json → options.cnc_online.ladder_game` |
-| `UNISPY_CRYSIS2_ANTICHEAT_KEY_HEX` | `private/ea.json → options.crysis2.anticheat_key_hex` |
-| `UNISPY_CRYSIS2_ANTICHEAT_SALT_HEX` | `private/ea.json → options.crysis2.anticheat_salt_hex` |
-| `UNISPY_CRYSIS2_BIND` | `ea.json → options.crysis2.bind` |
-| `UNISPY_CRYSIS2_DATAPATCH_CVARS` | `ea.json → options.crysis2.datapatch_cvars` |
-| `UNISPY_CRYSIS2_DATAPATCH_KEY_HEX` | `private/ea.json → options.crysis2.datapatch_key_hex` |
-| `UNISPY_CRYSIS2_DATAPATCH_SALT_HEX` | `private/ea.json → options.crysis2.datapatch_salt_hex` |
-| `UNISPY_CRYSIS2_MAX_UPLOAD_BYTES` | `ea.json → options.crysis2.max_upload_bytes` |
-| `UNISPY_DIRECT2GAME_BIND` | `gamespy.json → options.direct2game.bind` |
-| `UNISPY_DLS1_BIND` | `dwc.json → options.dls1.bind` |
-| `UNISPY_DLS1_ENVIRONMENT` | `dwc.json → options.dls1.environment` |
-| `UNISPY_DLS1_INTERNAL_TOKEN` | `dwc.json → options.dls1.internal_token` |
-| `UNISPY_DLS1_MAX_REQUESTS_PER_SEC_PER_IP` | `dwc.json → options.dls1.max_requests_per_sec_per_ip` |
-| `UNISPY_DLS1_PUBLIC_URL` | `dwc.json → options.dls1.public_url` |
-| `UNISPY_DLS1_REQUIRE_TITLE_POLICY` | `dwc.json → options.dls1.require_title_policy` |
-| `UNISPY_DME_ADDRESS` | `sce.json → options.dme.address` |
-| `UNISPY_DME_BIND` | `sce.json → options.dme.bind` |
-| `UNISPY_DME_NAT_ADDRESS` | `sce.json → options.dme.nat_address` |
-| `UNISPY_DME_NAT_BIND` | `sce.json → options.dme.nat_bind` |
-| `UNISPY_DME_NAT_PORT` | `sce.json → options.dme.nat_port` |
-| `UNISPY_DME_PORT` | `sce.json → options.dme.port` |
-| `UNISPY_DME_SERVER_VERSION` | `sce.json → options.dme.server_version` |
-| `UNISPY_DME_UDP_ADDRESS` | `sce.json → options.dme.udp_address` |
-| `UNISPY_DME_UDP_BIND` | `sce.json → options.dme.udp_bind` |
-| `UNISPY_DME_UDP_PORT` | `sce.json → options.dme.udp_port` |
-| `UNISPY_DWC_BIND_IP` | `dwc.json → options.dwc.bind_ip` |
-| `UNISPY_DWC_GAMESTATS2_ADMIN_ALLOWED_IPS` | `dwc.json → options.dwc_gamestats2.admin_allowed_ips` |
-| `UNISPY_DWC_GAMESTATS2_BIND` | `dwc.json → options.dwc_gamestats2.bind` |
-| `UNISPY_DWC_GAMESTATS2_CHALLENGE_TTL_SECS` | `dwc.json → options.dwc_gamestats2.challenge_ttl_secs` |
-| `UNISPY_DWC_GAMESTATS2_ENVIRONMENT` | `dwc.json → options.dwc_gamestats2.environment` |
-| `UNISPY_DWC_GAMESTATS2_MAX_REQUESTS_PER_SEC_PER_IP` | `dwc.json → options.dwc_gamestats2.max_requests_per_sec_per_ip` |
-| `UNISPY_DWC_GAMESTATS2_TITLES` | `dwc.json → options.dwc_gamestats2.titles` |
-| `UNISPY_DWC_SERVICES` | `dwc.json → options.dwc.services` |
-| `UNISPY_EA_SERVICES` | `ea.json → options.ea.services` |
-| `UNISPY_FESL_ACTIVITY_TIMEOUT_SECS` | `ea.json → options.fesl.activity_timeout_secs` |
-| `UNISPY_FESL_ALLOW_LEGACY` | `ea.json → options.fesl.allow_legacy` |
-| `UNISPY_FESL_CLIENT_BIND` | `ea.json → options.fesl.client_bind` |
-| `UNISPY_FESL_CLIENT_BINDS` | `ea.json → options.fesl.client_binds` |
-| `UNISPY_FESL_CLIENT_SUBDOMAIN` | `ea.json → options.fesl.client_subdomain` |
-| `UNISPY_FESL_DOMAIN` | `ea.json → options.fesl.domain` |
-| `UNISPY_FESL_GAMESPY_NAMESPACEID` | `ea.json → options.fesl.gamespy_namespaceid` |
-| `UNISPY_FESL_GAMESPY_PARTNERID` | `ea.json → options.fesl.gamespy_partnerid` |
-| `UNISPY_FESL_LOGIN_CRYPTO_PRIVATE_KEY_FILE` | `ea.json → options.fesl.login_crypto_private_key_file` |
-| `UNISPY_FESL_MESSENGER_HOST` | `ea.json → options.fesl.messenger_host` |
-| `UNISPY_FESL_MESSENGER_PORT` | `ea.json → options.fesl.messenger_port` |
-| `UNISPY_FESL_REMOTE_AUTH_ISSUER` | `ea.json → options.fesl.remote_auth_issuer` |
-| `UNISPY_FESL_REMOTE_AUTH_TOKEN_TTL_SECS` | `ea.json → options.fesl.remote_auth_token_ttl_secs` |
-| `UNISPY_FESL_SERVER_BIND` | `ea.json → options.fesl.server_bind` |
-| `UNISPY_FESL_SERVER_BINDS` | `ea.json → options.fesl.server_binds` |
-| `UNISPY_FESL_SERVER_SUBDOMAIN` | `ea.json → options.fesl.server_subdomain` |
-| `UNISPY_FESL_THEATER_CLIENT_PORT` | `ea.json → options.fesl.theater_client_port` |
-| `UNISPY_FESL_THEATER_HOST` | `ea.json → options.fesl.theater_host` |
-| `UNISPY_FESL_THEATER_SERVER_PORT` | `ea.json → options.fesl.theater_server_port` |
-| `UNISPY_FESL_TLS` | `ea.json → options.fesl.tls` |
-| `UNISPY_FESL_TLS_CERT_FILE` | `ea.json → options.fesl.tls_cert_file` |
-| `UNISPY_FESL_TLS_KEY_FILE` | `ea.json → options.fesl.tls_key_file` |
-| `UNISPY_GAMESTATS_KEYS_FILE` | `private/gamespy.json → options.gamestats.keys_file` |
-| `UNISPY_GATEWAY_BIND_IP` | `frontend.json → options.gateway.bind_ip` |
-| `UNISPY_MAS_AUTO_CREATE_ACCOUNTS` | `sce.json → options.mas.auto_create_accounts` |
-| `UNISPY_MAS_BIND` | `sce.json → options.mas.bind` |
-| `UNISPY_MAS_MLS_ADDRESS` | `sce.json → options.mas.mls_address` |
-| `UNISPY_MAS_MLS_PORT` | `sce.json → options.mas.mls_port` |
-| `UNISPY_MAS_NAT_ADDRESS` | `sce.json → options.mas.nat_address` |
-| `UNISPY_MAS_NAT_PORT` | `sce.json → options.mas.nat_port` |
-| `UNISPY_MAS_PS3_HELLO_FILE` | `sce.json → options.mas.ps3_hello_file` |
-| `UNISPY_MAS_SERVER_VERSION` | `sce.json → options.mas.server_version` |
-| `UNISPY_MAS_SESSION_TTL_SECS` | `sce.json → options.mas.session_ttl_secs` |
-| `UNISPY_MAS_USERS` | `private/sce.json → options.mas.users` |
-| `UNISPY_MAS_USERS_FILE` | `private/sce.json → options.mas.users_file` |
-| `UNISPY_MEDIUS_RSA_D` | `sce.json → options.medius.rsa_d` |
-| `UNISPY_MEDIUS_RSA_N` | `sce.json → options.medius.rsa_n` |
-| `UNISPY_MKW_RACE_BIND` | `dwc.json → options.mkw_race.bind` |
-| `UNISPY_MKW_RACE_DOWNLOAD_GAME_ID` | `dwc.json → options.mkw_race.download_game_id` |
-| `UNISPY_MKW_RACE_INTERNAL_TOKEN` | `dwc.json → options.mkw_race.internal_token` |
-| `UNISPY_MKW_RACE_MAX_REQUESTS_PER_SEC_PER_IP` | `dwc.json → options.mkw_race.max_requests_per_sec_per_ip` |
-| `UNISPY_MLS_ADDRESS` | `sce.json → options.mls.address` |
-| `UNISPY_MLS_BIND` | `sce.json → options.mls.bind` |
-| `UNISPY_MLS_CHANNELS` | `sce.json → options.mls.channels` |
-| `UNISPY_MLS_DME_ADDRESS` | `sce.json → options.mls.dme_address` |
-| `UNISPY_MLS_DME_PORT` | `sce.json → options.mls.dme_port` |
-| `UNISPY_MLS_LOCATION_NAME` | `sce.json → options.mls.location_name` |
-| `UNISPY_MLS_NAT_ADDRESS` | `sce.json → options.mls.nat_address` |
-| `UNISPY_MLS_NAT_PORT` | `sce.json → options.mls.nat_port` |
-| `UNISPY_MLS_POLICY_FILE` | `sce.json → options.mls.policy_file` |
-| `UNISPY_MLS_PORT` | `sce.json → options.mls.port` |
-| `UNISPY_MLS_SERVER_VERSION` | `sce.json → options.mls.server_version` |
-| `UNISPY_MUIS_BIND` | `sce.json → options.muis.bind` |
-| `UNISPY_MUIS_HTTP_BIND` | `sce.json → options.muis.http_bind` |
-| `UNISPY_MUIS_HTTP_TOKEN` | `sce.json → options.muis.http_token` |
-| `UNISPY_MUIS_MAX_USERS` | `sce.json → options.muis.max_users` |
-| `UNISPY_MUIS_MUM_ADDRESS` | `sce.json → options.muis.mum_address` |
-| `UNISPY_MUIS_MUM_PORT` | `sce.json → options.muis.mum_port` |
-| `UNISPY_MUIS_SVO_URL` | `sce.json → options.muis.svo_url` |
-| `UNISPY_NAS_BIND` | `dwc.json → options.nas.bind` |
-| `UNISPY_NAS_DLS1_HOST` | `dwc.json → options.nas.dls1_host` |
-| `UNISPY_NAS_LOGIN_RETENTION_SECS` | `dwc.json → options.nas.login_retention_secs` |
-| `UNISPY_NAS_MAX_REQUESTS_PER_SEC_PER_IP` | `dwc.json → options.nas.max_requests_per_sec_per_ip` |
-| `UNISPY_NAS_NODE_HEADER` | `dwc.json → options.nas.node_header` |
-| `UNISPY_NAS_PROFANITY_FILE` | `dwc.json → options.nas.profanity_file` |
-| `UNISPY_NAS_PROFANITY_TERMS` | `dwc.json → options.nas.profanity_terms` |
-| `UNISPY_NAS_REMOTE_AUTH_ISSUER` | `dwc.json → options.nas.remote_auth_issuer` |
-| `UNISPY_NAS_REMOTE_AUTH_TOKEN_TTL_SECS` | `dwc.json → options.nas.remote_auth_token_ttl_secs` |
-| `UNISPY_NAS_REQUIRE_PASSWORD` | `dwc.json → options.nas.require_password` |
-| `UNISPY_NATNEG_MODE` | `gamespy.json → options.natneg.mode` |
-| `UNISPY_NATNEG_PUBLIC_IP` | `gamespy.json → options.natneg.public_ip` |
-| `UNISPY_NP_BIND` | `sce.json → options.np.bind` |
-| `UNISPY_NP_SEED_SERVERS` | `sce.json → options.np.seed_servers` |
-| `UNISPY_NP_TLS_CERT` | `sce.json → options.np.tls_cert` |
-| `UNISPY_NP_TLS_KEY` | `sce.json → options.np.tls_key` |
-| `UNISPY_NP_UDP_BIND` | `sce.json → options.np.udp_bind` |
-| `UNISPY_NWMASTER_ACCOUNTS` | `private/bioware.json → options.nwmaster.accounts` |
-| `UNISPY_NWMASTER_AVAILABILITY_TTL_SECS` | `bioware.json → options.nwmaster.availability_ttl_secs` |
-| `UNISPY_NWMASTER_BIND` | `bioware.json → options.nwmaster.bind` |
-| `UNISPY_NWMASTER_BIND_EXTRA` | `bioware.json → options.nwmaster.bind_extra` |
-| `UNISPY_NWMASTER_CREATION_KEY_FILE` | `bioware.json → options.nwmaster.creation_key_file` |
-| `UNISPY_NWMASTER_GAME_VERSION` | `bioware.json → options.nwmaster.game_version` |
-| `UNISPY_NWMASTER_MAX_AVAILABILITIES` | `bioware.json → options.nwmaster.max_availabilities` |
-| `UNISPY_NWMASTER_MAX_PRESENCE` | `bioware.json → options.nwmaster.max_presence` |
-| `UNISPY_NWMASTER_MAX_SERVERS` | `bioware.json → options.nwmaster.max_servers` |
-| `UNISPY_NWMASTER_MOTD` | `bioware.json → options.nwmaster.motd` |
-| `UNISPY_NWMASTER_SERVER_TTL_SECS` | `bioware.json → options.nwmaster.server_ttl_secs` |
-| `UNISPY_NWMASTER_UNREGISTERED_PRESENCE_TTL_SECS` | `bioware.json → options.nwmaster.unregistered_presence_ttl_secs` |
-| `UNISPY_PARTNER_AUTH_RESOLVER_ISSUER` | `private/gamespy.json → options.partner_auth.resolver_issuer` |
-| `UNISPY_PARTNER_AUTH_RESOLVER_REQUEST_KEY_ID` | `private/gamespy.json → options.partner_auth.resolver_request_key_id` |
-| `UNISPY_PARTNER_AUTH_RESOLVER_REQUEST_PRIVATE_KEY` | `private/gamespy.json → options.partner_auth.resolver_request_private_key` |
-| `UNISPY_PARTNER_AUTH_RESOLVER_RESPONSE_KEY_ID` | `private/gamespy.json → options.partner_auth.resolver_response_key_id` |
-| `UNISPY_PARTNER_AUTH_RESOLVER_RESPONSE_PRIVATE_KEY` | `private/gamespy.json → options.partner_auth.resolver_response_private_key` |
-| `UNISPY_PARTNER_AUTH_SOURCE_IP` | `private/gamespy.json → options.partner_auth.source_ip` |
-| `UNISPY_PARTNER_AUTH_SOURCE_PORT` | `private/gamespy.json → options.partner_auth.source_port` |
-| `UNISPY_PKMN_GAMESYNC_ALLOW_OVERWRITE_UPLOADED_SAVE` | `dwc.json → options.pkmn_gamesync.allow_overwrite_uploaded_save` |
-| `UNISPY_PKMN_GAMESYNC_ALLOW_PLAYER_VERSION_MISMATCH` | `dwc.json → options.pkmn_gamesync.allow_player_version_mismatch` |
-| `UNISPY_PKMN_GAMESYNC_BASIC_AUTH_HEADER` | `dwc.json → options.pkmn_gamesync.basic_auth_header` |
-| `UNISPY_PKMN_GAMESYNC_BIND` | `dwc.json → options.pkmn_gamesync.bind` |
-| `UNISPY_PKMN_GAMESYNC_CLEAR_DOWNLOAD_PAYLOAD_ON_WAKE` | `dwc.json → options.pkmn_gamesync.clear_download_payload_on_wake` |
-| `UNISPY_PKMN_GAMESYNC_MAX_REQUESTS_PER_SEC_PER_IP` | `dwc.json → options.pkmn_gamesync.max_requests_per_sec_per_ip` |
-| `UNISPY_PKMN_GAMESYNC_SLEEPY_BITLIST_HEX` | `dwc.json → options.pkmn_gamesync.sleepy_bitlist_hex` |
-| `UNISPY_PKMN_GAMESYNC_WORLDBATTLE_MODE` | `dwc.json → options.pkmn_gamesync.worldbattle_mode` |
-| `UNISPY_PKMN_GLOBAL_TERMINAL_GEN4_BIND` | `dwc.json → options.pkmn_global_terminal_gen4.bind` |
-| `UNISPY_PKMN_GLOBAL_TERMINAL_GEN4_MAX_REQUESTS_PER_SEC_PER_IP` | `dwc.json → options.pkmn_global_terminal_gen4.max_requests_per_sec_per_ip` |
-| `UNISPY_PKMN_GLOBAL_TERMINAL_GEN5_BIND` | `dwc.json → options.pkmn_global_terminal_gen5.bind` |
-| `UNISPY_PKMN_GLOBAL_TERMINAL_GEN5_MAX_REQUESTS_PER_SEC_PER_IP` | `dwc.json → options.pkmn_global_terminal_gen5.max_requests_per_sec_per_ip` |
-| `UNISPY_PKMN_GTS_BIND` | `dwc.json → options.pkmn_gts.bind` |
-| `UNISPY_PKMN_GTS_FLED_AFTER_SECS` | `dwc.json → options.pkmn_gts.fled_after_secs` |
-| `UNISPY_PKMN_GTS_GEN4_KEY` | `private/dwc.json → options.pkmn_gts.gen4_key` |
-| `UNISPY_PKMN_GTS_GEN5_KEY` | `private/dwc.json → options.pkmn_gts.gen5_key` |
-| `UNISPY_PKMN_GTS_INFO_MODE` | `dwc.json → options.pkmn_gts.info_mode` |
-| `UNISPY_PKMN_GTS_MAX_REQUESTS_PER_SEC_PER_IP` | `dwc.json → options.pkmn_gts.max_requests_per_sec_per_ip` |
-| `UNISPY_PKMN_GTS_RESULT_MODE` | `dwc.json → options.pkmn_gts.result_mode` |
-| `UNISPY_PKMN_GTS_WRAPPER_TOKEN_TTL_SECS` | `dwc.json → options.pkmn_gts.wrapper_token_ttl_secs` |
-| `UNISPY_PKMN_PLAZA_BIND` | `dwc.json → options.pkmn_plaza.bind` |
-| `UNISPY_PKMN_PLAZA_INTERNAL_TOKEN` | `dwc.json → options.pkmn_plaza.internal_token` |
-| `UNISPY_PKMN_PLAZA_KEY` | `dwc.json → options.pkmn_plaza.key` |
-| `UNISPY_PKMN_PLAZA_MAX_REQUESTS_PER_SEC_PER_IP` | `dwc.json → options.pkmn_plaza.max_requests_per_sec_per_ip` |
-| `UNISPY_PKMN_PLAZA_WRAPPER_TOKEN_TTL_SECS` | `dwc.json → options.pkmn_plaza.wrapper_token_ttl_secs` |
-| `UNISPY_PKMN_VLDT_BIND` | `dwc.json → options.pkmn_vldt.bind` |
-| `UNISPY_PKMN_VLDT_MAX_REQUESTS_PER_SEC_PER_IP` | `dwc.json → options.pkmn_vldt.max_requests_per_sec_per_ip` |
-| `UNISPY_PKMN_VLDT_RESPONSE_TAIL_HEX` | `dwc.json → options.pkmn_vldt.response_tail_hex` |
-| `UNISPY_PKMN_VLDT_SIGNATURE_HEX` | `dwc.json → options.pkmn_vldt.signature_hex` |
-| `UNISPY_PT_BIND` | `gamespy.json → options.pt.bind` |
-| `UNISPY_PUBLIC_API_BIND` | `common.json → options.public_api.bind` |
-| `UNISPY_PUBLIC_API_SERVICE_TOKEN` | `private/common.json → options.public_api.service_token` |
-| `UNISPY_PUBLISHERS_SERVICES` | `frontend.json → options.publishers.services` |
-| `UNISPY_RELAY_API_URL` | `common.json → options.relay.api_url` |
-| `UNISPY_RELAY_CONFIG` | `common.json → options.relay.config` |
-| `UNISPY_RELAY_NAT_HOST` | `common.json → options.relay.nat_host` |
-| `UNISPY_RELAY_QR_HOST` | `common.json → options.relay.qr_host` |
-| `UNISPY_REMOTE_AUTH_TOKEN_TTL_SECS` | `private/dwc.json → options.remote_auth.token_ttl_secs` |
-| `UNISPY_SAKE_FILE_MAX_UPLOAD_BYTES` | `gamespy.json → options.sake.file_max_upload_bytes` |
-| `UNISPY_SAKE_FILE_OWNER_QUOTA_BYTES` | `gamespy.json → options.sake.file_owner_quota_bytes` |
-| `UNISPY_SAKE_FILE_REQUIRE_SESSION` | `gamespy.json → options.sake.file_require_session` |
-| `UNISPY_SCE_DNAS_ADMIN_TOKEN` | `sce.json → options.sce_dnas.admin_token` |
-| `UNISPY_SCE_DNAS_BIND` | `sce.json → options.sce_dnas.bind` |
-| `UNISPY_SCE_DNAS_MASTER_SEED_FILE` | `private/sce.json → options.sce_dnas.master_seed_file` |
-| `UNISPY_SCE_DNAS_MATERIAL_FILE` | `sce.json → options.sce_dnas.material_file` |
-| `UNISPY_SCE_DNAS_SIG_TOKEN_PREFIX` | `sce.json → options.sce_dnas.sig_token_prefix` |
-| `UNISPY_SCE_SERVICES` | `sce.json → options.sce.services` |
-| `UNISPY_SSL_EDGE_ALLOW_LEGACY` | `common.json → options.ssl_edge.allow_legacy` |
-| `UNISPY_SSL_EDGE_BIND_ADDR` | `common.json → options.ssl_edge.bind_addr` |
-| `UNISPY_SSL_EDGE_CERT_FILE` | `common.json → options.ssl_edge.cert_file` |
-| `UNISPY_SSL_EDGE_CLIENT_HELLO_TIMEOUT_SECS` | `common.json → options.ssl_edge.client_hello_timeout_secs` |
-| `UNISPY_SSL_EDGE_DRAIN_GRACE_SECS` | `common.json → options.ssl_edge.drain_grace_secs` |
-| `UNISPY_SSL_EDGE_ENABLED` | `common.json → options.ssl_edge.enabled` |
-| `UNISPY_SSL_EDGE_GAMESPY_CERT_FILE` | `common.json → options.ssl_edge.gamespy_cert_file` |
-| `UNISPY_SSL_EDGE_GAMESPY_KEY_FILE` | `common.json → options.ssl_edge.gamespy_key_file` |
-| `UNISPY_SSL_EDGE_HANDSHAKE_TIMEOUT_SECS` | `common.json → options.ssl_edge.handshake_timeout_secs` |
-| `UNISPY_SSL_EDGE_HOST_CERTS` | `common.json → options.ssl_edge.host_certs` |
-| `UNISPY_SSL_EDGE_IDLE_TIMEOUT_SECS` | `common.json → options.ssl_edge.idle_timeout_secs` |
-| `UNISPY_SSL_EDGE_KEY_FILE` | `common.json → options.ssl_edge.key_file` |
-| `UNISPY_SSL_EDGE_MAX_CONNECTIONS` | `common.json → options.ssl_edge.max_connections` |
-| `UNISPY_SSL_EDGE_MAX_HTTP_BYTES` | `common.json → options.ssl_edge.max_http_bytes` |
-| `UNISPY_SSL_EDGE_MODERN_CERT_FILE` | `common.json → options.ssl_edge.modern_cert_file` |
-| `UNISPY_SSL_EDGE_MODERN_HOST_CERTS` | `common.json → options.ssl_edge.modern_host_certs` |
-| `UNISPY_SSL_EDGE_MODERN_KEY_FILE` | `common.json → options.ssl_edge.modern_key_file` |
-| `UNISPY_SSL_EDGE_NDS_CERT_FILE` | `common.json → options.ssl_edge.nds_cert_file` |
-| `UNISPY_SSL_EDGE_NDS_KEY_FILE` | `common.json → options.ssl_edge.nds_key_file` |
-| `UNISPY_SSL_EDGE_SCE_DNAS_CERT_FILE` | `common.json → options.ssl_edge.sce_dnas_cert_file` |
-| `UNISPY_SSL_EDGE_SCE_DNAS_KEY_FILE` | `common.json → options.ssl_edge.sce_dnas_key_file` |
-| `UNISPY_SSL_EDGE_SCE_DNAS_UPSTREAM_ADDR` | `common.json → options.ssl_edge.sce_dnas_upstream_addr` |
-| `UNISPY_SSL_EDGE_TLS_RECORD_CERT_FILE` | `common.json → options.ssl_edge.tls_record_cert_file` |
-| `UNISPY_SSL_EDGE_TLS_RECORD_KEY_FILE` | `common.json → options.ssl_edge.tls_record_key_file` |
-| `UNISPY_SSL_EDGE_UPSTREAM_ADDR` | `common.json → options.ssl_edge.upstream_addr` |
-| `UNISPY_SSL_EDGE_UPSTREAM_CONNECT_TIMEOUT_SECS` | `common.json → options.ssl_edge.upstream_connect_timeout_secs` |
-| `UNISPY_SSL_EDGE_UPSTREAM_PROXY_PROTOCOL` | `common.json → options.ssl_edge.upstream_proxy_protocol` |
-| `UNISPY_SSL_EDGE_WRITE_TIMEOUT_SECS` | `common.json → options.ssl_edge.write_timeout_secs` |
-| `UNISPY_SVO_BIND` | `sce.json → options.svo.bind` |
-| `UNISPY_SVO_BIND_EXTRA` | `sce.json → options.svo.bind_extra` |
-| `UNISPY_SVO_DOMAIN` | `sce.json → options.svo.domain` |
-| `UNISPY_SVO_MOTD` | `sce.json → options.svo.motd` |
-| `UNISPY_TEAM17_CONTENT_BIND` | `team17.json → options.team17_content.bind` |
-| `UNISPY_TEST_POSTGRES` | `unittest.json → options.test.postgres` |
-| `UNISPY_THEATER_ACTIVITY_TIMEOUT_SECS` | `ea.json → options.theater.activity_timeout_secs` |
-| `UNISPY_THEATER_CLIENT_BIND` | `ea.json → options.theater.client_bind` |
-| `UNISPY_THEATER_CLIENT_BINDS` | `ea.json → options.theater.client_binds` |
-| `UNISPY_THEATER_SERVER_BIND` | `ea.json → options.theater.server_bind` |
-| `UNISPY_THEATER_SERVER_BINDS` | `ea.json → options.theater.server_binds` |
-| `UNISPY_TH_BIND` | `activision.json → options.th.bind` |
-| `UNISPY_URS_ADVERTISE_IP` | `common.json → options.urs.advertise_ip` |
-| `UNISPY_URS_ALLOW_PRIVATE_HTTP` | `common.json → options.urs.allow_private_http` |
-| `UNISPY_URS_API_BIND` | `common.json → options.urs.api_bind` |
-| `UNISPY_URS_API_TOKEN` | `private/relay.json → options.urs.api_token` |
-| `UNISPY_URS_API_URL` | `common.json → options.urs.api_url` |
-| `UNISPY_URS_BIND_IP` | `common.json → options.urs.bind_ip` |
-| `UNISPY_URS_BYTES_PER_SEC` | `common.json → options.urs.bytes_per_sec` |
-| `UNISPY_URS_ENABLED` | `common.json → options.urs.enabled` |
-| `UNISPY_URS_MAX_PACKET_SIZE` | `common.json → options.urs.max_packet_size` |
-| `UNISPY_URS_MAX_PARTICIPANTS` | `common.json → options.urs.max_participants` |
-| `UNISPY_URS_MAX_SESSIONS` | `common.json → options.urs.max_sessions` |
-| `UNISPY_URS_NODE_ID` | `common.json → options.urs.node_id` |
-| `UNISPY_URS_PACKETS_PER_SEC` | `common.json → options.urs.packets_per_sec` |
-| `UNISPY_URS_PORT_END` | `common.json → options.urs.port_end` |
-| `UNISPY_URS_PORT_START` | `common.json → options.urs.port_start` |
-| `UNISPY_URS_REGION` | `common.json → options.urs.region` |
-| `UNISPY_URS_SESSION_BYTES_PER_SEC` | `common.json → options.urs.session_bytes_per_sec` |
-| `UNISPY_URS_SESSION_PACKETS_PER_SEC` | `common.json → options.urs.session_packets_per_sec` |
-| `UNISPY_URS_SESSION_TTL_SECS` | `common.json → options.urs.session_ttl_secs` |
-| `UNISPY_WAPP_BIND` | `dwc.json → options.wapp.bind` |
-| `UNISPY_WAPP_INTERNAL_TOKEN` | `dwc.json → options.wapp.internal_token` |
-| `UNISPY_WAPP_MAX_REQUESTS_PER_SEC_PER_IP` | `dwc.json → options.wapp.max_requests_per_sec_per_ip` |
-| `UNISPY_WEBSERVICES_ALLOW_LEGACY` | `gamespy.json → options.webservices.allow_legacy` |
-| `UNISPY_WEBSERVICES_TLS_CERT_FILE` | `gamespy.json → options.webservices.tls_cert_file` |
-| `UNISPY_WEBSERVICES_TLS_KEY_FILE` | `gamespy.json → options.webservices.tls_key_file` |
-| `UNISPY_WEBSERVICES_TLS` | `gamespy.json → options.webservices.tls` |
-| `UNISPY_WIICONNECT24_BIND` | `dwc.json → options.wiiconnect24.bind` |
-| `UNISPY_WIICONNECT24_HASH_KEY` | `dwc.json → options.wiiconnect24.hash_key` |
-| `UNISPY_WIICONNECT24_INTERNAL_TOKEN` | `dwc.json → options.wiiconnect24.internal_token` |
-| `UNISPY_WIICONNECT24_MAIL_INTERVAL_MINUTES` | `dwc.json → options.wiiconnect24.mail_interval_minutes` |
-| `UNISPY_WIICONNECT24_MAX_REQUESTS_PER_SEC_PER_IP` | `dwc.json → options.wiiconnect24.max_requests_per_sec_per_ip` |
+| `UNISPY_ACCOUNT_WEB_BIND` | `CONFIG.gamespy.account_web.bind` |
+| `UNISPY_ACCOUNT_WEB_MAX_REQUESTS_PER_SEC_PER_IP` | `CONFIG.gamespy.account_web.max_requests_per_sec_per_ip` |
+| `UNISPY_ACCOUNT_WEB_REMINDER_COOLDOWN_SECS` | `CONFIG.gamespy.account_web.reminder_cooldown_secs` |
+| `UNISPY_ARCADE_BIND` | `CONFIG.gamespy.arcade.bind` |
+| `UNISPY_ARCADE_RA3_RATINGS` | `CONFIG.gamespy.arcade.ra3_ratings` |
+| `UNISPY_ARCADE_ROOM_KEY` | `common/credentials/gamespy/arcade.room_key` |
+| `UNISPY_AUTH_KEY` | `CONFIG.gamespy.auth.key` |
+| `UNISPY_AUTH_PUBLIC_KEY` | `CONFIG.gamespy.auth.public_key` |
+| `UNISPY_BFMC_BIND` | `CONFIG.gamespy.bfmc.bind` |
+| `UNISPY_BFMC_GAMENAME` | `CONFIG.gamespy.bfmc.gamename` |
+| `UNISPY_BFMC_NAMESPACE_ID` | `CONFIG.gamespy.bfmc.namespace_id` |
+| `UNISPY_BFMC_NOTIFICATIONS` | `CONFIG.gamespy.bfmc.notifications` |
+| `UNISPY_BLAZE_REDIRECTOR_ALLOW_LEGACY` | `CONFIG.ea.blaze_redirector.allow_legacy` |
+| `UNISPY_BLAZE_REDIRECTOR_BIND` | `CONFIG.ea.blaze_redirector.bind` |
+| `UNISPY_BLAZE_REDIRECTOR_MAX_FRAME_BYTES` | `CONFIG.ea.blaze_redirector.max_frame_bytes` |
+| `UNISPY_BLAZE_REDIRECTOR_SERVER_INSTANCE_HOST` | `CONFIG.ea.blaze_redirector.server_instance_host` |
+| `UNISPY_BLAZE_REDIRECTOR_SERVER_INSTANCE_PORT` | `CONFIG.ea.blaze_redirector.server_instance_port` |
+| `UNISPY_BLAZE_REDIRECTOR_SERVER_INSTANCE_SECURE` | `CONFIG.ea.blaze_redirector.server_instance_secure` |
+| `UNISPY_BRIGADES_BIND` | `CONFIG.gamespy.brigades.bind` |
+| `UNISPY_BRIGADES_INTERNAL_TOKEN` | `CONFIG.gamespy.brigades.internal_token` |
+| `UNISPY_CNC_MANGLER_BIND` | `CONFIG.ea.cnc_mangler.bind` |
+| `UNISPY_CNC_MATCHBOT_CDKEY` | `common/credentials/ea_matchbot/cnc_matchbot.cdkey` |
+| `UNISPY_CNC_MATCHBOT_GAME` | `CONFIG.ea.cnc_matchbot.game` |
+| `UNISPY_CNC_MATCHBOT_GROUPID` | `CONFIG.ea.cnc_matchbot.groupid` |
+| `UNISPY_CNC_MATCHBOT_NICK` | `CONFIG.ea.cnc_matchbot.nick` |
+| `UNISPY_CNC_MATCHBOT_PEERCHAT` | `CONFIG.ea.cnc_matchbot.peerchat` |
+| `UNISPY_CNC_MATCHBOT_PROFILEID` | `CONFIG.ea.cnc_matchbot.profileid` |
+| `UNISPY_CNC_MATCHBOT_SECRET_KEY` | `common/credentials/ea_matchbot/cnc_matchbot.secret_key` |
+| `UNISPY_CNC_ONLINE_BIND` | `CONFIG.ea.cnc_online.bind` |
+| `UNISPY_CNC_ONLINE_LADDER_BIND` | `CONFIG.ea.cnc_online.ladder_bind` |
+| `UNISPY_CNC_ONLINE_LADDER_GAME` | `CONFIG.ea.cnc_online.ladder_game` |
+| `UNISPY_CRYSIS2_ANTICHEAT_KEY_HEX` | `common/credentials/ea/crysis2.anticheat_key_hex` |
+| `UNISPY_CRYSIS2_ANTICHEAT_SALT_HEX` | `common/credentials/ea/crysis2.anticheat_salt_hex` |
+| `UNISPY_CRYSIS2_BIND` | `CONFIG.ea.crysis2.bind` |
+| `UNISPY_CRYSIS2_DATAPATCH_CVARS` | `CONFIG.ea.crysis2.datapatch_cvars` |
+| `UNISPY_CRYSIS2_DATAPATCH_KEY_HEX` | `common/credentials/ea/crysis2.datapatch_key_hex` |
+| `UNISPY_CRYSIS2_DATAPATCH_SALT_HEX` | `common/credentials/ea/crysis2.datapatch_salt_hex` |
+| `UNISPY_CRYSIS2_MAX_UPLOAD_BYTES` | `CONFIG.ea.crysis2.max_upload_bytes` |
+| `UNISPY_DIRECT2GAME_BIND` | `CONFIG.gamespy.direct2game.bind` |
+| `UNISPY_DLS1_BIND` | `CONFIG.dwc.dls1.bind` |
+| `UNISPY_DLS1_ENVIRONMENT` | `CONFIG.dwc.dls1.environment` |
+| `UNISPY_DLS1_INTERNAL_TOKEN` | `CONFIG.dwc.dls1.internal_token` |
+| `UNISPY_DLS1_MAX_REQUESTS_PER_SEC_PER_IP` | `CONFIG.dwc.dls1.max_requests_per_sec_per_ip` |
+| `UNISPY_DLS1_PUBLIC_URL` | `CONFIG.dwc.dls1.public_url` |
+| `UNISPY_DLS1_REQUIRE_TITLE_POLICY` | `CONFIG.dwc.dls1.require_title_policy` |
+| `UNISPY_DME_ADDRESS` | `CONFIG.sce.dme.address` |
+| `UNISPY_DME_BIND` | `CONFIG.sce.dme.bind` |
+| `UNISPY_DME_NAT_ADDRESS` | `CONFIG.sce.dme.nat_address` |
+| `UNISPY_DME_NAT_BIND` | `CONFIG.sce.dme.nat_bind` |
+| `UNISPY_DME_NAT_PORT` | `CONFIG.sce.dme.nat_port` |
+| `UNISPY_DME_PORT` | `CONFIG.sce.dme.port` |
+| `UNISPY_DME_SERVER_VERSION` | `CONFIG.sce.dme.server_version` |
+| `UNISPY_DME_UDP_ADDRESS` | `CONFIG.sce.dme.udp_address` |
+| `UNISPY_DME_UDP_BIND` | `CONFIG.sce.dme.udp_bind` |
+| `UNISPY_DME_UDP_PORT` | `CONFIG.sce.dme.udp_port` |
+| `UNISPY_DWC_BIND_IP` | `CONFIG.dwc.dwc.bind_ip` |
+| `UNISPY_DWC_GAMESTATS2_ADMIN_ALLOWED_IPS` | `CONFIG.dwc.dwc_gamestats2.admin_allowed_ips` |
+| `UNISPY_DWC_GAMESTATS2_BIND` | `CONFIG.dwc.dwc_gamestats2.bind` |
+| `UNISPY_DWC_GAMESTATS2_CHALLENGE_TTL_SECS` | `CONFIG.dwc.dwc_gamestats2.challenge_ttl_secs` |
+| `UNISPY_DWC_GAMESTATS2_ENVIRONMENT` | `CONFIG.dwc.dwc_gamestats2.environment` |
+| `UNISPY_DWC_GAMESTATS2_MAX_REQUESTS_PER_SEC_PER_IP` | `CONFIG.dwc.dwc_gamestats2.max_requests_per_sec_per_ip` |
+| `UNISPY_DWC_GAMESTATS2_TITLES` | `CONFIG.dwc.dwc_gamestats2.titles` |
+| `UNISPY_DWC_SERVICES` | `CONFIG.dwc.dwc.services` |
+| `UNISPY_EA_SERVICES` | `CONFIG.ea.ea.services` |
+| `UNISPY_FESL_ACTIVITY_TIMEOUT_SECS` | `CONFIG.ea.fesl.activity_timeout_secs` |
+| `UNISPY_FESL_ALLOW_LEGACY` | `CONFIG.ea.fesl.allow_legacy` |
+| `UNISPY_FESL_CLIENT_BIND` | `CONFIG.ea.fesl.client_bind` |
+| `UNISPY_FESL_CLIENT_BINDS` | `CONFIG.ea.fesl.client_binds` |
+| `UNISPY_FESL_CLIENT_SUBDOMAIN` | `CONFIG.ea.fesl.client_subdomain` |
+| `UNISPY_FESL_DOMAIN` | `CONFIG.ea.fesl.domain` |
+| `UNISPY_FESL_GAMESPY_NAMESPACEID` | `CONFIG.ea.fesl.gamespy_namespaceid` |
+| `UNISPY_FESL_GAMESPY_PARTNERID` | `CONFIG.ea.fesl.gamespy_partnerid` |
+| `UNISPY_FESL_LOGIN_CRYPTO_PRIVATE_KEY_FILE` | `CONFIG.ea.fesl.login_crypto_private_key_file` |
+| `UNISPY_FESL_MESSENGER_HOST` | `CONFIG.ea.fesl.messenger_host` |
+| `UNISPY_FESL_MESSENGER_PORT` | `CONFIG.ea.fesl.messenger_port` |
+| `UNISPY_FESL_REMOTE_AUTH_ISSUER` | `CONFIG.ea.fesl.remote_auth_issuer` |
+| `UNISPY_FESL_REMOTE_AUTH_TOKEN_TTL_SECS` | `CONFIG.ea.fesl.remote_auth_token_ttl_secs` |
+| `UNISPY_FESL_SERVER_BIND` | `CONFIG.ea.fesl.server_bind` |
+| `UNISPY_FESL_SERVER_BINDS` | `CONFIG.ea.fesl.server_binds` |
+| `UNISPY_FESL_SERVER_SUBDOMAIN` | `CONFIG.ea.fesl.server_subdomain` |
+| `UNISPY_FESL_THEATER_CLIENT_PORT` | `CONFIG.ea.fesl.theater_client_port` |
+| `UNISPY_FESL_THEATER_HOST` | `CONFIG.ea.fesl.theater_host` |
+| `UNISPY_FESL_THEATER_SERVER_PORT` | `CONFIG.ea.fesl.theater_server_port` |
+| `UNISPY_FESL_TLS` | `CONFIG.ea.fesl.tls` |
+| `UNISPY_GAMESTATS_KEYS_FILE` | `common/credentials/gamespy/gamestats.keys_file` |
+| `UNISPY_GATEWAY_BIND_IP` | `deployments.py / gateway.bind_ip` |
+| `UNISPY_MAS_AUTO_CREATE_ACCOUNTS` | `CONFIG.sce.mas.auto_create_accounts` |
+| `UNISPY_MAS_BIND` | `CONFIG.sce.mas.bind` |
+| `UNISPY_MAS_MLS_ADDRESS` | `CONFIG.sce.mas.mls_address` |
+| `UNISPY_MAS_MLS_PORT` | `CONFIG.sce.mas.mls_port` |
+| `UNISPY_MAS_NAT_ADDRESS` | `CONFIG.sce.mas.nat_address` |
+| `UNISPY_MAS_NAT_PORT` | `CONFIG.sce.mas.nat_port` |
+| `UNISPY_MAS_PS3_HELLO_FILE` | `CONFIG.sce.mas.ps3_hello_file` |
+| `UNISPY_MAS_SERVER_VERSION` | `CONFIG.sce.mas.server_version` |
+| `UNISPY_MAS_SESSION_TTL_SECS` | `CONFIG.sce.mas.session_ttl_secs` |
+| `UNISPY_MAS_USERS` | `common/credentials/sce/mas.users` |
+| `UNISPY_MAS_USERS_FILE` | `common/credentials/sce/mas.users_file` |
+| `UNISPY_MEDIUS_RSA_D` | `CONFIG.sce.medius.rsa_d` |
+| `UNISPY_MEDIUS_RSA_N` | `CONFIG.sce.medius.rsa_n` |
+| `UNISPY_MKW_RACE_BIND` | `CONFIG.dwc.mkw_race.bind` |
+| `UNISPY_MKW_RACE_DOWNLOAD_GAME_ID` | `CONFIG.dwc.mkw_race.download_game_id` |
+| `UNISPY_MKW_RACE_INTERNAL_TOKEN` | `CONFIG.dwc.mkw_race.internal_token` |
+| `UNISPY_MKW_RACE_MAX_REQUESTS_PER_SEC_PER_IP` | `CONFIG.dwc.mkw_race.max_requests_per_sec_per_ip` |
+| `UNISPY_MLS_ADDRESS` | `CONFIG.sce.mls.address` |
+| `UNISPY_MLS_BIND` | `CONFIG.sce.mls.bind` |
+| `UNISPY_MLS_CHANNELS` | `CONFIG.sce.mls.channels` |
+| `UNISPY_MLS_DME_ADDRESS` | `CONFIG.sce.mls.dme_address` |
+| `UNISPY_MLS_DME_PORT` | `CONFIG.sce.mls.dme_port` |
+| `UNISPY_MLS_LOCATION_NAME` | `CONFIG.sce.mls.location_name` |
+| `UNISPY_MLS_NAT_ADDRESS` | `CONFIG.sce.mls.nat_address` |
+| `UNISPY_MLS_NAT_PORT` | `CONFIG.sce.mls.nat_port` |
+| `UNISPY_MLS_POLICY_FILE` | `CONFIG.sce.mls.policy_file` |
+| `UNISPY_MLS_PORT` | `CONFIG.sce.mls.port` |
+| `UNISPY_MLS_SERVER_VERSION` | `CONFIG.sce.mls.server_version` |
+| `UNISPY_MUIS_BIND` | `CONFIG.sce.muis.bind` |
+| `UNISPY_MUIS_HTTP_BIND` | `CONFIG.sce.muis.http_bind` |
+| `UNISPY_MUIS_HTTP_TOKEN` | `CONFIG.sce.muis.http_token` |
+| `UNISPY_MUIS_MAX_USERS` | `CONFIG.sce.muis.max_users` |
+| `UNISPY_MUIS_MUM_ADDRESS` | `CONFIG.sce.muis.mum_address` |
+| `UNISPY_MUIS_MUM_PORT` | `CONFIG.sce.muis.mum_port` |
+| `UNISPY_MUIS_SVO_URL` | `CONFIG.sce.muis.svo_url` |
+| `UNISPY_NAS_BIND` | `CONFIG.dwc.nas.bind` |
+| `UNISPY_NAS_DLS1_HOST` | `CONFIG.dwc.nas.dls1_host` |
+| `UNISPY_NAS_LOGIN_RETENTION_SECS` | `CONFIG.dwc.nas.login_retention_secs` |
+| `UNISPY_NAS_MAX_REQUESTS_PER_SEC_PER_IP` | `CONFIG.dwc.nas.max_requests_per_sec_per_ip` |
+| `UNISPY_NAS_NODE_HEADER` | `CONFIG.dwc.nas.node_header` |
+| `UNISPY_NAS_PROFANITY_FILE` | `CONFIG.dwc.nas.profanity_file` |
+| `UNISPY_NAS_PROFANITY_TERMS` | `CONFIG.dwc.nas.profanity_terms` |
+| `UNISPY_NAS_REMOTE_AUTH_ISSUER` | `CONFIG.dwc.nas.remote_auth_issuer` |
+| `UNISPY_NAS_REMOTE_AUTH_TOKEN_TTL_SECS` | `CONFIG.dwc.nas.remote_auth_token_ttl_secs` |
+| `UNISPY_NAS_REQUIRE_PASSWORD` | `CONFIG.dwc.nas.require_password` |
+| `UNISPY_NATNEG_MODE` | `CONFIG.gamespy.natneg.mode` |
+| `UNISPY_NATNEG_PUBLIC_IP` | `CONFIG.gamespy.natneg.public_ip` |
+| `UNISPY_NP_BIND` | `CONFIG.sce.np.bind` |
+| `UNISPY_NP_SEED_SERVERS` | `CONFIG.sce.np.seed_servers` |
+| `UNISPY_NP_UDP_BIND` | `CONFIG.sce.np.udp_bind` |
+| `UNISPY_NWMASTER_ACCOUNTS` | `common/credentials/bioware/nwmaster.accounts` |
+| `UNISPY_NWMASTER_AVAILABILITY_TTL_SECS` | `CONFIG.bioware.nwmaster.availability_ttl_secs` |
+| `UNISPY_NWMASTER_BIND` | `CONFIG.bioware.nwmaster.bind` |
+| `UNISPY_NWMASTER_BIND_EXTRA` | `CONFIG.bioware.nwmaster.bind_extra` |
+| `UNISPY_NWMASTER_CREATION_KEY_FILE` | `CONFIG.bioware.nwmaster.creation_key_file` |
+| `UNISPY_NWMASTER_GAME_VERSION` | `CONFIG.bioware.nwmaster.game_version` |
+| `UNISPY_NWMASTER_MAX_AVAILABILITIES` | `CONFIG.bioware.nwmaster.max_availabilities` |
+| `UNISPY_NWMASTER_MAX_PRESENCE` | `CONFIG.bioware.nwmaster.max_presence` |
+| `UNISPY_NWMASTER_MAX_SERVERS` | `CONFIG.bioware.nwmaster.max_servers` |
+| `UNISPY_NWMASTER_MOTD` | `CONFIG.bioware.nwmaster.motd` |
+| `UNISPY_NWMASTER_SERVER_TTL_SECS` | `CONFIG.bioware.nwmaster.server_ttl_secs` |
+| `UNISPY_NWMASTER_UNREGISTERED_PRESENCE_TTL_SECS` | `CONFIG.bioware.nwmaster.unregistered_presence_ttl_secs` |
+| `UNISPY_PARTNER_AUTH_RESOLVER_ISSUER` | `common/credentials/gamespy/partner_auth.resolver_issuer` |
+| `UNISPY_PARTNER_AUTH_RESOLVER_REQUEST_KEY_ID` | `common/credentials/gamespy/partner_auth.resolver_request_key_id` |
+| `UNISPY_PARTNER_AUTH_RESOLVER_REQUEST_PRIVATE_KEY` | `common/credentials/gamespy/partner_auth.resolver_request_private_key` |
+| `UNISPY_PARTNER_AUTH_RESOLVER_RESPONSE_KEY_ID` | `common/credentials/gamespy/partner_auth.resolver_response_key_id` |
+| `UNISPY_PARTNER_AUTH_RESOLVER_RESPONSE_PRIVATE_KEY` | `common/credentials/gamespy/partner_auth.resolver_response_private_key` |
+| `UNISPY_PARTNER_AUTH_SOURCE_IP` | `CONFIG.gamespy.partner_auth.source_ip` |
+| `UNISPY_PARTNER_AUTH_SOURCE_PORT` | `CONFIG.gamespy.partner_auth.source_port` |
+| `UNISPY_PKMN_GAMESYNC_ALLOW_OVERWRITE_UPLOADED_SAVE` | `CONFIG.dwc.pkmn_gamesync.allow_overwrite_uploaded_save` |
+| `UNISPY_PKMN_GAMESYNC_ALLOW_PLAYER_VERSION_MISMATCH` | `CONFIG.dwc.pkmn_gamesync.allow_player_version_mismatch` |
+| `UNISPY_PKMN_GAMESYNC_BASIC_AUTH_HEADER` | `CONFIG.dwc.pkmn_gamesync.basic_auth_header` |
+| `UNISPY_PKMN_GAMESYNC_BIND` | `CONFIG.dwc.pkmn_gamesync.bind` |
+| `UNISPY_PKMN_GAMESYNC_CLEAR_DOWNLOAD_PAYLOAD_ON_WAKE` | `CONFIG.dwc.pkmn_gamesync.clear_download_payload_on_wake` |
+| `UNISPY_PKMN_GAMESYNC_MAX_REQUESTS_PER_SEC_PER_IP` | `CONFIG.dwc.pkmn_gamesync.max_requests_per_sec_per_ip` |
+| `UNISPY_PKMN_GAMESYNC_SLEEPY_BITLIST_HEX` | `CONFIG.dwc.pkmn_gamesync.sleepy_bitlist_hex` |
+| `UNISPY_PKMN_GAMESYNC_WORLDBATTLE_MODE` | `CONFIG.dwc.pkmn_gamesync.worldbattle_mode` |
+| `UNISPY_PKMN_GLOBAL_TERMINAL_GEN4_BIND` | `CONFIG.dwc.pkmn_global_terminal_gen4.bind` |
+| `UNISPY_PKMN_GLOBAL_TERMINAL_GEN4_MAX_REQUESTS_PER_SEC_PER_IP` | `CONFIG.dwc.pkmn_global_terminal_gen4.max_requests_per_sec_per_ip` |
+| `UNISPY_PKMN_GLOBAL_TERMINAL_GEN5_BIND` | `CONFIG.dwc.pkmn_global_terminal_gen5.bind` |
+| `UNISPY_PKMN_GLOBAL_TERMINAL_GEN5_MAX_REQUESTS_PER_SEC_PER_IP` | `CONFIG.dwc.pkmn_global_terminal_gen5.max_requests_per_sec_per_ip` |
+| `UNISPY_PKMN_GTS_BIND` | `CONFIG.dwc.pkmn_gts.bind` |
+| `UNISPY_PKMN_GTS_FLED_AFTER_SECS` | `CONFIG.dwc.pkmn_gts.fled_after_secs` |
+| `UNISPY_PKMN_GTS_GEN4_KEY` | `common/credentials/dwc/pkmn_gts.gen4_key` |
+| `UNISPY_PKMN_GTS_GEN5_KEY` | `common/credentials/dwc/pkmn_gts.gen5_key` |
+| `UNISPY_PKMN_GTS_INFO_MODE` | `CONFIG.dwc.pkmn_gts.info_mode` |
+| `UNISPY_PKMN_GTS_MAX_REQUESTS_PER_SEC_PER_IP` | `CONFIG.dwc.pkmn_gts.max_requests_per_sec_per_ip` |
+| `UNISPY_PKMN_GTS_RESULT_MODE` | `CONFIG.dwc.pkmn_gts.result_mode` |
+| `UNISPY_PKMN_GTS_WRAPPER_TOKEN_TTL_SECS` | `CONFIG.dwc.pkmn_gts.wrapper_token_ttl_secs` |
+| `UNISPY_PKMN_PLAZA_BIND` | `CONFIG.dwc.pkmn_plaza.bind` |
+| `UNISPY_PKMN_PLAZA_INTERNAL_TOKEN` | `CONFIG.dwc.pkmn_plaza.internal_token` |
+| `UNISPY_PKMN_PLAZA_KEY` | `CONFIG.dwc.pkmn_plaza.key` |
+| `UNISPY_PKMN_PLAZA_MAX_REQUESTS_PER_SEC_PER_IP` | `CONFIG.dwc.pkmn_plaza.max_requests_per_sec_per_ip` |
+| `UNISPY_PKMN_PLAZA_WRAPPER_TOKEN_TTL_SECS` | `CONFIG.dwc.pkmn_plaza.wrapper_token_ttl_secs` |
+| `UNISPY_PKMN_VLDT_BIND` | `CONFIG.dwc.pkmn_vldt.bind` |
+| `UNISPY_PKMN_VLDT_MAX_REQUESTS_PER_SEC_PER_IP` | `CONFIG.dwc.pkmn_vldt.max_requests_per_sec_per_ip` |
+| `UNISPY_PKMN_VLDT_RESPONSE_TAIL_HEX` | `CONFIG.dwc.pkmn_vldt.response_tail_hex` |
+| `UNISPY_PKMN_VLDT_SIGNATURE_HEX` | `CONFIG.dwc.pkmn_vldt.signature_hex` |
+| `UNISPY_PT_BIND` | `CONFIG.gamespy.pt.bind` |
+| `UNISPY_PUBLIC_API_BIND` | `CONFIG.common.public_api.bind` |
+| `UNISPY_PUBLIC_API_SERVICE_TOKEN` | `common/credentials/common/public_api.service_token` |
+| `UNISPY_PUBLISHERS_SERVICES` | `deployments.py / publishers.services` |
+| `UNISPY_RELAY_API_URL` | `CONFIG.common.relay.api_url` |
+| `UNISPY_RELAY_CONFIG` | `CONFIG.common.relay.config` |
+| `UNISPY_RELAY_NAT_HOST` | `CONFIG.common.relay.nat_host` |
+| `UNISPY_RELAY_QR_HOST` | `CONFIG.common.relay.qr_host` |
+| `UNISPY_REMOTE_AUTH_TOKEN_TTL_SECS` | `CONFIG.dwc.remote_auth.token_ttl_secs` |
+| `UNISPY_SAKE_FILE_MAX_UPLOAD_BYTES` | `CONFIG.gamespy.sake.file_max_upload_bytes` |
+| `UNISPY_SAKE_FILE_OWNER_QUOTA_BYTES` | `CONFIG.gamespy.sake.file_owner_quota_bytes` |
+| `UNISPY_SAKE_FILE_REQUIRE_SESSION` | `CONFIG.gamespy.sake.file_require_session` |
+| `UNISPY_SCE_DNAS_ADMIN_TOKEN` | `CONFIG.sce.sce_dnas.admin_token` |
+| `UNISPY_SCE_DNAS_BIND` | `CONFIG.sce.sce_dnas.bind` |
+| `UNISPY_SCE_DNAS_MASTER_SEED_FILE` | `common/credentials/sce/sce_dnas.master_seed_file` |
+| `UNISPY_SCE_DNAS_MATERIAL_FILE` | `CONFIG.sce.sce_dnas.material_file` |
+| `UNISPY_SCE_DNAS_SIG_TOKEN_PREFIX` | `CONFIG.sce.sce_dnas.sig_token_prefix` |
+| `UNISPY_SCE_SERVICES` | `CONFIG.sce.sce.services` |
+| `UNISPY_WEBSERVICES_TLS` | `CONFIG.gamespy.webservices.tls` |
+| `UNISPY_WIICONNECT24_BIND` | `CONFIG.dwc.wiiconnect24.bind` |
+| `UNISPY_WIICONNECT24_HASH_KEY` | `CONFIG.dwc.wiiconnect24.hash_key` |
+| `UNISPY_WIICONNECT24_INTERNAL_TOKEN` | `CONFIG.dwc.wiiconnect24.internal_token` |
+| `UNISPY_WIICONNECT24_MAIL_INTERVAL_MINUTES` | `CONFIG.dwc.wiiconnect24.mail_interval_minutes` |
+| `UNISPY_WIICONNECT24_MAX_REQUESTS_PER_SEC_PER_IP` | `CONFIG.dwc.wiiconnect24.max_requests_per_sec_per_ip` |

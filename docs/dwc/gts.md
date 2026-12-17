@@ -8,8 +8,8 @@ same PostgreSQL data, so an exchange can survive a frontend restart.
 ## Setup
 
 Apply the DWC migration as part of the server upgrade. Select PokemonGTS, GameStats2,
-or both in dwc.json → options.dwc.services on the frontend. The dedicated listener
-defaults to port 8087 and accepts dwc.json → options.pkmn_gts.bind.
+or both in CONFIG.dwc.dwc.services on the frontend. The dedicated listener
+defaults to port 8087 and accepts CONFIG.dwc.pkmn_gts.bind.
 
 Configure the title keys on the **backend** through a private runtime secret
 store. Supply the exact protocol string the client prefixes to its challenge.
@@ -18,8 +18,8 @@ generation. No title keys or game data ship with this module.
 
 | Generation | Backend setting | URL prefix | Exchange record | Post / offer upload |
 | --- | --- | --- | --- | --- |
-| IV | private/dwc.json → options.pkmn_gts.gen4_key | /pokemondpds | 292 bytes | 292 / 296 bytes |
-| V | private/dwc.json → options.pkmn_gts.gen5_key | /syachi2ds/web | 296 bytes | 432 / 432 bytes |
+| IV | common/credentials/dwc/pkmn_gts.gen4_key | /pokemondpds | 292 bytes | 292 / 296 bytes |
+| V | common/credentials/dwc/pkmn_gts.gen5_key | /syachi2ds/web | 296 bytes | 432 / 432 bytes |
 
 ## Protocol
 
@@ -61,10 +61,10 @@ replace the leader profile. Each rank and room can hold 4,096 participants.
 
 | Setting | Behavior |
 | --- | --- |
-| dwc.json → options.pkmn_gts.wrapper_token_ttl_secs | Positive lifetime in seconds, default 300. GTS and Plaza share a limit of 16,384 outstanding challenges. |
-| dwc.json → options.pkmn_gts.info_mode | available by default, or maintenance or crowded for the info replies |
-| dwc.json → options.pkmn_gts.result_mode | normal by default, or generic-error for the communication-error result |
-| dwc.json → options.pkmn_gts.fled_after_secs | Optional nonnegative age in seconds. The next result check removes the expired listing and reports that it fled. |
+| CONFIG.dwc.pkmn_gts.wrapper_token_ttl_secs | Positive lifetime in seconds, default 300. GTS and Plaza share a limit of 16,384 outstanding challenges. |
+| CONFIG.dwc.pkmn_gts.info_mode | available by default, or maintenance or crowded for the info replies |
+| CONFIG.dwc.pkmn_gts.result_mode | normal by default, or generic-error for the communication-error result |
+| CONFIG.dwc.pkmn_gts.fled_after_secs | Optional nonnegative age in seconds. The next result check removes the expired listing and reports that it fled. |
 
 The adapter validates packet layouts and trade criteria. Opaque creature
 data and the Gen V validation trailer are preserved or skipped as in the
@@ -76,5 +76,5 @@ deposits and trade history before admitting real players.
 
 The dwc_gts_tests module uses client-side codec vectors and synthetic
 records for both generations. The database tests require the disposable CI
-database with unittest.json → options.test.postgres=1. They exercise concurrent buyers,
+database with CONFIG.unittest.test.postgres=1. They exercise concurrent buyers,
 duplicate confirmations, transaction rollback and battle room updates.

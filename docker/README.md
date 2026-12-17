@@ -1,6 +1,6 @@
 # UniSpy containers
 
-For a fresh source checkout run `python3 docker/configure.py` once from the repository root. It generates private `common/config/backend.json`, `common/config/private/` and `docker/compose/.env` files. For existing volumes, migrate credentials from the previous deployment instead. The template is `common/backend.example.json`.
+For a fresh source checkout run `python3 docker/configure.py` once from the repository root. It generates private `common/config/backend.json`, `common/credentials/` and `docker/compose/.env` files. For existing volumes, migrate credentials from the previous deployment instead. The template is `common/backend.example.json`.
 
 
 Run these commands from `docker/compose` with Docker Compose v2. Add optional overrides from `../.env.example` to the generated `.env` without replacing the credentials. The default stack includes
@@ -50,7 +50,7 @@ enabling their profiles. The wildcard profile requires all credentials.
 For [QUIC](../docs/quic-relay.md), move server.json and the server keys
 into UNISPY_RELAY_DIR. Use paths under /run/relay, bind 0.0.0.0 on UDP
 4433 and set UNISPY_RELAY_HOST to the host address. The backend no longer
-opens this port. Set gamespy.json → options.natneg.mode=direct to disable relay selection.
+opens this port. Set CONFIG.gamespy.natneg.mode=direct to disable relay selection.
 
 Run the player adapter on the game machine. Place player.json and its keys
 in UNISPY_PLAYER_DIR with container paths under /run/player. Use Linux host
@@ -76,7 +76,7 @@ default. Review frontend port mappings before exposing them.
 
 ### NATNEG gameplay ports
 
-For a public Docker deployment, set `gamespy.json → options.natneg.public_ip` to the IPv4
+For a public Docker deployment, set `CONFIG.gamespy.natneg.public_ip` to the IPv4
 address reachable by players. Without it, NATNEG uses its specific bind address
 or the local interface selected for the client, which may be container-private.
 Forward UDP 27901 and 30001–30064 unchanged to the same NATNEG instance.

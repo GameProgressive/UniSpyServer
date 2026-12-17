@@ -17,14 +17,16 @@ class DeploymentTests(unittest.TestCase):
         self.config.mkdir(parents=True)
         (self.root / "docker/compose").mkdir(parents=True)
         shutil.copy(source / "backend.example.json", self.root / "common")
-        shutil.copytree(
-            source / "private.example", self.root / "common/private.example"
-        )
-        for name in ("logging", "gamespy", "unittest", "common", "ea"):
+        for name in ("logging", "gamespy", "unittest"):
             shutil.copy(source / "config" / (name + ".json"), self.config)
 
     def snapshot(self):
         return {p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()}
+
+    def read_backup(self, name):
+        return json.loads(
+            (self.root / "common/legacy-settings" / (name + ".json")).read_text()
+        )
 
     def read(self, name):
         return json.loads((self.config / (name + ".json")).read_text())
@@ -36,8 +38,7 @@ class DeploymentTests(unittest.TestCase):
             configure(self.root, False)
         configure(self.root, True)
         self.assertEqual(before, self.snapshot())
-        for file in (self.config / "private").glob("*.json"):
-            self.assertEqual(file.stat().st_mode & 0o777, 0o600)
+        self.assertFalse((self.root / "common/credentials/tls").exists())
 
     def test_existing_secrets_and_operator_list(self):
         data = json.loads((self.root / "common/backend.example.json").read_text())
@@ -57,16 +58,18 @@ class DeploymentTests(unittest.TestCase):
         self.assertEqual(self.read("backend")["postgresql"]["password"], "keep")
         self.assertNotIn("trust_server_cert", self.read("backend")["postgresql"])
         self.assertEqual(
-            self.read("gamespy")["options"]["chat"]["operator_ids"], "42,52"
+            self.read_backup("backend")["options"]["chat"]["operator_ids"], "42,52"
         )
         self.assertEqual(
-            self.read("private/common")["options"]["relay"]["signing_key"], "a" * 32
+            (self.root / "common/credentials/common/relay.signing_key").read_text(),
+            "a" * 32,
         )
         self.assertEqual(
-            self.read("private/gamespy_pcm")["options"]["bfmc"]["signing_key"], "b" * 32
+            (self.root / "common/credentials/gamespy_pcm/bfmc.signing_key").read_text(),
+            "b" * 32,
         )
         self.assertEqual(
-            self.read("private/relay")["options"]["urs"]["api_token"], "c" * 32
+            (self.root / "common/credentials/relay/urs.api_token").read_text(), "c" * 32
         )
         before = self.snapshot()
         configure(self.root, True)

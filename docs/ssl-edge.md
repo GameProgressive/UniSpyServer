@@ -12,37 +12,29 @@ The handshake, certificate selection and record processing live in
 
 | Listener | TLS policy |
 | --- | --- |
-| FESL and FESLServer | Set `ea.json → options.fesl.tls=1` to enable TLS. |
-| BlazeRedirector | Requires TLS under `ea.json → options.blaze_redirector`. |
-| NP | Requires `sce.json → options.np.tls_cert` and `sce.json → options.np.tls_key`. NPUDP is unchanged. |
-| GameSpy WebServices | Set `gamespy.json → options.webservices.tls=1` for direct HTTPS. |
+| FESL and FESLServer | Set `CONFIG.ea.fesl.tls=1` to enable TLS. |
+| BlazeRedirector | Requires TLS under `CONFIG.ea.blaze_redirector`. |
+| NP | Uses the shared TLS identity. NPUDP is unchanged. |
+| GameSpy WebServices | Set `CONFIG.gamespy.webservices.tls=1` for direct HTTPS. |
 
-For FESL, BlazeRedirector and WebServices, append `TLS_CERT_FILE` and
-`TLS_KEY_FILE` to the service prefix, for example
-`gamespy.json → options.webservices.tls_cert_file` and `gamespy.json → options.webservices.tls_key_file`.
-Legacy handshakes require explicit opt-in via the same prefix and
-`ALLOW_LEGACY=1`. NP uses modern TLS only.
+FESL, BlazeRedirector and WebServices use the shared identity. Legacy handshakes require explicit opt-in. NP uses modern TLS only.
 
 Direct HTTPS uses the configured WebServices port and replaces plaintext
 HTTP on that socket. Keep direct HTTPS disabled on the plaintext upstream
-of a shared port 443 proxy. The proxy supports separate console identities,
-SNI certificates and optional DNAS routing.
+of a shared port 443 proxy. The proxy supports optional DNAS routing.
 
 ## Enable the listener
 
 The combined frontend leaves SSL Edge disabled unless it finds an SSLEdge
-entry in the servers configuration or common.json → options.ssl_edge.enabled is true.
+entry in the servers configuration or CONFIG.common.ssl_edge.enabled is true.
 An explicit false disables it even when the entry exists. To try modern TLS
-locally, point the following JSON settings at
-your certificate chain, private key and running WebServices listener.
+locally, point the built-in upstream address at your WebServices listener.
 
 ```sh
 export PYTHONPATH="$PWD/src"
-# common.json → options.ssl_edge.enabled = 1
-# common.json → options.ssl_edge.bind_addr = 127.0.0.1:8443
-# common.json → options.ssl_edge.upstream_addr = 127.0.0.1:80
-# common.json → options.ssl_edge.modern_cert_file = /run/certs/service-chain.pem
-# common.json → options.ssl_edge.modern_key_file = /run/certs/service-key.pem
+# CONFIG.common.ssl_edge.enabled = 1
+# CONFIG.common.ssl_edge.bind_addr = 127.0.0.1:8443
+# CONFIG.common.ssl_edge.upstream_addr = 127.0.0.1:80
 python -m frontends.app
 ```
 
@@ -54,7 +46,7 @@ run two listeners on the same address and port.
 
 ## Routing and limits
 
-Use lowercase fields under `common.json → options.ssl_edge` for the tables below. The upstream
+Use lowercase fields under `CONFIG.common.ssl_edge` for the tables below. The upstream
 accepts a DNS hostname or literal IP and a port. Enclose IPv6 literals in
 brackets. The configured destination is resolved at startup. Client SNI
 and HTTP headers never supply the destination.
@@ -80,32 +72,9 @@ above the desired upload size to allow for HTTP headers and multipart framing.
 
 ## Certificates and legacy clients
 
-Supply PEM certificate chains in leaf-first order, with a matching private key
-readable only by the service. Mount files read-only and restart after rotation.
-Use a modern certificate trusted by your intended clients. Modern TLS uses
-the Python standard library with a TLS 1.2 minimum. Each certificate prefix
-in the table denotes a pair of JSON fields ending in
-`cert_file` and `key_file`.
-
-| Field prefix (lowercase) | Use |
-| --- | --- |
-| MODERN_ | Modern default, including clients without SNI |
-| Empty | Legacy default, also the modern fallback when usable |
-| NDS_ | Nintendo DS and DSi |
-| SCE_DNAS_ | SCE DNAS |
-| GAMESPY_ | Legacy GameSpy SDK |
-| TLS_RECORD_ | Other legacy TLS record clients without an exact SNI match |
-
-MODERN_HOST_CERTS and HOST_CERTS take separate, comma-delimited lists of
-`hostname=cert_path:key_path` entries for modern and legacy clients.
-Hostnames match exactly, ignoring case. Modern host-only configurations
-reject unknown or absent SNI. Dedicated console identities take precedence
-over the legacy host map. Load only certificates required by your deployment.
-
-Legacy protocols are disabled by default. To serve an isolated test network
-that requires SSLv3 or TLS 1.0, set ALLOW_LEGACY=1 and supply CERT_FILE and
-KEY_FILE for an RSA identity. Use dedicated test credentials. These protocols
-and their obsolete cipher suites are unsuitable for protecting sensitive
+The listener uses the [shared frontend certificate](configuration.md#shared-frontend-tls-identity).
+Modern connections require TLS 1.2 or later. Legacy handshakes use the same
+RSA key when enabled. Legacy protocols and their obsolete cipher suites are unsuitable for protecting sensitive
 traffic on a public network. The compatibility listener classifies console
 handshakes before selecting an identity and a target. SSLv2-compatible
 ClientHello framing is supported only for SSLv3 or TLS clients.
@@ -121,10 +90,7 @@ and the application exchange on each target console before deployment.
 
 ## Docker Compose
 
-The optional `ssl-edge` profile serves modern TLS on port 443. It mounts
-`fullchain.pem` and `privkey.pem` from the host directory
-`UNISPY_SSL_EDGE_CERT_DIR` (default `/etc/unispy/ssl-edge`) read-only. Keep
-the directory outside the project checkout. It forwards to `web:80`. Start
+The optional `ssl-edge` profile serves modern TLS on port 443. It forwards to `web:80`. Start
 the database as usual, apply the [migration](partner-auth.md), then
 run these commands from the repository root with Docker Compose v2.
 

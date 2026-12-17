@@ -1,0 +1,74 @@
+"""Publicly distributed compatibility identity for UniSpy frontend listeners.
+
+Anyone with the frontend can impersonate this identity. Never use its key
+for account authentication, authorization, or backend signatures.
+"""
+
+import atexit
+from functools import cache
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+CERTIFICATE_PEM = b"""-----BEGIN CERTIFICATE-----
+MIIDJzCCAg+gAwIBAgIBATANBgkqhkiG9w0BAQsFADAZMRcwFQYDVQQDDA51bmlz
+cHkuaW52YWxpZDAgFw0yMDAxMDEwMDAwMDBaGA8yMDUwMDEwMTAwMDAwMFowGTEX
+MBUGA1UEAwwOdW5pc3B5LmludmFsaWQwggEiMA0GCSqGSIb3DQEBAQUAA4IBDwAw
+ggEKAoIBAQDTkwLXzn3wZvcMuJvWgc9nupbLVMrkCXJEwUIpQEjezh/11m9C5o12
+dVZLZnrEbjmvvx/W8fbHJJ/w4biNVu3m+MmFXAyQ/ik53ItDhzp5mNxsXpbtpned
+TJpJ77goij+551DPGUOj0qxpTwbCwm1RW1A7UwPDpRiRlrwJxwctbuNhftT+CkE8
+4ScHhdud+1qteJL0VMi2v0ljLRnBD5DQjpqCzGapFmsGpOjn7v240LVzwkLuSVsR
+9e37jRXgvcISaGs2nxHS/F17YxZ2cLA7PAQ9/MXqQoYP+26uYS81RZ7g2T7s5Tfv
+1Gk2sWcthW6XeBIwsTJWH87cg5VyfTS5AgMBAAGjeDB2MGYGA1UdEQRfMF2CCWxv
+Y2FsaG9zdIIOdW5pc3B5LmludmFsaWSCE3BlZXIudW5pc3B5LmludmFsaWSCBXJl
+bGF5ggRmZXNsggVibGF6ZYICbnCCA3dlYoIIc3NsLWVkZ2WHBH8AAAEwDAYDVR0T
+AQH/BAIwADANBgkqhkiG9w0BAQsFAAOCAQEAwdWc2APlLPfmwov9F7AsQIo3GbCg
+KHiBSb63NzgWae8p9RUrw6TrWF9dDECmeccyO0Rd1nR46hQQg9ppVhv9L4Rm9Bbx
+4GXq3d1sz1v29Fxfs0H2uteKHXadpZM46m0+4gLYGBO+wJ4tl7CBo7Cvi61tiuyO
+nZh57RV0+ybUmSuwey82pqjp2tujAM1aGk8CrJNBTue/jZ1qeTcFAQhDBGKgKlcN
+Cbey2I4emUyQsGef8+bvz7WLCpWI9sesnqH+aXf/+BiccV7OwP9hRWIqnRkDaKba
+ELEgSc1u6phCbHrxBCq6eN+l7AQR0r3R53s4zWtFGWCQ2EZh5rFXjMgaYw==
+-----END CERTIFICATE-----
+"""
+
+PRIVATE_KEY_PEM = b"""-----BEGIN PRIVATE KEY-----
+MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQDTkwLXzn3wZvcM
+uJvWgc9nupbLVMrkCXJEwUIpQEjezh/11m9C5o12dVZLZnrEbjmvvx/W8fbHJJ/w
+4biNVu3m+MmFXAyQ/ik53ItDhzp5mNxsXpbtpnedTJpJ77goij+551DPGUOj0qxp
+TwbCwm1RW1A7UwPDpRiRlrwJxwctbuNhftT+CkE84ScHhdud+1qteJL0VMi2v0lj
+LRnBD5DQjpqCzGapFmsGpOjn7v240LVzwkLuSVsR9e37jRXgvcISaGs2nxHS/F17
+YxZ2cLA7PAQ9/MXqQoYP+26uYS81RZ7g2T7s5Tfv1Gk2sWcthW6XeBIwsTJWH87c
+g5VyfTS5AgMBAAECgf96UINUQAyO7vfkYtW1LVa6oSSMaHjjXJKzLQcS0hdOt9vC
+RDYOdztRQISjEpvm89JlyBigK0J/3qyYleYb0CW5Yhse/hhFuqoayWW5pHQp2DWW
+cRjQS2zbg22vUOcmiMZOs2wETpbMHv+N4iIGdmC8qA26PkPu14Ncp8gN3wJHQMaH
+nqmiXulYSNy97kdS9l5xiiLn79IoQY5SyYQMR+37mUrLEMKbdfq7adNqRiK4+0df
+0GXW/BWSb8uagI/i1lvy//8DlGPZchF13ESrHtT9lBrBv9ywWtHTZpCUNND8qE2f
+vAXs7osQ6r0YNT0n7NggEY40Q5PCwJTikxWBg9ECgYEA+H7Z5+Aom9JQyBG3CAlP
+D9Lf5Dxq+se4TIy/8CTMoGCuYCr3vFF6d4WkVomLeHcum1Sbcd6G0qSpUrzMJc4l
+I6SIxVGGy+RnfwjoJ7EN2BjtCXEUqjwIsP2D0cLM94Ng1H7X3XV0axYsqaSKF+Yq
+5IQTtJ9qEmpZL4YzvzUaibsCgYEA2fa3ntbnnv1AcfD6CML1eNrBMWg4HVatiaxR
+w9dsfdGOdHnOhNqvsXDBVh/yIqrxqs2xltl6BAEnpY3OfT0mCE/Y0tf9oN2RjVAC
+Ui46MeNUASOlTtByCKbXzWNTiKhs7/M8zUxGedOri6i7fVoYzy19IkjxBDPayXpd
+umzIKhsCgYEA1K7dmlSE7TkI4vQmj75H6Oc3sYT0m0etOfeNn+AfM3UMSkr8VjX2
+d63uhhKbSLPZNCEqGj+3bTp5odLtd74Ek4kTdq7cjE4lNtlMugwUKUzMNDSQ11Mi
+rTmORU5RV9ceXUFjSKxqw+zqtRebCfF57LQOmZ2Hj9NuGfrm91RgLlkCgYEAigZH
+Hwnd4PtkfQLpgvTad26nmn7x0fpaqGz71jWr2T0DpdSgp9bIHWhWthBCyBtSMCRT
+ikArmS+WCKt1EC/Rzr+pgVMPpHfKvR7maV4msgLP5mzJONCc9ceZrtFwS4DEg2qX
+nTXpByq4Xhc6q1WLkl6u+DASl+Oyb5XSlsReOPMCgYEAzmt5OudnWIxwpfNpT8ty
+e798iUM5OL9E55tDTbpExRoRXUiQgBaZ8x+gI8iIYFTbZ0LUbo9JGAud+/J4axAp
+WKz4XZkkE9tM+k6Cdu1ZJxnLLWaNNM0KPHJnp8HOoRCTRv1Q15e3zyv81mvzLs7h
+y5sDzsORv/8oWER58toqnqk=
+-----END PRIVATE KEY-----
+"""
+
+
+@cache
+def identity_files() -> tuple[Path, Path]:
+    """Expose the fixed bytes to file-based TLS APIs for this process only."""
+    directory = TemporaryDirectory(prefix="unispy-tls-")
+    atexit.register(directory.cleanup)
+    cert = Path(directory.name) / "certificate.pem"
+    key = Path(directory.name) / "private.key"
+    cert.write_bytes(CERTIFICATE_PEM)
+    key.write_bytes(PRIVATE_KEY_PEM)
+    key.chmod(0o600)
+    return cert, key
