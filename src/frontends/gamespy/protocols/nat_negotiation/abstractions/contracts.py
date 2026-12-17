@@ -4,11 +4,22 @@ from core.contracts.nat_negotiation.base import MAGIC_DATA as MAGIC_DATA
 from core.contracts.nat_negotiation.base import CommonResultBase as CommonResultBase
 from core.contracts.nat_negotiation.base import ResultBase as ResultBase
 from frontends.gamespy.library.extentions.bytes_extentions import ip_to_4_bytes
+from frontends.gamespy.library.network.http_data import HttpData
+
+
+RawRequest = bytes | str | HttpData
+
+
+def require_datagram(raw_request: RawRequest) -> bytes:
+    if not isinstance(raw_request, bytes):
+        raise TypeError("NAT negotiation requires a binary datagram")
+    return raw_request
 
 
 class RequestBase(shared.RequestBase, lib.RequestBase):
     @staticmethod
-    def gs_parse(raw_request: bytes) -> "RequestBase":
+    def gs_parse(raw_request: RawRequest) -> "RequestBase":
+        raw_request = require_datagram(raw_request)
         data = lib.RequestBase.gs_parse(raw_request)
         data.command_name = raw_request[7]
         data_dict = data.model_dump()
@@ -37,7 +48,8 @@ class ResponseBase(lib.ResponseBase):
 
 class CommonRequestBase(shared.CommonRequestBase, RequestBase):
     @staticmethod
-    def gs_parse(raw_request: bytes) -> "CommonRequestBase":
+    def gs_parse(raw_request: RawRequest) -> "CommonRequestBase":
+        raw_request = require_datagram(raw_request)
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
         data_dict["port_type"] = int(raw_request[12])

@@ -5,6 +5,7 @@ from uuid import uuid4
 from core.configs import CONFIG
 from core.contracts.gateway import Request
 from core.contracts.listeners import ENDPOINTS
+from core.service_names import protocol_id
 from frontends.library.network.envelope import bind_sender
 
 
@@ -29,7 +30,7 @@ def in_session(handler_type, request_type):
             "gamestats2": ServiceName.STATS,
             "plaza": ServiceName.PLAZA,
             "vldt": ServiceName.VLDT,
-        }.get(request_type.__module__.split(".")[-2])
+        }.get(protocol_id("dwc", request_type.__module__.split(".")[-2]))
         if service:
 
             def post(path, envelope):

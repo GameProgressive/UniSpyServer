@@ -8,12 +8,14 @@ import frontends.gamespy.library.abstractions.contracts as lib
 from ..abstractions.contracts import (
     CommonRequestBase,
     RequestBase,
+    RawRequest,
+    require_datagram,
 )
 
 
 class AddressCheckRequest(fnt.AddressCheckRequest, RequestBase):
     @staticmethod
-    def gs_parse(raw_request: bytes) -> "AddressCheckRequest":
+    def gs_parse(raw_request: RawRequest) -> "AddressCheckRequest":
         data = CommonRequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
         data = AddressCheckRequest(**data_dict)
@@ -22,7 +24,8 @@ class AddressCheckRequest(fnt.AddressCheckRequest, RequestBase):
 
 class PingRequest(fnt.PingRequest, RequestBase):
     @staticmethod
-    def gs_parse(raw_request: bytes) -> "PingRequest":
+    def gs_parse(raw_request: RawRequest) -> "PingRequest":
+        raw_request = require_datagram(raw_request)
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
         data_dict["ip"] = socket.inet_ntoa(raw_request[12:16])
@@ -37,7 +40,8 @@ class PingRequest(fnt.PingRequest, RequestBase):
 
 class ConnectAckRequest(fnt.ConnectAckRequest, RequestBase):
     @staticmethod
-    def gs_parse(raw_request: bytes) -> "ConnectAckRequest":
+    def gs_parse(raw_request: RawRequest) -> "ConnectAckRequest":
+        raw_request = require_datagram(raw_request)
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
         data_dict["client_index"] = raw_request[13]
@@ -49,7 +53,7 @@ class ConnectRequest(fnt.ConnectRequest, RequestBase):
     __doc__ = fnt.ConnectRequest.__doc__
 
     @staticmethod
-    def gs_parse(raw_request: bytes) -> "ConnectRequest":
+    def gs_parse(raw_request: RawRequest) -> "ConnectRequest":
         data = CommonRequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
         data = ConnectRequest(**data_dict)
@@ -58,7 +62,7 @@ class ConnectRequest(fnt.ConnectRequest, RequestBase):
 
 class ErtAckRequest(fnt.ErtAckRequest, RequestBase):
     @staticmethod
-    def gs_parse(raw_request: bytes) -> "ErtAckRequest":
+    def gs_parse(raw_request: RawRequest) -> "ErtAckRequest":
         data = CommonRequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
         data = ErtAckRequest(**data_dict)
@@ -67,7 +71,8 @@ class ErtAckRequest(fnt.ErtAckRequest, RequestBase):
 
 class InitRequest(fnt.InitRequest, RequestBase):
     @staticmethod
-    def gs_parse(raw_request: bytes) -> "InitRequest":
+    def gs_parse(raw_request: RawRequest) -> "InitRequest":
+        raw_request = require_datagram(raw_request)
         data = CommonRequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
         ip_bytes = raw_request[15:19]
@@ -89,7 +94,7 @@ class InitRequest(fnt.InitRequest, RequestBase):
 
 class NatifyRequest(fnt.NatifyRequest, RequestBase):
     @staticmethod
-    def gs_parse(raw_request: bytes) -> "NatifyRequest":
+    def gs_parse(raw_request: RawRequest) -> "NatifyRequest":
         data = CommonRequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
         data = NatifyRequest(**data_dict)
@@ -98,7 +103,8 @@ class NatifyRequest(fnt.NatifyRequest, RequestBase):
 
 class PreInitRequest(fnt.PreInitRequest, RequestBase):
     @staticmethod
-    def gs_parse(raw_request: bytes) -> "PreInitRequest":
+    def gs_parse(raw_request: RawRequest) -> "PreInitRequest":
+        raw_request = require_datagram(raw_request)
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
         data_dict["client_index"] = raw_request[12]
@@ -112,7 +118,8 @@ class PreInitRequest(fnt.PreInitRequest, RequestBase):
 
 class ReportRequest(fnt.ReportRequest, RequestBase):
     @staticmethod
-    def gs_parse(raw_request: bytes) -> "ReportRequest":
+    def gs_parse(raw_request: RawRequest) -> "ReportRequest":
+        raw_request = require_datagram(raw_request)
         data = CommonRequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
         data_dict["is_nat_success"] = False if raw_request[14] == 0 else True
@@ -131,7 +138,8 @@ class GameTrafficRequest(fnt.GameTrafficRequest, RequestBase):
     """Opaque game payload. Cookie is resolved from the bound socket, never from game bytes."""
 
     @staticmethod
-    def gs_parse(raw_request: bytes) -> "GameTrafficRequest":
+    def gs_parse(raw_request: RawRequest) -> "GameTrafficRequest":
+        raw_request = require_datagram(raw_request)
         from ..aggregates.enums import CommandName
 
         # The socket already identified game traffic. It has no NATNEG header.

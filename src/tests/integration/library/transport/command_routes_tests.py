@@ -16,6 +16,7 @@ from backends.routers.sony_computer_entertainment import (
 )
 from core.contracts.electronic_arts.frames import encode
 from core.contracts.gateway import Request
+from core.service_names import protocol_id
 from frontends.sony_computer_entertainment.library.medius.wire import frame
 from frontends.tests.support.command_contracts import SERVICES
 from frontends.tests.support.replay import dispatch
@@ -28,10 +29,17 @@ class CommandRoutes(TestCase):
 
     def test_command_bindings(self):
         paths = app.openapi()["paths"]
-        services = (fesl, theater, np, muis, mas, mls, dme)
-        self.assertEqual(set(SERVICES), {m.__name__.split(".")[-1] for m in services})
-        for module in services:
-            prefix, api = SERVICES[module.__name__.split(".")[-1]]
+        services = {
+            protocol_id(family, module.__name__.rsplit(".", 1)[-1]): module
+            for family, routers in (
+                ("ea", (fesl, theater)),
+                ("sce", (np, muis, mas, mls, dme)),
+            )
+            for module in routers
+        }
+        self.assertEqual(set(SERVICES), set(services))
+        for name, module in services.items():
+            prefix, api = SERVICES[name]
             expected = {prefix + "/" + op + "Handler" for op in api.REQUESTS}
             actual = {path for path in paths if path.startswith(prefix + "/")}
             self.assertEqual(actual, expected)
