@@ -1,5 +1,3 @@
-from typing import cast
-
 import core.contracts.chat.channel as shared
 import frontends.gamespy.library.abstractions.handler as lib
 from core.contracts.chat.channel import (
@@ -16,7 +14,6 @@ from ..aggregates.exceptions import (
     EXCEPTIONS,
     ChatException,
     IrcChannelException,
-    IRCException,
     TooManyChannelsException,
 )
 from ..applications.client import Client
@@ -41,10 +38,6 @@ class CmdHandlerBase(lib.CmdHandlerBase):
     def _handle_exception(self, ex: Exception) -> None:
         if isinstance(ex, (IrcChannelException, TooManyChannelsException)):
             ex.recipient = self._client.info.nick_name or "*"
-        t_ex = type(ex)
-        if t_ex is IRCException:
-            ex = cast(IRCException, ex)
-            self._client.connection.send(ex.message.encode())
         super()._handle_exception(ex)
 
 

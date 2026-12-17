@@ -69,7 +69,7 @@ def unispy_exception_handler(_, exc: UniSpyException):
     err_resp = ErrorResponse(
         message=str_error,
         exception_name=type(exc).__name__,
-        exception_data=exc.__dict__,
+        exception_data=exc.to_dict(),
     )
     return JSONResponse(err_resp.model_dump(mode="json"), status_code=450)
 

@@ -12,7 +12,21 @@ class ChatException(ER):
         self.message = message
 
 
+class IRCExceptionValidator(UniSpyExceptionValidator):
+    error_code: IRCErrorCode
+
+
 class IRCException(ChatException):
+    _validator = IRCExceptionValidator
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "IRCException":
+        fields = cls._validator.model_validate(data).model_dump()
+        if cls.__init__ not in (IRCException.__init__, IrcChannelException.__init__):
+            # Concrete IRC errors set their own code in the constructor.
+            fields.pop("error_code")
+        return cls(**fields)
+
     error_code: IRCErrorCode
 
     def __init__(self, message: str, error_code: IRCErrorCode) -> None:
@@ -20,7 +34,7 @@ class IRCException(ChatException):
         self.error_code = error_code
 
 
-class IrcChannelExceptionValidator(UniSpyExceptionValidator):
+class IrcChannelExceptionValidator(IRCExceptionValidator):
     channel_name: str
 
 
@@ -56,7 +70,7 @@ class MoreParametersException(IRCException):
         super().__init__(message, IRCErrorCode.MORE_PARAMETERS)
 
 
-class NickNameInUseExceptionValidator(UniSpyExceptionValidator):
+class NickNameInUseExceptionValidator(IRCExceptionValidator):
     old_nick: str
     new_nick: str
 

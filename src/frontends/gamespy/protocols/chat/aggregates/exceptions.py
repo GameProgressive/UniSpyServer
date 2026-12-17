@@ -1,5 +1,3 @@
-import abc
-
 import core.contracts.chat.exceptions as shared
 from core.contracts.chat.exceptions import ChatException as ChatException
 from core.contracts.chat.exceptions import (
@@ -17,8 +15,10 @@ from ..abstractions.contracts import SERVER_DOMAIN
 
 
 class IRCException(shared.IRCException, ChatException, ResponseBase):
-    @abc.abstractmethod
     def build(self):
+        if type(self) is IRCException:
+            self.sending_buffer = self.message.encode()
+            return
         self.sending_buffer = f":{SERVER_DOMAIN} {self.error_code.value}\r\n"
 
 

@@ -131,19 +131,17 @@ class CmdHandlerBase:
             self._handle_general_error()
 
     def _handle_unispy_error(self):
-        exp_name = self._http_result["exception_name"]
-        if exp_name in self._exceptions_mapping:
-            exp_cls = self._exceptions_mapping[exp_name]
-            init_params = exp_cls.get_init_params(
-                exp_cls, self._http_result["exception_data"]
-            )
-            exp_instance = exp_cls(**init_params)
-            raise exp_instance
-        else:
-            self._client.log_warn(
-                "no exception class found, use default unispy exception"
-            )
-            raise UniSpyException(self._http_result["message"])
+        name = self._http_result.get("exception_name")
+        data = self._http_result.get("exception_data")
+        cls = self._exceptions_mapping.get(name) if isinstance(name, str) else None
+        if cls is None or not isinstance(data, dict):
+            self._client.log_warn("Unknown or missing backend exception")
+            raise UniSpyException(self._http_result.get("message") or "Backend error")
+        try:
+            error = cls.from_dict(data)
+        except (ValueError, TypeError) as exc:
+            raise UniSpyException("Invalid backend exception data") from exc
+        raise error
 
     def _handle_general_error(self):
         raise UniSpyException(self._http_result["message"])

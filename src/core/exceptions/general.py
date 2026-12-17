@@ -22,26 +22,15 @@ class UniSpyException(Exception):
         # return super().__repr__()
         return f'Error message: "{self.message}"'
 
-    @staticmethod
-    def get_validator(
-        exp_cls: type["UniSpyException"],
-    ) -> type[UniSpyExceptionValidator]:
-        return exp_cls._validator
+    def to_dict(self) -> dict:
+        """Only publish fields declared by the protocol validator."""
+        return self._validator.model_validate(self, from_attributes=True).model_dump(
+            mode="json"
+        )
 
-    @staticmethod
-    def get_init_params(exp_cls: type["UniSpyException"], data: dict) -> dict:
-        validator_cls = exp_cls.get_validator(exp_cls)
-        v_instance = validator_cls.model_validate(data)
-        init_params = v_instance.model_dump()
-        import inspect
-
-        init_signature = inspect.signature(exp_cls.__init__)
-        init_params_filterd = {
-            key: value
-            for key, value in init_params.items()
-            if key in init_signature.parameters
-        }
-        return init_params_filterd
+    @classmethod
+    def from_dict(cls, data: dict) -> "UniSpyException":
+        return cls(**cls._validator.model_validate(data).model_dump())
 
 
 class DatabaseConnectionException(UniSpyException):
@@ -57,6 +46,6 @@ def get_exceptions_dict(module_name: str) -> dict[str, type[UniSpyException]]:
     exceptions_dict = {}
     for exc_class in modules:
         class_name, class_type = exc_class
-        if "Exception" in class_name:
+        if issubclass(class_type, UniSpyException):
             exceptions_dict[class_name] = class_type
     return exceptions_dict

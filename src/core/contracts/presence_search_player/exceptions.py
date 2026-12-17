@@ -1,5 +1,6 @@
 from core.exceptions.general import (
     UniSpyException,
+    UniSpyExceptionValidator,
     get_exceptions_dict,
 )
 
@@ -8,7 +9,21 @@ from .enums import (
 )
 
 
+class GPExceptionValidator(UniSpyExceptionValidator):
+    error_code: GPErrorCode
+
+
 class GPException(UniSpyException):
+    _validator = GPExceptionValidator
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "GPException":
+        fields = GPExceptionValidator.model_validate(data)
+        # Fixed-code subclasses only accept message. Preserve dynamic codes too.
+        error = cls(message=fields.message)
+        error.error_code = fields.error_code
+        return error
+
     error_code: GPErrorCode
 
     def __init__(

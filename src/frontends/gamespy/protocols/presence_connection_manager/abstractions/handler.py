@@ -28,11 +28,6 @@ class CmdHandlerBase(lib.CmdHandlerBase):
 
         super().__init__(client, request)
 
-    def _handle_exception(self, ex) -> None:
-        if isinstance(ex, GPException):
-            self._client.send(ex)
-        super()._handle_exception(ex)
-
 
 class LoginedHandlerBase(CmdHandlerBase):
     def _request_check(self) -> None:
