@@ -4,6 +4,7 @@ from datetime import datetime
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.library.database.pg_orm import Profiles, SubProfiles, Users
 from backends.protocols.gamespy.partner import is_managed
+from backends.services import game_auth
 from core.contracts.presence_search_player.enums import (
     SearchType,
 )
@@ -92,13 +93,25 @@ class NewUserHandler(HandlerBase):
     def _data_operate(self) -> None:
         # check if user exist
         self.user = data.get_user(self._request.data.email, self._session)
-        if self.user is None:
-            self._create_user()
-        elif is_managed(self._session, self.user.id):
+        req = self._request.data
+        stored = self.user.password if self.user else ""
+        if self.user and is_managed(self._session, self.user.id):
             raise GPException("Account managed by a partner")
-        elif not hmac.compare_digest(
-            self.user.password.encode(), self._request.data.password.encode()
+        if game_auth.remote():
+            if self.user and not stored.startswith(game_auth.PREFIX):
+                raise GPNewUserBadPasswordException()
+            result = game_auth.redeem(req.email, "gp-register", req.password, stored)
+            if not result:
+                raise GPNewUserBadPasswordException()
+            if self.user is None:
+                self._create_user(game_auth.marker(result["account_id"]))
+        elif stored.startswith(game_auth.PREFIX) or req.password.startswith(
+            game_auth.PREFIX
         ):
+            raise GPNewUserBadPasswordException()
+        elif self.user is None:
+            self._create_user(req.password)
+        elif not hmac.compare_digest(stored.encode(), req.password.encode()):
             raise GPNewUserBadPasswordException()
 
         assert self.user
@@ -127,10 +140,10 @@ class NewUserHandler(HandlerBase):
         assert isinstance(self.profile.id, int)
         self._result = NewUserResult(user_id=self.user.id, profile_id=self.profile.id)
 
-    def _create_user(self) -> None:
+    def _create_user(self, verifier: str) -> None:
         self.user = Users(
             email=self._request.data.email,
-            password=self._request.data.password,
+            password=verifier,
             last_ip=self._request.info.client_ip,
             last_online=datetime.now(),
             created_date=datetime.now(),

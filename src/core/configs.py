@@ -1,11 +1,21 @@
 import os
 from typing import Literal
+from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, field_validator, Field
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    PrivateAttr,
+    SecretStr,
+    field_validator,
+    model_validator,
+)
+
+from . import CONFIG_DIR
+from .listener import ServerConfig as ServerConfig
 from .module_settings import ProtocolSettings
 from .settings import documents, listeners, modules
-
-from .listener import ServerConfig as ServerConfig
 
 
 class PostgreSql(BaseModel):
@@ -32,22 +42,92 @@ class LoggingConfig(BaseModel):
         return value
 
 
+class AuthenticationConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
+    mode: Literal["local", "unispynet"] = "local"
+    origin: str = ""
+    timeout: float = Field(default=5, gt=0, le=60)
+    _key: SecretStr | None = PrivateAttr(default=None)
+
+    @model_validator(mode="after")
+    def validate_provider(self):
+        if self.mode == "local":
+            return self
+        url = urlsplit(self.origin)
+        if (
+            not url.hostname
+            or url.username is not None
+            or url.query
+            or url.fragment
+            or url.path not in ("", "/")
+            or url.port == 0
+            or (
+                url.scheme != "https"
+                and not (
+                    url.scheme == "http"
+                    and url.hostname in {"localhost", "127.0.0.1", "::1"}
+                )
+            )
+        ):
+            raise ValueError("UniSpyNet requires an HTTPS origin or loopback HTTP")
+        try:
+            key = (
+                (CONFIG_DIR.parent / "credentials" / "common" / "unispynet.key")
+                .read_text(encoding="ascii")
+                .strip()
+            )
+        except (OSError, UnicodeError):
+            raise ValueError("Cannot read backend unispynet.key") from None
+        if len(key) < 32 or not key.isprintable():
+            raise ValueError("Invalid backend unispynet.key")
+        self._key = SecretStr(key)
+        return self
+
+    @property
+    def backend_key(self) -> str:
+        if self._key is None:
+            raise RuntimeError("UniSpyNet is disabled")
+        return self._key.get_secret_value()
+
+
 class BackendConfig(BaseModel):
     model_config = ConfigDict(hide_input_in_errors=True, extra="forbid")
+    authentication: AuthenticationConfig = Field(default_factory=AuthenticationConfig)
     postgresql: PostgreSql
     is_check_public_ip: bool
 
 
 class BackendEndpoint(BaseModel):
     url: str
+    mode: Literal["local", "unispynet"] = "local"
+    ca_file: str | None = None
+
+    @field_validator("url")
+    @classmethod
+    def host_port(cls, value):
+        url = urlsplit("//" + value)
+        if (
+            not url.hostname
+            or url.username is not None
+            or url.path
+            or url.query
+            or url.fragment
+            or url.port == 0
+        ):
+            raise ValueError("Provide the backend host and optional port")
+        return value
+
+    @property
+    def secure(self) -> bool:
+        return self.mode == "unispynet"
 
     @property
     def http_url(self) -> str:
-        return f"http://{self.url}"
+        return ("https://" if self.secure else "http://") + self.url
 
     @property
     def ws_url(self) -> str:
-        return f"ws://{self.url}"
+        return ("wss://" if self.secure else "ws://") + self.url
 
 
 class UnittestConfig(BaseModel):

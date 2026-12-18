@@ -1,5 +1,6 @@
 {
   "backend": {
+    "mode": "local",
     "url": "unispy_backends:8080"
   },
   "protocol_recorder": {

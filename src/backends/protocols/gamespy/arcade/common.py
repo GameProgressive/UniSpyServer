@@ -6,6 +6,7 @@ from hmac import compare_digest
 
 from sqlalchemy.orm import Session
 
+from backends.services import game_auth
 from core.contracts.gamespy.arcade_results import ArcadeResult
 
 from . import data as storage
@@ -56,6 +57,8 @@ def authenticated(db: Session, params: Params, *, chat: bool = False) -> int | N
     if row is None or not re.fullmatch("[0-9a-f]{32}", proof):
         return None
     # UniSpy stores the GameSpy MD5 verifier in users.password.
-    if not compare_digest(row.password.lower().encode(), proof.encode()):
+    if not game_auth.allows_password(row.password) or not compare_digest(
+        row.password.lower().encode(), proof.encode()
+    ):
         return None
     return pid

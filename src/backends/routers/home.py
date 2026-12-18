@@ -1,7 +1,6 @@
 from contextlib import asynccontextmanager
 
-import uvicorn
-from fastapi import FastAPI, status
+from fastapi import Depends, FastAPI, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
@@ -14,16 +13,17 @@ from backends.protocols.nintendo_wifi_connection import storage as nintendo_stor
 from backends.routers.activision.registry import router as activision_router
 from backends.routers.bioware.registry import router as bioware_router
 from backends.routers.common import partner_auth, services
+from backends.routers.electronic_arts.registry import router as electronic_arts_router
+from backends.routers.gamespy.registry import router as gamespy_router
 from backends.routers.nintendo_wifi_connection.registry import (
     router as nintendo_wifi_connection_router,
 )
-from backends.routers.electronic_arts.registry import router as electronic_arts_router
-from backends.routers.gamespy.registry import router as gamespy_router
 from backends.routers.public_api.registry import router as public_api_router
 from backends.routers.sony_computer_entertainment.registry import (
     router as sony_computer_entertainment_router,
 )
 from backends.routers.team17.registry import router as team17_router
+from backends.services.frontend_auth import FrontendAuth, require_listener
 from backends.services.register import init_registry
 from core.exceptions.general import UniSpyException
 from core.log_manager import LogManager
@@ -45,7 +45,8 @@ async def lifespan(app: FastAPI):
         get_engine().dispose()
 
 
-app = FastAPI(lifespan=lifespan)
+app = FastAPI(lifespan=lifespan, dependencies=[Depends(require_listener)])
+app.add_middleware(FrontendAuth)
 app.include_router(public_api_router)
 app.include_router(team17_router)
 app.include_router(activision_router)
@@ -115,4 +116,6 @@ def readiness(body: HealthRequest):
 
 
 if __name__ == "__main__":
-    uvicorn.run("backends.routers.home:app", host="0.0.0.0", port=8080, reload=True)
+    from backends.server import main
+
+    main()

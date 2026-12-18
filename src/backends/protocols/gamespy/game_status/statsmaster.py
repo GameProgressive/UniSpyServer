@@ -1,6 +1,5 @@
 """Process final, authenticated GameStats reports with native Python rules."""
 
-from core.settings import runtime_options
 import hashlib
 import hmac
 import json
@@ -15,6 +14,8 @@ from sqlalchemy.orm import Session
 
 from backends.library.database.gamespy import GameStatusSnapShot, Profiles, Users
 from backends.library.database.statsmaster import StatsProcessor, StatsScore
+from backends.services import game_auth
+from core.settings import runtime_options
 
 _HANDICAPS = (
     12,
@@ -108,7 +109,9 @@ def _verified(db: Session, row: GameStatusSnapShot) -> dict[str, str]:
     key_file = runtime_options.get("UNISPY_GAMESTATS_KEYS_FILE")
     keys = _profile_keys(key_file) if key_file else None
     secrets = {
-        pid: keys.get(str(pid)) if keys is not None else password
+        pid: keys.get(str(pid))
+        if keys is not None
+        else (password if password and game_auth.allows_password(password) else None)
         for pid, password in db.execute(
             select(Profiles.id, Users.password)
             .join(Users)

@@ -32,10 +32,9 @@ services:
     - ../../log:/root/Downloads/unispy_server/log
     ports:
     - ${UNISPY_BACKEND_HOST:-127.0.0.1}:8080:8080
-    command: uvicorn --host 0.0.0.0 --port 8080 backends.routers.home:app
+    command: python -m backends.server
     healthcheck:
-      test: 'curl --fail --silent --show-error -H ''Content-Type: application/json'' --data ''{"info":{"server_id":"00000000-0000-4000-8000-000000000001","client_ip":"127.0.0.1","client_port":8080},"data":{}}''
-        http://127.0.0.1:8080/health/ready >/dev/null 2>&1 || exit 1'
+      test: ["CMD", "python", "-m", "backends.server", "--ready"]
       interval: 5s
       timeout: 3s
       retries: 20

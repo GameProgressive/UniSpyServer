@@ -126,9 +126,12 @@ class SocialHandler(HandlerBase):
             )
             if cmd == CommandName.UPDATEUI:
                 email = f.get("email", user.email).strip()
-                if is_managed(db, user.id) and (
-                    email != user.email or req.password_hash
-                ):
+                from backends.services import game_auth
+
+                if (
+                    is_managed(db, user.id)
+                    or not game_auth.allows_password(user.password)
+                ) and (email != user.email or req.password_hash):
                     result.error = 0x501
                     return
                 if (
@@ -143,6 +146,9 @@ class SocialHandler(HandlerBase):
                 if user.email != email:
                     user.email = email
                     user.email_verified = False
+                if req.password_hash and req.password_hash.startswith(game_auth.PREFIX):
+                    result.error = 0x501
+                    return
                 if req.password_hash:
                     user.password = req.password_hash
                 for key in (

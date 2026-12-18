@@ -4,9 +4,11 @@ from threading import local
 
 import requests
 
+from core.configs import CONFIG
 from core.exceptions.general import UniSpyException
 
 from ..recorder import recorder
+from .frontend_token import grant
 
 
 class BackendClient:
@@ -25,6 +27,10 @@ class BackendClient:
             self._local.session = requests.Session()
         session = self._local.session
         session.cookies.clear()
+        if CONFIG.client and CONFIG.frontend.backend.secure:
+            session.trust_env = False
+            kwargs["headers"] = grant.headers(url, kwargs.get("headers"))
+            kwargs["verify"] = grant.verify
         try:
             recorder.event("backend_request", payload=kwargs.get("json"))
             response = session.post(

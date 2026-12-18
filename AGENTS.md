@@ -16,17 +16,14 @@ Read each listener's server_id from configuration and use it unchanged.
 The backend must reject duplicate online UUIDs across protocols and service
 names with HTTP 409. A per-launch instance UUID tracks lease ownership only.
 
-For now, retain plaintext HTTP and WebSocket (WS) communication with the
-backend. Keep existing listener addresses and deployment defaults unchanged.
-Do not send UniSpyNet login credentials or JWTs over plaintext connections.
-
-In a later phase, the frontend will load the backend certificate or trusted
-CA certificate from a file at startup and verify the backend's identity
-and hostname over HTTPS and WSS. The frontend will then log in to the
-backend with an account registered on UniSpyNet. After successful login,
-the backend will issue a JWT and validate it on subsequent requests and
-WebSocket connections. Keep backend private keys and JWT signing keys
-on the backend.
+Keep local deployments on the existing HTTP and WS defaults without JWTs.
+In unispynet mode, require HTTPS and WSS between the frontend and backend.
+Verify the backend certificate and hostname before sending a token. Never send
+UniSpyNet credentials over that link. UniSpyNet issues the frontend JWT.
+UniSpyClient passes it through a private pipe and rotates it for the same
+runtime instance. Validate the signature, issuer, audience, scope, expiry,
+instance and lease ownership on the backend. Keep signing keys on UniSpyNet
+and the TLS private key on the backend. Never log credentials or tokens.
 
 GameSpy Web Auth certificates and keys are independent of transport TLS.
 Preserve their existing configuration, issuance and verification behavior.

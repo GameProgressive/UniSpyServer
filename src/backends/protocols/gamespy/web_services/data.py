@@ -20,6 +20,7 @@ from backends.library.database.pg_orm import (
 from backends.library.database.sake import SakeRating, SakeTablePolicy
 from backends.protocols.gamespy.partner import allows_title, local_accounts
 from backends.protocols.gamespy.presence_connection_manager.tickets import resolve
+from backends.services import game_auth
 from core.contracts.web_services.sake.enums import SakeCode
 from core.contracts.web_services.sake.exceptions import (
     SakeException,
@@ -35,6 +36,8 @@ def is_user_exist(
     password: str,
     session: Session,
 ) -> bool:
+    if not game_auth.allows_password(password):
+        return False
     result = (
         session.query(Profiles)
         .join(Users)
@@ -63,7 +66,7 @@ def authenticate_profile(
     session: Session,
 ) -> tuple[int, int, str, str, str] | None:
 
-    if not password:
+    if not password or not game_auth.allows_password(password):
         return None
     row = (
         session.query(Users, Profiles, SubProfiles)
@@ -104,6 +107,8 @@ def get_info_by_uniquenick(
     return [user_id,profile_id,profile_nick,unique_nick,cdkey_hash]
     """
 
+    if not game_auth.allows_password(password):
+        return None
     result = (
         session.query(Users, Profiles, SubProfiles)
         .join(Users, Users.id == Profiles.user_id)

@@ -9,6 +9,7 @@ from backends.library.database.pg_orm import (
     SubProfiles,
     Users,
 )
+from backends.services import game_auth
 from core.contracts.presence_search_player.results import (
     SearchResultData,
 )
@@ -24,6 +25,8 @@ def verify_email(email: str, session: Session):
 def verify_email_and_password(email: str, password: str, session: Session):
     assert isinstance(email, str)
     assert isinstance(password, str)
+    if not game_auth.allows_password(password):
+        return False
 
     result = (
         session.query(Users)
@@ -36,6 +39,8 @@ def verify_email_and_password(email: str, password: str, session: Session):
 def get_profile_id(
     email: str, password: str, nick_name: str, partner_id: int, session: Session
 ) -> int | None:
+    if not game_auth.allows_password(password):
+        return None
     result = (
         session.query(Profiles.id)
         .join(Users, Profiles.user_id == Users.id)
@@ -129,6 +134,8 @@ def get_nick_and_unique_nick_list(
     return [(nick, uniquenick)]
     """
 
+    if not game_auth.allows_password(password):
+        return []
     result = (
         session.query(Profiles.nick, SubProfiles.unique_nick)
         .join(Users, Profiles.user_id == Users.id)

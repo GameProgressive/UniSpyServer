@@ -17,6 +17,7 @@ from backends.library.database.pg_orm import (
     Users,
 )
 from backends.protocols.gamespy.partner import local_accounts
+from backends.services import game_auth
 from core.contracts.chat.enums import ChannelMode
 from core.contracts.chat.exceptions import (
     ChatException,
@@ -40,6 +41,8 @@ def resolve_chat_login(
     session: Session,
 ) -> tuple[int, int, str]:
     """Resolve one authenticated identity before reserving a Chat nickname."""
+    if not game_auth.allows_password(password_hash):
+        raise LoginFailedException("Invalid login")
     query = (
         session.query(Users.id, Profiles.id, Profiles.nick, SubProfiles.unique_nick)
         .select_from(Users)
@@ -101,6 +104,8 @@ def nick_and_email_login(
     assert isinstance(nick_name, str)
     assert isinstance(email, str)
     assert isinstance(password_hash, str)
+    if not game_auth.allows_password(password_hash):
+        raise LoginFailedException("Invalid login")
 
     result = (
         session.query(Users.id, Profiles.id, Users.email_verified, Users.banned)

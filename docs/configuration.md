@@ -6,7 +6,7 @@ The installer preserves signing keys and database credentials. Previous JSON doc
 
 ## Runtime files
 
-* `common/config/backend.json` holds PostgreSQL settings and the public IP check.
+* `common/config/backend.json` holds PostgreSQL settings, the public IP check and game authentication policy.
 * `frontend.json` holds the backend endpoint. Module JSON files contain listener definitions.
 * `logging.json` and `unittest.json` contain logging and test behavior.
 * Protocol defaults live in `src/core/module_settings.py`. The names below refer to Python fields such as `CONFIG.gamespy.chat.operator_ids`. Change the corresponding model default and rebuild. Container launch values live in `src/core/deployments.py` and take precedence. JSON options are rejected.
@@ -267,3 +267,60 @@ size. A truncated flag indicates omitted events.
 Coverage follows the shared ClientBase dispatch, command and send paths.
 Decoding before dispatch, direct socket writes, QUIC tunnel traffic, DNS and
 TLS handshakes may bypass these hooks. Use transport logs for those cases.
+
+## Game authentication
+
+Set the top-level `authentication` field in `common/config/backend.json` and restart the backend. Preserve PostgreSQL and other existing settings. The selection is deployment-wide for GameSpy GP and EA FESL password logins. Frontend listener settings and partner tokens remain separate.
+
+### Local (default)
+
+```json
+{
+  "authentication": { "mode": "local" }
+}
+```
+
+Omitting the field has the same effect. Use the existing game credentials. No UniSpyNet key, endpoint, portal or network connection is needed. A previously linked account cannot use its binding as a password.
+
+### UniSpyNet
+
+```json
+{
+  "authentication": {
+    "mode": "unispynet",
+    "origin": "https://accounts.example.org",
+    "timeout": 5
+  }
+}
+```
+
+Replace the example origin with your UniSpyNet origin. HTTP is allowed only on loopback for development. The timeout is in seconds. Install the value of UniSpyNet's `UNISPY_GAME_AUTH_KEY` in the backend-only file `common/credentials/common/unispynet.key` (mode 0600, at least 32 printable ASCII characters). Generate a random key with `openssl rand -hex 32`. Do not send it to the frontend or players. A missing key, invalid mode or invalid origin prevents startup.
+
+Upgrade both applications together. The backend calls `POST /api/v1/auth/game` without a game ID. Move the key and origin from the old game_auth.json to the locations above and explicitly enable unispynet before restarting. The old file is ignored. No game mapping or catalog approval is needed. The backend stores game profiles locally. UniSpyNet verifies previous service account bindings against the user and protocol. Existing local and remote accounts remain separate. Switching modes does not convert credentials or link accounts by email.
+
+Use the registered email or username@unispy.invalid for GameSpy registration. EA FESL provisions a persona on first successful login. Enter the six-digit code as the game password. Each successful verification consumes one code. Wait for the next code after registration. Failed remote verification never falls back to local passwords. Legacy password-only operations such as direct chat and Web password lookup reject local credentials in this mode. They do not consume another code. Other game protocols retain their own authentication.
+
+## Authenticated frontend transport
+
+Keep both ends in `local` mode for a standalone deployment. Missing mode fields default to local. HTTP and WS use the configured address with no account or token exchange. Only use local mode on a trusted network.
+
+For the authenticated desktop deployment:
+
+1. Deploy UniSpyNet with the frontend token endpoint. Set `authentication.mode` to `unispynet` in backend.json as above. The origin must exactly match UniSpyNet PUBLIC_ORIGIN. The backend fetches RS256 signing keys from that origin's `/.well-known/jwks.json` and caches them for up to five minutes.
+2. Install the PEM chain (leaf first) in `common/credentials/common/backend.crt` and the matching private key in `common/credentials/common/backend.key`. Restrict key access to the backend process. Include the advertised hostname in the certificate SAN. Start the backend with `python -m backends.server` from src or use the updated backend Compose service. The default port stays 8080. The health probes do not require JWTs. Keep the health endpoints private.
+3. In the trusted desktop installation, set the backend object in `common/config/frontend.json` as shown below. Keep other fields. Supply only a public CA certificate for private PKI. A relative path resolves under common/config. Omit ca_file for normal public roots. Certificate and hostname checks are mandatory. Do not distribute the backend's private credentials.
+4. Configure the Python executable and trusted server checkout in UniSpyClient. Sign into the same UniSpyNet issuer, select service groups and start Direct. Use distinct configured listener server IDs on different machines. A duplicate online ID returns HTTP 409. Standalone DNS and the QUIC player do not launch authenticated Direct listeners.
+
+```json
+{
+  "backend": {
+    "mode": "unispynet",
+    "url": "backend.example.org:8080",
+    "ca_file": "backend-ca.pem"
+  }
+}
+```
+
+Update UniSpyNet with migration 007_frontends.sql and upgrade UniSpyClient before starting authenticated services. Tokens missing frontend_id are rejected. The client registers once per issuer and account, saves the returned frontend_id and reuses it on subsequent launches. Disabling or removing a device blocks renewal. Offline grants remain usable until expiry. The client creates one launch UUID and requests a 15-minute grant. Each line on the private stdin pipe contains the same instance_id and a new access_token. Account and refresh credentials stay in UniSpyClient. The desktop client schedules renewal 90 seconds before expiry and closes the pipe on failure or logout. The frontend unregisters on EOF. Do not provide tokens in shell arguments, configuration, query strings or logs.
+
+Each HTTPS request and WSS handshake requires a frontend bearer grant. When a protocol already uses Authorization, the frontend grant uses X-UniSpy-Frontend. The backend checks issuer, audience `unispy-backend`, scopes `frontend:register frontend:access`, instance and session-bound lease ownership. WebSockets reconnect after rotation, expire with the grant and recheck leases every 30 seconds. Offline JWT validation can continue to accept a revoked session until token expiry. Game account verification additionally requires the same UniSpyNet user as the token subject. Legacy game TLS and GameSpy Web Auth certificates are independent.

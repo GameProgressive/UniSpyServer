@@ -17,6 +17,7 @@ from core.version import VERSION
 
 from ..exceptions.general import UniSpyException
 from ..network.backend_client import backend
+from ..network.frontend_token import grant
 from ..network.websocket import WebSocketListener
 from ..recorder import recorder
 from .client import ClientBase
@@ -170,7 +171,10 @@ class ServiceBase:
             return
         # A second factory in the same process must never run this service's jobs.
         self._heartbeat_job = self._scheduler.every(30).seconds.do(self._run_heartbeat)
-        self._run_heartbeat()
+        if CONFIG.client and CONFIG.frontend.backend.secure:
+            self._post_task()
+        else:
+            self._run_heartbeat()
 
     def _run_heartbeat(self):
         try:
@@ -199,6 +203,15 @@ class ServicesFactory:
             cleanup.callback(backend.close)
             for launcher in self._launchers:
                 cleanup.callback(launcher.stop)
+            if (
+                CONFIG.client
+                and CONFIG.frontend.backend.secure
+                and any(s.requires_backend for s in self._launchers)
+            ):
+                grant.start(self._stopping)
+                assert grant.instance is not None
+                for launcher in self._launchers:
+                    launcher._instance = grant.instance
             self.__show_unispy_logo()
             # Check ownership before opening routed WebSockets or serving games.
             self._run_post_tasks()

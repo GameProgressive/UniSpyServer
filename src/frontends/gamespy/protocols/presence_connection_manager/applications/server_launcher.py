@@ -26,7 +26,7 @@ class Service(ServiceBase):
             self._presence = WebSocketListener(
                 "GPCM",
                 CONFIG.frontend.backend.ws_url
-                + "/GameSpy/PresenceConnectionManager/presence",
+                + f"/GameSpy/PresenceConnectionManager/presence?server_id={self.config.server_id}",
                 self._logger,
                 lambda message: Client.deliver(notifications.verified(message)),
             )
@@ -38,7 +38,7 @@ class Service(ServiceBase):
             self._broker = WebSocketListener(
                 "BFMC",
                 CONFIG.frontend.backend.ws_url
-                + "/GameSpy/PresenceConnectionManager/clans",
+                + f"/GameSpy/PresenceConnectionManager/clans?server_id={self.config.server_id}",
                 self._logger,
                 Client.websocket_message_callback,
             )

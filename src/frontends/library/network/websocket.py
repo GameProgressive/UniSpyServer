@@ -7,6 +7,8 @@ from websockets.sync.connection import Connection
 from core.broker import BrockerBase
 from core.contracts.websocket import WebsocketMessage as WebsocketMessage
 
+from .frontend_token import grant
+
 
 class WebSocketListener(BrockerBase):
     additional_headers: dict[str, str] | None = None
@@ -33,15 +35,19 @@ class WebSocketListener(BrockerBase):
         delay = 1
         while not self._stop.is_set():
             try:
+                headers = grant.headers(self.url, self.additional_headers)
                 with connect(
                     self.url,
                     open_timeout=3,
                     close_timeout=2,
-                    additional_headers=self.additional_headers,
+                    additional_headers=headers or None,
+                    **({"ssl": grant.context, "proxy": None} if grant.context else {}),
                 ) as ws:
                     self._subscriber = ws
                     delay = 1
                     while not self._stop.is_set():
+                        if headers != grant.headers(self.url, self.additional_headers):
+                            break
                         try:
                             message = ws.recv(timeout=1)
                         except TimeoutError:

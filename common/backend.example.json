@@ -1,4 +1,7 @@
 {
+  "authentication": {
+    "mode": "local"
+  },
   "postgresql": {
     "server": "unispy_postgresql",
     "port": 5432,

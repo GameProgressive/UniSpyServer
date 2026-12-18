@@ -1,16 +1,28 @@
 """Control requests only. No REST round trip on the game packet path."""
 
 from time import monotonic
+
 import httpx
 
-from core.configs import CONFIG, ServerConfig
 import core.contracts.base as core
 import core.contracts.relay_requests as fnt
+from core.configs import CONFIG, ServerConfig
+from frontends.library.network.frontend_token import grant
 
 
 def control_client():
+    if CONFIG.frontend.backend.secure and not grant.context:
+        grant.configure()
+
+    def authorize(request):
+        request.headers.update(grant.headers(str(request.url)))
+
     return httpx.Client(
-        base_url=CONFIG.frontend.backend.http_url, timeout=1, trust_env=False
+        event_hooks={"request": [authorize]},
+        verify=grant.context or True,
+        base_url=CONFIG.frontend.backend.http_url,
+        timeout=1,
+        trust_env=False,
     )
 
 

@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 import backends.services.requests as req
 from backends.library.database.engine import get_engine
 from backends.library.utils.misc import check_public_ip
+from backends.services.frontend_auth import lease_instance
 from backends.services.register import (
     LeaseConflict,
     heartbeat_services,
@@ -59,7 +60,12 @@ def _activate(
     fn = heartbeat_services if renew else register_services
     try:
         with Session(get_engine()) as session, session.begin():
-            return fn(config, external_ip, instance or config.server_id, session)
+            return fn(
+                config,
+                external_ip,
+                lease_instance(request, instance) or config.server_id,
+                session,
+            )
     except LeaseConflict as exc:
         raise HTTPException(409, str(exc)) from exc
     except SQLAlchemyError as exc:
@@ -87,7 +93,7 @@ def remove_service(request: Request, body: req.RemovalRequest) -> dict[str, bool
                 "removed": unregister(
                     config.server_id,
                     config.server_name,
-                    instance,
+                    lease_instance(request, instance) or instance,
                     config.protocol,
                     db=session,
                 )
