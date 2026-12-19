@@ -72,9 +72,7 @@ class WireTests(unittest.TestCase):
         for raw_key in [
             bytes(32),
             b"\1" + bytes(31),
-            bytes.fromhex(
-                "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05"
-            ),
+            b"&\xe8\x95\x8f\xc2\xb2'\xb0E\xc3\xf4\x89\xf2\xef\x98\xf0\xd5\xdf\xac\x05\xd3\xc639\xb18\x02\x88mS\xfc\x05",
         ]:
             with self.assertRaises(wire.WireError):
                 wire.PublicKey("weak", raw_key.hex())

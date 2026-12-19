@@ -3,7 +3,7 @@
 from ipaddress import IPv4Address
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from core.settings import runtime_options
 
@@ -41,7 +41,8 @@ def token() -> str:
 
 class CreateRelay(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    kind: Literal["natneg", "peerchat"]
+    kind: Literal["natneg", "peerchat", "pair", "room"]
+    protocol: str = Field(default="gamespy", pattern=r"^[a-z][a-z0-9_.-]{0,63}$")
     label: str | None = Field(default=None, min_length=1, max_length=256)
     reuse_label: bool = False
     preferred_region: str | None = Field(default=None, max_length=64)
@@ -49,6 +50,16 @@ class CreateRelay(BaseModel):
     ttl_secs: int | None = Field(default=None, ge=1, le=86400)
     max_participants: int | None = Field(default=None, ge=1, le=64)
     participants: list[str] = Field(default_factory=list, max_length=64)
+
+    @model_validator(mode="after")
+    def validate_protocol(self):
+        if self.kind in ("natneg", "peerchat") and self.protocol != "gamespy":
+            raise ValueError("GameSpy compatibility modes require protocol=gamespy")
+        return self
+
+    @property
+    def is_pair(self) -> bool:
+        return self.kind in ("pair", "natneg")
 
 
 class AddParticipant(BaseModel):

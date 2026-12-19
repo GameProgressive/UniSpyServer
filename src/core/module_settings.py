@@ -56,7 +56,6 @@ class CommonUrsOptions(Options):
     api_url: str | None = None
     bind_ip: str | None = None
     bytes_per_sec: str | None = None
-    enabled: bool | None = None
     max_packet_size: int | None = 2048
     max_participants: int | None = 8
     max_sessions: int | None = 4096

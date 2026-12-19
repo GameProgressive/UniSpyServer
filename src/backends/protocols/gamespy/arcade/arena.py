@@ -18,9 +18,9 @@ from .common import content, number, redirect
 def search_form(request: fnt.ArcadeRequest, host: str) -> ArcadeResult:
     if host != "arena.gamespy.com":
         return ArcadeResult(status=404 if host else 400)
-    if request.command.size > 65536:
+    if request.size > 65536:
         return ArcadeResult(status=413)
-    fields = request.command.search
+    fields = request.search
     term = fields["googlesearchtext"].strip()
     if not term:
         return ArcadeResult(status=400)
@@ -35,7 +35,7 @@ def search_form(request: fnt.ArcadeRequest, host: str) -> ArcadeResult:
 
 
 def sdk(db: Session, request: fnt.ArcadeRequest, host: str) -> ArcadeResult:
-    fields = request.command.pairs
+    fields = request.pairs
     if len(fields) > 2:
         return ArcadeResult(status=400)
     p = dict(fields)

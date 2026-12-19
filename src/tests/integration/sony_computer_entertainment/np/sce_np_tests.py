@@ -3,17 +3,22 @@
 import struct
 import unittest
 from unittest.mock import patch
+from uuid import uuid4
 
 import sqlalchemy as sa
+from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from backends.library.database.engine import get_engine
 from backends.library.database.protocols.sony_computer_entertainment import (
     SceNpSessions,
 )
+from backends.routers.home import app
 from backends.routers.sony_computer_entertainment.np import COMMANDS as NP_COMMANDS
 from core.contracts.gateway import Request, Response
 from core.settings import runtime_options
+from frontends.library.network.envelope import bind_sender
+from frontends.tests.support.replay import dispatch
 from tests.integration.support.protocol_helpers import commands_in_session
 
 handle = commands_in_session("NP", NP_COMMANDS)
@@ -45,6 +50,29 @@ class FramingTests(unittest.TestCase):
                     ).close
                 )
             self.assertEqual(handle(db, Request(method="UDP", body=bytes(9))).body, b"")
+
+
+@unittest.skipUnless(
+    runtime_options.get("UNISPY_TEST_POSTGRES") == "1", "requires disposable PostgreSQL"
+)
+class DisconnectTests(unittest.TestCase):
+    def test_disconnect_without_login_returns_http_success(self):
+        client = TestClient(app)
+        self.addCleanup(client.close)
+        calls = []
+
+        def post(path, envelope):
+            calls.append(path)
+            response = client.post(path, json=envelope)
+            self.assertEqual(response.status_code, 200)
+            return response.json()["result"]
+
+        request = Request(
+            method="CLOSE", connection_id=str(uuid4()), client_port=1024, server_port=31313
+        )
+        send = bind_sender(post, uuid4(), request.client_ip, request.client_port)
+        self.assertEqual(dispatch("NP", request, send).deliveries, [])
+        self.assertEqual(calls, ["/SCE/NP/DisconnectHandler"])
 
 
 @unittest.skipUnless(
@@ -148,6 +176,10 @@ class NPTests(unittest.TestCase):
         offline = handle(self.db, Request(method="CLOSE", connection_id="Other"))
         self.assertEqual(offline.deliveries[0].body[1:3], b"\x0a\0")
         self.assertEqual(offline.deliveries[0].body[13], 0)
+        self.assertEqual(offline.deliveries[0].body[22:], b"Other\0")
+        repeated = handle(self.db, Request(method="CLOSE", connection_id="Other"))
+        self.assertEqual(repeated.deliveries, [])
+        self.assertIsNotNone(self.db.get(SceNpSessions, uid))
         self.login("Other")
         self.assertEqual(
             _call(self.db, "Tester", 5, b"Other\0").deliveries[0].body[1:3], b"\x09\0"

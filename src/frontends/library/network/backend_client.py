@@ -8,6 +8,7 @@ from core.configs import CONFIG
 from core.exceptions.general import UniSpyException
 
 from .frontend_token import grant
+from .traffic import backend_exchange
 
 
 class BackendClient:
@@ -31,12 +32,16 @@ class BackendClient:
             kwargs["headers"] = grant.headers(url, kwargs.get("headers"))
             kwargs["verify"] = grant.verify
         try:
-            return session.post(
-                url,
-                timeout=kwargs.pop("timeout", self.timeout),
-                allow_redirects=False,
-                **kwargs,
-            )
+            payload = kwargs.get("json", kwargs.get("data"))
+            with backend_exchange(url, payload) as received:
+                response = session.post(
+                    url,
+                    timeout=kwargs.pop("timeout", self.timeout),
+                    allow_redirects=False,
+                    **kwargs,
+                )
+                received(response)
+                return response
         except requests.RequestException as exc:
             self.close()
             raise UniSpyException(

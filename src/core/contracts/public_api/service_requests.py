@@ -4,6 +4,5 @@ import core.contracts.gateway as gateway
 import core.contracts.web_command as web_command
 
 
-class CatalogRequest(gateway.Request):
-    command: web_command.WebCommand
+class CatalogRequest(gateway.FlatRequest, web_command.WebCommand):
     listener: Literal["PublicAPI"] = "PublicAPI"

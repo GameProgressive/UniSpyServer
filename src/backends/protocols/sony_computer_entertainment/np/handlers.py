@@ -14,7 +14,6 @@ from sqlalchemy.orm import Session
 import core.contracts.sony_computer_entertainment.np_requests as fnt
 from backends.library.abstractions.contracts import DataResponse
 from backends.library.abstractions.handler_base import HandlerBase
-from core.contracts.gateway import Request
 from core.contracts.sony_computer_entertainment import np_commands as api
 from core.contracts.sony_computer_entertainment.np import (
     MAX_PAYLOAD,
@@ -68,10 +67,8 @@ def _create(db: Session, payload: api.Command) -> Result:
     return Result.EMAIL_TAKEN
 
 
-def _login(
-    db: Session, request: Request, payload: api.Command, response: Reply
-) -> bytes:
-    name, password, _ = payload.values
+def _login(db: Session, request: fnt.RequestBase, response: Reply) -> bytes:
+    name, password, _ = request.values
     row = storage.select_np_accounts_login(db, {"name": name}).first()
     if row is None:
         return bytes([Result.UNKNOWN_NAME])
@@ -130,13 +127,13 @@ def _discover(db: Session, command: int, payload: api.Command) -> bytes:
 
 
 def _udp(db: Session, request: fnt.RequestBase) -> Reply:
-    if request.command.uid is None or not request.client_port:
+    if request.uid is None or not request.client_port:
         return Reply()
     try:
         ip = IPv4Address(request.client_ip)
     except ValueError:
         return Reply()
-    uid = request.command.uid
+    uid = request.uid
     # The legacy 9-byte probe has no authenticator. Require the TCP peer IP.
     valid = storage.update_np_sessions(
         db, {"uid": uid, "port": request.client_port, "ip": str(ip)}
@@ -176,9 +173,9 @@ class ServiceHandler(HandlerBase[req.RequestBase]):
                     out.close = user is None
                     return out
                 out.close = user is None
-                if request.command.malformed:
+                if request.malformed:
                     raise ValueError("Malformed NP request")
-                out.payload = self.execute(db, request, user, request.command, out)
+                out.payload = self.execute(db, request, user, out)
             return out
         except (ValueError, SQLAlchemyError) as exc:
             result = (
@@ -195,7 +192,6 @@ class ServiceHandler(HandlerBase[req.RequestBase]):
         db: Session,
         request: fnt.RequestBase,
         user,
-        payload: api.Command,
         out: Reply,
     ) -> bytes:
         raise NotImplementedError
@@ -258,10 +254,9 @@ class LoginHandler(ServiceHandler):
         db: Session,
         request: fnt.RequestBase,
         user,
-        payload: api.Command,
         out: Reply,
     ) -> bytes:
-        return _login(db, request, payload, out)
+        return _login(db, request, out)
 
 
 class CreateAccountHandler(ServiceHandler):
@@ -275,10 +270,9 @@ class CreateAccountHandler(ServiceHandler):
         db: Session,
         request: fnt.RequestBase,
         user,
-        payload: api.Command,
         out: Reply,
     ) -> bytes:
-        return bytes([_create(db, payload)])
+        return bytes([_create(db, request)])
 
 
 class AddFriendHandler(ServiceHandler):
@@ -291,10 +285,9 @@ class AddFriendHandler(ServiceHandler):
         db: Session,
         request: fnt.RequestBase,
         user,
-        payload: api.Command,
         out: Reply,
     ) -> bytes:
-        return change(db, user.user_id, user.npid, 4, payload.values[0], out)
+        return change(db, user.user_id, user.npid, 4, request.values[0], out)
 
 
 class RemoveFriendHandler(ServiceHandler):
@@ -307,10 +300,9 @@ class RemoveFriendHandler(ServiceHandler):
         db: Session,
         request: fnt.RequestBase,
         user,
-        payload: api.Command,
         out: Reply,
     ) -> bytes:
-        return change(db, user.user_id, user.npid, 5, payload.values[0], out)
+        return change(db, user.user_id, user.npid, 5, request.values[0], out)
 
 
 class BlockUserHandler(ServiceHandler):
@@ -323,10 +315,9 @@ class BlockUserHandler(ServiceHandler):
         db: Session,
         request: fnt.RequestBase,
         user,
-        payload: api.Command,
         out: Reply,
     ) -> bytes:
-        return change(db, user.user_id, user.npid, 6, payload.values[0], out)
+        return change(db, user.user_id, user.npid, 6, request.values[0], out)
 
 
 class UnblockUserHandler(ServiceHandler):
@@ -339,10 +330,9 @@ class UnblockUserHandler(ServiceHandler):
         db: Session,
         request: fnt.RequestBase,
         user,
-        payload: api.Command,
         out: Reply,
     ) -> bytes:
-        return change(db, user.user_id, user.npid, 7, payload.values[0], out)
+        return change(db, user.user_id, user.npid, 7, request.values[0], out)
 
 
 class ListServersHandler(ServiceHandler):
@@ -355,10 +345,9 @@ class ListServersHandler(ServiceHandler):
         db: Session,
         request: fnt.RequestBase,
         user,
-        payload: api.Command,
         out: Reply,
     ) -> bytes:
-        return _discover(db, 8, payload)
+        return _discover(db, 8, request)
 
 
 class ListWorldsHandler(ServiceHandler):
@@ -371,10 +360,9 @@ class ListWorldsHandler(ServiceHandler):
         db: Session,
         request: fnt.RequestBase,
         user,
-        payload: api.Command,
         out: Reply,
     ) -> bytes:
-        return _discover(db, 9, payload)
+        return _discover(db, 9, request)
 
 
 class GetPeerAddressHandler(ServiceHandler):
@@ -387,10 +375,9 @@ class GetPeerAddressHandler(ServiceHandler):
         db: Session,
         request: fnt.RequestBase,
         user,
-        payload: api.Command,
         out: Reply,
     ) -> bytes:
-        name = payload.values[0]
+        name = request.values[0]
         if len(name.encode()) > 16:
             raise ValueError("Name too long")
         target = storage.select_np_sessions(
@@ -412,13 +399,12 @@ class GetTicketHandler(ServiceHandler):
         db: Session,
         request: fnt.RequestBase,
         user,
-        payload: api.Command,
         out: Reply,
     ) -> bytes:
         serial = storage.select_command(db)
         try:
             blob = ticket(
-                user.user_id, user.npid, payload.service, payload.cookie, serial
+                user.user_id, user.npid, request.service, request.cookie, serial
             )
             if len(blob) > MAX_PAYLOAD - 5:
                 raise ValueError("Ticket too large")
@@ -438,7 +424,6 @@ class UnsupportedHandler(ServiceHandler):
         db: Session,
         request: fnt.RequestBase,
         user,
-        payload: api.Command,
         out: Reply,
     ) -> bytes:
         return bytes([Result.UNSUPPORTED])
@@ -454,7 +439,6 @@ class InvalidHandler(ServiceHandler):
         db: Session,
         request: fnt.RequestBase,
         user,
-        payload: api.Command,
         out: Reply,
     ) -> bytes:
         out.close = True

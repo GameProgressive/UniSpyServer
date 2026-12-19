@@ -2,8 +2,12 @@ from unittest import TestCase
 from unittest.mock import Mock, patch
 from uuid import uuid4
 
+import httpx
+
 import core.contracts.base as core
 from backends.services.relay import allocation
+from backends.services.relay.data import post_allocation
+from core.contracts.relay import CreateRelay
 from core.settings import runtime_options
 
 
@@ -16,6 +20,36 @@ class AllocationTests(TestCase):
         self.a = allocation.ObservedPeer(self.info.server_id, ("127.0.0.1", 1000))
         self.b = allocation.ObservedPeer(uuid4(), ("127.0.0.1", 2000))
         self.db = Mock()
+
+    def test_control_url_policy(self):
+        request = CreateRelay(kind="peerchat", label="test")
+        with (
+            patch.dict(
+                runtime_options,
+                UNISPY_URS_API_TOKEN="a" * 32,
+            UNISPY_URS_ALLOW_PRIVATE_HTTP="1",
+                UNISPY_URS_API_URL="http://192.0.2.1:30720",
+            ),
+            patch("httpx.stream") as post,
+        ):
+            self.assertIsNone(post_allocation(request))
+            post.assert_not_called()
+        with (
+            patch.dict(
+                runtime_options,
+                UNISPY_URS_API_TOKEN="a" * 32,
+            UNISPY_URS_ALLOW_PRIVATE_HTTP="1",
+                UNISPY_URS_API_URL="http://unispy_relay_server:30720",
+            ),
+            patch("socket.gethostbyname", return_value="172.18.1.3"),
+            patch(
+                "httpx.stream", side_effect=httpx.ConnectError("unavailable")
+            ) as post,
+        ):
+            self.assertIsNone(post_allocation(request))
+            self.assertEqual(
+                post.call_args.args[1], "http://172.18.1.3:30720/v1/sessions"
+            )
 
     def test_local_route_requires_two_distinct_endpoints_on_one_listener(self):
         for peers in ([self.a], [self.a, self.a], [self.a, self.b]):

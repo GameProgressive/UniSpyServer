@@ -12,8 +12,8 @@ class RequestBase(lib.RequestBase):
     def check(self) -> None:
         packet = self.data
         validate_packet(packet.listener, packet)
-        if packet.body or packet.command.operation != commands.identify(
-            packet.method, packet.path, packet.command
+        if packet.body or packet.operation != commands.identify(
+            packet.method, packet.path, packet
         ):
             raise HTTPException(400, "Command does not match request")
 

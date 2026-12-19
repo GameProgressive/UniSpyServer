@@ -40,7 +40,7 @@ class MKWRaceRequest(fnt.MKWRaceRequest, RequestBase):
                             command_name=decoded.command_name, invalid_fields=True
                         )
             data_dict["body"] = b""
-        data_dict["command"] = command
+        data_dict.update(dict(command))
         data = MKWRaceRequest(**data_dict)
         return data
 

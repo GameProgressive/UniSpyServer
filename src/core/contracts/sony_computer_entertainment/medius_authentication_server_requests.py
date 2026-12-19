@@ -5,58 +5,57 @@ import core.contracts.gateway as gateway
 from . import medius_authentication_server_commands as commands
 
 
-class RequestBase(gateway.Request):
-    command: commands.Command
+class RequestBase(gateway.FlatRequest, commands.Command):
     listener: Literal["MAS"] = "MAS"
 
 
-class ConnectRequest(RequestBase):
-    command: commands.ConnectRequest
+class ConnectRequest(commands.ConnectRequest, RequestBase):
+    pass
 
 
-class DisconnectRequest(RequestBase):
-    command: commands.DisconnectRequest
+class DisconnectRequest(commands.DisconnectRequest, RequestBase):
+    pass
 
 
-class KeepAliveRequest(RequestBase):
-    command: commands.KeepAliveRequest
+class KeepAliveRequest(commands.KeepAliveRequest, RequestBase):
+    pass
 
 
-class AuthorizeRequest(RequestBase):
-    command: commands.AuthorizeRequest
+class AuthorizeRequest(commands.AuthorizeRequest, RequestBase):
+    pass
 
 
-class EchoRequest(RequestBase):
-    command: commands.EchoRequest
+class EchoRequest(commands.EchoRequest, RequestBase):
+    pass
 
 
-class BeginSessionRequest(RequestBase):
-    command: commands.BeginSessionRequest
+class BeginSessionRequest(commands.BeginSessionRequest, RequestBase):
+    pass
 
 
-class ConfirmSessionRequest(RequestBase):
-    command: commands.ConfirmSessionRequest
+class ConfirmSessionRequest(commands.ConfirmSessionRequest, RequestBase):
+    pass
 
 
-class ServerVersionRequest(RequestBase):
-    command: commands.ServerVersionRequest
+class ServerVersionRequest(commands.ServerVersionRequest, RequestBase):
+    pass
 
 
-class GetMyAddressRequest(RequestBase):
-    command: commands.GetMyAddressRequest
+class GetMyAddressRequest(commands.GetMyAddressRequest, RequestBase):
+    pass
 
 
-class CreateAccountRequest(RequestBase):
-    command: commands.CreateAccountRequest
+class CreateAccountRequest(commands.CreateAccountRequest, RequestBase):
+    pass
 
 
-class LoginRequest(RequestBase):
-    command: commands.LoginRequest
+class LoginRequest(commands.LoginRequest, RequestBase):
+    pass
 
 
-class LogoutRequest(RequestBase):
-    command: commands.LogoutRequest
+class LogoutRequest(commands.LogoutRequest, RequestBase):
+    pass
 
 
-class EndSessionRequest(RequestBase):
-    command: commands.EndSessionRequest
+class EndSessionRequest(commands.EndSessionRequest, RequestBase):
+    pass

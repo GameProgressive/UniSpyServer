@@ -5,6 +5,7 @@ from core.exceptions.general import UniSpyException
 
 from ..network.backend_client import backend
 from ..network.envelope import request_body
+from ..network.traffic import traffic_client
 from .client import ClientBase
 from .contracts import (
     RequestBase,
@@ -119,12 +120,11 @@ class CmdHandlerBase:
     @final
     def _upload_data(self):
         self._url = self._get_url()
-        self._client.log_network_upload(f"[{self._url}] POST")
-        status, result = backend.post_json(self._url, json=self._temp_data)
+        with traffic_client(self._client):
+            status, result = backend.post_json(self._url, json=self._temp_data)
         if status not in (200, 450, 500):
             raise UniSpyException(f"Unexpected backend status {status}")
         self._http_result = result
-        self._client.log_network_fetch(f"[{self._url}] {status}")
         if status == 450:
             self._handle_unispy_error()
         elif status == 500:

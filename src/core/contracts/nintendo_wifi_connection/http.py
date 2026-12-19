@@ -7,7 +7,7 @@ from pydantic import Field, field_validator
 from pydantic.json_schema import SkipJsonSchema
 
 import core.contracts.base as core
-from core.contracts.gateway import Message
+from core.contracts.gateway import LegacyCommandMixin, Message
 
 MAX_BODY = 16 * 1024**2
 MAX_REPLY = 32 * 1024**2
@@ -24,6 +24,10 @@ class Request(Message):
     @classmethod
     def normalize_ip(cls, value: str) -> str:
         return str(ip_address(value))
+
+
+class FlatRequest(LegacyCommandMixin, Request):
+    """Nintendo requests with decoded fields next to the transport metadata."""
 
 
 class NintendoHttpPayload(Message):

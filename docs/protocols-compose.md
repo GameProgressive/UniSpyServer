@@ -42,7 +42,7 @@ EA and Sony bind host ports to 127.0.0.1 by default. Set `UNISPY_PROTOCOLS_HOST_
 | sce | 8171, 10058, 10060, 10071, 10075, 10078, 10079, 18111, 31313 | 3657, 10070, 10079 |
 | publishers | 8083–8085, 8101, 8102, 8110, 8112–8114 | 5121 |
 | matchbot | None | None |
-| gamespy-natneg (optional relay) | 30720 | 31000–31031 |
+| unispy_relay_server (profile urs) | 30720 | 31000–31031 |
 
 Sony listeners read `CONFIG.sony_computer_entertainment.medius.rsa_n`, `CONFIG.sony_computer_entertainment.medius.rsa_d` and
 `CONFIG.sony_computer_entertainment.medius_authentication_server.ps3_hello_file`. For PS3, put the template in the SCE mount
@@ -55,9 +55,9 @@ For custom listener ports, adjust the corresponding mappings. The EA container s
 
 ## Optional relay and presence notifications
 
-Set `CONFIG.common.urs.enabled=true` on gamespy-natneg. This requires a separate `common/credentials/relay/urs.api_token` of at least 32 printable ASCII characters without spaces on the backend and relay. Set `CONFIG.common.urs.advertise_ip` to an IPv4 address reachable by clients. Compose reserves 32 UDP ports by default. The `CONFIG.common.urs.port_start` and `CONFIG.common.urs.port_end` settings control both the published range and the node allocation pool.
+Start `docker compose --profile urs up -d unispy_relay_server` from `docker/compose`. NatNeg no longer starts URS. This requires a separate `common/credentials/relay/urs.api_token` of at least 32 printable ASCII characters without spaces on the backend and relay. Set `CONFIG.common.urs.advertise_ip` to an IPv4 address reachable by clients. Compose reserves 32 UDP ports by default. Keep the published UDP range in sync with the `unispy_relay_server` profile in `src/core/deployments.py`.
 
-Set `CONFIG.common.urs.api_url` on the backend to enable relay allocation. The backend requires HTTPS for a remote control API except on loopback. For an isolated Compose network with trusted containers only, explicitly set `CONFIG.common.urs.allow_private_http=1` and `CONFIG.common.urs.api_url=http://gamespy-natneg:30720`. Keep that HTTP exception disabled on other networks. Leave the URL unset to keep the normal direct path.
+Set `CONFIG.common.urs.api_url` on the backend to enable relay allocation. The backend requires HTTPS for a remote control API except on loopback. For an isolated Compose network with trusted containers only, explicitly set `CONFIG.common.urs.allow_private_http=1` and `CONFIG.common.urs.api_url=http://unispy_relay_server:30720`. Keep that HTTP exception disabled on other networks. Leave the URL unset to keep the normal direct path.
 
 For optional BFMC clan notifications, set `CONFIG.gamespy.bfmc.notifications=1` and start the `gamespy-pcm` service. Both the backend and presence service receive the shared `common/credentials/gamespy_pcm/bfmc.signing_key`.
 

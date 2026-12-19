@@ -9,7 +9,6 @@ from . import (
     presence_connection_manager,
     presence_search_player,
     query_report,
-    quic_relay,
     sake_files,
     server_browser,
     web_services,
@@ -43,6 +42,5 @@ router.include_router(nat_negotiation.router)
 router.include_router(presence_connection_manager.router)
 router.include_router(presence_search_player.router)
 router.include_router(query_report.router)
-router.include_router(quic_relay.router)
 router.include_router(server_browser.router)
 router.include_router(web_services.router)

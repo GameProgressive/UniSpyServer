@@ -23,6 +23,7 @@ class TunnelConnection(EndpointConnection):
     def send(self, data: object) -> None:
         if not isinstance(data, tuple) or len(data) != 3:
             raise TypeError("Expected kind, role and payload")
+        self._client.log_network_sending(data[2])
         self.write(*data)
 
 

@@ -181,8 +181,10 @@ def select_command(db: Session):
 
 
 def update_np_sessions_command(db: Session, params):
+    sessions = SceNpSessions.__table__
+    accounts = SceNpAccounts.__table__
     return db.execute(
-        sa.update(SceNpSessions)
+        sa.update(sessions)
         .values(
             {
                 "expires_at": (
@@ -192,13 +194,12 @@ def update_np_sessions_command(db: Session, params):
         )
         .where(
             sa.and_(
-                (SceNpSessions.connection_id == params["cid"]),
-                (SceNpAccounts.user_id == SceNpSessions.user_id),
-                (SceNpSessions.expires_at > sa.func.now()),
+                (sessions.c.connection_id == params["cid"]),
+                (accounts.c.user_id == sessions.c.user_id),
+                (sessions.c.expires_at > sa.func.now()),
             )
         )
-        .returning(SceNpSessions.user_id, SceNpAccounts.npid)
-        .execution_options(synchronize_session=False)
+        .returning(sessions.c.user_id, accounts.c.npid)
     )
 
 
@@ -325,16 +326,17 @@ def select_np_relationships(db: Session, params):
 
 
 def delete_np_sessions_logout(db: Session, params):
+    sessions = SceNpSessions.__table__
+    accounts = SceNpAccounts.__table__
     return db.execute(
-        sa.delete(SceNpSessions)
+        sa.delete(sessions)
         .where(
             sa.and_(
-                (SceNpAccounts.user_id == SceNpSessions.user_id),
-                (SceNpSessions.connection_id == sa.bindparam("cid")),
+                (accounts.c.user_id == sessions.c.user_id),
+                (sessions.c.connection_id == sa.bindparam("cid")),
             )
         )
-        .returning(SceNpSessions.user_id, SceNpAccounts.npid)
-        .execution_options(synchronize_session=False),
+        .returning(sessions.c.user_id, accounts.c.npid),
         params,
     )
 

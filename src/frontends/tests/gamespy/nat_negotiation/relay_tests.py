@@ -9,7 +9,7 @@ from frontends.gamespy.protocols.nat_negotiation.applications.relay import Relay
 class PortTests(unittest.TestCase):
     def setUp(self):
         from core.contracts.relay_requests import LeaseResult
-        from frontends.gamespy.protocols.nat_negotiation.leases import LeaseClient
+        from frontends.relay.leases import LeaseClient
 
         self.lease = self.enterContext(patch.object(LeaseClient, "send"))
         self.lease.side_effect = lambda command: LeaseResult(
@@ -105,7 +105,7 @@ class PortTests(unittest.TestCase):
                 ),
             ):
                 request = (
-                    bytes.fromhex("fdfc1e666ab20305") + cookie.to_bytes(4) + bytes(3)
+                    b'\xfd\xfc\x1efj\xb2\x03\x05' + cookie.to_bytes(4) + bytes(3)
                 )
                 a.sendto(request, (host, main))
                 connect, source = a.recvfrom(1024)
@@ -117,7 +117,7 @@ class PortTests(unittest.TestCase):
                     int.from_bytes(connect[16:18]),
                 )
                 self.assertEqual(address[0], host)
-            ping = bytes.fromhex("fdfc1e666ab20307") + cookie.to_bytes(4) + bytes(8)
+            ping = b'\xfd\xfc\x1efj\xb2\x03\x07' + cookie.to_bytes(4) + bytes(8)
             outsider.sendto(ping, address)
             peer.sendto(ping, address)
             a.sendto(ping, address)
@@ -132,7 +132,7 @@ class PortTests(unittest.TestCase):
         self.assertEqual(first[1], main)
         self.assertNotEqual(first, second)
         outsider.sendto(b"spoof", second)
-        a.sendto(bytes.fromhex("fdfc1e666ab20307") + bytes(12), second)
+        a.sendto(b'\xfd\xfc\x1efj\xb2\x03\x07' + bytes(12), second)
         a.sendto(b"for B", first)
         a.sendto(b"for C", second)
         self.assertEqual(b.recvfrom(1024), (b"for B", first))

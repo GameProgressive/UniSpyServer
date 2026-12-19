@@ -81,8 +81,8 @@ def configure(root: Path, upgrade: bool) -> None:
             )
         backups[backup] = path.read_text()
         changes[path] = obj
-    for section in ("relay", "bfmc"):
-        target = targets[section, "signing_key"]
+    for key in (("relay", "signing_key"), ("bfmc", "signing_key"), ("urs", "api_token")):
+        target = targets[key]
         if target not in pending and not target.exists():
             pending[target] = secrets.token_hex(32)
 

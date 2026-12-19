@@ -126,7 +126,6 @@ class ChannelHandlerBase(PostLoginHandlerBase):
             f"{CONFIG.frontend.backend.http_url}/GameSpy/{self._client.server_config.server_name}/MessageBroadcast",
             json=client_body(self._client.connection, message.model_dump(mode="json")),
         )
-        self._client.log_network_upload(message.model_dump_json())
         if resp.status_code != 200:
             raise ChatException("Message broadcast failed")
 

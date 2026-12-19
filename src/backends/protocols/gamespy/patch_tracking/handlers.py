@@ -173,7 +173,7 @@ class PTHandler(HandlerBase[PTRequest]):
             return PTResult(headers=_TEXT)
         try:
             params: dict[str, str] = {}
-            for name, value in request.command.parameters():
+            for name, value in request.parameters():
                 if name in params or "\0" in value or len(value.encode()) > 1024:
                     raise ValueError("Invalid PT query")
                 params[name] = value

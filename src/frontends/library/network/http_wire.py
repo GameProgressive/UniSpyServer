@@ -99,6 +99,13 @@ def request_headers(message: Message) -> dict[str, str]:
 
 def send_reply(handler: HttpHandler, reply: BinaryReply) -> None:
     handler.close_connection = True
+    if hasattr(handler, "conn"):
+        body = (
+            b""
+            if handler.command == "HEAD" or reply.status in (204, 304)
+            else reply.body
+        )
+        handler.conn._client.log_network_sending(body)
     handler.send_response_only(reply.status)
     for name, value in reply.headers.items():
         if name.lower() not in _HOP:

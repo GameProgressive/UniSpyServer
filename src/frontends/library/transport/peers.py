@@ -5,6 +5,7 @@ from typing import Protocol
 
 from core.contracts.gateway import Delivery
 from core.contracts.listeners import Endpoint
+from core.listener import format_event
 
 from ..network.datagram import Bindings, send_datagram
 from ..network.relay.routing import fanout
@@ -19,13 +20,16 @@ class Stream(Protocol):
 
 
 class Channel:
-    def __init__(self, stream: Stream):
+    def __init__(self, stream: Stream, log_send=None):
+        self.log_send = log_send
         self.stream = stream
         self.lock = threading.Lock()
 
     def send(self, data: bytes, close=False) -> None:
         with self.lock:
             if data:
+                if self.log_send is not None:
+                    self.log_send(data)
                 self.stream.sendall(data)
             if close:
                 self.stream.shutdown(socket.SHUT_RDWR)
@@ -48,8 +52,8 @@ class Peers:
             else:
                 self._channels[family, key] = channel
 
-    def bind(self, endpoint: Endpoint, sock: socket.socket):
-        return self._bindings.bind(endpoint.family, endpoint.module, sock)
+    def bind(self, endpoint: Endpoint, sock: socket.socket, logger=None):
+        return self._bindings.bind(endpoint.family, endpoint.module, sock, logger)
 
     def deliver_all(
         self, endpoint: Endpoint, server_ip: str, deliveries: list[Delivery]
@@ -71,4 +75,13 @@ class Peers:
                     endpoint.family, endpoint.module, server_ip, delivery.source_port
                 )
                 if sock:
+                    logger = self._bindings.logger(sock)
+                    if logger:
+                        logger.info(
+                            format_event(
+                                "send",
+                                repr(delivery.body),
+                                prefix=f"[{delivery.host}:{delivery.port}]",
+                            )
+                        )
                     send_datagram(sock, delivery.body, (delivery.host, delivery.port))

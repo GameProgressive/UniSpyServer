@@ -17,7 +17,7 @@ class DeploymentTests(unittest.TestCase):
         self.config.mkdir(parents=True)
         (self.root / "docker/compose").mkdir(parents=True)
         shutil.copy(source / "backend.example.json", self.root / "common")
-        for name in ("logging", "gamespy", "unittest"):
+        for name in ("logging", "gamespy", "relay", "unittest"):
             shutil.copy(source / "config" / (name + ".json"), self.config)
 
     def snapshot(self):
@@ -33,6 +33,8 @@ class DeploymentTests(unittest.TestCase):
 
     def test_initialization_and_upgrade_are_stable(self):
         configure(self.root, False)
+        token = self.root / "common/credentials/relay/urs.api_token"
+        self.assertGreaterEqual(len(token.read_text()), 32)
         before = self.snapshot()
         with self.assertRaises(SystemExit):
             configure(self.root, False)

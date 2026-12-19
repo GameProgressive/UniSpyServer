@@ -41,7 +41,7 @@ PROOF = HASH + "001122331e4ea6957eb8120fd40d89a80122b0ad"
 class WireTests(unittest.TestCase):
     def test_keepalive_and_signed_fields(self):
         for payload in (
-            bytes.fromhex("3b0a0c39"),
+            b';\n\x0c9',
             xcode(b"\\KA\\\0"),
             xcode(b"\\ka\\\\"),
         ):

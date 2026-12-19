@@ -39,6 +39,9 @@ PostgreSQL. Readiness uses POST /health/ready and checks PostgreSQL.
 | publishers | All ten services from the previous two rows |
 | ea, sce, dwc | One container per protocol within each platform file |
 | matchbot | MatchBot with GameSpy Chat |
+| quic | [Shared QUIC v2 relay](../docs/shared-quic.md) |
+| quic-player | Local v2 UDP adapter on a separate Linux host |
+| urs | [UniSpy Relay Server](../docs/publishers/urs.md) for shared UDP sessions |
 | relay | QUIC server frontend, GameSpy QR and NATNEG |
 | relay-player | Local player adapter on a separate Linux host |
 

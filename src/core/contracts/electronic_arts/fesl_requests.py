@@ -5,70 +5,69 @@ import core.contracts.gateway as gateway
 from . import fesl_commands as commands
 
 
-class RequestBase(gateway.Request):
-    command: commands.Command
+class RequestBase(gateway.FlatRequest, commands.Command):
     listener: Literal["FESL", "FESLServer"] = "FESL"
 
 
-class ConnectRequest(RequestBase):
-    command: commands.ConnectRequest
+class ConnectRequest(commands.ConnectRequest, RequestBase):
+    pass
 
 
-class DisconnectRequest(RequestBase):
-    command: commands.DisconnectRequest
+class DisconnectRequest(commands.DisconnectRequest, RequestBase):
+    pass
 
 
-class KeepAliveRequest(RequestBase):
-    command: commands.KeepAliveRequest
+class KeepAliveRequest(commands.KeepAliveRequest, RequestBase):
+    pass
 
 
-class GetEntitlementsRequest(RequestBase):
-    command: commands.GetEntitlementsRequest
+class GetEntitlementsRequest(commands.GetEntitlementsRequest, RequestBase):
+    pass
 
 
-class GetEntitlementCountRequest(RequestBase):
-    command: commands.GetEntitlementCountRequest
+class GetEntitlementCountRequest(commands.GetEntitlementCountRequest, RequestBase):
+    pass
 
 
-class HelloRequest(RequestBase):
-    command: commands.HelloRequest
+class HelloRequest(commands.HelloRequest, RequestBase):
+    pass
 
 
-class GoodbyeRequest(RequestBase):
-    command: commands.GoodbyeRequest
+class GoodbyeRequest(commands.GoodbyeRequest, RequestBase):
+    pass
 
 
-class GetPingSitesRequest(RequestBase):
-    command: commands.GetPingSitesRequest
+class GetPingSitesRequest(commands.GetPingSitesRequest, RequestBase):
+    pass
 
 
-class GetTelemetryTokenRequest(RequestBase):
-    command: commands.GetTelemetryTokenRequest
+class GetTelemetryTokenRequest(commands.GetTelemetryTokenRequest, RequestBase):
+    pass
 
 
-class LoginRequest(RequestBase):
-    command: commands.LoginRequest
+class LoginRequest(commands.LoginRequest, RequestBase):
+    pass
 
 
-class GameSpyPreAuthRequest(RequestBase):
-    command: commands.GameSpyPreAuthRequest
+class GameSpyPreAuthRequest(commands.GameSpyPreAuthRequest, RequestBase):
+    pass
 
 
-class GetPersonasRequest(RequestBase):
-    command: commands.GetPersonasRequest
+class GetPersonasRequest(commands.GetPersonasRequest, RequestBase):
+    pass
 
 
-class LoginPersonaRequest(RequestBase):
-    command: commands.LoginPersonaRequest
+class LoginPersonaRequest(commands.LoginPersonaRequest, RequestBase):
+    pass
 
 
-class GetAccountRequest(RequestBase):
-    command: commands.GetAccountRequest
+class GetAccountRequest(commands.GetAccountRequest, RequestBase):
+    pass
 
 
-class EntitleGameRequest(RequestBase):
-    command: commands.EntitleGameRequest
+class EntitleGameRequest(commands.EntitleGameRequest, RequestBase):
+    pass
 
 
-class EntitleUserRequest(RequestBase):
-    command: commands.EntitleUserRequest
+class EntitleUserRequest(commands.EntitleUserRequest, RequestBase):
+    pass

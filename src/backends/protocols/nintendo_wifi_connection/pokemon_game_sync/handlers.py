@@ -136,7 +136,7 @@ class PokemonGameSyncHandler(HandlerBase[PokemonGameSyncRequest]):
         ):
             return PokemonGameSyncResult(status=401)
         try:
-            params = request.command.parameters()
+            params = request.parameters()
             query = dict(params)
             if len(query) != len(params):
                 return PokemonGameSyncResult(status=400)
@@ -165,7 +165,7 @@ class PokemonGameSyncHandler(HandlerBase[PokemonGameSyncRequest]):
                 status=502 if mode in ("maintenance", "502") else 503
             )
         if op == "account.createdata":
-            pid = request.command.pid
+            pid = request.pid
             if pid is None or not 0 <= pid <= 0xFFFFFFFF:
                 return _reply(3)
             gsid = game_sync_id(int(pid))

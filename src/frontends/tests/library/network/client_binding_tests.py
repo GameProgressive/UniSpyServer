@@ -36,7 +36,7 @@ class BindingTests(TestCase):
             info = body["info"]
             peer = Client.pool[f"{info['client_ip']}:{info['client_port']}"]
             calls.append((peer, path, body["data"]["connection_id"]))
-            return {"operation": body["data"]["command"]["operation"]}
+            return {"operation": body["data"]["operation"]}
 
         frame = encode("fsys", 3, {"TXN": "Hello"})
         with patch.object(gateway, "send", side_effect=send):
@@ -84,7 +84,7 @@ class BindingTests(TestCase):
         calls = []
 
         def send(path, body):
-            action = body["data"]["command"]["operation"]
+            action = body["data"]["operation"]
             calls.append(action)
             return {"operation": action}
 

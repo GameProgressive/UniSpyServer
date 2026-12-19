@@ -20,7 +20,7 @@ run_blaze = in_session(BlazeRedirectorHandler, BlazeRedirectorRequest)
 
 
 _PREFIX = "UNISPY_BLAZE_REDIRECTOR_SERVER_INSTANCE_"
-_HELLO = bytes.fromhex("000000050001000000000001")
+_HELLO = b'\x00\x00\x00\x05\x00\x01\x00\x00\x00\x00\x00\x01'
 
 
 class BlazeTests(unittest.TestCase):
@@ -42,9 +42,7 @@ class BlazeTests(unittest.TestCase):
         return run_blaze(self.db, Request(method="TCP", body=body))
 
     def test_reference_reply(self):
-        packet = bytes.fromhex(
-            "0025000500010000100000018649320600da1b3503a2fcf4010a3132372e302e302e3100c2fcb4008f920500ce58f50001"
-        )
+        packet = b'\x00%\x00\x05\x00\x01\x00\x00\x10\x00\x00\x01\x86I2\x06\x00\xda\x1b5\x03\xa2\xfc\xf4\x01\n127.0.0.1\x00\xc2\xfc\xb4\x00\x8f\x92\x05\x00\xceX\xf5\x00\x01'
         self.assertEqual(self.request(_HELLO).body, packet)
         runtime_options[_PREFIX + "SECURE"] = "off"
         self.assertEqual(self.request(_HELLO).body, packet[:-1] + b"\0")
@@ -82,7 +80,7 @@ class BlazeTests(unittest.TestCase):
                 )
                 if context and context > 2**32 - 1:
                     self.assertEqual(
-                        reply.build()[12:20], bytes.fromhex("5566778811223344")
+                        reply.build()[12:20], b'Ufw\x88\x11"3D'
                     )
 
     def test_ignores_other_components_or_commands(self):

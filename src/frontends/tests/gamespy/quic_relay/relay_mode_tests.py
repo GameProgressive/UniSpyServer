@@ -28,7 +28,7 @@ class ModeTests(unittest.TestCase):
         adapter = Adapter("127.0.0.1")
         adapter.transport = Mock()
         adapter.datagram_received(
-            bytes.fromhex("fdfc1e666ab203000000029b010000000000000000"),
+            b'\xfd\xfc\x1efj\xb2\x03\x00\x00\x00\x02\x9b\x01\x00\x00\x00\x00\x00\x00\x00\x00',
             ("127.0.0.1", 7777),
         )
         self.assertEqual(adapter.games, {})
@@ -57,8 +57,8 @@ class ModeTests(unittest.TestCase):
         if wrong_cert:
             der = der[:-1] + bytes([der[-1] ^ 1])
         return (
-            PeerPath((1, 0), bytes.fromhex("7f000001abcd") + key + der, identity),
-            PeerPath((1, 1), bytes.fromhex("7f000001abcd") + key, identity),
+            PeerPath((1, 0), b'\x7f\x00\x00\x01\xab\xcd' + key + der, identity),
+            PeerPath((1, 1), b'\x7f\x00\x00\x01\xab\xcd' + key, identity),
         )
 
     def connect_pair(self, wrong_cert=False):
@@ -124,8 +124,8 @@ class ModeTests(unittest.TestCase):
         qr = adapter.qr
         qr.transport = Mock()
         addr = ("127.0.0.1", 7777)
-        data = bytes.fromhex("0900000000") + b"gmtest\0"
-        reply = bytes.fromhex("fefd0900000000")
+        data = b'\t\x00\x00\x00\x00' + b"gmtest\0"
+        reply = b'\xfe\xfd\t\x00\x00\x00\x00'
         with patch(
             "frontends.gamespy.protocols.quic_relay.applications.adapter.asyncio.get_running_loop"
         ) as loop:
@@ -201,7 +201,7 @@ class LoopbackTests(unittest.IsolatedAsyncioTestCase):
         game.sources[0] = paths[0].addr
         clock = time.monotonic()
         with patch(
-            "frontends.gamespy.protocols.quic_relay.applications.path.time",
+            "frontends.relay.quic.path.time",
             monotonic=lambda: clock + 4,
         ):
             game.datagram_received(b"fallback", game.sources[0])

@@ -145,7 +145,7 @@ class LoginTests(unittest.TestCase):
         self.assertTrue(lobby(frame(0, connect + bytes(17))).close)
         received = lobby(frame(0, connect + login[179:196]))
         self.assertEqual(parse(received.body[:26])[0], 7)
-        self.assertEqual(received.body[26:], frame(26, bytes([1, 0])))
+        self.assertEqual(received.body[26:], frame(26, b'\x01\x00'))
         self.assertEqual(lobby(frame(5, b"hello")).body, frame(5, b"hello"))
         medius.revoke(self.db, cstr(login[179:196]))
         self.assertTrue(lobby(frame(5, b"ping")).close)

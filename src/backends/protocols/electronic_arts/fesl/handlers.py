@@ -77,7 +77,7 @@ def _transaction(
     seq = _lease(db, request)
     if seq is None:
         return Reply(close=True)
-    frame = request.command.frame
+    frame = request.frame
     assert frame is not None
     cid = request.connection_id
     fields: dict[str, object] = {"TXN": frame.get("TXN")}

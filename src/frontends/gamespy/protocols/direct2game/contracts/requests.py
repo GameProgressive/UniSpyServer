@@ -89,7 +89,7 @@ class Direct2GameRequest(fnt.Direct2GameRequest, RequestBase):
                             command_name=decoded.command_name, malformed=True
                         )
             data_dict["body"] = b""
-        data_dict["command"] = command
+        data_dict.update(dict(command))
         data = Direct2GameRequest(**data_dict)
         return data
 

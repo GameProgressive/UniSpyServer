@@ -75,7 +75,7 @@ class CatalogHandler(HandlerBase[CatalogRequest]):
         private = path.startswith("/v1/claims")
         now = datetime.now(UTC)
         try:
-            params = request.command.parameters()
+            params = request.parameters()
             query = dict(params)
             if len(query) != len(params):
                 raise ValueError

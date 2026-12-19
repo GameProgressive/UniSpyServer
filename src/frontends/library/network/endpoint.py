@@ -11,4 +11,5 @@ class EndpointConnection(UdpConnectionBase):
     def send(self, data: object) -> None:
         if not isinstance(data, bytes):
             raise TypeError("Expected datagram bytes")
+        self._client.log_network_sending(data)
         self.write(data)

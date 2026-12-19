@@ -130,7 +130,7 @@ _RENEW = (
             sa.or_(
                 (sa.bindparam("member") == sa.literal("")),
                 sa.and_(
-                    (RelayLease.kind == sa.literal("peerchat")),
+                    RelayLease.kind.in_(("peerchat", "room")),
                     sa.or_(
                         (sa.bindparam("member") == sa.any_(RelayLease.participants)),
                         (

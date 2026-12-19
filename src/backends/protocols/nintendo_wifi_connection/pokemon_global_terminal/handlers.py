@@ -263,19 +263,18 @@ class PokemonGlobalTerminalHandler(HandlerBase[PokemonGlobalTerminalRequest]):
         if request.method != "TCP" or request.path not in ("/gen4", "/gen5"):
             return PokemonGlobalTerminalResult(status=404)
         gen = 4 if request.path == "/gen4" else 5
-        data = request.command
-        op, pid = data.op, data.pid
+        op, pid = request.op, request.pid
         if op < 0xD8:
-            body = _gallery(db, gen, op, pid, data)
+            body = _gallery(db, gen, op, pid, request)
         elif gen == 4 and op >= 0xF0:
-            body = _rankings(db, pid, data)
+            body = _rankings(db, pid, request)
         elif op in (0xD8, 0xF0):
-            body = _upload_video(db, gen, pid, data)
+            body = _upload_video(db, gen, pid, request)
             if body is None:
                 return PokemonGlobalTerminalResult(status=400)
         elif op in (0xD9, 0xF1):
-            body = _search_videos(db, gen, data)
+            body = _search_videos(db, gen, request)
         else:
-            serial = data.serial
+            serial = request.serial
             body = _video_event(db, gen, serial, op in (0xDB, 0xF3))
         return PokemonGlobalTerminalResult(body=body)

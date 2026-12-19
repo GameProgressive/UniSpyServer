@@ -5,6 +5,5 @@ import core.contracts.gateway as gateway
 from . import packets as packets
 
 
-class BlazeRedirectorRequest(gateway.Request):
-    command: packets.Redirect
+class BlazeRedirectorRequest(gateway.FlatRequest, packets.Redirect):
     listener: Literal["BlazeRedirector"] = "BlazeRedirector"

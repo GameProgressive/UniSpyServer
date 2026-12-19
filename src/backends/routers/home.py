@@ -12,7 +12,7 @@ from backends.library.database.pg_orm import get_engine, init_database
 from backends.protocols.nintendo_wifi_connection import storage as nintendo_storage
 from backends.routers.activision.registry import router as activision_router
 from backends.routers.bioware.registry import router as bioware_router
-from backends.routers.common import partner_auth, services
+from backends.routers.common import partner_auth, relay, services
 from backends.routers.electronic_arts.registry import router as electronic_arts_router
 from backends.routers.gamespy.registry import router as gamespy_router
 from backends.routers.nintendo_wifi_connection.registry import (
@@ -57,6 +57,7 @@ app.include_router(electronic_arts_router)
 app.include_router(nintendo_wifi_connection_router)
 
 app.include_router(services.router)
+app.include_router(relay.router)
 app.include_router(partner_auth.router)
 
 

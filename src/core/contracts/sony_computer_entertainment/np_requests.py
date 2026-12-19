@@ -5,74 +5,73 @@ import core.contracts.gateway as gateway
 from . import np_commands as commands
 
 
-class RequestBase(gateway.Request):
-    command: commands.Command
+class RequestBase(gateway.FlatRequest, commands.Command):
     listener: Literal["NP", "NPUDP"] = "NP"
 
 
-class ConnectRequest(RequestBase):
-    command: commands.ConnectRequest
+class ConnectRequest(commands.ConnectRequest, RequestBase):
+    pass
 
 
-class DisconnectRequest(RequestBase):
-    command: commands.DisconnectRequest
+class DisconnectRequest(commands.DisconnectRequest, RequestBase):
+    pass
 
 
-class KeepAliveRequest(RequestBase):
-    command: commands.KeepAliveRequest
+class KeepAliveRequest(commands.KeepAliveRequest, RequestBase):
+    pass
 
 
-class BindAddressRequest(RequestBase):
-    command: commands.BindAddressRequest
+class BindAddressRequest(commands.BindAddressRequest, RequestBase):
+    pass
 
 
-class LogoutRequest(RequestBase):
-    command: commands.LogoutRequest
+class LogoutRequest(commands.LogoutRequest, RequestBase):
+    pass
 
 
-class LoginRequest(RequestBase):
-    command: commands.LoginRequest
+class LoginRequest(commands.LoginRequest, RequestBase):
+    pass
 
 
-class CreateAccountRequest(RequestBase):
-    command: commands.CreateAccountRequest
+class CreateAccountRequest(commands.CreateAccountRequest, RequestBase):
+    pass
 
 
-class AddFriendRequest(RequestBase):
-    command: commands.AddFriendRequest
+class AddFriendRequest(commands.AddFriendRequest, RequestBase):
+    pass
 
 
-class RemoveFriendRequest(RequestBase):
-    command: commands.RemoveFriendRequest
+class RemoveFriendRequest(commands.RemoveFriendRequest, RequestBase):
+    pass
 
 
-class BlockUserRequest(RequestBase):
-    command: commands.BlockUserRequest
+class BlockUserRequest(commands.BlockUserRequest, RequestBase):
+    pass
 
 
-class UnblockUserRequest(RequestBase):
-    command: commands.UnblockUserRequest
+class UnblockUserRequest(commands.UnblockUserRequest, RequestBase):
+    pass
 
 
-class ListServersRequest(RequestBase):
-    command: commands.ListServersRequest
+class ListServersRequest(commands.ListServersRequest, RequestBase):
+    pass
 
 
-class ListWorldsRequest(RequestBase):
-    command: commands.ListWorldsRequest
+class ListWorldsRequest(commands.ListWorldsRequest, RequestBase):
+    pass
 
 
-class GetPeerAddressRequest(RequestBase):
-    command: commands.GetPeerAddressRequest
+class GetPeerAddressRequest(commands.GetPeerAddressRequest, RequestBase):
+    pass
 
 
-class GetTicketRequest(RequestBase):
-    command: commands.GetTicketRequest
+class GetTicketRequest(commands.GetTicketRequest, RequestBase):
+    pass
 
 
-class UnsupportedRequest(RequestBase):
-    command: commands.UnsupportedRequest
+class UnsupportedRequest(commands.UnsupportedRequest, RequestBase):
+    pass
 
 
-class InvalidRequest(RequestBase):
-    command: commands.InvalidRequest
+class InvalidRequest(commands.InvalidRequest, RequestBase):
+    pass

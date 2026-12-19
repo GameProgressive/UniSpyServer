@@ -45,7 +45,7 @@ class SocketClient(GatewayClient):
     def serve(self, stream: Stream, template: Request, peers: Peers):
         self.spec = spec = ENDPOINTS[self.server_config.server_name]
         self.template = template
-        self.channel = Channel(stream)
+        self.channel = Channel(stream, self.log_network_sending)
         self.peers = peers
         self.codecs = peers.codecs
         key = template.connection_id
@@ -83,6 +83,7 @@ class SocketClient(GatewayClient):
         if response.status == 200:
             if response.body and len(response.body) <= MAX_PAYLOAD:
                 with suppress(OSError):
+                    self.log_network_sending(response.body)
                     self.connection.send(response.body)
             peers.deliver_all(spec, host, response.deliveries)
 

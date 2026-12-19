@@ -4,6 +4,7 @@ import signal
 import threading
 from collections.abc import Sequence
 from contextlib import ExitStack
+from contextvars import ContextVar
 from typing import final
 from uuid import uuid4
 
@@ -26,7 +27,14 @@ from .connections import (
 )
 
 
+# Scoped to construction of a shared frontend, never to worker threads.
+shared_http: ContextVar[tuple[str, int] | None] = ContextVar(
+    "shared_http", default=None
+)
+
+
 class ServiceBase:
+    shared_params: ServerParams | None = None
     requires_backend: bool = True
     config: ServerConfig
     _network_server_cls: type[NetworkServiceBase]
@@ -54,9 +62,14 @@ class ServiceBase:
         self._create_logger()
         self._create_network_server()
 
-    def _create_logger(self):
+    @property
+    def logger_name(self) -> str:
         name = re.sub(r"[^A-Za-z0-9_-]", "_", self.config.server_name)
-        self._logger = LogManager.create(f"{self.config.protocol}.{name}")
+        module = "gs" if self.config.protocol == "gamespy" else self.config.protocol
+        return f"{module}.{name}".lower()
+
+    def _create_logger(self):
+        self._logger = LogManager.create(self.logger_name)
 
     def _websocket_path(self) -> str:
         return f"/{self.config.protocol}/{self.config.server_name}/ws"
@@ -69,6 +82,19 @@ class ServiceBase:
         assert self._logger is not None
         assert self._network_server_cls is not None
         assert self._client_cls is not None
+        endpoint = shared_http.get()
+        if endpoint and self.config.server_name not in {"URS", "MUISApi"}:
+            from ..network.http_handler import HttpService
+
+            if issubclass(self._network_server_cls, HttpService):
+                self.config = self.config.model_copy(
+                    update={
+                        "listening_address": endpoint[0],
+                        "listening_port": endpoint[1],
+                    }
+                )
+                self.shared_params = self._server_params()
+                return
         s_param = self._server_params()
         self._network_server = self._network_server_cls(s_param)
         # Register the bound port for ephemeral listeners without mutating CONFIG.
@@ -80,7 +106,8 @@ class ServiceBase:
             self._network_server.unispy_param.config = self.config
 
     def start(self):
-        self._network_server.start()
+        if self.shared_params is None:
+            self._network_server.start()
 
     @final
     def stop(self):
@@ -91,7 +118,8 @@ class ServiceBase:
             if hasattr(self, "_broker"):
                 self._broker.unsubscribe()
         finally:
-            self._network_server.stop()
+            if self.shared_params is None:
+                self._network_server.stop()
             if self._registered:
                 try:
                     backend.post(
@@ -188,6 +216,7 @@ class ServicesFactory:
 
     def __init__(self, launchers: Sequence[ServiceBase]):
         self._launchers = launchers
+        LogManager.configure_widths([launcher.logger_name for launcher in launchers])
 
     def start(self):
         with ExitStack() as cleanup:
@@ -226,23 +255,35 @@ class ServicesFactory:
         print(pyfiglet.Figlet().renderText("UniSpy.Server"))
         # display version info
         print(f"version {VERSION}")
-        table = PrettyTable()
+        print(self._startup_table())
+
+    def _startup_table(self) -> PrettyTable:
+        table = PrettyTable(padding_width=2)
         table.field_names = [
             "Protocol",
             "Server Name",
             "Listening Address",
             "Listening Port",
         ]
-        for info in self._launchers:
-            table.add_row(
-                [
-                    info.config.protocol,
-                    info.config.server_name,
-                    info.config.listening_address,
-                    info.config.listening_port,
-                ]
+        # Display aliases and sorting must not change registration or startup order.
+        groups: dict[str, list[tuple[str, str, int]]] = {}
+        for launcher in self._launchers:
+            config = launcher.config
+            module = "unispy" if config.protocol == "relay" else config.protocol
+            name = config.server_name
+            if config.protocol == "relay" and name == "URS":
+                name = "UniSpyRelay"
+            groups.setdefault(module, []).append(
+                (name, config.listening_address, config.listening_port)
             )
-        print(table)
+
+        modules = sorted(groups, key=lambda module: (module != "unispy", module))
+        for index, module in enumerate(modules):
+            rows = sorted(groups[module])
+            for position, row in enumerate(rows):
+                divider = position == len(rows) - 1 and index < len(modules) - 1
+                table.add_row([module, *row], divider=divider)
+        return table
 
     @final
     def _launch_servers(self) -> None:

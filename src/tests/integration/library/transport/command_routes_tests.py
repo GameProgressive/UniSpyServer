@@ -3,6 +3,7 @@
 from unittest import TestCase
 
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
 
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.routers.electronic_arts import fesl, theater
@@ -16,6 +17,7 @@ from backends.routers.sony_computer_entertainment import (
 )
 from core.contracts.electronic_arts.frames import encode
 from core.contracts.gateway import Request
+from core.contracts.sony_computer_entertainment.np_requests import LogoutRequest
 from core.service_names import protocol_id
 from frontends.sony_computer_entertainment.library.medius.wire import frame
 from frontends.tests.support.command_contracts import SERVICES
@@ -58,13 +60,10 @@ class CommandRoutes(TestCase):
                     self.assertTrue(issubclass(handler, HandlerBase))
                     op = handler.__name__.removesuffix("Handler")
                     types = handler.__annotations__
-                    self.assertIs(
-                        types["_request"]
-                        .model_fields["data"]
-                        .annotation.model_fields["command"]
-                        .annotation,
-                        api.REQUESTS[op],
-                    )
+                    request = types["_request"].model_fields["data"].annotation
+                    self.assertTrue(issubclass(request, api.REQUESTS[op]))
+                    self.assertNotIn("command", request.model_fields)
+                    self.assertIn("operation", request.model_fields)
                     self.assertIs(
                         types["_result"],
                         types["response"].model_fields["result"].annotation,
@@ -74,6 +73,27 @@ class CommandRoutes(TestCase):
                     )
                     self.assertTrue({"execute", "http", "run"} & vars(handler).keys())
 
+    def test_legacy_command_is_read_but_never_emitted(self):
+        transport = dict(method="TCP", listener="NP", headers={"host": "example.test"})
+        command = dict(operation="Logout", code=1)
+        current = LogoutRequest.model_validate({**transport, **command})
+        legacy = LogoutRequest.model_validate(
+            {**transport, "command": {**command, "headers": {}}}
+        )
+        self.assertEqual(current, legacy)
+        fields = legacy.model_dump(mode="json")
+        self.assertNotIn("command", fields)
+        self.assertEqual(fields["operation"], "Logout")
+        self.assertEqual(fields["headers"], transport["headers"])
+        for invalid in (
+            {"command": command, "code": 2},
+            {"command": {**command, "connection_id": "injected"}},
+            {"command": {**command, "client_ip": "192.0.2.1"}},
+            {"command": {"operation": "Login"}},
+        ):
+            with self.subTest(invalid=invalid), self.assertRaises(ValidationError):
+                LogoutRequest.model_validate({**transport, **invalid})
+
     def test_mismatched_decoded_command(self):
         # Satisfy the outer Login contract while sending a system Hello.
         envelope = dict(
@@ -82,10 +102,8 @@ class CommandRoutes(TestCase):
             path="/client",
             server_port=18270,
             connection_id="example",
-            command=dict(
-                operation="Login",
-                frame=dict(kind="fsys", identifier=1, fields={"TXN": "Hello"}),
-            ),
+            operation="Login",
+            frame=dict(kind="fsys", identifier=1, fields={"TXN": "Hello"}),
         )
         envelope = dict(
             info=dict(
@@ -110,15 +128,17 @@ class CommandRoutes(TestCase):
         self.assertEqual(len(calls), 1)
         path, data = calls[0]
         self.assertEqual(path, "/EA/FESL/LoginHandler")
+        self.assertNotIn("command", data)
+        self.assertNotIn("data", data)
         self.assertNotIn("body", data)
-        self.assertEqual(data["data"]["frame"]["fields"], {"TXN": "Login"})
+        self.assertEqual(data["frame"]["fields"], {"TXN": "Login"})
 
     def test_dme_validates_entire_batch_before_rest(self):
         calls = []
 
         def send(path, data):
             calls.append(path)
-            return {"operation": data["data"]["operation"]}
+            return {"operation": data["operation"]}
 
         body = frame(22, bytes(17)) + frame(5, b"echo")
         dispatch("DMEUDP", Request(method="UDP", path="/dme", body=body + b"\0"), send)
@@ -133,9 +153,9 @@ class CommandRoutes(TestCase):
 
         def send(path, data):
             self.assertFalse(
-                {"game_key", "peer_key", "modulus", "exponent"} & data["data"].keys()
+                {"game_key", "peer_key", "modulus", "exponent"} & data.keys()
             )
-            return {"operation": data["data"]["operation"]}
+            return {"operation": data["operation"]}
 
         packet = Request(method="OPEN", connection_id="test")
         dispatch("MAS", packet, send, channels=channels)

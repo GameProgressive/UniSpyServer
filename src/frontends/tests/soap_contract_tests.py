@@ -27,8 +27,9 @@ class SoapTests(unittest.TestCase):
         self.assertEqual(data.body, b"")
         self.assertNotIn("nodes", data.model_dump_json())
         self.assertNotIn("Envelope", data.model_dump_json())
-        self.assertEqual(data.command.command_name, name)
-        return data.command
+        self.assertNotIn("command", data.model_dump())
+        self.assertEqual(data.command_name, name)
+        return data
 
     def test_catalog(self):
         c = self.parse(

@@ -2,7 +2,7 @@
 
 from sqlalchemy.orm import Session
 
-from core.contracts.gateway import Request
+from core.contracts.bioware.neverwinter_nights_master_requests import NWMasterRequest
 from core.contracts.neverwinter_nights_master import Command
 
 from . import data as storage
@@ -61,20 +61,20 @@ def _validate(db: Session, peer: dict, cmd: Command) -> bytes:
     return bytes(entries)
 
 
-def registry(db: Session, request: Request, cmd: Command) -> bytes:
+def registry(db: Session, request: NWMasterRequest) -> bytes:
     peer = {
         "ip": request.client_ip,
         "port": request.client_port,
         "ttl": setting("SERVER_TTL_SECS", 300),
     }
-    if cmd.tag == "BMAU":
-        return _validate(db, peer, cmd)
+    if request.tag == "BMAU":
+        return _validate(db, peer, request)
     reap(db)
-    if cmd.tag == "BMST":
-        return _register(db, peer, cmd.port)
-    changes = cmd.changes if cmd.tag in ("BMSU", "BMMO") else {}
-    shutdown = cmd.tag == "BMDC" and cmd.shutdown
-    keys = cmd.keys if cmd.tag == "BMDC" else []
+    if request.tag == "BMST":
+        return _register(db, peer, request.port)
+    changes = request.changes if request.tag in ("BMSU", "BMMO") else {}
+    shutdown = request.tag == "BMDC" and request.shutdown
+    keys = request.keys if request.tag == "BMDC" else []
     if shutdown:
         storage.delete_biomaster_presence_registry(db, peer)
         storage.delete_biomaster_servers(db, peer)

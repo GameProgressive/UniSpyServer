@@ -40,7 +40,7 @@ def _jpeg(data: bytes, expected: tuple[int, int]) -> bytes:
 def _upload(
     db: Session, route: str, request: fnt.ArcadeRequest, p: Params, mime: str
 ) -> ArcadeResult:
-    if request.command.size > _IMAGE_LIMIT + 65536:
+    if request.size > _IMAGE_LIMIT + 65536:
         return ArcadeResult(status=413)
     pid = authenticated(db, p)
     if pid is None:
@@ -52,7 +52,7 @@ def _upload(
             r"[a-zA-Z0-9_.-]{1,128}", filename
         ):
             return plain(_INVALID)
-        data = request.command.upload
+        data = request.upload
         if data is None:
             return plain("GSIERR: missing data")
         if len(data) > 65536:
@@ -68,9 +68,9 @@ def _upload(
             ("portraits", (96, 96)) if route == "ppost.asp" else ("icons", (20, 16))
         )
         try:
-            if data_error := request.command.error:
+            if data_error := request.error:
                 raise ValueError(data_error)
-            image = _jpeg(request.command.upload or b"", dimensions)
+            image = _jpeg(request.upload or b"", dimensions)
         except ValueError as exc:
             message = str(exc)
             if message not in {

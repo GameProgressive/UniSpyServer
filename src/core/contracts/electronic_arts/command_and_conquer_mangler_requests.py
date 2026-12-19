@@ -5,6 +5,5 @@ import core.contracts.gateway as gateway
 from . import packets as packets
 
 
-class CNCManglerRequest(gateway.Request):
-    command: packets.Observation
+class CNCManglerRequest(gateway.FlatRequest, packets.Observation):
     listener: Literal["CNCMangler"] = "CNCMangler"

@@ -188,6 +188,7 @@ class TerminalClient(ConsoleClient):
         )
         if reply.status == 200:
             sock.settimeout(5)
+            self.log_network_sending(reply.body)
             self.connection.send(reply.body)
 
 

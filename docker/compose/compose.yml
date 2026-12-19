@@ -78,6 +78,13 @@ services:
     - gamespy
     depends_on:
       backends: *healthy
+  unispy_relay_server:
+    extends:
+      file: frontends/relay.yml
+      service: unispy_relay_server
+    profiles: [urs]
+    depends_on:
+      backends: *healthy
   gamespy-natneg:
     extends:
       file: frontends/gamespy.yml
@@ -328,6 +335,18 @@ services:
       service: public_api
     depends_on:
       backends: *healthy
+  unispy_quic_server:
+    extends:
+      file: frontends/relay.yml
+      service: unispy_quic_server
+    profiles: [quic]
+    depends_on:
+      backends: *healthy
+  unispy_quic_player:
+    extends:
+      file: frontends/relay.yml
+      service: unispy_quic_player
+    profiles: [quic-player]
   relay:
     extends:
       file: frontends/relay.yml

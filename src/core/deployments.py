@@ -9,7 +9,7 @@ DEPLOYMENTS = {
             "tls": "on",
         },
     },
-    "game_session_relay": {"urs": {"port_start": "31000", "port_end": "31031"}},
+    "unispy_relay_server": {"urs": {"port_start": "31000", "port_end": "31031"}},
     "public_api": {},
     "relay-player": {"relay": {"config": "/run/player/player.json"}},
     "relay": {
@@ -27,7 +27,7 @@ DEPLOYMENTS = {
 CONTAINER_LISTENERS = {
     "sce": ("MUISApi", "DNAS"),
     "public_api": ("PublicAPI",),
-    "game_session_relay": ("URS",),
+    "unispy_relay_server": ("URS",),
     "relay": ("QUICRelay",),
 }
 

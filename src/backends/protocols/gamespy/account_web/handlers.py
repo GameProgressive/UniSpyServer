@@ -117,7 +117,7 @@ class AccountWebHandler(HandlerBase[AccountWebRequest]):
         ):
             return AccountWebResult(status=415)
         try:
-            fields = dict(request.command.parameters())
+            fields = dict(request.parameters())
             email = fields.get("email" if path == _OLD else _FIELD, "").strip()
         except ValueError:
             return AccountWebResult(status=400)

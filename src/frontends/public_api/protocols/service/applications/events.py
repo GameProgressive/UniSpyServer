@@ -25,6 +25,7 @@ def stream(client, handler: HttpHandler, request: Request) -> Response | None:
                     handler.send_header(name, value)
                 handler.send_header("Connection", "close")
                 handler.end_headers()
+            handler.conn._client.log_network_sending(reply.body)
             handler.wfile.write(reply.body)
             handler.wfile.flush()
             request.headers["last-event-id"] = reply.headers["ETag"].strip('"')

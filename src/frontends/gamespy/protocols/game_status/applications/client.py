@@ -47,18 +47,12 @@ class Client(ClientBase):
         super().on_connected()
         self._send_challenge()
 
-    # Reports and auth responses contain proofs. Keep them out of traffic logs.
-    def log_network_receving(self, data: object) -> None:
-        self.logger.debug("Received GameStats packet")
-
-    def log_network_upload(self, data: object) -> None:
-        self.logger.debug("Forwarding GameStats request")
-
     def _send_challenge(self):
         self.crypto = GSCrypt()
         # SDK decodes the complete frame. Terminate the value before the plaintext marker.
         challenge = f"\\challenge\\{self.info.challenge}\\\\final\\"
         enc_buffer = self.crypto.encrypt(challenge.encode("ascii"))
+        self.log_network_sending(challenge.encode("ascii"))
         self.connection.send(enc_buffer)
 
     def decrypt_message(self, buffer: bytes) -> bytes:

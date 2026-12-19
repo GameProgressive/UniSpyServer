@@ -15,6 +15,9 @@ class PlayerTunnel(Tunnel):
         self.ready = asyncio.Event()
         self.identity = Identity() if adapter.auto else None
 
+    def register(self, key):
+        self.send(wire.HELLO, (0, 0), key)
+
     def send_peer(self, path, kind, payload):
         return (
             self._transport is not None

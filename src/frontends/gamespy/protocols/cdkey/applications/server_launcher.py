@@ -2,6 +2,7 @@ import threading
 from socketserver import UDPServer
 from time import monotonic
 
+from core.listener import format_event
 from frontends.gamespy.library.abstractions.connections import ServerParams
 from frontends.gamespy.library.abstractions.server_launcher import ServiceBase
 from frontends.gamespy.library.configs import CONFIG
@@ -73,11 +74,19 @@ class KeymasterUDP(UdpService):
                         raise UniSpyException("Unexpected expiry response")
                     for data in replies:
                         reply = Reply.model_validate(data)
-                        self._server.socket.sendto(
-                            encode(reply), (str(reply.ip), reply.port)
+                        packet = encode(reply)
+                        self.unispy_param.logger.info(
+                            format_event(
+                                "send",
+                                repr(packet),
+                                prefix=f"[{reply.ip}:{reply.port}]",
+                            )
                         )
+                        self._server.socket.sendto(packet, (str(reply.ip), reply.port))
                 except (OSError, UniSpyException, ValueError):
-                    self.unispy_param.logger.error("CDKey expiry check failed")
+                    self.unispy_param.logger.error(
+                        format_event("error", "CDKey expiry check failed")
+                    )
         finally:
             backend.close()
 

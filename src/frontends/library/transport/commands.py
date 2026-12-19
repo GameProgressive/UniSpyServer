@@ -50,10 +50,7 @@ class PacketHandler(CmdHandlerBase):
         self.send = send
 
     def dispatch(self, path, fields):
-        data = fields.copy()
-        if "data" in data:
-            data["command"] = data.pop("data")
-        return self.execute(path, data)
+        return self.execute(path, fields)
 
     def _collect_only(self) -> bool:
         # Packet codecs must always return a response to the socket owner.
@@ -95,7 +92,8 @@ class OperationHandler(PacketHandler):
             command.model_copy(update={"operation": operation})
         )
         self.fields = packet.model_dump(mode="json", exclude={"body"})
-        self.fields.update(listener=name, data=self._request.model_dump(mode="json"))
+        self.fields["listener"] = name
+        self.fields.update(self._request.model_dump(mode="json", exclude={"headers"}))
         self.path = f"{prefix}/{operation}Handler"
         self.operation = operation
         self.handle()

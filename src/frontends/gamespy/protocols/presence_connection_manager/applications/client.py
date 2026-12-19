@@ -52,18 +52,6 @@ class Client(ClientBase):
         super().__init__(connection, server_config, logger)
         self.info = ClientInfo()
 
-    def log_network_upload(self, data: object) -> None:
-        super().log_network_upload("[GP request redacted]")
-
-    def log_network_fetch(self, data: object) -> None:
-        super().log_network_fetch("[GP result redacted]")
-
-    def log_network_sending(self, data: object) -> None:
-        super().log_network_sending("[GP packet redacted]")
-
-    def log_network_receving(self, data: object) -> None:
-        super().log_network_receving("[GP packet redacted]")
-
     def on_connected(self) -> None:
         super().on_connected()
         if self.info.login_status != LoginStatus.CONNECTED:
@@ -95,6 +83,7 @@ class Client(ClientBase):
                 and peer.info.profile_id in notice.recipients
             ):
                 with suppress(OSError):
+                    peer.log_network_sending(packet)
                     peer.connection.send(packet)
 
     @staticmethod
@@ -114,7 +103,9 @@ class Client(ClientBase):
                 if event.kind in (2, 4) and info.quiet_flags & 4:
                     continue
                 with suppress(OSError):
-                    peer.connection.send(packet.sending_buffer.encode())
+                    data = packet.sending_buffer.encode()
+                    peer.log_network_sending(data)
+                    peer.connection.send(data)
 
     def on_disconnected(self) -> None:
         super().on_disconnected()

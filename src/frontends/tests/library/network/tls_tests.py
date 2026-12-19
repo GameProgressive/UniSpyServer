@@ -97,7 +97,7 @@ class TransportTlsTests(unittest.TestCase):
             self.assertEqual(server.recv(4), b"ping")
 
     def test_shared_listener_and_quic_identity(self):
-        from frontends.gamespy.protocols.quic_relay.applications.path import (
+        from frontends.relay.quic.path import (
             Identity as PeerIdentity,
         )
         from frontends.library.network.tls.identity import CERTIFICATE_PEM

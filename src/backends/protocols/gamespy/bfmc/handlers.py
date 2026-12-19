@@ -47,7 +47,7 @@ class BFMCHandler(HandlerBase[BFMCRequest]):
         if request.method not in ("GET", "POST", "HEAD"):
             return BFMCResult(status=405)
         try:
-            params = dict(request.command.parameters())
+            params = dict(request.parameters())
             if request.path in _READ:
                 body = _READ[request.path](db, params)
             elif request.path in _WRITE:

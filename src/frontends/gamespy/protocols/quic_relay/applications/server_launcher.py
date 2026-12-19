@@ -1,29 +1,25 @@
 import argparse
 import asyncio
+import logging
 from contextlib import asynccontextmanager
 from functools import partial
-
-from aioquic.asyncio.server import serve
 
 import core.contracts.gamespy.quic_relay.wire as wire
 from core.configs import CONFIG
 from core.contracts.gamespy.quic_relay.settings import Relay, load
 from core.settings import runtime_options
-from frontends.library.network.quic.connection import configuration, read_key
+from frontends.library.network.quic.connection import read_key
 from frontends.library.network.relay.session import (
     expire,
 )
+from frontends.relay.quic.transport import listen
 
-from .path import Identity
 from .policy import Policy
 from .server import Server
 
 
 @asynccontextmanager
 async def running(args):
-    config = configuration(False, wire.ALPN)
-    config.certificate = Identity.cert
-    config.private_key = Identity.key
     legs = {}
     policy = Policy() if args.mode == "auto" else None
     factory = partial(
@@ -37,16 +33,15 @@ async def running(args):
         nat_host=runtime_options.get("UNISPY_RELAY_NAT_HOST", "127.0.0.1"),
         qr_host=runtime_options.get("UNISPY_RELAY_QR_HOST", "127.0.0.1"),
     )
-    server = await serve(
-        args.bind, args.port, configuration=config, create_protocol=factory, retry=True
-    )
-    cleaner = asyncio.create_task(expire(legs))
     try:
-        yield
+        async with listen(args, wire.ALPN, factory):
+            cleaner = asyncio.create_task(expire(legs))
+            try:
+                yield
+            finally:
+                cleaner.cancel()
+                await asyncio.gather(cleaner, return_exceptions=True)
     finally:
-        cleaner.cancel()
-        await asyncio.gather(cleaner, return_exceptions=True)
-        server.close()
         if policy:
             await policy.http.aclose()
         for leg in legs.values():
@@ -59,6 +54,7 @@ async def main(args):
 
 
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
     if "UNISPY_RELAY_CONFIG" in runtime_options:
         settings = load(Relay)
         if settings.mode == "direct":

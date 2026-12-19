@@ -5,64 +5,63 @@ import core.contracts.gateway as gateway
 from . import theater_commands as commands
 
 
-class RequestBase(gateway.Request):
-    command: commands.Command
+class RequestBase(gateway.FlatRequest, commands.Command):
     listener: Literal["Theater", "TheaterServer", "TheaterUDP", "TheaterServerUDP"] = (
         "Theater"
     )
 
 
-class ConnectRequest(RequestBase):
-    command: commands.ConnectRequest
+class ConnectRequest(commands.ConnectRequest, RequestBase):
+    pass
 
 
-class DisconnectRequest(RequestBase):
-    command: commands.DisconnectRequest
+class DisconnectRequest(commands.DisconnectRequest, RequestBase):
+    pass
 
 
-class KeepAliveRequest(RequestBase):
-    command: commands.KeepAliveRequest
+class KeepAliveRequest(commands.KeepAliveRequest, RequestBase):
+    pass
 
 
-class CreateGameRequest(RequestBase):
-    command: commands.CreateGameRequest
+class CreateGameRequest(commands.CreateGameRequest, RequestBase):
+    pass
 
 
-class GetGameDataRequest(RequestBase):
-    command: commands.GetGameDataRequest
+class GetGameDataRequest(commands.GetGameDataRequest, RequestBase):
+    pass
 
 
-class UpdateGameRequest(RequestBase):
-    command: commands.UpdateGameRequest
+class UpdateGameRequest(commands.UpdateGameRequest, RequestBase):
+    pass
 
 
-class EnterGameRequest(RequestBase):
-    command: commands.EnterGameRequest
+class EnterGameRequest(commands.EnterGameRequest, RequestBase):
+    pass
 
 
-class UpdatePlayerRequest(RequestBase):
-    command: commands.UpdatePlayerRequest
+class UpdatePlayerRequest(commands.UpdatePlayerRequest, RequestBase):
+    pass
 
 
-class PlayerEnterRequest(RequestBase):
-    command: commands.PlayerEnterRequest
+class PlayerEnterRequest(commands.PlayerEnterRequest, RequestBase):
+    pass
 
 
-class PlayerLeaveRequest(RequestBase):
-    command: commands.PlayerLeaveRequest
+class PlayerLeaveRequest(commands.PlayerLeaveRequest, RequestBase):
+    pass
 
 
-class EchoRequest(RequestBase):
-    command: commands.EchoRequest
+class EchoRequest(commands.EchoRequest, RequestBase):
+    pass
 
 
-class PingRequest(RequestBase):
-    command: commands.PingRequest
+class PingRequest(commands.PingRequest, RequestBase):
+    pass
 
 
-class HandshakeRequest(RequestBase):
-    command: commands.HandshakeRequest
+class HandshakeRequest(commands.HandshakeRequest, RequestBase):
+    pass
 
 
-class UserRequest(RequestBase):
-    command: commands.UserRequest
+class UserRequest(commands.UserRequest, RequestBase):
+    pass

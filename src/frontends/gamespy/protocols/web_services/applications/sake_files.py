@@ -54,6 +54,7 @@ def _send(handler: HttpHandler, response: FileResponse, body: bytes = b"") -> No
             disposition += f'; filename="{name}"'
         handler.send_header("Content-Disposition", disposition)
     handler.end_headers()
+    handler.conn._client.log_network_sending(body)
     if body:
         handler.wfile.write(body)
     handler.close_connection = True
@@ -61,6 +62,7 @@ def _send(handler: HttpHandler, response: FileResponse, body: bytes = b"") -> No
 
 def _upload(handler: HttpHandler, stream: bool) -> tuple[str | None, str, bytes]:
     raw = handler.read_body(MAX_UPLOAD_BYTES + 64 * 1024)
+    handler.conn._client.log_network_receving(raw)
     if handler.headers.get_content_type() != "multipart/form-data":
         if stream:
             return None, "application/octet-stream", raw

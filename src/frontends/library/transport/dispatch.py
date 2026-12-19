@@ -55,7 +55,7 @@ class RoutedSwitcher(PacketSwitcher):
             fields = clean.model_dump(mode="json")
             fields["listener"] = name
             if command is not None:
-                fields["command"] = command.model_dump(mode="json")
+                fields.update(command.model_dump(mode="json", exclude={"headers"}))
             handler = self._create_cmd_handlers(self.handler_type, clean)
             return handler.dispatch(route_for(name, clean), fields)
 

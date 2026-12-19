@@ -159,4 +159,6 @@ def prepare(request: Request):
         except ValueError:
             pass
         request = request.model_copy(update={"body": b"", "query": ""})
-    return dict(request.model_dump(mode="json"), data=data.model_dump(mode="json"))
+    return request.model_dump(mode="json") | data.model_dump(
+        mode="json", exclude={"headers"}
+    )

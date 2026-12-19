@@ -58,7 +58,7 @@ class Rejected(Exception):
 
 
 def parse(request: fnt.BrigadesRequest, soap_action: str) -> str:
-    root = request.command.command_name
+    root = request.command_name
     expected = soap_action.strip().strip('"').split("/")[-1]
     if root not in ACTIONS or (expected and expected != root):
         raise ValueError

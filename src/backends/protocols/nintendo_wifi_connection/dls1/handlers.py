@@ -192,7 +192,7 @@ def _ordinal(db: Session, token: str) -> int | None:
 def _download(db: Session, env: str, request: fnt.DLS1Request) -> DLS1Result:
     if len(request.body) > 2 * 1024**2:
         return DLS1Result(status=413)
-    fields = {key: value.strip() for key, value in request.command.parameters()}
+    fields = {key: value.strip() for key, value in request.parameters()}
     action = fields.get("action", "").lower()
     code = fields.get("gamecd", "")
     if not action or not code:

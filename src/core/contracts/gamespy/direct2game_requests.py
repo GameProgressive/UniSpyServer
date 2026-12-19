@@ -43,8 +43,7 @@ class Direct2GameCommand(AuthenticatedCommand):
     downloads: list[tuple[int, int, float]] = Field(default_factory=list)
 
 
-class Direct2GameRequest(gateway.Request):
-    command: Direct2GameCommand
+class Direct2GameRequest(gateway.FlatRequest, Direct2GameCommand):
     listener: Literal["Direct2Game"] = "Direct2Game"
 
 

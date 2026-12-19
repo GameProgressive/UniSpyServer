@@ -5,5 +5,7 @@ def exchange(name, request, path, post):
     del envelope["body"]
     return terminal.exchange(
         request,
-        lambda data: post(path, dict(envelope, data=data.model_dump(mode="json"))),
+        lambda data: post(
+            path, envelope | data.model_dump(mode="json", exclude={"headers"})
+        ),
     )

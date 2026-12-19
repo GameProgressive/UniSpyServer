@@ -148,10 +148,10 @@ class PokemonGTSHandler(HandlerBase[PokemonGTSRequest]):
                 pid,
                 body if action == "setProfile" else None,
                 now,
-                request.command.special_profile,
+                request.special_profile,
             )
         elif family == "battletower":
-            result = battle.handle(db, generation, pid, action, request.command)
+            result = battle.handle(db, generation, pid, action, request)
         else:
             mode = (
                 runtime_options.get("UNISPY_PKMN_GTS_RESULT_MODE", "normal")
@@ -164,7 +164,7 @@ class PokemonGTSHandler(HandlerBase[PokemonGTSRequest]):
                 return plain("invalid result mode", 503)
             else:
                 result = world.handle(
-                    db, generation, pid, action, request.command, now, fled_after
+                    db, generation, pid, action, request, now, fled_after
                 )
         if isinstance(result, NintendoHttpPayload):
             return result

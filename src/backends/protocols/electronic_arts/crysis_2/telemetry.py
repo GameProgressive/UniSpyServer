@@ -116,7 +116,7 @@ def store(db: Session, request: fnt.Crysis2Request) -> Crysis2Result:
     if len(request.body) > limit:
         return Crysis2Result(status=413)
     try:
-        params = request.command.parameters()
+        params = request.parameters()
         fields = dict(params)
         if len(fields) != len(params) or "\0" in fields.get("tags", ""):
             raise ValueError("Invalid telemetry metadata")

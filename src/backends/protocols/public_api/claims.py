@@ -134,7 +134,7 @@ def handle(
     ):
         return 401, {"error": "unauthorized"}
     if request.method == "POST" and key is None:
-        return _create(db, Claim.model_validate(request.command.claim))
+        return _create(db, Claim.model_validate(request.claim))
     sub = query.get("sub", "")
     if not 1 <= len(sub) <= 255:
         return 400, {"error": "missing_sub"}

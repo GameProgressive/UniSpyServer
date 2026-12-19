@@ -153,6 +153,7 @@ class CompetitionTests(unittest.TestCase):
                 12, 32, b"cid:id0", b"http://schemas.xmlsoap.org/soap/envelope/", body
             ) + record(10, 16, b"report", b"application/bin", snapshot(self.a, self.b))
             client = Client.__new__(Client)
+            client.is_log_raw = True
             client.server_config = CONFIG.servers["WebServices"]
             client.connection = Mock(remote_ip="127.0.0.1", remote_port=1024)
             client.connection.handler.path = (
@@ -239,6 +240,7 @@ class CompetitionTests(unittest.TestCase):
             ),
         )
         client = Client.__new__(Client)
+        client.is_log_raw = True
         client.server_config = CONFIG.servers["WebServices"]
         client.connection = Mock(remote_ip="127.0.0.1", remote_port=1024)
         client.logger = Mock()

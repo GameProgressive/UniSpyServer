@@ -14,6 +14,20 @@ class ServerConfig(BaseModel):
     listening_port: int = Field(ge=0, le=65535)
 
 
+ENDPOINT_WIDTH = len("[255.255.255.255:65535]")
+EVENT_WIDTH = len("[disconnect]")
+
+
+def format_event(event: str | None, content: object = None, *, prefix: str = "") -> str:
+    # Plain client messages reserve the same column as tagged events.
+    label = f"[{event}]" if event is not None else ""
+    if content is not None:
+        label = f"{label:<{EVENT_WIDTH}}: {content}"
+    if not prefix:
+        return label
+    return f"{prefix:<{ENDPOINT_WIDTH}} {label}"
+
+
 class LogWriter:
     original_logger: logging.Logger
 
@@ -30,4 +44,4 @@ class LogWriter:
         self.original_logger.error(message)
 
     def warn(self, message: str):
-        self.original_logger.warn(message)
+        self.original_logger.warning(message)

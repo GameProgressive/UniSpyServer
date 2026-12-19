@@ -29,3 +29,12 @@ def issue_grant(request: fnt.PathRequest) -> str:
     except ValueError:
         return ""
     return hmac.digest(key, material, "sha256").hex()
+
+
+def authorize(request: fnt.PathRequest) -> str:
+    """Keep v1 direct-path grants gated by the existing negotiation policy."""
+    from core.settings import runtime_options
+
+    if runtime_options.get("UNISPY_NATNEG_MODE", "auto") != "auto":
+        return ""
+    return issue_grant(request)

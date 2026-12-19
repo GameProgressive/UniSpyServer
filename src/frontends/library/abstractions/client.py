@@ -3,7 +3,10 @@ from typing import TYPE_CHECKING, Optional
 
 from core.contracts.http_data import HttpData
 from core.exceptions.general import UniSpyException
-from core.listener import LogWriter, ServerConfig
+from core.listener import LogWriter, ServerConfig, format_event
+
+from ..network.traffic import traffic_client
+from .log_content import BackendLog, packet
 
 if TYPE_CHECKING:
     from .connections import ConnectionBase
@@ -49,21 +52,21 @@ class ClientBase:
         self.connection = connection
         self.logger = logger
         self.crypto = None
-        self.is_log_raw = False
+        self.is_log_raw = True
         self._log_prefix = f"[{self.connection.ip_endpoint}]"
 
     def on_connected(self) -> None:
         if self.__class__.pool is not None:
             with self._lock:
                 self.__class__.pool[self.connection.ip_endpoint] = self
-        self.log_debug("client connected")
+        self.logger.debug(format_event("connect", prefix=self._log_prefix))
 
     def on_disconnected(self) -> None:
         if self.__class__.pool is not None:
             with self._lock:
                 if self.__class__.pool.get(self.connection.ip_endpoint) is self:
                     del self.__class__.pool[self.connection.ip_endpoint]
-        self.log_debug("client disconnected")
+        self.logger.debug(format_event("disconnect", prefix=self._log_prefix))
 
     def _create_switcher(self, buffer: bytes) -> "SwitcherBase":
         raise NotImplementedError("Override on_received or provide a protocol switcher")
@@ -82,7 +85,8 @@ class ClientBase:
         self.log_network_receving(buffer)
         if switcher is None:
             switcher = self._create_switcher(buffer)
-        return switcher.handle()
+        with traffic_client(self):
+            return switcher.handle()
 
     def decrypt_message(self, buffer: bytes) -> bytes:
         if self.crypto is not None:
@@ -111,23 +115,31 @@ class ClientBase:
         self.connection.send(buffer)
 
     def log_debug(self, message: str) -> None:
-        self.logger.debug(f"{self._log_prefix}: {message}")
+        self.logger.debug(format_event(None, message, prefix=self._log_prefix))
 
     def log_info(self, message: str) -> None:
-        self.logger.info(f"{self._log_prefix}: {message}")
+        self.logger.info(format_event(None, message, prefix=self._log_prefix))
 
     def log_warn(self, message: str) -> None:
-        self.logger.warn(f"{self._log_prefix}: {message}")
+        self.logger.warn(format_event(None, message, prefix=self._log_prefix))
 
-    def log_error(self, message: str) -> None:
-        self.logger.error(f"{self._log_prefix}: {message}")
+    def log_error(self, message: str, *, warning: bool = False) -> None:
+        write = self.logger.warn if warning else self.logger.error
+        write(format_event("error", message, prefix=self._log_prefix))
 
     def _log_network(self, direction: str, data: object) -> None:
-        # Except for explicit per-protocol opt-in, never log credentials or packets.
-        if self.is_log_raw:
-            self.logger.info(f"{self._log_prefix} [{direction}] {data}")
+        if self.is_log_raw and isinstance(data, (bytes, bytearray, memoryview)):
+            # Copy the expression directly into a test without decoding the frame.
+            content = repr(bytes(data))
+        elif self.is_log_raw and isinstance(data, HttpData):
+            content = data.model_dump_json()
+        elif isinstance(data, BackendLog):
+            content = data
+        elif self.is_log_raw:
+            content = repr(data)
         else:
-            self.logger.debug(f"{self._log_prefix} [{direction}]")
+            content = packet(data)
+        self.logger.info(format_event(direction, content, prefix=self._log_prefix))
 
     def log_network_sending(self, data: str | bytes | HttpData) -> None:
         self._log_network("send", data)
@@ -145,7 +157,11 @@ class ClientBase:
         self._log_network("fetch", data)
 
     def log_current_class(self, object: "CmdHandlerBase") -> None:
-        self.logger.debug(f"{self._log_prefix} [=>] <{object.__class__.__name__}>")
+        self.logger.debug(
+            format_event(
+                "=>", f"<{object.__class__.__name__}>", prefix=self._log_prefix
+            )
+        )
 
     @staticmethod
     def websocket_message_callback(message: str) -> None: ...

@@ -68,9 +68,7 @@ class HandlerTests(unittest.TestCase):
     def test_worm3d_auth_player(self):
         # Encode the Worms 3D authp capture from game_tests with the SDK wire key.
         raw = (
-            bytes.fromhex(
-                "1b0018113b00256f342e0531540f021c40341b560f53654541567d7e0759516b43410b222504090130494a057173045b013744255f2d233d5f"
-            )
+            b'\x1b\x00\x18\x11;\x00%o4.\x051T\x0f\x02\x1c@4\x1bV\x0fSeEAV}~\x07YQkCA\x0b"%\x04\t\x010IJ\x05qs\x04[\x017D%_-#=_'
             + b"\\final\\"
         )
         plaintext = GSCrypt().decrypt(raw).decode()

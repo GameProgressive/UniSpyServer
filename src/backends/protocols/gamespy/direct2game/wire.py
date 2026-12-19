@@ -31,7 +31,7 @@ type Order = dict[str, Any]
 
 
 def parse(request: fnt.Direct2GameRequest) -> str:
-    action = request.command.command_name
+    action = request.command_name
     header = request.headers.get("soapaction", "").strip().strip('"').rsplit("/", 1)[-1]
     if action not in ENDPOINTS[request.path] or (header and header != action):
         raise ValueError("Invalid action")

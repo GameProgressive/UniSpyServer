@@ -1,6 +1,5 @@
 from types import MappingProxyType
 
-from core.log_manager import LogManager
 from frontends.library.abstractions.server_launcher import VERSION as VERSION
 from frontends.library.abstractions.server_launcher import ServiceBase as BaseService
 from frontends.library.abstractions.server_launcher import (
@@ -26,10 +25,10 @@ _SERVER_FULL_SHORT_NAME_MAPPING = MappingProxyType(
 class ServiceBase(BaseService):
     """Keep historical logger names and GameSpy websocket paths."""
 
-    def _create_logger(self) -> None:
-        self._logger = LogManager.create(
-            _SERVER_FULL_SHORT_NAME_MAPPING[self.config.server_name]
-        )
+    @property
+    def logger_name(self) -> str:
+        short = _SERVER_FULL_SHORT_NAME_MAPPING.get(self.config.server_name)
+        return f"gs.{short.lower()}" if short else super().logger_name
 
     def _websocket_path(self) -> str:
         return f"/GameSpy/{self.config.server_name}/ws"

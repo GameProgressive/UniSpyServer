@@ -80,6 +80,7 @@ from frontends.nintendo_wifi_connection.protocols.wii_connect_24.applications im
 from frontends.public_api.protocols.service.applications import (
     server_launcher as service,
 )
+from frontends.relay.applications import server_launcher as unispy_relay_server
 from frontends.sony_computer_entertainment.protocols.dme.applications import (
     server_launcher as dme,
 )
@@ -104,6 +105,7 @@ from frontends.sony_computer_entertainment.protocols.svo.applications import (
 from frontends.team17.protocols.content.applications import server_launcher as content
 
 listeners = gamespy_services()
+listeners.append(unispy_relay_server.Service())
 listeners.append(
     ServiceBase(
         config_name="WebServicesHTTPS",

@@ -49,6 +49,6 @@ class BrigadesRequest(fnt.BrigadesRequest, RequestBase):
                             command_name=decoded.command_name, malformed=True
                         )
             data_dict["body"] = b""
-        data_dict["command"] = command
+        data_dict.update(dict(command))
         data = BrigadesRequest(**data_dict)
         return data

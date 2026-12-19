@@ -337,7 +337,7 @@ class WorldTests(unittest.TestCase):
         flight = list(packets(connect.body))
         self.assertEqual([r[0] for r in flight], [20, 7, 24])
         game = unseal(peer, *flight[0][1:])
-        ready = send(frame(0x21, *seal(peer, bytes([0, 15]))))
+        ready = send(frame(0x21, *seal(peer, b'\x00\x0f')))
         self.assertEqual([tag for tag, _, _ in packets(ready.body)], [0x26, 0x18])
         for code, size in ((0x303, 58), (0x103, 78)):
             msg = pack("<H21s", code, b"reference").ljust(size, b"\0")

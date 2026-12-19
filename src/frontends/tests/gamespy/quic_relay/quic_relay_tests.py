@@ -19,7 +19,7 @@ from frontends.library.network.quic.fragmentation import Reassembly
 
 class RelayTests(unittest.TestCase):
     def test_report_port_type_is_not_role(self):
-        report = MAGIC + bytes.fromhex("030d0000029b000101") + bytes(58)
+        report = MAGIC + b'\x03\r\x00\x00\x02\x9b\x00\x01\x01' + bytes(58)
         self.assertEqual(nat_role(report), (667, 1))
         self.assertIsNone(nat_role(report[:12]))
         self.assertIsNone(nat_role(bytes(len(report))))
@@ -122,10 +122,10 @@ class RelayTests(unittest.TestCase):
             game.sources[1] = ("127.0.0.1", 4321)
             game.transport = Mock()
             game.transport.get_extra_info.return_value = ("127.0.0.2", 12345)
-            prefix = MAGIC + bytes.fromhex("03050000029b")
-            game.deliver(NAT, prefix + bytes.fromhex("c0000201abcd0100"))
+            prefix = MAGIC + b'\x03\x05\x00\x00\x02\x9b'
+            game.deliver(NAT, prefix + b'\xc0\x00\x02\x01\xab\xcd\x01\x00')
             adapter.transport.sendto.assert_called_once_with(
-                prefix + bytes.fromhex("7f00000230390100"), game.sources[1]
+                prefix + b'\x7f\x00\x00\x0209\x01\x00', game.sources[1]
             )
 
 
@@ -134,11 +134,11 @@ class TransportTests(unittest.TestCase):
         from frontends.gamespy.protocols.quic_relay.contracts.requests import parse
         from frontends.gamespy.protocols.quic_relay.contracts.responses import encode
 
-        packet = bytes.fromhex("030102030401") + b"data"
+        packet = b'\x03\x01\x02\x03\x04\x01' + b"data"
         command = (GAME, (0x01020304, 1), b"data")
         self.assertEqual(encode(*command), packet)
         self.assertEqual(parse(packet), command)
-        for bad in (packet[:5], packet[:5] + bytes([2]), packet[:6] + bytes(1101)):
+        for bad in (packet[:5], packet[:5] + b'\x02', packet[:6] + bytes(1101)):
             self.assertIsNone(parse(bad))
 
     def test_generic_tunnel_negotiation_and_congestion(self):

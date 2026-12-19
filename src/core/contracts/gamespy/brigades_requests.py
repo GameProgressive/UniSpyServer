@@ -80,6 +80,5 @@ class BrigadesCommand(AuthenticatedCommand):
     fields: BrigadeFields = Field(default_factory=BrigadeFields)
 
 
-class BrigadesRequest(gateway.Request):
-    command: BrigadesCommand
+class BrigadesRequest(gateway.FlatRequest, BrigadesCommand):
     listener: Literal["Brigades"] = "Brigades"

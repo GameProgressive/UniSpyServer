@@ -29,9 +29,9 @@ class GameSpyWireTests(unittest.TestCase):
         first, second = Mock(), Mock()
         first.connection.remote_ip = "127.0.0.1"
         second.connection.remote_ip = "127.0.0.2"
-        header = MAGIC_DATA + bytes([3, 15, 0, 0, 0, 8])
-        left = header + bytes([0, 0, 1, 0, 0, 0])
-        right = header + bytes([1, 0, 2, 0, 0, 0])
+        header = MAGIC_DATA + b'\x03\x0f\x00\x00\x00\x08'
+        left = header + b'\x00\x00\x01\x00\x00\x00'
+        right = header + b'\x01\x00\x02\x00\x00\x00'
         self.assertFalse(state.receive(left[:-1], first, 0))
         self.assertEqual(state.receive(left, first, 0)[0][1][13], 0)
         same = right[:14] + left[14:]
@@ -41,7 +41,7 @@ class GameSpyWireTests(unittest.TestCase):
         for client, ack in ready:
             source = left if client is first else right
             self.assertEqual(
-                ack, source[:7] + bytes([16]) + source[8:13] + bytes([2]) + source[14:]
+                ack, source[:7] + b'\x10' + source[8:13] + b'\x02' + source[14:]
             )
         self.assertEqual(state.receive(right, second, 34)[0][1][13], 0)
 

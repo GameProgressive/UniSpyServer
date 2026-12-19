@@ -235,7 +235,7 @@ class CreateGameHandler(ServiceHandler):
     response: res.CreateGameResponse
 
     def run(self, db: Session, request: fnt.RequestBase) -> Reply:
-        frame = request.command.frame
+        frame = request.frame
         assert frame is not None
         store = _store(db, request)
         return _create(store, request, frame)
@@ -247,7 +247,7 @@ class GetGameDataHandler(ServiceHandler):
     response: res.GetGameDataResponse
 
     def run(self, db: Session, request: fnt.RequestBase) -> Reply:
-        frame = request.command.frame
+        frame = request.frame
         assert frame is not None
         store = _store(db, request)
         game = store.game(_fields(frame).get("GID", ""))
@@ -260,7 +260,7 @@ class UpdateGameHandler(ServiceHandler):
     response: res.UpdateGameResponse
 
     def run(self, db: Session, request: fnt.RequestBase) -> Reply:
-        frame = request.command.frame
+        frame = request.frame
         assert frame is not None
         store = _store(db, request)
         data = _fields(frame)
@@ -276,7 +276,7 @@ class EnterGameHandler(ServiceHandler):
     response: res.EnterGameResponse
 
     def run(self, db: Session, request: fnt.RequestBase) -> Reply:
-        frame = request.command.frame
+        frame = request.frame
         assert frame is not None
         store = _store(db, request)
         return _player(store, request, frame)
@@ -288,7 +288,7 @@ class UpdatePlayerHandler(ServiceHandler):
     response: res.UpdatePlayerResponse
 
     def run(self, db: Session, request: fnt.RequestBase) -> Reply:
-        frame = request.command.frame
+        frame = request.frame
         assert frame is not None
         store = _store(db, request)
         return _player(store, request, frame)
@@ -300,7 +300,7 @@ class PlayerEnterHandler(ServiceHandler):
     response: res.PlayerEnterResponse
 
     def run(self, db: Session, request: fnt.RequestBase) -> Reply:
-        frame = request.command.frame
+        frame = request.frame
         assert frame is not None
         store = _store(db, request)
         return _player(store, request, frame)
@@ -312,7 +312,7 @@ class PlayerLeaveHandler(ServiceHandler):
     response: res.PlayerLeaveResponse
 
     def run(self, db: Session, request: fnt.RequestBase) -> Reply:
-        frame = request.command.frame
+        frame = request.frame
         assert frame is not None
         store = _store(db, request)
         return _player(store, request, frame)
@@ -324,7 +324,7 @@ class EchoHandler(ServiceHandler):
     response: res.EchoResponse
 
     def run(self, db: Session, request: fnt.RequestBase) -> Reply:
-        frame = request.command.frame
+        frame = request.frame
         assert frame is not None
         return _reply(
             frame,
@@ -343,7 +343,7 @@ class PingHandler(ServiceHandler):
     response: res.PingResponse
 
     def run(self, db: Session, request: fnt.RequestBase) -> Reply:
-        frame = request.command.frame
+        frame = request.frame
         assert frame is not None
         return _reply(frame)
 
@@ -354,7 +354,7 @@ class HandshakeHandler(ServiceHandler):
     response: res.HandshakeResponse
 
     def run(self, db: Session, request: fnt.RequestBase) -> Reply:
-        frame = request.command.frame
+        frame = request.frame
         assert frame is not None
         return _reply(
             frame,
@@ -372,6 +372,6 @@ class UserHandler(ServiceHandler):
     response: res.UserResponse
 
     def run(self, db: Session, request: fnt.RequestBase) -> Reply:
-        frame = request.command.frame
+        frame = request.frame
         assert frame is not None
         return _reply(frame, CID=frame.get("CID"), NAME=frame.get("NAME"))

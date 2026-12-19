@@ -333,17 +333,16 @@ def _run(db: Session, command: fnt.RaceCommand, result: dict) -> None:
 
 
 def soap(db: Session, request: fnt.MKWRaceRequest) -> MKWRaceResult:
-    command = request.command
-    if command.malformed:
+    if request.malformed:
         return MKWRaceResult(status=400, body=b"invalid soap body")
-    action = command.command_name
+    action = request.command_name
     header = request.headers.get("soapaction", "").strip().strip('"').rsplit("/", 1)[-1]
     if action not in ACTIONS or (header in ACTIONS and header != action):
         return MKWRaceResult(status=400, body=b"missing or unsupported SOAPAction")
     result = {}
     try:
         with db.begin_nested():
-            _run(db, command, result)
+            _run(db, request, result)
         code = 0
     except ValueError:
         code = 7

@@ -8,5 +8,5 @@ def exchange(name, request, path, post):
     if isinstance(query, Response):
         return query
     del envelope["query"]
-    envelope["data"] = query.model_dump(mode="json")
+    envelope.update(query.model_dump(mode="json", exclude={"headers"}))
     return post(path, envelope)

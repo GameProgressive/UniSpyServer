@@ -45,7 +45,7 @@ def _upload(db: Session, request: fnt.TonyHawkRequest) -> TonyHawkResult:
     ):
         return TonyHawkResult(status=429)
     body = request.body
-    item = request.command.upload
+    item = request.upload
     if item is None:
         return TonyHawkResult(status=400)
     vaults = dict(storage.select_th_vaults(db).all())

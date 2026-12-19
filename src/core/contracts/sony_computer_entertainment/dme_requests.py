@@ -5,94 +5,93 @@ import core.contracts.gateway as gateway
 from . import dme_commands as commands
 
 
-class RequestBase(gateway.Request):
-    command: commands.Command
+class RequestBase(gateway.FlatRequest, commands.Command):
     listener: Literal["DME", "DMEUDP", "DMENat"] = "DME"
 
 
-class ConnectRequest(RequestBase):
-    command: commands.ConnectRequest
+class ConnectRequest(commands.ConnectRequest, RequestBase):
+    pass
 
 
-class DisconnectRequest(RequestBase):
-    command: commands.DisconnectRequest
+class DisconnectRequest(commands.DisconnectRequest, RequestBase):
+    pass
 
 
-class KeepAliveRequest(RequestBase):
-    command: commands.KeepAliveRequest
+class KeepAliveRequest(commands.KeepAliveRequest, RequestBase):
+    pass
 
 
-class EchoRequest(RequestBase):
-    command: commands.EchoRequest
+class EchoRequest(commands.EchoRequest, RequestBase):
+    pass
 
 
-class AdmitServerRequest(RequestBase):
-    command: commands.AdmitServerRequest
+class AdmitServerRequest(commands.AdmitServerRequest, RequestBase):
+    pass
 
 
-class AdmitPlayerRequest(RequestBase):
-    command: commands.AdmitPlayerRequest
+class AdmitPlayerRequest(commands.AdmitPlayerRequest, RequestBase):
+    pass
 
 
-class ReadyRequest(RequestBase):
-    command: commands.ReadyRequest
+class ReadyRequest(commands.ReadyRequest, RequestBase):
+    pass
 
 
-class ReadyRequireRequest(RequestBase):
-    command: commands.ReadyRequireRequest
+class ReadyRequireRequest(commands.ReadyRequireRequest, RequestBase):
+    pass
 
 
-class ReadyTcpRequest(RequestBase):
-    command: commands.ReadyTcpRequest
+class ReadyTcpRequest(commands.ReadyTcpRequest, RequestBase):
+    pass
 
 
-class SetReceiveFlagRequest(RequestBase):
-    command: commands.SetReceiveFlagRequest
+class SetReceiveFlagRequest(commands.SetReceiveFlagRequest, RequestBase):
+    pass
 
 
-class BroadcastRequest(RequestBase):
-    command: commands.BroadcastRequest
+class BroadcastRequest(commands.BroadcastRequest, RequestBase):
+    pass
 
 
-class UnicastRequest(RequestBase):
-    command: commands.UnicastRequest
+class UnicastRequest(commands.UnicastRequest, RequestBase):
+    pass
 
 
-class MulticastRequest(RequestBase):
-    command: commands.MulticastRequest
+class MulticastRequest(commands.MulticastRequest, RequestBase):
+    pass
 
 
-class EndGameRequest(RequestBase):
-    command: commands.EndGameRequest
+class EndGameRequest(commands.EndGameRequest, RequestBase):
+    pass
 
 
-class StartGameRequest(RequestBase):
-    command: commands.StartGameRequest
+class StartGameRequest(commands.StartGameRequest, RequestBase):
+    pass
 
 
-class BeginGameSessionRequest(RequestBase):
-    command: commands.BeginGameSessionRequest
+class BeginGameSessionRequest(commands.BeginGameSessionRequest, RequestBase):
+    pass
 
 
-class AddressProbeRequest(RequestBase):
-    command: commands.AddressProbeRequest
+class AddressProbeRequest(commands.AddressProbeRequest, RequestBase):
+    pass
 
 
-class BindAddressRequest(RequestBase):
-    command: commands.BindAddressRequest
+class BindAddressRequest(commands.BindAddressRequest, RequestBase):
+    pass
 
 
-class EchoDatagramRequest(RequestBase):
-    command: commands.EchoDatagramRequest
+class EchoDatagramRequest(commands.EchoDatagramRequest, RequestBase):
+    pass
 
 
-class BroadcastDatagramRequest(RequestBase):
-    command: commands.BroadcastDatagramRequest
+class BroadcastDatagramRequest(commands.BroadcastDatagramRequest, RequestBase):
+    pass
 
 
-class UnicastDatagramRequest(RequestBase):
-    command: commands.UnicastDatagramRequest
+class UnicastDatagramRequest(commands.UnicastDatagramRequest, RequestBase):
+    pass
 
 
-class MulticastDatagramRequest(RequestBase):
-    command: commands.MulticastDatagramRequest
+class MulticastDatagramRequest(commands.MulticastDatagramRequest, RequestBase):
+    pass

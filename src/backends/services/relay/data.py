@@ -1,6 +1,5 @@
 """Control-plane client. Only a configured relay may allocate a channel address."""
 
-from core.settings import runtime_options
 import json
 import socket
 from ipaddress import IPv4Address, IPv4Network
@@ -9,6 +8,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from core.contracts.relay import CreateRelay, address, token
+from core.settings import runtime_options
 
 from .sessions import matches, plan
 

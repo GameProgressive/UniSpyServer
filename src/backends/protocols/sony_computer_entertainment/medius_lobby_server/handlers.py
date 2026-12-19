@@ -110,17 +110,16 @@ class ServiceHandler(HandlerBase[req.RequestBase]):
             db, channel.app_id, channel.session_key, channel.access_key
         ):
             return _close(db, channel)
-        data = request.command
-        if data.tag == 11:
-            if data.application.malformed or data.application.size < 23:
+        if request.tag == 11:
+            if request.application.malformed or request.application.size < 23:
                 return Reply()
-            if data.code in _KEYED and (
-                data.application.size < 40
-                or data.application.key != channel.session_key
+            if request.code in _KEYED and (
+                request.application.size < 40
+                or request.application.key != channel.session_key
             ):
                 return Reply()
         try:
-            return self.execute(db, request, channel, data.application)
+            return self.execute(db, request, channel, request.application)
         except struct.error:
             return Reply()
 
@@ -175,11 +174,11 @@ class AuthorizeHandler(ServiceHandler):
         if ch.established:
             return Reply(close=True)
         ch.established = True
-        ch.app_id = request.command.app_id
-        ch.version = request.command.version
+        ch.app_id = request.app_id
+        ch.version = request.version
         result = Reply()
-        ch.session_key = request.command.session_key
-        ch.access_key = request.command.access_key
+        ch.session_key = request.session_key
+        ch.access_key = request.access_key
         ch.account_id = authenticate(db, ch.app_id, ch.session_key, ch.access_key)
         if ch.account_id is None:
             return _close(db, ch)
@@ -196,7 +195,7 @@ class EchoHandler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        return Reply(records=[record(5, request.command.payload)])
+        return Reply(records=[record(5, request.payload)])
 
 
 class EndSessionHandler(ServiceHandler):

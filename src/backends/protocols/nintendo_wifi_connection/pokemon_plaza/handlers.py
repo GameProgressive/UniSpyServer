@@ -251,14 +251,14 @@ class PokemonPlazaHandler(HandlerBase[PokemonPlazaRequest]):
             return result
         pid, body = result
         if route == "checkProfile.asp":
-            if request.command.size != 168:
+            if request.size != 168:
                 return plain("invalid plaza profile request", 400)
             storage.insert_pkmn_plaza_profiles(db, {"pid": pid, "data": body})
-            return _binary(request.command.echo)
+            return _binary(request.echo)
         if route == "submitQuestionnaire.asp":
-            if request.command.questionnaire is None:
+            if request.questionnaire is None:
                 return plain("invalid plaza questionnaire submission", 400)
-            values = request.command.questionnaire
+            values = request.questionnaire
             if values[0] != pid:
                 return plain(
                     "questionnaire profile ID does not match authenticated PID", 400

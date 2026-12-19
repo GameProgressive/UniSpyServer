@@ -26,10 +26,10 @@ def _report(db: Session, request: fnt.CNCOnlineRequest) -> CNCOnlineResult:
     game = runtime_options.get("UNISPY_CNC_ONLINE_LADDER_GAME", "")
     if game not in _GAMES:
         return CNCOnlineResult(status=503, close=True)
-    if request.command.report is None:
+    if request.report is None:
         return CNCOnlineResult(status=400, close=True)
     storage.insert_cnc_ladder_reports(
-        db, {"game": game, "ip": request.client_ip, "body": request.command.report}
+        db, {"game": game, "ip": request.client_ip, "body": request.report}
     )
     return CNCOnlineResult(close=True)
 
@@ -72,7 +72,7 @@ class CNCOnlineHandler(HandlerBase[CNCOnlineRequest]):
             return CNCOnlineResult(status=405)
         path = request.path
         if path == "/software/launch/arcadecount2.dll":
-            names = request.command.names
+            names = request.names
             if len(names) != 1:
                 return CNCOnlineResult(status=400)
             if names[0] not in _GAMES:

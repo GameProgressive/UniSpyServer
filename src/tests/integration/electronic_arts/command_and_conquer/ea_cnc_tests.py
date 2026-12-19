@@ -39,7 +39,7 @@ run_mangler = in_session(CNCManglerHandler, CNCManglerRequest)
 
 class WireTests(TestCase):
     def test_mangler(self):
-        packet = bytes.fromhex("003d5af04753000744446d60444444440c014444")
+        packet = b"\x00=Z\xf0GS\x00\x07DDm`DDDD\x0c\x01DD"
 
         def send(data: bytes):
             with Session() as db:
@@ -60,7 +60,7 @@ class WireTests(TestCase):
             [(4321 + i, "203.0.113.7", 40000 + i) for i in range(4)],
         )
         body = replies[0].body
-        self.assertEqual(body[8:17], bytes.fromhex("9c406d60cb0071072c"))
+        self.assertEqual(body[8:17], b"\x9c@m`\xcb\x00q\x07,")
         self.assertEqual(body[:4], mangler.checksum(body[4:]))
         for bad in [packet[:-1], body, packet[:7] + b"x" + packet[8:]]:
             self.assertFalse(send(bad))
@@ -139,6 +139,6 @@ class OnlineTests(TestCase):
         rows = self.db.execute(
             sa.select(EaCncLadderReports.gamename, EaCncLadderReports.body)
             .select_from(EaCncLadderReports)
-            .where(EaCncLadderReports.source_ip == "192.0.2.199")
+            .where(EaCncLadderReports.source_ip == sa.cast(request.client_ip, pg.INET))
         ).all()
         self.assertEqual(rows, [("ccgenzh", report(BODY))])

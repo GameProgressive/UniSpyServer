@@ -35,8 +35,9 @@ class GatewayTests(unittest.TestCase):
             self.assertEqual(route, path)
             self.assertFalse(envelope.get("body"))
             self.assertFalse(envelope.get("query"))
+            self.assertNotIn("command", envelope["data"])
             self.assertEqual(
-                envelope["data"]["command"]["pairs"], [["key", "one"], ["key", "two"]]
+                envelope["data"]["pairs"], [["key", "one"], ["key", "two"]]
             )
             response = client.post(route, json=envelope)
             self.assertEqual(response.status_code, 200)

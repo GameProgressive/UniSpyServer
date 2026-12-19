@@ -1,5 +1,7 @@
 # GameSpy QUIC relay for NATNEG
 
+For protocol-neutral rooms see [shared QUIC v2](shared-quic.md). Shared connection handling, reconnect logic and peer path support live in `frontends.relay.quic`.
+
 The shared QUIC transport in `frontends.library.network.quic` negotiates
 the caller's ALPN and bounds queued datagrams and fragment reassembly.
 `frontends.library.network.relay` owns endpoint lifetimes, connected UDP
@@ -45,7 +47,7 @@ An unreadable or invalid file fails startup.
 | relay | QUIC relay only | Local adapter, no peer disclosure or direct probes |
 | auto | Permit encrypted IPv4 peer paths | Local adapter, opt in to peer probes |
 
-The relay defaults to the QUICRelay, NatNegotiation and QueryReport entries in gamespy.json. Explicit CLI or role file settings override the corresponding defaults.
+The relay defaults to QUICRelay in relay.json and NatNegotiation and QueryReport in gamespy.json. Explicit CLI or role file settings override the corresponding defaults.
 
 Relay frontend example (server.json):
 
@@ -105,7 +107,7 @@ The default installation still starts in direct mode without local adapters.
 
 After NATNEG completes, the relay sends both verified IPv4 observations,
 connection generations, consent, hashed player identities and the accepting
-adapter's certificate digest to `/GameSpy/Relay/AuthorizePath`. The API trusts
+adapter's certificate digest to `/Relay/AuthorizePath` (legacy alias `/GameSpy/Relay/AuthorizePath`). The API trusts
 the private relay listener to verify endpoint ownership. Both players must
 opt in. Enabling auto discloses their observed addresses to each other.
 The relay distributes grants over the authenticated player tunnels.

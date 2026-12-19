@@ -128,7 +128,7 @@ class Direct2GameHandler(HandlerBase[Direct2GameRequest]):
             return Direct2GameResult(status=400, body=b"Invalid SOAP request")
         try:
             with db.begin_nested():
-                return _dispatch(db, request.command)
+                return _dispatch(db, request)
         except ValueError:
             return wire.reply(operation, code=1, message="Malformed request")
         except SQLAlchemyError:

@@ -49,6 +49,7 @@ class PacketHandler(CmdHandlerBase):
             super()._response_send()
         else:
             self._response.build()
+            self._client.log_network_sending(self._response.sending_buffer)
             connection.handler.request[1].sendto(
                 self._response.sending_buffer, (str(reply.ip), reply.port)
             )

@@ -4,6 +4,5 @@ import core.contracts.gateway as gateway
 import core.contracts.neverwinter_nights_master as nwmaster
 
 
-class NWMasterRequest(gateway.Request):
-    command: nwmaster.Command
+class NWMasterRequest(gateway.FlatRequest, nwmaster.Command):
     listener: Literal["NWMaster"] = "NWMaster"

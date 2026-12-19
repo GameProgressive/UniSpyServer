@@ -1,18 +1,18 @@
 """UDP bindings for backend-selected NATNEG pairs on one listener."""
 
 from dataclasses import dataclass, field
-from selectors import DefaultSelector, EVENT_READ
+from selectors import EVENT_READ, DefaultSelector
 from socket import AF_INET, SOCK_DGRAM, socket
 from threading import Event, Lock, Thread
 from time import monotonic
 from uuid import uuid4
 
-from core.contracts.relay import CreateRelay
 import core.contracts.relay_requests as fnt
-from ..leases import LeaseClient
-
+from core.contracts.relay import CreateRelay
+from core.listener import format_event
 from frontends.library.network.relay.rate_limit import Budget
 from frontends.library.network.udp_handler import FullDatagramServer, UdpHandler
+from frontends.relay.leases import LeaseClient
 
 Endpoint = tuple[str, int]
 
@@ -140,7 +140,11 @@ class RelayPorts:
             if room.budget is None or not room.budget.admit(now, len(payload), 1):
                 return
             a, b = room.peers
-            sock.sendto(payload, b if sender == a else a)
+            target = b if sender == a else a
+            sock.sendto(payload, target)
+            self.server.unispy_param.logger.info(
+                format_event("send", repr(payload), prefix=f"[{target[0]}:{target[1]}]")
+            )
             room.active = True
 
     def _drop(self, room: Binding):

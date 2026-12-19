@@ -12,6 +12,7 @@ from ..abstractions.connections import (
 )
 from .tls.acceptor import TlsAcceptor
 from .tls.config import TlsConfig
+from .traffic import traffic_client
 
 
 class HttpConnection(ConnectionBase):
@@ -20,7 +21,11 @@ class HttpConnection(ConnectionBase):
         assert isinstance(self.handler, HttpHandler)
         try:
             self._client.on_connected()
-            self._client.on_http_request(self.handler)
+            with traffic_client(self._client):
+                self._client.log_network_receving(
+                    f"{self.handler.command} {self.handler.path}"
+                )
+                self._client.on_http_request(self.handler)
         finally:
             self._client.on_disconnected()
 

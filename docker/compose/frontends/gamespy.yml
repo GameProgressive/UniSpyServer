@@ -90,13 +90,10 @@ services:
     - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
     - ../../../common/config/gamespy.json:/unispy-server/common/config/gamespy.json:ro
     - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
-    - ../../../common/credentials/relay:/unispy-server/common/credentials/relay:ro
     ports:
     - 27901:27901/udp
     - "30001-30064:30001-30064/udp"
-    - 127.0.0.1:30720:30720
-    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:${UNISPY_URS_PORT_START:-31000}-${UNISPY_URS_PORT_END:-31031}:${UNISPY_URS_PORT_START:-31000}-${UNISPY_URS_PORT_END:-31031}/udp
-    command: python -u -m frontends.gamespy.protocols.nat_negotiation.applications.server_launcher --deployment=game_session_relay
+    command: python -u -m frontends.gamespy.protocols.nat_negotiation.applications.server_launcher
     pull_policy: never
   gamespy-web:
     image: unispy-python

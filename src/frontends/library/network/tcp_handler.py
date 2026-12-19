@@ -3,6 +3,8 @@
 import socket
 import socketserver
 
+from core.listener import format_event
+
 from ..abstractions.connections import (
     NetworkServiceBase,
     ServerParams,
@@ -76,7 +78,11 @@ class TcpHandler(socketserver.BaseRequestHandler):
             pass
         except Exception as exc:
             self.conn.unispy_param.logger.error(
-                f"TCP handler failed ({type(exc).__name__})"
+                format_event(
+                    "error",
+                    f"TCP handler failed ({type(exc).__name__})",
+                    prefix=f"[{self.conn.ip_endpoint}]",
+                )
             )
         finally:
             self.conn.on_disconnected()

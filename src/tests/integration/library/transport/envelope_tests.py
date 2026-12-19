@@ -7,11 +7,15 @@ from uuid import NAMESPACE_URL, uuid5
 
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 import backends.library.abstractions.contracts as lib
 import core.contracts.base as core
 from backends.routers.home import app
+from core.contracts.gamespy.account_web_requests import AccountWebRequest
+from core.contracts.nintendo_wifi_connection.pokemon_global_terminal_requests import (
+    PokemonGlobalTerminalRequest,
+)
 from frontends.library.network.envelope import bind_sender
 
 
@@ -45,6 +49,43 @@ class EnvelopeTests(TestCase):
                     all(field.is_required() for field in request.model_fields.values())
                 )
 
+                payload = request.model_fields["data"].annotation
+                if isclass(payload) and issubclass(payload, BaseModel):
+                    command = payload.model_fields.get("command")
+                    if command and isclass(command.annotation):
+                        self.assertFalse(issubclass(command.annotation, BaseModel))
+
+    def test_legacy_commands_round_trip_as_flat_data(self):
+        for model, fields in (
+            (AccountWebRequest, {"pid": 9, "players": [bytes([0, 255])]}),
+            (
+                PokemonGlobalTerminalRequest,
+                {"pid": 9, "op": 240, "content": bytes([0, 255])},
+            ),
+        ):
+            with self.subTest(model=model):
+                legacy = dict(
+                    method="POST",
+                    path="/",
+                    headers={"host": "example.test"},
+                    command={"headers": {}, **fields},
+                )
+                request = model.model_validate(legacy)
+                data = request.model_dump()
+                self.assertNotIn("command", data)
+                self.assertEqual(data["headers"], legacy["headers"])
+                for key, value in fields.items():
+                    self.assertEqual(data[key], value)
+                self.assertEqual(
+                    model.model_validate_json(request.model_dump_json()), request
+                )
+                with self.assertRaises(ValidationError):
+                    model.model_validate({**legacy, "pid": 10})
+                with self.assertRaises(ValidationError):
+                    model.model_validate(
+                        {**legacy, "command": {**fields, "client_ip": "192.0.2.1"}}
+                    )
+
     def test_health_envelope(self):
         info = dict(
             server_id="00000000-0000-4000-8000-000000000001",
@@ -70,7 +111,7 @@ class EnvelopeTests(TestCase):
         send = Mock()
         sid = uuid5(NAMESPACE_URL, "test")
         post = bind_sender(send, sid, "192.0.2.4", 1234)
-        post("/test", {"data": {"value": 3}, "client_port": 9999, "client_ip": "bad"})
+        post("/test", {"value": 3, "client_port": 9999, "client_ip": "bad"})
         path, body = send.call_args.args
         self.assertEqual(path, "/test")
         self.assertEqual(
@@ -81,7 +122,7 @@ class EnvelopeTests(TestCase):
                     "client_ip": "192.0.2.4",
                     "client_port": 1234,
                 },
-                "data": {"command": {"value": 3}},
+                "data": {"value": 3},
             },
         )
         with self.assertRaises(ValidationError):

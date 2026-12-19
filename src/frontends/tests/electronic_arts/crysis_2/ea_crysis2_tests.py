@@ -6,17 +6,13 @@ from frontends.electronic_arts.protocols.crysis_2.contracts import crysis_codec 
 
 class CodecTests(unittest.TestCase):
     def test_unkeyed_wire_vector(self):
-        expected = bytes.fromhex(
-            "26fea192d674b254dc37e00bf06bd146282d6eefbd7a9448d2a7ef6f99794f07ab544f30"
-        )
+        expected = b'&\xfe\xa1\x92\xd6t\xb2T\xdc7\xe0\x0b\xf0k\xd1F(-n\xef\xbdz\x94H\xd2\xa7\xefo\x99yO\x07\xabTO0'
         xml = b"<PlaylistRSS/>\n"
         self.assertEqual(codec.protect(xml, level=0), expected)
         self.assertEqual(codec.unprotect(expected, b"", b"", len(xml)), xml)
 
     def test_keyed_wire_vector(self):
-        expected = bytes.fromhex(
-            "9b18adc638903f28c001e60526503ecc21dfac16cd09ba4981cb5b3aa45e8c7a59"
-        )
+        expected = b'\x9b\x18\xad\xc68\x90?(\xc0\x01\xe6\x05&P>\xcc!\xdf\xac\x16\xcd\t\xbaI\x81\xcb[:\xa4^\x8czY'
         key, salt = bytes(range(37)), b"x" * 37
         self.assertEqual(codec.protect(b"<datapatch/>", key, salt, level=0), expected)
         self.assertEqual(codec.unprotect(expected, key, salt, 1024), b"<datapatch/>")

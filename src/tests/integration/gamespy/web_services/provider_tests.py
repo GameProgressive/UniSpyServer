@@ -43,6 +43,9 @@ class ProviderTests(unittest.TestCase):
         ):
             with self.subTest(action=action):
                 client = Client.__new__(Client)
+                client.is_log_raw = True
+                client.logger = Mock()
+                client._log_prefix = ""
                 client.send = Mock()
                 client.log_current_class = Mock()
                 client.log_debug = Mock()

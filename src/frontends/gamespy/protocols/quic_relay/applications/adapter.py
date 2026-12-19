@@ -132,6 +132,11 @@ class Availability(asyncio.DatagramProtocol):
 class Adapter(asyncio.DatagramProtocol):
     tunnel: "PlayerTunnel | None" = None
 
+    def disconnected(self):
+        for game in self.games.values():
+            game.path = None
+            game.next_offer = 0
+
     def __init__(self, host, auto=False):
         self.auto = auto
         self.qr = Availability(self)

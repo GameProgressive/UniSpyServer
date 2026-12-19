@@ -13,8 +13,10 @@ class ListenerConfig(ServerConfig):
 class UdpClient(ClientBase):
     def on_received(self, buffer: bytes) -> None:
         assert isinstance(self.server_config, ListenerConfig)
+        self.log_network_receving(buffer)
         answer = self.server_config.resolver.resolve(buffer, tcp=False)
         if answer is not None:
+            self.log_network_sending(answer)
             self.connection.send(answer)
 
 
@@ -31,8 +33,11 @@ class TcpClient(ClientBase):
             end = 2 + int.from_bytes(self._pending[:2], "big")
             if len(self._pending) < end:
                 return
-            packet = bytes(self._pending[2:end])
+            frame = bytes(self._pending[:end])
+            self.log_network_receving(frame)
             del self._pending[:end]
-            answer = self.server_config.resolver.resolve(packet, tcp=True)
+            answer = self.server_config.resolver.resolve(frame[2:], tcp=True)
             if answer is not None:
-                self.connection.send(len(answer).to_bytes(2, "big") + answer)
+                reply = len(answer).to_bytes(2, "big") + answer
+                self.log_network_sending(reply)
+                self.connection.send(reply)

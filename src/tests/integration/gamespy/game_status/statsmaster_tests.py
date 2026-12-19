@@ -39,6 +39,9 @@ from frontends.gamespy.protocols.game_status.contracts.requests import (
 class WireTests(unittest.TestCase):
     def test_challenge_field_has_encrypted_terminator(self):
         client = Client.__new__(Client)
+        client.is_log_raw = True
+        client.logger = Mock()
+        client._log_prefix = ""
         client.info = GameInfo()
         client.connection = Mock()
         client._send_challenge()

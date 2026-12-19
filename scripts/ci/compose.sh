@@ -21,7 +21,7 @@ for name, service in services.items():
         assert command[:3] == ["python", "-u", "-m"], (name, command)
         module = command[3]
         assert module.startswith("frontends."), name
-        if name == "relay-player":
+        if name in {"relay-player", "unispy_quic_player"}:
             assert module.endswith(".player_launcher"), module
         elif name != "matchbot":
             assert module.endswith(".server_launcher"), (name, module)
@@ -40,7 +40,7 @@ for name, service in services.items():
                 "electronic-arts-crysis-2": {"ea"},
                 "matchbot": {"ea_matchbot"},
                 "gamespy-pcm": {"gamespy_pcm"},
-                "gamespy-natneg": {"relay"},
+                "unispy_relay_server": {"relay"},
                 "backends": {"common", "gamespy", "gamespy_pcm", "relay", "dwc", "sce", "bioware"},
             }
             assert source.is_dir() and relative in allowed.get(name, set()), name

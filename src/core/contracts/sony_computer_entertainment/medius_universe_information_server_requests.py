@@ -5,70 +5,71 @@ import core.contracts.gateway as gateway
 from . import medius_universe_information_server_commands as commands
 
 
-class RequestBase(gateway.Request):
-    command: commands.Command
+class RequestBase(gateway.FlatRequest, commands.Command):
     listener: Literal["MUIS", "MUISApi"] = "MUIS"
 
 
-class ConnectRequest(RequestBase):
-    command: commands.ConnectRequest
+class ConnectRequest(commands.ConnectRequest, RequestBase):
+    pass
 
 
-class DisconnectRequest(RequestBase):
-    command: commands.DisconnectRequest
+class DisconnectRequest(commands.DisconnectRequest, RequestBase):
+    pass
 
 
-class KeepAliveRequest(RequestBase):
-    command: commands.KeepAliveRequest
+class KeepAliveRequest(commands.KeepAliveRequest, RequestBase):
+    pass
 
 
-class AuthorizeRequest(RequestBase):
-    command: commands.AuthorizeRequest
+class AuthorizeRequest(commands.AuthorizeRequest, RequestBase):
+    pass
 
 
-class EchoRequest(RequestBase):
-    command: commands.EchoRequest
+class EchoRequest(commands.EchoRequest, RequestBase):
+    pass
 
 
-class GetUniverseInformationRequest(RequestBase):
-    command: commands.GetUniverseInformationRequest
+class GetUniverseInformationRequest(
+    commands.GetUniverseInformationRequest, RequestBase
+):
+    pass
 
 
-class GetStatsRequest(RequestBase):
-    command: commands.GetStatsRequest
+class GetStatsRequest(commands.GetStatsRequest, RequestBase):
+    pass
 
 
-class UpdateStatsRequest(RequestBase):
-    command: commands.UpdateStatsRequest
+class UpdateStatsRequest(commands.UpdateStatsRequest, RequestBase):
+    pass
 
 
-class GetAccountRequest(RequestBase):
-    command: commands.GetAccountRequest
+class GetAccountRequest(commands.GetAccountRequest, RequestBase):
+    pass
 
 
-class FindAccountRequest(RequestBase):
-    command: commands.FindAccountRequest
+class FindAccountRequest(commands.FindAccountRequest, RequestBase):
+    pass
 
 
-class GetLeaderboardRequest(RequestBase):
-    command: commands.GetLeaderboardRequest
+class GetLeaderboardRequest(commands.GetLeaderboardRequest, RequestBase):
+    pass
 
 
-class GetClanRequest(RequestBase):
-    command: commands.GetClanRequest
+class GetClanRequest(commands.GetClanRequest, RequestBase):
+    pass
 
 
-class GetClanMembersRequest(RequestBase):
-    command: commands.GetClanMembersRequest
+class GetClanMembersRequest(commands.GetClanMembersRequest, RequestBase):
+    pass
 
 
-class AnnouncementsRequest(RequestBase):
-    command: commands.AnnouncementsRequest
+class AnnouncementsRequest(commands.AnnouncementsRequest, RequestBase):
+    pass
 
 
-class UniverseStatusRequest(RequestBase):
-    command: commands.UniverseStatusRequest
+class UniverseStatusRequest(commands.UniverseStatusRequest, RequestBase):
+    pass
 
 
-class UnknownResourceRequest(RequestBase):
-    command: commands.UnknownResourceRequest
+class UnknownResourceRequest(commands.UnknownResourceRequest, RequestBase):
+    pass

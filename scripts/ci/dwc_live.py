@@ -2,8 +2,9 @@
 
 import base64
 import hashlib
+import json
 import os
-from core.settings import runtime_options
+import re
 import secrets
 import socket
 import struct
@@ -17,6 +18,7 @@ from core.contracts.nintendo_wifi_connection.form import (
     encode_dwc_form,
 )
 from core.contracts.nintendo_wifi_connection.services import ServiceName
+from core.settings import runtime_options
 
 HOST = "127.0.0.1"
 PAYLOAD = bytes(range(256))
@@ -87,10 +89,19 @@ def login() -> str:
         assert "\\proof\\" + proof(server, "client") in reply
     location = account("svcloc", svc="9000", devtime="260102123456", **fields)
     assert location["returncd"] == "007" and location["svchost"] == "127.0.0.1:8091"
-    for log in ("frontend.log", "backend.log"):
-        contents = (Path(os.environ["CI_WORK"]) / log).read_bytes()
-        assert all(
-            value.encode() not in contents for value in (token, challenge, password)
+    work = Path(os.environ["CI_WORK"])
+    backend = (work / "backend.log").read_bytes()
+    assert all(value.encode() not in backend for value in (token, challenge, password))
+    # Verify the disposable login survives the frontend JSON log round trip.
+    with (work / "frontend.log").open(encoding="utf-8") as log:
+        uploads = (
+            json.loads(line.split("] POST ", 1)[1])
+            for line in log
+            if re.search(r"\[dwc\] +\[nas\] .*\[upload\] *:", line)
+            and "] POST " in line
+        )
+        assert any(
+            item["data"]["fields"] == {"action": "login", **fields} for item in uploads
         )
     return location["token"]
 

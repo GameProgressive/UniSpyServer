@@ -99,13 +99,13 @@ def resolve(
     ttl: int = 300,
 ) -> NintendoHttpPayload | tuple[int, bytes]:
     """Call only after matching a known route. Never trust a raw body as a PID proof."""
-    pid = request.command.pid
-    if request.command.error == "pid" and request.command.proof is None:
+    pid = request.pid
+    if request.error == "pid" and request.proof is None:
         return _error("pid")
     if not key:
         return plain("unconfigured title", 503)
-    if request.command.proof is None:
-        if request.command.error:
+    if request.proof is None:
+        if request.error:
             return _error("data length")
         return _challenge(db, request.path, pid, ttl)
     result = db.execute(
@@ -124,11 +124,11 @@ def resolve(
         return _error("token not found")
     if result.expires_at <= int(time.time()):
         return _error("token expired")
-    supplied = request.command.proof
+    supplied = request.proof
     if not supplied.isascii() or not hmac.compare_digest(
         supplied.lower(), sign_token(key, result.token)
     ):
         return _error("incorrect hash")
-    if request.command.payload is None:
-        return _error(request.command.error or "data length")
-    return pid, request.command.payload
+    if request.payload is None:
+        return _error(request.error or "data length")
+    return pid, request.payload

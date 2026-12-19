@@ -136,8 +136,9 @@ class BoundaryTests(unittest.TestCase):
 
         def post(path, envelope):
             self.assertNotIn("body", envelope)
-            self.assertEqual(envelope["command"]["pid"], 1234)
-            self.assertEqual(envelope["command"]["op"], 0xF0)
+            self.assertNotIn("command", envelope)
+            self.assertEqual(envelope["pid"], 1234)
+            self.assertEqual(envelope["op"], 0xF0)
             return ConsoleResponse(body=b"OK")
 
         response = dispatch(

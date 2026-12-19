@@ -41,7 +41,9 @@ class UdpService(BaseUdpService):
 
     def bind_peers(self, peers: Peers, spec: Endpoint):
         assert isinstance(self._server, FullDatagramServer)
-        self.extra.callback(peers.bind(spec, self._server.socket))
+        self.extra.callback(
+            peers.bind(spec, self._server.socket, self._server.unispy_param.logger)
+        )
 
     def stop(self):
         try:
@@ -73,6 +75,8 @@ class ServiceBase(BaseService):
             client_cls=client_cls,
             network_server_cls=network_server_cls,
         )
+        if self.shared_params is not None:
+            return
         server = self._network_server._server
         assert isinstance(server, WorkerMixin)
         server.idle_timeout = 30

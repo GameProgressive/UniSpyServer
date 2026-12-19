@@ -423,7 +423,7 @@ class PokemonTests(unittest.TestCase):
             (5, 0xF0, 6308, 196, 0x68),
         ):
             video = bytearray(size)
-            video[0x17:0x19] = bytes((7, 12))
+            video[0x17:0x19] = b'\x07\x0c'
             video[0xA6] = category
             struct.pack_into("<H", video, 0x80, 25)
             extra = b"" if gen == 4 else struct.pack("<I256s", 3, b"sig")
@@ -432,10 +432,10 @@ class PokemonTests(unittest.TestCase):
             search = bytearray(28)
             struct.pack_into("<IHB", search, 0, 0, 25, 0xFB if gen == 4 else 0x28)
             if gen == 4:
-                search[7:9] = bytes((7, 12))
+                search[7:9] = b'\x07\x0c'
             else:
                 search[8] = 1
-                search[10:12] = bytes((7, 12))
+                search[10:12] = b'\x07\x0c'
             expected = struct.pack("<2xII", 1, 77) + serial + video[:header_len]
             self.assertEqual(self.send_frame(gen, op + 1, bytes(search)), expected)
             search[4] = 26

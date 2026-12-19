@@ -23,16 +23,23 @@ class Bindings:
 
     def __init__(self):
         self._lock = Lock()
+        self._loggers = {}
         self._sockets: dict[tuple[str, str, str, int], socket.socket] = {}
 
-    def bind(self, family: str, module: str, sock: socket.socket):
+    def logger(self, sock):
+        with self._lock:
+            return self._loggers.get(sock)
+
+    def bind(self, family: str, module: str, sock: socket.socket, logger=None):
         host, port = sock.getsockname()[:2]
         key = (family, module, host, port)
         with self._lock:
             self._sockets[key] = sock
+            self._loggers[sock] = logger
 
         def release():
             with self._lock:
+                self._loggers.pop(sock, None)
                 if self._sockets.get(key) is sock:
                     del self._sockets[key]
 

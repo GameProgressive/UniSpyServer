@@ -252,7 +252,7 @@ def frontend_violations():
                             yield f"{path}:{node.lineno} use constructor bindings instead of {target.id}"
     for path in (root / "runtime").rglob("*.py"):
         yield f"{path} keep transport in library and service wiring in protocol launchers"
-    for legacy in ("gateway", "publishers", "ssl_edge", "relay"):
+    for legacy in ("gateway", "publishers", "ssl_edge"):
         if any((root / legacy).rglob("*.py")):
             yield f"{legacy} must not own protocol implementations"
     reference = root / "gamespy/protocols/presence_search_player"
@@ -272,13 +272,13 @@ def frontend_violations():
         "query_report/v?",
         "server_browser/v?",
         "web_services/modules/*",
-        "natneg/session_relay",
     ):
         services.update(
             p / "applications"
             for p in (root / "gamespy/protocols").glob(sub)
             if p.is_dir() and not p.name.startswith("_")
         )
+    services.add(root / "relay/applications")
     for apps in sorted(services):
         service = apps.parent
         if service.name in {"server_browser", "query_report"}:

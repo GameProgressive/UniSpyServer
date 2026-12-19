@@ -41,6 +41,8 @@ class ServiceBase(BaseService):
             client_cls=client_cls,
             network_server_cls=network_server_cls,
         )
+        if self.shared_params is not None:
+            return
         server = self._network_server._server
         assert isinstance(server, WorkerMixin)
         server.idle_timeout = 30

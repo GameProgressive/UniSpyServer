@@ -1,7 +1,5 @@
 """An outbound, encrypted PeerChat client for one C&C quickmatch room."""
 
-from core.configs import CONFIG
-from core.settings import runtime_options
 import asyncio
 import logging
 from contextlib import suppress
@@ -10,6 +8,9 @@ from typing import Literal, NamedTuple
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from core.configs import CONFIG
+from core.listener import format_event
+from core.settings import runtime_options
 from frontends.gamespy.library.encryption.gs_encryption import (
     DIGITS_CRYPT,
     IP_XOR_MASK,
@@ -106,6 +107,7 @@ class Connection:
         data = line.encode() + b"\r\n"
         if len(data) > LINE_LIMIT or any(c in line for c in "\0\r\n"):
             raise ValueError("Invalid IRC command")
+        LOG.info(format_event("send", repr(data)))
         self.writer.write(self.cipher.encrypt(data) if self.cipher else data)
         await asyncio.wait_for(self.writer.drain(), timeout=30)
 
@@ -128,6 +130,7 @@ class Connection:
             del self.pending[: end + 1]
         if len(line) > LINE_LIMIT:
             raise ValueError("Oversized PeerChat line")
+        LOG.info(format_event("recv", repr(line)))
         return Message.parse(
             line[:-1].removesuffix(b"\r").decode("utf8", errors="replace")
         )

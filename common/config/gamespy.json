@@ -95,18 +95,6 @@
       "server_name": "Direct2Game",
       "listening_address": "0.0.0.0",
       "listening_port": 8083
-    },
-    "URS": {
-      "server_id": "d28f4f86-5b1a-50f6-8cf5-88ab83daf75f",
-      "server_name": "URS",
-      "listening_address": "127.0.0.1",
-      "listening_port": 30720
-    },
-    "QUICRelay": {
-      "server_id": "5bb77aaf-fe1c-5809-afed-89b93b6c445f",
-      "server_name": "QUICRelay",
-      "listening_address": "127.0.0.1",
-      "listening_port": 4433
     }
   }
 }

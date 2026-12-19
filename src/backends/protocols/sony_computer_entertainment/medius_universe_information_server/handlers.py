@@ -47,9 +47,9 @@ def _stats(
     db: Session, request: fnt.RequestBase, account: int, query: dict[str, str]
 ) -> Reply:
     if request.method == "POST":
-        if request.command.oversized:
+        if request.oversized:
             return Reply(status=413)
-        data = request.command.stats
+        data = request.stats
         if not isinstance(data, dict):
             return Reply(status=400)
         app = data.get("app_id")
@@ -127,7 +127,7 @@ class ServiceHandler(HandlerBase[req.RequestBase]):
             return Reply(close=True)
 
         try:
-            result = self.execute(db, request, channel, request.command.payload)
+            result = self.execute(db, request, channel, request.payload)
         except ValueError:
             channel.drop(db)
             return Reply(close=True)
@@ -150,10 +150,10 @@ class HttpHandler(ServiceHandler):
         auth = request.headers.get("authorization", "")
         if not hmac.compare_digest(auth.encode(), b"Bearer " + token.encode()):
             return Reply(status=401, headers={"www-authenticate": "Bearer"})
-        if request.method == "POST" and request.command.operation != "UpdateStats":
+        if request.method == "POST" and request.operation != "UpdateStats":
             return Reply(status=405)
         try:
-            query = request.command.parameters
+            query = request.parameters
             if query is None:
                 raise ValueError
             return self.http(db, request, request.path.split("/"), query)
@@ -212,8 +212,8 @@ class AuthorizeHandler(ServiceHandler):
         if ch.established:
             return Reply(close=True)
         ch.established = True
-        ch.app_id = request.command.app_id
-        ch.version = request.command.version
+        ch.app_id = request.app_id
+        ch.version = request.version
         result = Reply()
         ch.save(db)
         return result
@@ -241,7 +241,7 @@ class GetUniverseInformationHandler(ServiceHandler):
         return Reply(
             records=[
                 record(10, item)
-                for item in handle_app(db, ch, request, request.command.application)
+                for item in handle_app(db, ch, request, request.application)
             ]
         )
 

@@ -65,29 +65,6 @@ class Client(ClientBase):
         with self._send_lock:
             super().send(response)
 
-    def log_network_receving(self, data: object) -> None:
-        if isinstance(data, bytes) and any(
-            line.lstrip()
-            .upper()
-            .startswith(
-                (b"LOGIN", b"OPER", b"MODE", b"JOIN", b"SETCHANPROPS", b"REGISTERNICK")
-            )
-            for line in data.splitlines()
-        ):
-            data = "LOGIN [redacted]"
-        super().log_network_receving(data)
-
-    def log_network_upload(self, data: object) -> None:
-        if (
-            "/Chat/ControlHandler" in str(data)
-            or "/Chat/ModeHandler" in str(data)
-            or "/Chat/JoinHandler" in str(data)
-            or "/Chat/LoginHandler]" in str(data)
-            or "/Chat/LoginPreAuthHandler]" in str(data)
-        ):
-            data = "LOGIN [redacted]"
-        super().log_network_upload(data)
-
     def _create_switcher(self, buffer: bytes) -> SwitcherBase:
         from .switcher import Switcher
 
@@ -95,8 +72,7 @@ class Client(ClientBase):
         return switcher
 
     def on_disconnected(self) -> None:
-        with self._lock:
-            Client.pool.pop(self.connection.ip_endpoint, None)
+        super().on_disconnected()
         if self.quit_received:
             return
         from ..contracts.requests import QuitRequest

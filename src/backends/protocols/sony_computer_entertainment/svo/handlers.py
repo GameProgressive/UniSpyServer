@@ -29,11 +29,11 @@ def _auth_hash(key: str) -> bytes:
 def _login(
     db: Session, request: fnt.SVORequest, lang: str, sp: bool, out: SVOResult
 ) -> None:
-    name, sig = request.command.name, request.command.signature
+    name, sig = request.name, request.signature
     if not name or not re.fullmatch(r"[A-Za-z0-9+/%=._-]{0,4096}", sig):
         out.status = 403
         return
-    app_id = request.command.application_id
+    app_id = request.application_id
     account_id = storage.insert_svo_accounts(
         db, {"app_id": app_id, "name": name}
     ).scalar_one()
@@ -92,7 +92,7 @@ class SVOHandler(HandlerBase[SVORequest]):
         if not re.fullmatch("[A-Za-z0-9.-]{1,253}", domain):
             return SVOResult(status=503)
         base = f"http://{domain}:10060{PREFIX}/"
-        lang = request.command.language
+        lang = request.language
         if not re.fullmatch(r"[0-9]{1,10}", lang):
             out.status = 403
             return out
@@ -114,9 +114,9 @@ class SVOHandler(HandlerBase[SVORequest]):
                 _login(db, request, lang, path.startswith("/account/SP_"), out)
                 return out
             case "GET", "/account/Account_Logout.jsp":
-                if request.command.auth_key is not None:
+                if request.auth_key is not None:
                     storage.delete_svo_sessions_handle(
-                        db, {"hash": _auth_hash(request.command.auth_key)}
+                        db, {"hash": _auth_hash(request.auth_key)}
                     )
                 out.body = (
                     b'<SVML> <_s name="firstpage" >\r\nfunction OnEnterPage()\r\n\r\n'

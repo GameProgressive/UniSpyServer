@@ -22,48 +22,12 @@ class ClientInfo(ClientInfoBase):
 
 class Client(HttpClient):
     client_pool: ClassVar[dict[str, "Client"]] = {}
-    _private_request = False
 
     def __init__(
         self, connection: HttpConnection, server_config: ServerConfig, logger: LogWriter
     ):
         super().__init__(connection, server_config, logger)
         self.info = ClientInfo()
-        self.is_log_raw = False
-
-    def log_network_upload(self, data: object) -> None:
-        if not self._sensitive(data):
-            super().log_network_upload(data)
-
-    def log_network_fetch(self, data: object) -> None:
-        if not self._sensitive(data):
-            super().log_network_fetch(data)
-
-    def log_network_sending(self, data: str | bytes | HttpData) -> None:
-        if not self._sensitive(data):
-            super().log_network_sending(data)
-
-    def _sensitive(self, data: object) -> bool:
-        if self._private_request:
-            return True
-        message = str(data).lower()
-        return any(
-            marker in message
-            for marker in (
-                "loginprofile",
-                "loginps3cert",
-                "loginfacebook",
-                "npticket",
-                "certificate",
-                "proof",
-                "sessionsecret",
-                "sessiontoken",
-                "loginticket",
-                "password",
-                "authtoken",
-                "secretkey",
-            )
-        )
 
     def on_http_request(self, handler: HttpHandler) -> None:
         from .http_routes import HttpSwitcher
@@ -122,13 +86,7 @@ class Client(HttpClient):
 
         if buffer.path is None:
             raise UniSpyException("invalid http request")
-        # Keep sensitive requests and their responses out of all network logs.
-        self._private_request = "sakestorageserver/" in buffer.path.lower()
-        if not self._private_request:
-            http_raw = buffer.model_dump_json()
-            self._private_request = self._sensitive(http_raw)
-            if not self._private_request:
-                self.log_network_receving(http_raw)
+        self.log_network_receving(buffer)
         if ServicePath.SAKE in buffer.path or ServicePath.PUBLIC in buffer.path:
             return sake.Switcher(self, buffer)
         elif ServicePath.AUTH in buffer.path:

@@ -175,7 +175,7 @@ class ServiceHandler(HandlerBase[req.RequestBase]):
             return Reply(close=True)
 
         try:
-            result = self.execute(db, request, channel, request.command.application)
+            result = self.execute(db, request, channel, request.application)
         except ValueError:
             channel.drop(db)
             return Reply(close=True)
@@ -234,8 +234,8 @@ class AuthorizeHandler(ServiceHandler):
         if ch.established:
             return Reply(close=True)
         ch.established = True
-        ch.app_id = request.command.app_id
-        ch.version = request.command.version
+        ch.app_id = request.app_id
+        ch.version = request.version
         result = Reply()
         ch.save(db)
         return result
@@ -249,7 +249,7 @@ class EchoHandler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        return Reply(records=[record(5, request.command.payload)])
+        return Reply(records=[record(5, request.payload)])
 
 
 class BeginSessionHandler(ServiceHandler):

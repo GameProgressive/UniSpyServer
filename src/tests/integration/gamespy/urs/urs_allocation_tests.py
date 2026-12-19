@@ -35,7 +35,7 @@ from frontends.gamespy.protocols.nat_negotiation.contracts import requests as pa
 from frontends.gamespy.protocols.nat_negotiation.contracts.responses import (
     ConnectResponse,
 )
-from frontends.gamespy.protocols.nat_negotiation.session_relay.applications.server_launcher import (
+from frontends.relay.applications.server_launcher import (
     Service,
 )
 
@@ -74,7 +74,7 @@ class AllocationTests(TestCase):
         from fastapi.testclient import TestClient
 
         from backends.routers.home import app
-        from frontends.gamespy.protocols.nat_negotiation import leases
+        from frontends.relay import leases
 
         self.enterContext(
             patch.object(leases, "control_client", return_value=TestClient(app))
@@ -93,7 +93,7 @@ class AllocationTests(TestCase):
             )
         )
         self.server = uuid4()
-        self.cookie = bytes.fromhex("f1234567")
+        self.cookie = b"\xf1#Eg"
 
     def sessions(self):
         response = self.http.get("/v1/node")

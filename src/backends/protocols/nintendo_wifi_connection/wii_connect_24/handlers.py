@@ -176,9 +176,9 @@ def _operator(db: Session, request: fnt.WiiConnect24Request) -> WiiConnect24Resu
             raise ValueError
         if not storage.select_wc24_accounts_2(db, {"id": recipient}):
             return WiiConnect24Result(status=404)
-        if len(request.command.messages) != 1:
+        if len(request.messages) != 1:
             return WiiConnect24Result(status=400)
-        item = request.command.messages[0]
+        item = request.messages[0]
         if item.body != body or item.recipients != [recipient]:
             return WiiConnect24Result(status=400)
         mail.store(db, sender, item)

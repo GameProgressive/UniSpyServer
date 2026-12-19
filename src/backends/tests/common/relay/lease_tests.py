@@ -40,6 +40,24 @@ class RelayLeaseTests(TestCase):
         )
         self.assertEqual(execute(self.owner, self.open).capacity, 1)
 
+    def test_owner_isolation_and_no_late_renewal(self):
+        other = uuid4()
+        renew = fnt.LeaseCommand(action="renew", sessions=[self.first])
+        close = fnt.LeaseCommand(action="close", sessions=[self.first])
+        execute(other, close)
+        self.assertFalse(execute(other, renew).durations)
+        self.assertIn(self.first, execute(self.owner, renew).durations)
+
+        join = fnt.LeaseCommand(
+            action="join", sessions=[self.first], participant="192.0.2.1:1100"
+        )
+        for _ in range(2):
+            self.assertIn(self.first, execute(self.owner, join).durations)
+        second = join.model_copy(update={"participant": "192.0.2.1:2200"})
+        self.assertFalse(execute(self.owner, second).durations)
+        execute(self.owner, close)
+        self.assertFalse(execute(self.owner, renew).durations)
+
     def test_concurrent_join_cannot_exceed_capacity(self):
         barrier = Barrier(2, timeout=5)
 

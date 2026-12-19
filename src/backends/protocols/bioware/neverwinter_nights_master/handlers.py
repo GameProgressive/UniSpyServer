@@ -28,14 +28,13 @@ class NWMasterHandler(HandlerBase[NWMasterRequest]):
     def _process(self, db: Session, request: fnt.NWMasterRequest) -> NWMasterResult:
         if request.body or request.method != "UDP" or not request.client_port:
             return NWMasterResult()
-        cmd = request.command
         try:
-            if cmd.tag in {"BMMA", "BMCA", "BMCC", "BMPA"}:
-                packets = account(db, cmd)
-            elif cmd.tag in {"BMAU", "BMST", "BMSU", "BMMO", "BMHB", "BMDC"}:
-                return NWMasterResult(body=registry(db, request, cmd))
+            if request.tag in {"BMMA", "BMCA", "BMCC", "BMPA"}:
+                packets = account(db, request)
+            elif request.tag in {"BMAU", "BMST", "BMSU", "BMMO", "BMHB", "BMDC"}:
+                return NWMasterResult(body=registry(db, request))
             else:
-                return NWMasterResult(body=buddies(db, cmd))
+                return NWMasterResult(body=buddies(db, request))
         except ValueError:
             return NWMasterResult()
 

@@ -5,174 +5,173 @@ import core.contracts.gateway as gateway
 from . import medius_lobby_server_commands as commands
 
 
-class RequestBase(gateway.Request):
-    command: commands.Command
+class RequestBase(gateway.FlatRequest, commands.Command):
     listener: Literal["MLS"] = "MLS"
 
 
-class ConnectRequest(RequestBase):
-    command: commands.ConnectRequest
+class ConnectRequest(commands.ConnectRequest, RequestBase):
+    pass
 
 
-class DisconnectRequest(RequestBase):
-    command: commands.DisconnectRequest
+class DisconnectRequest(commands.DisconnectRequest, RequestBase):
+    pass
 
 
-class KeepAliveRequest(RequestBase):
-    command: commands.KeepAliveRequest
+class KeepAliveRequest(commands.KeepAliveRequest, RequestBase):
+    pass
 
 
-class AuthorizeRequest(RequestBase):
-    command: commands.AuthorizeRequest
+class AuthorizeRequest(commands.AuthorizeRequest, RequestBase):
+    pass
 
 
-class EchoRequest(RequestBase):
-    command: commands.EchoRequest
+class EchoRequest(commands.EchoRequest, RequestBase):
+    pass
 
 
-class EndSessionRequest(RequestBase):
-    command: commands.EndSessionRequest
+class EndSessionRequest(commands.EndSessionRequest, RequestBase):
+    pass
 
 
-class LogoutRequest(RequestBase):
-    command: commands.LogoutRequest
+class LogoutRequest(commands.LogoutRequest, RequestBase):
+    pass
 
 
-class ChatRequest(RequestBase):
-    command: commands.ChatRequest
+class ChatRequest(commands.ChatRequest, RequestBase):
+    pass
 
 
-class ListChannelsRequest(RequestBase):
-    command: commands.ListChannelsRequest
+class ListChannelsRequest(commands.ListChannelsRequest, RequestBase):
+    pass
 
 
-class ListChannelsExtraRequest(RequestBase):
-    command: commands.ListChannelsExtraRequest
+class ListChannelsExtraRequest(commands.ListChannelsExtraRequest, RequestBase):
+    pass
 
 
-class JoinChannelRequest(RequestBase):
-    command: commands.JoinChannelRequest
+class JoinChannelRequest(commands.JoinChannelRequest, RequestBase):
+    pass
 
 
-class ListPlayersRequest(RequestBase):
-    command: commands.ListPlayersRequest
+class ListPlayersRequest(commands.ListPlayersRequest, RequestBase):
+    pass
 
 
-class ListPlayersExtraRequest(RequestBase):
-    command: commands.ListPlayersExtraRequest
+class ListPlayersExtraRequest(commands.ListPlayersExtraRequest, RequestBase):
+    pass
 
 
-class CreateGameRequest(RequestBase):
-    command: commands.CreateGameRequest
+class CreateGameRequest(commands.CreateGameRequest, RequestBase):
+    pass
 
 
-class JoinGameRequest(RequestBase):
-    command: commands.JoinGameRequest
+class JoinGameRequest(commands.JoinGameRequest, RequestBase):
+    pass
 
 
-class ReportGameRequest(RequestBase):
-    command: commands.ReportGameRequest
+class ReportGameRequest(commands.ReportGameRequest, RequestBase):
+    pass
 
 
-class ListGamesRequest(RequestBase):
-    command: commands.ListGamesRequest
+class ListGamesRequest(commands.ListGamesRequest, RequestBase):
+    pass
 
 
-class ListGamesExtraRequest(RequestBase):
-    command: commands.ListGamesExtraRequest
+class ListGamesExtraRequest(commands.ListGamesExtraRequest, RequestBase):
+    pass
 
 
-class CreateClanRequest(RequestBase):
-    command: commands.CreateClanRequest
+class CreateClanRequest(commands.CreateClanRequest, RequestBase):
+    pass
 
 
-class GetMyClanRequest(RequestBase):
-    command: commands.GetMyClanRequest
+class GetMyClanRequest(commands.GetMyClanRequest, RequestBase):
+    pass
 
 
-class GetClanRequest(RequestBase):
-    command: commands.GetClanRequest
+class GetClanRequest(commands.GetClanRequest, RequestBase):
+    pass
 
 
-class GetPlayerRequest(RequestBase):
-    command: commands.GetPlayerRequest
+class GetPlayerRequest(commands.GetPlayerRequest, RequestBase):
+    pass
 
 
-class ServerVersionRequest(RequestBase):
-    command: commands.ServerVersionRequest
+class ServerVersionRequest(commands.ServerVersionRequest, RequestBase):
+    pass
 
 
-class LocationsRequest(RequestBase):
-    command: commands.LocationsRequest
+class LocationsRequest(commands.LocationsRequest, RequestBase):
+    pass
 
 
-class GetPolicyRequest(RequestBase):
-    command: commands.GetPolicyRequest
+class GetPolicyRequest(commands.GetPolicyRequest, RequestBase):
+    pass
 
 
-class FilterTextRequest(RequestBase):
-    command: commands.FilterTextRequest
+class FilterTextRequest(commands.FilterTextRequest, RequestBase):
+    pass
 
 
-class Directory8E01Request(RequestBase):
-    command: commands.Directory8E01Request
+class Directory8E01Request(commands.Directory8E01Request, RequestBase):
+    pass
 
 
-class Directory9601Request(RequestBase):
-    command: commands.Directory9601Request
+class Directory9601Request(commands.Directory9601Request, RequestBase):
+    pass
 
 
-class Directory1101Request(RequestBase):
-    command: commands.Directory1101Request
+class Directory1101Request(commands.Directory1101Request, RequestBase):
+    pass
 
 
-class Directory0B04Request(RequestBase):
-    command: commands.Directory0B04Request
+class Directory0B04Request(commands.Directory0B04Request, RequestBase):
+    pass
 
 
-class Directory5001Request(RequestBase):
-    command: commands.Directory5001Request
+class Directory5001Request(commands.Directory5001Request, RequestBase):
+    pass
 
 
-class Directory4E01Request(RequestBase):
-    command: commands.Directory4E01Request
+class Directory4E01Request(commands.Directory4E01Request, RequestBase):
+    pass
 
 
-class DirectoryD601Request(RequestBase):
-    command: commands.DirectoryD601Request
+class DirectoryD601Request(commands.DirectoryD601Request, RequestBase):
+    pass
 
 
-class Directory0F04Request(RequestBase):
-    command: commands.Directory0F04Request
+class Directory0F04Request(commands.Directory0F04Request, RequestBase):
+    pass
 
 
-class Directory6401Request(RequestBase):
-    command: commands.Directory6401Request
+class Directory6401Request(commands.Directory6401Request, RequestBase):
+    pass
 
 
-class Directory7A01Request(RequestBase):
-    command: commands.Directory7A01Request
+class Directory7A01Request(commands.Directory7A01Request, RequestBase):
+    pass
 
 
-class Directory7E01Request(RequestBase):
-    command: commands.Directory7E01Request
+class Directory7E01Request(commands.Directory7E01Request, RequestBase):
+    pass
 
 
-class Directory4C01Request(RequestBase):
-    command: commands.Directory4C01Request
+class Directory4C01Request(commands.Directory4C01Request, RequestBase):
+    pass
 
 
-class DirectoryD201Request(RequestBase):
-    command: commands.DirectoryD201Request
+class DirectoryD201Request(commands.DirectoryD201Request, RequestBase):
+    pass
 
 
-class Directory0D04Request(RequestBase):
-    command: commands.Directory0D04Request
+class Directory0D04Request(commands.Directory0D04Request, RequestBase):
+    pass
 
 
-class DirectoryF101Request(RequestBase):
-    command: commands.DirectoryF101Request
+class DirectoryF101Request(commands.DirectoryF101Request, RequestBase):
+    pass
 
 
-class Directory1204Request(RequestBase):
-    command: commands.Directory1204Request
+class Directory1204Request(commands.Directory1204Request, RequestBase):
+    pass

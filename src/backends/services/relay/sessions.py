@@ -11,9 +11,9 @@ def plan(request: CreateRelay) -> CreateRelay:
         raise ValueError("Invalid relay policy")
     members = {address(peer) for peer in request.participants}
     limit = request.max_participants or maximum
-    if request.kind == "natneg":
+    if request.is_pair:
         if len(members) != 2 or len(request.participants) != 2:
-            raise ValueError("Negotiation requires two distinct game endpoints")
+            raise ValueError("Pair relay requires two distinct game endpoints")
         limit = min(limit, 2)
     if (
         len(members) > limit
@@ -32,11 +32,13 @@ def plan(request: CreateRelay) -> CreateRelay:
 
 def matches(request: CreateRelay, record: dict) -> bool:
     """Never return a reused socket whose initial membership or capacity differs."""
+    if record.get("protocol", "gamespy") != request.protocol:
+        return False
     if record.get("kind") != request.kind or record.get("label") != request.label:
         return False
     if record.get("max_participants") != request.max_participants:
         return False
-    if request.kind == "natneg":
+    if request.is_pair:
         initial = record.get("initial_participants")
         return (
             isinstance(initial, list)

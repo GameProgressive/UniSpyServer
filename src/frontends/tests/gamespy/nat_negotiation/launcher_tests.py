@@ -5,32 +5,27 @@ from core.settings import runtime_options
 from frontends.gamespy.protocols.nat_negotiation.applications import (
     server_launcher as negotiation,
 )
-from frontends.gamespy.protocols.nat_negotiation.session_relay.applications import (
-    server_launcher as relay,
-)
+from frontends.relay.applications import server_launcher as relay
 
 
 class ListenerTests(TestCase):
-    def test_optional_relay_has_one_owner(self):
+    def test_natneg_does_not_start_a_second_relay(self):
         with (
             patch.object(negotiation, "Service") as main,
             patch.object(relay, "Service") as extra,
-            patch.dict(runtime_options, UNISPY_URS_ENABLED="0"),
+            patch.dict(runtime_options, UNISPY_URS_ENABLED="1"),
         ):
             self.assertEqual(negotiation.services(), [main.return_value])
             extra.assert_not_called()
-            runtime_options["UNISPY_URS_ENABLED"] = "1"
-            self.assertEqual(
-                negotiation.services(), [main.return_value, extra.return_value]
-            )
-            extra.assert_called_once()
 
-    def test_failed_control_bind_releases_listener(self):
+    def test_failed_control_bind_releases_relay_only(self):
         with (
             patch.object(negotiation, "Service") as main,
-            patch.object(relay, "Service", side_effect=OSError),
-            patch.dict(runtime_options, UNISPY_URS_ENABLED="1"),
+            patch.object(relay, "Node") as node,
+            patch.object(relay, "token", return_value="a" * 32),
+            patch.object(relay.ServiceBase, "__init__", side_effect=OSError),
         ):
             with self.assertRaises(OSError):
-                negotiation.services()
-            main.return_value.stop.assert_called_once()
+                relay.Service()
+            node.return_value.close.assert_called_once()
+            main.assert_not_called()

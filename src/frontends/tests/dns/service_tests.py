@@ -66,6 +66,27 @@ class DNSTests(unittest.TestCase):
         with running(config.model_copy(update={"listening_port": port})):
             pass
 
+    def test_logged_frames_match_socket_bytes(self):
+        with running(settings()) as listeners:
+            for stream, service in zip((False, True), listeners, strict=True):
+                query = bytes(DNSRecord.question("gamespy.com.").pack())
+                with self.assertLogs(service._logger.original_logger, "INFO") as logs:
+                    answer = exchange(
+                        query, "127.0.0.1", stream, service.config.listening_port
+                    )
+                for direction, packet in (("recv", query), ("send", answer)):
+                    frame = (
+                        len(packet).to_bytes(2, "big") + packet if stream else packet
+                    )
+                    self.assertTrue(
+                        any(
+                            entry.getMessage().endswith(
+                                f"{f'[{direction}]':<12}: {frame!r}"
+                            )
+                            for entry in logs.records
+                        )
+                    )
+
     def test_frames(self):
         with running(settings()) as listeners:
             address = ("127.0.0.1", listeners[0].config.listening_port)

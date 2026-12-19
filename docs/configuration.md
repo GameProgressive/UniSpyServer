@@ -24,7 +24,8 @@ registration name stable. The filename selects the protocol except for
 
 | File | Listeners |
 | --- | --- |
-| gamespy.json | Core GameSpy, PT, Arcade, BFMC, AccountWeb, Brigades, Direct2Game, URS and QUICRelay |
+| gamespy.json | Core GameSpy, PT, Arcade, BFMC, AccountWeb, Brigades, Direct2Game |
+| relay.json | UniSpy Relay Server (URS) and QUICRelay |
 | electronic_arts.json | FESL, Theater, CNC, Crysis 2 and Blaze |
 | sony_computer_entertainment.json | Medius, DNAS, SVO and NP |
 | nintendo_wifi_connection.json | Nintendo and Pokémon services |

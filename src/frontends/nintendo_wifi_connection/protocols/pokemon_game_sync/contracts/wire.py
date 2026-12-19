@@ -20,5 +20,7 @@ def exchange(name, request, path, post):
         data.pairs = None
     clean = request.model_copy(update={"query": "", "body": body})
     return post(
-        path, dict(clean.model_dump(mode="json"), data=data.model_dump(mode="json"))
+        path,
+        clean.model_dump(mode="json")
+        | data.model_dump(mode="json", exclude={"headers"}),
     )

@@ -38,7 +38,7 @@ def _dispatch(db: Session, request: fnt.ArcadeRequest) -> ArcadeResult:
     headers = {k.lower(): v for k, v in request.headers.items()}
     host = re.sub(r":\d+$", "", headers.get("host", "").strip().lower()).rstrip(".")
     mime = headers.get("content-type", "")
-    params = request.command.params
+    params = request.params
     if path == "/GetPlayerLadderRatings.aspx":
         return arena.ratings(db, request, host, params.get("gp", ""))
     if path.startswith("/software/imglib/"):

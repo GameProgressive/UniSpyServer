@@ -18,8 +18,6 @@ def bind_sender(send, server_id: UUID, client_ip: str, client_port: int):
         data = fields.copy()
         data.pop("client_ip", None)
         data.pop("client_port", None)
-        if "data" in data:
-            data["command"] = data.pop("data")
         return send(path, request_body(info, data))
 
     return post

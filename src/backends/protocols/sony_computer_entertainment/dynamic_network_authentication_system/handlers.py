@@ -32,22 +32,21 @@ def _text(status: int, message: str) -> GatewayPayload:
 def _select(
     db: Session, request: fnt.DNASRequest, region: str, endpoint: str
 ) -> dnas.DNASResult | None:
-    data = request.command
-    if len(data.kind) != 4 or len(data.title) != 8:
+    if len(request.kind) != 4 or len(request.title) != 8:
         return None
-    if endpoint == "connect" and data.kind in dnas.CONNECT:
-        row = storage.select_dnas_titles(db, {"id": data.title.hex()}).first()
+    if endpoint == "connect" and request.kind in dnas.CONNECT:
+        row = storage.select_dnas_titles(db, {"id": request.title.hex()}).first()
         if row and runtime_options.get("UNISPY_SCE_DNAS_MASTER_SEED_FILE"):
             if (
-                not data.can_generate
-                or not data.fingerprint
-                or len(data.challenge) != 32
+                not request.can_generate
+                or not request.fingerprint
+                or len(request.challenge) != 32
             ):
                 raise ValueError("Invalid handshake")
             key = keys.resolve(
                 row.title_id, bytes(row.sealed_key) if row.sealed_key else None
             )
-            token = (row.token_prefix + data.fingerprint).encode("ascii")
+            token = (row.token_prefix + request.fingerprint).encode("ascii")
             signature = keys.issue_signature(key, token)
             storage.delete_dnas_sessions(db)
             storage.insert_dnas_sessions(
@@ -57,21 +56,21 @@ def _select(
                     "region": region,
                     "ip": request.client_ip,
                     "title": row.title_id,
-                    "echo": data.challenge,
+                    "echo": request.challenge,
                 },
             )
             return dnas.DNASResult(layout="connect", body=signature, token=token)
     if (
         endpoint == "others"
-        and data.kind in dnas.OTHERS
-        and (data.challenge or data.token_hash)
+        and request.kind in dnas.OTHERS
+        and (request.challenge or request.token_hash)
     ):
-        match = "challenge" if data.challenge else "token_hash"
+        match = "challenge" if request.challenge else "token_hash"
         echo = storage.select_dnas_sessions(
             db,
             match,
             {
-                "value": data.challenge or data.token_hash,
+                "value": request.challenge or request.token_hash,
                 "region": region,
                 "ip": request.client_ip,
             },
@@ -83,8 +82,8 @@ def _select(
         {
             "region": region,
             "endpoint": endpoint,
-            "title": data.title,
-            "kind": data.kind,
+            "title": request.title,
+            "kind": request.kind,
         },
     )
     if template is None:

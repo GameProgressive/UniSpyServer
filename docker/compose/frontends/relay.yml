@@ -1,5 +1,40 @@
 name: unispy
 services:
+  unispy_relay_server:
+    image: unispy-python
+    restart: always
+    volumes:
+    - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
+    - ../../../common/config/relay.json:/unispy-server/common/config/relay.json:ro
+    - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
+    - ../../../common/credentials/relay:/unispy-server/common/credentials/relay:ro
+    ports:
+    - 127.0.0.1:30720:30720
+    - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:${UNISPY_URS_PORT_START:-31000}-${UNISPY_URS_PORT_END:-31031}:${UNISPY_URS_PORT_START:-31000}-${UNISPY_URS_PORT_END:-31031}/udp
+    command: python -u -m frontends.relay.applications.server_launcher --deployment=unispy_relay_server
+    pull_policy: never
+  unispy_quic_server:
+    image: unispy-python
+    pull_policy: never
+    restart: always
+    command: python -u -m frontends.relay.quic.server_launcher --config /run/quic/server.json
+    volumes:
+    - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
+    - ../../../common/config/relay.json:/unispy-server/common/config/relay.json:ro
+    - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
+    - ${UNISPY_QUIC_DIR:-/etc/unispy/quic}:/run/quic:ro
+    ports:
+    - ${UNISPY_QUIC_HOST:-127.0.0.1}:${UNISPY_QUIC_PORT:-4433}:4433/udp
+  unispy_quic_player:
+    image: unispy-python
+    pull_policy: never
+    network_mode: host
+    command: python -u -m frontends.relay.quic.player_launcher --config /run/player/player.json
+    volumes:
+    - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
+    - ../../../common/config/relay.json:/unispy-server/common/config/relay.json:ro
+    - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
+    - ${UNISPY_QUIC_PLAYER_DIR:-/etc/unispy/quic-player}:/run/player:ro
   relay:
     image: unispy-python
     pull_policy: never
@@ -7,6 +42,7 @@ services:
     command: python -u -m frontends.gamespy.protocols.quic_relay.applications.server_launcher --deployment=relay
     volumes:
     - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
+    - ../../../common/config/relay.json:/unispy-server/common/config/relay.json:ro
     - ../../../common/config/gamespy.json:/unispy-server/common/config/gamespy.json:ro
     - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
     - ${UNISPY_RELAY_DIR:-/etc/unispy/relay}:/run/relay:ro
@@ -20,6 +56,7 @@ services:
     command: python -u -m frontends.gamespy.protocols.quic_relay.applications.player_launcher --deployment=relay-player
     volumes:
     - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
+    - ../../../common/config/relay.json:/unispy-server/common/config/relay.json:ro
     - ../../../common/config/gamespy.json:/unispy-server/common/config/gamespy.json:ro
     - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
     - ${UNISPY_PLAYER_DIR:-/etc/unispy/player}:/run/player:ro

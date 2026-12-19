@@ -186,7 +186,7 @@ class GtsTests(unittest.TestCase):
                 self.assertEqual(self.call(gen, owner, "result"), b"\x04\x00")
                 stored = self.call(gen, owner, "get")
                 self.assertEqual(len(stored), 292 if gen == 4 else 296)
-                self.assertEqual(stored[0x108:0x10C], bytes([255]) * 4)
+                self.assertEqual(stored[0x108:0x10C], b'\xff' * 4)
                 self.assertEqual(self.call(gen, owner, "search", _SEARCH), prefix)
                 self.assertEqual(self.call(gen, 12, "exchange", offer), _REFUSED)
                 self.assertEqual(
@@ -263,10 +263,10 @@ class GtsTests(unittest.TestCase):
                 self.assertEqual(self.call(gen, pid, upload, packet), _OK)
             result = self.call(gen, 12, download, room)
             self.assertEqual(
-                result[: 7 * size : size], bytes([11, 10, 11, 10, 11, 11, 10])
+                result[: 7 * size : size], b'\x0b\n\x0b\n\x0b\x0b\n'
             )
             self.assertEqual(
-                result[7 * size :], bytes([12]) * 34 + bytes([10]) * 34 + bytes(28 * 34)
+                result[7 * size :], b'\x0c' * 34 + b'\n' * 34 + bytes(28 * 34)
             )
             with patch.object(battle, "_ROOM_LIMIT", 3):
                 self.call(

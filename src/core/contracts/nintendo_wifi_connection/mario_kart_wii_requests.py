@@ -25,5 +25,5 @@ class RaceCommand(BaseModel):
     scores: list[Score] = Field(default_factory=list, max_length=256)
 
 
-class MKWRaceRequest(http.Request):
-    command: RaceCommand
+class MKWRaceRequest(http.FlatRequest, RaceCommand):
+    pass

@@ -3,7 +3,7 @@
 import re
 from ipaddress import ip_address
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from pydantic.json_schema import SkipJsonSchema
 
 from . import base as core
@@ -46,6 +46,33 @@ class Request(Message):
     @classmethod
     def normalize_ip(cls, value: str) -> str:
         return str(ip_address(value))
+
+
+class LegacyCommandMixin:
+    """A gateway request whose decoded fields share the transport's data object."""
+
+    @model_validator(mode="before")
+    @classmethod
+    def accept_legacy_command(cls, value):
+        if not isinstance(value, dict) or "command" not in value:
+            return value
+        fields = value.copy()
+        command = fields.pop("command")
+        if isinstance(command, BaseModel):
+            command = command.model_dump()
+        if not isinstance(command, dict):
+            raise ValueError("Expected a command object")
+        # Legacy Message models also emitted an unused headers dictionary.
+        decoded = command.copy()
+        decoded.pop("headers", None)
+        metadata = set(Request.model_fields) | {"listener"}
+        if fields.keys() - metadata or decoded.keys() & metadata:
+            raise ValueError("Cannot mix nested commands and flat request fields")
+        return {**fields, **decoded}
+
+
+class FlatRequest(LegacyCommandMixin, Request):
+    """Transport and decoded fields in a single data object."""
 
 
 class Delivery(BaseModel):

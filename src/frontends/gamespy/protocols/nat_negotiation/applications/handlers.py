@@ -268,4 +268,5 @@ class PreInitHandler(CmdHandlerBase):
         for client, ack in pending.receive(
             self._request.raw_request, self._client, monotonic()
         ):
+            client.log_network_sending(ack)
             client.connection.send(ack)

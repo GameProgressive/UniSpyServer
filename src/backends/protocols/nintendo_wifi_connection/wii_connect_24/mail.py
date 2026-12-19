@@ -228,8 +228,8 @@ def dispatch(
     key = runtime_options.get("UNISPY_WIICONNECT24_HASH_KEY", "").strip()
     if not key:
         return WiiConnect24Result(status=503)
-    fields = request.command.fields
-    messages = request.command.messages
+    fields = request.fields
+    messages = request.messages
     if fields is None:
         return _response(CGI[action], "Unable to parse parameters.", 400)
     mlid = fields.get("mlid", "")

@@ -4,6 +4,5 @@ import core.contracts.gateway as gateway
 import core.contracts.web_command as web_command
 
 
-class BFMCRequest(gateway.Request):
-    command: web_command.WebCommand
+class BFMCRequest(gateway.FlatRequest, web_command.WebCommand):
     listener: Literal["BFMC"] = "BFMC"

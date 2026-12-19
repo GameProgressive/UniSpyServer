@@ -44,7 +44,7 @@ class CNCManglerHandler(HandlerBase[CNCManglerRequest]):
                     port=request.client_port + i,
                     source_port=request.server_port + i,
                 )
-                for i in range(4 if request.command.multiple else 1)
+                for i in range(4 if request.multiple else 1)
                 if request.client_port + i <= 65535
             ]
         )

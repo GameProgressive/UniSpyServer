@@ -114,22 +114,17 @@ class BrigadesHandler(HandlerBase[BrigadesRequest]):
         except ValueError:
             return BrigadesResult(status=400, body=b"Malformed SOAP body or action")
         try:
-            node = request.command.fields.model_dump(by_alias=True, exclude_none=True)
-            game = request.command.game_id
-            if request.command.malformed or game is None or game >= 2**31:
+            node = request.fields.model_dump(by_alias=True, exclude_none=True)
+            game = request.game_id
+            if request.malformed or game is None or game >= 2**31:
                 raise ValueError
-            actor = _authenticate(
-                db, request.command, game, headers.get("sessiontoken", "")
-            )
+            actor = _authenticate(db, request, game, headers.get("sessiontoken", ""))
             if actor is None:
                 return soap.response(action, status=3, message="Invalid certificate")
             if action == "BrigadeLogoUpdate":
-                if (
-                    request.command.fields.file_id is None
-                    or request.command.fields.brigade_id is None
-                ):
+                if request.fields.file_id is None or request.fields.brigade_id is None:
                     raise ValueError
-                Store(db, game, actor).group(request.command.fields.brigade_id)
+                Store(db, game, actor).group(request.fields.brigade_id)
                 return soap.response(
                     action, status=1, message="Logo updates are not supported"
                 )

@@ -242,7 +242,7 @@ class ServiceHandler(HandlerBase[req.RequestBase]):
         ):
             return _close(db, channel)
 
-        return self.execute(db, request, channel, client, request.command.application)
+        return self.execute(db, request, channel, client, request.application)
 
     def execute(
         self,
@@ -348,7 +348,7 @@ class EchoHandler(ServiceHandler):
         client: RowMapping,
         payload: Application,
     ) -> Reply:
-        return Reply(records=[record(5, request.command.payload)])
+        return Reply(records=[record(5, request.payload)])
 
 
 class AdmitServerHandler(ServiceHandler):
@@ -360,7 +360,7 @@ class AdmitServerHandler(ServiceHandler):
         ch = load(db, request, "dme")
         if ch.established:
             return _close(db, ch)
-        return _admit(db, request, ch, request.command.tag, request.command.application)
+        return _admit(db, request, ch, request.tag, request.application)
 
 
 class AdmitPlayerHandler(ServiceHandler):
@@ -372,7 +372,7 @@ class AdmitPlayerHandler(ServiceHandler):
         ch = load(db, request, "dme")
         if ch.established:
             return _close(db, ch)
-        return _admit(db, request, ch, request.command.tag, request.command.application)
+        return _admit(db, request, ch, request.tag, request.application)
 
 
 class ReadyHandler(ServiceHandler):
@@ -578,7 +578,7 @@ class BindAddressHandler(ServiceHandler):
             records=_bind(
                 db,
                 request,
-                request.command.application,
+                request.application,
                 IPv4Address(request.client_ip).packed,
             )
         )
@@ -590,7 +590,7 @@ class EchoDatagramHandler(ServiceHandler):
     response: res.EchoDatagramResponse
 
     def run(self, db: Session, request: fnt.RequestBase) -> Reply:
-        return Reply(records=[record(5, request.command.payload)])
+        return Reply(records=[record(5, request.payload)])
 
 
 class BroadcastDatagramHandler(ServiceHandler):
@@ -612,8 +612,8 @@ class BroadcastDatagramHandler(ServiceHandler):
             deliveries=_relay(
                 db,
                 source,
-                request.command.tag,
-                request.command.application,
+                request.tag,
+                request.application,
                 request.server_port,
             )
         )
@@ -638,8 +638,8 @@ class UnicastDatagramHandler(ServiceHandler):
             deliveries=_relay(
                 db,
                 source,
-                request.command.tag,
-                request.command.application,
+                request.tag,
+                request.application,
                 request.server_port,
             )
         )
@@ -664,8 +664,8 @@ class MulticastDatagramHandler(ServiceHandler):
             deliveries=_relay(
                 db,
                 source,
-                request.command.tag,
-                request.command.application,
+                request.tag,
+                request.application,
                 request.server_port,
             )
         )

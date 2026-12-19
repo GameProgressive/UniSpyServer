@@ -5,7 +5,7 @@ from frontends.nintendo_wifi_connection.library import pokemon
 
 class WrapperVectors(unittest.TestCase):
     def test_reference_queries(self):
-        payload = bytes((0, 1, 127, 128, 254, 255))
+        payload = b'\x00\x01\x7f\x80\xfe\xff'
         for pid, encoded, body in [
             (0, "SjssHQAEQs4=", b""),
             (0x12345678, "SjsoDO4vhdYUeLUzm7E=", payload),
