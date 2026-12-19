@@ -2,12 +2,5 @@
   "backend": {
     "mode": "local",
     "url": "unispy_backends:8080"
-  },
-  "protocol_recorder": {
-    "enabled": false,
-    "directory": "~/.unispy/traces",
-    "services": [],
-    "max_bytes": 10485760,
-    "backups": 3
   }
 }

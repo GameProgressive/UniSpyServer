@@ -145,17 +145,7 @@ class UnittestConfig(BaseModel):
     """
 
 
-class RecorderConfig(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
-    enabled: bool = False
-    directory: str = Field(default="~/.unispy/traces", min_length=1)
-    services: tuple[str, ...] = ()
-    max_bytes: int = Field(default=10485760, ge=4096, le=1073741824)
-    backups: int = Field(default=3, ge=1, le=20)
-
-
 class FrontendConfig(BaseModel):
-    protocol_recorder: RecorderConfig = Field(default_factory=RecorderConfig)
     backend: BackendEndpoint
     peerchat: str | None = None
 

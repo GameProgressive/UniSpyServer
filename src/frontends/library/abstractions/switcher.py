@@ -2,7 +2,6 @@ from abc import abstractmethod
 
 from core.contracts.http_data import HttpData
 
-from ..recorder import recorder
 from .client import ClientBase
 from .handler import CmdHandlerBase
 
@@ -37,7 +36,6 @@ class SwitcherBase:
             for handler in self._handlers:
                 handler.handle()
         except Exception as e:
-            recorder.error(e)
             self._handle_exception(e)
 
     def _handle_exception(self, error: Exception):

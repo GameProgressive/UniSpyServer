@@ -59,7 +59,7 @@ class Client(ClientBase):
         # SDK decodes the complete frame. Terminate the value before the plaintext marker.
         challenge = f"\\challenge\\{self.info.challenge}\\\\final\\"
         enc_buffer = self.crypto.encrypt(challenge.encode("ascii"))
-        self.send_wire(enc_buffer)
+        self.connection.send(enc_buffer)
 
     def decrypt_message(self, buffer: bytes) -> bytes:
         if self.crypto is None:

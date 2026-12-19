@@ -7,7 +7,6 @@ import requests
 from core.configs import CONFIG
 from core.exceptions.general import UniSpyException
 
-from ..recorder import recorder
 from .frontend_token import grant
 
 
@@ -32,15 +31,12 @@ class BackendClient:
             kwargs["headers"] = grant.headers(url, kwargs.get("headers"))
             kwargs["verify"] = grant.verify
         try:
-            recorder.event("backend_request", payload=kwargs.get("json"))
-            response = session.post(
+            return session.post(
                 url,
                 timeout=kwargs.pop("timeout", self.timeout),
                 allow_redirects=False,
                 **kwargs,
             )
-            recorder.event("backend_status", status=response.status_code)
-            return response
         except requests.RequestException as exc:
             self.close()
             raise UniSpyException(
@@ -50,9 +46,7 @@ class BackendClient:
     def post_json(self, url, **kwargs):
         response = self.post(url, **kwargs)
         try:
-            result = response.json()
-            recorder.event("backend_response", payload=result)
-            return response.status_code, result
+            return response.status_code, response.json()
         except ValueError as exc:
             raise UniSpyException(
                 f"Invalid backend JSON (HTTP {response.status_code})"
