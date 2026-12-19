@@ -2,7 +2,9 @@ from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, cast
 from uuid import UUID
 
+import sqlalchemy as sa
 from sqlalchemy import func, or_
+from sqlalchemy.dialects.postgresql import INET
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -231,7 +233,7 @@ def get_channel_by_name_and_ip_port(
         .join(ChatChannelUserCaches)
         .where(
             ChatChannelUserCaches.channel_name == channel_name,
-            ChatChannelUserCaches.remote_ip == ip,
+            ChatChannelUserCaches.remote_ip == sa.cast(ip, INET),
             ChatChannelUserCaches.remote_port == port,
         )
         .first()
@@ -282,7 +284,7 @@ def get_channel_user_cache_by_name_and_ip_port(
         session.query(ChatChannelUserCaches)
         .where(
             ChatChannelUserCaches.channel_name == channel_name,
-            ChatChannelUserCaches.remote_ip == ip,
+            ChatChannelUserCaches.remote_ip == sa.cast(ip, INET),
             ChatChannelUserCaches.remote_port == port,
         )
         .first()
@@ -336,7 +338,7 @@ def get_user_cache_by_ip(
         session.query(ChatUserCaches)
         .where(
             ChatUserCaches.server_id == server_id,
-            ChatUserCaches.remote_ip == ip,
+            ChatUserCaches.remote_ip == sa.cast(ip, INET),
             ChatUserCaches.remote_port == port,
         )
         .first()
@@ -392,7 +394,7 @@ def remove_channel_user_cache_by_ip(
         )
         .where(
             ChatUserCaches.server_id == server_id,
-            ChatUserCaches.remote_ip == ip,
+            ChatUserCaches.remote_ip == sa.cast(ip, INET),
             ChatUserCaches.remote_port == port,
         )
         .delete()
@@ -403,7 +405,7 @@ def remove_channel_user_cache_by_ip(
 def remove_user_cache_by_ip(server_id: UUID, ip: str, port: int, session: Session):
     session.query(ChatUserCaches).where(
         ChatUserCaches.server_id == server_id,
-        ChatUserCaches.remote_ip == ip,
+        ChatUserCaches.remote_ip == sa.cast(ip, INET),
         ChatUserCaches.remote_port == port,
     ).delete()
     session.flush()
@@ -432,7 +434,7 @@ def is_user_exist(ip: str, port: int, session: Session) -> bool:
     user_count = (
         session.query(ChatChannelUserCaches)
         .where(
-            ChatChannelUserCaches.remote_ip == ip,
+            ChatChannelUserCaches.remote_ip == sa.cast(ip, INET),
             ChatChannelUserCaches.remote_port == port,
         )
         .count()

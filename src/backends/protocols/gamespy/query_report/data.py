@@ -1,7 +1,9 @@
 from datetime import datetime, timedelta
 from uuid import UUID
 
+import sqlalchemy as sa
 from sqlalchemy import ColumnExpressionArgument, Integer, and_
+from sqlalchemy.dialects.postgresql import INET
 from sqlalchemy.orm import Session
 
 from backends.library.database.pg_orm import (
@@ -59,7 +61,7 @@ def get_game_server_cache_by_ip_port(
     result = (
         session.query(GameServerCaches)
         .where(
-            GameServerCaches.host_ip_address == ip,
+            GameServerCaches.host_ip_address == sa.cast(ip, INET),
             GameServerCaches.query_report_port == port,
             GameServerCaches.update_time >= __expire_time(),
         )
@@ -112,7 +114,7 @@ def get_server_info_with_ip_and_port(
     result = (
         session.query(GameServerCaches)
         .where(
-            GameServerCaches.host_ip_address == ip,
+            GameServerCaches.host_ip_address == sa.cast(ip, INET),
             GameServerCaches.query_report_port == port,
             GameServerCaches.update_time >= __expire_time(),
         )

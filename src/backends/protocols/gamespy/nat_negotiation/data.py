@@ -1,5 +1,7 @@
 from datetime import datetime, timedelta, timezone
 
+import sqlalchemy as sa
+from sqlalchemy.dialects.postgresql import INET
 from sqlalchemy.orm import Session
 
 from backends.library.database.pg_orm import (
@@ -102,8 +104,8 @@ def update_nat_result_info(info: NatResultCaches, session: Session) -> None:
     session.query(NatResultCaches).where(
         NatResultCaches.cookie == info.cookie,
         NatResultCaches.client_index == info.client_index,
-        NatResultCaches.public_ip == info.public_ip,
-        NatResultCaches.private_ip == info.private_ip,
+        NatResultCaches.public_ip == sa.cast(info.public_ip, INET),
+        NatResultCaches.private_ip == sa.cast(info.private_ip, INET),
     ).delete()
     store_nat_result_info(info, session)
 
@@ -130,7 +132,7 @@ def get_nat_result_info_by_ip(
     result = (
         session.query(NatResultCaches)
         .where(
-            NatResultCaches.public_ip == public_ip,
+            NatResultCaches.public_ip == sa.cast(public_ip, INET),
         )
         .all()
     )
@@ -144,7 +146,7 @@ def get_nat_result_info_by_cookie_ip(
         session.query(NatResultCaches)
         .where(
             NatResultCaches.cookie == cookie,
-            NatResultCaches.public_ip == public_ip,
+            NatResultCaches.public_ip == sa.cast(public_ip, INET),
         )
         .all()
     )

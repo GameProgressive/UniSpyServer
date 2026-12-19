@@ -4,9 +4,11 @@ from datetime import datetime
 from time import time
 from typing import TYPE_CHECKING, cast
 
+import sqlalchemy as sa
 from sqlalchemy import and_, or_
 
 # region General
+from sqlalchemy.dialects.postgresql import INET
 from sqlalchemy.orm import Session
 
 import backends.protocols.gamespy.presence_search_player.data as psp
@@ -43,7 +45,7 @@ def is_email_exist(email: str, session: Session):
 
 
 def update_online_time(ip: str, port: int, session: Session):
-    result = session.query(Users).where(Users.last_ip == ip).first()
+    result = session.query(Users).where(Users.last_ip == sa.cast(ip, INET)).first()
     if result is None:
         return False
     result.last_online = datetime.now()
