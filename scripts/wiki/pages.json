@@ -21,6 +21,7 @@
       "Supported-Protocols": "docs/protocols.md",
       "GameSpy-Services": "docs/gamespy-services.md",
       "QUIC-Relay": "docs/quic-relay.md",
+      "Shared-QUIC": "docs/shared-quic.md",
       "Listener-TLS": "docs/tls.md",
       "Partner-Authentication": "docs/partner-auth.md"
     },
