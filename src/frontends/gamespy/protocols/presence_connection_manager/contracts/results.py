@@ -41,7 +41,7 @@ from core.contracts.presence_connection_manager.results import (
 )
 from core.contracts.presence_connection_manager.results import LoginData as LoginData
 from core.contracts.presence_connection_manager.results import (
-    LoginResult as LoginResult,
+    LoginResult as SharedLoginResult,
 )
 from core.contracts.presence_connection_manager.results import (
     NewProfileResult as NewProfileResult,
@@ -74,3 +74,7 @@ from core.contracts.presence_connection_manager.social import (
 from core.contracts.presence_connection_manager.social import (
     SocialResult as SocialResult,
 )
+
+
+class LoginResult(SharedLoginResult):
+    remote_auth_ids: bool = False

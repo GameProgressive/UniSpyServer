@@ -5,9 +5,6 @@ from typing import Literal
 
 from .gateway import Message as Contract
 
-HOST = "www.thugonline.com"
-HOST2 = "www.thug2online.com"
-UPLOAD = "/cgi-bin/upload2.pl"
 MAX_FILE = 80 * 1024
 MAX_REQUEST = MAX_FILE + 16 * 1024
 MAX_LIST = 99999

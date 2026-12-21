@@ -15,10 +15,10 @@ Failure = Literal["invalid_key", "invalid_response", "unavailable", "occupied"]
 class Reply(BaseModel):
     ip: IPv4Address
     port: int = Field(ge=1, le=65535)
-    key_hash: str = Field(pattern=r"^(?:[a-f0-9]{32})?$")
+    key_hash: str = Field(max_length=32)
     session_key: fnt.UInt32
     error: Failure | None = None
-    challenge: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
+    challenge: str | None = Field(default=None, max_length=32)
 
 
 class PacketResult(core.ResultBase):

@@ -8,8 +8,10 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from core.contracts import tony_hawk as wire
+from core.contracts.tony_hawk import MAX_LIST
 from core.contracts.publication import HawkCatalog
+
+from . import routes as wire
 
 
 COMPONENT = re.compile(r"[A-Za-z0-9_-]{1,23}")
@@ -124,7 +126,7 @@ def _assets(base: Path, catalog: Catalog) -> dict[tuple[str, str], bytes]:
             ).encode(),
         )
     for asset in catalog.assets:
-        add(asset.host, asset.path, _read(base, asset.file, wire.MAX_LIST))
+        add(asset.host, asset.path, _read(base, asset.file, MAX_LIST))
     if len({v.root for v in catalog.vaults}) != len(catalog.vaults) or len(
         {v.filetype for v in catalog.vaults}
     ) != len(catalog.vaults):
@@ -144,7 +146,7 @@ def _assets(base: Path, catalog: Catalog) -> dict[tuple[str, str], bytes]:
                     raise ValueError("Invalid category")
                 categories.add(category)
         listing = "".join(f"{category}\r\n" for category in sorted(categories)).encode()
-        if len(listing) > wire.MAX_LIST:
+        if len(listing) > MAX_LIST:
             raise ValueError("Too many categories")
         add(wire.HOST, prefix + "dir_list.txt", listing)
     return assets
@@ -158,7 +160,13 @@ def prepare(path: Path) -> HawkCatalog:
     return HawkCatalog(
         **catalog.model_dump(exclude={"motds", "assets"}),
         assets=[
-            dict(host=h, path=p, body=b, is_motd=(h, p) in messages)
+            dict(
+                host=h,
+                path=p,
+                body=b,
+                is_motd=(h, p) in messages,
+                category="portrait" if p.startswith("/faces/") else "asset",
+            )
             for (h, p), b in assets.items()
         ],
     )

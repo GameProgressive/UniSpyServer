@@ -12,7 +12,6 @@ from backends.services import game_auth
 from core.contracts.presence_connection_manager.enums import (
     LoginStatus,
     LoginType,
-    SdkRevisionType,
 )
 from core.contracts.presence_connection_manager.results import (
     BlockListResult,
@@ -212,10 +211,6 @@ class LoginHandler(HandlerBase):
             user_challenge="",
             subprofile_id=self._data.subprofile_id,
             server_proof=None,
-            remote_auth_ids=(
-                req.type == LoginType.AUTH_TOKEN
-                and SdkRevisionType.GPIREMOTE_AUTH_IDS_NOTIFICATION in req.sdk_revision
-            ),
         )
 
 

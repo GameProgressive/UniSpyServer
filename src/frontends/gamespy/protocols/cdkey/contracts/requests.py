@@ -74,7 +74,10 @@ class Disconnect(fnt.Disconnect, RequestBase):
             raise PacketError("unexpected command")
         data_dict = data.model_dump()
         data_dict["product_id"] = _number(data.required("pid"), signed=False)
-        data_dict["key_hash"] = data.required("cd").lower()
+        digest = data.required("cd").lower()
+        if not re.fullmatch("[a-f0-9]{32}", digest):
+            raise PacketError("Invalid key identifier")
+        data_dict["key_hash"] = digest
         data_dict["user_ip"] = _number(data.required("ip"))
         data = Disconnect(**data_dict)
         return data

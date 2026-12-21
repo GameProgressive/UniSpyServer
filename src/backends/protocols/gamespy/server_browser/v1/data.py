@@ -123,7 +123,8 @@ def get_server_info_list_with_game_name(
                 query_report_port=info.query_report_port,
                 update_time=info.update_time,
                 status=info.status,
-                data=locate(info.host_ip_address, info.data),
+                country_code=locate(info.host_ip_address),
+                data=info.data,
             )
         )
     return data

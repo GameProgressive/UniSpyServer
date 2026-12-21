@@ -10,6 +10,7 @@ from ..abstractions.handler import (
 from ..aggregates.enums import (
     CommandName,
     LoginStatus,
+    LoginType,
     SdkRevisionType,
 )
 from ..contracts.requests import (
@@ -107,6 +108,11 @@ class LoginHandler(CmdHandlerBase):
 
     def _data_operate(self) -> None:
         super()._data_operate()
+        self._result.remote_auth_ids = (
+            self._request.type == LoginType.AUTH_TOKEN
+            and SdkRevisionType.GPIREMOTE_AUTH_IDS_NOTIFICATION
+            in self._request.sdk_revision
+        )
         if self._request._local_proof:
             self._result.server_proof = self._request._local_proof
 

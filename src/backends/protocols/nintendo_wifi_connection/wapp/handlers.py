@@ -1,6 +1,5 @@
 """Wii application assets, including EULA pages, address lists and announcements."""
 
-import re
 from datetime import UTC, datetime
 
 from pydantic import BaseModel
@@ -63,7 +62,11 @@ def _publish(db: Session, request: fnt.WAPPRequest) -> WAPPResult:
         )
     except (ValueError, OverflowError, OSError):
         return WAPPResult(status=400)
-    if not re.fullmatch(r'"[0-9a-f]{64}"', request.asset_etag):
+    if (
+        not request.asset_etag
+        or len(request.asset_etag) > 128
+        or not request.asset_etag.isprintable()
+    ):
         return WAPPResult(status=400)
     storage.insert_wapp_assets(
         db,

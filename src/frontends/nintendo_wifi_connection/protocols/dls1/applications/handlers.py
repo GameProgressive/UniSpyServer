@@ -12,6 +12,12 @@ class DLS1Handler(CmdHandlerBase):
 
         if self._request.path == "/download" and self._request.method == "POST":
             fields = {key: value.strip() for key, value in self.fields.pop("pairs", [])}
+            from ..contracts.requests import _valid_filename
+
+            if fields["action"].lower() == "contents" and not _valid_filename(
+                fields.get("contents", "")
+            ):
+                fields.pop("contents", None)
             raw = fields.pop("passwd", "")
             self.fields.update(
                 game_code=fields["gamecd"].upper(),

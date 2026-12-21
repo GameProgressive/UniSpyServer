@@ -1,6 +1,5 @@
 """Nintendo DLS1 title policies, downloadable content and NAS day selection."""
 
-import re
 import time
 from typing import Annotated, Literal
 
@@ -24,13 +23,11 @@ from .responses import DLS1Response
 _TOKEN = "UNISPY_DLS1_INTERNAL_TOKEN"
 _MAX_CONTENT = 3 * 1024**2
 _MAX_JSON = 4 * 1024**2 + 16 * 1024
-_CODE = re.compile(r"[A-Za-z0-9]{4}")
-_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")
 _Timestamp = Annotated[int, Field(ge=-(2**63), lt=2**63)]
 
 
 class _Policy(BaseModel):
-    gamecd: str
+    gamecd: str = Field(min_length=1, max_length=4)
     selection_mode: Literal["standard", "token_date_single"]
     force_single_count: bool
     account_grant: str | None = None
@@ -39,34 +36,22 @@ class _Policy(BaseModel):
 
 
 class _Publication(BaseModel):
-    gamecd: str
-    filename: str
+    gamecd: str = Field(min_length=1, max_length=4)
+    filename: str = Field(min_length=1, max_length=32)
     description: str = Field(max_length=136)
     attrs: tuple[str, str, str]
     starts_at: _Timestamp | None = None
     ends_at: _Timestamp | None = None
 
 
-def _valid_filename(name: str) -> bool:
-    return (
-        1 <= len(name) <= 32
-        and name not in (".", "..")
-        and "/" not in name
-        and "\\" not in name
-        and not _CONTROL.search(name)
-    )
-
-
 def _policy(db: Session, env: str, data: _Policy) -> DLS1Result:
-    if not _CODE.fullmatch(data.gamecd) or bool(data.grant_envelope) != bool(
-        data.account_grant
-    ):
+    if bool(data.grant_envelope) != bool(data.account_grant):
         return DLS1Result(status=400)
     storage.insert_dls1_policies(
         db,
         {
             "env": env,
-            "code": data.gamecd.upper(),
+            "code": data.gamecd,
             "mode": data.selection_mode,
             "single": data.force_single_count,
             "digest": data.account_grant,
@@ -84,16 +69,10 @@ def _publish(
     body: bytes | None,
     asset_size: int | None,
 ) -> DLS1Result:
-    if (
-        not _CODE.fullmatch(data.gamecd)
-        or not _valid_filename(data.filename)
-        or _CONTROL.search(data.description)
-        or any(len(a) > 10 or _CONTROL.search(a) for a in data.attrs)
-        or (
-            data.starts_at is not None
-            and data.ends_at is not None
-            and data.starts_at > data.ends_at
-        )
+    if any(len(a) > 10 for a in data.attrs) or (
+        data.starts_at is not None
+        and data.ends_at is not None
+        and data.starts_at > data.ends_at
     ):
         return DLS1Result(status=400)
     if body is None:
@@ -104,7 +83,7 @@ def _publish(
         db,
         {
             "env": env,
-            "code": data.gamecd.upper(),
+            "code": data.gamecd,
             "name": data.filename,
             "description": data.description,
             "a": data.attrs[0],
@@ -129,17 +108,12 @@ def _admin(db: Session, env: str, req: fnt.DLS1Request) -> DLS1Result:
     if len(req.body) > _MAX_JSON:
         return DLS1Result(status=413)
     if req.method == "DELETE":
-        match = re.fullmatch(
-            r"/internal/dls1/content/([A-Za-z0-9]{4})/([^/]+)", req.path
-        )
-        if not match:
+        if not req.game_code:
             return DLS1Result(status=404)
-        code, name = match.groups()
-        name = req.asset_key
-        if not _valid_filename(name):
+        if not req.asset_key or len(req.asset_key) > 32:
             return DLS1Result(status=400)
         storage.delete_dls1_content(
-            db, {"env": env, "code": code.upper(), "name": name}
+            db, {"env": env, "code": req.game_code, "name": req.asset_key}
         )
         return DLS1Result(status=204)
     if req.method != "POST":
@@ -212,7 +186,7 @@ def _download(db: Session, env: str, request: fnt.DLS1Request) -> DLS1Result:
         name = request.filename
 
         body = None
-        if _valid_filename(name):
+        if name and len(name) <= 32:
             body = storage.select_download_download(db, {**args, "name": name})
         if body is None:
             return DLS1Result(status=404, headers=headers)

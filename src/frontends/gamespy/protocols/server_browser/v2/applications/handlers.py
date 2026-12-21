@@ -1,5 +1,6 @@
 from core.contracts.query_report.game_server_info import GameServerInfo
 
+from ...geolocation import apply_location
 from ..abstractions.handler import (
     CmdHandlerBase,
     ServerListUpdateOptionHandlerBase,
@@ -65,6 +66,10 @@ class ServerMainListHandler(ServerListUpdateOptionHandlerBase):
         assert isinstance(request, ServerListRequest)
         super().__init__(client, request)
 
+    def _data_operate(self):
+        super()._data_operate()
+        apply_location(self._result.servers_info, projected=True)
+
     def _response_send(self) -> None:
         if not self._request.update_option & ServerListUpdateOption.PUSH_UPDATES:
             super()._response_send()
@@ -87,6 +92,7 @@ class ServerMainListHandler(ServerListUpdateOptionHandlerBase):
             return
         # Reuse the original request and backend filtering, without resetting EnctypeX.
         CmdHandlerBase._data_operate(self)
+        apply_location(self._result.servers_info, projected=True)
         current = _snapshot(self._result.servers_info)
         client = self._client
         with client.output_lock:
@@ -154,3 +160,9 @@ class ServerFullInfoListHandler(ServerListUpdateOptionHandlerBase):
     def __init__(self, client: Client, request: ServerListRequest) -> None:
         assert isinstance(request, ServerListRequest)
         super().__init__(client, request)
+
+    def _data_operate(self):
+        super()._data_operate()
+        servers = self._result.servers_info
+        apply_location(servers)
+        self._result.keys = list(servers[0].data) if servers else []

@@ -5,13 +5,9 @@ CREATE TABLE activision.th_assets (
     host text NOT NULL,
     path text NOT NULL,
     body bytea NOT NULL,
-    CONSTRAINT th_assets_check CHECK ((octet_length(body) <=
-CASE
-    WHEN (path ~~ '/faces/%'::text) THEN 32768
-    ELSE 99999
-END)),
-    CONSTRAINT th_assets_host_check CHECK ((host = ANY (ARRAY['www.thugonline.com'::text, 'www.thug2online.com'::text]))),
-    CONSTRAINT th_assets_path_check CHECK (((path ~~ '/%'::text) AND (octet_length(path) <= 256) AND (path <> '/cgi-bin/upload2.pl'::text)))
+    CONSTRAINT th_assets_check CHECK (octet_length(body) <= 99999),
+    CONSTRAINT th_assets_host_check CHECK (char_length(host) BETWEEN 1 AND 255),
+    CONSTRAINT th_assets_path_check CHECK (octet_length(path) BETWEEN 1 AND 256)
 );
 
 CREATE TABLE activision.th_publication_settings (

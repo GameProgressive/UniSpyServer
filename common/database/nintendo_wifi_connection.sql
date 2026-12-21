@@ -19,8 +19,8 @@ CREATE TABLE dwc.dls1_content (
     CONSTRAINT dls1_content_check CHECK ((starts_at <= ends_at)),
     CONSTRAINT dls1_content_description_check CHECK (((char_length(description) <= 136) AND (description !~ '[[:cntrl:]]'::text))),
     CONSTRAINT dls1_content_environment_check CHECK ((environment = ANY (ARRAY['development'::text, 'production'::text]))),
-    CONSTRAINT dls1_content_filename_check CHECK ((((char_length(filename) >= 1) AND (char_length(filename) <= 32)) AND (filename <> ALL (ARRAY['.'::text, '..'::text])) AND (filename !~ '[/\\[:cntrl:]]'::text))),
-    CONSTRAINT dls1_content_gamecd_check CHECK ((gamecd ~ '^[0-9A-Z]{4}$'::text))
+    CONSTRAINT dls1_content_filename_check CHECK (char_length(filename) BETWEEN 1 AND 32),
+    CONSTRAINT dls1_content_gamecd_check CHECK (char_length(gamecd) BETWEEN 1 AND 4)
 );
 
 CREATE TABLE dwc.dls1_policies (
@@ -32,7 +32,7 @@ CREATE TABLE dwc.dls1_policies (
     grant_envelope text,
     enabled boolean DEFAULT true NOT NULL,
     CONSTRAINT dls1_policies_environment_check CHECK ((environment = ANY (ARRAY['development'::text, 'production'::text]))),
-    CONSTRAINT dls1_policies_gamecd_check CHECK ((gamecd ~ '^[0-9A-Z]{4}$'::text)),
+    CONSTRAINT dls1_policies_gamecd_check CHECK (char_length(gamecd) BETWEEN 1 AND 4),
     CONSTRAINT dls1_grant_pair CHECK ((account_grant IS NULL) = (grant_envelope IS NULL)),
     CONSTRAINT dls1_policies_selection_mode_check CHECK ((selection_mode = ANY (ARRAY['standard'::text, 'token_date_single'::text])))
 );
@@ -282,7 +282,7 @@ CREATE TABLE dwc.nas_logins (
     devtime text,
     login_day integer CHECK (login_day BETWEEN 1 AND 366),
     issued_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    CONSTRAINT nas_logins_gamecd_check CHECK (((gamecd)::text ~ '^[A-Za-z0-9]{4}$'::text)),
+    CONSTRAINT nas_logins_gamecd_check CHECK (char_length(gamecd) BETWEEN 1 AND 4),
     CONSTRAINT nas_logins_profileid_check CHECK (((profileid >= 0) AND (profileid <= '4294967295'::bigint))),
     CONSTRAINT nas_logins_token_hash_check CHECK (((token_hash)::text ~ '^[a-f0-9]{64}$'::text))
 );
@@ -306,7 +306,7 @@ CREATE TABLE dwc.nas_profiles (
     ingamesn text,
     created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    CONSTRAINT nas_profiles_gsbrcd_check CHECK (((gsbrcd)::text ~ '^[A-Za-z0-9]{11}$'::text))
+    CONSTRAINT nas_profiles_gsbrcd_check CHECK (char_length(gsbrcd) BETWEEN 1 AND 11)
 );
 
 CREATE TABLE dwc.pkmn_gamesync_players (
@@ -472,7 +472,7 @@ CREATE TABLE dwc.wapp_assets (
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT wapp_assets_body_check CHECK (((octet_length(body) >= 1) AND (octet_length(body) <= 16777216))),
     CONSTRAINT wapp_assets_content_type_check CHECK ((((char_length(content_type) >= 1) AND (char_length(content_type) <= 128)) AND (content_type !~ '[[:cntrl:]]'::text))),
-    CONSTRAINT wapp_assets_etag_check CHECK ((etag ~ '^"[0-9a-f]{64}"$'::text)),
+    CONSTRAINT wapp_assets_etag_check CHECK (char_length(etag) BETWEEN 1 AND 128),
     CONSTRAINT wapp_assets_path_check CHECK ((((octet_length(path) >= 1) AND (octet_length(path) <= 240)) AND (path !~ '[\\[:cntrl:]]'::text) AND (path !~ '(^|/)\.{1,2}(/|$)'::text)))
 );
 
@@ -483,7 +483,7 @@ CREATE TABLE dwc.wc24_accounts (
     mlchkid_hash text NOT NULL,
     disabled boolean DEFAULT false NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT wc24_accounts_mlid_check CHECK ((mlid ~ '^w[0-9]{16}$'::text))
+    CONSTRAINT wc24_accounts_mlid_check CHECK (char_length(mlid) BETWEEN 1 AND 17)
 );
 
 CREATE TABLE dwc.wc24_download_content (

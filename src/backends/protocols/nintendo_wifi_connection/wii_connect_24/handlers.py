@@ -107,7 +107,7 @@ def _operator(db: Session, request: fnt.WiiConnect24Request) -> WiiConnect24Resu
         if not re.fullmatch(r"[ -~]{1,128}", ctype):
             ctype = "application/octet-stream"
         etag = request.asset_etag
-        if not re.fullmatch(r'"[0-9a-f]{64}"', etag):
+        if not etag or len(etag) > 128 or not etag.isprintable():
             raise ValueError
         storage.insert_wc24_download_content(
             db, {"key": key, "body": body, "etag": etag, "ctype": ctype}

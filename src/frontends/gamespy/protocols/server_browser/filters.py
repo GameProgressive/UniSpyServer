@@ -103,4 +103,8 @@ def parse_filter(expression: str | None) -> list[Condition]:
     predicate = disjunction()
     if tokens:
         raise SBException("Trailing server filter fields")
-    return predicate
+    from .geolocation import prepare
+
+    return [
+        prepare(term) if isinstance(term, Comparison) else term for term in predicate
+    ]

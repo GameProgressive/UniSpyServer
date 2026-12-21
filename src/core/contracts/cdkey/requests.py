@@ -7,7 +7,7 @@ from pydantic import Field
 import core.contracts.base as core
 
 UInt32 = Annotated[int, Field(ge=0, le=0xFFFFFFFF)]
-Value = Annotated[str, Field(min_length=1, max_length=1024, pattern=r"^[^\\\x00]+$")]
+Value = Annotated[str, Field(min_length=1, max_length=1024)]
 
 
 class Command(core.RequestBase):
@@ -28,7 +28,7 @@ class Auth(Command):
 class Disconnect(Command):
     command_name: Literal["disc"] = "disc"
     product_id: UInt32
-    key_hash: str = Field(pattern=r"^[a-f0-9]{32}$")
+    key_hash: str = Field(min_length=1, max_length=32)
     user_ip: UInt32
 
 

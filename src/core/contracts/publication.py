@@ -25,11 +25,12 @@ class DnasCatalog(Prepared):
 
 
 class Vault(Prepared):
-    root: str = Field(pattern=r"^[A-Za-z0-9_-]{1,23}$")
+    root: str = Field(min_length=1, max_length=23)
     filetype: Literal["cap", "cas", "cag", "cat"]
 
 
 class Asset(Prepared):
+    category: Literal["asset", "portrait"] = "asset"
     host: str
     path: str
     body: bytes

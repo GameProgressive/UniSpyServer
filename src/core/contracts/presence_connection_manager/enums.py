@@ -237,6 +237,7 @@ class PublicMasks(IntEnum):
     BIRTHDAY = 0x00000008
     SEX = 0x00000010
     EMAIL = 0x00000020
+    FRIENDS = 0x00000040
     ALL = 0xFFFFFFFF
 
 

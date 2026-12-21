@@ -125,17 +125,11 @@ class TonyHawkHandler(HandlerBase[TonyHawkRequest]):
 
     def _process(self, db: Session, request: fnt.TonyHawkRequest) -> TonyHawkResult:
         host = request.asset_host
-        if host not in (wire.HOST, wire.HOST2):
-            return TonyHawkResult(status=404)
         if request.operation == "upload":
-            return (
-                _upload(db, request)
-                if host == wire.HOST
-                else TonyHawkResult(status=404)
-            )
+            return _upload(db, request)
         asset = storage.select_th_assets(db, {"host": host, "path": request.asset_path})
         if asset is not None:
             return TonyHawkResult(body=bytes(asset.body), motd=asset.is_motd)
-        if host == wire.HOST and request.vault != "none":
+        if request.vault != "none":
             return _vault(db, request)
         return TonyHawkResult(status=404)

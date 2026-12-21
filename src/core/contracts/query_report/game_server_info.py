@@ -18,4 +18,5 @@ class GameServerInfo(BaseModel):
 
     update_time: datetime
     status: GameServerStatus
+    country_code: str | None = None
     data: dict[str, str]

@@ -13,10 +13,10 @@ from core.contracts.tony_hawk import (
     MAX_REQUEST,
     Command,
 )
-from core.contracts.tony_hawk import HOST as HOST
-from core.contracts.tony_hawk import HOST2 as HOST2
+from .routes import HOST as HOST
+from .routes import HOST2 as HOST2
 from core.contracts.tony_hawk import MAX_FILE as MAX_FILE
-from core.contracts.tony_hawk import UPLOAD as UPLOAD
+from .routes import UPLOAD as UPLOAD
 from core.contracts.tony_hawk import Upload as Metadata
 
 _METADATA = {
@@ -270,12 +270,14 @@ def exchange(name, request: Request, call) -> Response:
     if host not in (HOST, HOST2):
         return Response(status=404)
     if request.path == UPLOAD:
+        if host != HOST:
+            return Response(status=404)
         if request.method != "POST":
             return Response(status=405)
         command.operation = "upload"
     elif request.method not in ("GET", "HEAD"):
         return Response(status=405)
-    else:
+    elif host == HOST:
         command.root, _, suffix = asset_path[1:].partition("/")
         if suffix == "Community/dir_list.txt":
             command.vault = "public"

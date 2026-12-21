@@ -59,16 +59,6 @@ class KeepAliveRequest(RequestBase):
     pass
 
 
-SDK_MAPPING: list[SdkRevisionType] = [
-    SdkRevisionType.GPINEW_AUTH_NOTIFICATION,
-    SdkRevisionType.GPINEW_REVOKE_NOTIFICATION,
-    SdkRevisionType.GPINEW_STATUS_NOTIFICATION,
-    SdkRevisionType.GPINEW_LIST_RETRIEVAL_ON_LOGIN,
-    SdkRevisionType.GPIREMOTE_AUTH_IDS_NOTIFICATION,
-    SdkRevisionType.GPINEW_CD_KEY_REGISTRATION,
-]
-
-
 class SdkRevisionRequest(RequestBase):
     user_id: int
     profile_id: int
@@ -95,7 +85,6 @@ class LoginRequest(RequestBase):
     profile_id: int | None = None
     product_id: int
     type: LoginType
-    sdk_revision: list[SdkRevisionType] = [SdkRevisionType.UNKNOWN]
     game_port: int
     partner_id: int
     """
@@ -267,6 +256,7 @@ class SocialRequest(RequestBase):
     target_id: int = 0
     target_name: str = ""
     selected_namespace: int | None = None
+    friends_visible: bool | None = None
     changes: dict = Field(default_factory=dict)
     hardware: dict[str, int] = Field(default_factory=dict)
     email: str | None = None

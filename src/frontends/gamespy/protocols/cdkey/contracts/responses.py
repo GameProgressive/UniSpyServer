@@ -1,3 +1,4 @@
+import re
 from ..abstractions.contracts import ResponseBase
 from ..contracts.results import PacketResult, Reply
 from .requests import xcode
@@ -11,6 +12,12 @@ ERRORS = {
 
 
 def encode(reply: Reply) -> bytes:
+    if reply.key_hash and not re.fullmatch("[a-f0-9]{32}", reply.key_hash):
+        raise ValueError("Invalid key identifier")
+    if reply.challenge is not None and not re.fullmatch(
+        "[a-f0-9]{32}", reply.challenge
+    ):
+        raise ValueError("Invalid challenge")
     signed = int.from_bytes(reply.session_key.to_bytes(4), signed=True)
     body = f"\\cd\\{reply.key_hash}\\skey\\{signed}\\"
     if reply.error is not None:

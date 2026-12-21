@@ -1,3 +1,4 @@
+from ...geolocation import apply_location
 from ...rooms import gamespy_fields
 from ..abstractions.contracts import (
     ResponseBase,
@@ -22,6 +23,7 @@ class ServerInfoResponse(ResponseBase):
 
     def build(self) -> None:
         header = f"\\fieldcount\\{len(self._result.servers)}"
+        apply_location(self._result.servers)
         server = self._result.servers[0]
         keys = "\\".join(server.data.keys())
         values = ""

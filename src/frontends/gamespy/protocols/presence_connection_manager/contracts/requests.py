@@ -1,4 +1,4 @@
-from pydantic import PrivateAttr
+from pydantic import Field, PrivateAttr
 
 import core.contracts.presence_connection_manager.requests as fnt
 from frontends.gamespy.library.extentions.password_encoder import process_password
@@ -10,12 +10,21 @@ from ..abstractions.contracts import (
 from ..aggregates.enums import (
     CommandName,
     LoginType,
+    PublicMasks,
+    SdkRevisionType,
 )
 from ..aggregates.exceptions import (
     GPParseException,
 )
 
-SDK_MAPPING = fnt.SDK_MAPPING
+SDK_MAPPING: list[SdkRevisionType] = [
+    SdkRevisionType.GPINEW_AUTH_NOTIFICATION,
+    SdkRevisionType.GPINEW_REVOKE_NOTIFICATION,
+    SdkRevisionType.GPINEW_STATUS_NOTIFICATION,
+    SdkRevisionType.GPINEW_LIST_RETRIEVAL_ON_LOGIN,
+    SdkRevisionType.GPIREMOTE_AUTH_IDS_NOTIFICATION,
+    SdkRevisionType.GPINEW_CD_KEY_REGISTRATION,
+]
 ExtraInfo = fnt.ExtraInfo
 
 
@@ -44,6 +53,10 @@ class SdkRevisionRequest(fnt.SdkRevisionRequest, RequestBase):
 
 
 class LoginRequest(fnt.LoginRequest, RequestBase):
+    sdk_revision: list[SdkRevisionType] = Field(
+        default_factory=lambda: [SdkRevisionType.UNKNOWN], exclude=True
+    )
+
     def model_post_init(self, context: object) -> None:
         super().model_post_init(context)
         if self.type == LoginType.AUTH_TOKEN and (
@@ -506,6 +519,10 @@ class SocialRequest(fnt.SocialRequest, RequestBase):
                 }
             )
             data_dict["changes"] = changes.model_dump(exclude_unset=True)
+            if changes.publicmask is not None:
+                data_dict["friends_visible"] = bool(
+                    changes.publicmask & PublicMasks.FRIENDS
+                )
             if cmd == CommandName.UPDATEUI:
                 if "email" in fields:
                     data_dict["email"] = fields["email"].strip()

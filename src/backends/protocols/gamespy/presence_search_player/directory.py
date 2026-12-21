@@ -86,7 +86,7 @@ class ProfileListHandler(HandlerBase):
         if profile is None:
             self._result = DirectoryResult()
             return
-        if not int((profile.extra_info or {}).get("publicmask", 0)) & 64:
+        if (profile.extra_info or {}).get("friends_visible") is not True:
             owner = resolve(req.ticket, db)
             player = db.get(Profiles, owner) if owner else None
             if not player or player.user_id != profile.user_id:

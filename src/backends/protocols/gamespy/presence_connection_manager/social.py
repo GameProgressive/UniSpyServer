@@ -182,6 +182,8 @@ class SocialHandler(HandlerBase):
                         return
                     sub.unique_nick = unique
                 p.nick = nick
+            if req.friends_visible is not None:
+                extra["friends_visible"] = req.friends_visible
             p.extra_info = {**extra, **changes.model_dump(exclude_unset=True)}
             return
         if cmd == CommandName.INVITETO:

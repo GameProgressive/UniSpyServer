@@ -48,8 +48,10 @@ class ServerListRequest(fnt.ServerListRequest, RequestBase):
         remain_data = remain_data[8:]
         filter_index = remain_data.index(0)
         from ...filters import parse_filter
+        from ...geolocation import lookup
 
         data_dict["conditions"] = parse_filter(remain_data[:filter_index].decode())
+        data_dict["country_fields"] = lookup(data_dict["conditions"])
         remain_data = remain_data[filter_index + 1 :]
 
         keys_index = remain_data.index(0)

@@ -79,8 +79,10 @@ class ServerMainListHandler(HandlerBase):
         self._caches = data.get_server_info_list_with_game_name(
             self._request.data.game_name, self._session
         )
-        matches = compile_filter(self._request.data.conditions)
-        self._caches = [server for server in self._caches if matches(server.data)]
+        matches = compile_filter(
+            self._request.data.conditions, self._request.data.country_fields
+        )
+        self._caches = [server for server in self._caches if matches(server)]
         if self._request.data.max_servers is not None:
             self._caches = self._caches[: self._request.data.max_servers]
         keys = set(self._request.data.keys)
@@ -120,11 +122,10 @@ class ServerFullInfoListHandler(HandlerBase):
         )
         if TYPE_CHECKING:
             self._caches = cast(list[GameServerInfo], self._caches)
-        all_keys = list(self._caches[0].data) if self._caches else []
         self._result = ServerFullInfoListResult(
             client_remote_ip=self._request.info.client_ip,
             servers_info=self._caches,
-            keys=all_keys,
+            keys=[],
         )
 
 

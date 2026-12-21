@@ -105,7 +105,11 @@ def get_profile_infos(
         profile_id=profile.id,
         unique_nick=subprofile.unique_nick,
         email=user.email,
-        extra_infos=profile.extra_info,
+        extra_infos={
+            k: v
+            for k, v in (profile.extra_info or {}).items()
+            if k != "friends_visible"
+        },
     )
 
     return data

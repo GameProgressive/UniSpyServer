@@ -31,6 +31,8 @@ class Comparison(BaseModel):
     value: str = Field(max_length=2048)
     literal: bool
     mask: int | None = None
+    countries: list[str] | None = Field(default=None, max_length=676)
+    exclude_countries: bool = False
 
 
 type Condition = Comparison | Literal["and", "or"]
@@ -46,6 +48,9 @@ class ServerListUpdateOptionRequestBase(RequestBase):
     game_name: str
     extra_keys: list[str] = Field(default_factory=list, max_length=16)
     keys: list[str]
+    country_fields: dict[str, dict[str, str]] = Field(
+        default_factory=dict, max_length=677
+    )
     conditions: list[Condition] = Field(default_factory=list, max_length=128)
     source_ip: str | None
     max_servers: int | None

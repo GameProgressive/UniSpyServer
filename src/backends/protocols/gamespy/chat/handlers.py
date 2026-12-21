@@ -1088,7 +1088,7 @@ class PrivateHandler(MessageHandlerBase):
             return super()._request_check()
         self._require_registered_user()
         nick = self._request.data.target_name
-        if "#" in nick or nick != self._request.data.channel_name:
+        if nick != self._request.data.channel_name:
             raise NoSuchNickException("No such nickname")
         self._recipient = routing.private_endpoint(self._session, nick)
         if self._recipient is None:
