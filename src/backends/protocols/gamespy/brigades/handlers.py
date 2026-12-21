@@ -98,19 +98,9 @@ class BrigadesHandler(HandlerBase[BrigadesRequest]):
             return BrigadesResult(status=400)
         if request.path == "/internal/brigades/matches":
             return _match(db, request, headers.get("authorization", ""))
-        if request.path != "/BrigadesService.svc":
-            return BrigadesResult(status=404)
-        if request.method == "GET":
-            return BrigadesResult(
-                headers={"Content-Type": "text/plain; charset=utf-8"},
-                body=b"GameSpy Brigades endpoint",
-            )
-        if request.method != "POST":
-            return BrigadesResult(status=405)
-        try:
-            action = soap.parse(request, headers.get("soapaction", ""))
-        except ValueError:
-            return BrigadesResult(status=400, body=b"Malformed SOAP body or action")
+        action = request.command_name
+        if not action:
+            return BrigadesResult(status=400)
         try:
             node = request.fields.model_dump(by_alias=True, exclude_none=True)
             game = request.game_id

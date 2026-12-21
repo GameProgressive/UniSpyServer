@@ -1,3 +1,4 @@
+from ...rooms import gamespy_fields
 from ..abstractions.contracts import (
     ResponseBase,
 )
@@ -61,9 +62,9 @@ class GroupListResponse(ResponseBase):
     def build(self) -> None:
         header = f"\\fieldcount\\{len(self._result.peer_rooms)}"
         peer_room = self._result.peer_rooms[0]
-        keys = "\\".join(peer_room.get_gamespy_dict().keys())
+        keys = "\\".join(gamespy_fields(peer_room).keys())
         values = ""
         for p in self._result.peer_rooms:
-            value = "\\".join(p.get_gamespy_dict().values())
+            value = "\\".join(gamespy_fields(p).values())
             values += value
         self.sending_buffer = f"{header}\\{keys}\\{values}\\final\\"

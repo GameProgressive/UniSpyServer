@@ -2,8 +2,6 @@
 
 from enum import StrEnum
 
-from .http import Request
-
 
 class ServiceName(StrEnum):
     NAS = "NAS"
@@ -41,18 +39,3 @@ def body_limit(service: ServiceName, path: str) -> int:
     if service == ServiceName.WC24:
         return _MIB
     return 2 * _MIB
-
-
-def check_packet(service: ServiceName, request: Request) -> int:
-    if service in GENERATIONS:
-        if (
-            request.method != "TCP"
-            or request.path != GENERATIONS[service]
-            or not 320 <= len(request.body) <= 7820
-        ):
-            return 400
-    elif request.method == "TCP":
-        return 405
-    if len(request.body) > body_limit(service, request.path):
-        return 413
-    return 0

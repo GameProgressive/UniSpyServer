@@ -1,12 +1,27 @@
 import base64
 import json
+import re
+from email.utils import parsedate_to_datetime
+
 from core.contracts.nintendo_wifi_connection.http import Response
 from frontends.nintendo_wifi_connection.library.mii import validate_tracks
 
 from .mail import build_mail
 
+DOWNLOAD = re.compile(
+    r"(maindl|messagedl)_([A-Za-z0-9-]{1,16})_([A-Za-z0-9-]{1,16})\.ashx"
+)
+
 
 def exchange(name, request, path, post):
+    if request.path in (
+        "/RaceService/NintendoRacingService.asmx",
+        "/RaceService/test.txt",
+    ) and request.method in ("GET", "HEAD"):
+        return Response(
+            body=b"GameSpy Race endpoint",
+            headers={"content-type": "text/plain; charset=utf-8"},
+        )
     resource = request.path.removeprefix("/internal/mkw-race/")
     if (
         request.method == "POST"
@@ -66,6 +81,27 @@ def exchange(name, request, path, post):
         ):
             return Response(status=400)
     envelope = request.model_dump(mode="json")
+    if request.path.startswith("/raceservice/"):
+        if request.method not in ("GET", "HEAD"):
+            return Response(status=405)
+        filename = request.path.removeprefix("/raceservice/")
+        match = DOWNLOAD.fullmatch(filename)
+        if not match:
+            return Response(status=404)
+        envelope["download"] = [filename, *match.groups()]
+        reply = post(path, envelope)
+        modified = reply.headers.get("last-modified")
+        since = request.headers.get("if-modified-since")
+        if modified and since:
+            try:
+                if (
+                    parsedate_to_datetime(since).timestamp()
+                    >= parsedate_to_datetime(modified).timestamp()
+                ):
+                    return Response(status=304, headers={"last-modified": modified})
+            except (ValueError, OverflowError, OSError, TypeError):
+                pass
+        return reply
     if (
         request.path != "/internal/mkw-race/wc24-mail"
         or request.method != "POST"

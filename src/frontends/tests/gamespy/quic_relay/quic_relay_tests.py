@@ -3,23 +3,23 @@
 import unittest
 from unittest.mock import Mock, patch
 
-from core.contracts.gamespy.quic_relay.wire import (
+from frontends.gamespy.protocols.quic_relay.applications.adapter import Adapter, Game
+from frontends.gamespy.protocols.quic_relay.applications.server import Server
+from frontends.gamespy.protocols.quic_relay.contracts.requests import nat_role
+from frontends.gamespy.protocols.quic_relay.contracts.responses import fragments
+from frontends.gamespy.protocols.quic_relay.contracts.wire import (
     FRAGMENT,
     GAME,
     HELLO,
     MAGIC,
     NAT,
 )
-from frontends.gamespy.protocols.quic_relay.applications.adapter import Adapter, Game
-from frontends.gamespy.protocols.quic_relay.applications.server import Server
-from frontends.gamespy.protocols.quic_relay.contracts.requests import nat_role
-from frontends.gamespy.protocols.quic_relay.contracts.responses import fragments
 from frontends.library.network.quic.fragmentation import Reassembly
 
 
 class RelayTests(unittest.TestCase):
     def test_report_port_type_is_not_role(self):
-        report = MAGIC + b'\x03\r\x00\x00\x02\x9b\x00\x01\x01' + bytes(58)
+        report = MAGIC + b"\x03\r\x00\x00\x02\x9b\x00\x01\x01" + bytes(58)
         self.assertEqual(nat_role(report), (667, 1))
         self.assertIsNone(nat_role(report[:12]))
         self.assertIsNone(nat_role(bytes(len(report))))
@@ -65,10 +65,10 @@ class RelayTests(unittest.TestCase):
     def test_authenticated_client_lifetime(self):
         from aioquic.quic.events import ConnectionTerminated
 
-        from core.contracts.gamespy.quic_relay.wire import READY
         from frontends.gamespy.protocols.quic_relay.applications.client import (
             RelayClient,
         )
+        from frontends.gamespy.protocols.quic_relay.contracts.wire import READY
 
         peer = Mock(
             identity=None,
@@ -122,10 +122,10 @@ class RelayTests(unittest.TestCase):
             game.sources[1] = ("127.0.0.1", 4321)
             game.transport = Mock()
             game.transport.get_extra_info.return_value = ("127.0.0.2", 12345)
-            prefix = MAGIC + b'\x03\x05\x00\x00\x02\x9b'
-            game.deliver(NAT, prefix + b'\xc0\x00\x02\x01\xab\xcd\x01\x00')
+            prefix = MAGIC + b"\x03\x05\x00\x00\x02\x9b"
+            game.deliver(NAT, prefix + b"\xc0\x00\x02\x01\xab\xcd\x01\x00")
             adapter.transport.sendto.assert_called_once_with(
-                prefix + b'\x7f\x00\x00\x0209\x01\x00', game.sources[1]
+                prefix + b"\x7f\x00\x00\x0209\x01\x00", game.sources[1]
             )
 
 
@@ -134,11 +134,11 @@ class TransportTests(unittest.TestCase):
         from frontends.gamespy.protocols.quic_relay.contracts.requests import parse
         from frontends.gamespy.protocols.quic_relay.contracts.responses import encode
 
-        packet = b'\x03\x01\x02\x03\x04\x01' + b"data"
+        packet = b"\x03\x01\x02\x03\x04\x01" + b"data"
         command = (GAME, (0x01020304, 1), b"data")
         self.assertEqual(encode(*command), packet)
         self.assertEqual(parse(packet), command)
-        for bad in (packet[:5], packet[:5] + b'\x02', packet[:6] + bytes(1101)):
+        for bad in (packet[:5], packet[:5] + b"\x02", packet[:6] + bytes(1101)):
             self.assertIsNone(parse(bad))
 
     def test_generic_tunnel_negotiation_and_congestion(self):

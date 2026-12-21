@@ -108,6 +108,9 @@ def encode(result):
     d = result.catalog
     if d is None:
         return result.body
+    if "close" in d:
+        result.headers["content-type"] = "text/xml; charset=Windows-1252"
+        return b"<Close />"
     if "counts" in d:
         return counts(result.body, d["counts"])
     if "inputs" in d:

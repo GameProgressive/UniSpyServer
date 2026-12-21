@@ -2,6 +2,10 @@ from core.contracts.gateway import Message
 
 
 class Query(Message):
+    generation: int = 0
+    family: str = ""
+    action: str = ""
+    invalid_shape: bool = False
     configured: bool = False
     redeem_lease: bool = False
     lease_id: str = ""

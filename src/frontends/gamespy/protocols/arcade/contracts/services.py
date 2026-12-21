@@ -1,28 +1,17 @@
-"""Service discovery, INI manifests, resource downloads and search."""
-
 import re
 
-from sqlalchemy import RowMapping
-from sqlalchemy.orm import Session
-
-from core.contracts.gamespy.arcade_results import ArcadeResult
-
-from . import data as storage
-from .common import Params, content, number, plain
+from .pages import ArcadeResult, Lookup, Params, content, number, plain
 
 
 class CatalogError(Exception):
     """An invalid published entry cannot be sent to an Arcade client."""
 
 
-def _services(db: Session, *, files: bool = False, only: str = "") -> list[RowMapping]:
-    # The correlated aggregate keeps metadata and digests at a single snapshot
-    # without fetching binary resources for discovery queries.
-    rows = storage.select_arcade_service_files(db, {"files": files, "key": only})
-    return list(rows.mappings())
+def _services(fetch: Lookup, *, files=False, only=""):
+    return fetch("services", include_files=files, service=only).services
 
 
-def _entries(service: RowMapping, section: str) -> list[tuple[str, str]]:
+def _entries(service: dict, section: str) -> list[tuple[str, str]]:
     result = []
     for item in service[section]:
         if not isinstance(item, dict):
@@ -40,11 +29,11 @@ def _entries(service: RowMapping, section: str) -> list[tuple[str, str]]:
     return result
 
 
-def _entry(service: RowMapping, section: str, key: str) -> str:
+def _entry(service: dict, section: str, key: str) -> str:
     return next((v for k, v in _entries(service, section) if k.lower() == key), "")
 
 
-def _version(service: RowMapping) -> int | None:
+def _version(service: dict) -> int | None:
     value = _entry(service, "definition", "rsrcvers").strip()
     return (
         int(value)
@@ -53,15 +42,15 @@ def _version(service: RowMapping) -> int | None:
     )
 
 
-def _manifest(service: RowMapping) -> ArcadeResult:
+def _manifest(service: dict) -> ArcadeResult:
     return plain("").model_copy(update={"catalog": {"files": service["files"] or []}})
 
 
-def _index(db: Session, p: Params, request) -> ArcadeResult:
+def _index(fetch: Lookup, p: Params, request) -> ArcadeResult:
     mode = p.get("mode", "").lower() or "modified"
     if mode not in {"full", "files", "modified", "detect"}:
         return ArcadeResult(status=400)
-    services = _services(db, files=mode == "files")
+    services = _services(fetch, files=mode == "files")
     since = number(p.get("since", "0"), bits=64)
     product = number(p["productid"]) if "productid" in p else None
     dist = number(p["distid"]) if "distid" in p else None
@@ -72,7 +61,7 @@ def _index(db: Session, p: Params, request) -> ArcadeResult:
         services = [by_name[key] for key in wanted if key in by_name]
     else:
 
-        def stamp(s: RowMapping) -> int:
+        def stamp(s: dict) -> int:
             if mode == "detect":
                 return s["detection_modified"]
             return max(
@@ -109,17 +98,17 @@ def _index(db: Session, p: Params, request) -> ArcadeResult:
     )
 
 
-def serve(db: Session, request, p: Params) -> ArcadeResult:
+def serve(fetch: Lookup, request, p: Params) -> ArcadeResult:
     route = request.service_path
     if route == "index.aspx":
-        return _index(db, p, request)
+        return _index(fetch, p, request)
     if route == "resource.ver":
         return plain("").model_copy(
             update={
                 "catalog": dict(
                     versions=[
                         (s["key"], v)
-                        for s in _services(db)
+                        for s in _services(fetch)
                         if (v := _version(s)) is not None
                     ]
                 )
@@ -129,7 +118,7 @@ def serve(db: Session, request, p: Params) -> ArcadeResult:
     if not service or not file or "\0" in route or ".." in route.split("/"):
         return ArcadeResult(status=404)
     if file == "rsrc2.dir":
-        records = _services(db, files=True, only=service)
+        records = _services(fetch, files=True, only=service)
         if not records or _version(records[0]) is None:
             return ArcadeResult(status=404)
         return _manifest(records[0])
@@ -138,22 +127,18 @@ def serve(db: Session, request, p: Params) -> ArcadeResult:
     if slash and folder.isascii() and folder.isdecimal():
         version = number(folder)
         file = filename
-    row = storage.select_arcade_services(
-        db, {"key": service, "name": file, "version": version}
-    ).first()
-    return (
-        content(bytes(row.body), row.content_type) if row else ArcadeResult(status=404)
-    )
+    row = fetch("resource", service=service, asset_path=file, version=version)
+    return content(row.body, row.media_type) if row.status == 200 else row
 
 
-def search(db: Session, p: Params) -> ArcadeResult:
+def search(fetch: Lookup, p: Params) -> ArcadeResult:
     term = p.get("google_q", "")
     needle = term.strip().lower()
     count = min(10, number(p.get("google_num", "0"), bits=64))
     start = number(p.get("google_start", "0"), bits=64)
     matches = []
     if needle and count:
-        for s in _services(db):
+        for s in _services(fetch):
             title = _entry(s, "definition", "fullname") or _entry(
                 s, "detection", "commonname"
             )
@@ -169,6 +154,6 @@ def search(db: Session, p: Params) -> ArcadeResult:
     )
 
 
-def news_id(db: Session, game: str) -> str:
-    rows = _services(db, only=game)
+def news_id(fetch: Lookup, game: str) -> str:
+    rows = _services(fetch, only=game)
     return _entry(rows[0], "detection", "nibid") if game and rows else ""

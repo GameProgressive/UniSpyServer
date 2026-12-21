@@ -54,4 +54,5 @@ from . import http
 
 class GameStats2Result(http.NintendoHttpResultBase):
     page: tuple[Mode, list[Ranking], int, int] | None = None
+    outcome: str = ""
     export_rows: list[tuple[int, Ranking]] | None = None

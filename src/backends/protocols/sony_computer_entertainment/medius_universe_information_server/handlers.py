@@ -1,7 +1,6 @@
 """Medius Universe Information Server."""
 
 import hmac
-import json
 
 from sqlalchemy.engine import Row
 from sqlalchemy.orm import Session
@@ -13,7 +12,7 @@ from backends.protocols.sony_computer_entertainment.medius import Channel, load
 from core.contracts.sony_computer_entertainment import (
     medius_universe_information_server_commands as api,
 )
-from core.contracts.sony_computer_entertainment.commands import Reply, record
+from core.contracts.sony_computer_entertainment.commands import Reply
 from core.settings import runtime_options
 
 from . import data as storage
@@ -24,25 +23,16 @@ from .catalog import announcements, handle_app, world_status
 _COLUMNS = {10684: "uya_stats", 10724: "killzone_stats", 10444: "killzone_stats"}
 
 
-def _json(data: object) -> Reply:
-    return Reply(
-        body=json.dumps(data, separators=(",", ":")).encode(),
-        headers={"content-type": "application/json"},
-    )
+def _json(data: dict | list) -> Reply:
+    return Reply(resource=data)
 
 
 def _one(row: Row | None) -> Reply:
     return _json(row._asdict()) if row else Reply(status=404)
 
 
-def _uint(value: str, limit: int = 2**31 - 1) -> int:
-    if not value.isascii() or not value.isdecimal() or int(value) > limit:
-        raise ValueError("Out of range")
-    return int(value)
-
-
 def _stats(
-    db: Session, request: fnt.RequestBase, account: int, query: dict[str, str]
+    db: Session, request: fnt.RequestBase, account: int, query: dict[str, int]
 ) -> Reply:
     if request.method == "POST":
         if request.oversized:
@@ -64,7 +54,7 @@ def _stats(
             db, column, {"id": account, "stats": stats}
         )
         return Reply(status=204 if row else 404)
-    app = _uint(query["app_id"])
+    app = query["app_id"]
     if app not in _COLUMNS:
         return Reply(status=404)
     stats = storage.select_muis_player_stats(db, _COLUMNS, app, {"id": account})
@@ -73,15 +63,15 @@ def _stats(
     return _json({"accountid": account, "app_id": app, "wide_stats": stats})
 
 
-def _ranking(db: Session, query: dict[str, str], around: str | None) -> Reply:
-    app = _uint(query["app_id"])
-    index = _uint(query["stat_index"], 2**31 - 2)
+def _ranking(db: Session, query: dict[str, int], around: int | None) -> Reply:
+    app = query["app_id"]
+    index = query["stat_index"]
     column = _COLUMNS.get(app)
     if not column:
-        return Reply(status=404 if around else 400)
-    account = _uint(around) if around else None
-    size = 10 if around else _uint(query.get("size", "10"), 1000)
-    start = 1 if around else _uint(query.get("start", "1"))
+        return Reply(status=404 if around is not None else 400)
+    account = around
+    size = 10 if around is not None else query.get("size", 10)
+    start = 1 if around is not None else query.get("start", 1)
     # Keep total and rank bounds in the same snapshot, even for an empty page.
     rows = storage.with_muis_player_stats(
         db, column, {"idx": index + 1, "account": account, "start": start, "size": size}
@@ -154,7 +144,7 @@ class HttpHandler(ServiceHandler):
             query = request.parameters
             if query is None:
                 raise ValueError
-            return self.http(db, request, request.path.split("/"), query)
+            return self.http(db, request, request.resource_id, query)
         except (ValueError, KeyError, RecursionError):
             return Reply(status=400)
 
@@ -162,8 +152,8 @@ class HttpHandler(ServiceHandler):
         self,
         db: Session,
         request: fnt.RequestBase,
-        path: list[str],
-        query: dict[str, str],
+        resource_id: int | None,
+        query: dict[str, int],
     ) -> Reply:
         raise NotImplementedError
 
@@ -225,7 +215,7 @@ class EchoHandler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: bytes
     ) -> Reply:
-        return Reply(records=[record(5, payload)])
+        return Reply()
 
 
 class GetUniverseInformationHandler(ServiceHandler):
@@ -248,10 +238,10 @@ class GetStatsHandler(HttpHandler):
         self,
         db: Session,
         request: fnt.RequestBase,
-        path: list[str],
-        query: dict[str, str],
+        resource_id: int | None,
+        query: dict[str, int],
     ) -> Reply:
-        return _stats(db, request, _uint(path[2]), query)
+        return _stats(db, request, resource_id, query)
 
 
 class UpdateStatsHandler(HttpHandler):
@@ -263,13 +253,13 @@ class UpdateStatsHandler(HttpHandler):
         self,
         db: Session,
         request: fnt.RequestBase,
-        path: list[str],
-        query: dict[str, str],
+        resource_id: int | None,
+        query: dict[str, int],
     ) -> Reply:
         return _stats(
             db,
             request,
-            _uint(path[2]),
+            resource_id,
             query,
         )
 
@@ -283,12 +273,10 @@ class GetAccountHandler(HttpHandler):
         self,
         db: Session,
         request: fnt.RequestBase,
-        path: list[str],
-        query: dict[str, str],
+        resource_id: int | None,
+        query: dict[str, int],
     ) -> Reply:
-        return _one(
-            storage.select_mas_accounts(db, {"id": _uint(path[2])}).one_or_none()
-        )
+        return _one(storage.select_mas_accounts(db, {"id": resource_id}).one_or_none())
 
 
 class FindAccountHandler(HttpHandler):
@@ -300,8 +288,8 @@ class FindAccountHandler(HttpHandler):
         self,
         db: Session,
         request: fnt.RequestBase,
-        path: list[str],
-        query: dict[str, str],
+        resource_id: int | None,
+        query: dict[str, int],
     ) -> Reply:
         name = request.application.name
         if "\0" in name:
@@ -318,10 +306,10 @@ class GetLeaderboardHandler(HttpHandler):
         self,
         db: Session,
         request: fnt.RequestBase,
-        path: list[str],
-        query: dict[str, str],
+        resource_id: int | None,
+        query: dict[str, int],
     ) -> Reply:
-        return _ranking(db, query, path[4] if len(path) > 4 else None)
+        return _ranking(db, query, resource_id)
 
 
 class GetClanHandler(HttpHandler):
@@ -333,12 +321,12 @@ class GetClanHandler(HttpHandler):
         self,
         db: Session,
         request: fnt.RequestBase,
-        path: list[str],
-        query: dict[str, str],
+        resource_id: int | None,
+        query: dict[str, int],
     ) -> Reply:
         return _one(
             storage.select_muis_clan_members_http(
-                db, {"clan": _uint(path[2])}
+                db, {"clan": resource_id}
             ).one_or_none()
         )
 
@@ -352,15 +340,13 @@ class GetClanMembersHandler(HttpHandler):
         self,
         db: Session,
         request: fnt.RequestBase,
-        path: list[str],
-        query: dict[str, str],
+        resource_id: int | None,
+        query: dict[str, int],
     ) -> Reply:
         return _json(
             [
                 row._asdict()
-                for row in storage.select_muis_clan_members(
-                    db, {"clan": _uint(path[2])}
-                )
+                for row in storage.select_muis_clan_members(db, {"clan": resource_id})
             ]
         )
 
@@ -374,12 +360,10 @@ class AnnouncementsHandler(HttpHandler):
         self,
         db: Session,
         request: fnt.RequestBase,
-        path: list[str],
-        query: dict[str, str],
+        resource_id: int | None,
+        query: dict[str, int],
     ) -> Reply:
-        return _json(
-            [row._asdict() for row in announcements(db, _uint(query["app_id"]))]
-        )
+        return _json([row._asdict() for row in announcements(db, query["app_id"])])
 
 
 class UniverseStatusHandler(HttpHandler):
@@ -391,10 +375,10 @@ class UniverseStatusHandler(HttpHandler):
         self,
         db: Session,
         request: fnt.RequestBase,
-        path: list[str],
-        query: dict[str, str],
+        resource_id: int | None,
+        query: dict[str, int],
     ) -> Reply:
-        return _json(world_status(db, _uint(query["app_id"])))
+        return _json(world_status(db, query["app_id"]))
 
 
 class UnknownResourceHandler(HttpHandler):
@@ -406,7 +390,7 @@ class UnknownResourceHandler(HttpHandler):
         self,
         db: Session,
         request: fnt.RequestBase,
-        path: list[str],
-        query: dict[str, str],
+        resource_id: int | None,
+        query: dict[str, int],
     ) -> Reply:
         return Reply(status=404)

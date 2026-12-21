@@ -1,8 +1,14 @@
 from typing import Literal
 
+from pydantic import JsonValue
+
 import core.contracts.gateway as gateway
-import core.contracts.web_command as web_command
 
 
-class BFMCRequest(gateway.FlatRequest, web_command.WebCommand):
+class ClanCommand(gateway.Message):
+    action: str
+    params: dict[str, JsonValue] | None
+
+
+class BFMCRequest(gateway.FlatRequest, ClanCommand):
     listener: Literal["BFMC"] = "BFMC"

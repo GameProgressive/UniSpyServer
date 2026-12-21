@@ -49,6 +49,8 @@ def decode(command: Command, operation: str) -> Command:
                 item.name, item.password = cstr(raw[46:78]), cstr(raw[78:110])
             case "GetUniverseInformation":
                 item.mask = unpack_from("<I", raw, 26)[0]
+                item.include_news = bool(item.mask & 2)
+                item.include_online = bool(item.mask & 64)
             case "CreateGame":
                 (
                     item.app,
@@ -99,4 +101,7 @@ def decode(command: Command, operation: str) -> Command:
                 item.content = raw[26:50]
     except struct.error:
         item.malformed = True
+    if operation in ("AdmitServer", "AdmitPlayer"):
+        item.malformed |= len(raw) not in (106, 107)
+        item.server_only = command.tag == 0 and len(raw) == 107
     return command.model_copy(update={"application": item, "payload": b""})

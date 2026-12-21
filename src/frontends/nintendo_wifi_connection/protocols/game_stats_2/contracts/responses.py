@@ -12,6 +12,27 @@ class GameStats2Response(ResponseBase):
     def build(self) -> None:
         from .encoding import rankings
 
+        r = self._result
+        r.headers = {
+            "Content-Type": "text/plain; charset=utf-8"
+            if r.export_rows is not None
+            else "text/html",
+            "Server": "GSTPRDSTATSWEB2",
+            "X-Powered-By": "ASP.NET",
+        }
+        if r.outcome:
+            r.body = {
+                "invalid_profile": "invalid Gamestats2 profile ID",
+                "configuration_unavailable": "Gamestats2 configuration unavailable",
+                "invalid_challenge": "invalid Gamestats2 challenge",
+                "storage_unavailable": "Gamestats2 storage unavailable",
+                "missing_data": "missing Gamestats2 data",
+                "invalid_data": "invalid Gamestats2 data",
+                "profile_is_banned": "Gamestats2 profile is banned",
+                "done": "done",
+                "unknown_title": "unknown Gamestats2 title",
+                "forbidden": "forbidden",
+            }[r.outcome].encode()
         if self._result.page is not None:
             self._result.body = rankings(*self._result.page)
         if self._result.export_rows is not None:
@@ -20,8 +41,8 @@ class GameStats2Response(ResponseBase):
 
 
 def export(rows):
-    from datetime import datetime, UTC
     import base64
+    from datetime import UTC, datetime
 
     body = bytearray()
     for group, row in rows:

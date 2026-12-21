@@ -1,6 +1,5 @@
 """PostgreSQL NAS storage. The HTTP router owns the request transaction."""
 
-from backends.services.account_grants import owns
 import secrets
 from datetime import timedelta
 
@@ -14,6 +13,7 @@ from backends.library.database.protocols.nintendo_wifi_connection import (
     DwcNasLogins,
     DwcNasProfiles,
 )
+from backends.services.account_grants import owns
 from backends.services.partner_auth.wire import opaque_token_hash
 from core.settings import runtime_options
 
@@ -252,6 +252,7 @@ def save_login(
     profileid: int,
     client_ip: str,
     devtime: str | None,
+    login_day: int | None,
 ) -> None:
     age = retention()
     if age is not None:
@@ -267,6 +268,7 @@ def save_login(
                 "profileid": sa.bindparam("profileid"),
                 "ip_address": sa.bindparam("ip_address"),
                 "devtime": sa.bindparam("devtime"),
+                "login_day": sa.bindparam("login_day"),
             }
         )
         .execution_options(dml_strategy="orm"),
@@ -278,15 +280,16 @@ def save_login(
             "profileid": profileid,
             "ip_address": client_ip.partition("%")[0],
             "devtime": devtime,
+            "login_day": login_day,
         },
     )
 
 
-def login_devtime(db: Session, token: str) -> str | None:
-    """Return the console clock for DLS1 token-date selection during retention."""
+def login_day(db: Session, token: str) -> int | None:
+    """Return the console day of year for DLS1 token-date selection during retention."""
     age = retention()
     return db.scalar(
-        sa.select(DwcNasLogins.devtime)
+        sa.select(DwcNasLogins.login_day)
         .select_from(DwcNasLogins)
         .where(
             sa.and_(

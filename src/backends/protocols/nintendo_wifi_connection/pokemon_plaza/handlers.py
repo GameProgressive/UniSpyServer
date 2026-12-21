@@ -16,13 +16,7 @@ from . import data as storage
 from .requests import PokemonPlazaRequest
 from .responses import PokemonPlazaResponse
 
-_BASE = "/pokemondpds/web/enc/lobby/"
 _STATE_PATH = "/internal/pkmn-plaza/runtime-state"
-_GET = {
-    "getSchedule.asp": "schedule",
-    "getVIP.asp": "vip",
-    "getQuestionnaire.asp": "questionnaire",
-}
 
 
 def _update(db: Session, request: fnt.PokemonPlazaRequest) -> NintendoHttpPayload:
@@ -82,11 +76,8 @@ class PokemonPlazaHandler(HandlerBase[PokemonPlazaRequest]):
     ) -> NintendoHttpPayload:
         if request.path == _STATE_PATH:
             return _update(db, request)
-        route = request.path.removeprefix(_BASE)
-        if not request.path.startswith(_BASE) or (
-            route not in _GET
-            and route not in ("checkProfile.asp", "submitQuestionnaire.asp")
-        ):
+        route = request.action
+        if route not in {"schedule", "vip", "questionnaire", "profile", "submit"}:
             return plain("unknown pokemon plaza route", 404)
         if request.method not in ("GET", "POST"):
             return NintendoHttpPayload(status=405)
@@ -100,12 +91,12 @@ class PokemonPlazaHandler(HandlerBase[PokemonPlazaRequest]):
         if isinstance(result, NintendoHttpPayload):
             return result
         pid, body = result
-        if route == "checkProfile.asp":
-            if request.size != 168:
+        if route == "profile":
+            if request.invalid_shape:
                 return plain("invalid plaza profile request", 400)
             storage.insert_pkmn_plaza_profiles(db, {"pid": pid, "data": body})
             return _binary(request.echo)
-        if route == "submitQuestionnaire.asp":
+        if route == "submit":
             if request.questionnaire is None:
                 return plain("invalid plaza questionnaire submission", 400)
             values = request.questionnaire
@@ -131,4 +122,4 @@ class PokemonPlazaHandler(HandlerBase[PokemonPlazaRequest]):
         state = storage.select_pkmn_plaza_runtime(db).mappings().first()
         if state is None:
             return plain("pkmn-plaza runtime state is not provisioned", 503)
-        return PokemonPlazaResult(state_data=bytes(state[_GET[route]]))
+        return PokemonPlazaResult(state_data=bytes(state[route]))

@@ -16,7 +16,3 @@ CMD ["python", "-m", "backends.server"]
 FROM runtime AS frontend
 COPY src/frontends/ frontends/
 CMD ["python", "-m", "frontends.app"]
-
-# Preserve the default combined image for source-based Compose builds.
-FROM backend AS combined
-COPY src/frontends/ frontends/

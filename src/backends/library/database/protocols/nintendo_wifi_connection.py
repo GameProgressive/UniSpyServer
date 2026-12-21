@@ -237,6 +237,7 @@ class DwcNasLogins(ProtocolBase):
     gsbrcd = mapped_column(sa.String, nullable=True)
     ip_address = mapped_column(pg.INET, nullable=True)
     devtime = mapped_column(sa.Text, nullable=True)
+    login_day = mapped_column(sa.Integer, nullable=True)
     issued_at = mapped_column(sa.DateTime(timezone=True), nullable=False)
 
 

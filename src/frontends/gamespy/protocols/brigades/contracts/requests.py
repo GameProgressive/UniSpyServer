@@ -1,14 +1,60 @@
-from frontends.verification.certificate import authenticate
 from xml.etree import ElementTree as ET
 
 from pydantic import BaseModel
 
 import core.contracts.gamespy.brigades_requests as fnt
 from core.contracts.gateway import Request
-from core.contracts.soap import repeated
+from frontends.library.transport.soap import repeated
 from frontends.library.transport.xml import credentials, operation
+from frontends.verification.certificate import authenticate
 
 from ..abstractions.contracts import RequestBase
+
+
+def _identifier(value: object) -> int:
+    if isinstance(value, str):
+        raw = value.strip()
+        if not raw.isascii() or not raw.isdigit() or len(raw) > 10:
+            raise ValueError("Invalid unsigned integer")
+        return int(raw)
+    if type(value) is not int:
+        raise ValueError("Invalid identifier")
+    return value
+
+
+def _normalize(fields, model):
+    for spec in model.model_fields.values():
+        key = spec.alias
+        if key not in fields:
+            continue
+        value = fields[key]
+        if key in ("Role", "Brigade") and isinstance(value, dict):
+            _normalize(value, fnt.Role if key == "Role" else fnt.Brigade)
+        elif key == "EntitlementIDs":
+            fields[key] = [_identifier(item) for item in value]
+        elif key == "DateCreated":
+            from datetime import datetime
+
+            if not isinstance(value, str):
+                raise ValueError
+            if not value.strip():
+                fields.pop(key)
+            else:
+                created = datetime.fromisoformat(value.strip())
+                if created.tzinfo is None:
+                    raise ValueError
+                fields[key] = created.timestamp()
+        elif key.endswith("ID") or key in {
+            "BrigadeHistoryEntryType",
+            "BrigadeRecruitingType",
+            "MaxResults",
+            "OnBrigade",
+            "Statuses",
+            "RecruitingType",
+        }:
+            fields[key] = _identifier(value)
+        elif isinstance(value, str):
+            fields[key] = value.strip()
 
 
 class BrigadesRequest(fnt.BrigadesRequest, RequestBase):
@@ -44,12 +90,32 @@ class BrigadesRequest(fnt.BrigadesRequest, RequestBase):
                         for key in ("EntitlementIDs", "ExtraParams"):
                             if key in fields:
                                 fields[key] = repeated(fields, key)
+                        _normalize(fields, fnt.BrigadeFields)
                         values["fields"] = fnt.BrigadeFields.model_validate(fields)
                         command = fnt.BrigadesCommand(**values)
                     except ValueError:
                         command = fnt.BrigadesCommand(
                             command_name=decoded.command_name, malformed=True
                         )
+            from .wire import ACTIONS
+
+            header = (
+                next(
+                    (
+                        v
+                        for k, v in data_dict.get("headers", {}).items()
+                        if k.lower() == "soapaction"
+                    ),
+                    "",
+                )
+                .strip()
+                .strip('"')
+                .split("/")[-1]
+            )
+            if command.command_name not in ACTIONS or (
+                header and header != command.command_name
+            ):
+                command = fnt.BrigadesCommand(malformed=True)
             data_dict["body"] = b""
         data_dict.update(dict(command))
         data = BrigadesRequest(**data_dict)

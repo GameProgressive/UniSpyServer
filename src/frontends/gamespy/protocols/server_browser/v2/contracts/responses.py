@@ -4,6 +4,7 @@ from frontends.gamespy.protocols.query_report.aggregates.peer_room_info import (
     PeerRoomInfo,
 )
 
+from ...rooms import gamespy_fields
 from ..abstractions.contracts import (
     AdHocResponseBase,
     ResponseBase,
@@ -167,7 +168,7 @@ class P2PGroupRoomListResponse(ServerListUpdateOptionResponseBase):
             group_id_bytes = room.group_id.to_bytes(length=4)
             self._buffer.extend(group_id_bytes)
             # get gamespy format dict
-            gamespy_dict = room.get_gamespy_dict()
+            gamespy_dict = gamespy_fields(room)
             for key in self._result.keys:
                 self._buffer.append(NTS_STRING_FLAG)
                 value = gamespy_dict[key] if key in gamespy_dict.keys() else ""

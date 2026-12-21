@@ -1,7 +1,5 @@
 """DME connection admission, SCE-RT relay, MGCL and NAT address probes."""
 
-from core.settings import runtime_options
-
 from sqlalchemy import RowMapping
 from sqlalchemy.orm import Session
 
@@ -21,11 +19,10 @@ from core.contracts.sony_computer_entertainment import dme_commands as api
 from core.contracts.sony_computer_entertainment.commands import (
     Application,
     RelaySource,
-    record,
+    Reply,
 )
 from core.contracts.sony_computer_entertainment.commands import Push as Delivery
-from core.contracts.sony_computer_entertainment.commands import Reply
-
+from core.settings import runtime_options
 
 from . import data as storage
 from . import requests as req
@@ -38,13 +35,11 @@ def _count(db: Session, world: int | None) -> int:
     return storage.select_dme_clients(db, {"world": world}).scalar_one()
 
 
-def _admit(
-    db: Session, request: Request, channel: Channel, kind: int, data: Application
-) -> Reply:
-    if kind not in (0, 0x15) or data.size not in (106, 107):
+def _admit(db: Session, request: Request, channel: Channel, data: Application) -> Reply:
+    if data.malformed:
         return Reply(close=True)
     world, app = data.world, data.app
-    if kind == 0 and data.size == 107:
+    if data.server_only:
         world = None  # Medius 1.08 MGCL server, without a game client slot.
     session, access = data.key, data.access
     account = authenticate(db, app, session, access)
@@ -96,7 +91,7 @@ def _admit(
 def _deliver(
     db: Session,
     client: RowMapping,
-    kind: int,
+    kind: str,
     payload: bytes,
     flag: int,
     *,
@@ -108,7 +103,7 @@ def _deliver(
     ).mappings()
     source = RelaySource(
         player_id=client["player_id"],
-        peer_ip=client["peer_ip"] if kind in (8, 9) else "",
+        peer_ip=client["peer_ip"] if kind in ("joined", "left") else "",
     )
     deliveries = []
     for peer in recipients(
@@ -121,7 +116,7 @@ def _deliver(
                         host=peer["udp_ip"],
                         port=peer["udp_port"],
                         source_port=udp_port,
-                        tag=kind,
+                        event=kind,
                         source=source,
                         body=payload,
                     )
@@ -132,7 +127,7 @@ def _deliver(
             deliveries.append(
                 Delivery(
                     connection_id=target.connection_id,
-                    tag=kind,
+                    event=kind,
                     source=source,
                     body=payload,
                 )
@@ -141,24 +136,24 @@ def _deliver(
 
 
 def _notify(db: Session, client: RowMapping, joined: bool) -> list[Delivery]:
-    return _deliver(db, client, 8 if joined else 9, b"", 8)
+    return _deliver(db, client, "joined" if joined else "left", b"", 8)
 
 
 def _relay(
     db: Session,
     client: RowMapping,
-    kind: int,
+    kind: str,
     packet: Application,
     udp_port: int | None = None,
 ) -> list[Delivery]:
     """Broadcast, single recipient or bit list. Always replace the source id."""
     if client["world_id"] is None or not client["ready"]:
         return []
-    if kind == 2:
+    if kind == "Broadcast":
         flag, mask = 1, -1
-    elif kind == 3 and not packet.malformed and 0 <= packet.target < 10:
+    elif kind == "Unicast" and not packet.malformed and 0 <= packet.target < 10:
         flag, mask = 4, packet.mask
-    elif kind == 4 and not packet.malformed:
+    elif kind == "Multicast" and not packet.malformed:
         flag, mask = 2, packet.mask
     else:
         return []
@@ -168,7 +163,7 @@ def _relay(
     return _deliver(
         db,
         client,
-        3,
+        "message",
         payload,
         flag,
         mask=mask,
@@ -177,7 +172,7 @@ def _relay(
 
 
 def _bind(db: Session, request: Request, data: Application) -> dict | None:
-    if data.size < 17:
+    if data.malformed:
         return None
     world, app, slot = data.world, data.app, data.target
     params = {
@@ -245,7 +240,7 @@ class ServiceHandler(HandlerBase[req.RequestBase]):
         raise NotImplementedError
 
 
-def _game_session(ch: Channel, code: int, payload: Application) -> Reply:
+def _game_session(ch: Channel) -> Reply:
     return Reply(details=dict(status=0, session=ch.session_key, access=ch.access_key))
 
 
@@ -263,24 +258,24 @@ def _close(db: Session, channel: Channel) -> Reply:
 
 
 def _ready(
-    db: Session, channel: Channel, client: RowMapping, kind: int, data: Application
+    db: Session, channel: Channel, client: RowMapping, kind: str, data: Application
 ) -> Reply:
     params = {"id": channel.connection_id}
     result = Reply()
     if (
-        kind in (0x17, 0x21, 0x23)
+        kind in ("Ready", "ReadyTcp", "ReadyRequire")
         and client["world_id"] is not None
         and not client["ready"]
     ):
         storage.update_dme_clients_handle(db, params)
         result.deliveries = _notify(db, client, True)
-    if kind in (0x17, 0x23) and client["world_id"] is not None:
+    if kind in ("Ready", "ReadyRequire") and client["world_id"] is not None:
         version = runtime_options.get("UNISPY_DME_SERVER_VERSION", "2.10.0009")
         result.details = dict(count=_count(db, client["world_id"]), version=version)
-    elif kind in (0x0D, 0x21):
+    elif kind in ("SetReceiveFlag", "ReadyTcp"):
         flag = data.mask
         storage.update_dme_clients_4(db, {**params, "flag": flag})
-        if kind == 0x21:
+        if kind == "ReadyTcp":
             result.details = dict(ready=True)
     return result
 
@@ -329,7 +324,7 @@ class EchoHandler(ServiceHandler):
         client: RowMapping,
         payload: Application,
     ) -> Reply:
-        return Reply(records=[record(5, request.payload)])
+        return Reply()
 
 
 class AdmitServerHandler(ServiceHandler):
@@ -341,7 +336,7 @@ class AdmitServerHandler(ServiceHandler):
         ch = load(db, request, "dme")
         if ch.established:
             return _close(db, ch)
-        return _admit(db, request, ch, request.tag, request.application)
+        return _admit(db, request, ch, request.application)
 
 
 class AdmitPlayerHandler(ServiceHandler):
@@ -353,7 +348,7 @@ class AdmitPlayerHandler(ServiceHandler):
         ch = load(db, request, "dme")
         if ch.established:
             return _close(db, ch)
-        return _admit(db, request, ch, request.tag, request.application)
+        return _admit(db, request, ch, request.application)
 
 
 class ReadyHandler(ServiceHandler):
@@ -369,7 +364,7 @@ class ReadyHandler(ServiceHandler):
         client: RowMapping,
         payload: Application,
     ) -> Reply:
-        return _ready(db, ch, client, 23, payload)
+        return _ready(db, ch, client, request.operation, payload)
 
 
 class ReadyRequireHandler(ServiceHandler):
@@ -385,7 +380,7 @@ class ReadyRequireHandler(ServiceHandler):
         client: RowMapping,
         payload: Application,
     ) -> Reply:
-        return _ready(db, ch, client, 35, payload)
+        return _ready(db, ch, client, request.operation, payload)
 
 
 class ReadyTcpHandler(ServiceHandler):
@@ -401,7 +396,7 @@ class ReadyTcpHandler(ServiceHandler):
         client: RowMapping,
         payload: Application,
     ) -> Reply:
-        return _ready(db, ch, client, 33, payload)
+        return _ready(db, ch, client, request.operation, payload)
 
 
 class SetReceiveFlagHandler(ServiceHandler):
@@ -417,7 +412,7 @@ class SetReceiveFlagHandler(ServiceHandler):
         client: RowMapping,
         payload: Application,
     ) -> Reply:
-        return _ready(db, ch, client, 13, payload)
+        return _ready(db, ch, client, request.operation, payload)
 
 
 class BroadcastHandler(ServiceHandler):
@@ -433,7 +428,7 @@ class BroadcastHandler(ServiceHandler):
         client: RowMapping,
         payload: Application,
     ) -> Reply:
-        return Reply(deliveries=_relay(db, client, 2, payload))
+        return Reply(deliveries=_relay(db, client, request.operation, payload))
 
 
 class UnicastHandler(ServiceHandler):
@@ -449,7 +444,7 @@ class UnicastHandler(ServiceHandler):
         client: RowMapping,
         payload: Application,
     ) -> Reply:
-        return Reply(deliveries=_relay(db, client, 3, payload))
+        return Reply(deliveries=_relay(db, client, request.operation, payload))
 
 
 class MulticastHandler(ServiceHandler):
@@ -465,7 +460,7 @@ class MulticastHandler(ServiceHandler):
         client: RowMapping,
         payload: Application,
     ) -> Reply:
-        return Reply(deliveries=_relay(db, client, 4, payload))
+        return Reply(deliveries=_relay(db, client, request.operation, payload))
 
 
 class EndGameHandler(ServiceHandler):
@@ -481,7 +476,7 @@ class EndGameHandler(ServiceHandler):
         client: RowMapping,
         payload: Application,
     ) -> Reply:
-        if payload.size >= 23:
+        if not payload.malformed:
             storage.update_dme_clients_mgcl(db, {"cid": ch.connection_id})
         return Reply()
 
@@ -499,13 +494,13 @@ class StartGameHandler(ServiceHandler):
         client: RowMapping,
         payload: Application,
     ) -> Reply:
-        if payload.size < 58:
+        if payload.malformed:
             return Reply()
         app = payload.app
         if app > 0 and app != ch.app_id:
             return Reply(details=dict(status=-13))
         storage.update_dme_clients_2(db, {"cid": ch.connection_id})
-        return _game_session(ch, 0x0403, payload)
+        return _game_session(ch)
 
 
 class BeginGameSessionHandler(ServiceHandler):
@@ -521,10 +516,10 @@ class BeginGameSessionHandler(ServiceHandler):
         client: RowMapping,
         payload: Application,
     ) -> Reply:
-        if payload.size < 78:
+        if payload.malformed:
             return Reply()
         storage.update_dme_clients_3(db, {"cid": ch.connection_id})
-        return _game_session(ch, 0x0203, payload)
+        return _game_session(ch)
 
 
 class AddressProbeHandler(ServiceHandler):
@@ -555,7 +550,7 @@ class EchoDatagramHandler(ServiceHandler):
     response: res.EchoDatagramResponse
 
     def run(self, db: Session, request: fnt.RequestBase) -> Reply:
-        return Reply(records=[record(5, request.payload)])
+        return Reply()
 
 
 class BroadcastDatagramHandler(ServiceHandler):
@@ -577,7 +572,7 @@ class BroadcastDatagramHandler(ServiceHandler):
             deliveries=_relay(
                 db,
                 source,
-                request.tag,
+                request.operation.removesuffix("Datagram"),
                 request.application,
                 request.server_port,
             )
@@ -603,7 +598,7 @@ class UnicastDatagramHandler(ServiceHandler):
             deliveries=_relay(
                 db,
                 source,
-                request.tag,
+                request.operation.removesuffix("Datagram"),
                 request.application,
                 request.server_port,
             )
@@ -629,7 +624,7 @@ class MulticastDatagramHandler(ServiceHandler):
             deliveries=_relay(
                 db,
                 source,
-                request.tag,
+                request.operation.removesuffix("Datagram"),
                 request.application,
                 request.server_port,
             )

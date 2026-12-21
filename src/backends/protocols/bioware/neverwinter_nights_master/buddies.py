@@ -5,8 +5,8 @@ from sqlalchemy.orm import Session
 from core.contracts.neverwinter_nights_master import Command
 
 from . import data as storage
+from .limits import setting
 from .registry import reap
-from .limits import MAX_PACKET, setting
 
 
 def _list(db: Session, account: str) -> dict:
@@ -17,7 +17,9 @@ def _list(db: Session, account: str) -> dict:
     )
 
 
-def _update(db: Session, account: str, buddy: str, add: bool) -> dict:
+def _update(
+    db: Session, account: str, buddy: str, add: bool, cost: int, budget: int
+) -> dict:
     params = {"account": account, "buddy": buddy}
     # Lock one list for both the byte-budget check and the mutation.
     storage.select_update(db, params)
@@ -26,9 +28,9 @@ def _update(db: Session, account: str, buddy: str, add: bool) -> dict:
         return dict(outcome=0)
     row = storage.select_biomaster_buddies_update(db, params).one()
     if not row.present:
-        if row.used + 16 + len(buddy.encode()) > MAX_PACKET:
+        if cost <= 0 or row.used + cost > budget:
             return dict(outcome=1)
-        storage.insert_biomaster_buddies(db, params)
+        storage.insert_biomaster_buddies(db, dict(params, cost=cost))
     return dict(outcome=0)
 
 
@@ -48,7 +50,14 @@ def _set_availability(db: Session, account: str, value: int) -> dict:
 def buddies(db: Session, cmd: Command) -> dict:
     account = cmd.name
     if cmd.tag in {"BMBA", "BMBC"}:
-        return _update(db, account, cmd.buddy, cmd.tag == "BMBA")
+        return _update(
+            db,
+            account,
+            cmd.buddy,
+            cmd.tag == "BMBA",
+            cmd.contact_cost,
+            cmd.contact_budget,
+        )
     if cmd.tag == "BMFG":
         return _set_availability(db, account, cmd.value)
     if cmd.tag == "BMBE":

@@ -50,5 +50,9 @@ class Switcher(OperationSwitcher):
                 decode,
             )
 
+            invalid = operation == "GetUniverseInformation" and (
+                len(command.payload) < 38 or command.code != 51201
+            )
             command = decode(command, operation)
+            command.application.malformed |= invalid
         return command

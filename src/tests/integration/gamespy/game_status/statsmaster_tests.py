@@ -2,7 +2,6 @@ from frontends.verification.operations import player_proof
 
 """GameStats native SDK fixtures and database-backed processor lifecycle."""
 
-from core.settings import runtime_options
 import json
 import unittest
 from pathlib import Path
@@ -27,22 +26,26 @@ from backends.protocols.gamespy.game_status.handlers import AuthGameHandler
 from backends.protocols.gamespy.game_status.requests import AuthGameRequest as Envelope
 from core.contracts.base import ClientInfo
 from core.contracts.game_status.exceptions import GSException
+from core.settings import runtime_options
 from frontends.gamespy.protocols.game_status.applications.client import Client
 from frontends.gamespy.protocols.game_status.applications.client import (
     ClientInfo as GameInfo,
 )
 from frontends.gamespy.protocols.game_status.contracts.requests import (
     AuthGameRequest,
-    game_proof,
     NewGameRequest,
     UpdateGameRequest,
+    game_proof,
 )
 
 
 def render_text(*args):
-    from frontends.gamespy.protocols.game_status.applications.web import render_page
+    from frontends.gamespy.protocols.game_status.applications.web import (
+        render_page,
+        statistics_query,
+    )
 
-    page = sm.render(*args)
+    page = sm.render(args[0], **statistics_query(*args[1:]))
     return render_page(page) if page is not None else None
 
 

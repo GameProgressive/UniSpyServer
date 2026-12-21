@@ -16,6 +16,8 @@ def insert_np_accounts(db: Session, params):
         .values(
             {
                 "npid": sa.bindparam("name"),
+                "contact_cost": sa.bindparam("contact_cost"),
+                "contact_budget": sa.bindparam("contact_budget"),
                 "online_name": sa.bindparam("online"),
                 "avatar_url": sa.bindparam("avatar"),
                 "email": sa.bindparam("email"),
@@ -357,24 +359,11 @@ def select_np_accounts_fits(db: Session, params):
     return db.execute(
         sa.select(
             sa.func.count().label("total"),
-            (
-                sa.func.coalesce(
-                    sa.func.sum(
-                        sa.func.octet_length(SceNpAccounts.npid) + sa.literal(2)
-                    ),
-                    sa.literal(0),
-                )
-                + sa.select(
-                    (
-                        sa.func.octet_length(np_accounts_alias.online_name)
-                        + sa.func.octet_length(np_accounts_alias.avatar_url)
-                    )
-                    + sa.literal(27)
-                )
-                .select_from(np_accounts_alias)
-                .where(np_accounts_alias.user_id == sa.bindparam("uid"))
-                .scalar_subquery()
-            ).label("used"),
+            sa.func.coalesce(sa.func.sum(SceNpAccounts.contact_cost), 0).label("used"),
+            sa.select(np_accounts_alias.contact_budget)
+            .where(np_accounts_alias.user_id == sa.bindparam("uid"))
+            .scalar_subquery()
+            .label("budget"),
         ).select_from(
             sa.join(SceNpAccounts, contacts, (contacts.c.id == SceNpAccounts.user_id))
         ),

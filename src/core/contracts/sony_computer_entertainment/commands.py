@@ -11,6 +11,9 @@ class Application(Message):
     grant_envelope: str = ""
     code: int = -1
     size: int = 0
+    include_online: bool = False
+    include_news: bool = False
+    server_only: bool = False
     malformed: bool = False
     message_id: bytes = b""
     access: str = Field(default="", repr=False)
@@ -42,7 +45,8 @@ class Application(Message):
 
 class Command(Message):
     application: Application = Field(default_factory=Application)
-    parameters: dict[str, str] | None = {}
+    resource_id: int | None = None
+    parameters: dict[str, int] | None = {}
     stats: dict | None = None
     oversized: bool = False
     operation: str
@@ -69,11 +73,13 @@ class RelaySource(Message):
 
 
 class Push(Delivery):
+    event: str = ""
     source: RelaySource | None = None
     tag: int | None = Field(default=None, ge=0, le=127)
 
 
 class Reply(Message, core.ResultBase):
+    resource: dict | list | None = None
     details: dict | None = None
     status: int = 200
     body: bytes = Field(default=b"", repr=False)
@@ -83,7 +89,3 @@ class Reply(Message, core.ResultBase):
 
     client_index: int = 0
     count: int = 1
-
-
-def record(tag: int, payload: bytes) -> Record:
-    return Record(tag=tag, payload=payload)

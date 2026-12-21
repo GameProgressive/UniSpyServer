@@ -12,23 +12,20 @@ from .requests import BFMCRequest
 from .responses import BFMCResponse
 
 _READ = {
-    "/BFMC/Stats/getplayerinfo.aspx": statistics.player_info,
-    "/BFMC/Stats/stats.aspx": statistics.leaderboard,
-    "/BFMC/Clans/leaderboard.aspx": clans.leaderboard,
-    "/BFMC/Clans/claninfo.aspx": clans.info,
-    "/BFMC/Clans/clanmembers.aspx": clans.members,
+    "statistics.player_info": statistics.player_info,
+    "statistics.leaderboard": statistics.leaderboard,
+    "clans.leaderboard": clans.leaderboard,
+    "clans.info": clans.info,
+    "clans.members": clans.members,
 }
 _WRITE = {
-    f"/BFMC/Clans/{cmd}.aspx": cmd
-    for cmd in (
-        "createclan",
-        "updateclan",
-        "disband",
-        "changerank",
-        "addmember",
-        "deletemember",
-        "clanmessage",
-    )
+    "createclan",
+    "updateclan",
+    "disband",
+    "changerank",
+    "addmember",
+    "deletemember",
+    "clanmessage",
 }
 
 
@@ -44,16 +41,14 @@ class BFMCHandler(HandlerBase[BFMCRequest]):
         self._result = self._process(self._session, self._request.data)
 
     def _process(self, db: Session, request: fnt.BFMCRequest) -> BFMCResult:
-        if request.method not in ("GET", "POST", "HEAD"):
-            return BFMCResult(status=405)
         try:
-            params = dict(request.parameters())
-            if request.path in _READ:
-                body = _READ[request.path](db, params)
-            elif request.path in _WRITE:
-                if request.method == "HEAD":
-                    return BFMCResult(status=405)
-                body = clans.mutate(db, _WRITE[request.path], params)
+            params = request.params
+            if params is None:
+                raise ValueError
+            if request.action in _READ:
+                body = _READ[request.action](db, params)
+            elif request.action in _WRITE:
+                body = clans.mutate(db, request.action, params)
             else:
                 return BFMCResult(status=404)
         except ValueError:
@@ -62,5 +57,4 @@ class BFMCHandler(HandlerBase[BFMCRequest]):
             return BFMCResult(status=503, data={"outcome": "ERROR"})
         return BFMCResult(
             data=body if isinstance(body, dict) else {"outcome": body},
-            headers={"content-type": "text/plain", "cache-control": "no-store"},
         )

@@ -14,5 +14,8 @@ def fields_for(raw: object) -> dict[str, str]:
         key = parts[index].lower()
         if not key or key in fields:
             raise ValueError("duplicate or missing field")
-        fields[key] = parts[index + 1]
+        value = parts[index + 1]
+        if key.startswith("player_") and len(value.encode("utf-16-le")) > 510:
+            raise ValueError("Invalid player name")
+        fields[key] = value
     return fields

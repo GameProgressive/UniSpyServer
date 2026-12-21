@@ -142,17 +142,15 @@ class WAPPHandler(HandlerBase[WAPPRequest]):
         asset = storage.select_wapp_assets_handle(db, {"path": path}).one_or_none()
         if not asset:
             return WAPPResult(status=404)
-        modified = asset.last_modified.astimezone(UTC)
-        headers = {
-            "ETag": asset.etag,
-            "Last-Modified": format_datetime(modified, usegmt=True),
-            "Server": "WiiApp",
-        }
-        headers["Content-Type"] = asset.content_type
-        headers["Content-Length"] = str(asset.size)
+        metadata = dict(
+            asset_modified=asset.last_modified.timestamp(),
+            asset_size=asset.size,
+            asset_type=asset.content_type,
+            asset_tag=asset.etag,
+        )
         if request.method == "HEAD":
-            return WAPPResult(headers=headers)
+            return WAPPResult(**metadata)
         body = storage.select_wapp_assets(db, {"path": path})
         if body is None:
             return WAPPResult(status=404)
-        return WAPPResult(body=bytes(body), headers=headers)
+        return WAPPResult(body=bytes(body), **metadata)

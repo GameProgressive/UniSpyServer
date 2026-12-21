@@ -4,7 +4,7 @@ import logging
 from contextlib import asynccontextmanager
 from functools import partial
 
-import core.contracts.gamespy.quic_relay.wire as wire
+import frontends.gamespy.protocols.quic_relay.contracts.wire as wire
 from core.configs import CONFIG
 from core.contracts.gamespy.quic_relay.settings import Relay, load
 from core.settings import runtime_options

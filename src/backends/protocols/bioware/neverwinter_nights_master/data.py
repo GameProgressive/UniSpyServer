@@ -73,6 +73,7 @@ def insert_biomaster_buddies(db: Session, params):
             {
                 "account": sa.bindparam("account", type_=sa.Text),
                 "buddy": sa.bindparam("buddy"),
+                "contact_cost": sa.bindparam("cost"),
             }
         )
         .execution_options(dml_strategy="orm"),
@@ -84,9 +85,7 @@ def select_biomaster_buddies_update(db: Session, params):
     return db.execute(
         sa.select(
             sa.func.coalesce(
-                sa.func.sum(
-                    sa.func.octet_length(BiowareBiomasterBuddies.buddy) + sa.literal(8)
-                ),
+                sa.func.sum(BiowareBiomasterBuddies.contact_cost),
                 sa.literal(0),
             ).label("used"),
             sa.func.bool_or(

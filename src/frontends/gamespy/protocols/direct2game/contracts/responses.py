@@ -34,7 +34,9 @@ def build_reply(data: results.Direct2GameResult) -> Response:
     )
     result = ET.SubElement(response, data.command_name + "Result")
     render(result, {"status": {"code": data.code, "message": data.message}})
-    render(result, data.payload)
+    from .presentation import present
+
+    render(result, present(data.payload))
     return Response(
         headers={"content-type": "text/xml; charset=utf-8"},
         body=ET.tostring(

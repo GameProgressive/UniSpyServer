@@ -1,7 +1,11 @@
 name: unispy
 services:
   public_api:
-    image: unispy-python
+    image: unispy-frontend:local
+    build:
+      context: ../../..
+      dockerfile: docker/Dockerfile
+      target: frontend
     restart: unless-stopped
     stop_grace_period: 40s
     profiles:
@@ -14,7 +18,7 @@ services:
     ports:
     - 127.0.0.1:8114:8114
     command: python -u -m frontends.public_api.protocols.service.applications.server_launcher --deployment=public_api
-    pull_policy: never
+    pull_policy: build
 networks:
   default:
     name: unispy

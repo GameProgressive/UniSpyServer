@@ -35,6 +35,7 @@ _LOAD = Callable[[int, int], dict]
 def profile_grants() -> dict[str, dict[str, str]] | None:
     import json
     from pathlib import Path
+
     from core.settings import runtime_options
 
     path = runtime_options.get("UNISPY_GAMESTATS_KEYS_FILE")
@@ -275,7 +276,9 @@ def persistent(db: Session, game: str, pid: int, index: int) -> dict[str, int] |
     return thug.persistent(config.package, _skaters(db, game), pid, index)
 
 
-def render(db: Session, game: str, page: str, pid: str = "") -> dict | None:
+def render(
+    db: Session, game: str, page: str, pid: int = 0, category: int = 0
+) -> dict | None:
     config = db.get(StatsProcessor, game)
     if not config or not config.enabled:
         return None
@@ -284,19 +287,19 @@ def render(db: Session, game: str, page: str, pid: str = "") -> dict | None:
 
         day = int(datetime.now(UTC).timestamp() // 86400)
         return thug.render(config.package, _skaters(db, game), day, page)
-    if config.package == "st_highscore" and re.fullmatch(r"top_[123]\.txt", page):
+    if config.package == "st_highscore" and page == "best" and category in (1, 2, 3):
         from sqlalchemy import func
 
         best = db.scalar(
             select(func.min(StatsScore.values_json["best"].as_integer())).where(
-                StatsScore.game_name == game, StatsScore.category == int(page[4])
+                StatsScore.game_name == game, StatsScore.category == category
             )
         )
         return dict(best=best or 0)
     ratings = config.package == "st_rank"
-    if page != ("playerratings.asp" if ratings else "playertimes.asp"):
+    if page != ("ratings" if ratings else "times"):
         return None
-    if not re.fullmatch(r"[0-9]{1,10}", pid) or not 0 < int(pid) < 2**31:
+    if not 0 < pid < 2**31:
         return dict(values=[])
     values = {
         r.category: r.values_json

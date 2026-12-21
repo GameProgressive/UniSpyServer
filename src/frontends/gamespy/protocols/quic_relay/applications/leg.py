@@ -1,6 +1,6 @@
 import asyncio
 
-import core.contracts.gamespy.quic_relay.wire as wire
+import frontends.gamespy.protocols.quic_relay.contracts.wire as wire
 from frontends.library.network.relay.forwarder import UdpForwarder
 
 from ..aggregates.enums import NatCommand

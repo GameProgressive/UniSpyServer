@@ -7,9 +7,9 @@ from pydantic import BaseModel
 import core.contracts.gamespy.direct2game_requests as fnt
 from core.contracts.gamespy.direct2game_requests import checked
 from core.contracts.gateway import Request
-from core.contracts.soap import object_field as child
-from core.contracts.soap import repeated, uint
-from core.contracts.soap import scalar as field
+from frontends.library.transport.soap import object_field as child
+from frontends.library.transport.soap import repeated, uint
+from frontends.library.transport.soap import scalar as field
 from frontends.library.transport.xml import credentials, operation
 from frontends.verification.certificate import authenticate
 
@@ -101,6 +101,19 @@ class Direct2GameRequest(fnt.Direct2GameRequest, RequestBase):
                         command = fnt.Direct2GameCommand(
                             command_name=decoded.command_name, malformed=True
                         )
+            from .wire import ENDPOINTS
+
+            header = (
+                data_dict.get("headers", {})
+                .get("soapaction", "")
+                .strip()
+                .strip('"')
+                .rsplit("/", 1)[-1]
+            )
+            if command.command_name not in ENDPOINTS.get(data_dict["path"], set()) or (
+                header and header != command.command_name
+            ):
+                command = fnt.Direct2GameCommand(malformed=True)
             data_dict["body"] = b""
         data_dict.update(dict(command))
         data = Direct2GameRequest(**data_dict)

@@ -1,10 +1,7 @@
 """GameStats2 HTTP dispatch, one-use challenges and operator export."""
 
-from core.settings import runtime_options
-
 import re
 import time
-from datetime import UTC, datetime
 from ipaddress import ip_address
 
 from sqlalchemy.exc import SQLAlchemyError
@@ -13,35 +10,21 @@ from sqlalchemy.orm import Session
 import core.contracts.nintendo_wifi_connection.game_stats_2_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 from core.contracts.nintendo_wifi_connection.rankings import (
-    MAX_CATEGORY,
     UINT32_MAX,
+    GameStats2Result,
     Upload,
 )
-from core.contracts.nintendo_wifi_connection.rankings import (
-    GameStats2Result,
-)
+from core.settings import runtime_options
 
 from . import data
-
 from .requests import GameStats2Request
 from .responses import GameStats2Response
 
 _PREFIX = "UNISPY_DWC_GAMESTATS2_"
-_ROUTE = re.compile(r"/([a-zA-Z0-9_-]+)/web/(client/(?:get|put)2?|admin/getcsv)\.asp")
 
 
-def _reply(
-    body: bytes, status: int = 200, media: str = "text/html"
-) -> GameStats2Result:
-    return GameStats2Result(
-        status=status,
-        body=body,
-        headers={
-            "Content-Type": media,
-            "Server": "GSTPRDSTATSWEB2",
-            "X-Powered-By": "ASP.NET",
-        },
-    )
+def _reply(outcome: str = "", status: int = 200) -> GameStats2Result:
+    return GameStats2Result(status=status, outcome=outcome)
 
 
 def _enabled(db: Session, title: str) -> bool:
@@ -78,49 +61,15 @@ def _admin_allowed(client_ip: str) -> bool:
     return ip_address(client_ip) in allowed
 
 
-def _csv(db: Session, title: str, query: dict[str, str]) -> GameStats2Result:
-    try:
-        sort = query.get("sort", "0")
-        if sort not in {"0", "1"}:
-            raise ValueError("invalid sort")
-        region = _uint(query.get("region", "255"), "region", 1)
-        pid = _uint(query["pid"], "pid") if "pid" in query else None
-        category = (
-            _uint(query["category"], "category", 0, MAX_CATEGORY)
-            if "category" in query
-            else None
-        )
-        limit = _uint(query.get("limit", "100"), "limit", 1, 5000)
-    except ValueError as exc:
-        return _reply(str(exc).encode(), 400)
-    since = 0
-    if "since" in query:
-        try:
-            since = int(
-                datetime.strptime(query["since"], "%Y-%m-%d-%H-%M-%S")
-                .replace(tzinfo=UTC)
-                .timestamp()
-            )
-        except ValueError:
-            return _reply(b"invalid since", 400)
-    result = _reply(b"", media="text/plain; charset=utf-8")
-    result.export_rows = list(
-        data.export(db, title, sort == "1", region, pid, category, limit, since)
-    )
-    return result
-
-
 def _client(
     db: Session,
     title: str,
     endpoint: str,
     request: fnt.GameStats2Request,
 ) -> GameStats2Result:
-    query = request.fields
-    try:
-        pid = _uint(query.get("pid", ""), "Gamestats2 profile ID")
-    except ValueError:
-        return _reply(b"invalid Gamestats2 profile ID", 400)
+    pid = request.profile
+    if pid is None:
+        return _reply("invalid_profile", 400)
     now = int(time.time())
     if not request.redeem_lease:
         try:
@@ -130,26 +79,26 @@ def _client(
                 1,
             )
         except ValueError:
-            return _reply(b"Gamestats2 configuration unavailable", 500)
+            return _reply("configuration_unavailable", 500)
         if len(request.lease_id) != 32:
-            return _reply(b"invalid challenge", 400)
+            return _reply("invalid_challenge", 400)
         if not data.issue(db, title, endpoint, pid, request.lease_id, now, ttl):
-            return _reply(b"Gamestats2 storage unavailable", 500)
-        return _reply(b"")
+            return _reply("storage_unavailable", 500)
+        return _reply("")
     if not request.has_data:
-        return _reply(b"missing Gamestats2 data", 400)
+        return _reply("missing_data", 400)
     if not data.consume(db, title, endpoint, pid, request.lease_id, now):
-        return _reply(b"invalid Gamestats2 challenge", 403)
-    command = request.upload if endpoint.startswith("put") else request.ranking
+        return _reply("invalid_challenge", 403)
+    command = request.upload if endpoint in {"put", "put2"} else request.ranking
     if command is None:
-        return _reply(b"invalid Gamestats2 data", 400)
+        return _reply("invalid_data", 400)
     if data.banned(db, title, pid, command.region):
-        return _reply(b"Gamestats2 profile is banned", 403)
+        return _reply("profile_is_banned", 403)
     if isinstance(command, Upload):
         data.upload(db, title, pid, command, now)
-        return _reply(b"done")
+        return _reply("done")
     total, rows = data.read(db, title, pid, command, now)
-    return _reply(b"").model_copy(update={"page": (command.mode, rows, total, now)})
+    return _reply("").model_copy(update={"page": (command.mode, rows, total, now)})
 
 
 class GameStats2Handler(HandlerBase[GameStats2Request]):
@@ -167,21 +116,23 @@ class GameStats2Handler(HandlerBase[GameStats2Request]):
         self._result = self._process(self._session, self._request.data)
 
     def _process(self, db: Session, request: fnt.GameStats2Request) -> GameStats2Result:
-        route = _ROUTE.fullmatch(request.path)
-        if not route:
-            return _reply(b"unknown Gamestats2 route", 404)
-        if request.method != "GET":
-            return _reply(b"method not allowed", 405)
-        title = route[1].lower()
-        query = request.fields
+        title = request.title
+        if request.action not in ("get", "get2", "put", "put2", "export"):
+            return GameStats2Result(status=404)
         try:
             with db.begin_nested():
                 if not _enabled(db, title):
-                    return _reply(b"unknown Gamestats2 title", 404)
-                if route[2] == "admin/getcsv":
+                    return _reply("unknown_title", 404)
+                if request.action == "export":
                     if not _admin_allowed(request.client_ip):
-                        return _reply(b"forbidden", 403)
-                    return _csv(db, title, query)
-                return _client(db, title, request.path.rsplit("/", 1)[1], request)
+                        return _reply("forbidden", 403)
+                    if not request.export_options:
+                        return GameStats2Result(status=400)
+                    return GameStats2Result(
+                        export_rows=list(
+                            data.export(db, title, *request.export_options)
+                        )
+                    )
+                return _client(db, title, request.action, request)
         except SQLAlchemyError:
-            return _reply(b"Gamestats2 storage unavailable", 500)
+            return _reply("storage_unavailable", 500)

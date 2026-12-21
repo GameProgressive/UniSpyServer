@@ -1,8 +1,20 @@
 from typing import Literal
 
-import core.contracts.gateway as gateway
-import core.contracts.web_command as web_command
+from core.contracts.gateway import FlatRequest, Message
 
 
-class PTRequest(gateway.FlatRequest, web_command.WebCommand):
+class PatchCommand(Message):
+    action: Literal["subscription", "download", "usage", "version"]
+    uid: int | None = None
+    email: str = ""
+    game: str = ""
+    file_id: int = 0
+    product: int = 0
+    version: str = ""
+    dist: int = 0
+    unique: str | None = None
+    track: bool = False
+
+
+class PTRequest(FlatRequest, PatchCommand):
     listener: Literal["PT"] = "PT"

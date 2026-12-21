@@ -2,7 +2,6 @@
 
 import json
 from copy import deepcopy
-from datetime import datetime
 from uuid import uuid4
 
 import sqlalchemy as sa
@@ -13,19 +12,20 @@ from backends.library.database.protocols.gamespy import GamespyDirect2gameOrders
 
 from . import data as storage
 from .catalog import FREE_ACCOUNT
-from .wire import Order, checked, collection, fields, money, time_string
-from .wire import add as append_record
+from .wire import Order, checked
 
-_MESSAGES = {
-    1: "Success",
-    23: "Catalog item does not exist",
-    31: "Catalog pricing changed",
-    42: "Billing account not found",
-    60: "Billing failed",
-    61: "Billing pending",
-    63: "Insufficient funds",
-    100: "One or more order items are invalid",
-}
+
+def _receipt_data(parent, order, root, date, status, lines, *, purchased):
+    parent.setdefault("receipts", []).append(
+        dict(
+            order=order,
+            root=root,
+            timestamp=date.timestamp(),
+            status=status,
+            lines=lines,
+            purchased=purchased,
+        )
+    )
 
 
 def _account_status(db: Session, actor: int, game: int, account: int) -> int:
@@ -97,7 +97,7 @@ def quote(db: Session, actor: int, game: int, order: Order, data: dict) -> None:
             "lines": statuses,
         },
     ).scalar_one()
-    _render(data, order, root, date, status, statuses, purchased=False)
+    _receipt_data(data, order, root, date, status, statuses, purchased=False)
 
 
 def _attach(db: Session, actor: int, game: int, order: Order) -> list[int] | None:
@@ -124,7 +124,7 @@ def _attach(db: Session, actor: int, game: int, order: Order) -> list[int] | Non
                     "fileid": row.file_id,
                     "sequence": row.sequence,
                     "assettype": row.asset_type,
-                    "version": str(row.version).removesuffix(".0"),
+                    "version": row.version,
                     "name": row.name,
                 }
             )
@@ -261,13 +261,13 @@ def history(db: Session, actor: int, game: int, token: str, data: dict) -> None:
         .mappings()
         .all()
     )
-    listing = collection(data, "orderpurchases", len(rows))
+    data.update(history=True, receipts=[])
     for row in rows:
-        _receipt(listing, row)
+        _receipt(data, row)
 
 
 def _receipt(parent: dict, row: RowMapping) -> None:
-    _render(
+    _receipt_data(
         parent,
         row["purchase"],
         row["root_order_id"],
@@ -276,84 +276,3 @@ def _receipt(parent: dict, row: RowMapping) -> None:
         row["line_status"],
         purchased=True,
     )
-
-
-def _validation(parent: dict, code: int, *, line: bool = False) -> None:
-    prefix = "orderitem" if line else "order"
-    fields(
-        append_record(parent, prefix + "validation"),
-        isvalid=str(code in (1, 61)).lower(),
-        message=_MESSAGES[code],
-        **{prefix + "statuscode": code},
-    )
-
-
-def _render(
-    parent: dict,
-    order: Order,
-    root: str,
-    date: datetime,
-    status: int,
-    lines: list[int],
-    *,
-    purchased: bool,
-) -> None:
-    node = append_record(parent, "orderpurchase" if purchased else "ordertotal")
-    fields(
-        node,
-        accountid=order["accountid"],
-        culturecode=order["culturecode"],
-        currencycode=order["currencycode"],
-        subtotal=money(order["subtotal"]),
-        tax=money(order["tax"]),
-        total=money(order["total"]),
-        rootorderid=root,
-    )
-    _validation(node, status)
-    fields(node, **{"datepurchased" if purchased else "datequoted": time_string(date)})
-    _render_items(node, order["items"], lines, purchased=purchased)
-
-
-def _render_items(
-    parent: dict, items: list[Order], lines: list[int], *, purchased: bool
-) -> None:
-    tag = "orderitempurchase" if purchased else "orderitemtotal"
-    listing = collection(parent, tag + "s", len(items))
-    for item, code in zip(items, lines, strict=True):
-        node = append_record(listing, tag)
-        fields(
-            node,
-            itemid=item["itemid"],
-            externalid=item["externalid"],
-            name=item["name"],
-            price=money(item["price"]),
-            tax=money(item["tax"]),
-            quantity=item["quantity"],
-            subtotal=money(item["subtotal"]),
-            total=money(item["total"]),
-        )
-        _validation(node, code, line=True)
-        if purchased:
-            licenses = item.get("licenses", {})
-            keys = collection(node, "licenses", len(licenses))
-            for name, key in sorted(licenses.items()):
-                fields(append_record(keys, "license"), licensekey=key, licensename=name)
-            downloads = item.get("downloads", [])
-            files = collection(node, "downloads", len(downloads))
-            for download in downloads:
-                fields(
-                    append_record(files, "download"),
-                    **{
-                        name: download[name]
-                        for name in (
-                            "downloadurlid",
-                            "fileid",
-                            "sequence",
-                            "assettype",
-                            "version",
-                            "name",
-                        )
-                    },
-                )
-            nested = item.get("children", [])
-            _render_items(node, nested, [1] * len(nested), purchased=True)

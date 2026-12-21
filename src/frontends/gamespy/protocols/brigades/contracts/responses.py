@@ -1,6 +1,5 @@
 from xml.etree import ElementTree as ET
 
-from core.contracts.gamespy.brigades_results import LISTS
 from core.contracts.gateway import Response
 from frontends.library.transport.xml import render
 
@@ -35,6 +34,21 @@ def build_reply(data: results.BrigadesResult) -> Response:
         data.message,
         data.rows,
     )
+
+    def format_dates(values):
+        from datetime import UTC, datetime
+
+        return {
+            key: datetime.fromtimestamp(value, UTC).isoformat(timespec="seconds")
+            if key in ("DisbandDate", "CreatedDate", "DateAdded", "DateCreated")
+            and isinstance(value, (float, int))
+            else format_dates(value)
+            if isinstance(value, dict)
+            else value
+            for key, value in values.items()
+        }
+
+    rows = [format_dates(row) for row in rows]
 
     def _add(node, tag, value):
         render(node, {tag: value})
@@ -73,3 +87,23 @@ def build_reply(data: results.BrigadesResult) -> Response:
             )
         )
     return Response(body=xml, headers={"Content-Type": "text/xml; charset=utf-8"})
+
+
+LISTS = {
+    "BrigadeSearch": ("BrigadeList", "Brigade"),
+    "BrigadesByProfileIDGet": ("BrigadeList", "Brigade"),
+    "PlayerSearch": ("PlayerList", "BrigadeMember"),
+    "BrigadeMemberListByStatusGet": ("BrigadeMemberList", "BrigadeMember"),
+    "BrigadeMembersByBrigadeIDGet": ("BrigadeMemberList", "BrigadeMember"),
+    "EntitlementListByGameIDGet": ("EntitlementList", "Entitlement"),
+    "RoleListByBrigadeIDGet": ("RoleList", "Role"),
+    "RoleEntitlementListGet": ("RoleEntitlementList", "RoleEntitlement"),
+    "RoleEntitlementListByRoleIDGet": ("RoleEntitlementList", "RoleEntitlement"),
+    "RoleEntitlementListByEntitlementIDGet": ("RoleEntitlementList", "RoleEntitlement"),
+    "BrigadeMemberBrigadeListByStatusGet": (
+        "BrigadeMemberWithBrigadeList",
+        "BrigadeMemberWithBrigade",
+    ),
+    "BrigadeHistoryGet": ("HistoryList", "HistoryEntry"),
+    "BrigadeMatchHistoryGet": ("HistoryList", "HistoryEntry"),
+}

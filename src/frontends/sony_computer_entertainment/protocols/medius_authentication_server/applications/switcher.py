@@ -47,5 +47,17 @@ class Switcher(OperationSwitcher):
                 decode,
             )
 
+            minimum = {
+                "BeginSession": 30,
+                "ConfirmSession": 50,
+                "ServerVersion": 40,
+                "GetMyAddress": 40,
+                "CreateAccount": 110,
+                "Login": 104,
+                "Logout": 40,
+                "EndSession": 40,
+            }.get(operation, 0)
+            short = len(command.payload) < minimum
             command = decode(command, operation)
+            command.application.malformed |= short
         return command

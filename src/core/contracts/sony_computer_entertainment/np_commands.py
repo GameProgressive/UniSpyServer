@@ -9,6 +9,8 @@ from .np import MAX_PAYLOAD
 
 class Command(Message):
     grant_envelope: str = ""
+    contact_budget: int | None = Field(default=None, ge=0)
+    contact_cost: int | None = Field(default=None, gt=0)
     operation: str
     code: int | None = Field(default=None, ge=0, le=65535)
     values: list[str] = Field(default_factory=list, repr=False, max_length=5)
@@ -21,7 +23,7 @@ class Command(Message):
 
 
 class Event(Message):
-    command: int
+    command: Literal["requested", "accepted", "removed", "presence"]
     name: str
     online: bool
     connection_id: str = ""
@@ -85,6 +87,8 @@ class LoginRequest(Command):
 
 class LoginResult(Reply):
     grant_envelope: str = ""
+    contact_budget: int | None = Field(default=None, ge=0)
+    contact_cost: int | None = Field(default=None, gt=0)
     operation: Literal["Login"] = "Login"
 
 

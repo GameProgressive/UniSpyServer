@@ -29,6 +29,7 @@ class BiowareBiomasterBuddies(ProtocolBase):
     __table_args__: ClassVar = {"schema": "bioware"}
     account = mapped_column(sa.Text, primary_key=True)
     buddy = mapped_column(sa.Text, primary_key=True)
+    contact_cost = mapped_column(sa.Integer, nullable=False)
 
 
 class BiowareBiomasterCdkeys(ProtocolBase):

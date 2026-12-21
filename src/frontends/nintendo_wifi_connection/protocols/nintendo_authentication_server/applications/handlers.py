@@ -1,4 +1,5 @@
 from frontends.library.passwords import enroll, lookup, unlock
+
 from ..abstractions.handler import CmdHandlerBase
 from ..contracts import requests, responses, results
 
@@ -12,7 +13,7 @@ class NASHandler(CmdHandlerBase):
         fields = self.fields.get("fields")
         if fields:
             raw = fields.pop("passwd", "")
-            action = fields.get("action", "").strip().lower()
+            action = fields.pop("action", "").strip().lower()
             if (
                 raw.strip()
                 and "\0" not in raw

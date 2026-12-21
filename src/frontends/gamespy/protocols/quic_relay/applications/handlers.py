@@ -1,7 +1,7 @@
 import asyncio
 import secrets
 
-import core.contracts.gamespy.quic_relay.wire as wire
+import frontends.gamespy.protocols.quic_relay.contracts.wire as wire
 from frontends.library.transport.local import LocalHandler
 
 from ..abstractions.handler import RouteHandler

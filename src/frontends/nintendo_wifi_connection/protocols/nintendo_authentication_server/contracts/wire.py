@@ -26,7 +26,70 @@ def exchange(name, request, path, post):
         except ValueError:
             envelope["fields"] = None
     import secrets
+    from datetime import datetime
 
+    from core.contracts.nintendo_wifi_connection.http import Response
+
+    if len(request.body) > 16 * 1024:
+        return Response(status=413)
+    if request.path == "/" and request.method not in ("GET", "HEAD"):
+        return Response(status=405)
+    if request.path not in ("/", "/ac", "/pr"):
+        return Response(status=404)
+    if request.path != "/" and request.method != "POST":
+        return Response(status=405)
+    if request.method == "POST" and envelope.get("fields") is None:
+        return Response(status=400, body=b"invalid form body")
+    fields = envelope.get("fields") or {}
+    if request.path == "/pr":
+        envelope.update(
+            account_action="filter",
+            words=fields["words"].split("\t") if fields.get("words") else [],
+            fields={},
+        )
+    elif request.path == "/":
+        envelope["account_action"] = "health"
+    else:
+        raw = fields.pop("passwd", "")
+        fields = {k: v.strip() for k, v in fields.items() if v.strip()}
+        action = fields.get("action", "").lower()
+        op = {"acctcreate": "create", "svcloc": "locate", "login": "login"}.get(
+            action, "unknown"
+        )
+        uid = fields.get("userid", "")
+        branch = fields.get("gsbrcd", "")
+        game = fields.get("gamecd", "") or (
+            branch[:4] if _BRANCH.fullmatch(branch) else ""
+        )
+        profile = fields.get("profileid", "")
+        profile = int(profile) if re.fullmatch("[0-9]{1,10}", profile) else 0
+        if op in ("login", "locate") and (
+            not re.fullmatch("[0-9]{1,20}", uid)
+            or not re.fullmatch("[A-Za-z0-9]{4}", game)
+            or any("\x00" in v for v in fields.values())
+        ):
+            op = "invalid"
+        svc = fields.get("svc")
+        envelope.update(
+            account_action=op,
+            user_id=int(uid) if op in ("login", "locate") else 0,
+            game_code=game,
+            profile_id=profile if profile < 2**32 else 0,
+            needs_host=svc in ("9000", "9001"),
+            service_token=svc != "9000",
+            service_host=request.headers.get("host", "").partition(",")[0].strip(),
+        )
+        if re.fullmatch("[0-9]{12}", fields.get("devtime", "")):
+            try:
+                envelope["login_day"] = (
+                    datetime.strptime(fields["devtime"], "%y%m%d%H%M%S")
+                    .timetuple()
+                    .tm_yday
+                    - 1
+                )
+            except ValueError:
+                pass
+        envelope["fields"] = dict(fields, passwd=raw)
     envelope["issued_token"] = secrets.token_hex(16)
     login = (envelope.get("fields") or {}).get("action", "").strip().lower() == "login"
     if login:

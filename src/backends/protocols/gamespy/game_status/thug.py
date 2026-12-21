@@ -92,7 +92,7 @@ def _players(fields: dict[str, str], count: int) -> dict[int, tuple[str, int, in
         nick = fields.get(f"player_{index}", "Pro-Skater")
         score = _integer(fields, f"score_{index}")
         combo = _integer(fields, f"combo_{index}")
-        if not nick or len(nick.encode("utf-16-le")) > 510 or _CONTROL.search(nick):
+        if not nick or _CONTROL.search(nick):
             raise ValueError("Invalid player name")
         if score < 0 or combo < 0:
             raise ValueError("Missing or negative score or combo")
@@ -201,16 +201,16 @@ def persistent(package: str, rows: Rows, pid: int, category: int) -> dict[str, i
 def render(package: str, rows: Rows, day: int, page: str) -> dict | None:
     """Select public standings without modifying stored rows."""
     if package not in LEVELS or page not in (
-        "ratings.txt",
-        "hs_at.txt",
-        "bc_at.txt",
-        "hs_mo.txt",
-        "bc_mo.txt",
+        "skaters",
+        "score",
+        "combo",
+        "recent_score",
+        "recent_combo",
     ):
         return None
     levels = LEVELS[package]
     ratings = _ratings(rows, len(levels))
-    if page == "ratings.txt":
+    if page == "skaters":
         order = sorted(ratings, key=lambda pid: (-ratings[pid], pid))
         return dict(
             scores=[
@@ -222,8 +222,8 @@ def render(package: str, rows: Rows, day: int, page: str) -> dict | None:
                 for pid in order[:50]
             ]
         )
-    metric = "score" if page.startswith("hs") else "combo"
-    recent = page.endswith("_mo.txt")
+    metric = "score" if page in ("score", "recent_score") else "combo"
+    recent = page in ("recent_score", "recent_combo")
     entries: dict[int, list[tuple[int, int, int, str]]] = defaultdict(list)
     for (pid, category), row in rows.items():
         value = row.get(metric, 0)

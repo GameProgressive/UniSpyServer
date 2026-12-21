@@ -2,6 +2,8 @@ from .http import NintendoHttpResultBase
 
 
 class PokemonGTSResult(NintendoHttpResultBase):
+    notice: str | None = None
+    wrapper_error: bool = False
     """Backend result for pokemon global trade station."""
 
     battle: tuple[int, list[bytes], list[bytes]] | None = None

@@ -46,6 +46,9 @@ contains only the shared forwarding contracts.
 
 ## Frontend deployment and trust boundaries
 
+- Resolve game download paths, conditional responses, packet budgets and per-entry sizes in the existing Frontend. Persist normalized values and enforce business quotas in Backend. Keep Core limited to shared contracts.
+- Build the separate frontend and backend image targets. Preserve Chat and QR opaque message forwarding without interpreting the payload or calling Frontend from Backend.
+
 All game protocol calculations run on the player's device in the existing
 Frontend. This includes wire decoding and encoding, challenge/response, login
 proofs, certificate validation, friend request signatures, product keys,

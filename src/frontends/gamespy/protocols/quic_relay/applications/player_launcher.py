@@ -3,7 +3,7 @@ import asyncio
 import ipaddress
 import logging
 
-import core.contracts.gamespy.quic_relay.wire as wire
+import frontends.gamespy.protocols.quic_relay.contracts.wire as wire
 from core.configs import CONFIG
 from frontends.library.network.relay.session import expire
 from frontends.relay.quic.transport import reconnect

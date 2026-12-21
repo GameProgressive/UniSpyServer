@@ -1,7 +1,5 @@
 """Legacy GameSpy Arcade HTTP endpoints."""
 
-import re
-
 from sqlalchemy.orm import Session
 
 import core.contracts.gamespy.arcade_requests as fnt
@@ -9,72 +7,95 @@ from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.gamespy.patch_tracking import file_download
 from core.contracts.gamespy.arcade_results import ArcadeResult
 
-from . import arena, catalog, chatclub, documents, media
+from . import arena, chatclub, media
 from . import data as storage
-from .common import Params, authenticated, content, number, plain, redirect
+from .common import authenticated
 from .requests import ArcadeRequest
 from .responses import ArcadeResponse
 
 
-def _features(db: Session, p: Params) -> ArcadeResult:
-    user = number(p["userid"])
-    game_servers = number(p.get("gameservers", "0"), bits=8) == 1
-    features = (
-        storage.select_pt_subscriptions(db, {"uid": user, "servers": game_servers})
-        or []
-    )
-    return content(b"", "text/xml; charset=utf-8").model_copy(
-        update={"catalog": dict(features=list(features))}
-    )
-
-
-def _dispatch(db: Session, request: fnt.ArcadeRequest) -> ArcadeResult:
-    path = request.path
-    headers = {k.lower(): v for k, v in request.headers.items()}
-    host = re.sub(r":\d+$", "", headers.get("host", "").strip().lower()).rstrip(".")
-    mime = headers.get("content-type", "")
-    params = request.params
-    if path == "/GetPlayerLadderRatings.aspx":
-        return arena.ratings(db, request, host, params.get("gp", ""))
-    if path.startswith("/software/imglib/"):
-        return media.serve(db, request, params, mime)
-    if path == "/crashupload.aspx":
-        if request.method != "POST":
-            return ArcadeResult(status=405, headers={"allow": "POST"})
-        return media.crash(db, request, params, mime)
-    if request.method == "POST" and path in {"/search/", "/search/search_result.aspx"}:
-        return arena.search_form(request, host)
-    if request.method not in {"GET", "HEAD"}:
-        return ArcadeResult(status=405, headers={"allow": "GET, HEAD"})
-    if path.startswith("/software/services/"):
-        return catalog.serve(db, request, params)
-    if path == "/software/downtime.txt":
-        return plain("_")
-    if path == "/users/features.asmx/GetFeatures":
-        return _features(db, params)
-    if path == "/software/chatclubs/club.aspx":
-        return content(b"").model_copy(update={"catalog": chatclub.command(db, params)})
-    if path == "/ws/search":
-        if host != "gws.ign.com":
-            return ArcadeResult(status=404 if host else 400)
-        return catalog.search(db, params)
-    if path == "/dlfileraw.asp":
-        return ArcadeResult.model_validate(
-            file_download(db, params, arcade=True), from_attributes=True
-        )
-    if path == "/download.aspx":
-        return documents.download(db, params)
-    if path in {"/demospy/rpatch.asp", "/demospy/upatch.asp"}:
-        if not authenticated(db, params):
-            return ArcadeResult(status=403)
-        file_id = number(params["file"], signed=True)
-        return redirect(f"http://www.fileplanet.com/download.aspx?f={file_id}")
-    if path == "/launchgame.aspx":
-        number(params["f"], signed=True)
-        return ArcadeResult(status=404)
-    if re.fullmatch(r"[a-z0-9-]+\.arenasdk\.gamespy\.com", host):
-        return arena.sdk(db, request, host)
-    return documents.serve(db, request, host, params)
+def _dispatch(db: Session, r: fnt.ArcadeRequest) -> ArcadeResult:
+    match r.action:
+        case "ratings":
+            return arena.ratings(db, r, r.host, r.grant)
+        case "standings":
+            return arena.sdk(db, r, r.host)
+        case "store_file" | "store_image":
+            return media.store(db, r)
+        case "file" | "image":
+            read = (
+                storage.select_arcade_user_files
+                if r.action == "file"
+                else storage.select_arcade_profile_images
+            )
+            blob = read(db, {"path": r.asset_path})
+            return (
+                ArcadeResult(body=bytes(blob))
+                if blob is not None
+                else ArcadeResult(status=404)
+            )
+        case "crash":
+            return media.crash(db, r)
+        case "features":
+            values = (
+                storage.select_pt_subscriptions(
+                    db, {"uid": r.owner, "servers": r.servers}
+                )
+                or []
+            )
+            return ArcadeResult(catalog=dict(features=list(values)))
+        case "club":
+            result = chatclub.command(db, r)
+            return ArcadeResult(room_token=result.pop("secret", None), catalog=result)
+        case "download":
+            return ArcadeResult(download=file_download(db, r.file_id, r.game))
+        case "authorize":
+            return ArcadeResult(status=200 if authenticated(db, r) else 403)
+        case "services":
+            rows = storage.select_arcade_service_files(
+                db, {"files": r.include_files, "key": r.service}
+            )
+            return ArcadeResult(services=[dict(row) for row in rows.mappings()])
+        case "resource":
+            row = storage.select_arcade_services(
+                db, {"key": r.service, "name": r.asset_path, "version": r.version}
+            ).first()
+            return (
+                ArcadeResult(body=bytes(row.body), media_type=row.content_type)
+                if row
+                else ArcadeResult(status=404)
+            )
+        case "publication":
+            return ArcadeResult(
+                location=storage.select_arcade_file_publications(
+                    db, {"file": r.file_id}
+                )
+                or ""
+            )
+        case "counts":
+            rows = storage.select_game_server_caches(db)
+            return ArcadeResult(catalog={r.game: r.players for r in rows})
+        case "document":
+            row = storage.with_arcade_documents(
+                db,
+                {
+                    "host": r.host,
+                    "path": r.asset_path,
+                    "query": r.asset_query,
+                    "aliases": r.aliases,
+                },
+            ).first()
+            return (
+                ArcadeResult(
+                    body=bytes(row.body),
+                    media_type=row.content_type,
+                    cache=row.cache_control,
+                )
+                if row
+                else ArcadeResult(status=404)
+            )
+        case _:
+            return ArcadeResult(status=404)
 
 
 class ArcadeHandler(HandlerBase[ArcadeRequest]):
@@ -94,13 +115,4 @@ class ArcadeHandler(HandlerBase[ArcadeRequest]):
                 result = _dispatch(db, request)
         except (KeyError, ValueError):
             result = ArcadeResult(status=400)
-        except catalog.CatalogError:
-            result = ArcadeResult(status=503)
-        if request.path in {
-            "/GetPlayerLadderRatings.aspx",
-            "/software/chatclubs/club.aspx",
-            "/demospy/rpatch.asp",
-            "/demospy/upatch.asp",
-        }:
-            result.headers["cache-control"] = "no-store"
         return result

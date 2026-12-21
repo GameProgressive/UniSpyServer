@@ -10,11 +10,31 @@ class DLS1Handler(CmdHandlerBase):
     def _data_operate(self):
         from frontends.library.passwords import lookup, unlock
 
-        if self._request.path == "/download" and self.fields.get("pairs"):
-            pairs = self.fields["pairs"]
-            raw = dict(pairs).get("passwd", "").strip()
-            self.fields["pairs"] = [p for p in pairs if p[0] != "passwd"]
+        if self._request.path == "/download" and self._request.method == "POST":
+            fields = {key: value.strip() for key, value in self.fields.pop("pairs", [])}
+            raw = fields.pop("passwd", "")
+            self.fields.update(
+                game_code=fields["gamecd"].upper(),
+                download_action=fields["action"].lower(),
+                filters={
+                    k: fields[k]
+                    for k in ("attr1", "attr2", "attr3", "contents", "token")
+                    if k in fields
+                },
+                page_size=_page(fields.get("num", ""), None),
+                start=_page(fields.get("offset", ""), 0),
+            )
             if raw:
-                grant = unlock("dls1", raw.encode(), lookup(self))
-                self.fields["pairs"].append(["passwd", grant])
+                self.fields["grant"] = unlock("dls1", raw.encode(), lookup(self))
         super()._data_operate()
+        if self._request.path == "/download" and self._request.method == "POST":
+            from .download import format_download
+
+            format_download(self._result, self._request, fields)
+
+
+def _page(value: str, default: int | None) -> int | None:
+    value = value.removeprefix("+")
+    if value.isascii() and value.isdecimal() and len(value) <= 20:
+        return min(int(value), 2**63 - 1)
+    return default

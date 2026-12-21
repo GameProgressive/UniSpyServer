@@ -18,7 +18,6 @@ from backends.protocols.nintendo_wifi_connection.pokemon import plain
 from core.contracts.nintendo_wifi_connection.http import NintendoHttpPayload
 from core.contracts.nintendo_wifi_connection.pokemon import Query
 
-
 from .records import Criteria
 
 _OK = 1
@@ -174,14 +173,7 @@ def _save_pending(
 def _offer(
     db: Session, generation: int, pid: int, data: Query, now: int, exchange: bool
 ) -> bytes | NintendoHttpPayload:
-    size = 292 if generation == 4 else 296
-    expected = (296 if exchange else 292) if generation == 4 else 432
-    if (
-        data.size != expected
-        or data.criteria is None
-        or data.payload is None
-        or len(data.payload) != size
-    ):
+    if data.invalid_shape or data.criteria is None or data.payload is None:
         action = "exchange" if exchange else "post"
         return plain(f"invalid worldexchange {action} body", 400)
     record = data.payload
@@ -274,7 +266,7 @@ def _offer(
 def _finish(
     db: Session, generation: int, pid: int, data: Query, now: int, exchange: bool
 ) -> bytes | NintendoHttpPayload:
-    if data.size != 8:
+    if data.invalid_shape:
         op = "exchange_finish" if exchange else "post_finish"
         return plain(f"invalid worldexchange {op} body", 400)
     # Keep pending rows on a conflict so the client may retry before expiry.

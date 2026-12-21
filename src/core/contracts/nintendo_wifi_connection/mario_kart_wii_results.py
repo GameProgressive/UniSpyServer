@@ -1,9 +1,8 @@
 from pydantic import BaseModel
 
-from .http import NintendoHttpResultBase
-
-
 from core.contracts.gateway import Message
+
+from .http import NintendoHttpResultBase
 
 
 class Ranking(Message):
@@ -26,6 +25,8 @@ class Ghost(BaseModel):
 
 
 class MKWRaceResult(NintendoHttpResultBase):
+    modified: int | None = None
+    media_type: str = ""
     distribution: (
         tuple[int, int, int, int | None, str, str, dict, bytes, bytes, bytes] | None
     ) = None

@@ -1,28 +1,8 @@
 """GameSpy Brigades action validation and business results."""
 
-from datetime import UTC, datetime
+from datetime import datetime
 
-import core.contracts.gamespy.brigades_requests as fnt
-from core.contracts.gamespy.brigades_results import LISTS
 from core.contracts.gamespy.brigades_results import BrigadesResult
-from core.contracts.soap import scalar
-
-ACTIONS = set(LISTS) | {
-    "BrigadeUpdate",
-    "BrigadeDisband",
-    "BrigadeByIDGet",
-    "BrigadeMemberPerformAction",
-    "RoleUpdate",
-    "RoleRemove",
-    "RoleEntitlementUpdate",
-    "RoleEntitlementRemove",
-    "BrigadeLogoUpdate",
-    "BrigadeMessageSend",
-    "BrigadeMemberMessageSend",
-    "BrigadeMemberUpdate",
-    "BrigadeMemberPromoteLeader",
-    "BrigadeMemberEmailAndNickUpdate",
-}
 
 _MESSAGES = {
     4: "Brigade name already exists",
@@ -57,18 +37,12 @@ class Rejected(Exception):
         self.code = code
 
 
-def parse(request: fnt.BrigadesRequest, soap_action: str) -> str:
-    root = request.command_name
-    expected = soap_action.strip().strip('"').split("/")[-1]
-    if root not in ACTIONS or (expected and expected != root):
-        raise ValueError
-    return root
-
-
 def string(node: dict, key: str, default: str | None = None, maxlen: int = 2048) -> str:
     if default is not None and key not in node:
         return default
-    value = scalar(node, key)
+    value = node.get(key)
+    if not isinstance(value, str):
+        raise ValueError
     if len(value) > maxlen or (not value and default is None):
         raise ValueError
     return value
@@ -83,7 +57,7 @@ def number(node: dict, key: str, default: int | None = None) -> int:
 
 def _values(row: dict) -> dict:
     return {
-        name: value.astimezone(UTC).isoformat(timespec="seconds")
+        name: value.timestamp()
         if isinstance(value, datetime)
         else _values(value)
         if isinstance(value, dict)

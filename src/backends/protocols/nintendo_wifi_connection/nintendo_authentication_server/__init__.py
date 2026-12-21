@@ -1,1 +1,1 @@
-from .data import login_devtime as login_devtime
+from .data import login_day as login_day

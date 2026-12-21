@@ -1,4 +1,4 @@
-import core.contracts.gamespy.quic_relay.wire as wire
+import frontends.gamespy.protocols.quic_relay.contracts.wire as wire
 from frontends.library.transport.local import LocalSwitcher
 
 from .client import GameClient, QueryClient, RelayClient

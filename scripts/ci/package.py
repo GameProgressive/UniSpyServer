@@ -44,17 +44,28 @@ def stage(dest: Path, tag: str):
             if folder == "docker/compose":
                 if path.name == "backend.yml":
                     text = text.replace(
-                        "    build:\n      context: ../..\n      dockerfile: docker/Dockerfile\n    pull_policy: build",
+                        "    build:\n      context: ../..\n      dockerfile: docker/Dockerfile\n      target: backend\n    pull_policy: build",
                         "    pull_policy: never",
                     )
                     if "    build:" in text or "pull_policy: build" in text:
                         raise ValueError("Unexpected backend build section")
                     text = text.replace(
-                        "image: unispy-python", f"image: unispy-backend:{tag}"
+                        "image: unispy-backend:local", f"image: unispy-backend:{tag}"
                     )
                 elif path.parent.name == "frontends":
+                    text = (
+                        text.replace(
+                            "    build:\n      context: ../../..\n      dockerfile: docker/Dockerfile\n      target: frontend\n",
+                            "",
+                        )
+                        .replace(
+                            "  build:\n    context: ../../..\n    dockerfile: docker/Dockerfile\n    target: frontend\n",
+                            "",
+                        )
+                        .replace("pull_policy: build", "pull_policy: never")
+                    )
                     text = text.replace(
-                        "image: unispy-python", f"image: unispy-frontend:{tag}"
+                        "image: unispy-frontend:local", f"image: unispy-frontend:{tag}"
                     )
                 if "unispy-python" in text:
                     raise ValueError(f"Unversioned image in {path}")

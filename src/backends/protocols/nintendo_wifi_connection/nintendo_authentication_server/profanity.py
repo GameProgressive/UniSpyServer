@@ -1,8 +1,9 @@
 """NAS profanity matching across the six DWC regions."""
 
-from core.settings import runtime_options
 from functools import lru_cache
 from pathlib import Path
+
+from core.settings import runtime_options
 
 REGIONS = "ACEJKP"
 
@@ -33,20 +34,13 @@ def _terms(configured: str, path: str) -> dict[str, set[str]]:
     return groups
 
 
-def filter_words(words: str, timestamp: str) -> dict[str, str]:
+def filter_words(words: list[str]) -> dict[str, list[bool]]:
     groups = _terms(
         runtime_options.get("UNISPY_NAS_PROFANITY_TERMS", ""),
         runtime_options.get("UNISPY_NAS_PROFANITY_FILE", ""),
     )
-    entries = [_normalize(w) for w in words.split("\t")] if words else []
-    flags = {
-        f"prwords{region}": "".join(
-            "1" if word and any(term in word for term in terms) else "0"
-            for word in entries
-        )
+    entries = [_normalize(w) for w in words]
+    return {
+        region: [bool(word and any(term in word for term in terms)) for word in entries]
         for region, terms in groups.items()
     }
-    aggregate = "".join(
-        "1" if "1" in row else "0" for row in zip(*flags.values(), strict=True)
-    )
-    return {"prwords": aggregate, "returncd": "000", "datetime": timestamp, **flags}

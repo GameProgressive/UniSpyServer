@@ -1,6 +1,6 @@
 from typing import NamedTuple
 
-import core.contracts.gamespy.quic_relay.wire as wire
+import frontends.gamespy.protocols.quic_relay.contracts.wire as wire
 
 
 class Datagram(NamedTuple):

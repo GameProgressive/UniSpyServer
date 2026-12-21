@@ -1,112 +1,27 @@
 """GameSpy patch lookup, usage accounting, subscription checks and FilePlanet."""
 
-import re
 import time
 
 from sqlalchemy.orm import Session
 
 import core.contracts.gamespy.patch_tracking_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
-from core.contracts.gamespy.patch_tracking_results import PTResult
+from core.contracts.gamespy.patch_tracking_results import Download, PTResult
 
 from . import data as storage
 from .requests import PTRequest
 from .responses import PTResponse
 
-_TEXT = {"content-type": "text/plain; charset=utf-8"}
-_VERSION = "/motd/vercheck.asp"
-_BEACON = "/motd/motd.asp"
 
-
-def _number(raw: str, bits: int = 32, signed: bool = True) -> int:
-    if not re.fullmatch(r"[+-]?[0-9]+", raw):
-        raise ValueError("Invalid number")
-    value = int(raw)
-    limit = 2 ** (bits - 1 if signed else bits)
-    if not (-limit if signed else 0) <= value < limit:
-        raise ValueError("Out of range")
-    return value
-
-
-def _cookie(value: int) -> int | None:
-    """Integer arithmetic used by the original subscription client."""
-    if not 0 <= value <= (2**63 - 1) // 10:
-        return None
-    result = value * 10 - 239 - (value // 4) * 16
-    for x in range(value // 43 - 1, value // 43 + 999):
-        delta = value - (x * 128 + 183) // 3
-        if delta < 0:
-            break
-        if delta <= 21:
-            result += 256
-            break
-    return result
-
-
-def _subscription(db: Session, params: dict[str, str]) -> bytes:
-    uid = _number(params["userid"], signed=False) if "userid" in params else None
-    cookie = _cookie(_number(params["cookie"], 64)) if "cookie" in params else None
-    if (
-        uid is None
-        or not params.get("email")
-        or not storage.select_pt_subscriptions(
-            db, {"uid": uid, "email": params["email"]}
-        )
-    ):
-        return b"\\isreg\\0"
-    return b"\\isreg\\1" + (
-        f"\\cookie\\{cookie}\\".encode() if cookie is not None else b""
-    )
-
-
-def file_download(
-    db: Session, params: dict[str, str], *, arcade: bool = False
-) -> PTResult:
-    """Arcade shares the files but has a larger line buffer than the old PT SDK."""
-    headers = (
-        {
-            "content-type": "text/plain; charset=Windows-1252",
-            "cache-control": "no-cache",
-        }
-        if arcade
-        else _TEXT
-    )
-    invalid = PTResult(status=503 if arcade else 500, headers=headers)
-    # Read metadata and mirrors from one snapshot even if the catalog is republished.
-    rows = storage.with_pt_files(
-        db,
-        {
-            "id": _number(params["file"]),
-            "limit": 4097 if arcade else 33,
-            "game": params.get("gamename", "").strip().lower(),
-        },
-    ).all()
+def file_download(db: Session, file_id: int, game: str) -> Download | None:
+    rows = storage.with_pt_files(db, {"id": file_id, "limit": 4097, "game": game}).all()
     if not rows:
-        return PTResult(status=404, headers=headers)
-    lines = [rows[0].description, rows[0].size]
-    if (
-        not arcade
-        and (
-            any(not v.strip() for v in lines)
-            or len(lines[1].encode()) > 63
-            or len(rows) > 32
-        )
-        or len(rows) > 4096
-    ):
-        return invalid
-    for row in rows:
-        if row.name is not None:
-            if any(
-                (not arcade and not v.strip()) or "\t" in v for v in (row.name, row.url)
-            ):
-                return invalid
-            lines.append(f"{row.name}\t{row.url}")
-    if any(
-        (not arcade and len(line.encode()) > 253) or "\r" in line or "\n" in line
-        for line in lines
-    ):
-        return invalid
-    return PTResult(body=("\r\n".join(lines) + "\r\n").encode(), headers=headers)
+        return None
+    return Download(
+        description=rows[0].description,
+        size=rows[0].size,
+        mirrors=[(row.name, row.url) for row in rows if row.name is not None],
+    )
 
 
 def _observe(db: Session, p: dict[str, object]) -> None:
@@ -134,24 +49,6 @@ def _usage(db: Session, p: dict[str, object]) -> None:
     )
 
 
-def _patch(db: Session, p: dict[str, object]) -> PTResult:
-    route = storage.with_pt_current_versions(db, p).first()
-    if route is None:
-        return PTResult(body=b"\\newver\\0\\final\\", headers=_TEXT)
-    url = route.download_url or ""
-    if (
-        len(route.title.encode()) > 254
-        or len(url.encode()) > 100
-        or re.search(r"[\\\r\n]", route.title + url)
-    ):
-        return PTResult(status=500, headers=_TEXT)
-    body = (
-        f"\\newver\\1\\lockout\\{int(route.mandatory)}\\fpfileid\\{route.file_id or 0}"
-        f"\\newvername\\{route.title}\\dlurl\\{url}\\final\\"
-    )
-    return PTResult(body=body.encode(), headers=_TEXT)
-
-
 class PTHandler(HandlerBase[PTRequest]):
     _request: PTRequest
     _result: PTResult
@@ -164,37 +61,37 @@ class PTHandler(HandlerBase[PTRequest]):
         self._result = self._process(self._session, self._request.data)
 
     def _process(self, db: Session, request: fnt.PTRequest) -> PTResult:
-        path = request.path
-        if path not in {_VERSION, _BEACON, "/dlfileraw.asp", "/motd/validate.asp"}:
-            return PTResult(status=404)
-        if request.method not in {"GET", "HEAD"}:
-            return PTResult(status=405, headers={"allow": "GET, HEAD"})
-        if request.method == "HEAD" and path in {_VERSION, _BEACON}:
-            return PTResult(headers=_TEXT)
-        try:
-            params: dict[str, str] = {}
-            for name, value in request.parameters():
-                if name in params or "\0" in value or len(value.encode()) > 1024:
-                    raise ValueError("Invalid PT query")
-                params[name] = value
-            if path == "/dlfileraw.asp":
-                return file_download(db, params)
-            if path == "/motd/validate.asp":
-                return PTResult(body=_subscription(db, params), headers=_TEXT)
-            now = int(time.time())
-            p: dict[str, object] = {
-                "product": _number(params["productid"]),
-                "version": params["versionuniqueid"],
-                "dist": _number(params.get("distid", "0")),
-                "uid": _number(params["userid"]) if "userid" in params else None,
-                "unique": params.get("uniqueid", "").strip() or None,
-                "game": params.get("gamename", "").strip().lower() or None,
-                "ts": now,
-                "bucket": now - now % 3600,
-            }
-        except (ValueError, KeyError):
-            return PTResult(status=400, headers=_TEXT)
+
+        if request.action == "download":
+            return PTResult(
+                action="download",
+                download=file_download(db, request.file_id, request.game),
+            )
+        if request.action == "subscription":
+            return PTResult(
+                subscribed=bool(
+                    request.uid is not None
+                    and request.email
+                    and storage.select_pt_subscriptions(
+                        db, {"uid": request.uid, "email": request.email}
+                    )
+                )
+            )
+        now = int(time.time())
+        p = request.model_dump(
+            include={"uid", "unique", "product", "dist", "version", "game"}
+        )
+        p.update(ts=now, bucket=now - now % 3600, game=request.game or None)
         _observe(db, p)
-        if path == _BEACON or "userid" in params or params.get("uniqueid"):
+        if request.track:
             _usage(db, p)
-        return _patch(db, p) if path == _VERSION else PTResult(headers=_TEXT)
+        if request.action == "version":
+            route = storage.with_pt_current_versions(db, p).first()
+            if route is not None:
+                return PTResult(
+                    title=route.title,
+                    url=route.download_url or "",
+                    mandatory=bool(route.mandatory),
+                    file_id=route.file_id or 0,
+                )
+        return PTResult(action=request.action)

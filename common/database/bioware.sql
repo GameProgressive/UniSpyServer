@@ -19,6 +19,7 @@ CREATE TABLE bioware.biomaster_availability (
 CREATE TABLE bioware.biomaster_buddies (
     account text NOT NULL,
     buddy text NOT NULL,
+    contact_cost integer NOT NULL CHECK(contact_cost>0),
     CONSTRAINT biomaster_buddies_account_check CHECK (((octet_length(account) >= 1) AND (octet_length(account) <= 256))),
     CONSTRAINT biomaster_buddies_buddy_check CHECK (((octet_length(buddy) >= 1) AND (octet_length(buddy) <= 256)))
 );

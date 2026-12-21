@@ -1,12 +1,13 @@
+from ipaddress import IPv4Address
 from struct import pack
 from types import SimpleNamespace
-from frontends.sony_computer_entertainment.library.medius.text import fixed
-from core.contracts.sony_computer_entertainment.commands import record
-from ipaddress import IPv4Address
+
 from frontends.sony_computer_entertainment.library.medius.fields import (
-    net_info,
     address,
+    net_info,
 )
+from frontends.sony_computer_entertainment.library.medius.records import record
+from frontends.sony_computer_entertainment.library.medius.text import fixed
 
 
 def render(result, data, op):

@@ -25,6 +25,18 @@ def session_token() -> str:
     return secrets.token_hex(16)
 
 
+def _number(value: str | None) -> int | None:
+    if value is None:
+        return None
+    if (
+        not value.isascii()
+        or not value.removeprefix("-").isdigit()
+        or not -(2**31) <= int(value) < 2**31
+    ):
+        raise ValueError
+    return int(value)
+
+
 def exchange(name, request, path, post):
     data = WebCommand()
     body = request.body
@@ -46,8 +58,24 @@ def exchange(name, request, path, post):
     except (ValueError, ET.ParseError):
         data.pairs = None
     clean = request.model_copy(update={"query": "", "body": body})
+    parsed = {}
+    if data.pairs and len(dict(data.pairs)) == len(data.pairs):
+        query = dict(data.pairs)
+        try:
+            parsed = dict(
+                sync_action=query["p"],
+                session_token=query["tok"],
+                gsid=query["gsid"],
+                rom=_number(query.get("rom")),
+                language=_number(query.get("langcode")),
+                dream=_number(query.get("dreamw", "1")),
+            )
+        except (KeyError, ValueError):
+            pass
+    data.pairs = []
     return post(
         path,
         clean.model_dump(mode="json")
+        | parsed
         | data.model_dump(mode="json", exclude={"headers"}),
     )

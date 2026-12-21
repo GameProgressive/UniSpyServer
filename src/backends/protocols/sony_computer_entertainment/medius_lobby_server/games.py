@@ -1,12 +1,10 @@
 """App-scoped MLS game discovery, admission and server reports."""
 
-from backends.services.account_grants import owns
-
 from sqlalchemy.orm import Session
 
 from backends.protocols.sony_computer_entertainment.medius import Channel
+from backends.services.account_grants import owns
 from core.contracts.sony_computer_entertainment.commands import Application
-
 
 from . import data as storage
 
@@ -98,7 +96,7 @@ def join(db: Session, channel: Channel, payload: Application) -> dict:
 
 
 def report(db: Session, channel: Channel, payload: Application) -> None:
-    if payload.size < 386 or payload.key != channel.session_key:
+    if payload.malformed or payload.key != channel.session_key:
         return
     world, count = payload.world, payload.count
     status = payload.status

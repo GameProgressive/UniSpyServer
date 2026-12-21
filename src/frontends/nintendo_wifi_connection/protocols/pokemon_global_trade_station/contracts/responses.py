@@ -15,6 +15,13 @@ class PokemonGTSResponse(ResponseBase):
         from .records import trade
 
         r = self._result
+        if r.notice is not None:
+            r.body = (
+                f"error: {r.notice:<15}" if r.wrapper_error else r.notice
+            ).encode()
+            r.headers["Content-Type"] = "text/plain; charset=utf-8"
+        elif not r.headers and r.status == 200:
+            r.headers["Content-Type"] = "application/octet-stream"
         if r.outcome is not None:
             r.body = r.outcome.to_bytes(2, "little")
         elif r.profile_special is not None:
@@ -22,7 +29,8 @@ class PokemonGTSResponse(ResponseBase):
         elif r.trade is not None:
             r.body = trade(*r.trade)
         elif r.battle is not None:
-            r.body = battle(*r.battle)
+            generation, opponents, leaders = r.battle
+            r.body = battle(228 if generation == 4 else 240, opponents, leaders)
         elif r.search_generation:
             r.body = (bytes([1, 0]) if r.search_generation == 5 else b"") + b"".join(
                 r.offers

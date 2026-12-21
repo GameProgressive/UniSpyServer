@@ -1,7 +1,5 @@
 """Medius Authentication Server. Authentication tickets survive the MAS socket."""
 
-from core.settings import runtime_options
-from backends.services.account_grants import owns
 import time
 
 from sqlalchemy.orm import Session
@@ -15,12 +13,12 @@ from backends.protocols.sony_computer_entertainment.medius import (
     revoke,
     token_hash,
 )
+from backends.services.account_grants import owns
 from core.contracts.sony_computer_entertainment import (
     medius_authentication_server_commands as api,
 )
-from core.contracts.sony_computer_entertainment.commands import Application, record
-from core.contracts.sony_computer_entertainment.commands import Reply
-
+from core.contracts.sony_computer_entertainment.commands import Application, Reply
+from core.settings import runtime_options
 
 from . import data as storage
 from . import requests as req
@@ -224,7 +222,7 @@ class EchoHandler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        return Reply(records=[record(5, request.payload)])
+        return Reply()
 
 
 class BeginSessionHandler(ServiceHandler):
@@ -235,7 +233,7 @@ class BeginSessionHandler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        if payload.size < 30:
+        if payload.malformed:
             return Reply()
         data = payload
         if not data.issued_token:
@@ -252,7 +250,7 @@ class ConfirmSessionHandler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        if payload.size < 50:
+        if payload.malformed:
             return Reply()
         return Reply(details=dict(status=0, account_id=0))
 
@@ -265,7 +263,7 @@ class ServerVersionHandler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        if payload.size < 40:
+        if payload.malformed:
             return Reply()
         version = runtime_options.get(
             "UNISPY_MAS_SERVER_VERSION",
@@ -282,7 +280,7 @@ class GetMyAddressHandler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        if payload.size < 40:
+        if payload.malformed:
             return Reply()
         return Reply(details=dict(ip=request.client_ip))
 
@@ -295,7 +293,7 @@ class CreateAccountHandler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        if payload.size < 110:
+        if payload.malformed:
             return Reply()
         data = payload
         key = data.key
@@ -320,7 +318,7 @@ class LoginHandler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        if payload.size < 104:
+        if payload.malformed:
             return Reply()
         data = payload
         return _login(db, ch, data)
@@ -345,7 +343,7 @@ class LogoutHandler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        if payload.size < 40:
+        if payload.malformed:
             return Reply()
         data = payload
         key = data.key
@@ -369,7 +367,7 @@ class EndSessionHandler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        if payload.size < 40:
+        if payload.malformed:
             return Reply()
         data = payload
         key = data.key

@@ -24,11 +24,12 @@ from backends.library.database.protocols.gamespy import (
     GamespyDirect2gameOrders,
     GamespyDirect2gameStores,
 )
-from backends.protocols.gamespy.direct2game import wire
 from backends.protocols.gamespy.direct2game.handlers import Direct2GameHandler
 from backends.protocols.gamespy.direct2game.requests import Direct2GameRequest
 from core.contracts.gateway import Request
 from core.settings import runtime_options
+from frontends.gamespy.protocols.direct2game.contracts import wire
+from frontends.gamespy.protocols.direct2game.contracts.presentation import money
 from frontends.gamespy.protocols.direct2game.contracts.requests import parse_cents
 from frontends.gamespy.protocols.web_services.modules.auth.certificate import (
     server_data,
@@ -60,7 +61,7 @@ def purchase_input(
 class WireTests(unittest.TestCase):
     def test_money(self):
         for amount in (-(2**63), -1, 0, 321, 2**63 - 1):
-            self.assertEqual(parse_cents(wire.money(amount)), amount)
+            self.assertEqual(parse_cents(money(amount)), amount)
         self.assertEqual(parse_cents("5.8999"), 589)
         for text_value in (
             "-92233720368547758.09",

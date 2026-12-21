@@ -12,8 +12,9 @@ from .exceptions import GSException
 
 class StatisticsRequest(BaseModel):
     game: str = Field(pattern=r"^[a-z0-9_-]{1,64}$")
-    page: str = Field(pattern=r"^[a-z0-9_]{1,64}\.(asp|txt)$")
-    pid: str = Field(default="", max_length=128)
+    page: str
+    category: int = Field(default=0, ge=0, le=3)
+    pid: int = Field(default=0, ge=0, lt=2**31)
 
 
 class AuthGameRequest(RequestBase):

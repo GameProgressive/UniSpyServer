@@ -1,8 +1,12 @@
 from typing import Literal
 
 import core.contracts.gateway as gateway
-import core.contracts.web_command as web_command
 
 
-class AccountWebRequest(gateway.FlatRequest, web_command.WebCommand):
+class Recovery(gateway.Message):
+    page_key: str
+    email: str = ""
+
+
+class AccountWebRequest(gateway.FlatRequest, Recovery):
     listener: Literal["AccountWeb"] = "AccountWeb"

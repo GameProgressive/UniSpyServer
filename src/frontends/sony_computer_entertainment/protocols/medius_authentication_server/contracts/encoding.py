@@ -1,7 +1,8 @@
 from struct import pack
 from types import SimpleNamespace
+
+from frontends.sony_computer_entertainment.library.medius.records import record
 from frontends.sony_computer_entertainment.library.medius.text import fixed
-from core.contracts.sony_computer_entertainment.commands import record
 
 
 def login(data, r):

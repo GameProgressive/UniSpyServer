@@ -13,11 +13,3 @@ class PeerRoomInfo(BaseModel):
     password: str = Field(default="", alias="password")
     number_of_games: int = Field(default=0, alias="numgames")
     number_of_playing: int = Field(default=0, alias="numplaying")
-
-    def get_gamespy_dict(self) -> dict:
-        """
-        return a immutable dict
-        """
-        data = self.model_dump(mode="json", by_alias=True)
-        del data["game_name"]
-        return data

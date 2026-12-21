@@ -26,6 +26,7 @@ class RaceCommand(BaseModel):
 
 
 class MKWRaceRequest(http.FlatRequest, RaceCommand):
+    download: tuple[str, str, str, str] | None = None
     asset: bytes | None = None
     invalid_publication: bool = False
     asset_key: str = ""

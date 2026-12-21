@@ -12,6 +12,11 @@ class PTResponse(ResponseBase):
         super().__init__(result)
 
     def build(self) -> None:
-        self.sending_buffer = Response.model_validate(
-            self._result, from_attributes=True
-        )
+        from .wire import _TEXT, download_response, render
+
+        if self._result.action == "download":
+            self.sending_buffer = download_response(self._result.download)
+        elif self._result.action == "usage":
+            self.sending_buffer = Response(headers=_TEXT)
+        else:
+            self.sending_buffer = render(self._result)

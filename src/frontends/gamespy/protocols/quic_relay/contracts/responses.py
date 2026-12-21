@@ -1,6 +1,7 @@
-from .layout import HEADER
-import core.contracts.gamespy.quic_relay.wire as wire
+import frontends.gamespy.protocols.quic_relay.contracts.wire as wire
 from frontends.library.network.quic.fragmentation import fragments as split
+
+from .layout import HEADER
 
 
 def encode(kind: int, role: wire.Role, payload: bytes) -> bytes:

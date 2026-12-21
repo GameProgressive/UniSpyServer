@@ -243,5 +243,6 @@ class StatisticsHandler(HandlerBase[StatisticsRequestEnvelope]):
                 self._request.data.game,
                 self._request.data.page,
                 self._request.data.pid,
+                self._request.data.category,
             )
         )

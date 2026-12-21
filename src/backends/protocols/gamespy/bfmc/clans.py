@@ -9,7 +9,7 @@ from core.settings import runtime_options
 
 from . import data as storage
 from .notifications import notify
-from .statistics import namespace, number
+from .statistics import namespace
 
 _LEADER = 0
 _CO_LEADER = 1
@@ -17,11 +17,11 @@ _MEMBER = 2
 _MEMBER_LIMIT = 256
 
 
-def leaderboard(db: Session, params: dict[str, str]) -> str | dict:
-    around = number(params.get("clanid"))
+def leaderboard(db: Session, params: dict) -> str | dict:
+    around = params.get("clanid")
     if around is None and "clanid" in params:
         return {"empty": True}
-    start = number(params.get("startrank")) if "endrank" in params else None
+    start = params.get("startrank") if "endrank" in params else None
     if start == 0 and around is None:
         return {"empty": True}
     rows = storage.with_bfmc_clans(
@@ -52,16 +52,16 @@ def leaderboard(db: Session, params: dict[str, str]) -> str | dict:
     }
 
 
-def info(db: Session, params: dict[str, str]) -> str | dict:
+def info(db: Session, params: dict) -> str | dict:
     name = params.get("name")
     if name and (not name.isascii() or "\x00" in name):
         name = None
     row = storage.select_bfmc_clan_members(
         db,
         {
-            "id": number(params.get("clanid")),
+            "id": params.get("clanid"),
             "name": name,
-            "pid": number(params.get("profileid")),
+            "pid": params.get("profileid"),
         },
     ).one_or_none()
     if not row:
@@ -86,8 +86,8 @@ def info(db: Session, params: dict[str, str]) -> str | dict:
     }
 
 
-def members(db: Session, params: dict[str, str]) -> str | dict:
-    cid = number(params.get("clanid"))
+def members(db: Session, params: dict) -> str | dict:
+    cid = params.get("clanid")
     rows = storage.select_bfmc_clans(db, {"id": cid}).all()
     if not rows:
         return {"empty": True}
@@ -96,34 +96,8 @@ def members(db: Session, params: dict[str, str]) -> str | dict:
     return {"members": [dict(profileid=r.profileid, rank=r.rank) for r in rows]}
 
 
-def _fields(params: dict[str, str], update: bool) -> dict[str, str | int | None] | None:
-    limits = {"homepage": 256, "info": 1024}
-    if not update:
-        limits["name"] = 32
-    fields: dict[str, str | int | None] = dict.fromkeys(
-        ("tag", "homepage", "info", "region")
-    )
-    if not update:
-        fields.update(name="", tag="", homepage="", info="", region=1)
-    for key, value in params.items():
-        if key == "authtoken":
-            continue
-        if not value.isascii() or any(ch in value for ch in ",\r\n\0"):
-            return None
-        if key in limits:
-            limit = limits[key]
-            fields[key] = value[: limit - 1] if len(value) > limit else value
-        elif key == "tag" and 2 <= len(value) <= 3:
-            fields[key] = value
-        elif key == "region" and number(value) in (1, 2, 3):
-            fields[key] = int(value)
-        else:
-            return None
-    return fields
-
-
-def _create(db: Session, actor: int, params: dict[str, str]) -> str:
-    fields = _fields(params, False)
+def _create(db: Session, actor: int, params: dict) -> str:
+    fields = params.get("changes")
     if fields is None:
         return "ERROR"
     clan = storage.insert_bfmc_clans(db, fields)
@@ -137,8 +111,8 @@ def _active(db: Session, pid: int) -> bool:
     return bool(storage.select_profiles(db, {"pid": pid, "ns": namespace()}))
 
 
-def _mutate(db: Session, cmd: str, params: dict[str, str], actor: int) -> str:
-    target = number(params.get("profileid"))
+def _mutate(db: Session, cmd: str, params: dict, actor: int) -> str:
+    target = params.get("profileid")
     # Lock the affected identities in one order, then recheck permissions
     # under the clan lock. The unique member constraint also covers races.
     for pid in sorted({actor, target or actor}):
@@ -183,7 +157,7 @@ def _mutate(db: Session, cmd: str, params: dict[str, str], actor: int) -> str:
         if cmd == "disband":
             storage.delete_bfmc_clans(db, {"id": cid})
         else:
-            fields = _fields(params, True)
+            fields = params.get("changes")
             if fields is None:
                 return "ERROR"
             storage.update_bfmc_clans(db, fields | {"id": cid})
@@ -206,7 +180,7 @@ def _mutate(db: Session, cmd: str, params: dict[str, str], actor: int) -> str:
     elif target not in ranks:
         return "ERROR"
     elif cmd == "changerank":
-        new = number(params.get("rank"))
+        new = params.get("rank")
         if new is None or new > _MEMBER or (actor == target and new != _LEADER):
             return "ERROR"
         if rank != _LEADER:
@@ -227,7 +201,7 @@ def _mutate(db: Session, cmd: str, params: dict[str, str], actor: int) -> str:
     return "OK"
 
 
-def mutate(db: Session, cmd: str, params: dict[str, str]) -> str:
+def mutate(db: Session, cmd: str, params: dict) -> str:
     actor = tickets.resolve(params.get("authtoken", "").strip(), db)
     if (
         not actor

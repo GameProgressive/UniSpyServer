@@ -1,6 +1,6 @@
 """Transactional brigade state. All authority comes from the authenticated actor."""
 
-from datetime import datetime
+from datetime import UTC, datetime
 
 import sqlalchemy as sa
 from sqlalchemy import Row
@@ -15,8 +15,6 @@ from backends.library.database.protocols.gamespy import (
     GamespyBrigadesMessages,
     GamespyBrigadesRoles,
 )
-from core.contracts.soap import object_field as child
-from core.contracts.soap import repeated
 
 from .soap import Rejected, number, string
 
@@ -392,7 +390,7 @@ class Store:
         )
 
     def save(self, node: dict) -> list[dict]:
-        node = child(node, "Brigade")
+        node = node.get("Brigade", {})
         if number(node, "GameID") != self.game:
             raise Rejected(6)
         # SDK fields are required but cannot set identity or transfer leadership.
@@ -549,7 +547,7 @@ class Store:
             if not rows:
                 raise Rejected(6)
             return [_group(r) for r in rows]
-        params = repeated(node, "ExtraParams")
+        params = node.get("ExtraParams", [])
         if len(params) > 6 or any(not isinstance(p, str) or p.strip() for p in params):
             raise Rejected(32)
         limit = min(512, number(node, "MaxResults", 512))
@@ -618,10 +616,11 @@ class Store:
             if "BrigadeRecruitingType" in node
             else -1
         )
-        date = string(node, "DateCreated", "")
-        created = datetime.fromisoformat(date) if date else None
-        if created and created.tzinfo is None:
-            raise ValueError
+        created = (
+            datetime.fromtimestamp(node["DateCreated"], UTC)
+            if "DateCreated" in node
+            else None
+        )
         rows = self.run(
             sa.select(
                 GamespyBrigadesGroups.brigade_id,
@@ -933,7 +932,7 @@ class Store:
                 for i, (r, e) in enumerate(pairs[:512], 1)
             ]
         self.require(6)
-        fields = child(node, "Role") if action == "RoleUpdate" else node
+        fields = node.get("Role", {}) if action == "RoleUpdate" else node
         role = number(fields, "RoleID", 0 if action == "RoleUpdate" else None)
         existing = next((r for r in roles if r.role_id == role), None)
         if role and role <= 2:
@@ -946,7 +945,7 @@ class Store:
             if value not in ("1", "0", "true", "false"):
                 raise ValueError
             default = value in ("1", "true")
-            rights = sorted({int(str(n)) for n in repeated(node, "EntitlementIDs")})
+            rights = sorted({int(str(n)) for n in node.get("EntitlementIDs", [])})
             if any(i < 1 or i > len(ENTITLEMENTS) for i in rights):
                 raise Rejected(29)
             if not role:
@@ -1211,7 +1210,9 @@ class Store:
             self.message(action, node)
             return []
         group = self.group(
-            number(child(node, "Role") if action == "RoleUpdate" else node, "BrigadeID")
+            number(
+                node.get("Role", {}) if action == "RoleUpdate" else node, "BrigadeID"
+            )
         )
         if action == "BrigadeByIDGet":
             return [_group(group)]

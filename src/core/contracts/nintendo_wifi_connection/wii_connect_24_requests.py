@@ -3,6 +3,9 @@ from . import mail as mail
 
 
 class WiiConnect24Request(http.FlatRequest, mail.MailRequest):
+    download: bool = False
+    mail_limit: int = 0
+    mail_action: str = ""
     asset: bytes | None = None
     invalid_publication: bool = False
     asset_key: str = ""

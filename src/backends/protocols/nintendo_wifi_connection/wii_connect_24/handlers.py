@@ -2,7 +2,6 @@
 
 import json
 import re
-from email.utils import formatdate
 
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
@@ -34,16 +33,18 @@ def _key(value: str) -> str:
 
 def _download(db: Session, request: Request) -> WiiConnect24Result:
     try:
-        key = _key(request.asset_key.split("/", 2)[2])
+        key = _key(request.asset_key)
     except ValueError:
         return WiiConnect24Result(status=404)
     row = storage.select_wc24_download_content(db, {"key": key}).first()
     if not row:
         return WiiConnect24Result(status=404)
-    timestamp = int(row.updated_at.timestamp())
-    headers = {"etag": row.etag, "last-modified": formatdate(timestamp, usegmt=True)}
-    headers.update({"server": "WiiConnect24", "content-type": row.content_type})
-    return WiiConnect24Result(headers=headers, body=bytes(row.body))
+    return WiiConnect24Result(
+        asset_modified=row.updated_at.timestamp(),
+        asset_type=row.content_type,
+        asset_tag=row.etag,
+        body=bytes(row.body),
+    )
 
 
 class Task(BaseModel):
@@ -214,17 +215,16 @@ class WiiConnect24Handler(HandlerBase[WiiConnect24Request]):
             return WiiConnect24Result(
                 body=b"ok", headers={"content-type": "text/plain; charset=utf-8"}
             )
-        if request.path.startswith(("/download/", "/content/")):
+        if request.download:
             return (
                 _download(db, request)
                 if request.method in ("GET", "HEAD")
                 else WiiConnect24Result(status=405)
             )
-        match = re.fullmatch(r"/cgi-bin/([a-z]+)\.cgi", request.path)
-        if not match or match[1] not in mail.CGI:
+        if request.mail_action not in mail.ACTIONS:
             return WiiConnect24Result(status=404)
         return (
-            mail.dispatch(db, request, match[1])
+            mail.dispatch(db, request, request.mail_action)
             if request.method == "POST"
             else WiiConnect24Result(status=405)
         )

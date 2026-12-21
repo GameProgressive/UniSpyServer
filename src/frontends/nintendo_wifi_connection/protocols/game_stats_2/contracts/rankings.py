@@ -1,10 +1,10 @@
-import secrets
-import string
+import base64
 import hashlib
 import re
-from typing import NamedTuple
-import base64
+import secrets
+import string
 import struct
+from typing import NamedTuple
 from urllib.parse import parse_qsl
 
 from core.contracts.nintendo_wifi_connection.http import Request, Response
@@ -136,6 +136,47 @@ def decode(
     return Query(region, category, mode, bool(sort), limit, since, friends)
 
 
+from datetime import UTC, datetime
+
+from core.contracts.nintendo_wifi_connection.rankings import UINT32_MAX
+
+_ROUTE = re.compile(r"/([a-zA-Z0-9_-]+)/web/(client/(?:get|put)2?|admin/getcsv)\.asp")
+
+
+def _uint(value: str, name: str, minimum: int = 0, maximum: int = UINT32_MAX) -> int:
+    if not re.fullmatch(r"[0-9]{1,10}", value) or not minimum <= int(value) <= maximum:
+        raise ValueError(f"invalid {name}")
+    return int(value)
+
+
+def _export_options(query):
+    try:
+        sort = query.get("sort", "0")
+        if sort not in {"0", "1"}:
+            raise ValueError("invalid sort")
+        region = _uint(query.get("region", "255"), "region", 1)
+        pid = _uint(query["pid"], "pid") if "pid" in query else None
+        category = (
+            _uint(query["category"], "category", 0, MAX_CATEGORY)
+            if "category" in query
+            else None
+        )
+        limit = _uint(query.get("limit", "100"), "limit", 1, 5000)
+    except ValueError:
+        raise
+    since = 0
+    if "since" in query:
+        try:
+            since = int(
+                datetime.strptime(query["since"], "%Y-%m-%d-%H-%M-%S")
+                .replace(tzinfo=UTC)
+                .timestamp()
+            )
+        except ValueError:
+            raise ValueError("invalid since")
+    return sort == "1", region, pid, category, limit, since
+
+
 def exchange(request: Request, path: str, post) -> Response:
     envelope = request.model_dump(mode="json", exclude={"query", "body"})
     fields: dict[str, str] = {}
@@ -155,10 +196,32 @@ def exchange(request: Request, path: str, post) -> Response:
             },
         )
     encoded = fields.pop("data", None)
-    envelope["fields"] = fields
-    if "/client/" not in request.path or request.method != "GET":
+    route = _ROUTE.fullmatch(request.path)
+    headers = {
+        "Content-Type": "text/html",
+        "Server": "GSTPRDSTATSWEB2",
+        "X-Powered-By": "ASP.NET",
+    }
+    if not route:
+        return Response(status=404, body=b"unknown Gamestats2 route", headers=headers)
+    if request.method != "GET":
+        return Response(status=405, body=b"method not allowed", headers=headers)
+    title = route[1].lower()
+    envelope["title"] = title
+    if route[2] == "admin/getcsv":
+        envelope["action"] = "export"
+        try:
+            envelope["export_options"] = _export_options(fields)
+        except ValueError as exc:
+            return Response(status=400, body=str(exc).encode(), headers=headers)
         return Response.model_validate(post(path, envelope), from_attributes=True)
-    title = request.path.split("/", 2)[1].lower()
+    envelope["action"] = route[2].split("/")[1]
+    try:
+        envelope["profile"] = _uint(fields.get("pid", ""), "profile")
+    except ValueError:
+        return Response(
+            status=400, body=b"invalid Gamestats2 profile ID", headers=headers
+        )
     try:
         codec = title_key(title)
     except ValueError:

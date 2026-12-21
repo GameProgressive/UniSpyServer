@@ -3,7 +3,7 @@ import ipaddress
 import secrets
 import socket
 
-import core.contracts.gamespy.quic_relay.wire as wire
+import frontends.gamespy.protocols.quic_relay.contracts.wire as wire
 from frontends.library.network.quic.fragmentation import MAX_PAYLOAD, Reassembly
 from frontends.library.network.relay.participant import Participants
 from frontends.library.network.relay.session import (

@@ -2,9 +2,7 @@
 
 import re
 import time
-from datetime import datetime
 from typing import Annotated, Literal
-from urllib.parse import quote
 
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -13,7 +11,7 @@ import core.contracts.nintendo_wifi_connection.dls1_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.nintendo_wifi_connection.admin import authorized
 from backends.protocols.nintendo_wifi_connection.nintendo_authentication_server import (
-    login_devtime,
+    login_day,
 )
 from backends.services.account_grants import owns
 from core.contracts.nintendo_wifi_connection.dls1_results import DLS1Result
@@ -157,52 +155,21 @@ def _admin(db: Session, env: str, req: Request) -> DLS1Result:
     return DLS1Result(status=404)
 
 
-def _dls_host(request: Request) -> str:
-    public = runtime_options.get("UNISPY_DLS1_PUBLIC_URL", "").strip().rstrip("/")
-    if public and public.isascii() and not _CONTROL.search(public):
-        return public + "/"
-    host = request.headers.get("host", "").partition(",")[0].strip()
-    if not re.fullmatch(
-        r"(?:[\w.-]+|\[[0-9a-fA-F:.]+\])(?::[0-9]{1,5})?", host, re.ASCII
-    ):
-        host = "127.0.0.1"
-    return f"http://{host}/"
-
-
-def _page(value: str, default: int | None) -> int | None:
-    value = value.removeprefix("+")
-    if value.isascii() and value.isdecimal() and len(value) <= 20:
-        return min(int(value), 2**63 - 1)
-    return default
-
-
 def _ordinal(db: Session, token: str) -> int | None:
-    devtime = login_devtime(db, token) if token else None
-    if devtime and re.fullmatch(r"\d{12}", devtime, re.ASCII):
-        try:
-            day = datetime.strptime(devtime, "%y%m%d%H%M%S").timetuple().tm_yday
-        except ValueError:
-            pass
-        else:
-            return day - 1
-    return None
+    return login_day(db, token) if token else None
 
 
 # The same availability and attribute predicates govern all three actions.
 def _download(db: Session, env: str, request: fnt.DLS1Request) -> DLS1Result:
     if len(request.body) > 2 * 1024**2:
         return DLS1Result(status=413)
-    fields = {key: value.strip() for key, value in request.parameters()}
-    action = fields.get("action", "").lower()
-    code = fields.get("gamecd", "")
-    if not action or not code:
-        return DLS1Result(status=400, body=b"missing action or gamecd", headers=_TEXT)
-    if not _CODE.fullmatch(code) or any("\x00" in v for v in fields.values()):
-        return DLS1Result(status=400)
-    headers = {**_TEXT, "X-DLS-Host": _dls_host(request)}
+    fields = request.filters
+    action = request.download_action
+    code = request.game_code
+    headers = {}
     args: dict[str, str | int] = {
         "env": env,
-        "code": code.upper(),
+        "code": code,
         "now": int(time.time()),
         "a": fields.get("attr1", ""),
         "b": fields.get("attr2", ""),
@@ -223,7 +190,7 @@ def _download(db: Session, env: str, request: fnt.DLS1Request) -> DLS1Result:
     else:
         if not policy.enabled or (
             policy.account_grant is not None
-            and not owns(fields.get("passwd", ""), policy.account_grant)
+            and not owns(request.grant, policy.account_grant)
         ):
             return DLS1Result(status=403, headers=headers)
 
@@ -236,23 +203,18 @@ def _download(db: Session, env: str, request: fnt.DLS1Request) -> DLS1Result:
         return DLS1Result(count=count, headers=headers)
     if action == "contents":
         name = fields.get("contents", "")
-        headers["Content-Type"] = "application/x-dsdl"
+
         body = None
         if _valid_filename(name):
             body = storage.select_download_download(db, {**args, "name": name})
         if body is None:
             return DLS1Result(status=404, headers=headers)
-        headers["Content-Disposition"] = (
-            f'attachment; filename="{name}"'
-            if name.isascii() and '"' not in name
-            else "attachment; filename*=UTF-8''" + quote(name, safe="")
-        )
         return DLS1Result(body=bytes(body), headers=headers)
     if action != "list":
         return DLS1Result(headers=headers)
 
     single = policy is not None and policy.selection_mode == "token_date_single"
-    return _listing(db, args, fields, headers, single)
+    return _listing(db, args, fields, headers, single, request)
 
 
 def _listing(
@@ -261,6 +223,7 @@ def _listing(
     fields: dict[str, str],
     headers: dict[str, str],
     single: bool,
+    request: fnt.DLS1Request,
 ) -> DLS1Result:
     if single:
         day = _ordinal(db, fields.get("token", ""))
@@ -270,8 +233,8 @@ def _listing(
 
     page = {
         **args,
-        "size": _page(fields.get("num", ""), None),
-        "start": _page(fields.get("offset", ""), 0),
+        "size": request.page_size,
+        "start": request.start,
     }
     output = []
     size = 0
@@ -315,9 +278,11 @@ class DLS1Handler(HandlerBase[DLS1Request]):
             if request.path == "/download":
                 if request.method != "POST":
                     return DLS1Result(status=405)
-                return _download(db, env, request)
+                result = _download(db, env, request)
+                result.public_url = runtime_options.get("UNISPY_DLS1_PUBLIC_URL", "")
+                return result
         except ValueError:
             if request.path == "/download":
-                return DLS1Result(status=400, body=b"invalid form body", headers=_TEXT)
+                return DLS1Result(status=400)
             return DLS1Result(status=400)
         return DLS1Result(status=404)

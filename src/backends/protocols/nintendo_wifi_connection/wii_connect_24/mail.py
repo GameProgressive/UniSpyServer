@@ -12,38 +12,28 @@ from backends.library.database.protocols.nintendo_wifi_connection import (
     DwcWc24Accounts,
     DwcWc24Mail,
 )
+from core.contracts.nintendo_wifi_connection.mail import Letter
 from core.contracts.nintendo_wifi_connection.wii_connect_24_results import (
     WiiConnect24Result,
 )
-from core.contracts.nintendo_wifi_connection.mail import Letter
 from core.settings import runtime_options
 
 MAX_MAIL = 203776
 MLID = re.compile(r"w[0-9]{16}")
-CGI = {"account": 310, "check": 320, "send": 330, "receive": 340, "delete": 350}
+ACTIONS = {"account", "check", "send", "receive", "delete"}
 
 
-def _response(
-    code: int = 100, msg: str = "Success.", status: int = 200, /, **fields: object
-) -> WiiConnect24Result:
-    return WiiConnect24Result(
-        status=status,
-        mail_fields={
-            "cd": str(code),
-            "msg": msg,
-            **{k: str(v) for k, v in fields.items()},
-        },
-        headers={"content-type": "text/plain;charset=utf-8", "server": "WiiConnect24"},
-    )
+def _response(outcome: str = "ok", status: int = 200, **values) -> WiiConnect24Result:
+    return WiiConnect24Result(status=status, mail_outcome=outcome, mail_fields=values)
 
 
 def _account(
     db: Session, passwd: str, check: str, mlid: str, envelope: str
 ) -> WiiConnect24Result:
     if not MLID.fullmatch(mlid):
-        return _response(610, "Invalid Wii Friend Code.")
+        return _response("invalid_id")
     if not passwd or not envelope or not check:
-        return _response(310, "Invalid account credentials.")
+        return _response("invalid_credentials")
     inserted = db.scalar(
         pg.insert(DwcWc24Accounts)
         .values(
@@ -60,13 +50,13 @@ def _account(
         {"id": mlid, "pw": passwd, "check": check, "envelope": envelope},
     )
     if not inserted:
-        return _response(211, "Duplicate registration.")
+        return _response("duplicate")
     return _response(mlid=mlid)
 
 
 def _check(db: Session, check: str, interval: str) -> WiiConnect24Result:
     if not check:
-        return _response(320, "Unable to parse parameters.")
+        return _response("invalid")
     mlid = db.scalar(
         sa.select(DwcWc24Accounts.mlid)
         .select_from(DwcWc24Accounts)
@@ -79,7 +69,7 @@ def _check(db: Session, check: str, interval: str) -> WiiConnect24Result:
         {"check": check},
     )
     if not mlid:
-        return _response(321, "User not found.")
+        return _response("unknown")
     num, latest = db.execute(
         sa.select(sa.func.count(), sa.func.max(DwcWc24Mail.id))
         .select_from(DwcWc24Mail)
@@ -88,7 +78,6 @@ def _check(db: Session, check: str, interval: str) -> WiiConnect24Result:
     ).one()
     return WiiConnect24Result(
         mail_check=(mlid, num, latest or 0, interval),
-        headers={"content-type": "text/plain;charset=utf-8", "server": "WiiConnect24"},
     )
 
 
@@ -193,7 +182,7 @@ def dispatch(
     fields = request.fields
     messages = request.messages
     if fields is None:
-        return _response(CGI[action], "Unable to parse parameters.", 400)
+        return _response("invalid", 400)
     mlid = fields.get("mlid", "")
     if request.envelope_lookup:
         envelope = db.scalar(
@@ -220,8 +209,7 @@ def dispatch(
         ):
             return WiiConnect24Result(status=503)
         response = _check(db, fields.get("mlchkid", ""), interval)
-        for span in ("mail-download", "mail-check", "download"):
-            response.headers[f"x-wii-{span}-span"] = interval
+        response.interval = interval
         return response
     passwd = fields.get("passwd", "")
     # Serialize receive/replay/delete against the same mailbox.
@@ -243,22 +231,19 @@ def dispatch(
         )
     )
     if not valid:
-        return _response(CGI[action] + 1, "Authentication failed.")
+        return _response("denied")
     if action == "send":
         stored = 0
         codes = {}
         for body in messages:
             ident = body.ident
             count = store(db, mlid, body)
-            codes[f"cd{ident}"] = 330 if count < 0 else 100
+            codes[ident] = count >= 0
             stored += max(0, count)
-        return _response(mailnum=stored, **codes)
+        return _response(mailnum=stored).model_copy(update={"accepted": codes})
     if action == "receive":
-        raw = fields.get("maxsize", "")
-        limit = int(raw) if re.fullmatch(r"[0-9]{1,19}", raw) else MAX_MAIL
-        return _receive(db, mlid, min(MAX_MAIL, max(1, limit)))
-    raw = fields.get("delnum", "")
-    limit = int(raw) if re.fullmatch(r"[0-9]{1,19}", raw) else 0
+        return _receive(db, mlid, min(MAX_MAIL, max(1, request.mail_limit)))
+    limit = request.mail_limit
     wc24_mail_alias = aliased(DwcWc24Mail, name="wc24_mail")
     deleted = db.scalars(
         sa.delete(DwcWc24Mail)

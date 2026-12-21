@@ -4,4 +4,9 @@ from . import http as http
 
 
 class PokemonGameSyncRequest(http.FlatRequest, web_command.WebCommand):
-    pass
+    sync_action: str = ""
+    session_token: str = ""
+    gsid: str = ""
+    rom: int | None = None
+    language: int | None = None
+    dream: int | None = None

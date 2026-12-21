@@ -16,17 +16,17 @@ from core.contracts.nintendo_wifi_connection.http import NintendoHttpPayload
 _MAX_TOKENS = 16384
 
 
+class Notice(NintendoHttpPayload):
+    notice: str | None = None
+    wrapper_error: bool = False
+
+
 def plain(body: str, status: int = 200) -> NintendoHttpPayload:
-    return NintendoHttpPayload(
-        body=body.encode(),
-        status=status,
-        headers={"Content-Type": "text/plain; charset=utf-8"},
-    )
+    return Notice(notice=body, status=status)
 
 
 def _error(reason: str) -> NintendoHttpPayload:
-    # Clients expect these fields padded to exactly 22 bytes.
-    return plain(f"error: {reason:<15}")
+    return Notice(notice=reason, wrapper_error=True)
 
 
 def _challenge(

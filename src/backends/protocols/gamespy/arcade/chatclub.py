@@ -5,13 +5,15 @@ import re
 from sqlalchemy.orm import Session
 
 from backends.services.chat.rooms import NotOwner, RoomDirectory, RoomLimit, TitleTaken
+from core.contracts.gamespy.arcade_requests import ArcadeRequest
 
 from . import data as storage
-from .common import Params, authenticated
+from .common import authenticated
 
 
-def command(db: Session, p: Params) -> dict:
-    pid = authenticated(db, p, chat=True)
+def command(db: Session, request: ArcadeRequest) -> dict:
+    p = request.params
+    pid = authenticated(db, request)
     if pid is None:
         return dict(room="invalid_profile_credentials")
     cmd = p["cmd"].lower()
@@ -36,7 +38,7 @@ def command(db: Session, p: Params) -> dict:
             if cmd == "getdesc":
                 return dict(room="description", title=room.title)
             secret = room.encrypted_password
-            return dict(room="password", token=secret.decode("ascii") if secret else "")
+            return dict(room="password", secret=secret)
         except NotOwner:
             return dict(room="notowner")
         except ValueError:
@@ -48,7 +50,7 @@ def command(db: Session, p: Params) -> dict:
         return dict(room="invalid_user_room_password")
     if p.get("room_error"):
         return dict(room="private_rooms_unavailable")
-    encrypted = p.get("room_token", "").encode("ascii") or None
+    encrypted = request.room_token
     try:
         channel = directory.save(
             title, encrypted, channel=channel if cmd == "modify" else None

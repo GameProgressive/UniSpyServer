@@ -76,5 +76,43 @@ class Switcher(OperationSwitcher):
                 decode,
             )
 
+            minimum = (
+                (
+                    40
+                    if operation
+                    in (
+                        "EndSession",
+                        "Directory0B04",
+                        "Directory1101",
+                        "Logout",
+                        "JoinChannel",
+                        "ListGames",
+                        "ListChannels",
+                        "ListPlayers",
+                        "GetPlayer",
+                        "Chat",
+                        "GetPolicy",
+                        "Directory4C01",
+                        "Directory4E01",
+                        "Directory5001",
+                        "CreateClan",
+                        "Directory7A01",
+                        "GetMyClan",
+                        "Directory7E01",
+                        "Locations",
+                        "Directory8E01",
+                        "Directory9601",
+                        "FilterText",
+                        "JoinGame",
+                        "CreateGame",
+                    )
+                    else 23
+                )
+                if command.tag == 11
+                else 0
+            )
+            minimum = {"GetPolicy": 46, "ReportGame": 386}.get(operation, minimum)
+            short = len(command.payload) < minimum
             command = decode(command, operation)
+            command.application.malformed |= short
         return command

@@ -234,6 +234,11 @@ def _plain(reply: Reply) -> bytes:
     return b"".join(frame(item.tag, item.payload) for item in reply.records)
 
 
+def _set_tag(push: Push):
+    if push.event:
+        push.tag = {"joined": 8, "left": 9, "message": 3}[push.event]
+
+
 def _push_body(push: Push) -> bytes:
     """Encode the authenticated source before framing for the target socket."""
     source = push.source
@@ -271,15 +276,27 @@ def _udp(name, packet, switcher):
     for command in commands:
         if command.tag not in (2, 3, 4, 5, 22):
             continue
+        if command.tag == 5:
+            result.body += frame(5, command.payload)
+            continue
         reply = Reply.model_validate(switcher.invoke(packet, command))
         result.body += _plain(reply)
         for push in reply.deliveries:
+            _set_tag(push)
             if push.tag is not None:
                 push.body = frame(push.tag, _push_body(push))
             result.deliveries.append(
-                Delivery.model_validate(push.model_dump(exclude={"tag", "source"}))
+                Delivery.model_validate(
+                    push.model_dump(exclude={"tag", "source", "event"})
+                )
             )
     return result
+
+
+def _uint(value: str, limit: int = 2**31 - 1) -> int:
+    if not value.isascii() or not value.isdecimal() or int(value) > limit:
+        raise ValueError("Out of range")
+    return int(value)
 
 
 def exchange(name: str, packet: Request, switcher, channels=None) -> Response:
@@ -302,15 +319,23 @@ def exchange(name: str, packet: Request, switcher, channels=None) -> Response:
         return finish(reply)
 
     def finish(reply: Reply) -> Response:
+        if reply.resource is not None:
+            import json
+
+            reply.body = json.dumps(reply.resource, separators=(",", ":")).encode()
+            reply.headers["content-type"] = "application/json"
         deliveries = []
         for delivery in reply.deliveries:
+            _set_tag(delivery)
             if delivery.connection_id and delivery.tag is not None:
                 target = channels.get((service, delivery.connection_id))
                 if target is None:
                     continue
                 delivery.body = target.encode(delivery.tag, _push_body(delivery))
             deliveries.append(
-                Delivery.model_validate(delivery.model_dump(exclude={"tag", "source"}))
+                Delivery.model_validate(
+                    delivery.model_dump(exclude={"tag", "source", "event"})
+                )
             )
         return Response(
             body=reply.body,
@@ -332,7 +357,25 @@ def exchange(name: str, packet: Request, switcher, channels=None) -> Response:
 
             if packet.path.startswith("/accounts/by-name/"):
                 command.application.name = unquote(packet.path.split("/", 3)[3])
-            command.parameters = dict(parse_qsl(packet.query, max_num_fields=24))
+            elif packet.path.startswith(
+                ("/accounts/", "/clans/", "/leaderboards/players/around/")
+            ):
+                parts = packet.path.split("/")
+                command.resource_id = _uint(
+                    parts[4] if parts[1] == "leaderboards" else parts[2]
+                )
+            raw = dict(parse_qsl(packet.query, max_num_fields=24))
+            limits = {
+                "app_id": 2**31 - 1,
+                "stat_index": 2**31 - 2,
+                "size": 1000,
+                "start": 2**31 - 1,
+            }
+            command.parameters = {
+                key: _uint(raw[key], limit)
+                for key, limit in limits.items()
+                if key in raw
+            }
         except ValueError:
             command.parameters = None
         if packet.method == "POST" and not command.oversized:
@@ -413,6 +456,12 @@ def exchange(name: str, packet: Request, switcher, channels=None) -> Response:
         data.application.code = int.from_bytes(payload[:2], "little")
     if not switcher.identify("TCP", packet.path, data):
         return Response()
+    if tag == 5:
+        return Response(
+            body=frame(5, payload)
+            if service in ("mas", "muis")
+            else ch.encode(5, payload)
+        )
     reply = call(packet, data)
     if admitting and not reply.close:
         ch.established = True

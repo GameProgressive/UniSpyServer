@@ -1,7 +1,5 @@
 """Read Arcade standings from Atlas player statistics or published team snapshots."""
 
-from urllib.parse import urlencode
-
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -12,46 +10,11 @@ from core.contracts.gamespy.arcade_results import ArcadeResult
 from core.settings import runtime_options
 
 from . import data as storage
-from .common import content, number, redirect
-
-
-def search_form(request: fnt.ArcadeRequest, host: str) -> ArcadeResult:
-    if host != "arena.gamespy.com":
-        return ArcadeResult(status=404 if host else 400)
-    if request.size > 65536:
-        return ArcadeResult(status=413)
-    fields = request.search
-    term = fields["googlesearchtext"].strip()
-    if not term:
-        return ArcadeResult(status=400)
-    encoded = urlencode(
-        {
-            "googleSearchText": term,
-            "googleSearchIn": fields.get("googlesearchin", "allgames"),
-            "page": fields.get("googlesearchpage", "0"),
-        }
-    )
-    return redirect("/search/search_result.aspx?" + encoded)
 
 
 def sdk(db: Session, request: fnt.ArcadeRequest, host: str) -> ArcadeResult:
-    fields = request.pairs
-    if len(fields) > 2:
-        return ArcadeResult(status=400)
-    p = dict(fields)
-    if len(p) != 2:
-        return ArcadeResult(status=400)
-    if request.path.lower() == "/ladderstats.sdk" and p.get("action") == "COUNT":
-        ladders = [number(p["ladderid"])]
-        profile = None
-    elif request.path.lower() == "/ladderrank.sdk" and "profileid" in p:
-        ladders = [number(item) for item in p["ladderid"].split(",")]
-        profile = number(p["profileid"])
-        if len(ladders) != 2 or not 1 <= profile < 2**31:
-            return ArcadeResult(status=400)
-    else:
-        return ArcadeResult(status=400)
-    if 0 in ladders:
+    ladders, profile = request.ids, request.profile
+    if not ladders:
         return ArcadeResult(status=400)
     # Evaluate both ranks against a single snapshot and preserve request order.
     rows = storage.with_arcade_arena_endpoints(
@@ -66,9 +29,7 @@ def sdk(db: Session, request: fnt.ArcadeRequest, host: str) -> ArcadeResult:
         if standing.matches > 1:
             return ArcadeResult(status=503)
         results.append(standing.place if profile else standing.teams)
-    return content(b"", "text/plain; charset=us-ascii", cache="no-store").model_copy(
-        update={"catalog": {"standings": results}}
-    )
+    return ArcadeResult().model_copy(update={"catalog": {"standings": results}})
 
 
 def ratings(
@@ -99,6 +60,4 @@ def ratings(
         return ArcadeResult(status=503)
     rows = storage.select_atlas_statistics(db, {"game": titles[0], "pid": pid})
     results = {row.category: (row.place, row.rating) for row in rows}
-    return content(b"", "text/plain; charset=utf-8", cache="no-store").model_copy(
-        update={"catalog": {"ratings": results}}
-    )
+    return ArcadeResult().model_copy(update={"catalog": {"ratings": results}})

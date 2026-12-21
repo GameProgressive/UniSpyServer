@@ -20,27 +20,13 @@ def namespace() -> int:
     return int(runtime_options.get("UNISPY_BFMC_NAMESPACE_ID", "0"))
 
 
-def number(value: str | None) -> int | None:
-    if not value:
-        return None
-    value = value.strip()
-    return (
-        int(value)
-        if len(value) <= 10
-        and value.isascii()
-        and value.isdecimal()
-        and int(value) < 2**31
-        else None
-    )
-
-
-def player_info(db: Session, params: dict[str, str]) -> str | dict:
-    pid = number(params.get("pid"))
+def player_info(db: Session, params: dict) -> str | dict:
+    pid = params.get("pid")
     stats = storage.select_bfmc_player_stats(db, {"pid": pid}).mappings().one_or_none()
     return {"stats": dict(stats) if stats else None}
 
 
-def _expression(params: dict[str, str]):
+def _expression(params: dict):
     import sqlalchemy as sa
 
     from backends.library.database.protocols.gamespy import (
@@ -70,15 +56,11 @@ def _expression(params: dict[str, str]):
     )
 
 
-def leaderboard(db: Session, params: dict[str, str]) -> str | dict:
+def leaderboard(db: Session, params: dict) -> str | dict:
     value = _expression(params)
     if value is None:
         return ""
-    ids = [
-        pid
-        for raw in params.get("pid", "").split(",")
-        if (pid := number(raw)) is not None
-    ]
+    ids = params.get("players", [])
     if len(ids) > 1024:
         raise ValueError("Too many players")
     own = ids[0] if ids else None

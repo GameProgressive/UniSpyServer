@@ -205,3 +205,27 @@ def delivery(
         "content-type": f"multipart/mixed; boundary={boundary}",
         "server": "WiiConnect24",
     }
+
+
+CGI = {"account": 310, "check": 320, "send": 330, "receive": 340, "delete": 350}
+
+
+def render_status(action, result):
+    base = CGI[action]
+    code, message = {
+        "ok": (100, "Success."),
+        "invalid_id": (610, "Invalid Wii Friend Code."),
+        "invalid_credentials": (310, "Invalid account credentials."),
+        "duplicate": (211, "Duplicate registration."),
+        "invalid": (base, "Unable to parse parameters."),
+        "unknown": (321, "User not found."),
+        "denied": (base + 1, "Authentication failed."),
+    }[result.mail_outcome]
+    fields = {"cd": code, "msg": message, **result.mail_fields}
+    fields.update(
+        {
+            f"cd{key}": 100 if accepted else 330
+            for key, accepted in result.accepted.items()
+        }
+    )
+    return "".join(f"{key}={value}\n" for key, value in fields.items()).encode()

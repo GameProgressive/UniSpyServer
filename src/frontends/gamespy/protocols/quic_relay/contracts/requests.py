@@ -1,8 +1,8 @@
-from .layout import HEADER
-import core.contracts.gamespy.quic_relay.wire as wire
+import frontends.gamespy.protocols.quic_relay.contracts.wire as wire
 from frontends.library.network.quic.fragmentation import MAX_PAYLOAD
 
 from ..abstractions.contracts import Datagram
+from .layout import HEADER
 
 
 def parse(frame: bytes) -> Datagram | None:

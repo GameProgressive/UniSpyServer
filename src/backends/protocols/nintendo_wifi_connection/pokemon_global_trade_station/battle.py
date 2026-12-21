@@ -12,9 +12,7 @@ from core.contracts.nintendo_wifi_connection.pokemon import Query
 _ROOM_LIMIT = 4096
 
 
-def _download(
-    db: Session, generation: int, pid: int, rank: int, room: int, size: int
-) -> bytes:
+def _download(db: Session, generation: int, pid: int, rank: int, room: int) -> bytes:
     values = {"g": generation, "pid": pid, "rank": rank, "room": room}
     rows = db.scalars(
         sa.select(DwcGtsBattle.body)
@@ -51,7 +49,7 @@ def _download(
         PokemonGTSResult,
     )
 
-    return PokemonGTSResult(battle=(size, opponents, [bytes(x) for x in leaders]))
+    return PokemonGTSResult(battle=(generation, opponents, [bytes(x) for x in leaders]))
 
 
 def _upload(
@@ -161,12 +159,11 @@ def handle(
 ) -> bytes | NintendoHttpPayload:
     if action == "roomnum":
         return 50
-    size, upload_len = (228, 239) if generation == 4 else (240, 388)
     if action == "download":
-        if data.size != 2 or data.rank > 9 or data.room > 49:
+        if data.invalid_shape or data.rank > 9 or data.room > 49:
             return plain("invalid battle tower/subway download body", 400)
-        return _download(db, generation, pid, data.rank, data.room, size)
-    if data.size != upload_len:
+        return _download(db, generation, pid, data.rank, data.room)
+    if data.invalid_shape:
         return plain("invalid battle tower/subway upload body", 400)
     rank, room, wins = data.rank, data.room, data.wins
     if rank > 9 or room > 49 or wins > 7:

@@ -3,7 +3,6 @@
 import json
 import re
 import time
-from email.utils import formatdate, parsedate_to_datetime
 
 from sqlalchemy.orm import Session
 
@@ -29,36 +28,30 @@ DOWNLOAD = re.compile(
 )
 
 
-def _download(db: Session, request: Request) -> MKWRaceResult:
-    name = request.path.removeprefix("/raceservice/")
-    match = DOWNLOAD.fullmatch(name)
-    if not match:
+def _download(db: Session, request: fnt.MKWRaceRequest) -> MKWRaceResult:
+    if request.download is None:
         return MKWRaceResult(status=404)
+    name, kind, region, language = request.download
     game = int(runtime_options.get("UNISPY_MKW_RACE_DOWNLOAD_GAME_ID", "1687"))
-    if match[1] == "messagedl":
+    if kind == "messagedl":
         row = storage.select_mkw_downloads(db, {"game": game, "name": name}).first()
         if not row:
             return MKWRaceResult(status=404)
-        modified = int(row.updated_at.timestamp())
-        headers = {"last-modified": formatdate(modified, usegmt=True)}
-        if since := request.headers.get("if-modified-since"):
-            try:
-                if parsedate_to_datetime(since).timestamp() >= modified:
-                    return MKWRaceResult(status=304, headers=headers)
-            except (ValueError, OverflowError, OSError):
-                pass
-        headers["content-type"] = row.content_type
-        return MKWRaceResult(body=bytes(row.payload), headers=headers)
+        return MKWRaceResult(
+            body=bytes(row.payload),
+            modified=int(row.updated_at.timestamp()),
+            media_type=row.content_type,
+        )
     # maindl embeds a current Wii-epoch timestamp, so a persisted artifact
     # and the timestamp of an event row are not valid cache substitutes.
     row = storage.select_mkw_active(
         db,
         {
             "game": game,
-            "region": match[2],
-            "language": match[3],
-            "tracks": f"tracks/{match[2]}/{match[3]}",
-            "ghosts": f"ghosts/{match[2]}/{match[3]}",
+            "region": region,
+            "language": language,
+            "tracks": f"tracks/{region}/{language}",
+            "ghosts": f"ghosts/{region}/{language}",
         },
     ).first()
     if not row:
@@ -69,14 +62,13 @@ def _download(db: Session, request: Request) -> MKWRaceResult:
             row.event_id,
             row.active_from,
             row.active_until,
-            match[2],
-            match[3],
+            region,
+            language,
             row.details,
             bytes(row.rkc_payload),
             bytes(row.tracks or b""),
             bytes(row.ghosts or b""),
         ),
-        headers={"content-type": "application/octet-stream"},
     )
 
 
@@ -335,19 +327,10 @@ class MKWRaceHandler(HandlerBase[MKWRaceRequest]):
                 OverflowError,
             ):
                 return MKWRaceResult(status=400)
-        if request.path.startswith("/raceservice/"):
-            return (
-                _download(db, request)
-                if request.method in ("GET", "HEAD")
-                else MKWRaceResult(status=405)
-            )
-        if request.path not in (SOAP_PATH, "/RaceService/test.txt"):
+        if request.download is not None:
+            return _download(db, request)
+        if request.path != SOAP_PATH:
             return MKWRaceResult(status=404)
-        if request.method in ("GET", "HEAD"):
-            return MKWRaceResult(
-                body=b"GameSpy Race endpoint",
-                headers={"content-type": "text/plain; charset=utf-8"},
-            )
         if request.method != "POST" or request.path != SOAP_PATH:
             return MKWRaceResult(status=405)
         if len(request.body) > 2 * 1024**2:

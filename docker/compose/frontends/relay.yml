@@ -1,7 +1,11 @@
 name: unispy
 services:
   unispy_relay_server:
-    image: unispy-python
+    image: unispy-frontend:local
+    build:
+      context: ../../..
+      dockerfile: docker/Dockerfile
+      target: frontend
     restart: always
     volumes:
     - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
@@ -12,10 +16,14 @@ services:
     - 127.0.0.1:30720:30720
     - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:${UNISPY_URS_PORT_START:-31000}-${UNISPY_URS_PORT_END:-31031}:${UNISPY_URS_PORT_START:-31000}-${UNISPY_URS_PORT_END:-31031}/udp
     command: python -u -m frontends.relay.applications.server_launcher --deployment=unispy_relay_server
-    pull_policy: never
+    pull_policy: build
   unispy_quic_server:
-    image: unispy-python
-    pull_policy: never
+    image: unispy-frontend:local
+    build:
+      context: ../../..
+      dockerfile: docker/Dockerfile
+      target: frontend
+    pull_policy: build
     restart: always
     command: python -u -m frontends.relay.quic.server_launcher --config /run/quic/server.json
     volumes:
@@ -26,8 +34,12 @@ services:
     ports:
     - ${UNISPY_QUIC_HOST:-127.0.0.1}:${UNISPY_QUIC_PORT:-4433}:4433/udp
   unispy_quic_player:
-    image: unispy-python
-    pull_policy: never
+    image: unispy-frontend:local
+    build:
+      context: ../../..
+      dockerfile: docker/Dockerfile
+      target: frontend
+    pull_policy: build
     network_mode: host
     command: python -u -m frontends.relay.quic.player_launcher --config /run/player/player.json
     volumes:
@@ -36,8 +48,12 @@ services:
     - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
     - ${UNISPY_QUIC_PLAYER_DIR:-/etc/unispy/quic-player}:/run/player:ro
   relay:
-    image: unispy-python
-    pull_policy: never
+    image: unispy-frontend:local
+    build:
+      context: ../../..
+      dockerfile: docker/Dockerfile
+      target: frontend
+    pull_policy: build
     profiles: [relay]
     command: python -u -m frontends.gamespy.protocols.quic_relay.applications.server_launcher --deployment=relay
     volumes:
@@ -49,8 +65,12 @@ services:
     ports:
     - ${UNISPY_RELAY_HOST:-127.0.0.1}:4433:4433/udp
   relay-player:
-    image: unispy-python
-    pull_policy: never
+    image: unispy-frontend:local
+    build:
+      context: ../../..
+      dockerfile: docker/Dockerfile
+      target: frontend
+    pull_policy: build
     profiles: [relay-player]
     network_mode: host
     command: python -u -m frontends.gamespy.protocols.quic_relay.applications.player_launcher --deployment=relay-player

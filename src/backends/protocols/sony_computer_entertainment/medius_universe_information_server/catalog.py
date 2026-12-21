@@ -1,13 +1,11 @@
 """Universe catalog and SCE-RT variable-information records."""
 
-from core.settings import runtime_options
-
 from sqlalchemy.orm import Session
 
 from backends.protocols.sony_computer_entertainment.medius import Channel
 from core.contracts.gateway import Request
 from core.contracts.sony_computer_entertainment.commands import Application
-
+from core.settings import runtime_options
 
 from . import data as storage
 
@@ -56,15 +54,19 @@ def _universes(db: Session, app_id: int):
 def handle_app(
     db: Session, ch: Channel, request: Request, data: Application
 ) -> dict | None:
-    if data.size < 38 or data.code != 51201:
+    if data.malformed:
         return None
-    mask = data.mask
+
     app_id = ch.app_id
     rows = _universes(db, app_id)
     if not rows and app_id:
         app_id = 0
         rows = _universes(db, app_id)
-    online = world_status(db, app_id)["players_online"] if rows and mask & 64 else 0
+    online = (
+        world_status(db, app_id)["players_online"]
+        if rows and data.include_online
+        else 0
+    )
     return dict(
         version=ch.version,
         online=online,
@@ -83,7 +85,7 @@ def handle_app(
         ],
         news=(
             [entry.body for entry in announcements(db, app_id)]
-            if rows and mask & 2
+            if rows and data.include_news
             else []
         ),
     )

@@ -54,5 +54,13 @@ class Switcher(OperationSwitcher):
                 decode,
             )
 
+            minimum = {
+                "BindAddress": 17,
+                "EndGame": 23,
+                "StartGame": 58,
+                "BeginGameSession": 78,
+            }.get(operation, 0)
+            short = len(command.payload) < minimum
             command = decode(command, operation)
+            command.application.malformed |= short
         return command

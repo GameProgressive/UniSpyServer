@@ -1,6 +1,7 @@
 import hashlib
 import secrets
 import string
+
 from core.settings import runtime_options
 
 from ..abstractions.handler import CmdHandlerBase
@@ -54,16 +55,19 @@ class WiiConnect24Handler(CmdHandlerBase):
                 f"{key}\n{fields['mlchkid']}".encode()
             ).hexdigest()
         super()._data_operate()
-        if self._result.mail_fields is not None:
-            self._result.body = "".join(
-                f"{k}={v}\n" for k, v in self._result.mail_fields.items()
-            ).encode()
-        if account and self._result.body.startswith(b"cd=100\n"):
-            self._result.body += credentials
+        if account and self._result.mail_outcome == "ok":
+            self._result.body = credentials
 
     def _response_construct(self):
         from ..contracts.mail import check_reply, delivery
 
+        if self._result.mail_outcome:
+            from ..contracts.mail import render_status
+
+            self._result.body = (
+                render_status(self._request.mail_action, self._result)
+                + self._result.body
+            )
         if self._result.delivery is not None:
             self._result.body, self._result.headers = delivery(*self._result.delivery)
 

@@ -14,42 +14,40 @@ from backends.protocols.sony_computer_entertainment.medius import (
 from core.contracts.sony_computer_entertainment import (
     medius_lobby_server_commands as api,
 )
-from core.contracts.sony_computer_entertainment.commands import Application, record
+from core.contracts.sony_computer_entertainment.commands import Application, Reply
 from core.contracts.sony_computer_entertainment.commands import Push as Delivery
-from core.contracts.sony_computer_entertainment.commands import Reply
-
 
 from . import data as storage
 from . import directory, games, lobby
 from . import requests as req
 from . import responses as res
 
-_KEYED = {
-    0x2B01,
-    0x2501,
-    0x2D01,
-    0x3B01,
-    0x2901,
-    0x0501,
-    0x1501,
-    0x4701,
-    0xF401,
-    0xF301,
-    0x8C01,
-    0x8E01,
-    0x1101,
-    0x4C01,
-    0x5001,
-    0x4E01,
-    0x9801,
-    0x5401,
-    0x7A01,
-    0x7E01,
-    0x0B04,
-    0x3101,
-    0x7C01,
-    0x9601,
-}
+_SESSION_OPERATIONS = (
+    "EndSession",
+    "Directory0B04",
+    "Directory1101",
+    "Logout",
+    "JoinChannel",
+    "ListGames",
+    "ListChannels",
+    "ListPlayers",
+    "GetPlayer",
+    "Chat",
+    "GetPolicy",
+    "Directory4C01",
+    "Directory4E01",
+    "Directory5001",
+    "CreateClan",
+    "Directory7A01",
+    "GetMyClan",
+    "Directory7E01",
+    "Locations",
+    "Directory8E01",
+    "Directory9601",
+    "FilterText",
+    "JoinGame",
+    "CreateGame",
+)
 
 
 def _register(db: Session, channel: Channel) -> list[Delivery]:
@@ -106,14 +104,13 @@ class ServiceHandler(HandlerBase[req.RequestBase]):
             db, channel.app_id, channel.session_key, channel.access_key
         ):
             return _close(db, channel)
-        if request.tag == 11:
-            if request.application.malformed or request.application.size < 23:
-                return Reply()
-            if request.code in _KEYED and (
-                request.application.size < 40
-                or request.application.key != channel.session_key
-            ):
-                return Reply()
+        if request.application.malformed:
+            return Reply()
+        if (
+            request.operation in _SESSION_OPERATIONS
+            and request.application.key != channel.session_key
+        ):
+            return Reply()
         return self.execute(db, request, channel, request.application)
 
     def execute(
@@ -184,7 +181,7 @@ class EchoHandler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        return Reply(records=[record(5, request.payload)])
+        return Reply()
 
 
 class EndSessionHandler(ServiceHandler):
@@ -365,7 +362,7 @@ class CreateClanHandler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        return Reply(details=directory.clan(db, ch, 0x5401, payload))
+        return Reply(details=directory.clan(db, ch, request.operation, payload))
 
 
 class GetMyClanHandler(ServiceHandler):
@@ -376,7 +373,7 @@ class GetMyClanHandler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        return Reply(details=directory.clan(db, ch, 0x7C01, payload))
+        return Reply(details=directory.clan(db, ch, request.operation, payload))
 
 
 class GetClanHandler(ServiceHandler):
@@ -387,7 +384,7 @@ class GetClanHandler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        return Reply(details=directory.clan(db, ch, 0xDA01, payload))
+        return Reply(details=directory.clan(db, ch, request.operation, payload))
 
 
 class GetPlayerHandler(ServiceHandler):

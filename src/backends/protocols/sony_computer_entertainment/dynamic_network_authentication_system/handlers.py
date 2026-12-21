@@ -1,7 +1,5 @@
 """Regional DNAS endpoints for registered titles and operator catalogs."""
 
-import re
-
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -18,20 +16,12 @@ from .requests import DNASRequest
 from .responses import DNASResponse
 
 
-def _text(status: int, message: str) -> GatewayPayload:
-    return GatewayPayload(
-        status=status,
-        body=message.encode(),
-        headers={"content-type": "text/plain; charset=utf-8"},
-    )
-
-
 def _select(
     db: Session, request: fnt.DNASRequest, region: str, endpoint: str
 ) -> dnas.DNASResult | None:
-    if len(request.kind) != 4 or len(request.title) != 8:
+    if request.lookup == "missing":
         return None
-    if endpoint == "connect" and request.kind in dnas.CONNECT:
+    if endpoint == "connect" and request.lookup == "issue":
         row = storage.select_dnas_titles(db, {"id": request.title_id}).first()
         if row and request.can_generate:
             if not request.fingerprint or not request.challenge:
@@ -59,7 +49,7 @@ def _select(
                 },
             )
             return dnas.DNASResult(layout="connect")
-    if endpoint == "others" and request.kind in dnas.OTHERS and request.token_hash:
+    if endpoint == "others" and request.lookup == "resume" and request.token_hash:
         echo = storage.select_dnas_sessions(
             db,
             {
@@ -88,24 +78,18 @@ def _select(
 
 def _route(db: Session, request: fnt.DNASRequest) -> GatewayPayload:
     if len(request.body) > 65536:
-        return _text(413, "payload too large")
+        return GatewayPayload(status=413)
     if request.path == admin.PATH or request.path.startswith(admin.PATH + "/"):
         return admin.handle(db, request)
-    if request.method != "POST":
-        return _text(405, "method not allowed")
-    match = re.fullmatch(r"/(us|gai|eu)-gw/v2\.5_(i-connect|others)", request.path)
-    if not match:
-        return _text(404, "not found")
-    region, endpoint = match.groups()
-    if request.body:
-        return _text(400, "Unexpected payload")
-    result = _select(db, request, region, endpoint.removeprefix("i-"))
+    if not request.region or not request.endpoint:
+        return GatewayPayload(status=400)
+    result = _select(db, request, request.region, request.endpoint)
     if result is None:
         fallback = storage.select_dnas_error_response(db)
         if fallback is None:
-            return _text(503, "service unavailable")
+            return GatewayPayload(status=503)
         result = dnas.DNASResult(body=bytes(fallback))
-    result.headers = {"content-type": "image/gif"}
+
     return result
 
 
@@ -134,4 +118,4 @@ class DNASHandler(HandlerBase[DNASRequest]):
             SQLAlchemyError,
         ):
             # The response must never contain raw key material or parser/driver diagnostics.
-            return _text(503, "service unavailable")
+            return GatewayPayload(status=503)

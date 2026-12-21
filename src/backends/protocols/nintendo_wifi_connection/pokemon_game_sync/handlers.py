@@ -1,9 +1,7 @@
 """Gen V Game Sync sessions, account registration and save synchronization."""
 
-from core.settings import runtime_options
 import hashlib
 import hmac
-
 
 from sqlalchemy.orm import Session
 
@@ -12,6 +10,7 @@ from backends.library.abstractions.handler_base import HandlerBase
 from core.contracts.nintendo_wifi_connection.pokemon_game_sync_results import (
     PokemonGameSyncResult,
 )
+from core.settings import runtime_options
 
 from . import data as storage
 from .requests import PokemonGameSyncRequest
@@ -65,20 +64,7 @@ def _reply(code: int = 0, payload: bytes = b"") -> PokemonGameSyncResult:
     return PokemonGameSyncResult(
         body=payload,
         sync_code=code,
-        headers={"Content-Type": "text/plain"},
     )
-
-
-def _number(value: str | None) -> int | None:
-    if value is None:
-        return None
-    if (
-        not value.isascii()
-        or not value.removeprefix("-").isdigit()
-        or not -(2**31) <= int(value) < 2**31
-    ):
-        raise ValueError
-    return int(value)
 
 
 class PokemonGameSyncHandler(HandlerBase[PokemonGameSyncRequest]):
@@ -121,19 +107,10 @@ class PokemonGameSyncHandler(HandlerBase[PokemonGameSyncRequest]):
             request.headers.get("authorization", "").encode(), expected.encode()
         ):
             return PokemonGameSyncResult(status=401)
-        try:
-            params = request.parameters()
-            query = dict(params)
-            if len(query) != len(params):
-                return PokemonGameSyncResult(status=400)
-            gsid = query["gsid"]
-            token = query["tok"]
-            op = query["p"]
-            rom = _number(query.get("rom"))
-            lang = _number(query.get("langcode"))
-            dream = _number(query.get("dreamw", "1"))
-        except (KeyError, ValueError):
+        if not request.sync_action:
             return PokemonGameSyncResult(status=400)
+        gsid, token, op = request.gsid, request.session_token, request.sync_action
+        rom, lang, dream = request.rom, request.language, request.dream
         owner = storage.select_pkmn_gamesync_sessions(
             db, {"digest": hashlib.sha256(token.encode()).digest()}
         )
@@ -189,18 +166,13 @@ class PokemonGameSyncHandler(HandlerBase[PokemonGameSyncRequest]):
         if op == "account.playstatus":
             return _reply().model_copy(update={"player_status": player.status})
         if op == "sleepily.bitlist":
-            bitlist = player.sleepy_bitlist
-            if bitlist is None:
-                try:
-                    bitlist = bytes.fromhex(
-                        runtime_options.get(_PREFIX + "SLEEPY_BITLIST_HEX", "")
-                    )
-                except ValueError:
-                    return PokemonGameSyncResult(status=503)
-            return (
-                _reply(0, bytes(bitlist))
-                if len(bitlist) == 128
-                else PokemonGameSyncResult(status=503)
+            return PokemonGameSyncResult(
+                sync_code=0,
+                bitlist=True,
+                body=bytes(player.sleepy_bitlist or b""),
+                default_bits=runtime_options.get(_PREFIX + "SLEEPY_BITLIST_HEX", "")
+                if player.sleepy_bitlist is None
+                else None,
             )
         if op == "savedata.download":
             return _reply(

@@ -1,21 +1,27 @@
 """Regional DNAS v2/v2.5 envelope and challenge layouts."""
 
-from core.settings import runtime_options
 import json
 from dataclasses import dataclass
 from hashlib import sha1, sha256
 from pathlib import Path
 
 from cryptography.exceptions import InvalidTag, UnsupportedAlgorithm
-from . import keys
 from cryptography.hazmat.decrepit.ciphers.algorithms import TripleDES
 from cryptography.hazmat.primitives.ciphers import Cipher, modes
 
 from core.contracts.gateway import Request, Response
 from core.contracts.sony_computer_entertainment.dynamic_network_authentication_system import (
-    CONNECT,
-    OTHERS,
     Lookup,
+)
+from core.settings import runtime_options
+
+from . import keys
+
+CONNECT = (bytes.fromhex("01180000"), bytes.fromhex("01080000"))
+OTHERS = (
+    bytes.fromhex("01188001"),
+    bytes.fromhex("01080001"),
+    bytes.fromhex("01088008"),
 )
 
 
@@ -168,6 +174,32 @@ def exchange(name, request: Request, send) -> Response:
                 if token_ref:
                     data.token_hash = bytes.fromhex(token_ref)
         request = request.model_copy(update={"body": b""})
+    if not admin:
+        import re
+
+        if len(body) > 65536 or request.method != "POST":
+            return Response(
+                status=413 if len(body) > 65536 else 405,
+                body=b"payload too large"
+                if len(body) > 65536
+                else b"method not allowed",
+                headers={"content-type": "text/plain; charset=utf-8"},
+            )
+        match = re.fullmatch(r"/(us|gai|eu)-gw/v2\.5_(i-connect|others)", request.path)
+        if not match:
+            return Response(
+                status=404,
+                body=b"not found",
+                headers={"content-type": "text/plain; charset=utf-8"},
+            )
+        data.region = match[1]
+        data.endpoint = match[2].removeprefix("i-")
+        if len(data.kind) == 4 and len(data.title) == 8:
+            data.lookup = "template"
+            if connect_request and data.kind in CONNECT:
+                data.lookup = "issue"
+            elif not connect_request and data.kind in OTHERS:
+                data.lookup = "resume"
     data.title_id = data.title.hex()
     out = send(request, data)
     try:
@@ -210,6 +242,14 @@ def exchange(name, request: Request, send) -> Response:
         UnsupportedAlgorithm,
     ):
         return Response(status=503, body=b"service unavailable")
+    if out.status in (413, 503) and not out.body:
+        return Response(
+            status=out.status,
+            body=b"service unavailable" if out.status == 503 else b"payload too large",
+            headers={"content-type": "text/plain; charset=utf-8"},
+        )
+    if not admin and out.status == 200:
+        out.headers["content-type"] = "image/gif"
     return Response.model_validate(
         out.model_dump(exclude={"layout", "token_prefix", "sealed_key"})
     )

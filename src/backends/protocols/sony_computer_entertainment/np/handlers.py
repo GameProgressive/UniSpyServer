@@ -1,7 +1,5 @@
 """RPCN-style account, presence, discovery and peer address service."""
 
-from core.settings import runtime_options
-from backends.services.account_grants import owns
 import re
 from ipaddress import IPv4Address
 
@@ -11,12 +9,13 @@ from sqlalchemy.orm import Session
 import core.contracts.sony_computer_entertainment.np_requests as fnt
 from backends.library.abstractions.contracts import DataResponse
 from backends.library.abstractions.handler_base import HandlerBase
+from backends.services.account_grants import owns
 from core.contracts.sony_computer_entertainment import np_commands as api
 from core.contracts.sony_computer_entertainment.np import (
-    MAX_PAYLOAD,
     Result,
 )
 from core.contracts.sony_computer_entertainment.np_commands import Reply
+from core.settings import runtime_options
 
 from . import data as storage
 from . import requests as req
@@ -28,12 +27,9 @@ def _create(db: Session, payload: api.Command) -> Result:
     name, password, online, avatar, email = payload.values
     email = email.strip()
     if (
-        not re.fullmatch(r"[a-zA-Z0-9_-]{3,16}", name)
-        or not 3 <= len(online.encode()) <= 16
-        or not all(c.isalpha() or c in "-_0123456789" for c in online)
-        or len(online.encode()) + len(avatar.encode()) + 27 > MAX_PAYLOAD
+        payload.contact_budget is None
+        or payload.contact_cost is None
         or not re.fullmatch(r"[^@\s]+@[^.\s@][^@\s]*\.[^@\s.]+", email)
-        or len(email.encode()) > 320
     ):
         return Result.INVALID_INPUT
     local, domain = email.lower().split("@")
@@ -44,6 +40,8 @@ def _create(db: Session, payload: api.Command) -> Result:
         db,
         {
             "name": name,
+            "contact_cost": payload.contact_cost,
+            "contact_budget": payload.contact_budget,
             "online": online,
             "avatar": avatar,
             "email": email,
@@ -82,7 +80,7 @@ def _login(db: Session, request: fnt.RequestBase, response: Reply) -> Result:
     return Result.OK
 
 
-def _discover(db: Session, command: int, payload: api.Command, out: Reply) -> Result:
+def _discover(db: Session, payload: api.Command, out: Reply) -> Result:
     com_id = payload.communication_id
     if not com_id:
         return Result.INVALID_INPUT
@@ -281,7 +279,9 @@ class AddFriendHandler(ServiceHandler):
         user,
         out: Reply,
     ) -> Result:
-        return change(db, user.user_id, user.npid, 4, request.values[0], out)
+        return change(
+            db, user.user_id, user.npid, request.operation, request.values[0], out
+        )
 
 
 class RemoveFriendHandler(ServiceHandler):
@@ -296,7 +296,9 @@ class RemoveFriendHandler(ServiceHandler):
         user,
         out: Reply,
     ) -> Result:
-        return change(db, user.user_id, user.npid, 5, request.values[0], out)
+        return change(
+            db, user.user_id, user.npid, request.operation, request.values[0], out
+        )
 
 
 class BlockUserHandler(ServiceHandler):
@@ -311,7 +313,9 @@ class BlockUserHandler(ServiceHandler):
         user,
         out: Reply,
     ) -> Result:
-        return change(db, user.user_id, user.npid, 6, request.values[0], out)
+        return change(
+            db, user.user_id, user.npid, request.operation, request.values[0], out
+        )
 
 
 class UnblockUserHandler(ServiceHandler):
@@ -326,7 +330,9 @@ class UnblockUserHandler(ServiceHandler):
         user,
         out: Reply,
     ) -> Result:
-        return change(db, user.user_id, user.npid, 7, request.values[0], out)
+        return change(
+            db, user.user_id, user.npid, request.operation, request.values[0], out
+        )
 
 
 class ListServersHandler(ServiceHandler):
@@ -341,7 +347,7 @@ class ListServersHandler(ServiceHandler):
         user,
         out: Reply,
     ) -> Result:
-        return _discover(db, 8, request, out)
+        return _discover(db, request, out)
 
 
 class ListWorldsHandler(ServiceHandler):
@@ -356,7 +362,7 @@ class ListWorldsHandler(ServiceHandler):
         user,
         out: Reply,
     ) -> Result:
-        return _discover(db, 9, request, out)
+        return _discover(db, request, out)
 
 
 class GetPeerAddressHandler(ServiceHandler):
@@ -372,8 +378,6 @@ class GetPeerAddressHandler(ServiceHandler):
         out: Reply,
     ) -> Result:
         name = request.values[0]
-        if len(name.encode()) > 16:
-            raise ValueError("Name too long")
         target = storage.select_np_sessions(
             db, {"name": name, "uid": user.user_id}
         ).first()

@@ -279,6 +279,7 @@ CREATE TABLE dwc.nas_logins (
     gsbrcd character varying(11),
     ip_address inet,
     devtime text,
+    login_day integer CHECK (login_day BETWEEN 1 AND 366),
     issued_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     CONSTRAINT nas_logins_gamecd_check CHECK (((gamecd)::text ~ '^[A-Za-z0-9]{4}$'::text)),
     CONSTRAINT nas_logins_profileid_check CHECK (((profileid >= 0) AND (profileid <= '4294967295'::bigint))),

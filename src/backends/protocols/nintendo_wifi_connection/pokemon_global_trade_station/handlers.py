@@ -1,6 +1,5 @@
 """Pokémon GTS routes, policy and generation-specific GameStats dispatch."""
 
-from core.settings import runtime_options
 import time
 
 from sqlalchemy.orm import Session
@@ -9,16 +8,16 @@ import core.contracts.nintendo_wifi_connection.pokemon_global_trade_station_requ
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.nintendo_wifi_connection.pokemon import plain, resolve
 from core.contracts.nintendo_wifi_connection.http import NintendoHttpPayload
-
-from . import battle, world
-from . import data as storage
 from core.contracts.nintendo_wifi_connection.pokemon_global_trade_station_results import (
     PokemonGTSResult,
 )
+from core.settings import runtime_options
+
+from . import battle, world
+from . import data as storage
 from .requests import PokemonGTSRequest
 from .responses import PokemonGTSResponse
 
-_PREFIXES = {4: "/pokemondpds", 5: "/syachi2ds/web"}
 _ACTIONS = {
     "common": ("setProfile",),
     "worldexchange": (
@@ -35,12 +34,6 @@ _ACTIONS = {
     ),
     "battletower": ("info", "roomnum", "download", "upload"),
 }
-_ROUTES = {
-    f"{prefix}/{family}/{action}.asp": (generation, family, action)
-    for generation, prefix in _PREFIXES.items()
-    for family, actions in _ACTIONS.items()
-    for action in actions
-}
 _INFO_MODE = {
     "available": 1,
     "normal": 1,
@@ -56,10 +49,6 @@ _ERRORS = {
     "communications-error",
     "14",
 }
-
-
-def matches(path: str) -> bool:
-    return path in _ROUTES
 
 
 def _profile(
@@ -80,8 +69,6 @@ def _profile(
             return plain("invalid info mode", 503)
         if mode != 1:
             return mode
-    elif len(body) != 100:
-        return plain("invalid setProfile body", 400)
     storage.insert_gts_profiles(
         db, {"g": generation, "pid": pid, "body": body, "now": now}
     )
@@ -119,10 +106,9 @@ class PokemonGTSHandler(HandlerBase[PokemonGTSRequest]):
     ) -> NintendoHttpPayload:
         if request.path == "/" and request.method in {"GET", "HEAD"}:
             return plain("ok")
-        route = _ROUTES.get(request.path)
-        if route is None:
+        generation, family, action = request.generation, request.family, request.action
+        if generation not in (4, 5) or action not in _ACTIONS.get(family, ()):
             return plain("unknown pokemon route", 404)
-        generation, family, action = route
         try:
             ttl = int(
                 runtime_options.get("UNISPY_PKMN_GTS_WRAPPER_TOKEN_TTL_SECS", "300")
@@ -138,6 +124,8 @@ class PokemonGTSHandler(HandlerBase[PokemonGTSRequest]):
             return resolved
         pid, body = resolved
         now = int(time.time())
+        if action == "setProfile" and request.invalid_shape:
+            return plain("invalid setProfile body", 400)
         if action in {"setProfile", "info"}:
             result = _profile(
                 db,
@@ -165,8 +153,6 @@ class PokemonGTSHandler(HandlerBase[PokemonGTSRequest]):
                 )
         if isinstance(result, int):
             result = PokemonGTSResult(outcome=result)
-        if isinstance(result, PokemonGTSResult):
-            result.headers["Content-Type"] = "application/octet-stream"
         if isinstance(result, NintendoHttpPayload):
             return result
         return NintendoHttpPayload(

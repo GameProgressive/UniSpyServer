@@ -19,9 +19,6 @@ from backends.library.database.protocols.nintendo_wifi_connection import (
     DwcGtsRecords,
     DwcPkmnWrapperTokens,
 )
-from backends.protocols.nintendo_wifi_connection import (
-    pokemon_global_trade_station as gts,
-)
 from backends.protocols.nintendo_wifi_connection import pokemon as tokens
 from backends.protocols.nintendo_wifi_connection.pokemon_global_trade_station import (
     battle,
@@ -35,6 +32,9 @@ from backends.protocols.nintendo_wifi_connection.pokemon_global_trade_station.re
 from core.contracts.nintendo_wifi_connection.http import Request, Response
 from core.settings import runtime_options
 from frontends.nintendo_wifi_connection.library import pokemon
+from frontends.nintendo_wifi_connection.protocols.pokemon_global_trade_station.contracts import (
+    wire as gts,
+)
 from tests.integration.support.protocol_helpers import in_session
 
 run_gts = in_session(PokemonGTSHandler, PokemonGTSRequest)
@@ -100,7 +100,7 @@ class GtsTests(unittest.TestCase):
         if "/" not in action:
             action = "worldexchange/" + action
         path = _PREFIX[gen] + action + ".asp"
-        self.assertTrue(gts.matches(path))
+        self.assertIn(path, gts._ROUTES)
         response = self.request(path, self.signed(gen, pid, path, body))
         self.assertEqual(response.status, status)
         if status == 200:
@@ -186,7 +186,7 @@ class GtsTests(unittest.TestCase):
                 self.assertEqual(self.call(gen, owner, "result"), b"\x04\x00")
                 stored = self.call(gen, owner, "get")
                 self.assertEqual(len(stored), 292 if gen == 4 else 296)
-                self.assertEqual(stored[0x108:0x10C], b'\xff' * 4)
+                self.assertEqual(stored[0x108:0x10C], b"\xff" * 4)
                 self.assertEqual(self.call(gen, owner, "search", _SEARCH), prefix)
                 self.assertEqual(self.call(gen, 12, "exchange", offer), _REFUSED)
                 self.assertEqual(
@@ -262,11 +262,9 @@ class GtsTests(unittest.TestCase):
                 )
                 self.assertEqual(self.call(gen, pid, upload, packet), _OK)
             result = self.call(gen, 12, download, room)
+            self.assertEqual(result[: 7 * size : size], b"\x0b\n\x0b\n\x0b\x0b\n")
             self.assertEqual(
-                result[: 7 * size : size], b'\x0b\n\x0b\n\x0b\x0b\n'
-            )
-            self.assertEqual(
-                result[7 * size :], b'\x0c' * 34 + b'\n' * 34 + bytes(28 * 34)
+                result[7 * size :], b"\x0c" * 34 + b"\n" * 34 + bytes(28 * 34)
             )
             with patch.object(battle, "_ROOM_LIMIT", 3):
                 self.call(

@@ -5,8 +5,6 @@ from sqlalchemy.orm import Session
 from core.contracts.gamespy.direct2game_requests import Direct2GameCommand
 
 from . import data as storage
-from .wire import add as append_record
-from .wire import collection, fields, money, pairs, time_string
 
 FREE_ACCOUNT = 2147483647
 
@@ -24,10 +22,10 @@ def browse(
     }
     store = storage.select_direct2game_stores_browse(db, scope).first()
     if action == "GetStoreAvailability":
-        fields(data, storestatusid=store.status_id if store else 100)
+        data.update(storestatusid=store.status_id if store else 100)
         return
     if action == "GetStoreExtensionData":
-        pairs(data, "extensiondata", store.extensions if store else {})
+        data["extensions"] = store.extensions if store else {}
         return
     item, category = request.item_id, request.category
     if (action == "GetItemDetails" and item is None) or (
@@ -37,31 +35,26 @@ def browse(
     items = storage.select_direct2game_items_browse(
         db, {**scope, "item": item, "category": category}
     ).all()
-    listing = collection(data, "catalogitemlist", len(items))
-    for row in items:
-        entry = append_record(listing, "catalogitem")
-        fields(
-            entry,
-            itemid=row.item_id,
-            externalid=row.external_id,
+    data["items"] = [
+        dict(
+            item_id=row.item_id,
+            external_id=row.external_id,
             name=row.name,
-            price=money(row.price_cents),
-            tax=money(row.tax_cents),
-            culturecode=row.culture_code,
-            currencycode=row.currency_code,
-            releasedate=time_string(row.release_date),
-            filesizebytessum=row.file_size_bytes,
+            price_cents=row.price_cents,
+            tax_cents=row.tax_cents,
+            culture_code=row.culture_code,
+            currency_code=row.currency_code,
+            release_date=row.release_date.timestamp(),
+            file_size_bytes=row.file_size_bytes,
             publisher=row.publisher,
             developer=row.developer,
             summary=row.summary,
+            categories=row.categories,
+            images=row.images,
+            extensions=row.extensions,
         )
-        categories = collection(entry, "categorylist", len(row.categories))
-        for name in row.categories:
-            fields(append_record(categories, "category"), name=name)
-        images = collection(entry, "imagelist", len(row.images))
-        for url in row.images:
-            fields(append_record(images, "image"), url=url)
-        pairs(entry, "extensiondata", row.extensions)
+        for row in items
+    ]
 
 
 def accounts(db: Session, actor: int, game: int, valid_only: bool, data: dict) -> None:
@@ -69,45 +62,28 @@ def accounts(db: Session, actor: int, game: int, valid_only: bool, data: dict) -
         db, {"game": game, "actor": actor, "valid": valid_only}
     ).all()
     free = bool(storage.select_direct2game_stores_accounts(db, {"game": game}))
-    listing = collection(data, "creditcardlist", len(rows) + int(free))
-
-    def add(account: int, expires: str, name: str, default: bool) -> None:
-        # The SDK switches to a plural tag after the first element.
-        item = append_record(
-            listing, "creditcard" if len(listing) == 1 else "creditcards"
-        )
-        fields(
-            item,
-            accountid=account,
-            lastfournumbers=0,
-            expirationdate=expires,
-            accounttype=name,
-            isdefault=str(default).lower(),
-        )
-
-    for row in rows:
-        add(row.account_id, time_string(row.expires_at), row.label, row.is_default)
-    if free:
-        add(
-            FREE_ACCOUNT,
-            "2038-01-19T03:14:07Z",
-            "Free content (no charge)",
-            not any(row.is_default and row.usable for row in rows),
-        )
+    data.update(
+        cards=[
+            dict(
+                account_id=row.account_id,
+                expires_at=row.expires_at.timestamp(),
+                label=row.label,
+                is_default=row.is_default,
+                usable=row.usable,
+            )
+            for row in rows
+        ],
+        free=free,
+    )
 
 
 def download(db: Session, actor: int, game: int, file_id: int, data: dict) -> None:
     row = storage.select_direct2game_downloads_download(
         db, {"game": game, "actor": actor, "file": file_id}
     ).first()
-    info = append_record(data, "downloadinfo")
-    fields(
-        append_record(info, "status"),
-        code=1 if row else 220,
-        message="Success" if row else "File not owned by user",
+    data.update(
+        owned=bool(row), url=row.url if row else "", headers=row.headers if row else {}
     )
-    fields(info, url=row.url if row else "")
-    pairs(info, "urlrequestheader", row.headers if row else {})
 
 
 def activation(db: Session, actor: int, game: int, package: int, data: dict) -> bool:
@@ -115,7 +91,7 @@ def activation(db: Session, actor: int, game: int, package: int, data: dict) -> 
         db, {"game": game, "actor": actor, "package": package}
     ).first()
     if row:
-        fields(data, itemid=row.item_id, activationcode=row.activation_code)
+        data.update(itemid=row.item_id, activationcode=row.activation_code)
     return bool(row)
 
 
@@ -152,27 +128,4 @@ def updates(
         )
     for (item_id, url_id), version in sorted(versions.items()):
         changes.append((item_id, url_id, 30, 0, 0, "", "", version, "OPTIONAL"))
-    listing = collection(data, "downloaditemupdates", len(changes))
-    for (
-        item_id,
-        url_id,
-        change,
-        file_id,
-        sequence,
-        name,
-        asset,
-        version,
-        level,
-    ) in changes:
-        fields(
-            append_record(listing, "download"),
-            itemid=item_id,
-            downloadurlid=url_id,
-            changetype=change,
-            fileid=file_id,
-            sequence=sequence,
-            name=name,
-            assettype=asset,
-            version=str(version).removesuffix(".0"),
-            requirementlevelcode=level,
-        )
+    data["changes"] = [list(row) for row in changes]

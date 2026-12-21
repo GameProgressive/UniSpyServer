@@ -1,4 +1,4 @@
-import core.contracts.gamespy.quic_relay.wire as wire
+import frontends.gamespy.protocols.quic_relay.contracts.wire as wire
 from frontends.library.network.quic.fragmentation import MAX_PAYLOAD
 from frontends.library.network.quic.tunnel import DatagramTunnel
 

@@ -1,23 +1,11 @@
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from core.contracts import gateway
 from core.contracts.soap import AuthenticatedCommand
 
-
-def _identifier(value: object) -> int:
-    if isinstance(value, str):
-        raw = value.strip()
-        if not raw.isascii() or not raw.isdigit() or len(raw) > 10:
-            raise ValueError("Invalid unsigned integer")
-        return int(raw)
-    if type(value) is not int:
-        raise ValueError("Invalid identifier")
-    return value
-
-
-Identifier = Annotated[int, Field(ge=0, le=0xFFFFFFFF), BeforeValidator(_identifier)]
+Identifier = Annotated[int, Field(ge=0, le=0xFFFFFFFF, strict=True)]
 
 
 class Brigade(BaseModel):
@@ -64,7 +52,7 @@ class BrigadeFields(BaseModel):
     to_profile_id: Identifier | None = Field(default=None, alias="ToProfileID")
     action: str | None = Field(default=None, alias="Action")
     custom_title: str | None = Field(default=None, alias="CustomTitle")
-    date_created: str | None = Field(default=None, alias="DateCreated")
+    date_created: float | None = Field(default=None, alias="DateCreated")
     message: str | None = Field(default=None, alias="Message")
     search_pattern: str | None = Field(default=None, alias="SearchPattern")
 

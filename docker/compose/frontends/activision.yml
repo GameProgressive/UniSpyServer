@@ -1,7 +1,11 @@
 name: unispy
 services:
   activision:
-    image: unispy-python
+    image: unispy-frontend:local
+    build:
+      context: ../../..
+      dockerfile: docker/Dockerfile
+      target: frontend
     restart: unless-stopped
     stop_grace_period: 40s
     profiles:
@@ -14,7 +18,7 @@ services:
     ports:
     - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:8112:8112
     command: python -u -m frontends.activision.protocols.tony_hawk.applications.server_launcher
-    pull_policy: never
+    pull_policy: build
 networks:
   default:
     name: unispy

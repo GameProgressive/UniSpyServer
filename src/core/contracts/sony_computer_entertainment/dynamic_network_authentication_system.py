@@ -6,15 +6,11 @@ from pydantic import Field
 
 from core.contracts.gateway import GatewayResultBase, Message
 
-CONNECT = (bytes.fromhex("01180000"), bytes.fromhex("01080000"))
-OTHERS = (
-    bytes.fromhex("01188001"),
-    bytes.fromhex("01080001"),
-    bytes.fromhex("01088008"),
-)
-
 
 class Lookup(Message):
+    region: Literal["us", "gai", "eu"] | None = None
+    endpoint: Literal["connect", "others"] | None = None
+    lookup: Literal["issue", "resume", "template", "missing"] = "missing"
     kind: bytes = Field(default=b"", max_length=4)
     title_id: str = Field(default="", pattern=r"^(?:[0-9a-f]{16})?$")
     title: bytes = Field(default=b"", max_length=8)

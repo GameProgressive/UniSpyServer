@@ -1,6 +1,5 @@
 """Configuration, QUIC-only policy, automatic path selection and QR routing."""
 
-from core.settings import runtime_options
 import secrets
 import unittest
 from unittest.mock import Mock, patch
@@ -8,11 +7,12 @@ from unittest.mock import Mock, patch
 from pydantic import ValidationError
 
 from core.contracts.gamespy.quic_relay.settings import Player, Relay, load
-from core.contracts.gamespy.quic_relay.wire import AVAILABLE, GAME, PATH
+from core.settings import runtime_options
 from frontends.gamespy.protocols.quic_relay.applications.adapter import Adapter, Game
 from frontends.gamespy.protocols.quic_relay.applications.path import Identity, PeerPath
 from frontends.gamespy.protocols.quic_relay.applications.player import PlayerTunnel
 from frontends.gamespy.protocols.quic_relay.applications.server import Server
+from frontends.gamespy.protocols.quic_relay.contracts.wire import AVAILABLE, GAME, PATH
 
 
 class ModeTests(unittest.TestCase):
@@ -28,7 +28,7 @@ class ModeTests(unittest.TestCase):
         adapter = Adapter("127.0.0.1")
         adapter.transport = Mock()
         adapter.datagram_received(
-            b'\xfd\xfc\x1efj\xb2\x03\x00\x00\x00\x02\x9b\x01\x00\x00\x00\x00\x00\x00\x00\x00',
+            b"\xfd\xfc\x1efj\xb2\x03\x00\x00\x00\x02\x9b\x01\x00\x00\x00\x00\x00\x00\x00\x00",
             ("127.0.0.1", 7777),
         )
         self.assertEqual(adapter.games, {})
@@ -57,8 +57,8 @@ class ModeTests(unittest.TestCase):
         if wrong_cert:
             der = der[:-1] + bytes([der[-1] ^ 1])
         return (
-            PeerPath((1, 0), b'\x7f\x00\x00\x01\xab\xcd' + key + der, identity),
-            PeerPath((1, 1), b'\x7f\x00\x00\x01\xab\xcd' + key, identity),
+            PeerPath((1, 0), b"\x7f\x00\x00\x01\xab\xcd" + key + der, identity),
+            PeerPath((1, 1), b"\x7f\x00\x00\x01\xab\xcd" + key, identity),
         )
 
     def connect_pair(self, wrong_cert=False):
@@ -124,8 +124,8 @@ class ModeTests(unittest.TestCase):
         qr = adapter.qr
         qr.transport = Mock()
         addr = ("127.0.0.1", 7777)
-        data = b'\t\x00\x00\x00\x00' + b"gmtest\0"
-        reply = b'\xfe\xfd\t\x00\x00\x00\x00'
+        data = b"\t\x00\x00\x00\x00" + b"gmtest\0"
+        reply = b"\xfe\xfd\t\x00\x00\x00\x00"
         with patch(
             "frontends.gamespy.protocols.quic_relay.applications.adapter.asyncio.get_running_loop"
         ) as loop:

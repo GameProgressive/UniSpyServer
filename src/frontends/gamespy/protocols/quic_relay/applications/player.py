@@ -2,7 +2,7 @@ import asyncio
 
 from aioquic.quic.events import ConnectionTerminated
 
-import core.contracts.gamespy.quic_relay.wire as wire
+import frontends.gamespy.protocols.quic_relay.contracts.wire as wire
 
 from .path import Identity, PeerPath
 from .tunnel import Tunnel

@@ -1,10 +1,11 @@
 name: unispy
 services:
   backends:
-    image: unispy-python
+    image: unispy-backend:local
     build:
       context: ../..
       dockerfile: docker/Dockerfile
+      target: backend
     pull_policy: build
     restart: always
     volumes:

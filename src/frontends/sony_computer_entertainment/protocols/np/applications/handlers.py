@@ -1,4 +1,5 @@
 from frontends.library.passwords import enroll, lookup, unlock
+
 from ..abstractions.handler import CmdHandlerBase
 from ..contracts import requests, responses, results
 
@@ -54,7 +55,24 @@ class CreateAccountHandler(CmdHandlerBase):
     def _data_operate(self):
         values = self.fields["values"]
         if len(values) == 5:
-            values[1], self.fields["grant_envelope"] = enroll("np", values[1].encode())
+            import re
+
+            from core.contracts.sony_computer_entertainment.np import MAX_PAYLOAD
+
+            name, raw, online, avatar, email = values
+            values[1] = ""
+            budget = MAX_PAYLOAD - len(online.encode()) - len(avatar.encode()) - 27
+            if (
+                re.fullmatch("[a-zA-Z0-9_-]{3,16}", name)
+                and 3 <= len(online.encode()) <= 16
+                and all(c.isalpha() or c in "-_0123456789" for c in online)
+                and budget >= 0
+                and len(email.strip().encode()) <= 320
+            ):
+                self.fields.update(
+                    contact_budget=budget, contact_cost=len(name.encode()) + 2
+                )
+                values[1], self.fields["grant_envelope"] = enroll("np", raw.encode())
         super()._data_operate()
 
 

@@ -1,16 +1,107 @@
 from urllib.parse import parse_qsl
-from xml.etree import ElementTree as ET
 
-from core.contracts.web_command import WebCommand
+from core.contracts.gamespy.bfmc_requests import ClanCommand
+from core.contracts.gateway import Response
+
+_READ = {
+    "/BFMC/Stats/getplayerinfo.aspx": "statistics.player_info",
+    "/BFMC/Stats/stats.aspx": "statistics.leaderboard",
+    "/BFMC/Clans/leaderboard.aspx": "clans.leaderboard",
+    "/BFMC/Clans/claninfo.aspx": "clans.info",
+    "/BFMC/Clans/clanmembers.aspx": "clans.members",
+}
+_WRITE = {
+    f"/BFMC/Clans/{cmd}.aspx": cmd
+    for cmd in (
+        "createclan",
+        "updateclan",
+        "disband",
+        "changerank",
+        "addmember",
+        "deletemember",
+        "clanmessage",
+    )
+}
+
+
+def number(value: str | None) -> int | None:
+    if not value:
+        return None
+    value = value.strip()
+    return (
+        int(value)
+        if len(value) <= 10
+        and value.isascii()
+        and value.isdecimal()
+        and int(value) < 2**31
+        else None
+    )
+
+
+def _fields(params: dict[str, str], update: bool) -> dict[str, str | int | None] | None:
+    limits = {"homepage": 256, "info": 1024}
+    if not update:
+        limits["name"] = 32
+    fields: dict[str, str | int | None] = dict.fromkeys(
+        ("tag", "homepage", "info", "region")
+    )
+    if not update:
+        fields.update(name="", tag="", homepage="", info="", region=1)
+    for key, value in params.items():
+        if key == "authtoken":
+            continue
+        if not value.isascii() or any(ch in value for ch in ",\r\n\0"):
+            return None
+        if key in limits:
+            limit = limits[key]
+            fields[key] = value[: limit - 1] if len(value) > limit else value
+        elif key == "tag" and 2 <= len(value) <= 3:
+            fields[key] = value
+        elif key == "region" and number(value) in (1, 2, 3):
+            fields[key] = int(value)
+        else:
+            return None
+    return fields
 
 
 def exchange(name, request, call):
-    data = WebCommand()
-    body = request.body
+    if request.method not in ("GET", "POST", "HEAD"):
+        return Response(status=405)
+    op = _READ.get(request.path) or _WRITE.get(request.path)
+    if not op:
+        return Response(status=404)
+    if request.method == "HEAD" and request.path in _WRITE:
+        return Response(status=405)
     try:
-        data.pairs = parse_qsl(
-            request.query, keep_blank_values=True, errors="strict", max_num_fields=32
+        params = dict(
+            parse_qsl(
+                request.query,
+                keep_blank_values=True,
+                errors="strict",
+                max_num_fields=32,
+            )
         )
-    except (ValueError, ET.ParseError):
-        data.pairs = None
-    return call(request.model_copy(update={"query": "", "body": body}), data)
+        if op in ("createclan", "updateclan"):
+            params = {
+                "authtoken": params.get("authtoken", ""),
+                "changes": _fields(params, op == "updateclan"),
+            }
+        elif op == "statistics.leaderboard":
+            params["players"] = [
+                pid
+                for raw in params.pop("pid", "").split(",")
+                if (pid := number(raw)) is not None
+            ]
+        else:
+            for key in ("clanid", "startrank", "profileid", "pid", "rank"):
+                if key in params:
+                    params[key] = number(params[key])
+    except ValueError:
+        params = None
+    result = call(
+        request.model_copy(update={"query": "", "body": b""}),
+        ClanCommand(action=op, params=params),
+    )
+    if result.status == 200:
+        result.headers = {"content-type": "text/plain", "cache-control": "no-store"}
+    return result

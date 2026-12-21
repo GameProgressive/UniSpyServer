@@ -1,9 +1,13 @@
 name: unispy
 x-listener: &listener
-  image: unispy-python
+  image: unispy-frontend:local
+  build:
+    context: ../../..
+    dockerfile: docker/Dockerfile
+    target: frontend
   restart: unless-stopped
   stop_grace_period: 40s
-  pull_policy: never
+  pull_policy: build
   volumes:
   - ${UNISPY_PROTOCOLS_SCE_TLS_DIR:-/etc/unispy/protocols/sce}:/run/unispy/sce:ro
   - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro

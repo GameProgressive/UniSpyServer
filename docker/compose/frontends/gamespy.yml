@@ -1,7 +1,11 @@
 name: unispy
 services:
   gamespy-chat:
-    image: unispy-python
+    image: unispy-frontend:local
+    build:
+      context: ../../..
+      dockerfile: docker/Dockerfile
+      target: frontend
     restart: always
     volumes:
     - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
@@ -10,13 +14,17 @@ services:
     ports:
     - 6667:6667
     command: python -u -m frontends.gamespy.protocols.chat.applications.server_launcher
-    pull_policy: never
+    pull_policy: build
     networks:
       default:
         aliases:
         - chat
   gamespy-cdkey:
-    image: unispy-python
+    image: unispy-frontend:local
+    build:
+      context: ../../..
+      dockerfile: docker/Dockerfile
+      target: frontend
     restart: always
     volumes:
     - ../../../common/credentials/player:/unispy-server/common/credentials/player:ro
@@ -26,9 +34,13 @@ services:
     ports:
     - 29910:29910/udp
     command: python -u -m frontends.gamespy.protocols.cdkey.applications.server_launcher
-    pull_policy: never
+    pull_policy: build
   gamespy-gs:
-    image: unispy-python
+    image: unispy-frontend:local
+    build:
+      context: ../../..
+      dockerfile: docker/Dockerfile
+      target: frontend
     restart: always
     volumes:
     - ../../../common/credentials/player:/unispy-server/common/credentials/player:ro
@@ -38,9 +50,13 @@ services:
     ports:
     - 29920:29920
     command: python -u -m frontends.gamespy.protocols.game_status.applications.server_launcher
-    pull_policy: never
+    pull_policy: build
   gamespy-pcm:
-    image: unispy-python
+    image: unispy-frontend:local
+    build:
+      context: ../../..
+      dockerfile: docker/Dockerfile
+      target: frontend
     restart: always
     volumes:
     - ../../../common/credentials/player:/unispy-server/common/credentials/player:ro
@@ -51,9 +67,13 @@ services:
     ports:
     - 29900:29900
     command: python -u -m frontends.gamespy.protocols.presence_connection_manager.applications.server_launcher
-    pull_policy: never
+    pull_policy: build
   gamespy-psp:
-    image: unispy-python
+    image: unispy-frontend:local
+    build:
+      context: ../../..
+      dockerfile: docker/Dockerfile
+      target: frontend
     restart: always
     volumes:
     - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
@@ -62,9 +82,13 @@ services:
     ports:
     - 29901:29901
     command: python -u -m frontends.gamespy.protocols.presence_search_player.applications.server_launcher
-    pull_policy: never
+    pull_policy: build
   gamespy-qr:
-    image: unispy-python
+    image: unispy-frontend:local
+    build:
+      context: ../../..
+      dockerfile: docker/Dockerfile
+      target: frontend
     restart: always
     volumes:
     - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
@@ -73,9 +97,13 @@ services:
     ports:
     - 27900:27900/udp
     command: python -u -m frontends.gamespy.protocols.query_report.applications.server_launcher
-    pull_policy: never
+    pull_policy: build
   gamespy-sb:
-    image: unispy-python
+    image: unispy-frontend:local
+    build:
+      context: ../../..
+      dockerfile: docker/Dockerfile
+      target: frontend
     restart: always
     volumes:
     - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
@@ -85,9 +113,13 @@ services:
     - 28910:28910
     - 28900:28900
     command: python -u -m frontends.gamespy.protocols.server_browser.applications.server_launcher
-    pull_policy: never
+    pull_policy: build
   gamespy-natneg:
-    image: unispy-python
+    image: unispy-frontend:local
+    build:
+      context: ../../..
+      dockerfile: docker/Dockerfile
+      target: frontend
     restart: always
     volumes:
     - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
@@ -97,9 +129,13 @@ services:
     - 27901:27901/udp
     - "30001-30064:30001-30064/udp"
     command: python -u -m frontends.gamespy.protocols.nat_negotiation.applications.server_launcher
-    pull_policy: never
+    pull_policy: build
   gamespy-web:
-    image: unispy-python
+    image: unispy-frontend:local
+    build:
+      context: ../../..
+      dockerfile: docker/Dockerfile
+      target: frontend
     restart: always
     volumes:
     - ../../../common/credentials/player:/unispy-server/common/credentials/player:ro
@@ -110,13 +146,17 @@ services:
     ports:
     - "${UNISPY_WEB_PORT:-80}:${UNISPY_WEB_PORT:-80}"
     command: python -u -m frontends.gamespy.protocols.web_services.applications.server_launcher
-    pull_policy: never
+    pull_policy: build
     networks:
       default:
         aliases:
         - web
   gamespy-pt:
-    image: unispy-python
+    image: unispy-frontend:local
+    build:
+      context: ../../..
+      dockerfile: docker/Dockerfile
+      target: frontend
     restart: unless-stopped
     stop_grace_period: 40s
     profiles:
@@ -129,9 +169,13 @@ services:
     ports:
     - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:8085:8085
     command: python -u -m frontends.gamespy.protocols.patch_tracking.applications.server_launcher
-    pull_policy: never
+    pull_policy: build
   gamespy-arcade:
-    image: unispy-python
+    image: unispy-frontend:local
+    build:
+      context: ../../..
+      dockerfile: docker/Dockerfile
+      target: frontend
     restart: unless-stopped
     stop_grace_period: 40s
     profiles:
@@ -144,9 +188,13 @@ services:
     ports:
     - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:8110:8110
     command: python -u -m frontends.gamespy.protocols.arcade.applications.server_launcher
-    pull_policy: never
+    pull_policy: build
   gamespy-bfmc:
-    image: unispy-python
+    image: unispy-frontend:local
+    build:
+      context: ../../..
+      dockerfile: docker/Dockerfile
+      target: frontend
     restart: unless-stopped
     stop_grace_period: 40s
     profiles:
@@ -159,9 +207,13 @@ services:
     ports:
     - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:8084:8084
     command: python -u -m frontends.gamespy.protocols.bfmc.applications.server_launcher
-    pull_policy: never
+    pull_policy: build
   gamespy-account_web:
-    image: unispy-python
+    image: unispy-frontend:local
+    build:
+      context: ../../..
+      dockerfile: docker/Dockerfile
+      target: frontend
     restart: unless-stopped
     stop_grace_period: 40s
     profiles:
@@ -174,9 +226,13 @@ services:
     ports:
     - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:8101:8101
     command: python -u -m frontends.gamespy.protocols.account_web.applications.server_launcher
-    pull_policy: never
+    pull_policy: build
   gamespy-brigades:
-    image: unispy-python
+    image: unispy-frontend:local
+    build:
+      context: ../../..
+      dockerfile: docker/Dockerfile
+      target: frontend
     restart: unless-stopped
     stop_grace_period: 40s
     profiles:
@@ -189,9 +245,13 @@ services:
     ports:
     - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:8102:8102
     command: python -u -m frontends.gamespy.protocols.brigades.applications.server_launcher
-    pull_policy: never
+    pull_policy: build
   gamespy-direct2game:
-    image: unispy-python
+    image: unispy-frontend:local
+    build:
+      context: ../../..
+      dockerfile: docker/Dockerfile
+      target: frontend
     restart: unless-stopped
     stop_grace_period: 40s
     profiles:
@@ -204,7 +264,7 @@ services:
     ports:
     - ${UNISPY_PROTOCOLS_HOST_IP:-127.0.0.1}:8083:8083
     command: python -u -m frontends.gamespy.protocols.direct2game.applications.server_launcher
-    pull_policy: never
+    pull_policy: build
 networks:
   default:
     name: unispy

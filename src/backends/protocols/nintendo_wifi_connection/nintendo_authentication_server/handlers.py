@@ -1,34 +1,23 @@
 """Nintendo DWC NAS account bootstrap, GameSpy handoff and service location."""
 
-from core.settings import runtime_options
-import re
-from datetime import UTC, datetime
-
 from sqlalchemy.orm import Session
 
 import core.contracts.nintendo_wifi_connection.nintendo_authentication_server_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.services.partner_auth import service as partner
-
 from core.contracts.nintendo_wifi_connection.nintendo_authentication_server_results import (
     NASResult,
 )
+from core.settings import runtime_options
 
 from . import data as store
 from .profanity import filter_words
 from .requests import NASRequest
 from .responses import NASResponse
 
-_BRANCH = re.compile("[A-Za-z0-9]{11}")
 
-
-def _error(reason: str = "Invalid credentials.") -> dict[str, str]:
-    return {
-        "retry": "1",
-        "returncd": "3915",
-        "locator": "gamespy.com",
-        "reason": reason,
-    }
+def _error(reason: str = "Invalid credentials.") -> NASResult:
+    return NASResult(outcome="error", reason=reason)
 
 
 def _login(
@@ -40,7 +29,8 @@ def _login(
     grant: str,
     token: str,
     name: str,
-) -> dict[str, str]:
+    day: int | None,
+) -> NASResult:
     try:
         if not name or not fields.get("gsbrcd"):
             return _error()
@@ -72,14 +62,17 @@ def _login(
         return _error()
     store.save_profile(db, userid, fields)
     store.save_login(
-        db, token, userid, gamecd, fields["gsbrcd"], 0, client_ip, fields.get("devtime")
+        db,
+        token,
+        userid,
+        gamecd,
+        fields["gsbrcd"],
+        0,
+        client_ip,
+        fields.get("devtime"),
+        day,
     )
-    return {
-        "retry": "0",
-        "returncd": "001",
-        "locator": "gamespy.com",
-        "token": token,
-    }
+    return NASResult(outcome="login", token=token)
 
 
 def _locate(
@@ -88,9 +81,7 @@ def _locate(
     gamecd: str,
     fields: dict[str, str],
     request: fnt.NASRequest,
-) -> dict[str, str]:
-    raw_profile = fields.get("profileid", "")
-    profile = int(raw_profile) if re.fullmatch(r"[0-9]{1,10}", raw_profile) else 0
+) -> NASResult:
     token = request.issued_token
     if not token:
         return _error()
@@ -100,57 +91,41 @@ def _locate(
         userid,
         gamecd,
         None,
-        profile if profile < 2**32 else 0,
+        request.profile_id,
         request.client_ip,
         fields.get("devtime"),
+        request.login_day,
     )
-    svc = fields.get("svc")
-    host = "n/a"
-    if svc in {"9000", "9001"}:
+    host = ""
+    if request.needs_host:
         host = (
             runtime_options.get("UNISPY_NAS_DLS1_HOST", "").strip().rstrip("/")
-            or request.headers.get("host", "").partition(",")[0].strip()
-            or "n/a"
+            or request.service_host
         )
-    return {
-        "retry": "0",
-        "returncd": "007",
-        "statusdata": "Y",
-        "svchost": host,
-        ("token" if svc == "9000" else "servicetoken"): token,
-    }
+    return NASResult(
+        outcome="locate", token=token, host=host, service_token=request.service_token
+    )
 
 
-def _account(
-    db: Session, request: fnt.NASRequest, fields: dict[str, str]
-) -> dict[str, str]:
+def _account(db: Session, request: fnt.NASRequest, fields: dict[str, str]) -> NASResult:
     password = fields.pop("passwd", "")
-    fields = {k: v.strip() for k, v in fields.items() if v.strip()}
-    action = fields.get("action", "").lower()
-    if action == "acctcreate":
+    if request.account_action == "create":
         userid = store.create_account(db, password, request.grant_envelope)
-        if userid is None:
-            return _error()
-        return {"retry": "0", "returncd": "002", "userid": str(userid)}
-    if action not in {"login", "svcloc"}:
-        return _error("Invalid NAS action.")
-    raw_userid = fields.get("userid", "")
-    if not re.fullmatch(r"[0-9]{1,20}", raw_userid) or any(
-        "\x00" in v for v in fields.values()
-    ):
-        return _error()
-    userid = int(raw_userid)
-    branch = fields.get("gsbrcd", "")
-    gamecd = fields.get("gamecd", "")
-    if not gamecd and _BRANCH.fullmatch(branch):
-        gamecd = branch[:4]
+        return (
+            NASResult(outcome="created", user_id=userid)
+            if userid is not None
+            else _error()
+        )
+    if request.account_action == "unknown":
+        return NASResult(outcome="unsupported")
+    userid, gamecd = request.user_id, request.game_code
     if (
-        not 0 < userid < store.MAX_USER_ID
-        or not re.fullmatch("[A-Za-z0-9]{4}", gamecd)
+        request.account_action not in ("login", "locate")
+        or not 0 < userid < store.MAX_USER_ID
         or not store.authenticate(db, userid, password)
     ):
         return _error()
-    if action == "login":
+    if request.account_action == "login":
         return _login(
             db,
             userid,
@@ -160,6 +135,7 @@ def _account(
             request.partner_grant,
             request.issued_token,
             request.profile_name,
+            request.login_day,
         )
     return _locate(db, userid, gamecd, fields, request)
 
@@ -180,43 +156,18 @@ class NASHandler(HandlerBase[NASRequest]):
 
     def _process(self, db: Session, request: fnt.NASRequest) -> NASResult:
         node = runtime_options.get("UNISPY_NAS_NODE_HEADER", "wifiappe1").strip()
-        if len(request.body) > 16 * 1024:
-            return NASResult(status=413)
-        if request.path == "/":
-            if request.method not in {"GET", "HEAD"}:
-                return NASResult(status=405)
-            return NASResult(
-                body=b"ok",
-                headers={
-                    "content-type": "text/html; charset=utf-8",
-                    "x-organization": "Nintendo",
-                    "server": "BigIP",
-                    "node": node,
-                },
-            )
-        if request.path not in {"/ac", "/pr"}:
-            return NASResult(status=404)
-        if request.method != "POST":
-            return NASResult(status=405)
-        fields = request.fields
-        if fields is None:
-            return NASResult(status=400, body=b"invalid form body")
         if request.envelope_lookup:
-            uid = fields.get("userid", "").strip()
             return NASResult(
-                grant_envelope=(
-                    store.grant_envelope(db, int(uid))
-                    if re.fullmatch("[0-9]{1,20}", uid)
-                    else ""
-                )
+                grant_envelope=store.grant_envelope(db, request.user_id)
+                if 0 < request.user_id < store.MAX_USER_ID
+                else ""
             )
-        timestamp = datetime.now(UTC).strftime("%Y%m%d%H%M%S")
-        if request.path == "/ac":
-            reply = _account(db, request, fields)
-            reply["datetime"] = timestamp
-        else:
-            reply = filter_words(fields.get("words", ""), timestamp)
-        return NASResult(
-            headers={"content-type": "text/plain; charset=utf-8", "node": node},
-            fields=reply,
-        )
+        if request.account_action == "health":
+            return NASResult(outcome="health", node=node)
+        if request.account_action == "filter":
+            return NASResult(
+                outcome="filter", matches=filter_words(request.words), node=node
+            )
+        result = _account(db, request, request.fields or {})
+        result.node = node
+        return result

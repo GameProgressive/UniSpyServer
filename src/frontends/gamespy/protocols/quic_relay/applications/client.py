@@ -1,6 +1,6 @@
 from typing import TYPE_CHECKING
 
-import core.contracts.gamespy.quic_relay.wire as wire
+import frontends.gamespy.protocols.quic_relay.contracts.wire as wire
 from frontends.library.abstractions.client import ClientBase
 
 if TYPE_CHECKING:

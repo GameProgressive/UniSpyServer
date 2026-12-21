@@ -2,7 +2,7 @@
 
 from xml.etree import ElementTree as ET
 
-from core.contracts.soap import SoapCommand
+from frontends.library.transport.soap import SoapCommand
 
 
 def operation(
@@ -74,7 +74,7 @@ def render(parent: ET.Element, fields: dict) -> None:
 def credentials(
     command: SoapCommand, wrapper: str, certificate: str, proof: str, game: str
 ) -> dict:
-    from core.contracts.soap import object_field, uint
+    from frontends.library.transport.soap import object_field, uint
 
     data = object_field(command.request_dict, wrapper)
     fields = data.pop(certificate, None)

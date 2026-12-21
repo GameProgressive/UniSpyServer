@@ -1,6 +1,5 @@
 """Compatibility with the original NWN account enrollment and login protocol."""
 
-from core.settings import runtime_options
 import math
 import struct
 from functools import lru_cache
@@ -11,6 +10,7 @@ from Crypto.Util.number import getPrime
 
 from core.contracts.gateway import Request, Response
 from core.contracts.neverwinter_nights_master import Command
+from core.settings import runtime_options
 
 
 def _creation_key() -> RSA.RsaKey:
@@ -46,9 +46,7 @@ def _proof(data: bytes) -> str | None:
         return None
     # The wire format has its own padding. Use PyCryptodome's blinded raw
     # private operation, as used internally by its RSA padding implementations.
-    message = _key()._decrypt_to_bytes(
-        cipher
-    )  # pyright: ignore[reportAttributeAccessIssue]
+    message = _key()._decrypt_to_bytes(cipher)  # pyright: ignore[reportAttributeAccessIssue]
     limbs = struct.unpack(">16I", message)
     if limbs[0] or limbs[1] & ~0x7FFF != 0x08000000:
         return None
@@ -142,6 +140,8 @@ def parse(packet: bytes) -> Command:
         cmd.name = r.text()
         if tag in {"BMBA", "BMBC"}:
             cmd.buddy = r.text()
+            cmd.contact_cost = len(cmd.buddy.encode()) + 8
+            cmd.contact_budget = MAX_PACKET - 8
         if tag == "BMFG":
             cmd.value = r.u16()
     elif tag == "BMAU":

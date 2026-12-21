@@ -10,6 +10,11 @@ from core.contracts.arcade import ArcadeFields
 from core.contracts.gateway import Request, Response
 from core.settings import runtime_options
 
+from .catalog import encode
+from .pages import Page, number
+from .routing import dispatch
+from .services import CatalogError
+
 _IMAGE_LIMIT = 2 * 1024 * 1024
 Params = dict[str, str]
 
@@ -69,6 +74,13 @@ def query(raw: str):
 def exchange(name, request: Request, call) -> Response:
     try:
         pairs, params = query(request.query)
+        if request.path == "/dlfileraw.asp" and request.method in {"GET", "HEAD"}:
+            from ...patch_tracking.contracts.wire import _number
+
+            try:
+                download_id = _number(params["file"])
+            except KeyError:
+                return Response(status=400)
         club = request.path == "/software/chatclubs/club.aspx"
         private = ""
         if club:
@@ -100,7 +112,16 @@ def exchange(name, request: Request, call) -> Response:
                 for k, v in pairs
                 if k.lower() not in ("ppass", "privpw", "passmd5")
             ]
-        data = ArcadeFields(pairs=pairs, params=params, size=len(request.body))
+        data = Page(
+            pairs=pairs,
+            params=params,
+            size=len(request.body),
+            method=request.method,
+            path=request.path,
+            query="" if sensitive else request.query,
+            headers=request.headers,
+            body=request.body,
+        )
         if request.path.startswith("/software/services/"):
             from urllib.parse import unquote
 
@@ -145,17 +166,44 @@ def exchange(name, request: Request, call) -> Response:
                     data.error = str(exc)
     except ValueError:
         return Response(status=400)
-    # Archived pages use the exact original query as a lookup key.
-    result = call(
-        request.model_copy(
-            update={
-                "query": "" if sensitive else request.query,
-                "body": request.body if request.path == "/crashupload.aspx" else b"",
-            }
-        ),
-        data,
-    )
+    if request.path == "/dlfileraw.asp" and request.method in {"GET", "HEAD"}:
+        data.download_id = download_id
 
+    def fetch(action, *, body=b"", **values):
+        if action in ("club", "authorize", "store_file", "store_image"):
+            values["profile"] = number(params["pid"])
+            if action == "club":
+                values["grant"] = params["passmd5"]
+                values["room_token"] = (
+                    params.get("room_token", "").encode("ascii") or None
+                )
+                values["params"] = {
+                    key: params[key]
+                    for key in ("cmd", "chan", "title", "room_error")
+                    if key in params
+                }
+            else:
+                values["owner"] = number(params["uid"])
+                values["grant"] = params["ppass"]
+        clean = request.model_copy(update={"query": "", "body": body})
+        return call(clean, ArcadeFields(action=action, **values))
+
+    try:
+        page = dispatch(fetch, data)
+        page.body = encode(page)
+        if len(page.body) > 16 * 1024**2:
+            return Response(status=503)
+        if club or request.path in {
+            "/GetPlayerLadderRatings.aspx",
+            "/demospy/rpatch.asp",
+            "/demospy/upatch.asp",
+        }:
+            page.headers["cache-control"] = "no-store"
+        result = Response.model_validate(page, from_attributes=True)
+    except (KeyError, ValueError):
+        return Response(status=400)
+    except CatalogError:
+        return Response(status=503)
     if club and result.body.startswith(b"OK_GETPW" + bytes([92])) and result.body[9:]:
         try:
             password = _cipher().decrypt(result.body[9:]).decode()

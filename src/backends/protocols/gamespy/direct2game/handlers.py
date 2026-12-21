@@ -104,21 +104,9 @@ class Direct2GameHandler(HandlerBase[Direct2GameRequest]):
     def _process(
         self, db: Session, request: fnt.Direct2GameRequest
     ) -> Direct2GameResult:
-        if request.path not in wire.ENDPOINTS:
-            return Direct2GameResult(status=404)
-        if request.method == "GET":
-            return Direct2GameResult(
-                body=b"GameSpy Direct2Game endpoint",
-                headers={"content-type": "text/plain; charset=utf-8"},
-            )
-        if request.method != "POST":
-            return Direct2GameResult(status=405)
-        if len(request.body) > 2 * 1024**2:
-            return Direct2GameResult(status=413)
-        try:
-            operation = wire.parse(request)
-        except ValueError:
-            return Direct2GameResult(status=400, body=b"Invalid SOAP request")
+        operation = request.command_name
+        if not operation:
+            return Direct2GameResult(status=400)
         try:
             with db.begin_nested():
                 return _dispatch(db, request)

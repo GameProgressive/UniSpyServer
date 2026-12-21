@@ -25,6 +25,8 @@ class Command(Message):
     ]
     port: int = Field(default=0, ge=0, le=65535)
     name: str = Field(default="", max_length=256)
+    contact_cost: int = Field(default=0, ge=0)
+    contact_budget: int = Field(default=0, ge=0)
     buddy: str = Field(default="", max_length=256)
     email: str = Field(default="", max_length=1024)
     grant_envelope: str = Field(default="", repr=False)

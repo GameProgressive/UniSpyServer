@@ -1,12 +1,14 @@
 from struct import pack
 from types import SimpleNamespace
-from frontends.sony_computer_entertainment.library.medius.text import fixed
+
+from core.contracts.sony_computer_entertainment.commands import Application
 from frontends.sony_computer_entertainment.library.medius.fields import (
     header,
     net_info,
     reply,
 )
-from core.contracts.sony_computer_entertainment.commands import record, Application
+from frontends.sony_computer_entertainment.library.medius.records import record
+from frontends.sony_computer_entertainment.library.medius.text import fixed
 
 
 def games(payload, extended, games, status):

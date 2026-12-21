@@ -16,6 +16,26 @@ _PAGE = re.compile(
 )
 
 
+def statistics_query(game: str, page: str, pid: str = ""):
+    pages = {
+        "playerratings.asp": "ratings",
+        "playertimes.asp": "times",
+        "ratings.txt": "skaters",
+        "hs_at.txt": "score",
+        "bc_at.txt": "combo",
+        "hs_mo.txt": "recent_score",
+        "bc_mo.txt": "recent_combo",
+    }
+    category = int(page[4]) if page.startswith("top_") else 0
+    profile = int(pid) if re.fullmatch("[0-9]{1,10}", pid) else 0
+    return {
+        "game": game,
+        "page": pages.get(page, "best"),
+        "category": category,
+        "pid": profile if profile < 2**31 else 0,
+    }
+
+
 def serve_statistics(handler: HttpHandler) -> bool:
     url = urlsplit(handler.path)
     match = _PAGE.fullmatch(url.path)
@@ -44,7 +64,8 @@ def serve_statistics(handler: HttpHandler) -> bool:
         result = backend.post(
             f"{CONFIG.frontend.backend.http_url}/GameSpy/GameStatus/StatisticsHandler",
             json=client_body(
-                handler.conn, {"game": game, "page": match[3].lower(), "pid": pid}
+                handler.conn,
+                statistics_query(game, match[3].lower(), pid),
             ),
         )
     except (OverflowError, ValueError):

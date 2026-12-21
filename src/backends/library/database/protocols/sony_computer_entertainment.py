@@ -208,6 +208,8 @@ class SceNpAccounts(ProtocolBase):
     __table_args__: ClassVar = {"schema": "sce"}
     user_id = mapped_column(sa.BigInteger, primary_key=True)
     npid = mapped_column(sa.String, nullable=False)
+    contact_budget = mapped_column(sa.Integer, nullable=False)
+    contact_cost = mapped_column(sa.Integer, nullable=False)
     grant_envelope = mapped_column(sa.Text, nullable=False)
     account_grant = mapped_column(sa.Text, nullable=False)
     online_name = mapped_column(sa.String, nullable=False)

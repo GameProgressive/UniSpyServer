@@ -4,7 +4,13 @@ from pydantic import BaseModel
 
 import core.contracts.nintendo_wifi_connection.mario_kart_wii_requests as fnt
 from core.contracts.nintendo_wifi_connection.http import Request
-from core.contracts.soap import SoapCommand, object_field, repeated, scalar, uint
+from frontends.library.transport.soap import (
+    SoapCommand,
+    object_field,
+    repeated,
+    scalar,
+    uint,
+)
 from frontends.library.transport.xml import operation
 
 from ..abstractions.contracts import RequestBase
@@ -39,6 +45,21 @@ class MKWRaceRequest(fnt.MKWRaceRequest, RequestBase):
                         command = fnt.RaceCommand(
                             command_name=decoded.command_name, invalid_fields=True
                         )
+            header = (
+                data_dict.get("headers", {})
+                .get("soapaction", "")
+                .strip()
+                .strip('"')
+                .rsplit("/", 1)[-1]
+            )
+            if (
+                header in ACTIONS
+                and header != command.command_name
+                and not command.malformed
+            ):
+                command = fnt.RaceCommand(
+                    command_name=command.command_name, malformed=True
+                )
             data_dict["body"] = b""
         data_dict.update(dict(command))
         data = MKWRaceRequest(**data_dict)

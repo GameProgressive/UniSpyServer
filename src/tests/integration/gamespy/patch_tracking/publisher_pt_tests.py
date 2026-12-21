@@ -20,11 +20,11 @@ from backends.library.database.protocols.gamespy import (
     GamespyPtUsageHourly,
     GamespyPtVersions,
 )
-from backends.protocols.gamespy import patch_tracking as pt
 from backends.protocols.gamespy.patch_tracking.handlers import PTHandler
 from backends.protocols.gamespy.patch_tracking.requests import PTRequest
 from core.contracts.gateway import Request
 from core.settings import runtime_options
+from frontends.gamespy.protocols.patch_tracking.contracts import wire as pt
 from tests.integration.support.protocol_helpers import in_session
 
 run_pt = in_session(PTHandler, PTRequest)

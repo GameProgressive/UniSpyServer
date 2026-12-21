@@ -1,3 +1,4 @@
+from email.utils import formatdate
 from xml.etree import ElementTree as ET
 
 from core.contracts.nintendo_wifi_connection.http import Response
@@ -17,7 +18,13 @@ class MKWRaceResponse(ResponseBase):
         super().__init__(result)
 
     def build(self) -> None:
+        if self._result.modified is not None:
+            self._result.headers = {
+                "content-type": self._result.media_type,
+                "last-modified": formatdate(self._result.modified, usegmt=True),
+            }
         if self._result.distribution is not None:
+            self._result.headers = {"content-type": "application/octet-stream"}
             from .formats import distmap
 
             try:

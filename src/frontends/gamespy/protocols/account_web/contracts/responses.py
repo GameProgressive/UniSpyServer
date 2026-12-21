@@ -12,6 +12,8 @@ class AccountWebResponse(ResponseBase):
         super().__init__(result)
 
     def build(self) -> None:
+        if self._result.use_default:
+            self._result.headers["x-use-default"] = "1"
         self.sending_buffer = Response.model_validate(
             self._result, from_attributes=True
         )

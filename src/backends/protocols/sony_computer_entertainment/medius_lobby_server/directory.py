@@ -1,19 +1,17 @@
 """Lobby metadata and the Medius player and clan commands."""
 
-from core.settings import runtime_options
-
 from sqlalchemy.orm import Session
 
 from backends.protocols.sony_computer_entertainment.medius import Channel
 from core.contracts.sony_computer_entertainment.commands import Application
-
+from core.settings import runtime_options
 
 from . import data as storage
 
 
-def clan(db: Session, channel: Channel, code: int, payload: Application) -> dict:
+def clan(db: Session, channel: Channel, operation: str, payload: Application) -> dict:
     args = {"app": channel.app_id, "account": channel.account_id}
-    if code == 0x5401:
+    if operation == "CreateClan":
         app, name = payload.app, payload.name
         if app not in (0, channel.app_id) or not name:
             return dict(status=-966, id=0)
@@ -22,7 +20,7 @@ def clan(db: Session, channel: Channel, code: int, payload: Application) -> dict
         clan_id = storage.insert_mls_clans(db, {**args, "name": name})
         return dict(status=0 if clan_id else -966, id=clan_id or 0)
 
-    wanted = payload.target if code == 0xDA01 else None
+    wanted = payload.target if operation == "GetClan" else None
     row = storage.select_mls_clans_clan(db, args).first()
     if not row or (wanted is not None and row.clan_id != wanted):
         return dict(rows=[])
@@ -59,7 +57,7 @@ def locations(db: Session, channel: Channel, payload: Application) -> dict:
 
 
 def policy(db: Session, channel: Channel, payload: Application) -> bytes | None:
-    if payload.size < 46:
+    if payload.malformed:
         return None
     path = runtime_options.get("UNISPY_MLS_POLICY_FILE")
     policy = b""

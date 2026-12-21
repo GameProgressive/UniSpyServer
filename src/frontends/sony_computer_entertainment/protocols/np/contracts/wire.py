@@ -1,9 +1,11 @@
 import struct
 from ipaddress import IPv4Address
-from core.contracts.sony_computer_entertainment.np import Result
-from .codec import ticket, string
+
 from core.contracts.gateway import Delivery, Request, Response
 from core.contracts.sony_computer_entertainment import np_commands
+from core.contracts.sony_computer_entertainment.np import Result
+
+from .codec import string, ticket
 
 
 def exchange(name: str, request: Request, switcher) -> Response:
@@ -31,6 +33,8 @@ def exchange(name: str, request: Request, switcher) -> Response:
                 data.values = names(
                     payload, {0: 3, 2: 5}.get(code, 1), allow_last_empty=code == 0
                 )
+                if code == 21 and len(data.values[0].encode()) > 16:
+                    raise ValueError("Name too long")
             elif code in (8, 9):
                 if len(payload) < (9 if code == 8 else 11):
                     raise ValueError("Short discovery")
@@ -70,7 +74,13 @@ def exchange(name: str, request: Request, switcher) -> Response:
         ip, port = result.endpoint
         result.body = struct.pack(">xx4sH", IPv4Address(ip).packed, port)
     for event in result.events:
-        body = notification(event.command, event.name, event.online)
+        body = notification(
+            {"requested": 7, "accepted": 8, "removed": 9, "presence": 10}[
+                event.command
+            ],
+            event.name,
+            event.online,
+        )
         if event.connection_id:
             result.deliveries.append(
                 Delivery(connection_id=event.connection_id, body=body)
@@ -105,6 +115,6 @@ def encode_result(data, result):
     elif data.code in (8, 9):
         kind = "H" if data.code == 8 else "I"
         body.extend(
-            struct.pack(f"<{len(result.ids)+1}{kind}", len(result.ids), *result.ids)
+            struct.pack(f"<{len(result.ids) + 1}{kind}", len(result.ids), *result.ids)
         )
     return bytes(body)

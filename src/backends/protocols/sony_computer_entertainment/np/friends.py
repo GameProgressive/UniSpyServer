@@ -2,9 +2,8 @@
 
 from sqlalchemy.orm import Session
 
-from core.contracts.sony_computer_entertainment.np import MAX_PAYLOAD, Result
-from core.contracts.sony_computer_entertainment.np_commands import Event
-from core.contracts.sony_computer_entertainment.np_commands import Reply
+from core.contracts.sony_computer_entertainment.np import Result
+from core.contracts.sony_computer_entertainment.np_commands import Event, Reply
 
 from . import data as storage
 
@@ -25,7 +24,7 @@ def presence(
             if row.connection_id:
                 out.events.append(
                     Event(
-                        command=10,
+                        command="presence",
                         name=name,
                         online=online,
                         connection_id=row.connection_id,
@@ -49,11 +48,11 @@ def logout(db: Session, connection_id: str) -> Reply:
 def _fits(db: Session, uid: int, peer: int) -> bool:
     # Reserve space for each pending offer to become a full friendship.
     row = storage.select_np_accounts_fits(db, {"uid": uid, "peer": peer}).one()
-    return row.used <= MAX_PAYLOAD and row.total <= 4096
+    return row.used <= row.budget and row.total <= 4096
 
 
 def change(
-    db: Session, uid: int, owner: str, cmd: int, name: str, out: Reply
+    db: Session, uid: int, owner: str, cmd: str, name: str, out: Reply
 ) -> Result:
     owners = storage.select_np_accounts_change(db, {"uid": uid, "name": name}).all()
     if len(owners) != 2:
@@ -66,28 +65,28 @@ def change(
         row.sender: row.blocked
         for row in storage.select_np_relationships_change(db, pair)
     }
-    if cmd == 7:
+    if cmd == "UnblockUser":
         storage.delete_np_relationships(db, pair)
         return Result.OK
-    if cmd == 4 and any(state.values()):
+    if cmd == "AddFriend" and any(state.values()):
         return Result.BLOCKED
-    if cmd == 4 and uid in state:
+    if cmd == "AddFriend" and uid in state:
         return Result.ALREADY_FRIEND
-    if cmd in (4, 6) and not (
+    if cmd in ("AddFriend", "BlockUser") and not (
         _fits(db, uid, target.user_id) and _fits(db, target.user_id, uid)
     ):
         return Result.INVALID_INPUT
-    if cmd in (5, 6):
+    if cmd in ("RemoveFriend", "BlockUser"):
         deleted = storage.delete_np_relationships_change(db, pair).first()
-        if cmd == 6:
+        if cmd == "BlockUser":
             storage.insert_np_relationships_change(db, pair)
         if not deleted:
-            return Result.OK if cmd == 6 else Result.NOT_FOUND
-        event = 9
+            return Result.OK if cmd == "BlockUser" else Result.NOT_FOUND
+        event = "removed"
     else:
         storage.insert_np_relationships(db, pair)
-        event = 8 if target.user_id in state else 7
-    if event != 7:
+        event = "accepted" if target.user_id in state else "requested"
+    if event != "requested":
         out.events.append(
             Event(command=event, name=target.npid, online=bool(target.connection_id))
         )
