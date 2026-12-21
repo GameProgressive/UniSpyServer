@@ -80,6 +80,7 @@ class SdkRevisionRequest(RequestBase):
 
 
 class LoginRequest(RequestBase):
+    issued_token: str = ""
     # Filled by the frontend, never parsed from the client packet.
     local_candidate: str = ""
     server_challenge: str = SERVER_CHALLENGE

@@ -1,5 +1,4 @@
 import base64
-import secrets
 from datetime import datetime, timezone
 
 from backends.library.abstractions.contracts import OKResponse
@@ -45,7 +44,9 @@ class AuthGameHandler(HandlerBase):
         if not data.game_enabled(self._session, game):
             raise GSException("Unknown or disabled game")
         req.game_name = game
-        self.session_key = str(secrets.randbelow(2**31 - 1) + 1)
+        if not req.issued_token:
+            raise GSException("Missing session key")
+        self.session_key = req.issued_token
 
     def _result_construct(self) -> None:
         self._result = AuthGameResult(

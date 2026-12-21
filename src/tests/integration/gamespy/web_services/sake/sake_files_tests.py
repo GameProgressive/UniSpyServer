@@ -57,7 +57,7 @@ class FileStorageTests(FileHttpCase):
         self.owner = owner.id
         self.other = other.id
         self.path = f"{_UPLOAD}?gameid=1&pid={owner.id}"
-        self.token = issue_session(self.db, 1, self.owner)
+        self.token = issue_session(self.db, 1, self.owner, uuid4().hex)
         app = FastAPI()
         app.include_router(api.router)
         client = TestClient(app)

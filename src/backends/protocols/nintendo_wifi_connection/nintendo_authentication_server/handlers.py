@@ -2,7 +2,6 @@
 
 from core.settings import runtime_options
 import re
-import secrets
 from datetime import UTC, datetime
 
 from sqlalchemy.orm import Session
@@ -11,7 +10,6 @@ import core.contracts.nintendo_wifi_connection.nintendo_authentication_server_re
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.services.partner_auth import service as partner
 from core.contracts.nintendo_wifi_connection.form import encode_dwc_form
-from core.contracts.nintendo_wifi_connection.http import Request
 from core.contracts.nintendo_wifi_connection.nintendo_authentication_server_results import (
     NASResult,
 )
@@ -21,18 +19,7 @@ from .profanity import filter_words
 from .requests import NASRequest
 from .responses import NASResponse
 
-_ALPHABET = "0123456789abcdefghijklmnopqrstuv"
 _BRANCH = re.compile("[A-Za-z0-9]{11}")
-
-
-def dwc_user_name(userid: int, gsbrcd: str) -> str:
-    """DWC uses a padded nine-digit base32 ID plus the game's branch code."""
-    if not 0 <= userid < store.MAX_USER_ID or not _BRANCH.fullmatch(gsbrcd):
-        raise ValueError("Invalid DWC identity")
-    return (
-        "".join(_ALPHABET[(userid >> shift) & 31] for shift in range(40, -1, -5))
-        + gsbrcd
-    )
 
 
 def _error(reason: str = "Invalid credentials.") -> dict[str, str]:
@@ -51,9 +38,12 @@ def _login(
     fields: dict[str, str],
     client_ip: str,
     grant: str,
+    token: str,
+    name: str,
 ) -> dict[str, str]:
     try:
-        name = dwc_user_name(userid, fields.get("gsbrcd", ""))
+        if not name or not fields.get("gsbrcd"):
+            return _error()
         issuer = (
             runtime_options.get("UNISPY_NAS_REMOTE_AUTH_ISSUER", "nas").strip().lower()
         )
@@ -74,7 +64,7 @@ def _login(
             uniquenick=name,
             email=f"{name}@nds",
             ttl=ttl,
-            compact=True,
+            prepared_token=token,
             binding=grant,
         )
     except ValueError:
@@ -93,11 +83,17 @@ def _login(
 
 
 def _locate(
-    db: Session, userid: int, gamecd: str, fields: dict[str, str], request: Request
+    db: Session,
+    userid: int,
+    gamecd: str,
+    fields: dict[str, str],
+    request: fnt.NASRequest,
 ) -> dict[str, str]:
     raw_profile = fields.get("profileid", "")
     profile = int(raw_profile) if re.fullmatch(r"[0-9]{1,10}", raw_profile) else 0
-    token = secrets.token_hex(16)
+    token = request.issued_token
+    if not token:
+        return _error()
     store.save_login(
         db,
         token,
@@ -156,7 +152,14 @@ def _account(
         return _error()
     if action == "login":
         return _login(
-            db, userid, gamecd, fields, request.client_ip, request.partner_grant
+            db,
+            userid,
+            gamecd,
+            fields,
+            request.client_ip,
+            request.partner_grant,
+            request.issued_token,
+            request.profile_name,
         )
     return _locate(db, userid, gamecd, fields, request)
 

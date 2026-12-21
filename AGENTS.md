@@ -21,6 +21,18 @@ prepare FESL and Medius credentials, CDKey and Arcade digests and ATLAS records.
 Pass only the prepared material to the backend. Never provision a player device
 from a database dump of stored login or product secrets.
 
+Generate Theater EKEY/SECRET, game session keys, tickets and handoff tokens
+in the existing Frontend. Validate SVO signatures and pad cookies there.
+Compute Pokémon GSIDs, Mii CRCs and Tony Hawk MOTD and upload checksums on
+the device. Catalog storage holds source data only. Backend binds opaque
+values to authorized owners and manages lifetime and uniqueness.
+
+Backend must never initiate HTTP calls to Frontend Relay. Keep business
+event pushes, membership checks, lease management and authorization.
+Frontend selects local or configured URS allocation, builds NATNEG and Chat
+requests and consumes the results. Never forward control credentials from
+Backend or distribute them in ordinary player builds.
+
 Local deployments assume trusted frontends on player devices. Perform all
 game password validation, format conversion, challenge generation and response
 verification in that existing Frontend. Only the device opens encrypted account

@@ -1,7 +1,7 @@
 from unittest import TestCase
 from unittest.mock import patch
 
-from backends.services.relay.sessions import matches, plan
+from core.relay_policy import matches, plan
 from core.contracts.relay import CreateRelay
 from core.settings import runtime_options
 

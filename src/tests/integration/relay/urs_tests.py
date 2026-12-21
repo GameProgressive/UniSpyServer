@@ -8,7 +8,8 @@ from sqlalchemy.orm import Session
 
 import core.contracts.base as core
 from backends.library.database.engine import get_engine
-from backends.services.relay import allocate, leases
+from backends.services.relay import leases
+from frontends.relay.allocation import post_allocation as allocate
 from core.configs import CONFIG
 from core.contracts.relay import CreateRelay, address
 from core.settings import runtime_options
@@ -82,7 +83,7 @@ class SharedRelayTests(RelayFixture):
             req = CreateRelay(
                 kind="room", protocol=protocol, label="lobby", reuse_label=True
             )
-            allocation = allocate(self.info, req)
+            allocation = allocate(req)
             assert allocation
             reply = self.http.post("/v1/sessions", json=req.model_dump())
             self.assertEqual(reply.status_code, 201)
@@ -114,7 +115,7 @@ class SharedRelayTests(RelayFixture):
 
     def test_generic_pair_accepts_only_the_original_endpoints(self):
         req = CreateRelay(kind="pair", protocol="ea", participants=self.members[:2])
-        result = allocate(self.info, req)
+        result = allocate(req)
         assert result
         dest = result[1:]
         self.a.sendto(b"ready", dest)
@@ -193,7 +194,7 @@ class RelayTests(RelayFixture):
         req = CreateRelay(
             kind="peerchat", label="test", reuse_label=True, max_participants=2
         )
-        result = allocate(self.info, req)
+        result = allocate(req)
         assert result
         data = self.http.post("/v1/sessions", json=req.model_dump()).json()
         self.assertEqual(result[0], data["relay_key"])
@@ -245,9 +246,7 @@ class RelayTests(RelayFixture):
         uri = "/v1/sessions/" + data["session_id"]
         dest = address(data["relay_addr"])
         self.assertIsNone(
-            allocate(
-                self.info, request.model_copy(update={"participants": self.members[:1]})
-            )
+            allocate(request.model_copy(update={"participants": self.members[:1]}))
         )
         ping = b"\xfd\xfc\x1efj\xb2\x03\x07\xde\xad\xbe\xef" + bytes(8)
         self.a.sendto(ping, dest)

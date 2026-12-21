@@ -57,7 +57,7 @@ ACTIONS = RANKINGS | {
 def parse_fields(decoded: SoapCommand) -> fnt.RaceCommand:
     import base64
 
-    from core.contracts.nintendo_wifi_connection.mii import validate_mii
+    from frontends.nintendo_wifi_connection.library.mii import validate_mii
 
     action = decoded.command_name
     data = decoded.request_dict

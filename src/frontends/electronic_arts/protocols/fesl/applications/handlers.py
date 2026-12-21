@@ -1,3 +1,4 @@
+from frontends.library.game_tokens import alphanumeric
 from frontends.library.passwords import lookup, unlock
 from ..abstractions.handler import CmdHandlerBase
 from ..contracts import requests, responses, results
@@ -63,6 +64,7 @@ class LoginHandler(CmdHandlerBase):
     _result: results.LoginResult
 
     def _data_operate(self):
+        self.fields["issued_token"] = alphanumeric(24)
         frame = self.fields.get("frame")
         fields = frame["fields"] if frame else {}
         key = next((key for key in fields if key.lower() == "password"), None)
@@ -88,6 +90,7 @@ class GameSpyPreAuthHandler(CmdHandlerBase):
 
         grant = secrets.token_urlsafe(24)
         self.fields["partner_grant"] = grant
+        self.fields["issued_token"] = alphanumeric(32)
         super()._data_operate()
         for frame in self._result.frames:
             if ticket := frame.get("ticket"):

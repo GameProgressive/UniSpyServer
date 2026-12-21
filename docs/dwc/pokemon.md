@@ -110,7 +110,7 @@ and unknown request types are rejected.
 Configure `CONFIG.nintendo_wifi_connection.pokemon_game_sync.basic_auth_header` with the complete Basic
 header value expected by the client. Keep the endpoint behind TLS. A trusted
 service must supply a separate time-limited session for each authenticated
-owner. It calls `backends.protocols.nintendo_wifi_connection.pokemon_game_sync.issue_session(db, owner_id,
+owner. The existing Frontend prepares a fresh token with `session_token()` in the Game Sync wire adapter. The trusted service registers that value and calls `backends.protocols.nintendo_wifi_connection.pokemon_game_sync.issue_session(db, owner_id, token,
 ttl=300)` within a SQLAlchemy transaction and delivers the returned token
 privately after commit. The database stores the SHA-256 digest. There is no
 public issuance route or automatic NAS-to-Game-Sync session exchange.

@@ -159,6 +159,9 @@ class StorageTests(unittest.TestCase):
             "frontends.verification.local.credential", return_value=user.password
         ):
             prepare_login(login)
+        import secrets
+
+        login.issued_token = secrets.token_urlsafe(16) + "__"
         token = tickets.issue(login, player, self.db)
         assert token
         self.addCleanup(db.rollback)

@@ -104,6 +104,7 @@ class GetTelemetryTokenResult(Reply):
 
 
 class LoginRequest(Command):
+    issued_token: str = ""
     envelope_lookup: bool = False
     operation: Literal["Login"]
 
@@ -114,6 +115,7 @@ class LoginResult(Reply):
 
 
 class GameSpyPreAuthRequest(Command):
+    issued_token: str = ""
     partner_grant: str = ""
     operation: Literal["GameSpyPreAuth"]
 

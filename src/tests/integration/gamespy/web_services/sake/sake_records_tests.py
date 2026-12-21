@@ -63,7 +63,7 @@ class SakeRecordsTests(unittest.TestCase):
                 db.flush()
                 self.users.append(user.id)
                 self.owners.append(profile.id)
-                self.tokens.append(issue_session(db, 1, profile.id))
+                self.tokens.append(issue_session(db, 1, profile.id, uuid4().hex))
             db.add(SakeTablePolicy(game_id=1, table_id=self.table, limit_per_owner=2))
         self.enterContext(patch.object(backend, "post_json", side_effect=self.post))
         self.enterContext(patch.object(CONFIG.unittest, "is_raise_except", False))

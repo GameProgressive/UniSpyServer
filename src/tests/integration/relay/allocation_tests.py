@@ -6,7 +6,7 @@ import httpx
 
 import core.contracts.base as core
 from backends.services.relay import allocation
-from backends.services.relay.data import post_allocation
+from frontends.relay.allocation import post_allocation
 from core.contracts.relay import CreateRelay
 from core.settings import runtime_options
 
@@ -27,7 +27,7 @@ class AllocationTests(TestCase):
             patch.dict(
                 runtime_options,
                 UNISPY_URS_API_TOKEN="a" * 32,
-            UNISPY_URS_ALLOW_PRIVATE_HTTP="1",
+                UNISPY_URS_ALLOW_PRIVATE_HTTP="1",
                 UNISPY_URS_API_URL="http://192.0.2.1:30720",
             ),
             patch("httpx.stream") as post,
@@ -38,7 +38,7 @@ class AllocationTests(TestCase):
             patch.dict(
                 runtime_options,
                 UNISPY_URS_API_TOKEN="a" * 32,
-            UNISPY_URS_ALLOW_PRIVATE_HTTP="1",
+                UNISPY_URS_ALLOW_PRIVATE_HTTP="1",
                 UNISPY_URS_API_URL="http://unispy_relay_server:30720",
             ),
             patch("socket.gethostbyname", return_value="172.18.1.3"),
@@ -53,31 +53,20 @@ class AllocationTests(TestCase):
 
     def test_local_route_requires_two_distinct_endpoints_on_one_listener(self):
         for peers in ([self.a], [self.a, self.a], [self.a, self.b]):
-            self.assertIsNone(allocation.allocate_pair(self.info, 42, peers, self.db))
+            self.assertIsNone(allocation.allocate_pair(self.info, peers, remote=False))
         other = allocation.ObservedPeer(self.info.server_id, self.b.endpoint)
-        route = allocation.allocate_pair(self.info, 42, [self.a, other], self.db)
+        route = allocation.allocate_pair(self.info, [self.a, other], remote=False)
         assert route
-        self.assertEqual(route.local_peers, (self.a.endpoint, self.b.endpoint))
+        self.assertEqual(route.peers, (self.a.endpoint, self.b.endpoint))
 
-    def test_remote_allocation_preserves_cookie_and_never_falls_back(self):
+    def test_remote_route_returns_observed_peers_without_http(self):
         runtime_options["UNISPY_URS_API_URL"] = "https://relay.invalid"
-        with patch.object(
-            allocation, "allocate", return_value=(1, "192.0.2.10", 31001)
-        ) as reserve:
-            route = allocation.allocate_pair(self.info, -1, [self.a, self.b], self.db)
-            self.assertEqual(route, allocation.PairRoute("192.0.2.10", 31001))
-            request = reserve.call_args.args[1]
-            self.assertEqual(request.label, "natneg:ffffffff")
-            self.assertEqual(request.max_participants, 2)
-            reserve.return_value = None
-            other = allocation.ObservedPeer(self.info.server_id, self.b.endpoint)
-            self.assertIsNone(
-                allocation.allocate_pair(self.info, 42, [self.a, other], self.db)
+        with patch("httpx.stream") as post:
+            route = allocation.allocate_pair(self.info, [self.a, self.b], remote=True)
+            self.assertEqual(
+                route, allocation.PairRoute((self.a.endpoint, self.b.endpoint), True)
             )
-            self.assertIsNone(
-                allocation.resolve_channel_relay(self.info, "#test", self.db)
-            )
-            self.db.query.assert_not_called()
+            post.assert_not_called()
 
     def test_channel_members_share_the_existing_udp_relay(self):
         relay = self.db.query.return_value.order_by.return_value.first.return_value
@@ -85,11 +74,11 @@ class AllocationTests(TestCase):
         existing = "42 192.0.2.10 31001"
         self.db.scalar.side_effect = [None, existing]
         self.assertEqual(
-            allocation.resolve_channel_relay(self.info, "#test", self.db), existing
+            allocation.resolve_channel_relay(42, "#test", self.db), existing
         )
         self.assertEqual(self.db.scalar.call_args.args[1], {"channel": "#test"})
 
     def test_no_relay_server_skips_reservation(self):
         self.db.query.return_value.order_by.return_value.first.return_value = None
-        self.assertIsNone(allocation.resolve_channel_relay(self.info, "#test", self.db))
+        self.assertIsNone(allocation.resolve_channel_relay(42, "#test", self.db))
         self.db.scalar.assert_not_called()

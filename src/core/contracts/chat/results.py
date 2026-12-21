@@ -216,6 +216,7 @@ class UtmResult(ChannelMessageResultBase):
 
 
 class RelayResult(ResultBase):
+    remote_relay: bool = False
     channel: str
     nick: str
     allocation: str | None = None

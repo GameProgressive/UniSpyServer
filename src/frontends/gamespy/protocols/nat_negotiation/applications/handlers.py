@@ -1,3 +1,5 @@
+from frontends.relay.allocation import post_allocation
+from core.contracts.relay import CreateRelay
 from time import monotonic
 from core.settings import runtime_options
 import socket
@@ -118,6 +120,11 @@ class ConnectHandler(CmdHandlerBase):
     _result: ConnectResult
     _response: ConnectResponse
 
+    def _prepare_data(self):
+        super()._prepare_data()
+        data = self._temp_data["data"]
+        data["remote_relay"] = bool(runtime_options.get("UNISPY_URS_API_URL"))
+
     def __init__(self, client: Client, request: ConnectRequest) -> None:
         assert isinstance(request, ConnectRequest)
         super().__init__(client, request)
@@ -130,6 +137,22 @@ class ConnectHandler(CmdHandlerBase):
             return
         if self._result.relay_peers is not None:
             try:
+                if self._result.remote_relay:
+                    route = post_allocation(
+                        CreateRelay(
+                            kind="natneg",
+                            label=f"natneg:{self._result.cookie & 0xffffffff:08x}",
+                            reuse_label=True,
+                            participants=[
+                                f"{ip}:{port}" for ip, port in self._result.relay_peers
+                            ],
+                            max_participants=2,
+                        )
+                    )
+                    if not route:
+                        raise OSError("Remote relay unavailable")
+                    _, self._result.ip, self._result.port = route
+                    return super()._response_construct()
                 if not self._client.relay:
                     raise OSError("Missing NATNEG listener")
                 ip = self._advertised_ip()

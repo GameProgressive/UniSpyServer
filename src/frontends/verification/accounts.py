@@ -37,6 +37,24 @@ def prepare(info, data, request):
     from core.contracts.web_services.auth import requests as web
     from core.contracts.game_status import requests as stats
 
+    import secrets
+
+    if isinstance(request, stats.AuthGameRequest):
+        data["issued_token"] = str(secrets.randbelow(2**31 - 1) + 1)
+        return
+    if isinstance(request, presence.LoginRequest):
+        data["issued_token"] = secrets.token_urlsafe(16) + "__"
+    if isinstance(
+        request,
+        (
+            web.CreateUserAccountRequest,
+            web.LoginProfileRequest,
+            web.LoginUniqueNickRequest,
+            web.LoginRemoteAuthRequest,
+        ),
+    ):
+        data["issued_token"] = secrets.token_hex(16)
+
     if isinstance(request, (search.NewUserRequest, web.CreateUserAccountRequest)):
         data["password"] = account(
             info, request.password, email=request.email, create=data

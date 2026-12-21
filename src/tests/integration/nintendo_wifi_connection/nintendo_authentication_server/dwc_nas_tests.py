@@ -1,3 +1,6 @@
+from frontends.nintendo_wifi_connection.protocols.nintendo_authentication_server.contracts.wire import (
+    dwc_user_name,
+)
 import unittest
 from unittest.mock import patch
 from uuid import uuid4
@@ -48,9 +51,7 @@ class NasWireTests(unittest.TestCase):
         self.assertEqual(fields["userid"], "0000000102")
         self.assertEqual(fields["gamecd"], "RMCP")
         self.assertEqual(fields["ingamesn"], "no name")
-        self.assertEqual(
-            nas.dwc_user_name(12345, fields["gsbrcd"]), "000000c1pRMCJ1rojt0e"
-        )
+        self.assertEqual(dwc_user_name(12345, fields["gsbrcd"]), "000000c1pRMCJ1rojt0e")
         for body, name in (
             (b"ingamesn=bgBvACAAbgBhAG0AZQA*", "no name"),
             (b"unitcd=MQ**&ingamesn=QjA*&unitcd=MA**", "あ"),
@@ -77,7 +78,7 @@ class NasWireTests(unittest.TestCase):
                 decode_dwc_form(invalid)
         self.assertEqual(decode_dwc_form(b"&".join([b"x=MA**"] * 128)), {"x": "0"})
         with self.assertRaises(ValueError):
-            nas.dwc_user_name(2**43, "RMCJ1rojt0e")
+            dwc_user_name(2**43, "RMCJ1rojt0e")
 
     def test_probe_and_errors(self):
         with (
@@ -180,7 +181,7 @@ class NasAccountTests(unittest.TestCase):
         self.assertRegex(challenge, r"^[a-f0-9]{8}$")
         resolved = service.resolve(self.db, token, 0, 0)
         assert resolved
-        name = nas.dwc_user_name(int(self.userid), "RMCJ1rojt0e")
+        name = dwc_user_name(int(self.userid), "RMCJ1rojt0e")
         self.assertEqual(resolved.partner_account_key, self.userid)
         self.assertEqual(resolved.partner_profile_key, name)
         self.assertEqual(resolved.email, f"{name}@nds")

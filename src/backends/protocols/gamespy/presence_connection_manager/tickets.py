@@ -2,7 +2,6 @@
 
 from backends.services.account_grants import owns
 import hashlib
-import secrets
 from datetime import timedelta
 
 from sqlalchemy import func
@@ -37,7 +36,9 @@ def owns_account_grant(req: fnt.LoginRequest, credential: str) -> bool:
 def issue(req: fnt.LoginRequest, player: LoginData, session: Session) -> str | None:
     if player.banned_flag or not owns_account_grant(req, player.password_hash):
         return None
-    ticket = secrets.token_urlsafe(16) + "__"
+    ticket = req.issued_token
+    if not ticket:
+        return None
     save(ticket, player.profile_id, session)
     return ticket
 

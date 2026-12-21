@@ -1,4 +1,9 @@
 import re
+import struct
+import zlib
+import secrets
+import json
+import base64
 from email.message import Message
 from email.parser import HeaderParser
 
@@ -8,7 +13,6 @@ from core.contracts.tony_hawk import (
     _METADATA,
     MAX_REQUEST,
     Command,
-    motd_content,
 )
 from core.contracts.tony_hawk import HOST as HOST
 from core.contracts.tony_hawk import HOST2 as HOST2
@@ -17,7 +21,35 @@ from core.contracts.tony_hawk import UPLOAD as UPLOAD
 from core.contracts.tony_hawk import Upload as Metadata
 from core.contracts.tony_hawk import _decode as _decode
 from core.contracts.tony_hawk import _encode as _encode
-from core.contracts.tony_hawk import checksum as checksum
+
+
+def _signed(value: int) -> int:
+    return value - (1 << 32) if value >= 1 << 31 else value
+
+
+def checksum(data: bytes) -> int:
+    # The client omits CRC32's final XOR.
+    return zlib.crc32(data.lower().replace(b"/", b"\\")) ^ 0xFFFFFFFF if data else 0
+
+
+def motd_content(
+    format: str, message: str, server_ip: int = 0, tail: bytes = b""
+) -> bytes:
+    if not re.fullmatch(r"[ -~]+", message) or not 0 <= server_ip < 1 << 32:
+        raise ValueError("Invalid MOTD")
+    if format == "thug":
+        payload = f"{server_ip} {message}".encode()
+        packet = str(_signed(checksum(payload))).encode() + b" " + payload
+        if tail or len(packet) >= 1024:
+            raise ValueError("Invalid text MOTD size or tail")
+        return packet
+    if format != "thug2":
+        raise ValueError("Unknown MOTD format")
+    payload = message.encode() + bytes(4 - len(message) % 4) + tail
+    if len(payload) + 8 > 25600:
+        raise ValueError("Oversized binary MOTD")
+    packet = struct.pack("<II", checksum(payload), len(payload)) + payload
+    return packet
 
 
 def encrypt(packet: bytes) -> bytes:
@@ -79,6 +111,27 @@ def multipart(content_type: str, data: bytes) -> tuple[dict[str, bytes], bytes, 
 
 
 class Upload(Metadata):
+    def listing(self, filename: str, *, published: bool, size: int) -> bytes:
+        signed = _signed(self.checksum)
+        if not published:
+            prefix = f"{filename}:{self.player}:{size}:{signed}:"
+            return _encode(prefix) + _encode(self.description, 20) + b"\r\n"
+        pieces = [filename, self.filename, self.player]
+        meta = self.metadata
+        if self.filetype == "cap":
+            pieces += [
+                f"{meta['width']}x{meta['height']}",
+                meta["num_pieces"],
+                meta["num_gaps"],
+                meta["num_goals"],
+                meta["theme"],
+                str(_signed(int(meta["tod_script"], 16))),
+            ]
+        else:
+            pieces.extend(meta[key] for key in _METADATA[self.filetype])
+        pieces += [str(signed), self.description]
+        return _encode(":".join(pieces)) + b"\r\n"
+
     @classmethod
     def parse(cls, fields: dict[str, bytes], filename: bytes, body: bytes) -> "Upload":
         fields = fields.copy()
@@ -149,11 +202,29 @@ def exchange(name, request: Request, call) -> Response:
             fields, name, body = multipart(
                 request.headers.get("content-type", ""), request.body
             )
-            command.upload = Upload.parse(fields, name, body)
+            item = Upload.parse(fields, name, body)
+            command.upload = item
+            command.storage_name = f"{secrets.token_hex(8)}.{item.filetype}"
+            command.public_line = item.listing(
+                command.storage_name, published=True, size=len(body)
+            )
+            command.review_line = item.listing(
+                command.storage_name, published=False, size=len(body)
+            )
         except ValueError:
             # Invalid attempts still count against the backend quota.
             body = b""
     reply = call(request.model_copy(update={"body": body}), command)
-    if reply.headers.pop("X-UniSpy-Thug2", None) == "1":
-        return reply.model_copy(update={"body": encrypt(reply.body)})
+    if reply.headers.pop("X-UniSpy-Motd", None) == "1":
+        try:
+            data = json.loads(reply.body)
+            packet = motd(
+                data["format"],
+                data["message"],
+                data["server_ip"],
+                base64.b64decode(data["tail"]),
+            )
+        except (ValueError, TypeError, KeyError):
+            return Response(status=503)
+        return reply.model_copy(update={"body": packet})
     return reply

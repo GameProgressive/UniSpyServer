@@ -7,6 +7,7 @@ from core.contracts.gateway import Delivery, Message
 
 
 class Application(Message):
+    issued_token: str = ""
     grant_envelope: str = ""
     code: int = -1
     size: int = 0

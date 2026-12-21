@@ -11,7 +11,7 @@ from backends.library.database.common import RelayLease
 from core.contracts.relay import address
 from core.settings import runtime_options
 
-from .sessions import plan
+from core.relay_policy import plan
 
 # A fresh allocation can replace an expired ID. A renewal can never insert it.
 incoming = pg.insert(RelayLease).values(

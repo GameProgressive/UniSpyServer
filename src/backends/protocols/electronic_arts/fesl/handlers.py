@@ -226,7 +226,13 @@ class LoginHandler(ServiceHandler):
     response: res.LoginResponse
 
     def run(self, db: Session, request: fnt.RequestBase) -> Reply:
-        return _transaction(db, request, account.login)
+        if not isinstance(request, fnt.LoginRequest):
+            raise ValueError("Expected a login request")
+        return _transaction(
+            db,
+            request,
+            lambda db, cid, frame: account.login(db, cid, frame, request.issued_token),
+        )
 
     def _data_operate(self) -> None:
         request = self._request.data
@@ -253,7 +259,7 @@ class GameSpyPreAuthHandler(ServiceHandler):
             db,
             request,
             lambda db, cid, frame: account.preauth(
-                db, cid, frame, request.partner_grant
+                db, cid, frame, request.partner_grant, request.issued_token
             ),
         )
 

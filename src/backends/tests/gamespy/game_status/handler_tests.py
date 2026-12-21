@@ -10,6 +10,7 @@ class HandlerTests(unittest.TestCase):
     def test_auth_game(self):
         request = add_headers(req_dp.test_auth_game_raw)
         req = AuthGameRequest(**request)
+        req.data.issued_token = "12345"
         h = AuthGameHandler(req)
         h.handle()
         pass

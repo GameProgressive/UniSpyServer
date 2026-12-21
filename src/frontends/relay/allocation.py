@@ -10,7 +10,7 @@ import httpx
 from core.contracts.relay import CreateRelay, address, token
 from core.settings import runtime_options
 
-from .sessions import matches, plan
+from core.relay_policy import matches, plan
 
 _PRIVATE = tuple(
     IPv4Network(cidr) for cidr in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")

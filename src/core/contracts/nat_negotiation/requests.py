@@ -25,9 +25,9 @@ class ConnectAckRequest(RequestBase):
 
 
 class ConnectRequest(CommonRequestBase):
-    """
-    Server will send this request to client to let them connect to each other
-    """
+    """Request a connection route for a pair of players."""
+
+    remote_relay: bool = False
 
 
 class ErtAckRequest(CommonRequestBase):

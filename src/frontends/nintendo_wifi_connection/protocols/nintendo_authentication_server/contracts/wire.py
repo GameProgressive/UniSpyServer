@@ -1,3 +1,19 @@
+import re
+
+_ALPHABET = "0123456789abcdefghijklmnopqrstuv"
+_BRANCH = re.compile("[A-Za-z0-9]{11}")
+
+
+def dwc_user_name(userid: int, gsbrcd: str) -> str:
+    """DWC uses a padded nine-digit base32 ID plus the game's branch code."""
+    if not 0 <= userid < (1 << 43) or not _BRANCH.fullmatch(gsbrcd):
+        raise ValueError("Invalid DWC identity")
+    return (
+        "".join(_ALPHABET[(userid >> shift) & 31] for shift in range(40, -1, -5))
+        + gsbrcd
+    )
+
+
 def exchange(name, request, path, post):
     envelope = request.model_dump(mode="json")
     from core.contracts.nintendo_wifi_connection.form import decode_dwc_form
@@ -10,8 +26,16 @@ def exchange(name, request, path, post):
             envelope["fields"] = None
     import secrets
 
+    envelope["issued_token"] = secrets.token_hex(16)
     login = (envelope.get("fields") or {}).get("action", "").strip().lower() == "login"
     if login:
+        fields = envelope["fields"]
+        try:
+            envelope["profile_name"] = dwc_user_name(
+                int(fields.get("userid", "")), fields.get("gsbrcd", "").strip()
+            )
+        except ValueError:
+            envelope["profile_name"] = ""
         envelope["partner_grant"] = secrets.token_urlsafe(24)
     reply = post(path, envelope)
     if reply.status == 200 and login:

@@ -1,9 +1,7 @@
 """EA Theater discovery, game state and host notification."""
 
 from core.settings import runtime_options
-import secrets
 import time
-from base64 import b64encode
 
 from sqlalchemy.orm import Session
 
@@ -54,9 +52,11 @@ _KEYS = {
 def _fields(frame: Frame) -> dict[str, str]:
     # Preserve spelling of game-specific extension keys.
     return {
-        _KEYS.get(key.lower(), key): val[1:-1]
-        if len(val) >= 2 and val.startswith('"') and val.endswith('"')
-        else val
+        _KEYS.get(key.lower(), key): (
+            val[1:-1]
+            if len(val) >= 2 and val.startswith('"') and val.endswith('"')
+            else val
+        )
         for key, val in frame.fields.items()
         if key.lower() != "tid"
     }
@@ -66,10 +66,8 @@ def _create(store: Store, request: Request, frame: Frame) -> Reply:
     data = _fields(frame)
     data.pop("GID", None)
     data["IP"] = request.client_ip
-    data["EKEY"] = b64encode(secrets.token_bytes(16)).decode()
-    data["SECRET"] = (
-        data.get("SECRET", "").strip() or b64encode(secrets.token_bytes(64)).decode()
-    )
+    if not data.get("EKEY") or not data.get("SECRET"):
+        raise ValueError("Missing prepared Theater keys")
     data.setdefault("LID", "1")
     data.setdefault("AP", "0")
     data.setdefault("QUEUE-LENGTH", "0")

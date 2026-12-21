@@ -1,7 +1,5 @@
 """Account, persona, entitlement and GameSpy partner transactions."""
 
-import secrets
-import string
 import time
 
 from sqlalchemy import RowMapping
@@ -30,7 +28,7 @@ def login_envelope(db: Session, name: str) -> str:
     return rows[0]["grant_envelope"] if len(rows) == 1 else ""
 
 
-def login(db: Session, connection_id: str, frame: Frame) -> Fields:
+def login(db: Session, connection_id: str, frame: Frame, lkey: str) -> Fields:
     login, password = frame.get("name"), frame.get("password")
     if not login or not password:
         return _FAILED
@@ -64,9 +62,8 @@ def login(db: Session, connection_id: str, frame: Frame) -> Fields:
         return _FAILED
     account = accounts[0]
     uid = account["user_id"]
-    lkey = "".join(
-        secrets.choice(string.ascii_letters + string.digits) for _ in range(24)
-    )
+    if not lkey:
+        return _FAILED
     storage.update_fesl_sessions_login(
         db,
         {"uid": uid, "pid": account["profile_id"], "lkey": lkey, "cid": connection_id},
@@ -96,7 +93,7 @@ def login(db: Session, connection_id: str, frame: Frame) -> Fields:
     return fields
 
 
-def _preauth(db: Session, account: RowMapping, grant: str) -> Fields:
+def _preauth(db: Session, account: RowMapping, grant: str, token: str) -> Fields:
     try:
         issuer = runtime_options["UNISPY_FESL_REMOTE_AUTH_ISSUER"]
         partner_id = int(runtime_options["UNISPY_FESL_GAMESPY_PARTNERID"])
@@ -130,7 +127,7 @@ def _preauth(db: Session, account: RowMapping, grant: str) -> Fields:
             account_key=str(uid),
             profile_key=str(pid),
             nick=account["persona"] or account["display_name"],
-            compact="fesl",
+            prepared_token=token,
             binding=grant,
             ttl=ttl,
         )
@@ -183,7 +180,9 @@ def _entitlements(db: Session, uid: int, frame: Frame) -> Fields:
     return fields
 
 
-def preauth(db: Session, connection_id: str, frame: Frame, grant: str) -> Fields:
+def preauth(
+    db: Session, connection_id: str, frame: Frame, grant: str, token: str
+) -> Fields:
     txn = frame.get("TXN")
     account = (
         storage.select_fesl_sessions_reply(db, {"cid": connection_id})
@@ -193,7 +192,7 @@ def preauth(db: Session, connection_id: str, frame: Frame, grant: str) -> Fields
     if account is None:
         return _FAILED
     uid = account["user_id"]
-    return _preauth(db, account, grant)
+    return _preauth(db, account, grant, token)
 
 
 def personas(db: Session, connection_id: str, frame: Frame) -> Fields:

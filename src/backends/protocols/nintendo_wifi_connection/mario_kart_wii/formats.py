@@ -4,18 +4,6 @@ import struct
 import time
 from datetime import UTC, datetime
 
-from core.contracts.nintendo_wifi_connection.mii import validate_mii
-
-
-def validate_tracks(data: bytes) -> None:
-    if len(data) != 0x39C0:
-        raise ValueError
-    for offset in range(0, len(data), 0xE0):
-        multiplier, limit, best = struct.unpack_from(">III", data, offset)
-        if not limit or not best or (offset < 64 * 0xE0 and multiplier > 100):
-            raise ValueError
-        validate_mii(data[offset + 12 : offset + 88])
-
 
 def _yaz0(data: bytes) -> bytes:
     if len(data) < 16 or data[:4] != b"Yaz0":

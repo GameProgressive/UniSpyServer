@@ -1,7 +1,6 @@
 import hashlib
 from backends.services.account_grants import owns
 import re
-import secrets
 from datetime import UTC, datetime
 from decimal import Decimal
 from itertools import batched
@@ -144,8 +143,11 @@ def get_info_by_uniquenick(
 
 
 # Web sessions and SAKE
-def issue_session(session: Session, game_id: int | None, profile_id: int) -> str:
-    token = secrets.token_hex(16)
+def issue_session(
+    session: Session, game_id: int | None, profile_id: int, token: str
+) -> str:
+    if not token:
+        raise ValueError("Missing session token")
     session.execute(delete(WebSession).where(WebSession.expires_at <= func.now()))
     session.add(
         WebSession(

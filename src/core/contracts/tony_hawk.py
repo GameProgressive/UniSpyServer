@@ -1,10 +1,9 @@
-"""Tony Hawk Underground native HTTP formats and Neversoft CRC."""
+"""Tony Hawk Underground catalog and upload metadata."""
 
 import re
-import struct
-import zlib
 from dataclasses import dataclass
 from urllib.parse import unquote_to_bytes
+from .gateway import Message as Contract
 
 HOST = "www.thugonline.com"
 HOST2 = "www.thug2online.com"
@@ -80,35 +79,6 @@ def normalize_path(value: str) -> str:
     return path
 
 
-def checksum(data: bytes) -> int:
-    # The client omits CRC32's final XOR.
-    return zlib.crc32(data.lower().replace(b"/", b"\\")) ^ 0xFFFFFFFF if data else 0
-
-
-def _signed(value: int) -> int:
-    return value - (1 << 32) if value >= 1 << 31 else value
-
-
-def motd_content(
-    format: str, message: str, server_ip: int = 0, tail: bytes = b""
-) -> bytes:
-    if not re.fullmatch(r"[ -~]+", message) or not 0 <= server_ip < 1 << 32:
-        raise ValueError("Invalid MOTD")
-    if format == "thug":
-        payload = f"{server_ip} {message}".encode()
-        packet = str(_signed(checksum(payload))).encode() + b" " + payload
-        if tail or len(packet) >= 1024:
-            raise ValueError("Invalid text MOTD size or tail")
-        return packet
-    if format != "thug2":
-        raise ValueError("Unknown MOTD format")
-    payload = message.encode() + bytes(4 - len(message) % 4) + tail
-    if len(payload) + 8 > 25600:
-        raise ValueError("Oversized binary MOTD")
-    packet = struct.pack("<II", checksum(payload), len(payload)) + payload
-    return packet
-
-
 @dataclass(frozen=True)
 class Upload:
     filetype: str
@@ -119,30 +89,9 @@ class Upload:
     checksum: int
     metadata: dict[str, str]
 
-    def listing(self, filename: str, *, published: bool, size: int) -> bytes:
-        signed = _signed(self.checksum)
-        if not published:
-            prefix = f"{filename}:{self.player}:{size}:{signed}:"
-            return _encode(prefix) + _encode(self.description, 20) + b"\r\n"
-        pieces = [filename, self.filename, self.player]
-        meta = self.metadata
-        if self.filetype == "cap":
-            pieces += [
-                f"{meta['width']}x{meta['height']}",
-                meta["num_pieces"],
-                meta["num_gaps"],
-                meta["num_goals"],
-                meta["theme"],
-                str(_signed(int(meta["tod_script"], 16))),
-            ]
-        else:
-            pieces.extend(meta[key] for key in _METADATA[self.filetype])
-        pieces += [str(signed), self.description]
-        return _encode(":".join(pieces)) + b"\r\n"
-
-
-from .gateway import Message as Contract
-
 
 class Command(Contract):
+    storage_name: str = ""
+    public_line: bytes = b""
+    review_line: bytes = b""
     upload: Upload | None = None

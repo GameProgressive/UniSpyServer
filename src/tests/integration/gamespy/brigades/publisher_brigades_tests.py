@@ -4,6 +4,7 @@ import hashlib
 import json
 import tempfile
 import unittest
+from uuid import uuid4
 from importlib.resources import files
 from unittest.mock import patch
 from xml.etree import ElementTree as ET
@@ -52,7 +53,7 @@ class BrigadesTests(unittest.TestCase):
             self.db.add(profile)
             self.db.flush()
             self.profiles.append(profile)
-            self.tokens.append(issue_session(self.db, 1, profile.id))
+            self.tokens.append(issue_session(self.db, 1, profile.id, uuid4().hex))
 
     def post(
         self,

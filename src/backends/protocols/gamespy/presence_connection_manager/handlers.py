@@ -1,4 +1,3 @@
-import secrets
 from time import time
 
 from backends.library.abstractions.contracts import OKResponse
@@ -199,7 +198,9 @@ class LoginHandler(HandlerBase):
                 or not owns_account_grant(req, self._data.password_hash)
             ):
                 raise GPLoginBadPasswordException()
-        ticket = secrets.token_urlsafe(16) + "__"
+        ticket = req.issued_token
+        if not ticket:
+            raise GPLoginBadPasswordException()
         save(ticket, self._data.profile_id, self._session)
         data.update_online_status(
             self._data.subprofile_id, LoginStatus.COMPLETED, self._session

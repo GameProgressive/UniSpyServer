@@ -141,7 +141,8 @@ class GetCKeyRequest(ChannelRequestBase):
 
 
 class GetUdpRelayRequest(ChannelRequestBase):
-    pass
+    remote_relay: bool = False
+    relay_key: int = Field(default=0, ge=0, le=2147483646)
 
 
 class JoinRequest(ChannelRequestBase):

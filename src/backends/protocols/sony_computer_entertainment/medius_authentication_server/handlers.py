@@ -2,8 +2,6 @@
 
 from core.settings import runtime_options
 from backends.services.account_grants import owns
-import secrets
-import string
 import time
 from struct import pack
 
@@ -28,12 +26,6 @@ from core.contracts.sony_computer_entertainment.medius import fixed
 from . import data as storage
 from . import requests as req
 from . import responses as res
-
-
-def _token() -> str:
-    return "".join(
-        secrets.choice(string.ascii_letters + string.digits) for _ in range(16)
-    )
 
 
 def _configured_grant(username: str) -> tuple[str, str] | None:
@@ -114,7 +106,9 @@ def _login(db: Session, ch: Channel, data: Application) -> bytes:
         return fail(-978)
     addresses = _address("MLS", 1, 10078) + _address("NAT", 3, 10070)
     ch.account_id = account.accountid
-    ch.access_key = _token()
+    if not data.issued_token:
+        return fail(-978)
+    ch.access_key = data.issued_token
     storage.update_mas_accounts(db, {"now": now, "id": ch.account_id})
     storage.delete_mas_sessions(db, {"now": now})
     storage.insert_mas_sessions(
@@ -256,7 +250,9 @@ class BeginSessionHandler(ServiceHandler):
         if payload.size < 30:
             return Reply()
         data = payload
-        ch.session_key = _token()
+        if not data.issued_token:
+            return Reply()
+        ch.session_key = data.issued_token
         return Reply(
             records=[record(10, _status(data) + fixed(ch.session_key, 17) + bytes(3))]
         )

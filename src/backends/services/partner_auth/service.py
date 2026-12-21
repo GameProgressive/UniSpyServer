@@ -3,7 +3,6 @@
 import hashlib
 import re
 import secrets
-import string
 import time
 from datetime import datetime
 from typing import Literal
@@ -83,7 +82,7 @@ def issue(
     uniquenick: str | None = None,
     email: str | None = None,
     binding: str,
-    compact: bool | Literal["fesl"] = False,
+    prepared_token: str | None = None,
     ttl: int = 300,
 ) -> tuple[str, str]:
     """Call only after the issuer has authenticated the player. Never expose as a public route."""
@@ -94,14 +93,13 @@ def issue(
         or not _rule(db, issuer, partner_id, namespace_id)
     ):
         raise ValueError("Invalid local partner grant")
-    # Preserve the token width required by each issuer.
-    if compact == "fesl":
-        alphabet = string.ascii_letters + string.digits
-        token = "".join(secrets.choice(alphabet) for _ in range(32))
-    elif compact:
-        token = secrets.token_hex(16)
-    else:
-        token = _prefix(issuer) + secrets.token_urlsafe(32)
+    token = (
+        _prefix(issuer) + secrets.token_urlsafe(32)
+        if prepared_token is None
+        else prepared_token
+    )
+    if not token:
+        raise ValueError("Missing partner token")
     attrs = {
         "partner_account_key": account_key,
         "partner_profile_key": profile_key,

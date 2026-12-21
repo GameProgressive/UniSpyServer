@@ -25,6 +25,23 @@ class CreateGameHandler(CmdHandlerBase):
     _response: responses.CreateGameResponse
     _result: results.CreateGameResult
 
+    def _data_operate(self):
+        import secrets
+        from base64 import b64encode
+
+        fields = self.fields["frame"]["fields"]
+        supplied = {
+            k.upper(): fields.pop(k)
+            for k in list(fields)
+            if k.upper() in {"EKEY", "SECRET"}
+        }
+        fields["EKEY"] = b64encode(secrets.token_bytes(16)).decode()
+        secret = supplied.get("SECRET", "")
+        if len(secret) >= 2 and secret[0] == secret[-1] == '"':
+            secret = secret[1:-1]
+        fields["SECRET"] = secret.strip() or b64encode(secrets.token_bytes(64)).decode()
+        super()._data_operate()
+
 
 class GetGameDataHandler(CmdHandlerBase):
     _request: requests.GetGameDataRequest

@@ -1,9 +1,25 @@
+import base64
 import json
+from core.contracts.nintendo_wifi_connection.http import Response
+from frontends.nintendo_wifi_connection.library.mii import validate_tracks
 
 from .mail import build_mail
 
 
 def exchange(name, request, path, post):
+    if (
+        request.method == "POST"
+        and request.path == "/internal/mkw-race/track-rankings"
+        and len(request.body) <= 12 * 1024**2
+    ):
+        try:
+            payload = base64.b64decode(
+                json.loads(request.body)["payload_base64"].strip(), validate=True
+            )
+            if payload:
+                validate_tracks(payload)
+        except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
+            return Response(status=400)
     envelope = request.model_dump(mode="json")
     if (
         request.path != "/internal/mkw-race/wc24-mail"

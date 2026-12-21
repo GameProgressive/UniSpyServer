@@ -1,10 +1,8 @@
 """Gen V Game Sync sessions, account registration and save synchronization."""
 
 from core.settings import runtime_options
-import binascii
 import hashlib
 import hmac
-import secrets
 import struct
 
 from sqlalchemy.orm import Session
@@ -20,7 +18,6 @@ from .requests import PokemonGameSyncRequest
 from .responses import PokemonGameSyncResponse
 
 _PREFIX = "UNISPY_PKMN_GAMESYNC_"
-_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 _GET = {
     "sleepily.bitlist",
     "account.playstatus",
@@ -37,24 +34,12 @@ _POST = {
 }
 
 
-def game_sync_id(pid: int) -> str:
-    checksum = binascii.crc_hqx(pid.to_bytes(4, "little"), 0xFFFF)
-    value = pid | checksum << 32
-    return "".join(_ALPHABET[(value >> i) & 31] for i in range(0, 50, 5))
-
-
-def valid_id(value: str) -> bool:
-    if len(value) != 10 or any(ch not in _ALPHABET for ch in value):
-        return False
-    pid = sum(_ALPHABET.index(ch) << (i * 5) for i, ch in enumerate(value)) & 0xFFFFFFFF
-    return game_sync_id(pid) == value
-
-
-def issue_session(db: Session, owner_id: str, ttl: int = 300) -> str:
+def issue_session(db: Session, owner_id: str, token: str, ttl: int = 300) -> str:
     """Obtain a short-lived Game Sync credential for a verified owner."""
     if not owner_id.strip() or not 0 < ttl <= 86400:
         raise ValueError("Invalid owner or session lifetime")
-    token = secrets.token_hex(16)
+    if not token:
+        raise ValueError("Missing session token")
     storage.delete_pkmn_gamesync_sessions(db)
     storage.insert_pkmn_gamesync_sessions(
         db,
@@ -140,7 +125,7 @@ class PokemonGameSyncHandler(HandlerBase[PokemonGameSyncRequest]):
             query = dict(params)
             if len(query) != len(params):
                 return PokemonGameSyncResult(status=400)
-            gsid = query["gsid"].strip().upper()
+            gsid = query["gsid"]
             token = query["tok"]
             op = query["p"]
             rom = _number(query.get("rom"))
@@ -168,9 +153,8 @@ class PokemonGameSyncHandler(HandlerBase[PokemonGameSyncRequest]):
             pid = request.pid
             if pid is None or not 0 <= pid <= 0xFFFFFFFF:
                 return _reply(3)
-            gsid = game_sync_id(int(pid))
             rom = lang = None
-        if not valid_id(gsid):
+        if not gsid:
             return _reply(
                 8
                 if op

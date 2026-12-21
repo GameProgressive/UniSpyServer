@@ -17,6 +17,7 @@ class StatisticsRequest(BaseModel):
 
 
 class AuthGameRequest(RequestBase):
+    issued_token: str = ""
     game_name: str
     port: int | None
     local_id: int

@@ -131,9 +131,9 @@ class GameAuthTests(TestCase):
             with patch.object(
                 game_auth, "settings", return_value=AuthenticationConfig()
             ):
-                account.login(db, "test", frame)
+                account.login(db, "test", frame, "test-session")
                 verify.assert_called_once()
             self.enable()
-            self.assertNotIn("lkey", account.login(db, "test", frame))
+            self.assertNotIn("lkey", account.login(db, "test", frame, "test-session"))
             verify.assert_called_once()
             self.post.assert_not_called()

@@ -7,6 +7,7 @@ NAMESPACE = "http://gamespy.net/AuthService/"
 
 
 class RequestBase(lib.RequestBase):
+    issued_token: str = ""
     version: int
     partner_code: int
     namespace_id: int

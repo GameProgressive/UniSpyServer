@@ -178,19 +178,21 @@ class ConnectHandler(HandlerBase):
                 if self.direct_only
                 else allocate_pair(
                     self._request.info,
-                    self._request.data.cookie,
                     self._relay_peers,
-                    self._session,
+                    remote=self._request.data.remote_relay,
                 )
             )
             self._result = ConnectResult(
                 is_both_client_ready=True,
-                ip=route.ip if route else "0.0.0.0",
-                port=route.port if route else 0,
-                relay_peers=route.local_peers if route else None,
-                status=ConnectPacketStatus.NO_ERROR
-                if route
-                else ConnectPacketStatus.INIT_PACKET_TIMEOUT,
+                ip="0.0.0.0",
+                port=0,
+                remote_relay=bool(route and route.remote),
+                relay_peers=route.peers if route else None,
+                status=(
+                    ConnectPacketStatus.NO_ERROR
+                    if route
+                    else ConnectPacketStatus.INIT_PACKET_TIMEOUT
+                ),
                 version=self._request.data.version,
                 cookie=self._request.data.cookie,
             )

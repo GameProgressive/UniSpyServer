@@ -57,3 +57,13 @@ def validate_mii(data: bytes) -> None:
         or (mole >> 6) & 31 > 30
     ):
         raise ValueError("Invalid stored Mii appearance")
+
+
+def validate_tracks(data: bytes) -> None:
+    if len(data) != 0x39C0:
+        raise ValueError
+    for offset in range(0, len(data), 0xE0):
+        multiplier, limit, best = struct.unpack_from(">III", data, offset)
+        if not limit or not best or (offset < 64 * 0xE0 and multiplier > 100):
+            raise ValueError
+        validate_mii(data[offset + 12 : offset + 88])

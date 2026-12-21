@@ -144,8 +144,8 @@ def _artifact(db: Session, request: Request, resource: str, data: dict) -> None:
         if resource == "track-rankings":
             name = "tracks" + suffix
             payload = base64.b64decode(data["payload_base64"].strip(), validate=True)
-            if payload:
-                formats.validate_tracks(payload)
+            if len(payload) > 0x39C0:
+                raise ValueError
         else:
             name = "ghosts" + suffix
             raw = data["entries_base64"]

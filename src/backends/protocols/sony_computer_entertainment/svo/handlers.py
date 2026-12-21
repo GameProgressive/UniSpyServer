@@ -3,7 +3,6 @@
 from core.settings import runtime_options
 import hashlib
 import re
-import secrets
 from xml.sax.saxutils import escape
 
 from sqlalchemy.orm import Session
@@ -29,15 +28,15 @@ def _auth_hash(key: str) -> bytes:
 def _login(
     db: Session, request: fnt.SVORequest, lang: str, sp: bool, out: SVOResult
 ) -> None:
-    name, sig = request.name, request.signature
-    if not name or not re.fullmatch(r"[A-Za-z0-9+/%=._-]{0,4096}", sig):
+    name = request.name
+    if not name or not request.issued_token:
         out.status = 403
         return
     app_id = request.application_id
     account_id = storage.insert_svo_accounts(
         db, {"app_id": app_id, "name": name}
     ).scalar_one()
-    auth_key = secrets.token_hex(32)
+    auth_key = request.issued_token
     storage.delete_svo_sessions(db)
     created = storage.insert_svo_sessions(
         db, {"digest": _auth_hash(auth_key), "account": account_id}
@@ -55,7 +54,6 @@ def _login(
         "AuthKey": auth_key,
         "AcctName": name,
         "OwnerID": "-255",
-        "Sig": sig + "==" if sp else sig,
     }
     out.cookies = [f"{key}={value}; Path=/" for key, value in cookies.items()]
     template = templates.SP_LOGIN if sp else templates.LOGIN

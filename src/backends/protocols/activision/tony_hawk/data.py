@@ -158,7 +158,7 @@ def select_th_reviewers(db: Session, params):
 
 def select_th_assets(db: Session, params):
     return db.execute(
-        sa.select(ActivisionThAssets.body, ActivisionThAssets.thug2_plain)
+        sa.select(ActivisionThAssets.body, ActivisionThAssets.is_motd)
         .select_from(ActivisionThAssets)
         .where(
             sa.and_(
@@ -214,7 +214,7 @@ def insert_th_assets(db: Session, params):
                 "host": sa.bindparam("host"),
                 "path": sa.bindparam("path"),
                 "body": sa.bindparam("body"),
-                "thug2_plain": sa.bindparam("plain"),
+                "is_motd": sa.bindparam("is_motd"),
             }
         )
         .execution_options(dml_strategy="orm"),

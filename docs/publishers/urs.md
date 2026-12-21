@@ -4,9 +4,16 @@ URS runs as a separate UDP service. Start it with `PYTHONPATH=src python -m fron
 
 Upgrade the backend first. Stop the previous combined listener before starting URS to release its ports and registration. Sessions expire on restart. Move the existing URS listener entry to `common/config/relay.json` when upgrading custom configurations. Keep its UUID unique. The service registers as `relay/URS`.
 
-The installer creates a shared token if missing. When deploying separate hosts, copy the same token securely to the backend and URS. Set the backend's `CommonUrsOptions.api_url` in `src/core/module_settings.py` to `http://unispy_relay_server:30720` and enable `allow_private_http` only on a trusted private Compose network. Set `advertise_ip` to the reachable UDP address on the relay. Rebuild the images after changing Python defaults. Leave the API URL unset for GameSpy local fallback.
-
-Set a dedicated random `common/credentials/relay/urs.api_token` of at least 32 printable ASCII characters without spaces on the node and backend. Every control request needs this Bearer token. The default control bind is `127.0.0.1:30720`. Set `CONFIG.common.urs.api_url=http://127.0.0.1:30720` on the backend to enable allocation. For a remote API use a trusted HTTPS reverse proxy. Setting `CONFIG.common.urs.allow_private_http=1` also allows an IPv4 destination in 10/8, 172.16/12 or 192.168/16 on an isolated network. The backend resolves and pins the destination for each POST. An invalid URL, bad token or unavailable configured node fails allocation.
+Only a trusted Frontend coordinator may configure remote allocation. Set
+`CONFIG.common.urs.api_url` there and configure the same dedicated
+`common/credentials/relay/urs.api_token` (32+ printable non-space ASCII
+characters) on that coordinator and URS. Never ship the control credential
+in player builds. Leave the URL unset for local GameSpy fallback. Backend
+does not need the allocation URL or control credential. Keep the default
+control bind at `127.0.0.1:30720` or use a trusted HTTPS reverse proxy.
+Private IPv4 HTTP requires explicit `allow_private_http` on an isolated
+network. Frontend pins the private address for each POST. A configured
+remote allocation failure never falls back to another listener.
 
 | Lowercase field in CONFIG.common.urs | Default | Meaning |
 | --- | --- | --- |
@@ -26,7 +33,7 @@ Use `POST /v1/sessions` with JSON fields `protocol`, `kind` (pair, room, natneg 
 
 ## Shared protocol sessions
 
-A trusted backend handler can call `backends.services.relay.allocate(info, request, session)` with a `core.contracts.relay.CreateRelay` request. The HTTP equivalent for an application with two known UDP endpoints is:
+A trusted Frontend can call `frontends.relay.allocation.post_allocation(request)` with a `core.contracts.relay.CreateRelay` request. The HTTP equivalent for an application with two known UDP endpoints is:
 
 ```json
 {"protocol":"ea","kind":"pair","participants":["192.0.2.1:41001","192.0.2.2:41002"]}

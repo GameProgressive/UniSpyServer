@@ -1,3 +1,7 @@
+import secrets
+from core.settings import runtime_options
+from frontends.relay.allocation import post_allocation
+from core.contracts.relay import CreateRelay
 from frontends.gamespy.library.title_keys import TITLE_KEYS
 from frontends.gamespy.library.encryption.gs_encryption import ChatCrypt
 
@@ -182,9 +186,28 @@ class GetUdpRelayHandler(CmdHandlerBase):
     _response: RelayResponse
     _request: GetUdpRelayRequest
 
+    def _prepare_data(self):
+        super()._prepare_data()
+        data = self._temp_data["data"]
+        data["remote_relay"] = bool(runtime_options.get("UNISPY_URS_API_URL"))
+        if not data["remote_relay"]:
+            data["relay_key"] = 1 + secrets.randbelow(2147483646)
+
     def __init__(self, client: Client, request: GetUdpRelayRequest):
         assert isinstance(request, GetUdpRelayRequest)
         super().__init__(client, request)
+
+    def _data_operate(self) -> None:
+        super()._data_operate()
+        if self._result.remote_relay:
+            route = post_allocation(
+                CreateRelay(
+                    kind="peerchat",
+                    label=f"peerchat:{self._result.channel}",
+                    reuse_label=True,
+                )
+            )
+            self._result.allocation = " ".join(map(str, route)) if route else None
 
 
 class InviteHandler(CmdHandlerBase):

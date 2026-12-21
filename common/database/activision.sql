@@ -1,7 +1,7 @@
 CREATE SCHEMA activision;
 
 CREATE TABLE activision.th_assets (
-    thug2_plain boolean DEFAULT false NOT NULL,
+    is_motd boolean DEFAULT false NOT NULL,
     host text NOT NULL,
     path text NOT NULL,
     body bytea NOT NULL,

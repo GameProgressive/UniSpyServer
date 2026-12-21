@@ -1,5 +1,8 @@
 """Synthetic Pokémon service packets. The database transaction rolls back per test."""
 
+from frontends.nintendo_wifi_connection.protocols.pokemon_game_sync.contracts import (
+    wire as sync_wire,
+)
 import json
 import struct
 import unittest
@@ -130,10 +133,10 @@ class WireTests(unittest.TestCase):
             (381955984, "S6MJNM63AC"),
             (1640375006, "8YJN6SKKGF"),
         ):
-            self.assertEqual(gamesync.game_sync_id(pid), gsid)
-            self.assertTrue(gamesync.valid_id(gsid))
+            self.assertEqual(sync_wire.game_sync_id(pid), gsid)
+            self.assertTrue(sync_wire.valid_id(gsid))
         for invalid in ("57MQYEFXL9", "AAAAAAAAAA", "G5T5MB69T", "0000000000"):
-            self.assertFalse(gamesync.valid_id(invalid))
+            self.assertFalse(sync_wire.valid_id(invalid))
 
     def test_terminal_rejects_truncated_packets(self):
         with Session() as db:
@@ -205,7 +208,7 @@ class PokemonTests(unittest.TestCase):
         )
 
     def test_game_sync_cycle(self):
-        owner = gamesync.issue_session(self.db, "player")
+        owner = gamesync.issue_session(self.db, "player", sync_wire.session_token())
         self.assertEqual(
             self.sync("account.createdata", owner, b"1231499195\0").body, bytes(128)
         )
@@ -248,8 +251,8 @@ class PokemonTests(unittest.TestCase):
 
     def test_game_sync_ownership_and_expiry(self):
         owner, other = (
-            gamesync.issue_session(self.db, "one"),
-            gamesync.issue_session(self.db, "two"),
+            gamesync.issue_session(self.db, "one", sync_wire.session_token()),
+            gamesync.issue_session(self.db, "two", sync_wire.session_token()),
         )
         self.assertEqual(
             self.sync("account.create.upload", owner, b"data", rom=22).body, bytes(128)
@@ -423,7 +426,7 @@ class PokemonTests(unittest.TestCase):
             (5, 0xF0, 6308, 196, 0x68),
         ):
             video = bytearray(size)
-            video[0x17:0x19] = b'\x07\x0c'
+            video[0x17:0x19] = b"\x07\x0c"
             video[0xA6] = category
             struct.pack_into("<H", video, 0x80, 25)
             extra = b"" if gen == 4 else struct.pack("<I256s", 3, b"sig")
@@ -432,10 +435,10 @@ class PokemonTests(unittest.TestCase):
             search = bytearray(28)
             struct.pack_into("<IHB", search, 0, 0, 25, 0xFB if gen == 4 else 0x28)
             if gen == 4:
-                search[7:9] = b'\x07\x0c'
+                search[7:9] = b"\x07\x0c"
             else:
                 search[8] = 1
-                search[10:12] = b'\x07\x0c'
+                search[10:12] = b"\x07\x0c"
             expected = struct.pack("<2xII", 1, 77) + serial + video[:header_len]
             self.assertEqual(self.send_frame(gen, op + 1, bytes(search)), expected)
             search[4] = 26

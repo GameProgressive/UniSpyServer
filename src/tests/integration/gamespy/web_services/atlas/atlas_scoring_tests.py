@@ -75,7 +75,7 @@ class CompetitionTests(unittest.TestCase):
         profile = Profiles(user_id=user.id, nick=uuid4().hex)
         db.add(profile)
         db.flush()
-        return issue_session(db, self.game, profile.id), profile.id
+        return issue_session(db, self.game, profile.id, uuid4().hex), profile.id
 
     def clean_game(self):
         with Session(get_engine()) as db, db.begin():

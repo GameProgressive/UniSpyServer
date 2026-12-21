@@ -10,7 +10,7 @@ from . import ProtocolBase
 class ActivisionThAssets(ProtocolBase):
     __tablename__ = "th_assets"
     __table_args__: ClassVar = {"schema": "activision"}
-    thug2_plain = mapped_column(sa.Boolean, nullable=False)
+    is_motd = mapped_column(sa.Boolean, nullable=False)
     host = mapped_column(sa.Text, primary_key=True)
     path = mapped_column(sa.Text, primary_key=True)
     body = mapped_column(sa.LargeBinary, nullable=False)

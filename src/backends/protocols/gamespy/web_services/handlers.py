@@ -120,7 +120,10 @@ class LoginProfileHandler(HandlerBase):
             headers=self._request.data.raw_request.headers,
             command_name=self._request.data.command_name,
             session_token=data.issue_session(
-                self._session, self._request.data.game_id, self.data[1]
+                self._session,
+                self._request.data.game_id,
+                self.data[1],
+                self._request.data.issued_token,
             ),
             user_id=self.data[0],
             profile_id=self.data[1],
@@ -199,7 +202,9 @@ class LoginRemoteAuthHandler(HandlerBase):
         self._result = LoginRemoteAuthResult(
             headers={},
             command_name=req.command_name,
-            session_token=data.issue_session(self._session, req.game_id, profile.id),
+            session_token=data.issue_session(
+                self._session, req.game_id, profile.id, self._request.data.issued_token
+            ),
             user_id=user.id,
             profile_id=profile.id,
             profile_nick=profile.nick,
@@ -236,7 +241,10 @@ class LoginUniqueNickHandler(HandlerBase):
             headers=self._request.data.raw_request.headers,
             command_name=self._request.data.command_name,
             session_token=data.issue_session(
-                self._session, self._request.data.game_id, self.data[1]
+                self._session,
+                self._request.data.game_id,
+                self.data[1],
+                self._request.data.issued_token,
             ),
             user_id=self.data[0],
             profile_id=self.data[1],
@@ -307,7 +315,10 @@ class CreateUserAccountHandler(HandlerBase):
             headers=self._request.data.raw_request.headers,
             command_name=self._request.data.command_name,
             session_token=data.issue_session(
-                self._session, self.sub_game_id, self.profile.id
+                self._session,
+                self.sub_game_id,
+                self.profile.id,
+                self._request.data.issued_token,
             ),
             user_id=self.user.id,
             profile_id=self.profile.id,

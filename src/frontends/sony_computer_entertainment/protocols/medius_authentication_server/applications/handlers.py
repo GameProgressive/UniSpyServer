@@ -1,3 +1,4 @@
+from frontends.library.game_tokens import alphanumeric
 from frontends.library.passwords import enroll, lookup, unlock
 from ..abstractions.handler import CmdHandlerBase
 from ..contracts import requests, responses, results
@@ -37,6 +38,11 @@ class BeginSessionHandler(CmdHandlerBase):
     _request: requests.BeginSessionRequest
     _response: responses.BeginSessionResponse
     _result: results.BeginSessionResult
+
+    def _data_operate(self):
+
+        self.fields["application"]["issued_token"] = alphanumeric(16)
+        super()._data_operate()
 
 
 class ConfirmSessionHandler(CmdHandlerBase):
@@ -85,6 +91,8 @@ class LoginHandler(CmdHandlerBase):
                 item["password"] = unlock("mas", raw.encode(), envelope)
             else:
                 item["password"], item["grant_envelope"] = enroll("mas", raw.encode())
+
+        item["issued_token"] = alphanumeric(16)
         super()._data_operate()
 
 

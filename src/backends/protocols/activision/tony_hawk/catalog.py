@@ -1,6 +1,8 @@
 """Validate and replace a Tony Hawk catalogue without deleting user uploads."""
 
 import argparse
+import base64
+import json
 from pathlib import Path
 from typing import Literal
 
@@ -20,8 +22,8 @@ class Motd(Entry):
     host: str
     path: str
     format: Literal["thug", "thug2"]
-    message: str
-    server_ip: int = 0
+    message: str = Field(pattern=r"^[ -~]+$", max_length=25600)
+    server_ip: int = Field(default=0, ge=0, lt=2**32)
     payload_file: str | None = None
 
 
@@ -87,10 +89,20 @@ def _assets(base: Path, catalog: Catalog) -> dict[tuple[str, str], bytes]:
             if motd.payload_file is not None
             else b""
         )
+        # Enforce storage limits here. The Frontend checks the encoded packet.
+        if len(motd.message) + len(tail) > 25600:
+            raise ValueError("MOTD source exceeds size limit")
         add(
             motd.host,
             motd.path,
-            wire.motd_content(motd.format, motd.message, motd.server_ip, tail),
+            json.dumps(
+                dict(
+                    format=motd.format,
+                    message=motd.message,
+                    server_ip=motd.server_ip,
+                    tail=base64.b64encode(tail).decode(),
+                )
+            ).encode(),
         )
     for asset in catalog.assets:
         add(asset.host, asset.path, _read(base, asset.file, wire.MAX_LIST))
@@ -123,10 +135,9 @@ def publish_catalog(db: Session, path: Path) -> None:
     base = path.resolve().parent
     catalog = Catalog.model_validate_json(_read(base, path.name, 256 * 1024))
     assets = _assets(base, catalog)
-    binary = {
+    messages = {
         (wire.normalize_host(m.host), wire.normalize_path(m.path))
         for m in catalog.motds
-        if m.format == "thug2"
     }
     with db.begin_nested():
         storage.update_th_publication_settings(
@@ -144,7 +155,7 @@ def publish_catalog(db: Session, path: Path) -> None:
                         "host": host,
                         "path": path,
                         "body": data,
-                        "plain": (host, path) in binary,
+                        "is_motd": (host, path) in messages,
                     }
                     for (host, path), data in assets.items()
                 ],

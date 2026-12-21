@@ -2,7 +2,7 @@
 
 import json
 import re
-import secrets
+import base64
 from dataclasses import asdict
 
 from sqlalchemy.orm import Session
@@ -22,9 +22,11 @@ def _response(body: bytes, *, plain: bool) -> TonyHawkResult:
     return TonyHawkResult(
         body=body,
         headers={
-            "Content-Type": "text/plain; charset=windows-1252"
-            if plain
-            else "application/octet-stream",
+            "Content-Type": (
+                "text/plain; charset=windows-1252"
+                if plain
+                else "application/octet-stream"
+            ),
             "Cache-Control": "no-store",
             "X-Content-Type-Options": "nosniff",
         },
@@ -46,7 +48,12 @@ def _upload(db: Session, request: fnt.TonyHawkRequest) -> TonyHawkResult:
         return TonyHawkResult(status=429)
     body = request.body
     item = request.upload
-    if item is None:
+    if (
+        item is None
+        or not request.storage_name
+        or not request.public_line
+        or not request.review_line
+    ):
         return TonyHawkResult(status=400)
     vaults = dict(storage.select_th_vaults(db).all())
     if not vaults:
@@ -63,8 +70,14 @@ def _upload(db: Session, request: fnt.TonyHawkRequest) -> TonyHawkResult:
         db,
         {
             "root": vaults[item.filetype],
-            "name": f"{secrets.token_hex(8)}.{item.filetype}",
-            "metadata": json.dumps(asdict(item)),
+            "name": request.storage_name,
+            "metadata": json.dumps(
+                asdict(item)
+                | {
+                    "public_line": base64.b64encode(request.public_line).decode(),
+                    "review_line": base64.b64encode(request.review_line).decode(),
+                }
+            ),
             "body": body,
         },
     )
@@ -78,8 +91,9 @@ def _listing(db: Session, root: str, filetype: str, published: bool) -> TonyHawk
     output = bytearray()
     for row in rows:
         try:
-            upload = wire.Upload(**row.upload)
-            line = upload.listing(row.filename, published=published, size=row.size)
+            line = base64.b64decode(
+                row.upload["public_line" if published else "review_line"], validate=True
+            )
         except (ValueError, TypeError, KeyError):
             return TonyHawkResult(status=503)
         if len(output) + len(line) > wire.MAX_LIST:
@@ -154,8 +168,8 @@ class TonyHawkHandler(HandlerBase[TonyHawkRequest]):
         asset = storage.select_th_assets(db, {"host": host, "path": path})
         if asset is not None:
             reply = _response(bytes(asset.body), plain=path.endswith(".txt"))
-            if asset.thug2_plain:
-                reply.headers["X-UniSpy-Thug2"] = "1"
+            if asset.is_motd:
+                reply.headers["X-UniSpy-Motd"] = "1"
             return reply
         return (
             _vault(db, request, path)

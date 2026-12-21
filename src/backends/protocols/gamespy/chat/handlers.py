@@ -328,7 +328,14 @@ class GetUdpRelayHandler(HandlerBase):
             raise NoSuchChannelException("Channel membership required", channel)
         result = RelayResult(channel=channel, nick=self._user.nick_name)
         self._result = result
-        allocation = resolve_channel_relay(info, channel, self._session)
+        if self._request.data.remote_relay:
+            result.remote_relay = True
+            return
+        if not self._request.data.relay_key:
+            return
+        allocation = resolve_channel_relay(
+            self._request.data.relay_key, channel, self._session
+        )
         if allocation:
             result.allocation = allocation
 
