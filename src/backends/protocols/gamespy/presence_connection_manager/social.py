@@ -48,11 +48,7 @@ class SocialHandler(HandlerBase):
             return
         p = db.query(Profiles).filter_by(id=req.profile).with_for_update().one()
         if cmd == CommandName.QUIET:
-            try:
-                flags = int(f.get("quiet") or 0)
-            except ValueError:
-                flags = 0
-            result.quiet_flags = flags & 0xFFFFFFFF if -1 <= flags <= 0xFFFFFFFF else 0
+            result.quiet_flags = req.quiet_flags
             return
         if cmd == CommandName.REVOKE:
             target = f.get("profileid", "")
@@ -194,15 +190,7 @@ class SocialHandler(HandlerBase):
             p.extra_info = {**extra, **changes.model_dump(exclude_unset=True)}
             return
         if cmd == CommandName.INVITETO:
-            products = f.get("products", f.get("productid", ""))
-            p.extra_info = {
-                **extra,
-                "invitable_products": [
-                    int(i)
-                    for i in products.split(",")
-                    if i.strip().isascii() and i.strip().isdigit()
-                ],
-            }
+            p.extra_info = {**extra, "invitable_products": req.products}
             return
         roster = db.query(Friendlist).filter_by(
             profile_id=p.id, namespace_id=sub.namespace_id

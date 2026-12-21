@@ -74,10 +74,15 @@ class ServerListRequest(fnt.ServerListRequest, RequestBase):
 
 
 class ClientMessageRequest(fnt.ClientMessageRequest, RequestBase):
+    # Override the legacy ASCII byte fallback for arbitrary client payloads.
+    model_config = fnt.ClientMessageRequest.model_config
+
     @staticmethod
     def gs_parse(raw_request: bytes) -> "ClientMessageRequest":
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
+        if len(raw_request) < 9:
+            raise SBException("Incomplete message destination")
         data_dict["game_server_ip"] = inet_ntoa(raw_request[3:7])
         data_dict["game_server_port"] = int.from_bytes(
             raw_request[7:9], byteorder="big"

@@ -1,12 +1,14 @@
 import hashlib
-from cryptography.fernet import Fernet, InvalidToken
-from core.settings import runtime_options
+import re
 from email.message import Message
 from email.parser import BytesHeaderParser
 from urllib.parse import parse_qsl, unquote_to_bytes
 
+from cryptography.fernet import Fernet, InvalidToken
+
 from core.contracts.arcade import ArcadeFields
 from core.contracts.gateway import Request, Response
+from core.settings import runtime_options
 
 _IMAGE_LIMIT = 2 * 1024 * 1024
 Params = dict[str, str]
@@ -70,6 +72,8 @@ def exchange(name, request: Request, call) -> Response:
         club = request.path == "/software/chatclubs/club.aspx"
         private = ""
         if club:
+            if not _valid(params.get("title", "").strip()):
+                params["title"] = ""
             private = params.pop("privpw", "").strip()
             params.pop("room_error", None)
             params.pop("room_token", None)
@@ -97,6 +101,22 @@ def exchange(name, request: Request, call) -> Response:
                 if k.lower() not in ("ppass", "privpw", "passmd5")
             ]
         data = ArcadeFields(pairs=pairs, params=params, size=len(request.body))
+        if request.path.startswith("/software/services/"):
+            from urllib.parse import unquote
+
+            data.service_path = unquote(
+                request.path.removeprefix("/software/services/"), errors="strict"
+            )
+            data.services = list(
+                dict.fromkeys(
+                    k.strip().lower() for k in params.get("services", "").split("\\")
+                )
+            )
+            data.features = [
+                v.strip().lower()
+                for v in re.split(r"[\\,;]", params.get("featureids", ""))
+                if v.strip()
+            ]
         if request.method == "POST" and request.path in (
             "/search/",
             "/search/search_result.aspx",
@@ -149,3 +169,20 @@ def exchange(name, request: Request, call) -> Response:
 
 def _cipher() -> Fernet:
     return Fernet(runtime_options.get("UNISPY_ARCADE_ROOM_KEY", "").encode())
+
+
+def _valid(title: str) -> bool:
+    parts = title.split("|")
+    if (
+        re.search(r"[\\\r\n]", title)
+        or len(title) > 512
+        or not parts[0].strip()
+        or len(parts[0]) > 64
+    ):
+        return False
+    return len(parts) == 1 or (
+        len(parts) == 4
+        and len(parts[1]) <= 255
+        and re.fullmatch("[a-zA-Z0-9_]{0,16}", parts[2]) is not None
+        and re.fullmatch("[a-fA-F0-9]{1,8}", parts[3]) is not None
+    )

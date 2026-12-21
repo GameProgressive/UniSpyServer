@@ -1,9 +1,7 @@
 from typing import TYPE_CHECKING, cast
-from uuid import UUID
 
 from backends.library.abstractions.contracts import OKResponse
 from backends.library.abstractions.handler_base import HandlerBase
-from backends.protocols.gamespy.query_report.broker import get_broker
 from backends.protocols.gamespy.server_browser.filters import compile_filter
 from core.contracts.query_report.game_server_info import (
     GameServerInfo,
@@ -146,16 +144,13 @@ class AdHocHandler(HandlerBase):
 
 
 class ClientMessageHandler(HandlerBase):
-    """
-    client -> server browser -> backend -> sb-SendMessageHandler -> qr-ClientMessageHandler -> websocket -> query report -> client
-    """
+    """Forward opaque data only to the active listener hosting the destination."""
 
     _request: ClientMessageRequest
     _result: None
     response: OKResponse
 
     def _data_operate(self):
-        # construct client message and invoke frontends qr server client message
         cache = data.get_game_server_cache_by_ip_port(
             self._request.data.game_server_ip,
             self._request.data.game_server_port,
@@ -165,19 +160,27 @@ class ClientMessageHandler(HandlerBase):
             raise SBException(
                 f"could not find game server: {self._request.data.game_server_ip}:{self._request.data.game_server_port}"
             )
-        assert isinstance(cache.instant_key, str)
-        assert isinstance(cache.server_id, UUID)
-        import backends.protocols.gamespy.query_report.requests as qr_v2
-        import core.contracts.query_report.v2.requests as fnt
+        from core.contracts.query_report.enums import GameServerStatus
 
-        qr_request = qr_v2.ClientMessageRequest(
-            info=self._request.info,
-            data=fnt.ClientMessageRequest.model_validate(
-                self._request.data.model_dump()
-            ),
+        if (
+            cache.instant_key is None
+            or not cache.available
+            or cache.status == GameServerStatus.SHUTDOWN
+        ):
+            raise SBException("Target QR registration is unavailable")
+        from backends.library.networks.postgres_broker import PostgresBroker
+        from backends.protocols.gamespy.query_report.broker import TOPIC
+        from core.contracts.query_report.forwarding import ForwardedMessage
+
+        envelope = ForwardedMessage(
+            sender_server_id=self._request.info.server_id,
+            target_server_id=cache.server_id,
+            target_ip=str(cache.host_ip_address),
+            target_port=cache.query_report_port,
+            registration=cache.instant_key,
+            message=self._request.data.message,
         )
-
-        get_broker().publish_message(qr_request.model_dump_json())
+        PostgresBroker.publish_in(self._session, TOPIC, envelope.model_dump_json())
 
 
 class ServerInfoHandler(HandlerBase):

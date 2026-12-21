@@ -22,9 +22,6 @@ from backends.library.database.protocols.sony_computer_entertainment import (
 from backends.protocols.sony_computer_entertainment.dynamic_network_authentication_system import (
     catalog,
 )
-from frontends.sony_computer_entertainment.protocols.dynamic_network_authentication_system.contracts import (
-    keys,
-)
 from backends.protocols.sony_computer_entertainment.dynamic_network_authentication_system.handlers import (
     DNASHandler,
 )
@@ -33,6 +30,9 @@ from backends.protocols.sony_computer_entertainment.dynamic_network_authenticati
 )
 from core.contracts.gateway import Request
 from core.settings import runtime_options
+from frontends.sony_computer_entertainment.protocols.dynamic_network_authentication_system.contracts import (
+    keys,
+)
 from tests.integration.support.protocol_helpers import in_session
 
 handle = in_session(DNASHandler, DNASRequest)
@@ -78,6 +78,15 @@ class DnasTransportTests(unittest.TestCase):
     runtime_options.get("UNISPY_TEST_POSTGRES") == "1", "requires disposable PostgreSQL"
 )
 class DnasTests(unittest.TestCase):
+    def load_catalog(self):
+        from frontends.sony_computer_entertainment.protocols.dynamic_network_authentication_system.contracts.publication import (
+            prepare,
+        )
+
+        prepared = self.root / "prepared.json"
+        prepared.write_text(prepare(self.root).model_dump_json())
+        return catalog.load(self.db, prepared)
+
     def setUp(self):
         self.db = self.enterContext(Session(get_engine()))
         self.root = Path(self.enterContext(TemporaryDirectory()))
@@ -104,7 +113,7 @@ class DnasTests(unittest.TestCase):
             )
         )
         (self.root / "error-response.bin").write_bytes(b"error")
-        catalog.load(self.db, self.root)
+        self.load_catalog()
 
     def register(self, **values: str):
         body = json.dumps(
@@ -119,7 +128,7 @@ class DnasTests(unittest.TestCase):
         folder.mkdir(parents=True)
         path = folder / f"{TITLE.hex()}_00000100.bin"
         path.write_bytes(b"entry")
-        self.assertEqual(catalog.load(self.db, self.root), 1)
+        self.assertEqual(self.load_catalog(), 1)
         body = b"\0\0\x01\0".ljust(0x1B, b"\0") + TITLE
         out = handle(self.db, Request(method="POST", path=OTHERS, body=body))
         self.assertEqual(out.headers["content-type"], "image/gif")
@@ -135,9 +144,9 @@ class DnasTests(unittest.TestCase):
         path = folder / f"{TITLE.hex()}_01180000.bin"
         path.write_bytes(bytes(327))
         with self.assertRaises(ValueError):
-            catalog.load(self.db, self.root)
+            self.load_catalog()
         path.write_bytes(bytes(328) + b"tail")
-        self.assertEqual(catalog.load(self.db, self.root), 2)
+        self.assertEqual(self.load_catalog(), 2)
         template = handle(
             self.db, Request(method="POST", path=CONNECT, body=_connect_body())
         ).body

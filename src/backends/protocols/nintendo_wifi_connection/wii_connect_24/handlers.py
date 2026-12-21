@@ -1,11 +1,8 @@
 """WiiConnect24 CGI, content delivery, and authenticated operator routes."""
 
-from core.settings import runtime_options
-import base64
 import json
 import re
 from email.utils import formatdate
-from urllib.parse import parse_qsl, unquote
 
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
@@ -17,6 +14,7 @@ from core.contracts.nintendo_wifi_connection.http import Request
 from core.contracts.nintendo_wifi_connection.wii_connect_24_results import (
     WiiConnect24Result,
 )
+from core.settings import runtime_options
 
 from . import data as storage
 from . import mail
@@ -36,7 +34,7 @@ def _key(value: str) -> str:
 
 def _download(db: Session, request: Request) -> WiiConnect24Result:
     try:
-        key = _key(unquote(request.path.split("/", 2)[2]))
+        key = _key(request.asset_key.split("/", 2)[2])
     except ValueError:
         return WiiConnect24Result(status=404)
     row = storage.select_wc24_download_content(db, {"key": key}).first()
@@ -69,7 +67,7 @@ class Task(BaseModel):
 
 
 def _list(db: Session, resource: str, request: Request) -> WiiConnect24Result:
-    params = dict(parse_qsl(request.query, max_num_fields=20))
+    params = request.filters
     owner = params.get("owner_mlid", "")
     cursor = params.get("after_mlid", "")
     if any(value and not mail.MLID.fullmatch(value) for value in (owner, cursor)):
@@ -109,7 +107,9 @@ def _operator(db: Session, request: fnt.WiiConnect24Request) -> WiiConnect24Resu
         if request.method == "DELETE":
             storage.delete_wc24_download_content(db, {"key": key})
             return WiiConnect24Result(status=204)
-        body = base64.b64decode(data["body_base64"], validate=True)
+        body = request.asset
+        if body is None:
+            raise ValueError
         if not 0 < len(body) <= 512000:
             raise ValueError
         ctype = (data.get("content_type") or "").strip()
@@ -155,7 +155,9 @@ def _operator(db: Session, request: fnt.WiiConnect24Request) -> WiiConnect24Resu
     elif resource == "mail" and request.method == "POST":
         sender = data["sender_mlid"].strip()
         recipient = data["recipient_mlid"].strip()
-        body = base64.b64decode(data["body_base64"], validate=True)
+        body = request.asset
+        if body is None:
+            raise ValueError
         if (
             not sender
             or len(sender) > 256
@@ -198,6 +200,8 @@ class WiiConnect24Handler(HandlerBase[WiiConnect24Request]):
                 return WiiConnect24Result(
                     status=401 if runtime_options.get(_TOKEN) else 404
                 )
+            if request.invalid_publication:
+                return WiiConnect24Result(status=400)
             if len(request.body) > 12 * 1024**2:
                 return WiiConnect24Result(status=413)
             try:

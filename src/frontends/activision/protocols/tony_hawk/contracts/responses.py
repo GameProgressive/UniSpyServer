@@ -12,8 +12,11 @@ class TonyHawkResponse(ResponseBase):
         super().__init__(result)
 
     def build(self) -> None:
+        if self._result.uploaded:
+            self._result.body = b"OK\r\n"
         if self._result.lines is not None:
             import base64
+
             from core.contracts.tony_hawk import MAX_LIST
 
             output = bytearray()

@@ -14,10 +14,12 @@ class CmdHandlerBase(Base):
         frame = self._request.frame
         if r.values is None or frame is None:
             return
-        fields = {"TXN": frame.get("TXN")}
+        fields = {"TXN": frame.fields.get("TXN", "")}
         if any(k.lower() == "tid" for k in frame.fields):
-            fields["TID"] = frame.tid
-        fields.update(r.values)
+            fields["TID"] = frame.fields.get("TID", "0")
+        from ..contracts.encoding import render
+
+        fields.update(render(fields["TXN"], r.values))
         if r.sequence is None:
             r.frames = [message("fsys", frame.identifier, fields)]
         else:

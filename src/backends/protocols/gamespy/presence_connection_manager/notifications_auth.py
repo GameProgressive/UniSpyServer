@@ -1,9 +1,8 @@
 import hmac
 import time
 
+from core.contracts.presence_connection_manager.social import BuddyEvent
 from core.settings import runtime_options, signing_key
-
-from .social import BuddyEvent
 
 
 def enabled() -> bool:

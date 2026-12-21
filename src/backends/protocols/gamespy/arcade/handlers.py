@@ -47,7 +47,7 @@ def _dispatch(db: Session, request: fnt.ArcadeRequest) -> ArcadeResult:
     if request.method not in {"GET", "HEAD"}:
         return ArcadeResult(status=405, headers={"allow": "GET, HEAD"})
     if path.startswith("/software/services/"):
-        return catalog.serve(db, path, params)
+        return catalog.serve(db, request, params)
     if path == "/software/downtime.txt":
         return plain("_")
     if path == "/users/features.asmx/GetFeatures":

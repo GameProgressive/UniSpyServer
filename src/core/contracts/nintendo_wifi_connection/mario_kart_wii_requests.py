@@ -26,4 +26,8 @@ class RaceCommand(BaseModel):
 
 
 class MKWRaceRequest(http.FlatRequest, RaceCommand):
+    asset: bytes | None = None
+    invalid_publication: bool = False
+    asset_key: str = ""
+    filters: dict[str, str] = {}
     pass

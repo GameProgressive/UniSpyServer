@@ -1,9 +1,7 @@
 """Medius Universe Information Server."""
 
-from core.settings import runtime_options
 import hmac
 import json
-from urllib.parse import unquote
 
 from sqlalchemy.engine import Row
 from sqlalchemy.orm import Session
@@ -15,8 +13,8 @@ from backends.protocols.sony_computer_entertainment.medius import Channel, load
 from core.contracts.sony_computer_entertainment import (
     medius_universe_information_server_commands as api,
 )
-from core.contracts.sony_computer_entertainment.commands import Reply
-from core.contracts.sony_computer_entertainment.commands import record
+from core.contracts.sony_computer_entertainment.commands import Reply, record
+from core.settings import runtime_options
 
 from . import data as storage
 from . import requests as req
@@ -305,7 +303,7 @@ class FindAccountHandler(HttpHandler):
         path: list[str],
         query: dict[str, str],
     ) -> Reply:
-        name = unquote(path[3])
+        name = request.application.name
         if "\0" in name:
             return Reply(status=400)
         return _one(storage.select_mas_accounts_http(db, {"name": name}).one_or_none())

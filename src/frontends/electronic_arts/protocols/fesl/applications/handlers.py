@@ -1,5 +1,6 @@
 from frontends.library.game_tokens import alphanumeric
 from frontends.library.passwords import lookup, unlock
+
 from ..abstractions.handler import CmdHandlerBase
 from ..contracts import requests, responses, results
 
@@ -86,6 +87,7 @@ class GameSpyPreAuthHandler(CmdHandlerBase):
     def _data_operate(self):
         import secrets
         import string
+
         from frontends.verification.local import remember
 
         grant = secrets.token_urlsafe(24)
@@ -93,7 +95,7 @@ class GameSpyPreAuthHandler(CmdHandlerBase):
         self.fields["issued_token"] = alphanumeric(32)
         super()._data_operate()
         for frame in self._result.frames:
-            if ticket := frame.get("ticket"):
+            if ticket := frame.fields.get("ticket"):
                 challenge = "".join(
                     secrets.choice(string.ascii_letters + string.digits)
                     for _ in range(16)

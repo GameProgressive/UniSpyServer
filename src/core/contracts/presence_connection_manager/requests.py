@@ -277,7 +277,10 @@ class AuthRequest(RequestBase):
 
 
 class SocialRequest(RequestBase):
-    """Wire fields for the social command group, before session enrichment."""
+    """Social command fields prepared by the device."""
+
+    quiet_flags: int = 0
+    products: list[int] = []
 
     grant_envelope: str = ""
     password_hash: str | None = None

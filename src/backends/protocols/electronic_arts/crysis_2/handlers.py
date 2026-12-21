@@ -1,7 +1,5 @@
 """EA Crysis 2 PC telemetry and downloadable webdata."""
 
-from urllib.parse import unquote
-
 from sqlalchemy.orm import Session
 
 import core.contracts.electronic_arts.crysis_2_requests as fnt
@@ -34,5 +32,5 @@ class Crysis2Handler(HandlerBase[Crysis2Request]):
         if request.path.startswith(_WEB):
             if request.method not in ("GET", "HEAD"):
                 return Crysis2Result(status=405)
-            return webdata.download(db, unquote(request.path[len(_WEB) :]))
+            return webdata.download(db, request.resource, request.alternative)
         return Crysis2Result(status=404)

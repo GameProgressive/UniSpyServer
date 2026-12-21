@@ -43,7 +43,8 @@ RETURNING root, filename;
 Run the following command in the backend environment. It validates a JSON catalogue and atomically replaces the assets, vault configuration and policy limits. Player uploads and reviewer addresses survive the replacement.
 
 ```sh
-PYTHONPATH=src python -m backends.protocols.activision.tony_hawk.catalog /path/to/catalog.json
+PYTHONPATH=src python -m frontends.publication tony_hawk /path/to/catalog.json /path/to/tony_hawk.prepared.json
+PYTHONPATH=src python -m backends.protocols.activision.tony_hawk.catalog /path/to/tony_hawk.prepared.json
 ```
 
 A minimal catalogue may contain the following entries.
@@ -71,8 +72,9 @@ Team17 matches normalized host and exact, case-sensitive path. Both the title an
 The first command inserts only missing entries. Use the second command to update supplied keys and preserve other entries. The catalogue limit is 16 MiB. Duplicate normalized keys are rejected on explicit replacement. A failed import rolls back the entire batch.
 
 ```sh
-PYTHONPATH=src python -m backends.protocols.team17.content /path/to/catalog.json
-PYTHONPATH=src python -m backends.protocols.team17.content --replace /path/to/catalog.json
+PYTHONPATH=src python -m frontends.publication team17 /path/to/catalog.json /path/to/team17.prepared.json
+PYTHONPATH=src python -m backends.protocols.team17.content /path/to/team17.prepared.json
+PYTHONPATH=src python -m backends.protocols.team17.content --replace /path/to/team17.prepared.json
 ```
 
 Provide either `body` for UTF-8 text or `body_base64` for exact bytes, including legacy encoded text. Content type defaults to `text/plain; charset=windows-1252`, cache policy to `no-cache` and enabled to true.

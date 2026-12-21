@@ -18,14 +18,6 @@ class ChallengeRequest(RequestBase):
     data: fnt_v2.ChallengeRequest
 
 
-class ClientMessageAckRequest(RequestBase):
-    data: fnt_v2.ClientMessageAckRequest
-
-
-class ClientMessageRequest(RequestBase):
-    data: fnt_v2.ClientMessageRequest
-
-
 class HeartBeatRequest(RequestBase):
     data: fnt_v2.HeartbeatRequest
 

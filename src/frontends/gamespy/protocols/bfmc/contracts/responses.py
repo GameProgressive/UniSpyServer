@@ -12,6 +12,10 @@ class BFMCResponse(ResponseBase):
         super().__init__(result)
 
     def build(self) -> None:
+        from .encoding import encode
+
+        if self._result.data is not None:
+            self._result.body = encode(self._result.data).encode()
         self.sending_buffer = Response.model_validate(
             self._result, from_attributes=True
         )

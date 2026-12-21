@@ -1,10 +1,9 @@
 from pydantic import PrivateAttr
+
 import core.contracts.presence_connection_manager.requests as fnt
 from frontends.gamespy.library.extentions.password_encoder import process_password
 from frontends.gamespy.library.extentions.registration import registration_fields
 
-SDK_MAPPING = fnt.SDK_MAPPING
-ExtraInfo = fnt.ExtraInfo
 from ..abstractions.contracts import (
     RequestBase,
 )
@@ -15,6 +14,9 @@ from ..aggregates.enums import (
 from ..aggregates.exceptions import (
     GPParseException,
 )
+
+SDK_MAPPING = fnt.SDK_MAPPING
+ExtraInfo = fnt.ExtraInfo
 
 
 class KeepAliveRequest(fnt.KeepAliveRequest, RequestBase):
@@ -449,6 +451,22 @@ class SocialRequest(fnt.SocialRequest, RequestBase):
             data_dict["raw_request"] = ""
             fields.pop("password", None)
             fields.pop("passwordenc", None)
+        fields = data_dict["request_dict"]
+        if data.command_name == CommandName.QUIET:
+            try:
+                flags = int(fields.pop("quiet", 0) or 0)
+            except ValueError:
+                flags = 0
+            data_dict["quiet_flags"] = (
+                flags & 0xFFFFFFFF if -1 <= flags <= 0xFFFFFFFF else 0
+            )
+        if data.command_name == CommandName.INVITETO:
+            products = fields.pop("products", fields.pop("productid", ""))
+            data_dict["products"] = [
+                int(i)
+                for i in products.split(",")
+                if i.strip().isascii() and i.strip().isdigit()
+            ]
         data = SocialRequest(**data_dict)
         return data
 

@@ -11,4 +11,7 @@ class WiiConnect24Request(fnt.WiiConnect24Request, RequestBase):
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
         data = WiiConnect24Request(**data_dict)
+        from frontends.nintendo_wifi_connection.library.publication import prepare
+
+        prepare(data)
         return data

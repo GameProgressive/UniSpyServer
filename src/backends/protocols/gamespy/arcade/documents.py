@@ -1,13 +1,12 @@
 """Host-scoped captures and legacy redirects without outbound web requests."""
 
 import re
-from html import escape
 from urllib.parse import unquote, urlsplit
 
 from sqlalchemy.orm import Session
 
-from core.contracts.gateway import Request
 from core.contracts.gamespy.arcade_results import ArcadeResult
+from core.contracts.gateway import Request
 
 from . import catalog
 from . import data as storage
@@ -173,8 +172,8 @@ def serve(db: Session, request: Request, host: str, p: Params) -> ArcadeResult:
     if host == "asp.gamespy.com" and path == "/arcade/gsd.asp":
         return ArcadeResult(status=204)
     if host in _SERVERS and path == "/check.aspx":
-        return content(
-            b"serverAuthed = false;\r\n", "text/javascript; charset=Windows-1252"
+        return content(b"", "text/javascript; charset=Windows-1252").model_copy(
+            update={"catalog": {"unauthenticated": True}}
         )
     return ArcadeResult(status=404)
 
@@ -185,16 +184,9 @@ def _counts(db: Session, host: str, path: str) -> ArcadeResult:
         return ArcadeResult(status=503)
     # The QR registry stores both numeric strings and JSON numbers.
     rows = storage.select_game_server_caches(db)
-    counts = {row.game.encode(): str(row.players).encode() for row in rows}
-    body = bytearray()
-    for line in template.body.splitlines(keepends=True):
-        fields = line.split(b'"', 4)
-        end = line.rfind(b"]")
-        start = line.rfind(b",", 0, end) + 1
-        if len(fields) == 5 and end > start > 0 and line[start:end].isdigit():
-            line = line[:start] + counts.get(fields[3].lower(), b"0") + line[end:]
-        body.extend(line)
-    return content(bytes(body), "text/javascript; charset=Windows-1252")
+    return content(template.body, "text/javascript; charset=Windows-1252").model_copy(
+        update={"catalog": {"counts": {r.game: r.players for r in rows}}}
+    )
 
 
 def _search(db: Session, host: str, path: str, term: str, p: Params) -> ArcadeResult:
@@ -209,12 +201,6 @@ def _search(db: Session, host: str, path: str, term: str, p: Params) -> ArcadeRe
         "gSearchIn": p.get("googlesearchin", "allgames"),
         "gpage": p.get("page", p.get("googlesearchpage", "0")),
     }
-    body = template.body
-    for key, val in fields.items():
-        value = escape(val).encode("ascii", "xmlcharrefreplace")
-        tag = f'<input type="hidden" value="" id="{key}" name="{key}" />'.encode()
-        body = body.replace(tag, tag.replace(b'value=""', b'value="' + value + b'"'), 1)
-        if key == "gSearchText":
-            search = b"""<input id="googleSearchText" name="googleSearchText" type="text"  value=''"""
-            body = body.replace(search, search[:-1] + value + b"'", 1)
-    return content(body, "text/html; charset=Windows-1252")
+    return content(template.body, "text/html; charset=Windows-1252").model_copy(
+        update={"catalog": {"inputs": fields}}
+    )

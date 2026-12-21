@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 import core.contracts.gamespy.direct2game_requests as fnt
-from core.contracts.gamespy.direct2game_requests import checked, parse_cents
+from core.contracts.gamespy.direct2game_requests import checked
 from core.contracts.gamespy.direct2game_results import Direct2GameResult
 
 NAMESPACE = "http://gamespy.net/commerce/2009/02"
@@ -93,7 +93,6 @@ __all__ = [
     "money",
     "pairs",
     "parse",
-    "parse_cents",
     "reply",
     "time_string",
 ]

@@ -16,6 +16,16 @@ class CreateRecordRequest(fnt.CreateRecordRequest, RequestBase):
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
         data_dict["records"] = RequestBase._get_record_field(data)
+        import base64
+
+        from core.contracts.web_services.sake.enums import SakeRecordType
+
+        for field in data_dict["records"].values():
+            kind = SakeRecordType(field["type"])
+            if kind == SakeRecordType.BINARY:
+                base64.b64decode(field["value"], validate=True)
+            if kind == SakeRecordType.BYTE and isinstance(field["value"], str):
+                field["value"] = int(field["value"])
         data = CreateRecordRequest(**data_dict)
         return data
 

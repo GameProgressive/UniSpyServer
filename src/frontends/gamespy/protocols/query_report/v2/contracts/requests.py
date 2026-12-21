@@ -1,7 +1,4 @@
 import core.contracts.query_report.v2.requests as fnt
-
-POSTFIX = fnt.POSTFIX
-PREFIX = fnt.PREFIX
 from frontends.gamespy.library.extentions.encoding import get_string
 
 from ..abstractions.contracts import (
@@ -10,6 +7,9 @@ from ..abstractions.contracts import (
 from ..aggregates.exceptions import (
     QRException,
 )
+
+POSTFIX = bytes(1)
+PREFIX = bytes([9, 0, 0, 0, 0])
 
 
 class AvaliableRequest(fnt.AvaliableRequest, RequestBase):
@@ -42,15 +42,6 @@ class ClientMessageAckRequest(fnt.ClientMessageAckRequest, RequestBase):
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
         data = ClientMessageAckRequest(**data_dict)
-        return data
-
-
-class ClientMessageRequest(fnt.ClientMessageRequest, RequestBase):
-    @staticmethod
-    def gs_parse(raw_request: bytes) -> "ClientMessageRequest":
-        data = RequestBase.gs_parse(raw_request)
-        data_dict = data.model_dump()
-        data = ClientMessageRequest(**data_dict)
         return data
 
 

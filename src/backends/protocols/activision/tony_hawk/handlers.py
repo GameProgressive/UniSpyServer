@@ -9,8 +9,8 @@ from sqlalchemy.orm import Session
 import core.contracts.activision.tony_hawk_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 from core.contracts import tony_hawk as wire
-from core.contracts.gateway import Request
 from core.contracts.activision.tony_hawk_results import TonyHawkResult
+from core.contracts.gateway import Request
 
 from . import data as storage
 from .requests import TonyHawkRequest
@@ -80,7 +80,7 @@ def _upload(db: Session, request: fnt.TonyHawkRequest) -> TonyHawkResult:
             "body": body,
         },
     )
-    return _response(b"OK\r\n", plain=True)
+    return _response(b"", plain=True).model_copy(update={"uploaded": True})
 
 
 def _listing(db: Session, root: str, filetype: str, published: bool) -> TonyHawkResult:

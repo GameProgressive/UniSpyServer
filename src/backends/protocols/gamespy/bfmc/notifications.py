@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from backends.library.networks.event_listener import forward_events
 from backends.library.networks.postgres_broker import PostgresBroker
-from core.contracts.presence_connection_manager.clan import (
+from backends.protocols.gamespy.presence_connection_manager.clan_auth import (
     ClanNotice,
     authorization,
     enabled,

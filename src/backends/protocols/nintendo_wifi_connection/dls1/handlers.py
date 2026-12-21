@@ -1,12 +1,10 @@
 """Nintendo DLS1 title policies, downloadable content and NAS day selection."""
 
-import base64
-from backends.services.account_grants import owns
 import re
 import time
 from datetime import datetime
 from typing import Annotated, Literal
-from urllib.parse import quote, unquote
+from urllib.parse import quote
 
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -17,8 +15,9 @@ from backends.protocols.nintendo_wifi_connection.admin import authorized
 from backends.protocols.nintendo_wifi_connection.nintendo_authentication_server import (
     login_devtime,
 )
-from core.contracts.nintendo_wifi_connection.http import MAX_REPLY, Request
+from backends.services.account_grants import owns
 from core.contracts.nintendo_wifi_connection.dls1_results import DLS1Result
+from core.contracts.nintendo_wifi_connection.http import MAX_REPLY, Request
 from core.settings import runtime_options
 
 from . import data as storage
@@ -50,7 +49,6 @@ class _Publication(BaseModel):
     attrs: tuple[str, str, str]
     starts_at: _Timestamp | None = None
     ends_at: _Timestamp | None = None
-    body_base64: str
 
 
 def _valid_filename(name: str) -> bool:
@@ -83,7 +81,9 @@ def _policy(db: Session, env: str, data: _Policy) -> DLS1Result:
     return DLS1Result(status=204)
 
 
-def _publish(db: Session, env: str, data: _Publication) -> DLS1Result:
+def _publish(
+    db: Session, env: str, data: _Publication, body: bytes | None
+) -> DLS1Result:
     if (
         not _CODE.fullmatch(data.gamecd)
         or not _valid_filename(data.filename)
@@ -96,7 +96,8 @@ def _publish(db: Session, env: str, data: _Publication) -> DLS1Result:
         )
     ):
         return DLS1Result(status=400)
-    body = base64.b64decode(data.body_base64, validate=True)
+    if body is None:
+        return DLS1Result(status=400)
     if len(body) > _MAX_CONTENT:
         return DLS1Result(status=400)
     storage.insert_dls1_content(
@@ -122,6 +123,8 @@ def _admin(db: Session, env: str, req: Request) -> DLS1Result:
         return DLS1Result(status=404)
     if not authorized(req, _TOKEN):
         return DLS1Result(status=401)
+    if req.invalid_publication:
+        return DLS1Result(status=400)
     if len(req.body) > _MAX_JSON:
         return DLS1Result(status=413)
     if req.method == "DELETE":
@@ -131,7 +134,7 @@ def _admin(db: Session, env: str, req: Request) -> DLS1Result:
         if not match:
             return DLS1Result(status=404)
         code, name = match.groups()
-        name = unquote(name, errors="strict")
+        name = req.asset_key
         if not _valid_filename(name):
             return DLS1Result(status=400)
         storage.delete_dls1_content(
@@ -149,7 +152,7 @@ def _admin(db: Session, env: str, req: Request) -> DLS1Result:
         return _policy(db, env, _Policy.model_validate_json(req.body, strict=True))
     if req.path == "/internal/dls1/content":
         return _publish(
-            db, env, _Publication.model_validate_json(req.body, strict=True)
+            db, env, _Publication.model_validate_json(req.body, strict=True), req.asset
         )
     return DLS1Result(status=404)
 

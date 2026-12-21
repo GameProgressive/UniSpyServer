@@ -42,7 +42,13 @@ class VaultDatabaseTests(unittest.TestCase):
     def publish(self, **data):
         path = self.base / "catalog.json"
         path.write_text(json.dumps(data))
-        catalog.publish_catalog(self.db, path)
+        from frontends.activision.protocols.tony_hawk.contracts.publication import (
+            prepare,
+        )
+
+        prepared = self.base / "prepared.json"
+        prepared.write_text(prepare(path).model_dump_json())
+        catalog.publish_catalog(self.db, prepared)
 
     def get(self, path, host=wire.HOST, ip="127.0.0.1", method="GET"):
         return handle(

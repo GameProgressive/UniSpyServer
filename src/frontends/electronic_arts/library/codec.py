@@ -1,6 +1,21 @@
 import struct
 from collections.abc import Mapping
-from core.contracts.electronic_arts.frames import Frame
+
+from core.contracts.electronic_arts.frames import Frame as FrameContract
+
+
+class Frame(FrameContract):
+    def get(self, key: str, default: str = "") -> str:
+        key = key.lower()
+        for original, value in self.fields.items():
+            if original.lower() == key:
+                return value
+        return default
+
+    @property
+    def tid(self) -> str:
+        return self.get("TID", "0")
+
 
 HEADER = struct.Struct(">4sII")
 MAX_FRAME = 16 * 1024

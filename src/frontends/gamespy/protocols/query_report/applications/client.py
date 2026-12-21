@@ -1,13 +1,18 @@
+from collections import OrderedDict
+from time import monotonic
+
+from core.contracts.query_report.forwarding import ForwardedMessage
 from frontends.gamespy.library.abstractions.client import ClientBase
 from frontends.gamespy.library.abstractions.connections import ConnectionBase
 from frontends.gamespy.library.configs import ServerConfig
 from frontends.gamespy.library.log.log_manager import LogWriter
-from frontends.gamespy.protocols.query_report.v2.applications.message import WebsocketMessage
+
 
 class Client(ClientBase):
     """
     v1 protocol request is send with different packet, the \\final\\ tells whether request is finished
     """
+
     pool: dict[str, "Client"] = {}
     is_log_raw: bool
 
@@ -32,39 +37,48 @@ class Client(ClientBase):
         else:
             return V2Switcher(self, buffer)
 
+    # UDP has no persistent TCP-style client pool. Keep only verified heartbeats.
+    _routes: OrderedDict[tuple, tuple[str, "Client", float]] = OrderedDict()
+
+    def register_peer(self, key: str, shutdown: bool):
+        route = (
+            self.server_config.server_id,
+            self.connection.remote_ip,
+            self.connection.remote_port,
+        )
+        with self._lock:
+            now = monotonic()
+            while self._routes and next(iter(self._routes.values()))[2] <= now:
+                self._routes.popitem(last=False)
+            if shutdown:
+                current = self._routes.get(route)
+                if current and current[0] == key:
+                    self._routes.pop(route)
+                return
+            self._routes[route] = (key, self, now + 180)
+            self._routes.move_to_end(route)
+
     @staticmethod
     def websocket_message_callback(message: str) -> None:
-        # todo process channel message
-        try:
-            assert isinstance(message, str)
-            ws_message = WebsocketMessage.model_validate_json(message)
-            client = Client.pool.get(ws_message.message.target_ip_endpoint)
-            if client is None:
-                print(
-                    f"can not find the game server:{ws_message.message.target_ip_endpoint}")
-                return
-            from frontends.gamespy.protocols.query_report.v2.applications.handlers import ClientMessageHandler
-            handler = ClientMessageHandler(client, ws_message.message)
-            handler.handle()
-        except Exception as e:
-            print(e)
+        from secrets import randbits
 
-    def _process_brocker_message(self, message: str):
-        from frontends.gamespy.protocols.query_report.v2.contracts.requests import (
-            ClientMessageRequest,
-        )
-        from frontends.gamespy.protocols.query_report.v2.applications.handlers import (
-            ClientMessageHandler,
-        )
+        from core.contracts.query_report.v2.enums import CommndName
 
-        # responsible for receive message and send out
-        # TODO: check whether exception here will cause brocker stop
-        try:
-            assert isinstance(message, str)
-            # deserialize str to object
-            request = ClientMessageRequest.model_validate_strings(message)
-            handler = ClientMessageHandler(self, request)
-            handler.handle()
-        except Exception as e:
-            # todo change to log and handle exception here
-            print(e)
+        from ..v2.contracts.responses import ClientMessageResponse
+        from ..v2.contracts.results import ClientMessageResult
+
+        event = ForwardedMessage.model_validate_json(message)
+        with Client._lock:
+            peer = Client._routes.get(
+                (event.target_server_id, event.target_ip, event.target_port)
+            )
+        if not peer or peer[0] != event.registration or peer[2] <= monotonic():
+            return
+        key, client, _ = peer
+        result = ClientMessageResult(
+            command_name=CommndName.CLIENT_MESSAGE,
+            instant_key=key,
+            message_key=randbits(32),
+            natneg_message=event.message,
+        )
+        client.send(ClientMessageResponse(result))

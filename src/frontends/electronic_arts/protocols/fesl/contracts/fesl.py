@@ -1,6 +1,5 @@
 """Decode and encode the legacy encryptedLoginInfo envelope."""
 
-from core.settings import runtime_options
 from base64 import b64decode, b64encode
 from functools import lru_cache
 from pathlib import Path
@@ -10,7 +9,8 @@ from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from cryptography.hazmat.primitives.serialization import load_pem_private_key
 
-from core.contracts.electronic_arts.frames import Frame
+from core.settings import runtime_options
+from frontends.electronic_arts.library.codec import Frame
 
 
 @lru_cache(maxsize=1)

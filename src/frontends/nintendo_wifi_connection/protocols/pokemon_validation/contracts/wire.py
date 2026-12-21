@@ -11,6 +11,19 @@ def exchange(name, request, path, post):
     )
     if isinstance(records, Response):
         return records
-    del envelope["body"]
-    envelope["records"] = [r.model_dump() if r else None for r in records]
-    return post(path, envelope)
+    if request.path != "/pokemon/validate" or request.method != "POST":
+        envelope.pop("body", None)
+        return post(path, envelope)
+    from .validation import _tail, valid_record
+
+    try:
+        tail = _tail()
+    except ValueError:
+        return Response(status=503)
+    results = bytearray([0])
+    for record in records:
+        valid = valid_record(record)
+        if not valid:
+            results[0] = 1
+        results.extend(bytes(4) if valid else b"\0\0\0\x3c")
+    return Response(body=bytes(results) + tail, headers={"Content-Type": "text/plain"})

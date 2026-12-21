@@ -1,6 +1,5 @@
 """EA Theater discovery, game state and host notification."""
 
-from core.settings import runtime_options
 import time
 
 from sqlalchemy.orm import Session
@@ -12,6 +11,7 @@ from core.contracts.electronic_arts import theater_commands as api
 from core.contracts.electronic_arts.commands import Reply
 from core.contracts.electronic_arts.frames import Frame
 from core.contracts.gateway import Request
+from core.settings import runtime_options
 
 from . import requests as req
 from . import responses as res
@@ -223,10 +223,10 @@ class EchoHandler(ServiceHandler):
         assert frame is not None
         return _reply(
             frame,
-            UGID=frame.get("UGID"),
+            UGID=frame.fields.get("UGID", ""),
             TYPE=1,
             ERR=0,
-            UID=frame.get("UID"),
+            UID=frame.fields.get("UID", ""),
             IP=request.client_ip,
             PORT=request.client_port,
         )
@@ -257,7 +257,7 @@ class HandshakeHandler(ServiceHandler):
             activityTimeoutSecs=int(
                 runtime_options.get("UNISPY_THEATER_ACTIVITY_TIMEOUT_SECS", "3600")
             ),
-            PROT=frame.get("PROT", "2"),
+            PROT=frame.fields.get("PROT", "2"),
         )
 
 
@@ -269,4 +269,6 @@ class UserHandler(ServiceHandler):
     def run(self, db: Session, request: fnt.RequestBase) -> Reply:
         frame = request.frame
         assert frame is not None
-        return _reply(frame, CID=frame.get("CID"), NAME=frame.get("NAME"))
+        return _reply(
+            frame, CID=frame.fields.get("CID", ""), NAME=frame.fields.get("NAME", "")
+        )

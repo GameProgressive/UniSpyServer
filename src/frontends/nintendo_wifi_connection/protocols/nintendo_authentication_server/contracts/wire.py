@@ -16,6 +16,7 @@ def dwc_user_name(userid: int, gsbrcd: str) -> str:
 
 def exchange(name, request, path, post):
     envelope = request.model_dump(mode="json")
+    envelope["operation"] = path.rsplit("/", 1)[-1].removesuffix("Handler")
     from frontends.nintendo_wifi_connection.library.form import decode_dwc_form
 
     del envelope["body"]

@@ -40,17 +40,9 @@ def _snapshot(servers: list[GameServerInfo]) -> dict[tuple[str, int], GameServer
 
 
 class ClientMessageHandler(CmdHandlerBase):
-    """
-    receive client natneg request send to backend to broadcast to qr services
-    client(natneg request) -> backend -> broker -> backend_x -> frontend_x -> game server
-    """
+    """Submit the destination and untouched binary payload exactly once."""
 
     _request: ClientMessageRequest
-
-    def __init__(self, client: Client, request: ClientMessageRequest) -> None:
-        assert isinstance(request, ClientMessageRequest)
-        super().__init__(client, request)
-        # we just need send the message to backend, then backend will send to queryreport frontend, query report frontend will handle for us
 
 
 class ServerInfoHandler(CmdHandlerBase):

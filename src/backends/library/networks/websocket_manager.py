@@ -2,8 +2,7 @@ import asyncio
 import logging
 
 from fastapi import WebSocket
-
-from core.contracts.websocket import WebsocketMessage
+from pydantic import BaseModel
 
 
 class WebsocketManager:
@@ -31,14 +30,14 @@ class WebsocketManager:
         ws = self.client_pool.get(id)
         return ws
 
-    def _broadcast(self, message: WebsocketMessage, wss: list[WebSocket]):
+    def _broadcast(self, message: BaseModel, wss: list[WebSocket]):
         self.logger.debug("Dispatching event to %d subscribers", len(wss))
         for ws in wss:
             asyncio.run_coroutine_threadsafe(
                 ws.send_json(message.model_dump(mode="json")), self.loop
             )
 
-    def broadcast(self, message: WebsocketMessage, server_ids: list[str] | None = None):
+    def broadcast(self, message: BaseModel, server_ids: list[str] | None = None):
         """
         broadcast message
         """

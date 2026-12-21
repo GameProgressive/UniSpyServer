@@ -1,6 +1,5 @@
 """RaceService routes and bearer-protected score and event provisioning."""
 
-import base64
 import json
 import re
 import time
@@ -18,8 +17,6 @@ from core.contracts.nintendo_wifi_connection.mario_kart_wii_results import (
 from core.settings import runtime_options
 
 from . import data as storage
-
-
 from .requests import MKWRaceRequest
 from .responses import MKWRaceResponse
 from .soap import soap
@@ -121,7 +118,9 @@ def _artifact(db: Session, request: Request, resource: str, data: dict) -> None:
         if not DOWNLOAD.fullmatch(name):
             raise ValueError
         if request.method == "POST":
-            payload = base64.b64decode(data["payload_base64"].strip(), validate=True)
+            payload = request.asset
+            if payload is None:
+                raise ValueError
             if not 0 < len(payload) <= 8 * 1024**2:
                 raise ValueError
             content_type = data.get("content_type", content_type)
@@ -132,12 +131,16 @@ def _artifact(db: Session, request: Request, resource: str, data: dict) -> None:
         suffix = f"/{locale['region']}/{locale['language']}"
         if resource == "track-rankings":
             name = "tracks" + suffix
-            payload = base64.b64decode(data["payload_base64"].strip(), validate=True)
+            payload = request.asset
+            if payload is None:
+                raise ValueError
             if len(payload) > 0x39C0:
                 raise ValueError
         else:
             name = "ghosts" + suffix
-            payload = base64.b64decode(data["payload_base64"], validate=True)
+            payload = request.asset
+            if payload is None:
+                raise ValueError
             if len(payload) > 1324:
                 raise ValueError
     params = {
@@ -231,15 +234,19 @@ def _operator(db: Session, request: Request) -> MKWRaceResult:
     elif resource == "contests":
         ghosts = []
         for ghost in data["ghosts"]:
-            raw = bytes.fromhex(ghost["raw_data_hex"])
-            if not 0 < len(raw) <= 16000 or len(ghosts) >= 256:
+            raw = ghost["raw_data_hex"]
+            if (
+                not isinstance(raw, str)
+                or not 0 < len(raw) <= 32000
+                or len(ghosts) >= 256
+            ):
                 raise ValueError
             ghosts.append(
                 {
                     "profile_id": _integer(ghost["profile_id"], 1),
                     "course_id": _integer(ghost["course_id"]),
                     "level": _integer(ghost["level"]),
-                    "raw_data_hex": raw.hex(),
+                    "raw_data_hex": raw,
                 }
             )
         storage.insert_mkw_contests(
@@ -254,7 +261,9 @@ def _operator(db: Session, request: Request) -> MKWRaceResult:
             },
         )
     elif resource == "competitions":
-        payload = base64.b64decode(data["rkc_payload_base64"].strip(), validate=True)
+        payload = request.asset
+        if payload is None:
+            raise ValueError
         limit = _integer(data["competition_limit"], 0)
         storage.insert_mkw_competitions(
             db,
@@ -311,6 +320,8 @@ class MKWRaceHandler(HandlerBase[MKWRaceRequest]):
         if request.path.startswith(ADMIN):
             if not authorized(request, TOKEN):
                 return MKWRaceResult(status=401 if runtime_options.get(TOKEN) else 404)
+            if request.invalid_publication:
+                return MKWRaceResult(status=400)
             if len(request.body) > 12 * 1024**2:
                 return MKWRaceResult(status=413)
             try:

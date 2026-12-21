@@ -1,7 +1,8 @@
 import hashlib
 import hmac
-from frontends.gamespy.library.title_keys import TITLE_KEYS
+
 import core.contracts.game_status.requests as fnt
+from frontends.gamespy.library.title_keys import TITLE_KEYS
 
 from ..abstractions.contracts import RequestBase
 from ..aggregates.enums import (
@@ -149,7 +150,7 @@ class UpdateGameRequest(fnt.UpdateGameRequest, RequestBase):
     def gs_parse(raw_request: str) -> "UpdateGameRequest":
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
-        import core.contracts.game_status.snapshot as snapshot
+        from . import snapshot
 
         data_dict["game_data"] = data.request_dict["gamedata"]
         try:

@@ -5,13 +5,14 @@ from sqlalchemy.orm import Session
 
 from backends.library.networks.event_listener import forward_events
 from backends.library.networks.postgres_broker import PostgresBroker
-from core.contracts.presence_connection_manager.notifications import (
+from core.contracts.presence_connection_manager.social import BuddyEventsResult
+
+from .notifications_auth import (
     authorization,
     enabled,
     signed,
     verified,
 )
-from core.contracts.presence_connection_manager.social import BuddyEventsResult
 
 _CHANNEL = "unispy:gp:presence"
 

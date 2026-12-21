@@ -1,4 +1,3 @@
-import re
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -51,13 +50,3 @@ def checked(cents: int) -> int:
     if not -(2**63) <= cents < 2**63:
         raise ValueError("Monetary amount out of range")
     return cents
-
-
-def parse_cents(value: str) -> int:
-    if not value:
-        return 0
-    if not re.fullmatch(r"-?[0-9]+(?:\.[0-9]*)?", value):
-        raise ValueError("Invalid monetary amount")
-    whole, _, fraction = value.removeprefix("-").partition(".")
-    amount = int(whole) * 100 + int((fraction + "00")[:2])
-    return checked(-amount if value.startswith("-") else amount)

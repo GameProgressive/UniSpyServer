@@ -46,7 +46,7 @@ def group_list_v1(
 @router.post(f"{SERVER_BROWSER_V2}/ClientMessageHandler", responses=RESPONSES_DEF)
 def send_message_v2(request: v2_requests.ClientMessageRequest) -> OKResponse:
     """
-    receive natneg initial message broadcast to brocker
+    Forward an opaque client payload to the registered QR listener.
     """
     handler = v2.ClientMessageHandler(request)
     handler.handle()

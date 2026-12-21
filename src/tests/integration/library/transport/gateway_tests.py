@@ -82,12 +82,12 @@ class GatewayTests(unittest.TestCase):
 
 class OperationRoutes(unittest.TestCase):
     def test_operation_routing(self):
-        from frontends.nintendo_wifi_connection.library.form import encode_dwc_form
         from core.contracts.nintendo_wifi_connection.http import (
             Request as ConsoleRequest,
         )
         from frontends.electronic_arts.library.codec import encode
         from frontends.library.transport.routes import route_for
+        from frontends.nintendo_wifi_connection.library.form import encode_dwc_form
 
         paths = app.openapi()["paths"]
         for listener, packet, path in (
@@ -117,7 +117,16 @@ class OperationRoutes(unittest.TestCase):
 
                 prefix, api = SERVICES[ENDPOINTS[listener].module]
                 assert isinstance(packet, Request)
-                action = api.identify(packet.method, packet.path, ea_command(packet))
+                from core.contracts.electronic_arts import fesl_commands
+                from frontends.electronic_arts.protocols.fesl.contracts.routing import (
+                    identify as fesl_action,
+                )
+                from frontends.electronic_arts.protocols.theater.contracts.routing import (
+                    identify as theater_action,
+                )
+
+                identify = fesl_action if api is fesl_commands else theater_action
+                action = identify(packet.method, packet.path, ea_command(packet))
                 self.assertEqual(f"{prefix}/{action}Handler", path)
             self.assertIn("post", paths[path])
         self.assertFalse(

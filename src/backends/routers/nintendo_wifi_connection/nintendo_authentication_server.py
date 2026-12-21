@@ -14,7 +14,7 @@ from backends.protocols.nintendo_wifi_connection.nintendo_authentication_server.
 )
 from backends.urls import DWC_NAS
 from core.contracts.nintendo_wifi_connection.services import ServiceName, body_limit
-from core.contracts.routes import NAS_ACTIONS, route_for
+from core.contracts.routes import NAS_ACTIONS
 
 router = APIRouter(
     tags=["DWC NAS"],
@@ -24,7 +24,7 @@ router = APIRouter(
 
 @router.post(f"{DWC_NAS}/PacketHandler", responses=RESPONSES_DEF)
 def process(http: HTTPRequest, request: NASRequest) -> NASResponse:
-    if http.scope["route"].path != route_for("NAS", request.data):
+    if http.scope["route"].path != f"{DWC_NAS}/{request.data.operation}Handler":
         raise HTTPException(400, "Packet does not match operation")
     handler = NASHandler(request)
     handler.handle()

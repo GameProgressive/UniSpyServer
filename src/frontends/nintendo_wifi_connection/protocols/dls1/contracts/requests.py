@@ -11,4 +11,7 @@ class DLS1Request(fnt.DLS1Request, RequestBase):
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
         data = DLS1Request(**data_dict)
+        from frontends.nintendo_wifi_connection.library.publication import prepare
+
+        prepare(data)
         return data

@@ -10,7 +10,6 @@ from ..contracts.requests import (
     AvaliableRequest,
     ChallengeRequest,
     ClientMessageAckRequest,
-    ClientMessageRequest,
     EchoRequest,
     HeartbeatRequest,
     KeepAliveRequest,
@@ -18,13 +17,11 @@ from ..contracts.requests import (
 from ..contracts.responses import (
     AvailableResponse,
     ChallengeResponse,
-    ClientMessageResponse,
     HeartbeatResponse,
 )
 from ..contracts.results import (
     AvailableResult,
     ChallengeResult,
-    ClientMessageResult,
     HeartbeatResult,
 )
 from .client import Client
@@ -64,19 +61,9 @@ class ClientMessageAckHandler(CmdHandlerBase):
         assert isinstance(request, ClientMessageAckRequest)
         super().__init__(client, request)
 
-    def _response_construct(self):
+    def _data_operate(self):
+        # Acknowledgements belong to the local UDP session.
         self._client.log_info("Get client message ack")
-
-
-@final
-class ClientMessageHandler(CmdHandlerBase):
-    _request: ClientMessageRequest
-    _result: ClientMessageResult
-    _response: ClientMessageResponse
-
-    def __init__(self, client: Client, request: ClientMessageRequest) -> None:
-        assert isinstance(request, ClientMessageRequest)
-        super().__init__(client, request)
 
 
 @final
@@ -99,6 +86,9 @@ class HeartbeatHandler(CmdHandlerBase):
             self._client.log_warn("QR2 return-path check failed")
             return
         super()._data_operate()
+        self._client.register_peer(
+            self._request.instant_key, self._request.status == GameServerStatus.SHUTDOWN
+        )
 
     def __init__(self, client: Client, request: HeartbeatRequest) -> None:
         assert isinstance(request, HeartbeatRequest)
@@ -124,6 +114,7 @@ class KeepAliveHandler(CmdHandlerBase):
         peer = self._client.connection
         if reachable(peer.remote_ip, peer.remote_port, 2):
             super()._data_operate()
+            self._client.register_peer(self._request.instant_key, False)
 
     def __init__(self, client: Client, request: KeepAliveRequest) -> None:
         assert isinstance(request, KeepAliveRequest)

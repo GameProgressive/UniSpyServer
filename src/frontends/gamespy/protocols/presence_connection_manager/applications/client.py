@@ -2,7 +2,6 @@ import secrets
 import string
 from contextlib import suppress
 
-from core.contracts.presence_connection_manager.clan import ClanNotice
 from frontends.gamespy.library.abstractions.client import ClientBase, ClientInfoBase
 from frontends.gamespy.library.abstractions.switcher import SwitcherBase
 from frontends.gamespy.library.configs import ServerConfig
@@ -14,6 +13,7 @@ from ..aggregates.enums import (
     SdkRevisionType,
 )
 from ..contracts.results import BuddyEvent
+from .clan_auth import ClanNotice
 
 LOGIN_TICKET = "0000000000000000000000__"
 

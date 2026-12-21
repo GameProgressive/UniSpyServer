@@ -4,7 +4,7 @@ from unittest import TestCase
 
 from pydantic import BaseModel
 
-from core.service_names import frontend_package
+from frontends.library.service_names import frontend_package
 from frontends.library.transport import commands
 
 
@@ -54,14 +54,14 @@ class StructureTests(TestCase):
         )
 
     def test_all_listener_bindings(self):
-        from core.contracts.nintendo_wifi_connection.services import ServiceName
+        from unittest.mock import patch
+
         from core.contracts.listeners import ENDPOINTS
+        from core.contracts.nintendo_wifi_connection.services import ServiceName
+        from frontends.library.abstractions.server_launcher import ServiceBase
+        from frontends.tests.support.console_listeners import service_type as console
         from frontends.tests.support.gateway_listeners import service_type
         from frontends.tests.support.listener_binding import client_type
-        from frontends.tests.support.console_listeners import service_type as console
-        from frontends.library.abstractions.server_launcher import ServiceBase
-
-        from unittest.mock import patch
 
         def check_binding(cls, name):
             self.assertTrue(issubclass(cls, ServiceBase))
@@ -94,14 +94,14 @@ class StructureTests(TestCase):
     def test_registered_protocol_clients(self):
         from importlib import import_module
 
-        from core.contracts.nintendo_wifi_connection.services import ServiceName
         from core.contracts.listeners import ENDPOINTS
-        from frontends.tests.support.gateway_listeners import service_type
-        from frontends.tests.support.listener_binding import client_type
-        from frontends.tests.support.console_listeners import service_type as console
+        from core.contracts.nintendo_wifi_connection.services import ServiceName
         from frontends.library.abstractions.client import ClientBase
         from frontends.library.abstractions.handler import CmdHandlerBase
         from frontends.library.abstractions.switcher import SwitcherBase
+        from frontends.tests.support.console_listeners import service_type as console
+        from frontends.tests.support.gateway_listeners import service_type
+        from frontends.tests.support.listener_binding import client_type
 
         services = [service_type(name) for name in ENDPOINTS]
         services.extend(console(service) for service in ServiceName)

@@ -1,13 +1,7 @@
-from uuid import UUID
-
 from ..enums import GameServerStatus
 from .base import (
     RequestBase,
 )
-
-PREFIX = bytes([0x09, 0x00, 0x00, 0x00, 0x00])
-
-POSTFIX = bytes([0x00])
 
 
 class AvaliableRequest(RequestBase):
@@ -20,18 +14,6 @@ class ChallengeRequest(RequestBase):
 
 class ClientMessageAckRequest(RequestBase):
     pass
-
-
-class ClientMessageRequest(RequestBase):
-    server_browser_sender_id: UUID
-    natneg_message: bytes
-    target_ip_address: str
-    target_port: int
-    message_key: int
-
-    @property
-    def target_ip_endpoint(self) -> str:
-        return f"{self.target_ip_address}:{self.target_port}"
 
 
 class HeartbeatRequest(RequestBase):

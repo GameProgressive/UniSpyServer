@@ -11,4 +11,7 @@ class WAPPRequest(fnt.WAPPRequest, RequestBase):
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
         data = WAPPRequest(**data_dict)
+        from frontends.nintendo_wifi_connection.library.publication import prepare
+
+        prepare(data)
         return data

@@ -1,7 +1,6 @@
 from fastapi import HTTPException
 
 import backends.library.abstractions.contracts as lib
-import core.contracts.sony_computer_entertainment.np_commands as commands
 import core.contracts.sony_computer_entertainment.np_requests as fnt
 from backends.library.abstractions.rest import validate_packet
 
@@ -12,9 +11,7 @@ class RequestBase(lib.RequestBase):
     def check(self) -> None:
         packet = self.data
         validate_packet(packet.listener, packet)
-        if packet.body or packet.operation != commands.identify(
-            packet.method, packet.path, packet
-        ):
+        if packet.body:
             raise HTTPException(400, "Command does not match request")
 
 

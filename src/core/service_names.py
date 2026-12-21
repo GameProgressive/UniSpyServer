@@ -67,12 +67,6 @@ OPTION_IDS = {
 }
 
 
-def frontend_package(family: str, module: str) -> str:
-    platform = PLATFORM_PACKAGES.get(family, family)
-    protocol = PROTOCOL_PACKAGES.get(family, {}).get(module, module)
-    return f"frontends.{platform}.protocols.{protocol}"
-
-
 def protocol_id(family: str, package: str) -> str:
     """Resolve a Python service package to its stable protocol identifier."""
     packages = PROTOCOL_PACKAGES.get(family, {})

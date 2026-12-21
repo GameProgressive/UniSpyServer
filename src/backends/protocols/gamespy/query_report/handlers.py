@@ -2,13 +2,11 @@ from backends.library.abstractions.handler_base import HandlerBase
 from backends.library.database.pg_orm import GameServerCaches
 from core.contracts.query_report.enums import GameServerStatus
 from core.contracts.query_report.exceptions import QRException
-from core.contracts.websocket import WebsocketMessage
 
 from . import data
 from .requests import (
     AvaliableRequest,
     ChallengeRequest,
-    ClientMessageRequest,
     HeartBeatRequest,
     HeartbeatRequestV1,
     KeepAliveRequest,
@@ -133,20 +131,3 @@ class KeepAliveHandler(HandlerBase):
         data.refresh_game_server_cache(
             self._request.info.client_ip, self._request.info.client_port, self._session
         )
-
-
-class ClientMessageHandler(HandlerBase):
-    _request: ClientMessageRequest
-    _result: None
-    response: QueryReportAck
-
-    def _data_operate(self) -> None:
-        # todo use websocket to send the message to qr client, but how to determine which qr router should be received
-        # currently we just use broadcast message to all qr frontends
-        from .broker import get_manager
-
-        msg = WebsocketMessage(
-            sender_server_id=self._request.info.server_id,
-            message=self._request.data.model_dump_json(),
-        )
-        get_manager().broadcast(msg)

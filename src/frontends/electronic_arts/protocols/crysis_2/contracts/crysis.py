@@ -1,8 +1,11 @@
-from core.settings import runtime_options
 import re
 from xml.etree import ElementTree
 
-from core.contracts.electronic_arts.resources import (
+from core.contracts.gateway import Response
+from core.settings import runtime_options
+
+from . import crysis_codec as codec
+from .resources import (
     _ATOM,
     _BINARY,
     _HEADER_BUDGET,
@@ -11,9 +14,6 @@ from core.contracts.electronic_arts.resources import (
     _TERMS,
     _spec,
 )
-from core.contracts.gateway import Response
-
-from . import crysis_codec as codec
 
 
 def _material(target: str) -> tuple[bytes, bytes]:

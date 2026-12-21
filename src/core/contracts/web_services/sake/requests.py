@@ -1,4 +1,3 @@
-import base64
 import math
 
 from pydantic import Field, field_validator
@@ -27,12 +26,7 @@ class CreateRecordRequest(RequestBase):
             value = field["value"]
             if kind in _INTEGER_BOUNDS:
                 low, high = _INTEGER_BOUNDS[kind]
-                # Some older frontends send byteValue as a decimal string.
-                number = (
-                    int(value)
-                    if kind == SakeRecordType.BYTE and isinstance(value, str)
-                    else value
-                )
+                number = value
                 valid = type(number) is int and low <= number <= high
             elif kind == SakeRecordType.FLOAT:
                 valid = (
@@ -44,8 +38,6 @@ class CreateRecordRequest(RequestBase):
                 valid = isinstance(value, bool)
             else:
                 valid = isinstance(value, str) and "\0" not in value
-                if valid and kind == SakeRecordType.BINARY:
-                    base64.b64decode(value, validate=True)
             if not valid:
                 raise ValueError(f"Invalid {kind.value}")
         return records

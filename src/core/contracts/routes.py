@@ -143,19 +143,3 @@ NAS_ACTIONS = {
     "login": "Login",
     "svcloc": "LocateService",
 }
-
-
-def route_for(listener, packet):
-    default = ROUTES[listener]
-    if listener != "NAS" or packet.method != "POST":
-        return default
-    action = (
-        "FilterWords"
-        if packet.path == "/pr"
-        else (
-            NAS_ACTIONS.get((packet.fields or {}).get("action", "").strip().lower())
-            if packet.path == "/ac"
-            else None
-        )
-    )
-    return default.rsplit("/", 1)[0] + "/" + action + "Handler" if action else default

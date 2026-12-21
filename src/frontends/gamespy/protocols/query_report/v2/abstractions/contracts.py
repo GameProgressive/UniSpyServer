@@ -1,7 +1,8 @@
 import core.contracts.query_report.v2.base as shared
 import frontends.gamespy.library.abstractions.contracts as lib
-from core.contracts.query_report.v2.base import MAGIC_DATA as MAGIC_DATA
 from core.contracts.query_report.v2.base import ResultBase as ResultBase
+
+MAGIC_DATA = bytes([0xFE, 0xFD])
 
 
 class RequestBase(shared.RequestBase, lib.RequestBase):

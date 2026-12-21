@@ -18,7 +18,6 @@ from core.contracts.nintendo_wifi_connection.services import (
     body_limit,
 )
 from core.contracts.routes import ROUTES
-from frontends.library.transport.routes import route_for
 from core.exceptions.general import UniSpyException
 from frontends.library.network.backend_client import backend
 from frontends.library.network.envelope import bind_sender
@@ -27,6 +26,7 @@ from frontends.library.network.http_wire import request_headers, send_reply
 from frontends.library.network.parameters import listener_params
 from frontends.library.network.tcp_handler import TcpConnection, _ThreadingTcpServer
 from frontends.library.transport.dispatch import PacketClient, RoutedSwitcher
+from frontends.library.transport.routes import route_for
 
 
 class ConsoleSwitcher(RoutedSwitcher):
@@ -124,6 +124,12 @@ def _post(path: str, envelope: dict) -> NintendoHttpPayload:
             if reply.status_code != 200 or len(reply.content) > 2 * MAX_REPLY:
                 return result_type(status=502)
             result = reply.json()["result"]
+            if path == ROUTES["PokemonPlaza"]:
+                from core.contracts.nintendo_wifi_connection.pokemon_plaza_results import (
+                    PokemonPlazaResult,
+                )
+
+                return PokemonPlazaResult.model_validate(result)
             if path == ROUTES["DLS1"]:
                 from core.contracts.nintendo_wifi_connection.dls1_results import (
                     DLS1Result,

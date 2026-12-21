@@ -28,11 +28,12 @@ from backends.protocols.gamespy.direct2game import wire
 from backends.protocols.gamespy.direct2game.handlers import Direct2GameHandler
 from backends.protocols.gamespy.direct2game.requests import Direct2GameRequest
 from core.contracts.gateway import Request
-from frontends.verification.certificate import signed_data
+from core.settings import runtime_options
+from frontends.gamespy.protocols.direct2game.contracts.requests import parse_cents
 from frontends.gamespy.protocols.web_services.modules.auth.certificate import (
     server_data,
 )
-from core.settings import runtime_options
+from frontends.verification.certificate import signed_data
 from tests.integration.support.protocol_helpers import in_session
 
 handle = in_session(Direct2GameHandler, Direct2GameRequest)
@@ -59,8 +60,8 @@ def purchase_input(
 class WireTests(unittest.TestCase):
     def test_money(self):
         for amount in (-(2**63), -1, 0, 321, 2**63 - 1):
-            self.assertEqual(wire.parse_cents(wire.money(amount)), amount)
-        self.assertEqual(wire.parse_cents("5.8999"), 589)
+            self.assertEqual(parse_cents(wire.money(amount)), amount)
+        self.assertEqual(parse_cents("5.8999"), 589)
         for text_value in (
             "-92233720368547758.09",
             "92233720368547758.08",
@@ -69,7 +70,7 @@ class WireTests(unittest.TestCase):
             "1.0.3",
         ):
             with self.assertRaises(ValueError):
-                wire.parse_cents(text_value)
+                parse_cents(text_value)
 
     def test_routing_and_errors(self):
         with Session() as db:
@@ -231,9 +232,10 @@ class StoreTests(unittest.TestCase):
         xml = ET.Element("certificate")
         for key, value in certificate.items():
             ET.SubElement(xml, key).text = value
-        return ET.tostring(
-            xml, encoding="unicode"
-        ) + f"<proof>{proof}</proof>", profile.id
+        return (
+            ET.tostring(xml, encoding="unicode") + f"<proof>{proof}</proof>",
+            profile.id,
+        )
 
     def call(
         self, action: str, values: str = "", *, status: int = 0, auth: str | None = None

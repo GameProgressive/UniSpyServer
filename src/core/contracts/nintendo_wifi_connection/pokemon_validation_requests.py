@@ -1,6 +1,5 @@
-from . import http as http
-from . import pokemon as pokemon
+from .http import Request
 
 
-class PokemonValidationRequest(http.Request):
-    records: list[pokemon.Record | None]
+class PokemonValidationRequest(Request):
+    pass

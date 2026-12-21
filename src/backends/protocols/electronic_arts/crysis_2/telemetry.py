@@ -1,7 +1,7 @@
 """Crysis 2 telemetry uploads, retaining both the logical file and individual writes."""
 
-import re
 import json
+import re
 import time
 from uuid import uuid4
 
@@ -81,13 +81,6 @@ _COMMIT = (
 )
 
 
-def _flag(value: str) -> bool:
-    normalized = value.strip().lower()
-    if normalized not in ("0", "1", "true", "false"):
-        raise ValueError("Invalid telemetry flag")
-    return normalized in ("1", "true")
-
-
 def store(db: Session, request: fnt.Crysis2Request) -> Crysis2Result:
     try:
         limit = int(
@@ -104,9 +97,9 @@ def store(db: Session, request: fnt.Crysis2Request) -> Crysis2Result:
         fields = dict(params)
         if len(fields) != len(params) or "\0" in fields.get("tags", ""):
             raise ValueError("Invalid telemetry metadata")
-        is_server = _flag(fields["isserver"])
-        append = _flag(fields["append"])
-        stream = _flag(fields.get("isstream", "0"))
+        if request.flags is None:
+            raise ValueError("Invalid flags")
+        is_server, append, stream = request.flags
         identity = request.logical_file_id
         if not identity or not re.fullmatch("[0-9a-f]{64}", identity):
             raise ValueError("Invalid file identifier")

@@ -42,6 +42,9 @@ class MKWRaceRequest(fnt.MKWRaceRequest, RequestBase):
             data_dict["body"] = b""
         data_dict.update(dict(command))
         data = MKWRaceRequest(**data_dict)
+        from frontends.nintendo_wifi_connection.library.publication import prepare
+
+        prepare(data)
         return data
 
 

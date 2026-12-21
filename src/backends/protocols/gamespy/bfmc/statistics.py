@@ -6,35 +6,6 @@ from core.settings import runtime_options
 
 from . import data as storage
 
-_FIELDS = [
-    "score",
-    "rank",
-    "pph",
-    "kills",
-    "suicides",
-    "time",
-    "lavd",
-    "mavd",
-    "havd",
-    "hed",
-    "pld",
-    "bod",
-    "k1",
-    "s1",
-    "k2",
-    "s2",
-    "k3",
-    "s3",
-    "k4",
-    "s4",
-    "k5",
-    "s5",
-    "tk",
-    "medals",
-    "ttb",
-    "mv",
-    "ngp",
-]
 _KITS = {"assault": 1, "sniper": 2, "specialops": 3, "engineer": 4, "support": 5}
 _VEHICLES = {
     "light": "lavd",
@@ -63,10 +34,10 @@ def number(value: str | None) -> int | None:
     )
 
 
-def player_info(db: Session, params: dict[str, str]) -> str:
+def player_info(db: Session, params: dict[str, str]) -> str | dict:
     pid = number(params.get("pid"))
     stats = storage.select_bfmc_player_stats(db, {"pid": pid}).mappings().one_or_none()
-    return ",".join(str(stats[f] if stats else int(f == "rank")) for f in _FIELDS)
+    return {"stats": dict(stats) if stats else None}
 
 
 def _expression(params: dict[str, str]):
@@ -99,7 +70,7 @@ def _expression(params: dict[str, str]):
     )
 
 
-def leaderboard(db: Session, params: dict[str, str]) -> str:
+def leaderboard(db: Session, params: dict[str, str]) -> str | dict:
     value = _expression(params)
     if value is None:
         return ""
@@ -125,15 +96,24 @@ def leaderboard(db: Session, params: dict[str, str]) -> str:
         value,
         {"ns": namespace(), "ids": ids, "subset": len(ids) > 1, "around": around},
     )
-    lines = []
-    for row in rows:
-        if params["sort"] == "rank":
-            result = f"{row.rank},{row.pph},{row.score}"
-        elif params["sort"] == "ratio":
-            result = f"{row.stat:.6f}"
-        else:
-            result = str(row.stat)
-        nick = "".join("_" if ch in ",\r\n" else ch for ch in row.nick)
-        marker = "-" if row.profileid == own else ""
-        lines.append(f"{marker}{row.place},{nick},{result}")
-    return "\r\n".join(lines)
+    return {
+        "ranking": {
+            "own": own,
+            "sort": params["sort"],
+            "rows": [
+                {
+                    k: getattr(row, k)
+                    for k in (
+                        "rank",
+                        "pph",
+                        "score",
+                        "stat",
+                        "nick",
+                        "profileid",
+                        "place",
+                    )
+                }
+                for row in rows
+            ],
+        }
+    }

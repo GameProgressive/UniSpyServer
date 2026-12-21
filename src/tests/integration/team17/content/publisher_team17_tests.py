@@ -14,6 +14,7 @@ from backends.protocols.team17.content.handlers import Team17Handler
 from backends.protocols.team17.content.requests import Team17Request
 from core.contracts.gateway import Request
 from core.settings import runtime_options
+from frontends.team17.protocols.content.contracts.publication import prepare_bytes
 from tests.integration.support.protocol_helpers import in_session
 
 run_content = in_session(Team17Handler, Team17Request)
@@ -50,7 +51,8 @@ class CatalogTests(unittest.TestCase):
             {"cache_control": "\x00"},
         ):
             with self.assertRaises(ValueError):
-                content.Resource(**{**_RESOURCE, **override}).record()
+                raw = json.dumps({"resources": [{**_RESOURCE, **override}]}).encode()
+                content.Resource(**prepare_bytes(raw).resources[0]).record()
         with Session() as db, self.assertRaises(ValueError):
             content.publish_catalog(db, b" " * (16 * 1024**2 + 1))
 
@@ -64,7 +66,9 @@ class Team17DatabaseTests(unittest.TestCase):
 
     def publish(self, titles=(), resources=(), *, replace=False):
         data = json.dumps({"titles": titles, "resources": resources}).encode()
-        content.publish_catalog(self.db, data, replace=replace)
+        content.publish_catalog(
+            self.db, prepare_bytes(data).model_dump_json().encode(), replace=replace
+        )
 
     def get(self, path="/motd", host="CONTENT.EXAMPLE.TEST:80", method="GET"):
         headers = {"host": host} if host else {}

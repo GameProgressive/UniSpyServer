@@ -1,6 +1,5 @@
 """FESL transactions over a persistent client or dedicated-server connection."""
 
-from core.settings import runtime_options
 from datetime import UTC, datetime
 
 from sqlalchemy.orm import Session
@@ -10,6 +9,7 @@ from backends.library.abstractions.contracts import DataResponse
 from backends.library.abstractions.handler_base import HandlerBase
 from core.contracts.electronic_arts import fesl_commands as api
 from core.contracts.electronic_arts.commands import Reply
+from core.settings import runtime_options
 
 from . import account
 from . import data as storage
@@ -26,7 +26,7 @@ def _hello(server: bool, domain: str, timeout: int) -> dict[str, object]:
             else runtime_options.get("UNISPY_FESL_CLIENT_SUBDOMAIN", "bfwest-dedicated")
         ),
         "activityTimeoutSecs": timeout,
-        "curTime": datetime.now(UTC).strftime("%b-%d-%Y %H:%M:%S UTC"),
+        "server_time": datetime.now(UTC).timestamp(),
         "messengerIp": runtime_options.get(
             "UNISPY_FESL_MESSENGER_HOST", "messaging.ea.com"
         ),
@@ -52,11 +52,8 @@ def _title(db: Session, domain: str, txn: str) -> dict[str, object]:
     sites = data["ping_sites"] if data else []
     fields: dict[str, object] = {
         "minPingSitesToPing": data["min_ping_sites_to_ping"] if data else 0,
-        "pingSites.[]": len(sites),
+        "sites": sites,
     }
-    for i, site in enumerate(sites):
-        for attr in ("addr", "name", "type"):
-            fields[f"pingSites.{i}.{attr}"] = site[attr]
     return fields
 
 
@@ -236,7 +233,7 @@ class LoginHandler(ServiceHandler):
             return super()._data_operate()
         db = self._session
         salt = (
-            account.login_envelope(db, request.frame.get("name"))
+            account.login_envelope(db, request.frame.fields.get("name", ""))
             if request.frame
             else ""
         )

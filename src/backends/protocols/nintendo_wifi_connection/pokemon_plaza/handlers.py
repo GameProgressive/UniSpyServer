@@ -1,7 +1,5 @@
 """Generation IV Plaza lobby, profile exchange and operator-managed live events."""
 
-from core.settings import runtime_options
-
 from sqlalchemy.orm import Session
 
 import core.contracts.nintendo_wifi_connection.pokemon_plaza_requests as fnt
@@ -9,11 +7,12 @@ from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.nintendo_wifi_connection.admin import authorized
 from backends.protocols.nintendo_wifi_connection.pokemon import plain, resolve
 from core.contracts.nintendo_wifi_connection.http import NintendoHttpPayload
-
-from . import data as storage
 from core.contracts.nintendo_wifi_connection.pokemon_plaza_results import (
     PokemonPlazaResult,
 )
+from core.settings import runtime_options
+
+from . import data as storage
 from .requests import PokemonPlazaRequest
 from .responses import PokemonPlazaResponse
 
@@ -128,8 +127,8 @@ class PokemonPlazaHandler(HandlerBase[PokemonPlazaRequest]):
             storage.insert_pkmn_plaza_submissions(
                 db, dict(zip(columns, values, strict=True))
             )
-            return _binary(b"\0\0\0\0thx\0")
+            return PokemonPlazaResult(acknowledged=True)
         state = storage.select_pkmn_plaza_runtime(db).mappings().first()
         if state is None:
             return plain("pkmn-plaza runtime state is not provisioned", 503)
-        return _binary(bytes(4) + bytes(state[_GET[route]]))
+        return PokemonPlazaResult(state_data=bytes(state[_GET[route]]))

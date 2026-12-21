@@ -5,8 +5,6 @@ from .enums import (
     PacketType,
 )
 
-MAGIC_DATA = [0xFE, 0xFD]
-
 
 class RequestBase(core.RequestBase):
     instant_key: str

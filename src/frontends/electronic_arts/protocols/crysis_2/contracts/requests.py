@@ -14,9 +14,25 @@ class Crysis2Request(fnt.Crysis2Request, RequestBase):
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
         data = Crysis2Request(**data_dict)
+        if data.path.startswith("/webdata/pc/"):
+            from urllib.parse import unquote
+
+            from .webdata import lookup
+
+            try:
+                data.resource, data.alternative = lookup(
+                    unquote(data.path.removeprefix("/webdata/pc/"))
+                )
+            except ValueError:
+                pass
         if data.method == "POST" and data.pairs is not None:
             fields = dict(data.pairs)
             try:
+                data.flags = (
+                    _flag(fields["isserver"]),
+                    _flag(fields["append"]),
+                    _flag(fields.get("isstream", "0")),
+                )
                 data.logical_file_id = _identity(
                     fields, fields["isserver"].strip().lower() in ("1", "true")
                 )
@@ -38,3 +54,10 @@ def _identity(fields: dict[str, str], is_server: bool) -> str:
         digest.update(binary)
     digest.update(bytes([is_server]))
     return digest.hexdigest()
+
+
+def _flag(value: str) -> bool:
+    normalized = value.strip().lower()
+    if normalized not in ("0", "1", "true", "false"):
+        raise ValueError("Invalid telemetry flag")
+    return normalized in ("1", "true")

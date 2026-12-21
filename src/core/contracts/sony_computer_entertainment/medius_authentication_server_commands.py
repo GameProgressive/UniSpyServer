@@ -1,22 +1,6 @@
 from typing import Literal
 
-from .commands import Command, Reply, identify_tcp
-
-ACTIONS = {
-    769: "BeginSession",
-    41729: "ConfirmSession",
-    34305: "ServerVersion",
-    6913: "GetMyAddress",
-    2305: "CreateAccount",
-    1793: "Login",
-    5377: "Logout",
-    1281: "EndSession",
-}
-TAGS = {5: "Echo", 0: "Authorize"}
-
-
-def identify(method: str, path: str, data: Command) -> str | None:
-    return identify_tcp(method, data, ACTIONS, TAGS)
+from .commands import Command, Reply
 
 
 class ConnectRequest(Command):

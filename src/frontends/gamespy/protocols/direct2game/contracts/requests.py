@@ -1,18 +1,29 @@
-from frontends.verification.certificate import authenticate
 import math
+import re
 from xml.etree import ElementTree as ET
 
 from pydantic import BaseModel
 
 import core.contracts.gamespy.direct2game_requests as fnt
-from core.contracts.gamespy.direct2game_requests import parse_cents
+from core.contracts.gamespy.direct2game_requests import checked
 from core.contracts.gateway import Request
 from core.contracts.soap import object_field as child
 from core.contracts.soap import repeated, uint
 from core.contracts.soap import scalar as field
 from frontends.library.transport.xml import credentials, operation
+from frontends.verification.certificate import authenticate
 
 from ..abstractions.contracts import RequestBase
+
+
+def parse_cents(value: str) -> int:
+    if not value:
+        return 0
+    if not re.fullmatch(r"-?[0-9]+(?:\.[0-9]*)?", value):
+        raise ValueError("Invalid monetary amount")
+    whole, _, fraction = value.removeprefix("-").partition(".")
+    amount = int(whole) * 100 + int((fraction + "00")[:2])
+    return checked(-amount if value.startswith("-") else amount)
 
 
 class Direct2GameRequest(fnt.Direct2GameRequest, RequestBase):

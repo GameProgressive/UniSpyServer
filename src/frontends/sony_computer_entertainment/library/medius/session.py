@@ -1,6 +1,5 @@
 """Per-socket Medius handshake, encryption and command decoding."""
 
-from core.settings import runtime_options
 import math
 import re
 import secrets
@@ -13,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from core.contracts.gateway import Delivery, Request, Response
 from core.contracts.listeners import ENDPOINTS
 from core.contracts.sony_computer_entertainment.commands import Command, Push, Reply
+from core.settings import runtime_options
 
 from .wire import (
     MAX_PAYLOAD,
@@ -328,6 +328,10 @@ def exchange(name: str, packet: Request, switcher, channels=None) -> Response:
 
         command = Command(operation="", oversized=len(packet.body) > 65536)
         try:
+            from urllib.parse import unquote
+
+            if packet.path.startswith("/accounts/by-name/"):
+                command.application.name = unquote(packet.path.split("/", 3)[3])
             command.parameters = dict(parse_qsl(packet.query, max_num_fields=24))
         except ValueError:
             command.parameters = None
@@ -407,8 +411,7 @@ def exchange(name: str, packet: Request, switcher, channels=None) -> Response:
     data = Command(operation="", tag=tag, payload=payload)
     if len(payload) >= 2:
         data.application.code = int.from_bytes(payload[:2], "little")
-    api = switcher.api
-    if not api.identify("TCP", packet.path, data):
+    if not switcher.identify("TCP", packet.path, data):
         return Response()
     reply = call(packet, data)
     if admitting and not reply.close:

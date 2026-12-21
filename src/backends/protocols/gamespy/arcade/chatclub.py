@@ -10,23 +10,6 @@ from . import data as storage
 from .common import Params, authenticated
 
 
-def _valid(title: str) -> bool:
-    parts = title.split("|")
-    if (
-        re.search(r"[\\\r\n]", title)
-        or len(title) > 512
-        or not parts[0].strip()
-        or len(parts[0]) > 64
-    ):
-        return False
-    return len(parts) == 1 or (
-        len(parts) == 4
-        and len(parts[1]) <= 255
-        and re.fullmatch("[a-zA-Z0-9_]{0,16}", parts[2]) is not None
-        and re.fullmatch("[a-fA-F0-9]{1,8}", parts[3]) is not None
-    )
-
-
 def command(db: Session, p: Params) -> dict:
     pid = authenticated(db, p, chat=True)
     if pid is None:
@@ -59,7 +42,7 @@ def command(db: Session, p: Params) -> dict:
         except ValueError:
             return dict(room="internal_error")
     title = p.get("title", "").strip()
-    if not _valid(title):
+    if not title or len(title) > 512:
         return dict(room="nodesc")
     if p.get("room_error") == "invalid":
         return dict(room="invalid_user_room_password")

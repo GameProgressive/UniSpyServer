@@ -22,9 +22,12 @@ from backends.protocols.gamespy.bfmc.notifications import listen
 from backends.protocols.gamespy.bfmc.requests import BFMCRequest
 from backends.protocols.gamespy.presence_connection_manager import tickets
 from core.contracts.gateway import Request
-from core.contracts.presence_connection_manager.clan import ClanNotice, authorization
 from core.contracts.presence_connection_manager.enums import LoginStatus
 from core.settings import runtime_options
+from frontends.gamespy.protocols.presence_connection_manager.applications.clan_auth import (
+    ClanNotice,
+    authorization,
+)
 from frontends.gamespy.protocols.presence_connection_manager.applications.client import (
     Client,
 )

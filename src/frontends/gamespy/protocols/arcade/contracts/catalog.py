@@ -1,4 +1,5 @@
 import json
+from html import escape
 from urllib.parse import quote_plus
 
 
@@ -107,6 +108,12 @@ def encode(result):
     d = result.catalog
     if d is None:
         return result.body
+    if "counts" in d:
+        return counts(result.body, d["counts"])
+    if "inputs" in d:
+        return inputs(result.body, d["inputs"])
+    if "unauthenticated" in d:
+        return b"serverAuthed = false;\r\n"
     if "standings" in d:
         return ",".join(map(str, d["standings"])).encode()
     if "ratings" in d:
@@ -130,3 +137,27 @@ def encode(result):
     else:
         text = d["text"]
     return text.encode("cp1252", "replace")
+
+
+def counts(template, values):
+    counts = {k.encode(): str(v).encode() for k, v in values.items()}
+    body = bytearray()
+    for line in template.splitlines(keepends=True):
+        fields = line.split(b'"', 4)
+        end = line.rfind(b"]")
+        start = line.rfind(b",", 0, end) + 1
+        if len(fields) == 5 and end > start > 0 and line[start:end].isdigit():
+            line = line[:start] + counts.get(fields[3].lower(), b"0") + line[end:]
+        body.extend(line)
+    return bytes(body)
+
+
+def inputs(body, fields):
+    for key, val in fields.items():
+        value = escape(val).encode("ascii", "xmlcharrefreplace")
+        tag = f'<input type="hidden" value="" id="{key}" name="{key}" />'.encode()
+        body = body.replace(tag, tag.replace(b'value=""', b'value="' + value + b'"'), 1)
+        if key == "gSearchText":
+            search = b"""<input id="googleSearchText" name="googleSearchText" type="text"  value=''"""
+            body = body.replace(search, search[:-1] + value + b"'", 1)
+    return body

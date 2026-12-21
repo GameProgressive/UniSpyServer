@@ -6,17 +6,16 @@ from sqlalchemy import RowMapping
 from sqlalchemy.orm import Session
 
 from backends.services import game_auth
+from backends.services.account_grants import owns
 from backends.services.partner_auth import service, wire
 from core.contracts.electronic_arts.frames import Frame
 from core.settings import runtime_options
 
-from backends.services.account_grants import owns
 from . import data as storage
 
 Fields = dict[str, object]
 _FAILED: Fields = {
     "localizedMessage": "Authentication is not configured.",
-    "errorContainer.[]": 0,
     "errorCode": 122,
 }
 
@@ -29,7 +28,7 @@ def login_envelope(db: Session, name: str) -> str:
 
 
 def login(db: Session, connection_id: str, frame: Frame, lkey: str) -> Fields:
-    login, password = frame.get("name"), frame.get("password")
+    login, password = frame.fields.get("name", ""), frame.fields.get("password", "")
     if not login or not password:
         return _FAILED
     accounts = storage.select_fesl_personas(db, {"login": login}).mappings().all()
@@ -76,20 +75,19 @@ def login(db: Session, connection_id: str, frame: Frame, lkey: str) -> Fields:
         "nuid": account["email"],
     }
     features = storage.select_fesl_game_features(db, {"uid": uid}).mappings().all()
-    fields["entitledGameFeatureWrappers.[]"] = len(features)
-    for i, feature in enumerate(features):
-        prefix = f"entitledGameFeatureWrappers.{i}."
-        fields.update(
-            {
-                prefix + "gameFeatureId": feature["game_feature_id"],
-                prefix + "status": feature["status"],
-                prefix
-                + "entitlementExpirationDays": feature["entitlement_expiration_days"],
-                prefix
-                + "entitlementExpirationDate": feature["entitlement_expiration_date"],
-                prefix + "message": feature["message"],
-            }
-        )
+    fields["features"] = [
+        {
+            key: row[key]
+            for key in (
+                "game_feature_id",
+                "status",
+                "entitlement_expiration_days",
+                "entitlement_expiration_date",
+                "message",
+            )
+        }
+        for row in features
+    ]
     return fields
 
 
@@ -148,9 +146,9 @@ def _entitlements(db: Session, uid: int, frame: Frame) -> Fields:
         "status": "status",
     }
     values = {
-        col: frame.get(key).strip().lower()
+        col: frame.fields.get(key, "").strip().lower()
         for key, col in filters.items()
-        if frame.get(key).strip()
+        if frame.fields.get(key, "").strip()
     }
     rows = storage.select_fesl_entitlements(db, {"uid": uid}).mappings()
     matches = [
@@ -158,32 +156,28 @@ def _entitlements(db: Session, uid: int, frame: Frame) -> Fields:
         for row in rows
         if all(row[key].lower() == val for key, val in values.items())
     ]
-    if frame.get("TXN") == "NuGetEntitlementCount":
-        return {"entitlementCount": len(matches), "count": len(matches)}
-    fields: Fields = {"entitlements.[]": len(matches)}
-    for i, row in enumerate(matches):
-        prefix = f"entitlements.{i}."
-        fields[prefix + "entitlementId"] = row["entitlement_id"]
-        fields.update({prefix + key: row[col] for key, col in filters.items()})
-        fields.update(
+    return {
+        "matches": [
             {
-                prefix + "masterUserId": uid,
-                prefix + "expires": int(row["expires"]),
-                prefix + "grantStartDate": row["grant_start_date"],
-                prefix + "grantEndDate": row["grant_end_date"],
-                prefix + "attributes.[]": len(row["attributes"]),
+                k: r[k]
+                for k in (
+                    *filters.values(),
+                    "entitlement_id",
+                    "expires",
+                    "grant_start_date",
+                    "grant_end_date",
+                    "attributes",
+                )
             }
-        )
-        for j, attribute in enumerate(row["attributes"]):
-            for key in ("name", "value"):
-                fields[f"{prefix}attributes.{j}.{key}"] = attribute[key]
-    return fields
+            for r in matches
+        ],
+        "uid": uid,
+    }
 
 
 def preauth(
     db: Session, connection_id: str, frame: Frame, grant: str, token: str
 ) -> Fields:
-    txn = frame.get("TXN")
     account = (
         storage.select_fesl_sessions_reply(db, {"cid": connection_id})
         .mappings()
@@ -191,12 +185,10 @@ def preauth(
     )
     if account is None:
         return _FAILED
-    uid = account["user_id"]
     return _preauth(db, account, grant, token)
 
 
 def personas(db: Session, connection_id: str, frame: Frame) -> Fields:
-    txn = frame.get("TXN")
     account = (
         storage.select_fesl_sessions_reply(db, {"cid": connection_id})
         .mappings()
@@ -205,16 +197,11 @@ def personas(db: Session, connection_id: str, frame: Frame) -> Fields:
     if account is None:
         return _FAILED
     uid = account["user_id"]
-    key = "personas" if txn == "NuGetPersonas" else "subAccounts"
     names = storage.select_fesl_personas_2(db, {"uid": uid}).all()
-    return {
-        key + ".[]": len(names),
-        **{f"{key}.{i}": f'"{name}"' for i, name in enumerate(names)},
-    }
+    return {"names": [name for name, in names]}
 
 
 def persona(db: Session, connection_id: str, frame: Frame) -> Fields:
-    txn = frame.get("TXN")
     account = (
         storage.select_fesl_sessions_reply(db, {"cid": connection_id})
         .mappings()
@@ -224,7 +211,11 @@ def persona(db: Session, connection_id: str, frame: Frame) -> Fields:
         return _FAILED
     uid = account["user_id"]
     pid = storage.select_fesl_personas_reply(
-        db, {"uid": uid, "name": frame.get("name", frame.get("subAccount"))}
+        db,
+        {
+            "uid": uid,
+            "name": frame.fields.get("name", frame.fields.get("subAccount", "")),
+        },
     )
     if pid is None:
         return _FAILED
@@ -233,7 +224,6 @@ def persona(db: Session, connection_id: str, frame: Frame) -> Fields:
 
 
 def details(db: Session, connection_id: str, frame: Frame) -> Fields:
-    txn = frame.get("TXN")
     account = (
         storage.select_fesl_sessions_reply(db, {"cid": connection_id})
         .mappings()
@@ -245,7 +235,7 @@ def details(db: Session, connection_id: str, frame: Frame) -> Fields:
     return {
         "parentalEmail": account["parental_email"],
         "countryCode": account["country"],
-        "countryDesc": f'"{account["country_description"]}"',
+        "countryDesc": account["country_description"],
         "thirdPartyMailFlag": account["third_party_mail_flag"],
         "dobDay": account["dob_day"] or "",
         "dobMonth": account["dob_month"] or "",
@@ -261,7 +251,6 @@ def details(db: Session, connection_id: str, frame: Frame) -> Fields:
 
 
 def entitle(db: Session, connection_id: str, frame: Frame) -> Fields:
-    txn = frame.get("TXN")
     account = (
         storage.select_fesl_sessions_reply(db, {"cid": connection_id})
         .mappings()
@@ -269,10 +258,8 @@ def entitle(db: Session, connection_id: str, frame: Frame) -> Fields:
     )
     if account is None:
         return _FAILED
-    uid = account["user_id"]
     return {
         "localizedMessage": '"The code is not valid for registering this game"',
-        "errorContainer.[]": 0,
         "errorCode": 181,
     }
 

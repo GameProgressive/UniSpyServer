@@ -1,7 +1,6 @@
 """Service discovery, INI manifests, resource downloads and search."""
 
 import re
-from urllib.parse import unquote
 
 from sqlalchemy import RowMapping
 from sqlalchemy.orm import Session
@@ -58,7 +57,7 @@ def _manifest(service: RowMapping) -> ArcadeResult:
     return plain("").model_copy(update={"catalog": {"files": service["files"] or []}})
 
 
-def _index(db: Session, p: Params) -> ArcadeResult:
+def _index(db: Session, p: Params, request) -> ArcadeResult:
     mode = p.get("mode", "").lower() or "modified"
     if mode not in {"full", "files", "modified", "detect"}:
         return ArcadeResult(status=400)
@@ -66,16 +65,10 @@ def _index(db: Session, p: Params) -> ArcadeResult:
     since = number(p.get("since", "0"), bits=64)
     product = number(p["productid"]) if "productid" in p else None
     dist = number(p["distid"]) if "distid" in p else None
-    features = {
-        v.strip().lower()
-        for v in re.split(r"[\\,;]", p.get("featureids", ""))
-        if v.strip()
-    }
+    features = set(request.features)
     if mode in {"files", "full"}:
         by_name = {s["key"].lower(): s for s in services}
-        wanted = dict.fromkeys(
-            k.strip().lower() for k in p.get("services", "").split("\\")
-        )
+        wanted = request.services
         services = [by_name[key] for key in wanted if key in by_name]
     else:
 
@@ -116,10 +109,10 @@ def _index(db: Session, p: Params) -> ArcadeResult:
     )
 
 
-def serve(db: Session, path: str, p: Params) -> ArcadeResult:
-    route = unquote(path.removeprefix("/software/services/"), errors="strict")
+def serve(db: Session, request, p: Params) -> ArcadeResult:
+    route = request.service_path
     if route == "index.aspx":
-        return _index(db, p)
+        return _index(db, p, request)
     if route == "resource.ver":
         return plain("").model_copy(
             update={

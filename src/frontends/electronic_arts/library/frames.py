@@ -1,9 +1,11 @@
 """Map public wire messages to a closed set of typed command REST requests."""
 
+from collections.abc import Mapping
+
 from core.contracts.electronic_arts import fesl_commands, theater_commands
 from core.contracts.electronic_arts.commands import Command
-from frontends.electronic_arts.library.codec import Frame, decode, encode
 from core.contracts.gateway import Delivery, Request, Response
+from frontends.electronic_arts.library.codec import Frame, decode, encode
 
 
 def _encode(frame: Frame) -> bytes:
@@ -25,7 +27,7 @@ def dispatch(name, packet, switcher):
     except ValueError:
         return Response(close=packet.method != "UDP")
     api = switcher.api
-    if not api.identify(packet.method, packet.path, command):
+    if not switcher.identify(packet.method, packet.path, command):
         return Response()
     if (
         command.frame
@@ -43,7 +45,7 @@ def dispatch(name, packet, switcher):
     if (
         api is fesl_commands
         and command.frame
-        and api.identify(packet.method, packet.path, command) == "Login"
+        and switcher.identify(packet.method, packet.path, command) == "Login"
     ):
         raw = command.frame
         pair = fesl.read(raw)
@@ -55,12 +57,31 @@ def dispatch(name, packet, switcher):
             if raw.get("returnEncryptedInfo").strip().lower() not in ("", "0", "false"):
                 credentials = pair
         command.frame = raw.model_copy(update={"fields": fields})
+    if api is fesl_commands and command.frame:
+        names = {
+            k.lower(): k
+            for k in (
+                "TXN",
+                "TID",
+                "name",
+                "password",
+                "subAccount",
+                "entitlementTag",
+                "groupName",
+                "productCatalog",
+                "productId",
+                "status",
+            )
+        }
+        command.frame.fields = {
+            names.get(k.lower(), k): v for k, v in command.frame.fields.items()
+        }
     result = Reply.model_validate(switcher.invoke(packet, command))
     if api is theater_commands and command.frame:
         from frontends.electronic_arts.protocols.theater.contracts.render import render
 
         result = render(command.frame, result)
-    if credentials and result.frames and result.frames[0].get("lkey"):
+    if credentials and result.frames and result.frames[0].fields.get("lkey"):
         encrypted = fesl.encrypt(*credentials)
         if encrypted:
             result.frames[0].fields["encryptedLoginInfo"] = encrypted
@@ -77,6 +98,7 @@ def dispatch(name, packet, switcher):
 _KEYS = {
     name.lower(): name
     for name in (
+        "PROT",
         "GID",
         "LID",
         "UGID",
@@ -117,9 +139,6 @@ def _fields(frame: Frame) -> dict[str, str]:
         for key, val in frame.fields.items()
         if key.lower() != "tid"
     }
-
-
-from collections.abc import Mapping
 
 
 def message(kind: str, identifier: int, fields: Mapping[str, object]) -> Frame:

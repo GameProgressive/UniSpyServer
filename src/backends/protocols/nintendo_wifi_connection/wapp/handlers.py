@@ -1,10 +1,8 @@
 """Wii application assets, including EULA pages, address lists and announcements."""
 
-import base64
 import re
 from datetime import UTC, datetime
 from email.utils import format_datetime
-from urllib.parse import unquote
 
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -32,7 +30,6 @@ class _Publication(BaseModel):
     path: str
     content_type: str | None = None
     last_modified: str | None = None
-    body_base64: str
 
 
 def _asset_path(value: str) -> str | None:
@@ -73,6 +70,8 @@ def _publish(db: Session, request: fnt.WAPPRequest) -> WAPPResult:
         return WAPPResult(status=401)
     if request.method != "POST":
         return WAPPResult(status=405)
+    if request.invalid_publication:
+        return WAPPResult(status=400)
     if len(request.body) > _MAX_BYTES:
         return WAPPResult(status=413)
     if (
@@ -82,7 +81,9 @@ def _publish(db: Session, request: fnt.WAPPRequest) -> WAPPResult:
         return WAPPResult(status=415)
     try:
         data = _Publication.model_validate_json(request.body, strict=True)
-        body = base64.b64decode(data.body_base64.strip(), validate=True)
+        body = request.asset
+        if body is None:
+            raise ValueError
     except ValueError:
         return WAPPResult(status=400)
     path = _asset_path(data.path)
@@ -133,7 +134,7 @@ class WAPPHandler(HandlerBase[WAPPRequest]):
             return WAPPResult(
                 body=b"ok", headers={"Content-Type": "text/plain; charset=utf-8"}
             )
-        path = _asset_path(unquote(request.path))
+        path = _asset_path(request.asset_key)
         if not path:
             return WAPPResult(status=404)
         # Keep the validator and content from the same revision without loading

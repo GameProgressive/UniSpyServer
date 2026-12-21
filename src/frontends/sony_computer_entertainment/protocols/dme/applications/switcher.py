@@ -5,10 +5,12 @@ from frontends.library.transport.dispatch import OperationSwitcher
 from ..abstractions.contracts import RequestBase
 from ..aggregates.enums import CommandName
 from ..aggregates.exceptions import ProtocolError
+from ..contracts.routing import identify
 from . import handlers
 
 
 class Switcher(OperationSwitcher):
+    identify = staticmethod(identify)
     api = dme_commands
     prefix = SCE_DME
     listener = staticmethod(RequestBase.listener)

@@ -1,6 +1,5 @@
 """Read-only Team17 HTTP content and transactional operator publication."""
 
-import base64
 import re
 from ipaddress import IPv6Address
 
@@ -15,7 +14,7 @@ from . import data as storage
 from .requests import Team17Request
 from .responses import Team17Response
 
-_MAX_CATALOG = 16 * 1024**2
+_MAX_CATALOG = 24 * 1024**2
 
 
 def normalize_host(value: str) -> str:
@@ -44,14 +43,15 @@ class Title(BaseModel):
 
 
 class Resource(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
+    model_config = ConfigDict(
+        extra="forbid", strict=True, val_json_bytes="base64", ser_json_bytes="base64"
+    )
     title_key: str
     host: str
     path: str
     content_type: str = "text/plain; charset=windows-1252"
     cache_control: str = "no-cache"
-    body: str | None = Field(default=None, repr=False)
-    body_base64: str | None = Field(default=None, repr=False)
+    content: bytes = Field(repr=False)
     enabled: bool = True
 
     @field_validator("content_type", "cache_control")
@@ -62,15 +62,9 @@ class Resource(BaseModel):
         return value
 
     def record(self) -> dict:
-        if (self.body is None) == (self.body_base64 is None):
-            raise ValueError("Supply exactly one of body or body_base64")
-        data = (
-            self.body.encode()
-            if self.body is not None
-            else base64.b64decode(self.body_base64 or "", validate=True)
-        )
+        data = self.content
         return {
-            **self.model_dump(exclude={"body", "body_base64"}),
+            **self.model_dump(exclude={"content"}),
             "host": normalize_host(self.host),
             "path": normalize_path(self.path),
             "body": data,
@@ -86,10 +80,12 @@ class Catalog(BaseModel):
 def publish_catalog(db: Session, data: bytes, *, replace: bool = False) -> None:
     """Seed missing rows by default. An explicit publication updates supplied rows."""
     if len(data) > _MAX_CATALOG:
-        raise ValueError("Catalogue exceeds 16 MiB")
+        raise ValueError("Prepared catalogue exceeds 24 MiB")
     catalog = Catalog.model_validate_json(data)
     titles = [entry.model_dump() for entry in catalog.titles]
     resources = [entry.record() for entry in catalog.resources]
+    if sum(len(item.content) for item in catalog.resources) > 16 * 1024**2:
+        raise ValueError("Catalogue too large")
     if replace and (
         len({entry.title_key for entry in catalog.titles}) != len(titles)
         or len({(r["host"], r["path"]) for r in resources}) != len(resources)

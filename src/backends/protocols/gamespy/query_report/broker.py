@@ -6,21 +6,19 @@ from fastapi import APIRouter
 from backends.library.networks.postgres_broker import PostgresBroker
 from backends.library.networks.websocket_manager import WebsocketManager
 from core.configs import CONFIG
+from core.contracts.query_report.forwarding import ForwardedMessage
 from core.log_manager import GLOBAL_LOGGER
 
-from .handlers import ClientMessageHandler
-from .requests import ClientMessageRequest
-
 logger = logging.getLogger("backend")
+TOPIC = "master"
 
 
-def handle_natneg_message(message: str):
+def forward_message(message: str):
     try:
-        request = ClientMessageRequest.model_validate_json(message)
-        handler = ClientMessageHandler(request)
-        handler.handle()
-    except Exception as e:
-        logger.error(str(e))
+        envelope = ForwardedMessage.model_validate_json(message)
+        get_manager().broadcast(envelope, [str(envelope.target_server_id)])
+    except (ValueError, RuntimeError):
+        logger.exception("QR forwarding failed")
 
 
 _manager: WebsocketManager | None = None
@@ -32,17 +30,12 @@ def get_manager() -> WebsocketManager:
     return _manager
 
 
-def get_broker() -> PostgresBroker:
-    assert _broker
-    return _broker
-
-
 @asynccontextmanager
 async def launch_brocker(_: APIRouter):
     global _manager, _broker
     _manager = WebsocketManager()
     _broker = PostgresBroker(
-        "master", CONFIG.backend.postgresql.url, GLOBAL_LOGGER, handle_natneg_message
+        TOPIC, CONFIG.backend.postgresql.url, GLOBAL_LOGGER, forward_message
     )
     _broker.subscribe()
     try:

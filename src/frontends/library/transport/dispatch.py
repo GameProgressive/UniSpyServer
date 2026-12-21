@@ -66,6 +66,11 @@ class OperationSwitcher(PacketSwitcher):
     """Select a protocol command only after decoding its wire representation."""
 
     api: ClassVar[Any]
+
+    @staticmethod
+    def identify(method: str, path: str, command: Any) -> str | None:
+        raise NotImplementedError
+
     prefix: ClassVar[str]
     handlers: ClassVar[dict]
     protocol_error: ClassVar[type[ValueError]]
@@ -79,7 +84,7 @@ class OperationSwitcher(PacketSwitcher):
 
     def invoke(self, packet, command):
         name = self.listener(self.name).value
-        operation = self.api.identify(packet.method, packet.path, command)
+        operation = self.identify(packet.method, packet.path, command)
         handler = self.handlers.get(operation)
         if handler is None:
             raise self.protocol_error("Unknown command")

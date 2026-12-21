@@ -1,12 +1,5 @@
-from frontends.nintendo_wifi_connection.protocols.pokemon_global_terminal.contracts.encoding import (
-    _video_serial,
-)
-
 """Synthetic Pokémon service packets. The database transaction rolls back per test."""
 
-from frontends.nintendo_wifi_connection.protocols.pokemon_game_sync.contracts import (
-    wire as sync_wire,
-)
 import json
 import struct
 import unittest
@@ -28,7 +21,6 @@ from backends.library.database.protocols.nintendo_wifi_connection import (
 )
 from backends.protocols.nintendo_wifi_connection import (
     pokemon_game_sync as gamesync,
-    pokemon_validation as vldt,
 )
 from backends.protocols.nintendo_wifi_connection.pokemon_game_sync.handlers import (
     PokemonGameSyncHandler,
@@ -36,17 +28,17 @@ from backends.protocols.nintendo_wifi_connection.pokemon_game_sync.handlers impo
 from backends.protocols.nintendo_wifi_connection.pokemon_game_sync.requests import (
     PokemonGameSyncRequest,
 )
-from backends.protocols.nintendo_wifi_connection.pokemon_plaza.handlers import (
-    PokemonPlazaHandler,
-)
-from backends.protocols.nintendo_wifi_connection.pokemon_plaza.requests import (
-    PokemonPlazaRequest,
-)
 from backends.protocols.nintendo_wifi_connection.pokemon_global_terminal.handlers import (
     PokemonGlobalTerminalHandler,
 )
 from backends.protocols.nintendo_wifi_connection.pokemon_global_terminal.requests import (
     PokemonGlobalTerminalRequest,
+)
+from backends.protocols.nintendo_wifi_connection.pokemon_plaza.handlers import (
+    PokemonPlazaHandler,
+)
+from backends.protocols.nintendo_wifi_connection.pokemon_plaza.requests import (
+    PokemonPlazaRequest,
 )
 from backends.protocols.nintendo_wifi_connection.pokemon_validation.handlers import (
     PokemonValidationHandler,
@@ -57,8 +49,17 @@ from backends.protocols.nintendo_wifi_connection.pokemon_validation.requests imp
 from core.contracts.nintendo_wifi_connection.http import Request, Response
 from core.settings import runtime_options
 from frontends.nintendo_wifi_connection.library import pokemon
+from frontends.nintendo_wifi_connection.protocols.pokemon_game_sync.contracts import (
+    wire as sync_wire,
+)
+from frontends.nintendo_wifi_connection.protocols.pokemon_global_terminal.contracts.encoding import (
+    _video_serial,
+)
 from frontends.nintendo_wifi_connection.protocols.pokemon_global_terminal.contracts.terminal import (
     crypt_gen4,
+)
+from frontends.nintendo_wifi_connection.protocols.pokemon_validation.contracts import (
+    validation as vldt,
 )
 from tests.integration.support.protocol_helpers import in_session
 

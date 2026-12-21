@@ -1,6 +1,5 @@
-from core.settings import runtime_options
-
 from core.contracts.nintendo_wifi_connection.pokemon import Record
+from core.settings import runtime_options
 
 
 def valid_record(record: Record | None) -> bool:

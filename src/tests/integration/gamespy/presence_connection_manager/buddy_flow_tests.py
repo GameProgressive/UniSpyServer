@@ -26,7 +26,6 @@ from backends.protocols.gamespy.presence_connection_manager import tickets
 from backends.routers.gamespy.presence_connection_manager import router
 from core.configs import CONFIG
 from core.contracts.presence_connection_manager.enums import LoginType
-from frontends.verification.login import generate_proof
 from core.settings import runtime_options
 from frontends.gamespy.protocols.presence_connection_manager.applications.client import (
     Client,
@@ -34,6 +33,7 @@ from frontends.gamespy.protocols.presence_connection_manager.applications.client
 from frontends.tests.gamespy.presence_connection_manager.mock_objects import (
     create_client,
 )
+from frontends.verification.login import generate_proof
 
 
 def save_ticket(ticket, profile_id, session):
@@ -80,11 +80,11 @@ class BuddyFlowTests(unittest.TestCase):
                 *(
                     sa.Column(
                         col.name,
-                        sa.JSON
-                        if isinstance(col.type, JSONB)
-                        else sa.String
-                        if isinstance(col.type, INET)
-                        else col.type,
+                        (
+                            sa.JSON
+                            if isinstance(col.type, JSONB)
+                            else sa.String if isinstance(col.type, INET) else col.type
+                        ),
                         primary_key=col.primary_key,
                     )
                     for col in table.columns
@@ -244,7 +244,9 @@ class BuddyFlowTests(unittest.TestCase):
 
     def test_broker_failure_rolls_back_and_success_is_not_echoed(self):
         from backends.library.networks.postgres_broker import PostgresBroker
-        from core.contracts.presence_connection_manager.notifications import verified
+        from frontends.gamespy.protocols.presence_connection_manager.applications.notifications_auth import (
+            verified,
+        )
 
         with (
             patch.dict(runtime_options, UNISPY_GPCM_SIGNING_KEY="x" * 32),
@@ -294,13 +296,13 @@ class BuddyBrokerTests(unittest.TestCase):
         from backends.protocols.gamespy.presence_connection_manager.notifications import (
             publish,
         )
-        from core.contracts.presence_connection_manager.notifications import (
-            authorization,
-            verified,
-        )
         from core.contracts.presence_connection_manager.social import (
             BuddyEvent,
             BuddyEventsResult,
+        )
+        from frontends.gamespy.protocols.presence_connection_manager.applications.notifications_auth import (
+            authorization,
+            verified,
         )
 
         self.enterContext(

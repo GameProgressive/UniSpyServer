@@ -17,13 +17,13 @@ _MEMBER = 2
 _MEMBER_LIMIT = 256
 
 
-def leaderboard(db: Session, params: dict[str, str]) -> str:
+def leaderboard(db: Session, params: dict[str, str]) -> str | dict:
     around = number(params.get("clanid"))
     if around is None and "clanid" in params:
-        return "\r\n"
+        return {"empty": True}
     start = number(params.get("startrank")) if "endrank" in params else None
     if start == 0 and around is None:
-        return "\r\n"
+        return {"empty": True}
     rows = storage.with_bfmc_clans(
         db,
         {
@@ -32,14 +32,27 @@ def leaderboard(db: Session, params: dict[str, str]) -> str:
             "size": 10 if around is not None else 7,
         },
     )
-    lines = [
-        f"{r.clanid},{r.place},{r.tag},{r.name},{r.rating},{r.wins},{r.losses},{r.draws}"
-        for r in rows
-    ]
-    return "OK\r\n" + "\r\n".join(lines) if lines else "\r\n"
+    return {
+        "leaderboard": [
+            {
+                k: getattr(r, k)
+                for k in (
+                    "clanid",
+                    "place",
+                    "tag",
+                    "name",
+                    "rating",
+                    "wins",
+                    "losses",
+                    "draws",
+                )
+            }
+            for r in rows
+        ]
+    }
 
 
-def info(db: Session, params: dict[str, str]) -> str:
+def info(db: Session, params: dict[str, str]) -> str | dict:
     name = params.get("name")
     if name and (not name.isascii() or "\x00" in name):
         name = None
@@ -52,36 +65,35 @@ def info(db: Session, params: dict[str, str]) -> str:
         },
     ).one_or_none()
     if not row:
-        return "\r\n"
-    return "\r\n".join(
-        (
-            "OK",
-            f"clanID,{row.clanid}",
-            f"name,{row.name}",
-            f"tag,{row.tag}",
-            f"homepage,{row.homepage}",
-            f"info,{row.info}",
-            f"region,{row.region}",
-            "lastreportdate,69_1337_69",
-            f"rating,{row.rating}",
-            f"wins,{row.wins}",
-            f"losses,{row.losses}",
-            f"draws,{row.draws}",
-            f"membercount,{row.n}",
-        )
-    )
+        return {"empty": True}
+    return {
+        "info": {
+            k: getattr(row, k)
+            for k in (
+                "clanid",
+                "name",
+                "tag",
+                "homepage",
+                "info",
+                "region",
+                "rating",
+                "wins",
+                "losses",
+                "draws",
+                "n",
+            )
+        }
+    }
 
 
-def members(db: Session, params: dict[str, str]) -> str:
+def members(db: Session, params: dict[str, str]) -> str | dict:
     cid = number(params.get("clanid"))
     rows = storage.select_bfmc_clans(db, {"id": cid}).all()
     if not rows:
-        return "\r\n"
+        return {"empty": True}
     if len(rows) > _MEMBER_LIMIT:
         return "ERROR"
-    return "OK\r\n" + "\r\n".join(
-        f"{r.profileid},{r.rank}" for r in rows if r.profileid is not None
-    )
+    return {"members": [dict(profileid=r.profileid, rank=r.rank) for r in rows]}
 
 
 def _fields(params: dict[str, str], update: bool) -> dict[str, str | int | None] | None:

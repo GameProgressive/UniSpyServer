@@ -1,6 +1,4 @@
 from core.configs import CONFIG
-from core.contracts.presence_connection_manager import notifications
-from core.contracts.presence_connection_manager.clan import authorization, enabled
 from frontends.gamespy.library.abstractions.server_launcher import (
     ServiceBase,
     ServicesFactory,
@@ -8,6 +6,8 @@ from frontends.gamespy.library.abstractions.server_launcher import (
 from frontends.gamespy.library.network.tcp_handler import TcpService
 from frontends.library.network.websocket import WebSocketListener
 
+from . import notifications_auth as notifications
+from .clan_auth import authorization, enabled
 from .client import (
     Client,
 )

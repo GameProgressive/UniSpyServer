@@ -8,7 +8,6 @@ from core.contracts.nintendo_wifi_connection.pokemon_validation_results import (
     PokemonValidationResult,
 )
 
-from .data import _tail, valid_record
 from .requests import PokemonValidationRequest
 from .responses import PokemonValidationResponse
 
@@ -42,16 +41,4 @@ class PokemonValidationHandler(HandlerBase[PokemonValidationRequest]):
             return PokemonValidationResult(status=404)
         if request.method != "POST":
             return PokemonValidationResult(status=405)
-        try:
-            tail = _tail()
-        except ValueError:
-            return PokemonValidationResult(status=503)
-        results = bytearray([0])
-        for record in request.records:
-            valid = valid_record(record)
-            if not valid:
-                results[0] = 1
-            results.extend(bytes(4) if valid else b"\0\0\0\x3c")
-        return PokemonValidationResult(
-            body=bytes(results) + tail, headers={"Content-Type": "text/plain"}
-        )
+        return PokemonValidationResult()

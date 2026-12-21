@@ -50,7 +50,8 @@ To add or update catalog rows from a trusted directory, run this command with th
 configuration and database permissions.
 
 ```sh
-PYTHONPATH=src python -m backends.protocols.sony_computer_entertainment.dynamic_network_authentication_system.catalog /path/to/catalog
+PYTHONPATH=src python -m frontends.publication dnas /path/to/catalog /path/to/dnas.prepared.json
+PYTHONPATH=src python -m backends.protocols.sony_computer_entertainment.dynamic_network_authentication_system.catalog /path/to/dnas.prepared.json
 ```
 
 Supply `error-response.bin` at the root and optional files named
