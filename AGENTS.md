@@ -23,6 +23,27 @@ challenges or proofs to the platform verification API.
 Update both ends of a contract together. Keep fresh module schemas in
 common/database and test fixtures in common/data. Do not add migrations.
 
+## Message forwarding across Frontends
+
+Use the existing GameSpy Chat channel broadcast flow as the reference for
+all protocols that forward messages between players. Keep Chat's current
+`MessageBroadcast` endpoint, broker, WebSocket delivery and sender exclusion
+behavior. The sending Frontend builds the message locally and submits its
+`sending_buffer` with routing metadata. The receiving Frontend handles local
+recipient selection, connection-specific encryption and socket delivery.
+
+A forwarded payload may contain arbitrary text or binary data supported by
+the transport, including a complete game protocol message. Backend may
+carry it unchanged through the broker and WebSocket. Backend checks sender
+authorization, membership, destinations and size limits using the envelope.
+It must never parse, construct, rewrite or execute the game payload. Keep
+transport serialization lossless and separate from game protocol encoding.
+
+Preserve existing business event pushes. Forwarding an opaque game message
+does not require converting it to a structured business event, adding a
+generic messaging API or invoking a Frontend handler from Backend. Core
+contains only the shared forwarding contracts.
+
 ## Frontend deployment and trust boundaries
 
 All game protocol calculations run on the player's device in the existing
