@@ -50,6 +50,7 @@ CREATE INDEX team17_content_title_idx ON team17.content_resources USING btree (t
 ALTER TABLE ONLY team17.content_resources
     ADD CONSTRAINT content_resources_title_key_fkey FOREIGN KEY (title_key) REFERENCES team17.titles(title_key);
 
+-- Generated service data from common/data/team17.py
 -- Service defaults
 INSERT INTO team17.titles (title_key, display_name) VALUES
     ('worms3', 'Worms 3D'), ('wormsforts', 'Worms Forts: Under Siege');

@@ -80,6 +80,7 @@ CREATE INDEX th_upload_rate_expiry ON activision.th_upload_rate USING btree (sta
 
 CREATE INDEX th_uploads_listing ON activision.th_uploads USING btree (root, published, created_at DESC, filename);
 
+-- Generated service data from common/data/activision.py
 -- Service defaults
 INSERT INTO activision.th_publication_settings DEFAULT VALUES;
 INSERT INTO activision.th_vaults (root, filetype) VALUES

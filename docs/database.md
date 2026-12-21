@@ -34,18 +34,33 @@ GameSpy must exist before the public API views. The final file
 references in both directions between common and GameSpy. Always use
 the entry point for a complete installation.
 
-## Test data
+## Service data
 
-CI loads [test_data.sql](../common/test_data/test_data.sql) after initialization.
-For local testing, run the following once on an empty disposable database.
+In a source checkout, edit `DEFAULT_SQL` and `TEST_SQL` in
+`common/data/<service>.py` for GameSpy, Activision or Team17. For a new
+service, register its module in `common/data/__main__.py` and append the
+marker `-- Generated service data from common/data/<service>.py` at the
+end of the corresponding schema file. Regenerate and commit the SQL with
 
 ```sh
-psql -X -U unispy -d unispy_test -f common/init.sql -f common/test_data/test_data.sql
+python common/data --write-defaults
 ```
 
-The test file restores the GameSpy accounts `spyguy`, `gptestc1`, `gptestc2`
+This replaces only the generated tail of each service file. Docker and
+offline packages use the generated defaults directly without Python.
+
+## Test data
+
+CI loads the combined test fixtures after initialization. To do this
+locally from a source checkout, use an empty disposable database.
+
+```sh
+python common/data --test-data | psql -X -U unispy -d unispy_test -f common/init.sql -f -
+```
+
+GameSpy fixtures restore the accounts `spyguy`, `gptestc1`, `gptestc2`
 and `gptestc3` with their original profiles and subprofiles. Login creates
-fresh sessions. It also adds sample Activision and Team17 welcome messages.
+fresh sessions. Activision and Team17 fixtures add sample welcome messages.
 Compose initialization and offline releases omit these fixtures.
 
 ## GameSpy catalog
