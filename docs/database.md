@@ -43,8 +43,10 @@ For local testing, run the following once on an empty disposable database.
 psql -X -U unispy -d unispy_test -f common/init.sql -f common/test_data/test_data.sql
 ```
 
-The test file adds sample Activision and Team17 welcome messages.
-Compose initialization and offline releases omit these samples.
+The test file restores the GameSpy accounts `spyguy`, `gptestc1`, `gptestc2`
+and `gptestc3` with their original profiles and subprofiles. Login creates
+fresh sessions. It also adds sample Activision and Team17 welcome messages.
+Compose initialization and offline releases omit these fixtures.
 
 ## GameSpy catalog
 
