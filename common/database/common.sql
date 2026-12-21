@@ -312,7 +312,7 @@ CREATE TABLE common.backend_identity (
 );
 CREATE TABLE common.frontends (
     id uuid PRIMARY KEY, backend_id uuid NOT NULL REFERENCES common.backend_identity(id),
-    renewal_digest bytea NOT NULL, retry_digest bytea, retry_until timestamptz, disabled boolean DEFAULT false NOT NULL
+    shared boolean NOT NULL DEFAULT false, renewal_digest bytea NOT NULL, retry_digest bytea, retry_until timestamptz, disabled boolean DEFAULT false NOT NULL
 );
 CREATE TABLE common.frontend_instances (
     frontend_id uuid PRIMARY KEY REFERENCES common.frontends(id),
@@ -338,7 +338,7 @@ CREATE TABLE common.session_bindings (
 );
 CREATE TABLE common.client_connections (
  id uuid PRIMARY KEY, owner_id uuid NOT NULL REFERENCES common.session_bindings ON DELETE CASCADE,
- server_id uuid NOT NULL, game text NOT NULL, service text NOT NULL, profile_id bigint
+ server_id uuid NOT NULL, game text NOT NULL, service text NOT NULL, profile_id bigint, token_digest bytea
 );
 CREATE INDEX client_binding_owner ON common.session_bindings(session_id);
 CREATE INDEX connection_owner ON common.client_connections(owner_id);
@@ -371,3 +371,10 @@ CREATE TABLE common.launch_checks (
  public_origin text NOT NULL, expires_at timestamptz NOT NULL
 );
 CREATE INDEX launch_check_expiry ON common.launch_checks(expires_at);
+
+CREATE TABLE common.player_handoffs (
+    transport uuid NOT NULL, verifier bytea NOT NULL,
+    owner_id uuid NOT NULL REFERENCES common.session_bindings ON DELETE CASCADE,
+    expires_at timestamptz NOT NULL, PRIMARY KEY(transport,verifier)
+);
+CREATE INDEX handoff_expiry ON common.player_handoffs(expires_at);

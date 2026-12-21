@@ -78,6 +78,13 @@ class Stream:
 
     def ack(self, event):
         with Session(get_engine()) as db, db.begin():
+            current = db.get(
+                Subscription,
+                (self.owner, self.server, self.topic),
+                with_for_update=True,
+            )
+            if current is None or current.stream_id != self.id:
+                return
             if db.get(Event, event, with_for_update={"read": True}):
                 db.execute(
                     insert(Receipt)

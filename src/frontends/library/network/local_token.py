@@ -10,13 +10,18 @@ from uuid import UUID, uuid4
 import requests
 
 
-def renew(endpoint, instance, verify):
+def renew(endpoint, instance, verify, *, shared=False):
     origin = endpoint.http_url
     directory = Path.home() / ".unispy" / "frontends"
     directory.mkdir(mode=0o700, exist_ok=True, parents=True)
-    path = directory / hashlib.sha256(origin.encode()).hexdigest()
+    path = (
+        directory
+        / hashlib.sha256((("shared:" if shared else "") + origin).encode()).hexdigest()
+    )
     state = json.loads(path.read_text()) if path.exists() else {}
-    request = {"instance_id": str(instance)}
+    request: dict[str, str | bool] = {"instance_id": str(instance)}
+    if shared:
+        request["shared"] = True
     if state:
         request.update(
             frontend_id=state["frontend_id"],

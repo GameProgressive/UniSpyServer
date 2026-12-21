@@ -71,6 +71,7 @@ def login(db: Session, connection_id: str, command: Command, lkey: str) -> Field
     if not lkey:
         return _FAILED
     client_sessions.opened(db, account["profile_id"], domain="fesl", account=uid)
+    client_sessions.offer(db, lkey)
     storage.update_fesl_sessions_login(
         db,
         {"uid": uid, "pid": account["profile_id"], "lkey": lkey, "cid": connection_id},
@@ -151,6 +152,7 @@ def _preauth(db: Session, account: RowMapping, grant: str, token: str) -> Fields
         pid,
         account["persona"] or account["display_name"],
     )
+    client_sessions.offer(db, ticket)
     return {"ticket": ticket}
 
 

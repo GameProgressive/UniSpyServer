@@ -241,7 +241,7 @@ class ServicesFactory:
             print("Server successfully launched.", flush=True)
             print("Press ctr+c to Quit")
             self._keep_running()
-            if grant.logout_requested and grant.shared:
+            if grant.logout_requested and grant.personal:
                 from ..network.envelope import service_body
 
                 listener = next(s for s in self._launchers if s.requires_backend)
@@ -252,7 +252,7 @@ class ServicesFactory:
                         timeout=(1, 3),
                     )
                 finally:
-                    grant.shared.clear()
+                    grant.personal.close()
 
     def _run_post_tasks(self):
         for launcher in self._launchers:

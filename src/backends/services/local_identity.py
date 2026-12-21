@@ -14,6 +14,7 @@ from . import deployment
 
 
 class Enrollment(BaseModel):
+    shared: bool = Field(default=False, strict=True)
     instance_id: UUID
     frontend_id: UUID | None = None
     request_id: UUID | None = None
@@ -30,13 +31,23 @@ def enroll(body: Enrollment):
         or not body.instance_id.int
     ):
         raise HTTPException(403, "Local registration unavailable")
+    if body.shared:
+        from core.configs import CONFIG
+
+        if not CONFIG.backend.authentication.allow_shared_local:
+            raise HTTPException(403, "Shared LAN enrollment disabled")
     token, renewal = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
     device_id = body.frontend_id or uuid4()
     backend = deployment.provider.id
     with Session(get_engine()) as db, db.begin():
         if body.frontend_id is None and body.renewal is None:
             db.add(
-                Device(id=device_id, backend_id=backend, renewal_digest=digest(renewal))
+                Device(
+                    shared=body.shared,
+                    id=device_id,
+                    backend_id=backend,
+                    renewal_digest=digest(renewal),
+                )
             )
             db.flush()
         else:
@@ -53,6 +64,7 @@ def enroll(body: Enrollment):
             )
             if (
                 not device
+                or device.shared != body.shared
                 or device.disabled
                 or device.backend_id != backend
                 or not retry
@@ -69,7 +81,10 @@ def enroll(body: Enrollment):
                 db.query(FrontendInfo).where(
                     FrontendInfo.instance_id == old_owner
                 ).update({"instance_id": UUID(int=0)})
-                db.query(Binding).where(Binding.owner_id == old_owner).delete()
+                db.query(Binding).where(
+                    Binding.frontend_id == device_id,
+                    Binding.instance_id == previous.instance_id,
+                ).delete()
             if body.request_id and body.renewal:
                 # Exactly the same authenticated renewal can recover a lost reply on any node.
                 renewal = hmac.digest(
@@ -115,8 +130,8 @@ def enroll(body: Enrollment):
 
 def validate(info):
     with Session(get_engine()) as db:
-        exp = (
-            db.query(Instance.expires_at)
+        result = (
+            db.query(Instance.expires_at, Device.shared)
             .join(Device, Device.id == Instance.frontend_id)
             .where(
                 Device.disabled.is_(False),
@@ -126,14 +141,15 @@ def validate(info):
                 Instance.access_digest == digest(info["frontend_token"]),
                 Instance.expires_at > datetime.now(UTC),
             )
-            .scalar()
+            .one_or_none()
         )
-    if not exp:
+    if not result:
         raise ValueError("Invalid local credential")
     return dict(
         sub=info["frontend_id"],
         sid=str(deployment.provider.id),
         frontend_id=info["frontend_id"],
         instance_id=info["instance_id"],
-        exp=int(exp.timestamp()),
+        exp=int(result[0].timestamp()),
+        deployment="shared" if result[1] else "personal",
     )

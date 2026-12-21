@@ -22,10 +22,20 @@ def remember(service: str, account: str, value: str) -> None:
 
 
 def credential(service: str, account: str) -> str:
+    from core.configs import CONFIG
+
+    if (
+        CONFIG.client
+        and CONFIG.frontend.deployment == "shared"
+        and service not in ("partner", "partner_grant")
+    ):
+        return ""
     with _lock:
         known = _recent.get((service, account))
         if known:
             return known
+    if CONFIG.client and CONFIG.frontend.deployment == "shared":
+        return ""
     path = Path(CONFIG_DIR).parent / "credentials" / "player" / "protocols.json"
     if not path.is_file():
         return ""

@@ -99,7 +99,12 @@ def verify(token, keys, config):
         },
     )
     if (
-        claims["scope"] != "frontend:register frontend:access"
+        claims["scope"]
+        != (
+            "frontend:service"
+            if claims.get("deployment") == "shared"
+            else "frontend:register frontend:access"
+        )
         or not all(type(claims[k]) is int for k in ("iat", "exp"))
         or not 0 < claims["exp"] - claims["iat"] <= 900
     ):
@@ -308,10 +313,23 @@ class FrontendAuth:
                 ] or not await run_in_threadpool(owns, claims, server_id):
                     raise ValueError("Bad listener")
             data = packet.get("data") or {}
+            hosted = claims.get("deployment") == "shared"
+            if hosted and not online and not config.allow_shared_local:
+                raise ValueError("Hosted LAN disabled")
+            transport = owner(claims)
             state = dict(
+                hosted=hosted,
+                transport=transport,
                 info=info,
-                owner=owner(claims),
-                subject=str(claims["sub"]) if online else None,
+                owner=uuid5(
+                    transport,
+                    str(UUID(info["connection_id"]))
+                    + ":"
+                    + str(info.get("login_request_id", "")),
+                )
+                if hosted
+                else transport,
+                subject=str(claims["sub"]) if online and not hosted else None,
                 control=scope["path"] in REGISTRATION
                 or scope["path"] == "/identity/sign-out",
                 game=str(data.get("game_name") or "")[:160],
@@ -324,7 +342,25 @@ class FrontendAuth:
                     return await JSONResponse(
                         {"detail": "Inactive frontend lease"}, 403
                     )(scope, receive, send)
-                await run_in_threadpool(client_sessions.validate, state)
+                if (
+                    hosted
+                    and scope["path"] in REGISTRATION
+                    and any(
+                        info.get(k)
+                        for k in (
+                            "client_session_id",
+                            "client_session_token",
+                            "continuation",
+                        )
+                    )
+                ):
+                    raise ValueError("Unexpected player credentials on service request")
+                try:
+                    await run_in_threadpool(client_sessions.validate, state)
+                except HTTPException as exc:
+                    if hosted and info.get("client_session_id"):
+                        raise HTTPException(401, "Player binding expired") from exc
+                    raise
         except HTTPException as exc:
             return await JSONResponse({"detail": exc.detail}, exc.status_code)(
                 scope, receive, send
@@ -345,7 +381,7 @@ class FrontendAuth:
                 {"detail": "Frontend authentication required"}, 401
             )(scope, receive, send)
         scope["frontend"] = claims
-        context = _subject.set(claims["sub"] if online else None)
+        context = _subject.set(state["subject"])
         session_context = client_sessions.current.set(state)
         try:
             if not ws:

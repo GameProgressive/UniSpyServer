@@ -16,7 +16,16 @@ class CheckRequest(fnt.CheckRequest, RequestBase):
     def gs_parse(raw_request: str) -> "CheckRequest":
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
-        data_dict["password"] = process_password(data.request_dict)
+        from core.configs import CONFIG
+
+        data_dict["login_ticket"] = ticket_or_empty(
+            data.request_dict.get("lt") or data.request_dict.get("loginticket", "")
+        )
+        data_dict["password"] = (
+            process_password(data.request_dict)
+            if CONFIG.frontend.deployment != "shared" or not data_dict["login_ticket"]
+            else ""
+        )
         data_dict["nick"] = data.request_dict["nick"]
         data_dict["email"] = data.request_dict["email"]
         data_dict["partner_id"] = data.request_dict.get("partner_id", 1)

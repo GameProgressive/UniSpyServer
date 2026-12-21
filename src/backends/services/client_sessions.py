@@ -5,7 +5,7 @@ from contextvars import ContextVar
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 from fastapi import HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 from backends.library.database.identity import (
@@ -55,6 +55,8 @@ def _connection(db, state, profile=None):
 def validate(state):
     info = state["info"]
     key, token = info.get("client_session_id"), info.get("client_session_token")
+    if state.get("hosted"):
+        return validate_hosted(state, key, token)
     if not key and not token:
         return
     now = datetime.now(UTC)
@@ -105,6 +107,7 @@ def opened(db, profile, *, domain="gamespy", account=None):
     if not identity and isinstance(
         deployment.provider, deployment.UniSpyNetAuthentication
     ):
+        _require(not state.get("hosted"))
         # A pre-existing explicit link and operator approval are both required.
         prior = db.get(AccountLink, (backend, domain, account_key))
         _require(prior and str(prior.user_id) == state.get("subject"))
@@ -178,6 +181,11 @@ def opened(db, profile, *, domain="gamespy", account=None):
             Binding.session_id == row.id, Binding.owner_id != state["owner"]
         ).delete()
     previous = db.get(Binding, state["owner"], with_for_update=True)
+    if state.get("hosted") and previous and previous.expires_at > now:
+        _require(
+            previous.session_id == row.id
+            and db.get(ClientConnection, UUID(info["connection_id"])) is None
+        )
     if previous and previous.session_id != row.id:
         _require(
             previous.expires_at <= now
@@ -200,6 +208,9 @@ def opened(db, profile, *, domain="gamespy", account=None):
     )
     db.flush()
     _connection(db, state, profile)
+    if state.get("hosted"):
+        conn = db.get(ClientConnection, UUID(info["connection_id"]))
+        _required_record(conn).token_digest = digest(token)
     state.update(
         user=user,
         session=row.id,
@@ -232,6 +243,8 @@ def require_profile(profile):
 def logout(db):
     state = current.get()
     if state and state.get("session"):
+        if state.get("hosted"):
+            state["response"] = {"detached": True}
         db.query(ClientConnection).where(
             ClientConnection.id == UUID(state["info"]["connection_id"]),
             ClientConnection.owner_id == state["owner"],
@@ -260,6 +273,7 @@ def maintenance():
     provider = deployment.provider
     now = datetime.now(UTC)
     with Session(get_engine()) as db, db.begin():
+        db.execute(text("DELETE FROM common.player_handoffs WHERE expires_at<=now()"))
         db.merge(Node(id=provider.instance, backend_id=provider.id, last_seen=now))
         db.query(Binding).where(Binding.expires_at <= now).delete()
         db.query(ClientSession).where(
@@ -402,3 +416,114 @@ def persona(db, partner=None, namespace=None):
             expires_at=int(_expiry(datetime.now(UTC)).timestamp()),
         )
     )
+
+
+def offer(db, value):
+    """Record only credentials issued during authenticated protocol operations."""
+    state = current.get()
+    if not state or not state.get("hosted") or not state.get("session"):
+        return
+    if not isinstance(value, str) or not 16 <= len(value) <= 512:
+        return
+    db.execute(
+        text("""INSERT INTO common.player_handoffs(transport,verifier,owner_id,expires_at)
+        VALUES(:transport,:verifier,:owner,:expires) ON CONFLICT DO NOTHING"""),
+        dict(
+            transport=state["transport"],
+            verifier=digest(value),
+            owner=state["owner"],
+            expires=_expiry(datetime.now(UTC)),
+        ),
+    )
+
+
+def _required_record(record):
+    if record is None:
+        raise HTTPException(403, "Unknown player binding")
+    return record
+
+
+def validate_hosted(state, key, token):
+    """A transport lease alone cannot attach an arbitrary socket to a player."""
+    info = state["info"]
+    handoff = info.get("continuation")
+    if not (key or token or handoff):
+        return
+    now = datetime.now(UTC)
+    connection = UUID(info["connection_id"])
+    server = UUID(info["server_id"])
+    with Session(get_engine()) as db, db.begin():
+        conn = db.get(ClientConnection, connection)
+        if handoff:
+            _require(not token and not key and not state["control"] and not conn)
+            owner = db.scalar(
+                text("""SELECT owner_id FROM common.player_handoffs
+                WHERE transport=:transport AND verifier=:verifier AND expires_at>now()"""),
+                dict(transport=state["transport"], verifier=digest(handoff)),
+            )
+            _require(owner)
+        else:
+            _require(
+                conn
+                and conn.server_id == server
+                and conn.token_digest
+                and token
+                and key
+                and secrets.compare_digest(conn.token_digest, digest(token))
+            )
+            owner = _required_record(conn).owner_id
+        binding = _required_record(db.get(Binding, owner))
+        _require(
+            binding
+            and binding.frontend_id == UUID(info["frontend_id"])
+            and binding.instance_id == UUID(info["instance_id"])
+        )
+        row = _required_record(
+            db.get(ClientSession, binding.session_id, with_for_update=True)
+        )
+        _require(
+            row
+            and row.backend_id == deployment.provider.id
+            and not row.revoked_at
+            and row.expires_at > now
+            and (handoff or str(row.id) == key)
+        )
+        binding = _required_record(
+            db.get(Binding, owner, with_for_update=True, populate_existing=True)
+        )
+        if not handoff:
+            conn = _required_record(
+                db.get(
+                    ClientConnection,
+                    connection,
+                    with_for_update=True,
+                    populate_existing=True,
+                )
+            )
+            _require(
+                conn.owner_id == owner
+                and conn.server_id == server
+                and conn.token_digest
+                and secrets.compare_digest(conn.token_digest, digest(token))
+            )
+        _require(
+            binding.session_id == row.id
+            and binding.expires_at > now
+            and (
+                not binding.remote_id
+                or binding.verified_at + timedelta(seconds=150) > now
+            )
+        )
+        state.update(owner=owner, session=row.id, user=row.user_id)
+        if handoff:
+            token = secrets.token_urlsafe(32)
+            _connection(db, state)
+            attached = db.get(ClientConnection, connection)
+            _require(attached and not attached.token_digest)
+            _required_record(attached).token_digest = digest(token)
+            state["response"] = dict(
+                client_session_id=str(row.id), client_session_token=token
+            )
+        else:
+            state["profile"] = _required_record(conn).profile_id
+        row.expires_at = binding.expires_at = _expiry(now)

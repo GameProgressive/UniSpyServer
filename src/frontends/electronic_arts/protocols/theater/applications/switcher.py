@@ -68,6 +68,14 @@ class Switcher(OperationSwitcher):
             fields.setdefault("QUEUE-LENGTH", "0")
         elif operation == "UpdateGame":
             fields.pop("IP", None)
+        elif operation == "User":
+            from core.configs import CONFIG
+
+            fields = (
+                {"LKEY": fields.get("LKEY", fields.get("lkey", ""))}
+                if CONFIG.frontend.deployment == "shared"
+                else {}
+            )
         elif operation not in {
             "EnterGame",
             "UpdatePlayer",

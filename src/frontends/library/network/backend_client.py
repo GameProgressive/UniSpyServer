@@ -30,6 +30,8 @@ class BackendClient:
         session = self._local.session
         session.cookies.clear()
         client = _current.get()
+        context = None
+        generation = 0
         original_info = None
         info = {}
         if CONFIG.client:
@@ -47,10 +49,23 @@ class BackendClient:
             )
             info.pop("client_session_id", None)
             info.pop("client_session_token", None)
-            # A launch represents one signed-in user. Never cache a token per game.
-            with grant.lock:
-                if "/services/" not in url or url.endswith("/heartbeat"):
-                    info.update(grant.shared)
+            hosted = CONFIG.frontend.deployment == "shared"
+            info.pop("continuation", None)
+            if "/services/" not in url or (not hosted and url.endswith("/heartbeat")):
+                context = (
+                    getattr(client, "player_context", None)
+                    if hosted
+                    else grant.personal
+                )
+                if context is not None:
+                    generation, credentials = context.snapshot()
+                    info.update(credentials)
+                    if hosted and not credentials:
+                        from .players import continuation
+
+                        handoff = continuation(payload["data"])
+                        if handoff:
+                            info["continuation"] = handoff
             info["login_request_id"] = info.get("login_request_id") or str(uuid4())
             data = dict(payload["data"])
             if CONFIG.frontend.backend.secure:
@@ -64,6 +79,14 @@ class BackendClient:
                 ):
                     info["authenticator"] = data["credential"]
                     data["credential"] = ""
+            if (
+                hosted
+                and data.get("operation") == "User"
+                and isinstance(data.get("attributes"), dict)
+            ):
+                data["attributes"] = {
+                    k: v for k, v in data["attributes"].items() if k != "LKEY"
+                }
             if info.get("client_session_id"):
                 info.pop("authenticator", None)
             kwargs["json"] = dict(payload, info=info, data=data)
@@ -77,38 +100,13 @@ class BackendClient:
                     allow_redirects=False,
                     **kwargs,
                 )
-                if original_info is not None and response.status_code == 401:
-                    with grant.lock:
-                        if grant.shared.get("client_session_id") == info.get(
-                            "client_session_id"
-                        ):
-                            grant.shared.clear()
-                if (
-                    original_info is not None
-                    and response.status_code == 200
-                    and response.content
-                ):
-                    result = response.json()
-                    if isinstance(result, dict) and "info" in result:
-                        credentials = result["info"] or {}
-                        if "client_session_id" in credentials:
-                            issued = {
-                                key: credentials[key]
-                                for key in ("client_session_id", "client_session_token")
-                            }
-                            with grant.lock:
-                                if (
-                                    grant.shared
-                                    and grant.shared["client_session_id"]
-                                    != issued["client_session_id"]
-                                ):
-                                    raise UniSpyException(
-                                        "Switch users by restarting the Frontend"
-                                    )
-                                grant.shared = issued
-                        elif credentials.get("closed"):
-                            with grant.lock:
-                                grant.shared.clear()
+                if context is not None:
+                    if response.status_code == 401 and info.get("client_session_id"):
+                        context.apply(generation, {"closed": True})
+                    elif response.status_code == 200 and response.content:
+                        result = response.json()
+                        if isinstance(result, dict) and result.get("info"):
+                            context.apply(generation, result["info"])
                 received(response)
                 return response
         except requests.RequestException as exc:

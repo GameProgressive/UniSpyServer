@@ -40,6 +40,7 @@ class LoggingConfig(BaseModel):
 
 
 class AuthenticationConfig(BaseModel):
+    allow_shared_local: bool = False
     model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
     mode: Literal["local", "unispynet"] = "local"
     origin: str = ""
@@ -129,6 +130,9 @@ class UnittestConfig(BaseModel):
 
 
 class FrontendConfig(BaseModel):
+    deployment: Literal["personal", "shared"] = "personal"
+    service_origin: str = ""
+
     backend: BackendEndpoint
     peerchat: str | None = None
 

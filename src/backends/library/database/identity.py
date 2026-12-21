@@ -20,6 +20,7 @@ class Device(Base):
     __table_args__ = {"schema": "common"}
     id: Mapped[UUID] = mapped_column(primary_key=True)
     backend_id: Mapped[UUID]
+    shared: Mapped[bool] = mapped_column(default=False)
     renewal_digest: Mapped[bytes]
     retry_digest: Mapped[bytes | None]
     retry_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -77,6 +78,7 @@ class Binding(Base):
 
 
 class ClientConnection(Base):
+    token_digest: Mapped[bytes | None]
     __tablename__ = "client_connections"
     __table_args__ = {"schema": "common"}
     id: Mapped[UUID] = mapped_column(primary_key=True)

@@ -63,3 +63,19 @@ def sign(key, url, *, token=None, nonce=None, method="POST", **fields):
         algorithm="EdDSA",
         headers={"typ": "dpop+jwt", "jwk": jwk},
     )
+
+
+if __name__ == "__main__":
+    # Print only the public key thumbprint for out-of-band operator approval.
+    import json
+
+    device = load_device_key(Path.home() / ".unispy" / "service")
+    public = device.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
+    jwk = dict(kty="OKP", crv="Ed25519", x=encode(public))
+    print(
+        encode(
+            hashlib.sha256(
+                json.dumps(jwk, sort_keys=True, separators=(",", ":")).encode()
+            ).digest()
+        )
+    )

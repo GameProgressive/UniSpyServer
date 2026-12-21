@@ -72,7 +72,12 @@ class Client(ClientBase):
         return switcher
 
     def on_disconnected(self) -> None:
-        super().on_disconnected()
+        try:
+            self._quit()
+        finally:
+            super().on_disconnected()
+
+    def _quit(self) -> None:
         if self.quit_received:
             return
         from ..contracts.requests import QuitRequest
@@ -84,6 +89,35 @@ class Client(ClientBase):
         for name in tuple(self.info.joined_channels):
             self.leave_channel(name)
 
+    def _authorized_recipient(self):
+        from core.configs import CONFIG
+
+        if CONFIG.frontend.deployment != "shared":
+            return True
+        from frontends.library.network.backend_client import backend
+        from frontends.library.network.traffic import traffic_client
+        from core.exceptions.general import UniSpyException
+
+        generation, credentials = self.player_context.snapshot()
+        if not credentials:
+            return False
+        try:
+            with traffic_client(self):
+                response = backend.post(
+                    CONFIG.frontend.backend.http_url + "/identity/player-check",
+                    json={
+                        "info": {"server_id": str(self.server_config.server_id)},
+                        "data": {},
+                    },
+                    timeout=(1, 2),
+                )
+            return (
+                response.status_code == 200
+                and generation == self.player_context.snapshot()[0]
+            )
+        except UniSpyException:
+            return False
+
     @staticmethod
     def websocket_message_callback(message: str) -> None:
         event = chat_event.validate_json(message)
@@ -94,6 +128,7 @@ class Client(ClientBase):
                 target
                 and target.server_config.server_id == event.recipient_server
                 and target.info.nick_name == event.nick
+                and target._authorized_recipient()
             ):
                 # Wake the thread blocked in recv before closing from another connection.
                 from contextlib import suppress
@@ -114,6 +149,7 @@ class Client(ClientBase):
                 peer is not None
                 and peer.server_config.server_id == event.recipient_server
                 and peer.info.nick_name == event.message.target_name
+                and peer._authorized_recipient()
             ):
                 try:
                     peer.send(PrivateResponse(event.message))
@@ -132,6 +168,8 @@ class Client(ClientBase):
                 event.message.exclude_endpoint == peer.connection.ip_endpoint
                 and event.sender_server_id == peer.server_config.server_id
             ):
+                continue
+            if not peer._authorized_recipient():
                 continue
             peer.log_network_broadcast(event.message.message)
             try:
@@ -161,7 +199,8 @@ class Client(ClientBase):
 
         for peer in peers:
             try:
-                peer.send(KickResponse(result))
+                if peer._authorized_recipient():
+                    peer.send(KickResponse(result))
             except OSError:
                 peer.log_warn("Peer disconnected during KICK")
 

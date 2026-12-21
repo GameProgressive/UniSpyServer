@@ -51,7 +51,14 @@ def prepare(info, data, request):
     if isinstance(request, search.CheckRequest):
         from frontends.library.network.frontend_token import grant
 
-        if grant.shared:
+        from frontends.library.network.traffic import _current
+
+        client = _current.get()
+        if (
+            getattr(client, "player_context", None)
+            if CONFIG.frontend.deployment == "shared"
+            else grant.personal
+        ) or (CONFIG.frontend.deployment == "shared" and request.login_ticket):
             data["password"] = ""
             data["request_dict"] = {}
             return
@@ -103,6 +110,12 @@ def prepare(info, data, request):
             namespace=request.namespace_id,
         )
     elif isinstance(request, presence.LoginRequest):
+        if (
+            CONFIG.frontend.deployment == "shared"
+            and request.auth_token
+            and not request.local_candidate
+        ):
+            raise ValueError("Missing verified partner proof")
         if request.local_candidate and not request.auth_token:
             data["local_candidate"] = account(
                 info,

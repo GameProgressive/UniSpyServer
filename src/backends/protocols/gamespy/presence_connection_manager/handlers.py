@@ -199,6 +199,7 @@ class LoginHandler(HandlerBase):
             self._session, self._data.profile_id, account=self._data.user_id
         )
         save(ticket, self._data.profile_id, self._session)
+        client_sessions.offer(self._session, ticket)
         data.update_online_status(
             self._data.subprofile_id, LoginStatus.COMPLETED, self._session
         )

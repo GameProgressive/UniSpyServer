@@ -51,6 +51,9 @@ class ClientBase:
         self.server_config = server_config
         from uuid import uuid4
 
+        from ..network.players import PlayerContext
+
+        self.player_context = PlayerContext()
         self.connection_id = str(uuid4())
         self.connection = connection
         self.logger = logger
@@ -65,6 +68,7 @@ class ClientBase:
         self.logger.debug(format_event("connect", prefix=self._log_prefix))
 
     def on_disconnected(self) -> None:
+        self.player_context.close()
         if self.__class__.pool is not None:
             with self._lock:
                 if self.__class__.pool.get(self.connection.ip_endpoint) is self:
@@ -131,7 +135,15 @@ class ClientBase:
         write(format_event("error", message, prefix=self._log_prefix))
 
     def _log_network(self, direction: str, data: object) -> None:
-        if self.is_log_raw and isinstance(data, (bytes, bytearray, memoryview)):
+        from core.configs import CONFIG
+
+        if (
+            CONFIG.client
+            and CONFIG.frontend.deployment == "shared"
+            and not isinstance(data, BackendLog)
+        ):
+            content = "[hosted game payload omitted]"
+        elif self.is_log_raw and isinstance(data, (bytes, bytearray, memoryview)):
             # Copy the expression directly into a test without decoding the frame.
             content = repr(bytes(data))
         elif self.is_log_raw and isinstance(data, HttpData):

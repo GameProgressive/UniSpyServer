@@ -175,6 +175,9 @@ class HandlerBase(hb.HandlerBase):
         )
 
     def _check_user(self):
+        state = shared.current.get()
+        if state and state.get("hosted") and self._user is not None:
+            shared.require_user()
         if self._user is None:
             raise NoSuchNickException(
                 f"Can not find user with ip: {self._request.info.ip_addr} server id: {self._request.info.server_id}"
@@ -545,6 +548,10 @@ class QuitHandler(HandlerBase):
     def _data_operate(self) -> None:
         if self._user is None:
             return
+        state = shared.current.get()
+        if state and state.get("hosted"):
+            shared.require_user()
+            shared.logout(self._session)
         data.remove_user_cache_by_ip(
             self._request.info.server_id,
             self._request.info.client_ip,

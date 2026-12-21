@@ -19,8 +19,9 @@ class FrontendToken:
         self.key = None
         self.instance = None
         self.device = None
-        self.shared = {}
-        self.lock = threading.RLock()
+        from .players import PlayerContext
+
+        self.personal = PlayerContext()
         self.logout_requested = False
         self._token = None
         self.context = None
@@ -132,12 +133,74 @@ class FrontendToken:
         self.instance = uuid4()
 
         def refresh():
-            result = renew(CONFIG.frontend.backend, self.instance, self.verify)
+            result = renew(
+                CONFIG.frontend.backend,
+                self.instance,
+                self.verify,
+                shared=CONFIG.frontend.deployment == "shared",
+            )
             self.device = UUID(result["frontend_id"])
             self._token = result["frontend_token"]
             return result["expires_in"] - 90
 
         delay = refresh()
+
+        def rotate():
+            try:
+                wait = delay
+                while not stop.wait(wait):
+                    wait = refresh()
+            except Exception:
+                stop.set()
+
+        threading.Thread(target=rotate, daemon=True).start()
+
+    def hosted(self, stop):
+        from .device_proof import load_device_key, sign
+        from urllib.parse import urlsplit
+        import requests
+
+        origin = CONFIG.frontend.service_origin.rstrip("/")
+        parsed = urlsplit(origin)
+        if (
+            not parsed.hostname
+            or parsed.scheme != "https"
+            or parsed.username is not None
+            or origin != "https://" + parsed.netloc
+        ):
+            raise ValueError("Shared requires an HTTPS service_origin")
+        url = origin + "/api/v1/auth/shared-frontend-token"
+        self.key = load_device_key(Path.home() / ".unispy" / "service")
+        self.instance = uuid4()
+
+        def refresh():
+            fields = dict(instance_id=str(self.instance))
+            with requests.Session() as session:
+                session.trust_env = False
+                response = session.post(
+                    url,
+                    json=dict(fields, dpop_proof=sign(self.key, url, **fields)),
+                    timeout=10,
+                    allow_redirects=False,
+                )
+                if response.status_code != 200:
+                    raise RuntimeError("Shared Frontend authorization failed")
+                result = response.json()
+            if result["token_type"] != "DPoP":
+                raise ValueError("Unexpected service grant")
+            self.update(
+                json.dumps(
+                    dict(
+                        fields,
+                        frontend_id=result["frontend_id"],
+                        frontend_token=result["access_token"],
+                    )
+                )
+            )
+            return max(1, result["expires_in"] - 90)
+
+        delay = refresh()
+        self.bind()
 
         def rotate():
             try:
@@ -173,6 +236,8 @@ class FrontendToken:
         self.configure()
         if not CONFIG.frontend.backend.secure:
             return self.local(stop)
+        if CONFIG.frontend.deployment == "shared":
+            return self.hosted(stop)
         if sys.stdin is None or sys.stdin.isatty():
             raise RuntimeError("Start the authenticated frontend through UniSpyClient")
         lines = self._lines()
