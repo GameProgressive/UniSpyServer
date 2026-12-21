@@ -125,7 +125,6 @@ class PokemonGTSHandler(HandlerBase[PokemonGTSRequest]):
         if route is None:
             return plain("unknown pokemon route", 404)
         generation, family, action = route
-        key = runtime_options.get(f"UNISPY_PKMN_GTS_GEN{generation}_KEY", "")
         try:
             ttl = int(
                 runtime_options.get("UNISPY_PKMN_GTS_WRAPPER_TOKEN_TTL_SECS", "300")
@@ -136,7 +135,7 @@ class PokemonGTSHandler(HandlerBase[PokemonGTSRequest]):
             return plain("invalid GTS lifetime", 503)
         if ttl <= 0 or (fled_after is not None and fled_after < 0):
             return plain("invalid GTS lifetime", 503)
-        resolved = resolve(db, request, key, ttl)
+        resolved = resolve(db, request, ttl)
         if isinstance(resolved, NintendoHttpPayload):
             return resolved
         pid, body = resolved

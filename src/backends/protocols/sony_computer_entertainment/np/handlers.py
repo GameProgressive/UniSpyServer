@@ -1,10 +1,8 @@
 """RPCN-style account, presence, discovery and peer address service."""
 
 from core.settings import runtime_options
-import hashlib
 import hmac
 import re
-import secrets
 import struct
 from ipaddress import IPv4Address
 
@@ -29,10 +27,6 @@ from . import responses as res
 from .friends import change, logout, presence
 
 
-def _digest(password: str, salt: bytes) -> bytes:
-    return hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 600_000)
-
-
 def _create(db: Session, payload: api.Command) -> Result:
     name, password, online, avatar, email = payload.values
     email = email.strip()
@@ -47,7 +41,9 @@ def _create(db: Session, payload: api.Command) -> Result:
         return Result.INVALID_INPUT
     local, domain = email.lower().split("@")
     canonical = local.partition("+")[0] + "@" + domain
-    salt = secrets.token_bytes(16)
+    if not re.fullmatch("[0-9a-f]{96}", password):
+        return Result.INVALID_INPUT
+    salt = bytes.fromhex(password[:32])
     user = storage.insert_np_accounts(
         db,
         {
@@ -57,7 +53,7 @@ def _create(db: Session, payload: api.Command) -> Result:
             "email": email,
             "canonical": canonical,
             "salt": salt,
-            "digest": _digest(password, salt),
+            "digest": bytes.fromhex(password[32:]),
         },
     )
     if user:
@@ -73,7 +69,7 @@ def _login(db: Session, request: fnt.RequestBase, response: Reply) -> bytes:
     if row is None:
         return bytes([Result.UNKNOWN_NAME])
     if not hmac.compare_digest(
-        bytes(row.password_hash), _digest(password, bytes(row.password_salt))
+        bytes(row.password_salt) + bytes(row.password_hash), bytes.fromhex(password)
     ):
         return bytes([Result.INVALID_PASSWORD])
     params = {
@@ -257,6 +253,19 @@ class LoginHandler(ServiceHandler):
         out: Reply,
     ) -> bytes:
         return _login(db, request, out)
+
+    def _data_operate(self) -> None:
+        request = self._request.data
+        if not request.salt_lookup:
+            return super()._data_operate()
+        db = self._session
+        row = (
+            storage.select_np_accounts_login(db, {"name": request.values[0]}).first()
+            if len(request.values) == 3
+            else None
+        )
+        salt = bytes(row.password_salt).hex() if row else ""
+        self._result = api.LoginResult(password_salt=salt)
 
 
 class CreateAccountHandler(ServiceHandler):

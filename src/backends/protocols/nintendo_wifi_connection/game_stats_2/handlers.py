@@ -3,9 +3,6 @@
 from core.settings import runtime_options
 import base64
 import re
-import secrets
-import string
-import struct
 import time
 from datetime import UTC, datetime
 from ipaddress import ip_address
@@ -18,7 +15,6 @@ from backends.library.abstractions.handler_base import HandlerBase
 from core.contracts.nintendo_wifi_connection.rankings import (
     MAX_CATEGORY,
     UINT32_MAX,
-    TitleKey,
     Upload,
 )
 from core.contracts.nintendo_wifi_connection.rankings import (
@@ -31,7 +27,6 @@ from .requests import GameStats2Request
 from .responses import GameStats2Response
 
 _PREFIX = "UNISPY_DWC_GAMESTATS2_"
-_TITLE = re.compile(r"[a-zA-Z0-9_-]+")
 _ROUTE = re.compile(r"/([a-zA-Z0-9_-]+)/web/(client/(?:get|put)2?|admin/getcsv)\.asp")
 
 
@@ -49,24 +44,13 @@ def _reply(
     )
 
 
-def _signed(key: TitleKey, body: bytes) -> GameStats2Result:
-    # The reusable title salt stays with the challenge authority.
-    result = _reply(body)
-    result.proof = key.response_proof(body)
-    return result
-
-
-def _key(db: Session, title: str) -> TitleKey | None:
-    overrides: dict[str, TitleKey] = {}
-    for item in runtime_options.get(_PREFIX + "TITLES", "").split(","):
-        if not item.strip():
-            continue
-        name, _, raw_key = item.partition(":")
-        name = name.strip().lower()
-        if not _TITLE.fullmatch(name) or name in overrides:
-            raise ValueError("Invalid or duplicate GameStats2 title")
-        overrides[name] = TitleKey.parse(raw_key.strip())
-    return overrides.get(title) or data.lookup(db, title)
+def _enabled(db: Session, title: str) -> bool:
+    # Configured overrides can enable titles absent from the database.
+    names = {
+        entry.partition(":")[0].strip().lower()
+        for entry in runtime_options.get(_PREFIX + "TITLES", "").split(",")
+    }
+    return title in names or data.enabled(db, title)
 
 
 def _uint(value: str, name: str, minimum: int = 0, maximum: int = UINT32_MAX) -> int:
@@ -134,7 +118,6 @@ def _csv(db: Session, title: str, query: dict[str, str]) -> GameStats2Result:
 def _client(
     db: Session,
     title: str,
-    key: TitleKey,
     endpoint: str,
     request: fnt.GameStats2Request,
 ) -> GameStats2Result:
@@ -153,14 +136,11 @@ def _client(
             )
         except ValueError:
             return _reply(b"Gamestats2 configuration unavailable", 500)
-        token = "".join(
-            secrets.choice(string.ascii_letters + string.digits) for _ in range(32)
-        ).encode()
-        if not data.issue(
-            db, title, endpoint, pid, key.challenge_hash(token), now, ttl
-        ):
+        if not re.fullmatch("[0-9a-f]{40}", request.expected_proof):
+            return _reply(b"invalid challenge", 400)
+        if not data.issue(db, title, endpoint, pid, request.expected_proof, now, ttl):
             return _reply(b"Gamestats2 storage unavailable", 500)
-        return _reply(token)
+        return _reply(b"")
     if not request.has_data:
         return _reply(b"missing Gamestats2 data", 400)
     if not data.consume(db, title, endpoint, pid, query["hash"], now):
@@ -172,9 +152,9 @@ def _client(
         return _reply(b"Gamestats2 profile is banned", 403)
     if isinstance(command, Upload):
         data.upload(db, title, pid, command, now)
-        return _signed(key, b"done")
+        return _reply(b"done")
     total, rows = data.read(db, title, pid, command, now)
-    return _signed(key, rankings(command.mode, rows, total, now))
+    return _reply(rankings(command.mode, rows, total, now))
 
 
 class GameStats2Handler(HandlerBase[GameStats2Request]):
@@ -201,24 +181,12 @@ class GameStats2Handler(HandlerBase[GameStats2Request]):
         query = request.fields
         try:
             with db.begin_nested():
-                try:
-                    key = _key(db, title)
-                except ValueError:
-                    return _reply(b"Gamestats2 configuration unavailable", 500)
-                if key is None:
+                if not _enabled(db, title):
                     return _reply(b"unknown Gamestats2 title", 404)
-                if request.prepare:
-                    if not route[2].startswith("client/"):
-                        return GameStats2Result(status=400)
-                    # Only the stream parameters, never the challenge/signature salt.
-                    return GameStats2Result(
-                        body=struct.pack(">4I", *key[1:]),
-                        headers={"Cache-Control": "no-store"},
-                    )
                 if route[2] == "admin/getcsv":
                     if not _admin_allowed(request.client_ip):
                         return _reply(b"forbidden", 403)
                     return _csv(db, title, query)
-                return _client(db, title, key, request.path.rsplit("/", 1)[1], request)
+                return _client(db, title, request.path.rsplit("/", 1)[1], request)
         except SQLAlchemyError:
             return _reply(b"Gamestats2 storage unavailable", 500)

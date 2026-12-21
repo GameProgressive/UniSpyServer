@@ -51,7 +51,12 @@ def _request(title: str, resource: str, query: str) -> Request:
 class RankingTests(unittest.TestCase):
     def setUp(self):
         self.db = self.enterContext(Session(get_engine()))
+        from frontends.nintendo_wifi_connection.protocols.game_stats_2.contracts.rankings import (
+            TITLE_KEYS,
+        )
+
         self.title = "test" + uuid4().hex
+        self.enterContext(patch.dict(TITLE_KEYS, {self.title: _KEY}))
         self.enterContext(
             patch.dict(
                 runtime_options,

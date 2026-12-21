@@ -29,10 +29,15 @@ awk '/^COPY dwc_gamestats2_titles /{records=1;next} /^\\\.$/{exit} records' "$SE
     psql -X -v ON_ERROR_STOP=1 -c "\copy dwc.gamestats2_titles(gamename,ranking_key,enabled) FROM STDIN WITH (FORMAT csv, DELIMITER E'\t')"
 ```
 
-The backend reads enabled titles on demand. Title lookup is case-insensitive.
-`CONFIG.nintendo_wifi_connection.game_stats_2.titles` optionally provides comma-separated
-`gamename:key` entries and overrides database rows, including disabled
-ones. Remove matching overrides when disabling a title. Unknown titles return 404.
+The backend checks the enabled title name in the database. It does not
+send ranking keys to listeners. A database-only installation must also
+provision the matching keys on the frontend before upgrading. Set
+`CONFIG.nintendo_wifi_connection.game_stats_2.titles` on the frontend to
+comma-separated `gamename:key` entries. Public title constants may also be
+bundled in the frontend ranking codec. The configured list overrides those
+constants. A backend override enables a title even when the database row
+is disabled. Remove the override on the backend to enforce the database flag.
+Title lookup is case insensitive. Unknown titles return 404.
 
 ## Ranking protocol
 

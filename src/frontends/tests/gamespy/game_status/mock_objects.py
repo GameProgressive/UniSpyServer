@@ -84,4 +84,6 @@ def create_client() -> Client:
         ).model_dump(),
     )
 
-    return cast(Client, conn._client)
+    client = cast(Client, conn._client)
+    client.info.challenge = "0" * 20
+    return client

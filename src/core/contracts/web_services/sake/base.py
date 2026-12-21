@@ -13,7 +13,6 @@ class RequestBase(lib.RequestBase):
     command_name: CommandName
     game_id: int = Field(ge=0, le=2147483647)
     table_id: str = Field(min_length=1, max_length=255)
-    secret_key: str | None
     login_ticket: str
     platform: SakePlatform
     """

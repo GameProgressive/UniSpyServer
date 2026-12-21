@@ -1,3 +1,6 @@
+import hashlib
+from cryptography.fernet import Fernet, InvalidToken
+from core.settings import runtime_options
 from email.message import Message
 from email.parser import BytesHeaderParser
 from urllib.parse import parse_qsl, unquote_to_bytes
@@ -64,6 +67,31 @@ def query(raw: str):
 def exchange(name, request: Request, call) -> Response:
     try:
         pairs, params = query(request.query)
+        club = request.path == "/software/chatclubs/club.aspx"
+        private = ""
+        if club:
+            private = params.pop("privpw", "").strip()
+            params.pop("room_error", None)
+            params.pop("room_token", None)
+            if private:
+                if len(private) > 32 or any(
+                    c in private for c in ("\r", "\n", chr(92))
+                ):
+                    params["room_error"] = "invalid"
+                else:
+                    try:
+                        params["room_token"] = (
+                            _cipher().encrypt(private.encode()).decode()
+                        )
+                    except ValueError:
+                        params["room_error"] = "unavailable"
+        sensitive = club or "ppass" in params
+        if password := params.get("ppass"):
+            params["ppass"] = hashlib.md5(
+                password.encode(), usedforsecurity=False
+            ).hexdigest()
+        if sensitive:
+            pairs = [(k, v) for k, v in pairs if k.lower() not in ("ppass", "privpw")]
         data = ArcadeFields(pairs=pairs, params=params, size=len(request.body))
         if request.method == "POST" and request.path in (
             "/search/",
@@ -94,11 +122,26 @@ def exchange(name, request: Request, call) -> Response:
     except ValueError:
         return Response(status=400)
     # Archived pages use the exact original query as a lookup key.
-    return call(
+    result = call(
         request.model_copy(
             update={
-                "body": request.body if request.path == "/crashupload.aspx" else b""
+                "query": "" if sensitive else request.query,
+                "body": request.body if request.path == "/crashupload.aspx" else b"",
             }
         ),
         data,
     )
+
+    if club and result.body.startswith(b"OK_GETPW" + bytes([92])) and result.body[9:]:
+        try:
+            password = _cipher().decrypt(result.body[9:]).decode()
+            result.body = result.body[:9] + password.encode("cp1252", "replace")
+        except (ValueError, InvalidToken):
+            result.body = b"ERR_FAILURE" + bytes([92]) + b"Internal error"
+    elif club and private and result.body.startswith(b"OK_MODIFY" + bytes([92])):
+        result.body += bytes([92]) + private.encode("cp1252", "replace")
+    return result
+
+
+def _cipher() -> Fernet:
+    return Fernet(runtime_options.get("UNISPY_ARCADE_ROOM_KEY", "").encode())

@@ -12,7 +12,7 @@ from backends.library.database.gamespy import AtlasConnection, AtlasSession, Gam
 from core.contracts.web_services.altas.report import (
     Report,
     report_model,
-    validate_snapshot,
+    decode_snapshot,
 )
 
 from . import atlas_elo, atlas_rules
@@ -208,6 +208,18 @@ def _check_results(host: Report, peer: Report) -> None:
         raise ValueError("Conflicting session results")
 
 
+def _legacy_report(snapshot: bytes, previous_id: UUID) -> Report:
+    """Verify archived pre-SCJ1 rows before using them to corroborate scores."""
+    from hashlib import md5
+
+    digest = md5(
+        snapshot[:8] + bytes(16) + snapshot[24:], usedforsecurity=False
+    ).digest()
+    if digest != snapshot[8:24]:
+        raise ValueError("Invalid archived report checksum")
+    return decode_snapshot(snapshot, previous_id)
+
+
 def save_report(
     db: Session,
     match: AtlasSession,
@@ -244,7 +256,10 @@ def save_report(
     if own.snapshot is not None:
         from hashlib import sha256
 
-        if own.snapshot != payload and sha256(own.snapshot).hexdigest() != digest:
+        if own.snapshot != payload and (
+            own.snapshot.startswith(b"SCJ1")
+            or sha256(own.snapshot).hexdigest() != digest
+        ):
             raise ValueError("Conflicting resubmission")
         return
     owners = {
@@ -279,7 +294,7 @@ def save_report(
             other = (
                 report_model.validate_json(snapshot[36:])
                 if snapshot.startswith(b"SCJ1")
-                else validate_snapshot(snapshot, previous_id)
+                else _legacy_report(snapshot, previous_id)
             )
             if is_host:
                 _check_results(report, other)

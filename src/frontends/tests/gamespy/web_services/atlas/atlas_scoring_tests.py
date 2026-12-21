@@ -2,7 +2,9 @@ import struct
 import unittest
 from uuid import uuid4
 
-from core.contracts.web_services.altas.report import validate_snapshot
+from frontends.gamespy.protocols.web_services.modules.atlas.report import (
+    validate_snapshot,
+)
 
 from .atlas_scoring_fixtures import sign, snapshot
 

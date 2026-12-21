@@ -4,14 +4,15 @@ import hmac
 import json
 import re
 
-from cryptography.exceptions import UnsupportedAlgorithm
+from core.contracts.sony_computer_entertainment.dynamic_network_authentication_system_requests import (
+    DNASRequest,
+)
 from sqlalchemy.orm import Session
 
-from core.contracts.gateway import Request, GatewayPayload
+from core.contracts.gateway import GatewayPayload
 from core.settings import runtime_options
 
 from . import data as storage
-from . import keys
 
 PATH = "/dnas/titles"
 
@@ -24,7 +25,7 @@ def _json(status: int, data: object = None) -> GatewayPayload:
     )
 
 
-def _register(db: Session, raw: bytes) -> GatewayPayload:
+def _register(db: Session, raw: bytes, sealed: bytes | None) -> GatewayPayload:
     data = json.loads(raw)
     if not isinstance(data, dict):
         raise TypeError
@@ -34,7 +35,7 @@ def _register(db: Session, raw: bytes) -> GatewayPayload:
         "token_prefix", runtime_options.get("UNISPY_SCE_DNAS_SIG_TOKEN_PREFIX", "U")
     )
     mode = data.get("key_ref", "derived")
-    pem = data.get("private_pem")
+
     if (
         not isinstance(title, str)
         or not re.fullmatch("[0-9a-f]{16}", title)
@@ -44,11 +45,10 @@ def _register(db: Session, raw: bytes) -> GatewayPayload:
         or not isinstance(prefix, str)
         or not re.fullmatch(r"[!-~]", prefix)
         or mode not in ("derived", "explicit")
-        or (mode == "explicit" and not isinstance(pem, str))
-        or (mode == "derived" and pem is not None)
+        or "private_pem" in data
+        or (mode == "explicit") != bool(sealed)
     ):
         raise ValueError
-    sealed = keys.seal(title, pem.encode()) if isinstance(pem, str) else None
     inserted = (
         storage.insert_dnas_titles(
             db,
@@ -67,7 +67,7 @@ def _register(db: Session, raw: bytes) -> GatewayPayload:
     return _json(200, dict(inserted))
 
 
-def handle(db: Session, request: Request) -> GatewayPayload:
+def handle(db: Session, request: DNASRequest) -> GatewayPayload:
     secret = runtime_options.get("UNISPY_SCE_DNAS_ADMIN_TOKEN", "")
     provided = request.headers.get("authorization", "")
     if not secret or not hmac.compare_digest(
@@ -83,8 +83,8 @@ def handle(db: Session, request: Request) -> GatewayPayload:
         return _json(200, [dict(row) for row in rows])
     if request.method == "POST" and request.path == PATH:
         try:
-            return _register(db, request.body)
-        except (ValueError, TypeError, RecursionError, UnsupportedAlgorithm):
+            return _register(db, request.body, request.sealed_key or None)
+        except (ValueError, TypeError, RecursionError):
             return _json(400, {"error": "invalid title or key configuration"})
     if request.method == "DELETE":
         title = request.path.removeprefix(PATH + "/")

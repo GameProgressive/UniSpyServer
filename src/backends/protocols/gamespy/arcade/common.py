@@ -1,6 +1,5 @@
 """Arcade response and legacy profile authentication helpers."""
 
-import hashlib
 import re
 from hmac import compare_digest
 
@@ -53,7 +52,7 @@ def authenticated(db: Session, params: Params, *, chat: bool = False) -> int | N
         uid = number(params["uid"])
         if row is None or uid != row.id or not params["ppass"]:
             return None
-        proof = hashlib.md5(params["ppass"].encode(), usedforsecurity=False).hexdigest()
+        proof = params["ppass"]
     if row is None or not re.fullmatch("[0-9a-f]{32}", proof):
         return None
     # UniSpy stores the GameSpy MD5 verifier in users.password.

@@ -47,7 +47,7 @@ class HandlerTests(unittest.TestCase):
         raw2 = "\\updgame\\\\sesskey\\20298203\\connid\\0\\done\\1\\gamedata\\\u0001hostname\u0001My l33t Server\u0001mapname\u0001Level 33\u0001gametype\u0001hunter\u0001gamever\u00011.230000\u0001player_0\u0001Bob!\u0001points_0\u00016\u0001deaths_0\u00013\u0001pid_0\u000132432423\u0001auth_0\u00017cca8e60a13781eebc820a50754f57cd\u0001player_1\u0001Joey\u0001points_1\u00013\u0001deaths_1\u00016\u0001pid_1\u0001643423\u0001auth_1\u000119ea14d9d92a7fcc635cf5716944d9bc\\final\\"
         client = create_client()
         client.on_received(
-            b"\\auth\\\\gamename\\gmtest\\response\\mock\\id\\1\\final\\"
+            b"\\auth\\\\gamename\\gmtest\\response\\155f43094174ff92a2f50ee6224b94cf\\id\\1\\final\\"
         )
         self.assertTrue(client.info.is_game_authenticated)
         request = UpdateGameRequest.gs_parse(raw1)

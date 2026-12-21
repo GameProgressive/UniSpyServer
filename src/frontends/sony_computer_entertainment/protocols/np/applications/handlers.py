@@ -1,3 +1,4 @@
+from frontends.library.passwords import derive, lookup
 from ..abstractions.handler import CmdHandlerBase
 from ..contracts import requests, responses, results
 
@@ -37,11 +38,24 @@ class LoginHandler(CmdHandlerBase):
     _response: responses.LoginResponse
     _result: results.LoginResult
 
+    def _data_operate(self):
+        values = self.fields["values"]
+        if len(values) == 3:
+            raw, values[1] = values[1], ""
+            values[1] = derive(raw.encode(), lookup(self)).hex()
+        super()._data_operate()
+
 
 class CreateAccountHandler(CmdHandlerBase):
     _request: requests.CreateAccountRequest
     _response: responses.CreateAccountResponse
     _result: results.CreateAccountResult
+
+    def _data_operate(self):
+        values = self.fields["values"]
+        if len(values) == 5:
+            values[1] = derive(values[1].encode()).hex()
+        super()._data_operate()
 
 
 class AddFriendHandler(CmdHandlerBase):

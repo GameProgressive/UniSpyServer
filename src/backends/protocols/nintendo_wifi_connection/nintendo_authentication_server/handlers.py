@@ -189,6 +189,13 @@ class NASHandler(HandlerBase[NASRequest]):
         fields = request.fields
         if fields is None:
             return NASResult(status=400, body=b"invalid form body")
+        if request.salt_lookup:
+            uid = fields.get("userid", "").strip()
+            return NASResult(
+                password_salt=store.password_salt(db, int(uid))
+                if re.fullmatch("[0-9]{1,20}", uid)
+                else ""
+            )
         timestamp = datetime.now(UTC).strftime("%Y%m%d%H%M%S")
         if request.path == "/ac":
             reply = _account(db, request, fields)

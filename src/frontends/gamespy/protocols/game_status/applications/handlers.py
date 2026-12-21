@@ -32,7 +32,7 @@ class AuthGameHandler(CmdHandlerBase):
 
     def __init__(self, client: Client, request: AuthGameRequest) -> None:
         assert isinstance(request, AuthGameRequest)
-        request.service_challenge = client.info.challenge
+        request.verify_challenge(client.info.challenge)
         super().__init__(client, request)
 
     def _data_operate(self) -> None:

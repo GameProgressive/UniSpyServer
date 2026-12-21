@@ -173,6 +173,15 @@ def exchange(name, request: Request, send) -> Response:
         cmd = parse(request.body)
     except (ValueError, struct.error):
         return Response()
+    if cmd.tag == "BMMA":
+        import secrets
+        import string
+
+        salt = "".join(
+            secrets.choice(string.ascii_letters + string.digits) for _ in range(8)
+        ).encode()
+        field = len(salt).to_bytes(2, "little") + salt
+        return Response(body=b"BMDA" + (1).to_bytes(2, "little") + field + field)
     reply = send(request.model_copy(update={"body": b""}), cmd)
     if (
         cmd.tag == "BMCA"

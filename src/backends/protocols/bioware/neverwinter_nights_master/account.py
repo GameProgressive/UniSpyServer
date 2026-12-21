@@ -4,8 +4,6 @@ from core.settings import runtime_options
 import hashlib
 import hmac
 import re
-import secrets
-import string
 
 from sqlalchemy.orm import Session
 
@@ -49,14 +47,6 @@ def _create(db: Session, name: str, email: str, digest: str | None) -> int:
 
 def account(db: Session, cmd: Command) -> list[bytes]:
     port, name = cmd.port, cmd.name
-    if cmd.tag == "BMMA":
-        salt = field(
-            "".join(
-                secrets.choice(string.ascii_letters + string.digits) for _ in range(8)
-            )
-        )
-        return [b"BMDA" + word(1) + salt + salt]
-
     if cmd.tag == "BMPA":
         salt, proof = cmd.salt, cmd.proof
         entry = _lookup(db, name)

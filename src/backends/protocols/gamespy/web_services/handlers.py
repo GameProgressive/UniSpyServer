@@ -127,7 +127,6 @@ class LoginProfileHandler(HandlerBase):
             profile_id=self.data[1],
             profile_nick=self.data[2],
             unique_nick=self.data[3],
-            cdkey_hash=self.data[4],
             version=self._request.data.version,
             namespace_id=self._request.data.namespace_id,
             partner_code=self._request.data.partner_code,

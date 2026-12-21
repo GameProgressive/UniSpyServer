@@ -21,6 +21,8 @@ from backends.library.database.protocols.sony_computer_entertainment import (
 )
 from backends.protocols.sony_computer_entertainment.dynamic_network_authentication_system import (
     catalog,
+)
+from frontends.sony_computer_entertainment.protocols.dynamic_network_authentication_system.contracts import (
     keys,
 )
 from backends.protocols.sony_computer_entertainment.dynamic_network_authentication_system.handlers import (

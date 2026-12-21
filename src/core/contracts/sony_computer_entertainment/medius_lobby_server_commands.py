@@ -161,10 +161,12 @@ class CreateGameResult(Reply):
 
 
 class JoinGameRequest(Command):
+    salt_lookup: bool = False
     operation: Literal["JoinGame"]
 
 
 class JoinGameResult(Reply):
+    password_salt: str = ""
     operation: Literal["JoinGame"] = "JoinGame"
 
 

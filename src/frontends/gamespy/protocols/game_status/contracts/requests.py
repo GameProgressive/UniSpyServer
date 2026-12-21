@@ -1,3 +1,6 @@
+import hashlib
+import hmac
+from frontends.gamespy.library.title_keys import TITLE_KEYS
 import core.contracts.game_status.requests as fnt
 
 from ..abstractions.contracts import RequestBase
@@ -7,7 +10,35 @@ from ..aggregates.enums import (
 from ..aggregates.exceptions import GSException
 
 
+def game_proof(challenge: str, secret: str) -> str:
+    value = 0
+    for byte in challenge.encode("ascii"):
+        value = (value * -1664117991 + byte) & 0xFFFFFFFF
+    if value >= 2**31:
+        value -= 2**32
+    return hashlib.md5(f"{value}{secret}".encode()).hexdigest()
+
+
 class AuthGameRequest(fnt.AuthGameRequest, RequestBase):
+    response: str | None = None
+
+    def verify_challenge(self, challenge: str) -> None:
+        secret = TITLE_KEYS.get(self.game_name.lower())
+        if not (
+            secret
+            and self.response
+            and self.response.isascii()
+            and len(challenge) == 20
+            and challenge.isascii()
+            and challenge.isdecimal()
+            and hmac.compare_digest(
+                game_proof(challenge, secret), self.response.lower()
+            )
+        ):
+            raise GSException("Invalid game authentication")
+        self.response = None
+        self.request_dict.pop("response", None)
+
     @staticmethod
     def gs_parse(raw_request: str) -> "AuthGameRequest":
         data = RequestBase.gs_parse(raw_request)

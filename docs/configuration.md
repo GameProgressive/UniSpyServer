@@ -280,3 +280,29 @@ For the authenticated desktop deployment:
 Update UniSpyNet with migration 007_frontends.sql and upgrade UniSpyClient before starting authenticated services. Tokens missing frontend_id are rejected. The client registers once per issuer and account, saves the returned frontend_id and reuses it on subsequent launches. Disabling or removing a device blocks renewal. Offline grants remain usable until expiry. The client creates one launch UUID and requests a 15-minute grant. Each line on the private stdin pipe contains the same instance_id and a new access_token. Account and refresh credentials stay in UniSpyClient. The desktop client schedules renewal 90 seconds before expiry and closes the pipe on failure or logout. The frontend unregisters on EOF. Do not provide tokens in shell arguments, configuration, query strings or logs.
 
 Each HTTPS request and WSS handshake requires a frontend bearer grant. When a protocol already uses Authorization, the frontend grant uses X-UniSpy-Frontend. The backend checks issuer, audience `unispy-backend`, scopes `frontend:register frontend:access`, instance and session-bound lease ownership. WebSockets reconnect after rotation, expire with the grant and recheck leases every 30 seconds. Offline JWT validation can continue to accept a revoked session until token expiry. Game account verification additionally requires the same UniSpyNet user as the token subject. Legacy game TLS and GameSpy Web Auth certificates are independent.
+
+## Upgrading the protocol adapters
+
+Deploy the frontend and backend from the same revision. The internal request
+and response fields changed. Drain active game sessions first and let pending
+Nintendo challenges expire. Existing database password formats are unchanged.
+
+* FESL, NAS, NP and Medius local logins can make an extra read-only request
+  for a salt. The final request contains a password equivalent. Keep both the
+  candidate and the original credential out of logs. Only trusted local
+  frontends may use this model. Preserve existing remote identity checks.
+* GameSpy Chat, Server Browser V2, Game Status and SAKE use the bundled
+  catalog in `src/frontends/gamespy/library/title_keys.py`. Add custom game
+  IDs and names there before deploying. An entry in the database alone
+  cannot supply a frontend compatibility key.
+* Configure Nintendo GameStats2 titles on the frontend as described in
+  [the ranking guide](dwc/gamestats2.md). Configure the existing Pokémon
+  GTS and Plaza compatibility keys there as well.
+* DNAS signing and sealed title registration require the existing DNAS
+  material and seed on an operator-controlled frontend. ChatClub uses the
+  existing room key on that frontend. Do not copy operator credentials to
+  player installations or commit them. The backend retains administration
+  checks, title metadata, sealed blobs, ownership and session records.
+* The WAPP and WiiConnect24 listeners generate ETags and answer conditional
+  requests. Crysis 2 listeners supply logical file IDs. Direct internal API
+  clients must send the new fields or use the corresponding frontend.

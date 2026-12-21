@@ -31,6 +31,7 @@ from frontends.gamespy.protocols.game_status.applications.client import (
 )
 from frontends.gamespy.protocols.game_status.contracts.requests import (
     AuthGameRequest,
+    game_proof,
     NewGameRequest,
     UpdateGameRequest,
 )
@@ -53,7 +54,7 @@ class WireTests(unittest.TestCase):
         )
         self.assertEqual(len(frame), 39)
         self.assertEqual(
-            sm.game_proof("0" * 20, "HA6zkS"), "155f43094174ff92a2f50ee6224b94cf"
+            game_proof("0" * 20, "HA6zkS"), "155f43094174ff92a2f50ee6224b94cf"
         )
 
 
@@ -80,7 +81,8 @@ class ProcessorTests(unittest.TestCase):
         req = AuthGameRequest.gs_parse(
             "\\auth\\\\gamename\\gmtest\\response\\155f43094174ff92a2f50ee6224b94cf\\port\\25000\\id\\1\\final\\"
         )
-        req.service_challenge = "0" * 20
+        bad = req.model_copy(deep=True)
+        req.verify_challenge("0" * 20)
         data = Envelope(
             info=ClientInfo(server_id=uuid4(), client_ip="127.0.0.1", client_port=1234),
             data=req,
@@ -88,9 +90,8 @@ class ProcessorTests(unittest.TestCase):
         handler = AuthGameHandler(data)
         handler.handle()
         self.assertGreater(int(handler.response.result.session_key), 0)
-        req.service_challenge = "1" * 20
         with self.assertRaises(GSException):
-            AuthGameHandler(data).handle()
+            bad.verify_challenge("1" * 20)
 
     def submit(self, game, times, extra="", done=True, stream=None):
         stream = stream or uuid4().hex

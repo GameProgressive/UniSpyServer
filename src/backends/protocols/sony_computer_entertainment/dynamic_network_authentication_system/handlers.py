@@ -1,9 +1,7 @@
 """Regional DNAS endpoints for registered titles and operator catalogs."""
 
 import re
-from hashlib import sha256
 
-from cryptography.exceptions import InvalidTag, UnsupportedAlgorithm
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -13,9 +11,8 @@ from core.contracts.gateway import GatewayPayload
 from core.contracts.sony_computer_entertainment import (
     dynamic_network_authentication_system as dnas,
 )
-from core.settings import runtime_options
 
-from . import admin, keys
+from . import admin
 from . import data as storage
 from .requests import DNASRequest
 from .responses import DNASResponse
@@ -36,30 +33,32 @@ def _select(
         return None
     if endpoint == "connect" and request.kind in dnas.CONNECT:
         row = storage.select_dnas_titles(db, {"id": request.title.hex()}).first()
-        if row and runtime_options.get("UNISPY_SCE_DNAS_MASTER_SEED_FILE"):
-            if (
-                not request.can_generate
-                or not request.fingerprint
-                or len(request.challenge) != 32
-            ):
+        if row and request.can_generate:
+            if not request.fingerprint or len(request.challenge) != 32:
                 raise ValueError("Invalid handshake")
-            key = keys.resolve(
-                row.title_id, bytes(row.sealed_key) if row.sealed_key else None
-            )
-            token = (row.token_prefix + request.fingerprint).encode("ascii")
-            signature = keys.issue_signature(key, token)
+            sealed = bytes(row.sealed_key or b"")
+            if not request.token_hash:
+                return dnas.DNASResult(
+                    layout="connect", sealed_key=sealed, token_prefix=row.token_prefix
+                )
+            if (
+                len(request.token_hash) != 32
+                or request.token_prefix != row.token_prefix
+                or request.sealed_key != sealed
+            ):
+                raise ValueError("Title changed during handshake")
             storage.delete_dnas_sessions(db)
             storage.insert_dnas_sessions(
                 db,
                 {
-                    "hash": sha256(token).digest(),
+                    "hash": request.token_hash,
                     "region": region,
                     "ip": request.client_ip,
                     "title": row.title_id,
                     "echo": request.challenge,
                 },
             )
-            return dnas.DNASResult(layout="connect", body=signature, token=token)
+            return dnas.DNASResult(layout="connect")
     if (
         endpoint == "others"
         and request.kind in dnas.OTHERS
@@ -138,8 +137,6 @@ class DNASHandler(HandlerBase[DNASRequest]):
             TypeError,
             RecursionError,
             OSError,
-            InvalidTag,
-            UnsupportedAlgorithm,
             SQLAlchemyError,
         ):
             # The response must never contain raw key material or parser/driver diagnostics.

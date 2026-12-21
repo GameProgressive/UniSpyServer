@@ -1,3 +1,5 @@
+import hashlib
+import secrets
 import base64
 import binascii
 import struct
@@ -6,7 +8,25 @@ from urllib.parse import parse_qs
 
 from core.contracts.nintendo_wifi_connection.http import Request, Response
 from core.contracts.nintendo_wifi_connection.pokemon import Query, Record
-from core.contracts.nintendo_wifi_connection.pokemon import sign_token as sign_token
+from core.settings import runtime_options
+
+
+def sign_token(key: str, token: str) -> str:
+    return hashlib.sha1((key + token).encode()).hexdigest()
+
+
+def dispatch(query: Query, path, envelope, post, setting: str):
+    key = runtime_options.get(setting, "")
+    envelope["configured"] = bool(key)
+    token = None
+    if key and query.proof is None and not query.error:
+        token = secrets.token_hex(16)
+        envelope["expected_proof"] = sign_token(key, token)
+    response = post(path, envelope)
+    if token and response.status == 200 and response.body == b"":
+        response.body = token.encode()
+    return response
+
 
 _SEED_MASK = 0x4A3B2C1D
 

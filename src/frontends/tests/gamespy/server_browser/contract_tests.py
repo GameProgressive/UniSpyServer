@@ -24,7 +24,6 @@ class ResponseTests(unittest.TestCase):
         result = ServerMainListResult(
             client_remote_ip="127.0.0.1",
             flag=GameServerFlags.HAS_KEYS_FLAG,
-            game_secret_key="xxxx",
             keys=["hostname", "gametype", "mapname", "numplayers", "maxplayers"],
             servers_info=[
                 GameServerInfo(

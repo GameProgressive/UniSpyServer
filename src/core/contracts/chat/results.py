@@ -24,7 +24,7 @@ class CdKeyResult(ResultBase):
 
 
 class CryptResult(ResultBase):
-    secret_key: str
+    pass
 
 
 class GetKeyResult(ResultBase):

@@ -82,7 +82,7 @@ class ServerMainListHandler(ServerListUpdateOptionHandlerBase):
                 return
             client.refresh = None
             client.crypto = EnctypeX(
-                self._result.game_secret_key, self._request.client_challenge
+                client.info.game_secret_key, self._request.client_challenge
             )
             client.send(self._response)
             client.send(PushKeysResponse(PushKeysResult()))

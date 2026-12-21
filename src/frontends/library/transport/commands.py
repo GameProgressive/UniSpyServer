@@ -97,4 +97,4 @@ class OperationHandler(PacketHandler):
         self.path = f"{prefix}/{operation}Handler"
         self.operation = operation
         self.handle()
-        return self.reply.model_dump(exclude={"operation"})
+        return self.reply.model_dump(exclude={"operation", "password_salt"})

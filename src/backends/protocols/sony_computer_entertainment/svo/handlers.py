@@ -80,14 +80,7 @@ class SVOHandler(HandlerBase[SVORequest]):
             return SVOResult(status=413)
         if request.path.split("/", 2)[1] != PREFIX[1:]:
             return SVOResult(status=404, headers={"content-type": XML})
-        client_mac = request.headers.get("x-svomac", "")
-        if len(client_mac) != 32 or not client_mac.isascii():
-            return SVOResult(status=403, headers={"content-type": XML})
-        mac = hashlib.md5(
-            client_mac.encode() + b"sp9ck0348sld00000000000000000000",
-            usedforsecurity=False,
-        )
-        out = SVOResult(headers={"x-svomac": mac.hexdigest(), "content-type": XML})
+        out = SVOResult(headers={"content-type": XML})
         domain = runtime_options.get("UNISPY_SVO_DOMAIN", "127.0.0.1")
         if not re.fullmatch("[A-Za-z0-9.-]{1,253}", domain):
             return SVOResult(status=503)

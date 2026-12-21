@@ -28,7 +28,10 @@ from backends.protocols.gamespy.direct2game import wire
 from backends.protocols.gamespy.direct2game.handlers import Direct2GameHandler
 from backends.protocols.gamespy.direct2game.requests import Direct2GameRequest
 from core.contracts.gateway import Request
-from core.contracts.web_services.auth.certificate import server_data, signed_data
+from core.contracts.web_services.auth.certificate import signed_data
+from frontends.gamespy.protocols.web_services.modules.auth.certificate import (
+    server_data,
+)
 from core.settings import runtime_options
 from tests.integration.support.protocol_helpers import in_session
 

@@ -1,3 +1,8 @@
+import secrets
+import string
+import hashlib
+import re
+from typing import NamedTuple
 import base64
 import struct
 from urllib.parse import parse_qsl
@@ -10,9 +15,53 @@ from core.contracts.nintendo_wifi_connection.rankings import (
     Codec,
     Mode,
     Query,
-    TitleKey,
     Upload,
 )
+
+
+class TitleKey(NamedTuple):
+    salt: bytes
+    multiplier: int
+    increment: int
+    modulus: int
+    secret: int
+
+    @classmethod
+    def parse(cls, value: str) -> "TitleKey":
+        if not value.isascii() or not re.fullmatch(r".{20}[0-9A-Fa-f]{32}", value):
+            raise ValueError("Invalid GameStats2 title key")
+        x, y, z, secret = struct.unpack(">4I", bytes.fromhex(value[20:]))
+        if not z:
+            raise ValueError("Zero GameStats2 modulus")
+        return cls(value[:20].encode(), x, y, z, secret)
+
+    def challenge_hash(self, token: bytes) -> str:
+        return hashlib.sha1(self.salt + token).hexdigest()
+
+    def response_proof(self, message: bytes) -> str:
+        payload = self.salt + base64.urlsafe_b64encode(message) + self.salt
+        return hashlib.sha1(payload).hexdigest()
+
+
+# Only operator-supplied public compatibility material belongs in this catalog.
+TITLE_KEYS: dict[str, str] = {}
+
+
+def title_key(title: str) -> TitleKey | None:
+    from core.settings import runtime_options
+
+    configured: dict[str, TitleKey] = {}
+    for item in runtime_options.get("UNISPY_DWC_GAMESTATS2_TITLES", "").split(","):
+        if not item.strip():
+            continue
+        name, _, value = item.partition(":")
+        name = name.strip().lower()
+        if not re.fullmatch("[a-z0-9_-]+", name) or name in configured:
+            raise ValueError("Invalid or duplicate title")
+        configured[name] = TitleKey.parse(value.strip())
+    if title in configured:
+        return configured[title]
+    return TitleKey.parse(TITLE_KEYS[title]) if title in TITLE_KEYS else None
 
 
 def decrypt(key: TitleKey | Codec, encoded: str) -> bytes:
@@ -107,19 +156,27 @@ def exchange(request: Request, path: str, post) -> Response:
         )
     encoded = fields.pop("data", None)
     envelope["fields"] = fields
-    if (
-        "hash" in fields
-        and encoded is not None
-        and "/client/" in request.path
-        and request.method == "GET"
-    ):
-        # Private lookup over the authenticated DWC route. Never forward its body.
-        lookup = post(path, dict(envelope, prepare=True))
-        if lookup.status != 200:
-            return Response(status=lookup.status)
-        if len(lookup.body) != 16:
-            return Response(status=502)
-        codec = Codec(*struct.unpack(">4I", lookup.body))
+    if "/client/" not in request.path or request.method != "GET":
+        return Response.model_validate(post(path, envelope), from_attributes=True)
+    title = request.path.split("/", 2)[1].lower()
+    try:
+        codec = title_key(title)
+    except ValueError:
+        return Response(status=500, body=b"Gamestats2 configuration unavailable")
+    if codec is None:
+        return Response(status=404, body=b"unknown Gamestats2 title")
+    if "hash" not in fields:
+        token = "".join(
+            secrets.choice(string.ascii_letters + string.digits) for _ in range(32)
+        ).encode()
+        envelope["expected_proof"] = codec.challenge_hash(token)
+        result = post(path, envelope)
+        return Response(
+            status=result.status,
+            headers=result.headers,
+            body=token if result.status == 200 else result.body,
+        )
+    if encoded is not None:
         envelope["has_data"] = True
         try:
             command = decode(
@@ -137,13 +194,8 @@ def exchange(request: Request, path: str, post) -> Response:
                 envelope["ranking"] = list(command)
         except ValueError:
             pass  # The backend must consume even a failed challenge.
-    from core.contracts.nintendo_wifi_connection.rankings import GameStats2Result
-
     result = post(path, envelope)
-    if isinstance(result, GameStats2Result) and result.proof is not None:
-        return Response(
-            status=result.status,
-            headers=result.headers,
-            body=result.body + result.proof.encode("ascii"),
-        )
-    return Response.model_validate(result, from_attributes=True)
+    body = result.body
+    if result.status == 200:
+        body += codec.response_proof(body).encode("ascii")
+    return Response(status=result.status, headers=result.headers, body=body)

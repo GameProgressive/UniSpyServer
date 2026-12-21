@@ -6,11 +6,27 @@ Backend requests wrap the shared contract in `data`. Only the frontend uses
 
 ## Frontend deployment and trust boundaries
 
-The frontend runs on the user's device as a protocol adapter between the
-game and the backend. Keep game-facing communication, including SSL/TLS,
-as simple as the game requires. Game compatibility keys and certificates
-may be embedded directly in Python. Treat these distributed keys as public
-and never use them to establish trust in the frontend or the backend.
+The frontend runs on the user's device. It owns all game protocol computation
+in both directions. Parse and validate wire fields, perform encryption,
+decryption, signing, verification, challenge/response and password derivation
+in the frontend. Embed public game compatibility keys and certificates there.
+Do not distribute operator credentials or service signing keys as game keys.
+Keep protocol computations out of core contracts. Contracts describe typed
+business data, not a second implementation of a wire codec.
+
+Local deployments assume trusted frontends. Send processed values to the
+backend. For salted accounts, read only the salt before login and compare the
+derived candidate against the stored value in the final transaction. Never
+return stored verifiers. Match existing account formats and never log passwords,
+password equivalents, keys or session tokens. Do not retry a mutation.
+
+The backend owns business decisions, authorization, quotas, database writes,
+one-use challenge consumption, expiry and session state. Keep game algorithms
+out of handlers, storage helpers and SQL. Frontends generate logical file IDs,
+ETags and HTTP conditional responses. Backends store and retrieve these values.
+Retain service authentication, partner trust, relay authorization and migration
+checksums on the server. Keep access checks in place during migration. Do not
+turn a game compatibility proof into a service authentication credential.
 
 Read each listener's server_id from configuration and use it unchanged.
 The backend must reject duplicate online UUIDs across protocols and service
@@ -25,8 +41,11 @@ runtime instance. Validate the signature, issuer, audience, scope, expiry,
 instance and lease ownership on the backend. Keep signing keys on UniSpyNet
 and the TLS private key on the backend. Never log credentials or tokens.
 
-GameSpy Web Auth certificates and keys are independent of transport TLS.
-Preserve their existing configuration, issuance and verification behavior.
+GameSpy Web Auth is independent of transport TLS. Keep game-facing certificate
+handling in frontend adapters. Preserve the binding between a verified login,
+its profile, title and session when changing legacy implementations. Never
+replace an authentication decision with a client-supplied success flag.
+Do not introduce new UniSpyNet JWT or random-code flows during this refactor.
 
 ## Frontend protocol contracts
 

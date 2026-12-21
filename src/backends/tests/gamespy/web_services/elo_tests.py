@@ -5,7 +5,7 @@ from unittest.mock import Mock, patch
 from uuid import uuid4
 
 from backends.protocols.gamespy.web_services import atlas_elo, atlas_scoring
-from core.contracts.web_services.altas.report import HEADER, validate_snapshot
+from core.contracts.web_services.altas.report import HEADER, decode_snapshot
 from core.settings import runtime_options
 
 
@@ -18,7 +18,7 @@ def report_for(*places: bytes):
     raw = HEADER.pack(
         2, 7, bytes(16), 0, 3, n, 0, 0, n, 0, 0, *map(len, sections)
     ) + b"".join(sections)
-    return validate_snapshot(raw[:8] + hashlib.md5(raw).digest() + raw[24:], ids[0])
+    return decode_snapshot(raw[:8] + hashlib.md5(raw).digest() + raw[24:], ids[0])
 
 
 class EloTests(unittest.TestCase):

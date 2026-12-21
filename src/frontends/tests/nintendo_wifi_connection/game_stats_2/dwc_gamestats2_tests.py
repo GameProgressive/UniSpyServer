@@ -4,10 +4,10 @@ import unittest
 from core.contracts.nintendo_wifi_connection.rankings import (
     Mode,
     Query,
-    TitleKey,
     Upload,
 )
 from frontends.nintendo_wifi_connection.protocols.game_stats_2.contracts.rankings import (
+    TitleKey,
     decode,
 )
 

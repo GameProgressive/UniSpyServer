@@ -98,6 +98,18 @@ def _post(path: str, envelope: dict) -> NintendoHttpPayload:
             if reply.status_code != 200 or len(reply.content) > 2 * MAX_REPLY:
                 return result_type(status=502)
             result = reply.json()["result"]
+            if path == ROUTES[ServiceName.NAS.value]:
+                from core.contracts.nintendo_wifi_connection.nintendo_authentication_server_results import (
+                    NASResult,
+                )
+
+                return NASResult.model_validate(result)
+            if path == ROUTES[ServiceName.WC24.value]:
+                from core.contracts.nintendo_wifi_connection.wii_connect_24_results import (
+                    WiiConnect24Result,
+                )
+
+                return WiiConnect24Result.model_validate(result)
             if path == ROUTES[ServiceName.STATS.value]:
                 from core.contracts.nintendo_wifi_connection.rankings import (
                     GameStats2Result,

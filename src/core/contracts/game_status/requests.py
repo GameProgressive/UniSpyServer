@@ -17,9 +17,7 @@ class StatisticsRequest(BaseModel):
 
 
 class AuthGameRequest(RequestBase):
-    service_challenge: str = ""
     game_name: str
-    response: str | None
     port: int | None
     local_id: int
 

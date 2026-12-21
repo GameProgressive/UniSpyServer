@@ -1,6 +1,5 @@
 """Validate the six sections of an SDK v2 SC snapshot before storing it."""
 
-import hashlib
 import math
 import struct
 from typing import NamedTuple
@@ -87,13 +86,13 @@ class Section:
         return entities
 
 
-def validate_snapshot(payload: bytes, connection: UUID) -> Report:
+def decode_snapshot(payload: bytes, connection: UUID) -> Report:
     if not HEADER.size <= len(payload) <= MAX_REPORT:
         raise ValueError("Invalid report size")
     (
         protocol,
         version,
-        digest,
+        _digest,
         status,
         flags,
         players,
@@ -113,9 +112,6 @@ def validate_snapshot(payload: bytes, connection: UUID) -> Report:
         (players + teams) * 4,
     ] or HEADER.size + sum(lengths) != len(payload):
         raise ValueError("Invalid section lengths")
-    if hashlib.md5(payload[:8] + bytes(16) + payload[24:]).digest() != digest:
-        raise ValueError("Invalid report checksum")
-
     offset = HEADER.size
     sections = []
     for length in lengths:

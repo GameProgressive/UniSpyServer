@@ -18,14 +18,13 @@ from core.contracts.nintendo_wifi_connection.rankings import (
     Mode,
     Query,
     Ranking,
-    TitleKey,
     Upload,
 )
 
 
-def lookup(db: Session, title: str) -> TitleKey | None:
-    key = db.scalar(
-        sa.select(DwcGamestats2Titles.ranking_key)
+def enabled(db: Session, title: str) -> bool:
+    name = db.scalar(
+        sa.select(DwcGamestats2Titles.gamename)
         .select_from(DwcGamestats2Titles)
         .where(
             sa.and_(
@@ -38,7 +37,7 @@ def lookup(db: Session, title: str) -> TitleKey | None:
         ),
         {"title": title},
     )
-    return TitleKey.parse(key) if key is not None else None
+    return name is not None
 
 
 def issue(

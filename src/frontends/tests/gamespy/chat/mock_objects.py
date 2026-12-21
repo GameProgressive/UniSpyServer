@@ -83,7 +83,7 @@ def create_client() -> Client:
     config = CONFIG.servers["Chat"]
     param = ServerParams(config=config, client_cls=ClientMock, logger=logger)
     conn = ConnectionMock(handler=handler, param=param)
-    create_mock_url(config, CryptHandler, CryptResult(secret_key="test").model_dump())
+    create_mock_url(config, CryptHandler, CryptResult().model_dump())
     create_mock_url(
         config, LoginHandler, LoginResult(profile_id=1, user_id=1).model_dump()
     )

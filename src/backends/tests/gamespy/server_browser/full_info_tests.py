@@ -9,13 +9,11 @@ class FullInfoTests(TestCase):
     def check_result(self, servers, expected_keys):
         handler = object.__new__(handlers.ServerFullInfoListHandler)
         handler._request = SimpleNamespace(info=SimpleNamespace(client_ip="127.0.0.1"))
-        handler._secret_key = "test"
         handler._caches = servers
         with patch.object(handlers, "ServerFullInfoListResult") as result:
             handler._result_construct()
             result.assert_called_once_with(
                 client_remote_ip="127.0.0.1",
-                game_secret_key="test",
                 servers_info=servers,
                 keys=expected_keys,
             )

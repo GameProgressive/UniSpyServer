@@ -1,8 +1,6 @@
 """App-scoped MLS game discovery, admission and server reports."""
 
-import hashlib
 import hmac
-import secrets
 from struct import pack
 
 from sqlalchemy.orm import Session
@@ -20,10 +18,6 @@ from . import data as storage
 DENIED = -985
 FULL = -948
 PASSWORD = -978
-
-
-def _password(raw: bytes, salt: bytes) -> str:
-    return (salt + hashlib.pbkdf2_hmac("sha256", raw, salt, 100000)).hex()
 
 
 def create(db: Session, channel: Channel, payload: Application) -> bytes:
@@ -48,6 +42,8 @@ def create(db: Session, channel: Channel, payload: Application) -> bytes:
     if app > 0 and app != channel.app_id:
         return reply(payload, 0x1E01, DENIED, bytes(4))
     raw = payload.game_password
+    if raw and len(raw) != 48:
+        return reply(payload, 0x1E01, -966, bytes(4))
     args = {
         "app": channel.app_id,
         "owner": channel.account_id,
@@ -62,7 +58,7 @@ def create(db: Session, channel: Channel, payload: Application) -> bytes:
         "g3": g3,
         "host": host,
         "attrs": attrs,
-        "password": _password(raw, secrets.token_bytes(16)) if raw else "",
+        "password": raw.hex() if raw else "",
     }
     # Check all three quotas under one transaction-scoped lock.
     storage.select_create(db)
@@ -94,10 +90,7 @@ def join(db: Session, channel: Channel, payload: Application) -> bytes:
         if game.status != 1:
             return reply(payload, 0x2401, DENIED, bytes(160))
         if game.game_password:
-            salt = bytes.fromhex(game.game_password[:32])
-            if not hmac.compare_digest(
-                game.game_password, _password(payload.game_password, salt)
-            ):
+            if not hmac.compare_digest(game.game_password, payload.game_password.hex()):
                 return reply(payload, 0x2401, PASSWORD, bytes(160))
         if players[0] >= game.max_players:
             return reply(payload, 0x2401, FULL, bytes(160))

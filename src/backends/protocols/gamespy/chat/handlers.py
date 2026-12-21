@@ -271,21 +271,16 @@ class CryptHandler(HandlerBase):
     _request: CryptRequest
     _result: CryptResult
     response: CryptResponse
-    _secret_key: str | None
 
     def _request_check(self) -> None:
         pass
 
     def _data_operate(self) -> None:
-        self._secret_key = data.get_secret_key_by_game_name(
-            self._request.data.gamename, self._session
-        )
-        if self._secret_key is None:
-            raise ChatException("game secret key not found in database.")
+        if not data.game_exists(self._request.data.gamename, self._session):
+            raise ChatException("Unknown game")
 
     def _result_construct(self) -> None:
-        assert isinstance(self._secret_key, str)
-        self._result = CryptResult(secret_key=self._secret_key)
+        self._result = CryptResult()
 
 
 class GetKeyHandler(HandlerBase):

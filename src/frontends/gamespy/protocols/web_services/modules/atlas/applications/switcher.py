@@ -40,8 +40,8 @@ class Switcher(web.Switcher):
                 from core.contracts.web_services.altas.report import (
                     MAX_REPORT,
                     report_model,
-                    validate_snapshot,
                 )
+                from ..report import validate_snapshot
 
                 params = request.request_dict
                 encoded = params.pop("snapshotData", None)

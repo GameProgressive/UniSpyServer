@@ -53,7 +53,6 @@ def create_server_list_result(
     return ServerMainListResult(
         client_remote_ip="127.0.0.1",
         flag=GameServerFlags.HAS_KEYS_FLAG,
-        game_secret_key="xxxx",
         keys=keys,
         servers_info=servers_info,
     )
@@ -110,7 +109,6 @@ class ResponseTests(unittest.TestCase):
         result = ServerFullInfoListResult(
             client_remote_ip="127.0.0.1",
             flag=GameServerFlags.HAS_FULL_RULES_FLAG,
-            game_secret_key="xxxx",
             keys=[],
             servers_info=[create_server_info({"hostname": "Room", "mapname": "arena"})],
         )
@@ -131,7 +129,6 @@ class ResponseTests(unittest.TestCase):
         result = P2PGroupRoomListResult(
             client_remote_ip="127.0.0.1",
             flag=GameServerFlags.HAS_KEYS_FLAG,
-            game_secret_key="xxxx",
             keys=["hostname"],
             peer_room_info=[
                 PeerRoomInfo(game_name="gmtest", groupid=7, hostname="Room")

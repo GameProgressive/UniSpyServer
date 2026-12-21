@@ -1,3 +1,4 @@
+from frontends.library.passwords import derive, lookup
 from ..abstractions.handler import CmdHandlerBase
 from ..contracts import requests, responses, results
 
@@ -61,11 +62,24 @@ class CreateAccountHandler(CmdHandlerBase):
     _response: responses.CreateAccountResponse
     _result: results.CreateAccountResult
 
+    def _data_operate(self):
+        item = self.fields["application"]
+        if item["password"]:
+            item["password"] = derive(item["password"].encode()).hex()
+        super()._data_operate()
+
 
 class LoginHandler(CmdHandlerBase):
     _request: requests.LoginRequest
     _response: responses.LoginResponse
     _result: results.LoginResult
+
+    def _data_operate(self):
+        item = self.fields["application"]
+        raw, item["password"] = item["password"], ""
+        if raw:
+            item["password"] = derive(raw.encode(), lookup(self)).hex()
+        super()._data_operate()
 
 
 class LogoutHandler(CmdHandlerBase):

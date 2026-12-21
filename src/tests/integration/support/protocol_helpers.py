@@ -23,6 +23,7 @@ def in_session(handler_type, request_type):
             else ServiceName.GEN5,
             "gts": ServiceName.GTS,
             "wc24": ServiceName.WC24,
+            "wapp": ServiceName.WAPP,
             "gamesync": ServiceName.GAMESYNC,
             "mkw": ServiceName.MKW,
             "dls1": ServiceName.DLS1,

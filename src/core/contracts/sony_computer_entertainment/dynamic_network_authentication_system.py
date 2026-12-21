@@ -21,8 +21,11 @@ class Lookup(Message):
     token_hash: bytes = Field(default=b"", max_length=32, repr=False)
     fingerprint: str = Field(default="", pattern=r"^(?:[0-9a-f]{7})?$")
     can_generate: bool = False
+    sealed_key: bytes = Field(default=b"", max_length=8192, repr=False)
+    token_prefix: str = Field(default="", max_length=1)
 
 
 class DNASResult(GatewayResultBase):
     layout: Literal["plain", "connect", "template", "follow"] = "plain"
-    token: bytes = Field(default=b"", max_length=8, repr=False)
+    token_prefix: str = Field(default="", max_length=1)
+    sealed_key: bytes = Field(default=b"", max_length=8192, repr=False)

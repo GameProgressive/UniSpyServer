@@ -1,6 +1,6 @@
 """PostgreSQL NAS storage. The HTTP router owns the request transaction."""
 
-import hashlib
+import re
 import secrets
 from datetime import timedelta
 
@@ -31,19 +31,21 @@ def _require_password() -> bool:
     }
 
 
-def _password_digest(password: str, salt: bytes) -> bytes | None:
-    if not password.strip() or "\x00" in password or "\ufffd" in password:
-        return None
-    return hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 600_000)
+def password_salt(db: Session, userid: int) -> str:
+    if not 0 < userid < MAX_USER_ID:
+        return ""
+    value = db.scalar(
+        sa.select(DwcNasAccounts.password_salt).where(DwcNasAccounts.userid == userid)
+    )
+    return bytes(value).hex() if value else ""
 
 
 def create_account(db: Session, password: str) -> int | None:
     salt = digest = None
     if _require_password():
-        salt = secrets.token_bytes(16)
-        digest = _password_digest(password, salt)
-        if digest is None:
+        if not re.fullmatch("[0-9a-f]{96}", password):
             return None
+        salt, digest = bytes.fromhex(password[:32]), bytes.fromhex(password[32:])
     for _ in range(8):
         userid = secrets.randbelow(MAX_USER_ID - 1) + 1
         if db.scalar(
@@ -77,9 +79,9 @@ def authenticate(db: Session, userid: int, password: str) -> bool:
     if row.password_salt is None:
         return not _require_password()
     # Never silently downgrade an account created in password-required mode.
-    candidate = _password_digest(password, bytes(row.password_salt))
-    return candidate is not None and secrets.compare_digest(
-        candidate, bytes(row.password_hash)
+    return secrets.compare_digest(
+        password.encode(),
+        (bytes(row.password_salt) + bytes(row.password_hash)).hex().encode(),
     )
 
 

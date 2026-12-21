@@ -1,3 +1,4 @@
+from frontends.gamespy.library.title_keys import TITLE_KEYS, TITLE_NAMES
 import core.contracts.web_services.sake.base as shared
 from core.contracts.web_services.sake.base import NAMESPACE as NAMESPACE
 from core.contracts.web_services.sake.base import ResultBase as ResultBase
@@ -18,6 +19,17 @@ from ..aggregates.utils import (
 
 
 class RequestBase(shared.RequestBase, lib.RequestBase):
+    @property
+    def secret_key(self) -> str | None:
+        return self.str_mapping.get("secretKey")
+
+    def verify_title(self) -> None:
+        if self.str_mapping.get("loginTicket") and (
+            not self.secret_key
+            or TITLE_KEYS.get(TITLE_NAMES.get(self.game_id, "")) != self.secret_key
+        ):
+            raise SakeException(SakeCode.SECRET_KEY_INVALID.value, self.command_name)
+
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "RequestBase":
         data = lib.RequestBase.gs_parse(raw_request)
@@ -29,7 +41,7 @@ class RequestBase(shared.RequestBase, lib.RequestBase):
         )
         data_dict["platform"] = SakePlatform.Windows
         data_dict["game_id"] = data.int_mapping["gameid"]
-        data_dict["secret_key"] = data.str_mapping.get("secretKey")
+
         data_dict["table_id"] = data.str_mapping["tableid"]
         ticket = data.str_mapping.get("loginTicket")
         tokens = [

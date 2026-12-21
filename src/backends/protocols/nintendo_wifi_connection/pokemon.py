@@ -1,7 +1,8 @@
 """The one-time GameStats query wrapper shared by Pokémon GTS and Plaza."""
 
 import hmac
-import secrets
+import base64
+import re
 import time
 
 import sqlalchemy as sa
@@ -14,7 +15,6 @@ from backends.library.database.protocols.nintendo_wifi_connection import (
     DwcPkmnWrapperTokens,
 )
 from core.contracts.nintendo_wifi_connection.http import NintendoHttpPayload
-from core.contracts.nintendo_wifi_connection.pokemon import sign_token
 
 _MAX_TOKENS = 16384
 
@@ -32,7 +32,9 @@ def _error(reason: str) -> NintendoHttpPayload:
     return plain(f"error: {reason:<15}")
 
 
-def _challenge(db: Session, path: str, pid: int, ttl: int) -> NintendoHttpPayload:
+def _challenge(
+    db: Session, path: str, pid: int, ttl: int, expected: str
+) -> NintendoHttpPayload:
     # Serialize admission only. Atomic DELETE ... RETURNING consumes challenges
     # without blocking unrelated requests, even with multiple backend workers.
     db.execute(
@@ -47,7 +49,10 @@ def _challenge(db: Session, path: str, pid: int, ttl: int) -> NintendoHttpPayloa
         .execution_options(synchronize_session=False),
         {"now": now},
     )
-    token = secrets.token_hex(16)
+    if not re.fullmatch("[0-9a-f]{40}", expected):
+        return plain("invalid challenge", 400)
+    # Store the 20-byte expected response in the legacy varchar(32) column.
+    token = base64.b64encode(bytes.fromhex(expected)).decode()
     incoming = pg.insert(DwcPkmnWrapperTokens).from_select(
         ["path", "pid", "token", "expires_at"],
         sa.select(
@@ -89,25 +94,24 @@ def _challenge(db: Session, path: str, pid: int, ttl: int) -> NintendoHttpPayloa
     )
     if saved is None:
         return plain("too many pending challenges", 503)
-    return plain(token)
+    return plain("")
 
 
 def resolve(
     db: Session,
     request: fnt_gts.PokemonGTSRequest | fnt_plaza.PokemonPlazaRequest,
-    key: str,
     ttl: int = 300,
 ) -> NintendoHttpPayload | tuple[int, bytes]:
     """Call only after matching a known route. Never trust a raw body as a PID proof."""
     pid = request.pid
     if request.error == "pid" and request.proof is None:
         return _error("pid")
-    if not key:
+    if not request.configured:
         return plain("unconfigured title", 503)
     if request.proof is None:
         if request.error:
             return _error("data length")
-        return _challenge(db, request.path, pid, ttl)
+        return _challenge(db, request.path, pid, ttl, request.expected_proof)
     result = db.execute(
         sa.delete(DwcPkmnWrapperTokens)
         .where(
@@ -126,7 +130,7 @@ def resolve(
         return _error("token expired")
     supplied = request.proof
     if not supplied.isascii() or not hmac.compare_digest(
-        supplied.lower(), sign_token(key, result.token)
+        supplied.lower(), base64.b64decode(result.token).hex()
     ):
         return _error("incorrect hash")
     if request.payload is None:

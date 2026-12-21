@@ -1,3 +1,5 @@
+import hashlib
+import hmac
 import re
 from email.message import Message
 from email.parser import BytesHeaderParser
@@ -162,3 +164,22 @@ def prepare(request: Request):
     return request.model_dump(mode="json") | data.model_dump(
         mode="json", exclude={"headers"}
     )
+
+
+# Fixed wire format constant shared by all clients, unrelated to account hashes.
+CHECK_KEY = bytes.fromhex("ce4cf29a3d6be1c2619172b5cb298c8972d450ad")
+
+
+def check_reply(info: tuple[str, int, int, str], challenge: str) -> bytes:
+    mlid, num, latest, interval = info
+    flag = "0" * 33
+    if num:
+        state = (
+            f"wc24-mail-flag\n{mlid}\n".encode()
+            + num.to_bytes(8, "big")
+            + latest.to_bytes(8, "big")
+        )
+        flag = hashlib.sha256(state).hexdigest()[:33]
+    payload = f"{challenge}\n{mlid}\n{flag}\n{interval}".encode()
+    signature = hmac.new(CHECK_KEY, payload, "sha1").hexdigest()
+    return f"cd=100\nmsg=Success.\nres={signature}\nmail.flag={flag}\ninterval={interval}\n".encode()

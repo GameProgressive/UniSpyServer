@@ -41,6 +41,14 @@ class LoginProfileHandler(CmdHandlerBase):
         self._result_cls = LoginProfileResult
         self._response_cls = LoginProfileResponse
 
+    def _data_operate(self) -> None:
+        import hashlib
+
+        super()._data_operate()
+        self._result.cdkey_hash = hashlib.md5(
+            (self._request.cdkey or "").encode(), usedforsecurity=False
+        ).hexdigest()
+
 
 class LoginPs3CertHandler(CmdHandlerBase):
     _request: LoginPs3CertRequest

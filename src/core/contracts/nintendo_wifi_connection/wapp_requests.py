@@ -2,4 +2,4 @@ from . import http as http
 
 
 class WAPPRequest(http.Request):
-    pass
+    asset_etag: str = ""

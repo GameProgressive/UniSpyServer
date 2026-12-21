@@ -1,9 +1,8 @@
 """Crysis 2 telemetry uploads, retaining both the logical file and individual writes."""
 
-import hashlib
+import re
 import json
 import time
-import unicodedata
 from uuid import uuid4
 
 import sqlalchemy as sa
@@ -89,21 +88,6 @@ def _flag(value: str) -> bool:
     return normalized in ("1", "true")
 
 
-def _identity(fields: dict[str, str], is_server: bool) -> str:
-    digest = hashlib.sha256()
-    for key in ("session2", "client", "platform", "filename"):
-        value = fields[key]
-        binary = value.encode()
-        if not 1 <= len(binary) <= 1024 or any(
-            unicodedata.category(c) == "Cc" for c in value
-        ):
-            raise ValueError("Invalid telemetry identity")
-        digest.update(len(binary).to_bytes(8, "big"))
-        digest.update(binary)
-    digest.update(bytes([is_server]))
-    return digest.hexdigest()
-
-
 def store(db: Session, request: fnt.Crysis2Request) -> Crysis2Result:
     try:
         limit = int(
@@ -123,7 +107,13 @@ def store(db: Session, request: fnt.Crysis2Request) -> Crysis2Result:
         is_server = _flag(fields["isserver"])
         append = _flag(fields["append"])
         stream = _flag(fields.get("isstream", "0"))
-        identity = _identity(fields, is_server)
+        identity = request.logical_file_id
+        if not identity or not re.fullmatch("[0-9a-f]{64}", identity):
+            raise ValueError("Invalid file identifier")
+        if not all(
+            fields.get(k) for k in ("filename", "session2", "client", "platform")
+        ):
+            raise ValueError("Missing metadata")
     except (ValueError, KeyError):
         return Crysis2Result(status=400)
     upload_id = uuid4()

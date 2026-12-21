@@ -244,9 +244,7 @@ class PokemonPlazaHandler(HandlerBase[PokemonPlazaRequest]):
             )
         except ValueError:
             return NintendoHttpPayload(status=503)
-        result = resolve(
-            db, request, runtime_options.get("UNISPY_PKMN_PLAZA_KEY", ""), ttl
-        )
+        result = resolve(db, request, ttl)
         if isinstance(result, NintendoHttpPayload):
             return result
         pid, body = result

@@ -2,11 +2,9 @@
 
 import re
 
-from cryptography.fernet import Fernet, InvalidToken
 from sqlalchemy.orm import Session
 
 from backends.services.chat.rooms import NotOwner, RoomDirectory, RoomLimit, TitleTaken
-from core.settings import runtime_options
 
 from . import data as storage
 from .common import Params, authenticated
@@ -27,10 +25,6 @@ def _valid(title: str) -> bool:
         and re.fullmatch("[a-zA-Z0-9_]{0,16}", parts[2]) is not None
         and re.fullmatch("[a-fA-F0-9]{1,8}", parts[3]) is not None
     )
-
-
-def _cipher() -> Fernet:
-    return Fernet(runtime_options.get("UNISPY_ARCADE_ROOM_KEY", "").encode())
 
 
 def command(db: Session, p: Params) -> str:
@@ -59,22 +53,19 @@ def command(db: Session, p: Params) -> str:
             if cmd == "getdesc":
                 return "OK_GETDESC\\" + room.title
             secret = room.encrypted_password
-            password = _cipher().decrypt(secret).decode() if secret else ""
-            return "OK_GETPW\\" + password
+            return "OK_GETPW" + chr(92) + (secret.decode("ascii") if secret else "")
         except NotOwner:
             return "ERR_NOTOWNER\\You do not own that User Room"
-        except (ValueError, InvalidToken):
+        except ValueError:
             return "ERR_FAILURE\\Internal error"
     title = p.get("title", "").strip()
     if not _valid(title):
         return "ERR_NODESC\\A User Room needs a title"
-    password = p.get("privpw", "").strip()
-    if len(password) > 32 or re.search(r"[\\\r\n]", password):
-        return "ERR_FAILURE\\Invalid User Room password"
-    try:
-        encrypted = _cipher().encrypt(password.encode()) if password else None
-    except ValueError:
-        return "ERR_FAILURE\\Private rooms unavailable"
+    if p.get("room_error") == "invalid":
+        return "ERR_FAILURE" + chr(92) + "Invalid User Room password"
+    if p.get("room_error"):
+        return "ERR_FAILURE" + chr(92) + "Private rooms unavailable"
+    encrypted = p.get("room_token", "").encode("ascii") or None
     try:
         channel = directory.save(
             title, encrypted, channel=channel if cmd == "modify" else None
@@ -87,4 +78,4 @@ def command(db: Session, p: Params) -> str:
         return "ERR_TITLEINUSE\\That User Room title is already in use"
     if cmd == "create":
         return f"OK_CREATE\\{channel}\\{title}"
-    return f"OK_MODIFY\\{channel}\\{title}" + ("\\" + password if password else "")
+    return f"OK_MODIFY\\{channel}\\{title}"

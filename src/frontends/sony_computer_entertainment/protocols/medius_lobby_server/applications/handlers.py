@@ -1,3 +1,4 @@
+from frontends.library.passwords import derive, lookup
 from ..abstractions.handler import CmdHandlerBase
 from ..contracts import requests, responses, results
 
@@ -85,11 +86,32 @@ class CreateGameHandler(CmdHandlerBase):
     _response: responses.CreateGameResponse
     _result: results.CreateGameResult
 
+    def _data_operate(self):
+        from base64 import urlsafe_b64decode, urlsafe_b64encode
+
+        item = self.fields["application"]
+        if raw := item["game_password"]:
+            item["game_password"] = urlsafe_b64encode(
+                derive(urlsafe_b64decode(raw), rounds=100000)
+            ).decode()
+        super()._data_operate()
+
 
 class JoinGameHandler(CmdHandlerBase):
     _request: requests.JoinGameRequest
     _response: responses.JoinGameResponse
     _result: results.JoinGameResult
+
+    def _data_operate(self):
+        from base64 import urlsafe_b64decode, urlsafe_b64encode
+
+        item = self.fields["application"]
+        raw, item["game_password"] = item["game_password"], ""
+        if raw:
+            item["game_password"] = urlsafe_b64encode(
+                derive(urlsafe_b64decode(raw), lookup(self), rounds=100000)
+            ).decode()
+        super()._data_operate()
 
 
 class ReportGameHandler(CmdHandlerBase):

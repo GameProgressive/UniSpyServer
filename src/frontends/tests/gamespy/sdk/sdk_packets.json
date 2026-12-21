@@ -32,7 +32,6 @@
     "result": {
       "client_remote_ip": "127.0.0.1",
       "flag": 64,
-      "game_secret_key": "HA6zkS",
       "keys": [
         "hostname",
         "numplayers"

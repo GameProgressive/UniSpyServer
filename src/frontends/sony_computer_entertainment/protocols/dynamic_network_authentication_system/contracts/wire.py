@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from hashlib import sha1, sha256
 from pathlib import Path
 
+from cryptography.exceptions import InvalidTag, UnsupportedAlgorithm
+from . import keys
 from cryptography.hazmat.decrepit.ciphers.algorithms import TripleDES
 from cryptography.hazmat.primitives.ciphers import Cipher, modes
 
@@ -115,6 +117,31 @@ def exchange(name, request: Request, send) -> Response:
     ready = None
     admin = request.path == "/dnas/titles" or request.path.startswith("/dnas/titles/")
     connect_request = request.path.endswith("_i-connect")
+    if admin and request.method == "POST" and len(body) <= 65536:
+        try:
+            fields = json.loads(body)
+            if not isinstance(fields, dict):
+                raise ValueError
+            pem = fields.pop("private_pem", None)
+            if pem is not None:
+                if (
+                    fields.get("key_ref") != "explicit"
+                    or not isinstance(pem, str)
+                    or not isinstance(fields.get("title_id"), str)
+                ):
+                    raise ValueError
+                data.sealed_key = keys.seal(fields["title_id"], pem.encode())
+            clean = json.dumps(fields).encode()
+        except (
+            OSError,
+            TypeError,
+            KeyError,
+            ValueError,
+            RecursionError,
+            UnsupportedAlgorithm,
+        ):
+            clean = b"{}"
+        request = request.model_copy(update={"body": clean})
     if not admin and len(body) <= 65536:
         if connect_request and len(body) >= 0x134:
             data.kind = body[:4]
@@ -126,7 +153,9 @@ def exchange(name, request: Request, send) -> Response:
                     ready = material(generated=True)
                 except (OSError, TypeError, ValueError, RecursionError):
                     pass
-                data.can_generate = ready is not None
+                data.can_generate = bool(
+                    runtime_options.get("UNISPY_SCE_DNAS_MASTER_SEED_FILE")
+                )
         elif not connect_request and len(body) >= 35:
             data.kind = body[:4]
             data.title = body[27:35]
@@ -138,7 +167,16 @@ def exchange(name, request: Request, send) -> Response:
     out = send(request, data)
     try:
         if out.layout == "connect" and ready is not None:
-            out.body = connect(body, ready, out.token, out.body)
+            token = (out.token_prefix + data.fingerprint).encode("ascii")
+            key = keys.resolve(data.title.hex(), out.sealed_key or None)
+            rendered = connect(body, ready, token, keys.issue_signature(key, token))
+            data.token_hash = sha256(token).digest()
+            data.sealed_key = out.sealed_key
+            data.token_prefix = out.token_prefix
+            out = send(request, data)
+            if out.layout != "connect":
+                raise ValueError("Session refused")
+            out.body = rendered
         elif out.layout == "template":
             out.body = wrap(body, out.body, material())
         elif out.layout == "follow":
@@ -150,6 +188,15 @@ def exchange(name, request: Request, send) -> Response:
             out.body = others(body, out.body, tail)
         elif out.layout != "plain":
             raise ValueError("Invalid response")
-    except (OSError, TypeError, ValueError, RecursionError):
+    except (
+        OSError,
+        TypeError,
+        ValueError,
+        RecursionError,
+        InvalidTag,
+        UnsupportedAlgorithm,
+    ):
         return Response(status=503, body=b"service unavailable")
-    return Response.model_validate(out.model_dump(exclude={"layout", "token"}))
+    return Response.model_validate(
+        out.model_dump(exclude={"layout", "token_prefix", "sealed_key"})
+    )

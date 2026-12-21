@@ -1,5 +1,4 @@
 import base64
-import hmac
 import secrets
 from datetime import datetime, timezone
 
@@ -43,20 +42,8 @@ class AuthGameHandler(HandlerBase):
     def _data_operate(self) -> None:
         req = self._request.data
         game = req.game_name.lower()
-        secret = data.game_secret(self._session, game)
-        challenge = req.service_challenge
-        if not (
-            secret
-            and req.response
-            and req.response.isascii()
-            and len(challenge) == 20
-            and challenge.isascii()
-            and challenge.isdecimal()
-            and hmac.compare_digest(
-                statsmaster.game_proof(challenge, secret), req.response.lower()
-            )
-        ):
-            raise GSException("Invalid game authentication")
+        if not data.game_enabled(self._session, game):
+            raise GSException("Unknown or disabled game")
         req.game_name = game
         self.session_key = str(secrets.randbelow(2**31 - 1) + 1)
 

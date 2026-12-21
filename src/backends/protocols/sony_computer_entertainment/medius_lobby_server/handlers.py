@@ -311,6 +311,28 @@ class JoinGameHandler(ServiceHandler):
     ) -> Reply:
         return _messages([games.join(db, ch, payload)])
 
+    def _data_operate(self) -> None:
+        request = self._request.data
+        if not request.salt_lookup:
+            return super()._data_operate()
+        db = self._session
+        ch = load(db, request, "mls")
+        world = request.application.world
+        salt = ""
+        if ch.established and ch.account_id is not None:
+            rows = storage.select_mls_game_worlds_join(
+                db, {"app": ch.app_id, "world": world, "account": ch.account_id}
+            )
+            salt = next(
+                (
+                    r.game_password[:32]
+                    for r in rows
+                    if r.world_id == world and r.game_password
+                ),
+                "",
+            )
+        self._result = api.JoinGameResult(password_salt=salt)
+
 
 class ReportGameHandler(ServiceHandler):
     _request: req.ReportGameRequest

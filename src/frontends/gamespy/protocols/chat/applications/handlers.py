@@ -1,3 +1,4 @@
+from frontends.gamespy.library.title_keys import TITLE_KEYS
 from frontends.gamespy.library.encryption.gs_encryption import ChatCrypt
 
 from ..abstractions.contracts import (
@@ -133,6 +134,12 @@ class CryptHandler(CmdHandlerBase):
         self._result_cls = CryptResult
 
     def _data_operate(self) -> None:
+        from core.contracts.chat.exceptions import ChatException
+
+        key = TITLE_KEYS.get(self._request.gamename)
+        if not key:
+            raise ChatException("Unknown game compatibility key")
+        self._title_key = key
         super()._data_operate()
         self._client.info.gamename = self._request.gamename
 
@@ -141,7 +148,7 @@ class CryptHandler(CmdHandlerBase):
 
     def _response_send(self) -> None:
         super()._response_send()
-        self._client.crypto = ChatCrypt(self._result.secret_key)
+        self._client.crypto = ChatCrypt(self._title_key)
 
 
 class GetKeyHandler(CmdHandlerBase):

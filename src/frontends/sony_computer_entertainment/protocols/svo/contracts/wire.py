@@ -1,3 +1,4 @@
+import hashlib
 import re
 
 from core.contracts.gateway import Request, Response
@@ -41,13 +42,24 @@ def exchange(name, request: Request, call) -> Response:
     data = Command(
         name=name, signature=sig, language=lang, application_id=app_id, auth_key=auth
     )
-    return call(
+    if request.path.split("/", 2)[1] != "WARHAWK_SVML":
+        return Response(status=404, headers={"content-type": "text/xml"})
+    client_mac = request.headers.get("x-svomac", "")
+    if len(client_mac) != 32 or not client_mac.isascii():
+        return Response(status=403, headers={"content-type": "text/xml"})
+    reply = call(
         request.model_copy(
             update={
                 "body": b"",
                 "query": "",
-                "headers": {"x-svomac": request.headers.get("x-svomac", "")},
+                "headers": {},
             }
         ),
         data,
     )
+    if reply.status != 502:
+        reply.headers["x-svomac"] = hashlib.md5(
+            client_mac.encode() + b"sp9ck0348sld00000000000000000000",
+            usedforsecurity=False,
+        ).hexdigest()
+    return reply

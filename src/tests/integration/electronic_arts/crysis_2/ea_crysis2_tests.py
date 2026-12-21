@@ -21,6 +21,7 @@ from core.contracts.gateway import Request
 from core.settings import runtime_options
 from frontends.electronic_arts.protocols.crysis_2.contracts import crysis
 from frontends.electronic_arts.protocols.crysis_2.contracts import crysis_codec as codec
+from frontends.electronic_arts.protocols.crysis_2.contracts.requests import _identity
 from tests.integration.support.protocol_helpers import in_session
 
 handle = in_session(Crysis2Handler, Crysis2Request)
@@ -39,15 +40,13 @@ class CodecTests(unittest.TestCase):
 
     def test_identity(self):
         fields = {"session2": "a", "client": "bc", "platform": "pc", "filename": "x"}
-        first = telemetry._identity(fields, False)
+        first = _identity(fields, False)
         for key in fields:
-            self.assertNotEqual(
-                first, telemetry._identity({**fields, key: "different"}, False)
-            )
-        self.assertNotEqual(first, telemetry._identity(fields, True))
+            self.assertNotEqual(first, _identity({**fields, key: "different"}, False))
+        self.assertNotEqual(first, _identity(fields, True))
         self.assertNotEqual(
             first,
-            telemetry._identity({**fields, "session2": "ab", "client": "c"}, False),
+            _identity({**fields, "session2": "ab", "client": "c"}, False),
         )
 
 

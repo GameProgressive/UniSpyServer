@@ -41,7 +41,6 @@ def create_v2_client() -> Client:
             {
                 "client_remote_ip": "127.0.0.1",
                 "flag": 64,
-                "game_secret_key": "123567",
                 "servers_info": [],
                 "keys": [],
             }

@@ -19,7 +19,7 @@ from core.settings import runtime_options
 
 from . import data as storage
 from . import formats
-from .mail import build_mail, message_type
+from .mail import message_type
 from .requests import MKWRaceRequest
 from .responses import MKWRaceResponse
 from .soap import soap
@@ -242,7 +242,7 @@ def _operator(db: Session, request: Request) -> MKWRaceResult:
         raise TypeError
     if resource == "wc24-mail":
         return MKWRaceResult(
-            body=json.dumps(build_mail(data)).encode(),
+            body=b"",
             headers={"content-type": "application/json"},
         )
     game = _integer(data["game_id"], 1)

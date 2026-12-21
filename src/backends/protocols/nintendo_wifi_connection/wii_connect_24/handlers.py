@@ -2,10 +2,9 @@
 
 from core.settings import runtime_options
 import base64
-import hashlib
 import json
 import re
-from email.utils import formatdate, parsedate_to_datetime
+from email.utils import formatdate
 from urllib.parse import parse_qsl, unquote
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -45,18 +44,6 @@ def _download(db: Session, request: Request) -> WiiConnect24Result:
         return WiiConnect24Result(status=404)
     timestamp = int(row.updated_at.timestamp())
     headers = {"etag": row.etag, "last-modified": formatdate(timestamp, usegmt=True)}
-    if "if-none-match" in request.headers:
-        if any(
-            part.strip() in ("*", row.etag)
-            for part in request.headers["if-none-match"].split(",")
-        ):
-            return WiiConnect24Result(status=304, headers=headers)
-    elif since := request.headers.get("if-modified-since"):
-        try:
-            if parsedate_to_datetime(since).timestamp() >= timestamp:
-                return WiiConnect24Result(status=304, headers=headers)
-        except (ValueError, OverflowError, OSError):
-            pass
     headers.update({"server": "WiiConnect24", "content-type": row.content_type})
     return WiiConnect24Result(headers=headers, body=bytes(row.body))
 
@@ -128,7 +115,9 @@ def _operator(db: Session, request: fnt.WiiConnect24Request) -> WiiConnect24Resu
         ctype = (data.get("content_type") or "").strip()
         if not re.fullmatch(r"[ -~]{1,128}", ctype):
             ctype = "application/octet-stream"
-        etag = '"' + hashlib.sha256(body).hexdigest() + '"'
+        etag = request.asset_etag
+        if not re.fullmatch(r'"[0-9a-f]{64}"', etag):
+            raise ValueError
         storage.insert_wc24_download_content(
             db, {"key": key, "body": body, "etag": etag, "ctype": ctype}
         )

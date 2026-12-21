@@ -54,9 +54,7 @@ class P2PGroupRoomListHandler(HandlerBase):
         super().__init__(request)
 
     def _data_operate(self):
-        self._secret_key = data.get_secret_key(
-            self._request.data.game_name, self._session
-        )
+        data.require_game(self._request.data.game_name, self._session)
         self._caches = data.get_peer_group_channel(
             self._request.data.game_name, self._session
         )
@@ -69,7 +67,6 @@ class P2PGroupRoomListHandler(HandlerBase):
         self._result = P2PGroupRoomListResult(
             client_remote_ip=self._request.info.client_ip,
             flag=GameServerFlags.HAS_KEYS_FLAG,
-            game_secret_key=self._secret_key,
             peer_room_info=self._caches,
             keys=self._request.data.keys,
         )
@@ -79,13 +76,10 @@ class ServerMainListHandler(HandlerBase):
     _request: ServerListRequest
     _result: ServerMainListResult
     _caches: list[GameServerInfo]
-    _secret_key: str
     response: ServerMainListResponse
 
     def _data_operate(self):
-        self._secret_key = data.get_secret_key(
-            self._request.data.game_name, self._session
-        )
+        data.require_game(self._request.data.game_name, self._session)
         self._caches = data.get_server_info_list_with_game_name(
             self._request.data.game_name, self._session
         )
@@ -108,7 +102,6 @@ class ServerMainListHandler(HandlerBase):
             self._caches = cast(list[GameServerInfo], self._caches)
         self._result = ServerMainListResult(
             client_remote_ip=self._request.info.client_ip,
-            game_secret_key=self._secret_key,
             servers_info=self._caches,
             keys=self._request.data.keys,
         )
@@ -121,9 +114,7 @@ class ServerFullInfoListHandler(HandlerBase):
     response: ServerFullInfoListResponse
 
     def _data_operate(self):
-        self._secret_key = data.get_secret_key(
-            self._request.data.game_name, self._session
-        )
+        data.require_game(self._request.data.game_name, self._session)
         self._caches = data.get_server_info_list_with_game_name(
             self._request.data.game_name, self._session
         )
@@ -137,7 +128,6 @@ class ServerFullInfoListHandler(HandlerBase):
         all_keys = list(self._caches[0].data) if self._caches else []
         self._result = ServerFullInfoListResult(
             client_remote_ip=self._request.info.client_ip,
-            game_secret_key=self._secret_key,
             servers_info=self._caches,
             keys=all_keys,
         )

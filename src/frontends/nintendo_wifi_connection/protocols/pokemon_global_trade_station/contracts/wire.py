@@ -9,4 +9,7 @@ def exchange(name, request, path, post):
         return query
     del envelope["query"]
     envelope.update(query.model_dump(mode="json", exclude={"headers"}))
-    return post(path, envelope)
+    generation = 4 if request.path.startswith("/pokemondpds/") else 5
+    return pokemon.dispatch(
+        query, path, envelope, post, f"UNISPY_PKMN_GTS_GEN{generation}_KEY"
+    )

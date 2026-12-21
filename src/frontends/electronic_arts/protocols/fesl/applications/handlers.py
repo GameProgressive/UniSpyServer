@@ -1,3 +1,4 @@
+from frontends.library.passwords import derive, lookup
 from ..abstractions.handler import CmdHandlerBase
 from ..contracts import requests, responses, results
 
@@ -60,6 +61,20 @@ class LoginHandler(CmdHandlerBase):
     _request: requests.LoginRequest
     _response: responses.LoginResponse
     _result: results.LoginResult
+
+    def _data_operate(self):
+        from base64 import b64encode
+
+        frame = self.fields.get("frame")
+        if frame and (raw := frame["fields"].pop("password", None)):
+            salt = lookup(self)
+            if salt == "remote":
+                if len(raw) == 6 and raw.isascii() and raw.isdigit():
+                    frame["fields"]["password"] = raw
+            elif salt:
+                data = derive(raw.encode(), salt)
+                frame["fields"]["password"] = b64encode(data[16:]).decode()
+        super()._data_operate()
 
 
 class GameSpyPreAuthHandler(CmdHandlerBase):

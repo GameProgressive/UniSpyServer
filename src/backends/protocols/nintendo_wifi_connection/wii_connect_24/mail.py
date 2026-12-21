@@ -1,7 +1,6 @@
 """WiiConnect24 mail protocol. Only local, registered Wii recipients are queued."""
 
 import hashlib
-import hmac
 import json
 import re
 import secrets
@@ -24,8 +23,6 @@ from core.settings import runtime_options
 
 MAX_MAIL = 203776
 MLID = re.compile(r"w[0-9]{16}")
-# Fixed wire format constant shared by all clients, unrelated to account hashes.
-CHECK_KEY = bytes.fromhex("ce4cf29a3d6be1c2619172b5cb298c8972d450ad")
 CGI = {"account": 310, "check": 320, "send": 330, "receive": 340, "delete": 350}
 
 
@@ -97,17 +94,10 @@ def _check(
         .where(DwcWc24Mail.recipient_mlid == sa.bindparam("id")),
         {"id": mlid},
     ).one()
-    flag = "0" * 33
-    if num:
-        state = (
-            f"wc24-mail-flag\n{mlid}\n".encode()
-            + num.to_bytes(8, "big")
-            + latest.to_bytes(8, "big")
-        )
-        flag = hashlib.sha256(state).hexdigest()[:33]
-    payload = f"{challenge}\n{mlid}\n{flag}\n{interval}".encode()
-    signature = hmac.new(CHECK_KEY, payload, "sha1").hexdigest()
-    return _response(res=signature, **{"mail.flag": flag}, interval=interval)
+    return WiiConnect24Result(
+        mail_check=(mlid, num, latest or 0, interval),
+        headers={"content-type": "text/plain;charset=utf-8", "server": "WiiConnect24"},
+    )
 
 
 def store(db: Session, sender: str, letter: Letter) -> int:

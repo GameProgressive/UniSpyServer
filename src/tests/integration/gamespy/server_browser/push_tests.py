@@ -41,7 +41,7 @@ class PushTests(unittest.TestCase):
             patch.object(self.client.connection, "send", side_effect=self.frames.append)
         )
         self.servers = []
-        self.enterContext(patch.object(data, "get_secret_key", return_value="123567"))
+        self.enterContext(patch.object(data, "require_game"))
         self.enterContext(
             patch.object(
                 data,
@@ -113,11 +113,11 @@ class PushTests(unittest.TestCase):
         self.assertEqual(update.sending_buffer[2:10], b"\2\x50\xc0\0\x02\x0a\x19\x65")
         self.assertTrue(update.sending_buffer.endswith(b"\0\7\0"))
         first = b"0123456789abcdinitial"
-        crypt = EnctypeX("123567", "abcdefgh")
+        crypt = EnctypeX("HA6zkS", "abcdefgh")
         frames = [first, update.sending_buffer, delete.sending_buffer]
         self.assertEqual(
             b"".join(crypt.encrypt(frame) for frame in frames),
-            EnctypeX("123567", "abcdefgh").encrypt(b"".join(frames)),
+            EnctypeX("HA6zkS", "abcdefgh").encrypt(b"".join(frames)),
         )
 
     def test_geoip(self):

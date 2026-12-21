@@ -2,6 +2,7 @@
 
 from core.settings import runtime_options
 import hashlib
+import re
 import hmac
 import secrets
 import string
@@ -37,16 +38,16 @@ def _token() -> str:
     )
 
 
-def _password(password: str, salt: bytes) -> str:
-    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 600_000)
-    return f"pbkdf2_sha256$600000${salt.hex()}${digest.hex()}"
+def _valid(value: str) -> bool:
+    return bool(
+        re.fullmatch(r"pbkdf2_sha256\$600000\$[0-9a-f]{32}\$[0-9a-f]{64}", value)
+    )
 
 
-def _verify(password: str, encoded: str) -> bool:
-    if not encoded.startswith("pbkdf2_sha256$600000$"):
-        return False
-    salt = bytes.fromhex(encoded.split("$")[2])
-    return hmac.compare_digest(_password(password, salt), encoded)
+def _encoded(candidate: str) -> str:
+    if not re.fullmatch("[0-9a-f]{96}", candidate):
+        raise ValueError("Invalid verifier")
+    return f"pbkdf2_sha256$600000${candidate[:32]}${candidate[32:]}"
 
 
 def _configured_password(username: str) -> str | None:
@@ -74,7 +75,7 @@ def _register(
         db,
         {
             "name": username,
-            "hash": _password(password, secrets.token_bytes(16)),
+            "hash": _encoded(password),
             "kind": account_type,
             "created": int(time.time()),
         },
@@ -107,7 +108,10 @@ def _login(db: Session, ch: Channel, data: Application) -> bytes:
     account = storage.find_account(db, username)
     created = None
     if account is None and (configured := _configured_password(username)):
-        _register(db, username, configured, 1)
+        # Bootstrap a legacy operator-configured account using only its local secret.
+        salt = bytes.fromhex(password[:32])
+        expected = hashlib.pbkdf2_hmac("sha256", configured.encode(), salt, 600_000)
+        _register(db, username, (salt + expected).hex(), 1)
         account = storage.find_account(db, username)
     if account is None and runtime_options.get(
         "UNISPY_MAS_AUTO_CREATE_ACCOUNTS", "true"
@@ -117,7 +121,9 @@ def _login(db: Session, ch: Channel, data: Application) -> bytes:
         account = storage.find_account(db, username)
     if account is None:
         return fail(-998)
-    if account.accountid != created and not _verify(password, account.password):
+    if account.accountid != created and not hmac.compare_digest(
+        _encoded(password), account.password
+    ):
         return fail(-978)
     addresses = _address("MLS", 1, 10078) + _address("NAT", 3, 10070)
     ch.account_id = account.accountid
@@ -364,6 +370,15 @@ class LoginHandler(ServiceHandler):
             return Reply()
         data = payload
         return Reply(records=[record(10, _login(db, ch, data))])
+
+    def _data_operate(self) -> None:
+        request = self._request.data
+        if not request.salt_lookup:
+            return super()._data_operate()
+        db = self._session
+        row = storage.find_account(db, request.application.name)
+        salt = row.password.split("$")[2] if row and _valid(row.password) else ""
+        self._result = api.LoginResult(password_salt=salt)
 
 
 class LogoutHandler(ServiceHandler):

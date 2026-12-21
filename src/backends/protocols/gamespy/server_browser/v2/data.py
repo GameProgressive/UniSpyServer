@@ -20,9 +20,7 @@ from core.contracts.server_browser.v2.exceptions import (
 )
 
 
-def get_secret_key(game_name: str, session: Session) -> str:
-    result = session.query(Games.secret_key).where(Games.game_name == game_name).first()
-    secret_key = result[0] if result is not None else None
-    if secret_key is None:
-        raise SBException(f"{game_name} secret key not found in database")
-    return secret_key
+def require_game(game_name: str, session: Session) -> None:
+    result = session.query(Games.game_id).where(Games.game_name == game_name).first()
+    if result is None:
+        raise SBException(f"Unknown game {game_name}")

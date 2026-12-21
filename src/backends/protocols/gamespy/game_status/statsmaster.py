@@ -38,15 +38,6 @@ _HANDICAPS = (
 _LOAD = Callable[[int, int], dict]
 
 
-def game_proof(challenge: str, secret: str) -> str:
-    value = 0
-    for byte in challenge.encode("ascii"):
-        value = (value * -1664117991 + byte) & 0xFFFFFFFF
-    if value >= 2**31:
-        value -= 2**32
-    return hashlib.md5(f"{value}{secret}".encode()).hexdigest()
-
-
 def player_proof(value: int, secret: str) -> str:
     challenge = bytes(
         ord(ch) + 17 + i for i, ch in enumerate(f"{value & 0xFFFFFFFF:08x}")

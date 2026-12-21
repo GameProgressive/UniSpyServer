@@ -41,7 +41,6 @@ class ServerListUpdateOptionRequestBase(RequestBase):
 class ServerListUpdateOptionResultBase(ResultBase):
     client_remote_ip: str
     flag: GameServerFlags
-    game_secret_key: str
     keys: list[str]
 
 

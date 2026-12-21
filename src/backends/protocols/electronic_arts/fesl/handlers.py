@@ -226,6 +226,16 @@ class LoginHandler(ServiceHandler):
     def run(self, db: Session, request: fnt.RequestBase) -> Reply:
         return _transaction(db, request, account.login)
 
+    def _data_operate(self) -> None:
+        request = self._request.data
+        if not request.salt_lookup:
+            return super()._data_operate()
+        db = self._session
+        salt = (
+            account.login_salt(db, request.frame.get("name")) if request.frame else ""
+        )
+        self._result = api.LoginResult(password_salt=salt)
+
 
 class GameSpyPreAuthHandler(ServiceHandler):
     _request: req.GameSpyPreAuthRequest

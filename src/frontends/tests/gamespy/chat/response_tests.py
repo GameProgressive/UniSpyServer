@@ -68,7 +68,7 @@ class GeneralResponseTests(unittest.TestCase):
         )
 
     def test_crypt(self):
-        result = CryptResult(secret_key="secret")
+        result = CryptResult()
         response = CryptResponse(result)
         response.build()
         self.assertEqual(

@@ -102,8 +102,10 @@ class CompetitionTests(unittest.TestCase):
         from cryptography.hazmat.primitives import hashes
         from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
-        from core.contracts.web_services.auth.certificate import (
+        from frontends.gamespy.protocols.web_services.modules.auth.certificate import (
             server_data,
+        )
+        from core.contracts.web_services.auth.certificate import (
             signed_data,
         )
 

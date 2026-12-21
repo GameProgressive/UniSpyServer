@@ -1,13 +1,9 @@
-import hashlib
-
 from core.contracts.gateway import Message
 
 
-def sign_token(key: str, token: str) -> str:
-    return hashlib.sha1((key + token).encode()).hexdigest()
-
-
 class Query(Message):
+    configured: bool = False
+    expected_proof: str = ""
     size: int = 0
     search: tuple[int, int, int, int, int] | None = None
     criteria: tuple[int, int, int, int, int, int, int] | None = None

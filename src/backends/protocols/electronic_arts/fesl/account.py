@@ -23,6 +23,13 @@ _FAILED: Fields = {
 }
 
 
+def login_salt(db: Session, name: str) -> str:
+    if game_auth.remote():
+        return "remote"
+    rows = storage.select_fesl_personas(db, {"login": name}).mappings().all()
+    return credentials.salt_hex(rows[0]["password_verifier"]) if len(rows) == 1 else ""
+
+
 def login(db: Session, connection_id: str, frame: Frame) -> Fields:
     login, password = frame.get("name"), frame.get("password")
     if not login or not password:

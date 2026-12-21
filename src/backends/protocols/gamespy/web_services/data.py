@@ -64,7 +64,7 @@ def authenticate_profile(
     password: str,
     cdkey: str | None,
     session: Session,
-) -> tuple[int, int, str, str, str] | None:
+) -> tuple[int, int, str, str] | None:
 
     if not password or not game_auth.allows_password(password):
         return None
@@ -96,7 +96,6 @@ def authenticate_profile(
         profile.id,
         profile.nick,
         sub.unique_nick or profile.nick,
-        hashlib.md5((cdkey or "").encode()).hexdigest(),
     )
 
 
@@ -193,14 +192,6 @@ def _owner(session: Session, req) -> int:
         if key.lower() == "sessiontoken"
     ]
     if ticket and not tokens and ticket == req.login_ticket:
-        if (
-            not game.secret_key
-            or not req.secret_key
-            or not hmac.compare_digest(
-                game.secret_key.encode(), req.secret_key.encode()
-            )
-        ):
-            raise SakeException(SakeCode.SECRET_KEY_INVALID.value, req.command_name)
         profile_id = resolve(ticket, session)
         owner = session.scalar(
             select(Profiles.id)

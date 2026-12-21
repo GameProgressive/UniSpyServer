@@ -6,3 +6,4 @@ import core.contracts.web_command as web_command
 
 class Crysis2Request(gateway.FlatRequest, web_command.WebCommand):
     listener: Literal["Crysis2"] = "Crysis2"
+    logical_file_id: str | None = None

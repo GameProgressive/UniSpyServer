@@ -1,5 +1,14 @@
-def exchange(name, request, path, post):
-    envelope = request.model_dump(mode="json")
-    from .mail import prepare
+from frontends.nintendo_wifi_connection.cache import exchange_asset
+from .mail import prepare
 
-    return post(path, prepare(request))
+
+def exchange(name, request, path, post):
+    envelope = prepare(request)
+    return exchange_asset(
+        request,
+        path,
+        post,
+        envelope,
+        "/internal/wiiconnect24/download-content",
+        wapp=False,
+    )

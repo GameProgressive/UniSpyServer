@@ -9,4 +9,4 @@ def exchange(name, request, path, post):
         return query
     del envelope["query"]
     envelope.update(query.model_dump(mode="json", exclude={"headers"}))
-    return post(path, envelope)
+    return pokemon.dispatch(query, path, envelope, post, "UNISPY_PKMN_PLAZA_KEY")
