@@ -19,20 +19,20 @@ from . import responses as res
 
 def _hello(server: bool, domain: str, timeout: int) -> dict[str, object]:
     return {
-        "domainPartition.domain": domain,
-        "domainPartition.subDomain": (
+        "domain_partition_domain": domain,
+        "domain_partition_sub_domain": (
             runtime_options.get("UNISPY_FESL_SERVER_SUBDOMAIN", "bfwest-server")
             if server
             else runtime_options.get("UNISPY_FESL_CLIENT_SUBDOMAIN", "bfwest-dedicated")
         ),
-        "activityTimeoutSecs": timeout,
+        "activity_timeout_secs": timeout,
         "server_time": datetime.now(UTC).timestamp(),
-        "messengerIp": runtime_options.get(
+        "messenger_ip": runtime_options.get(
             "UNISPY_FESL_MESSENGER_HOST", "messaging.ea.com"
         ),
-        "messengerPort": runtime_options.get("UNISPY_FESL_MESSENGER_PORT", "13505"),
-        "theaterIp": runtime_options.get("UNISPY_FESL_THEATER_HOST", "127.0.0.1"),
-        "theaterPort": (
+        "messenger_port": runtime_options.get("UNISPY_FESL_MESSENGER_PORT", "13505"),
+        "theater_ip": runtime_options.get("UNISPY_FESL_THEATER_HOST", "127.0.0.1"),
+        "theater_port": (
             runtime_options.get("UNISPY_FESL_THEATER_SERVER_PORT", "18056")
             if server
             else runtime_options.get("UNISPY_FESL_THEATER_CLIENT_PORT", "18275")
@@ -44,14 +44,14 @@ def _title(db: Session, domain: str, txn: str) -> dict[str, object]:
     data = storage.select_fesl_title_data(db, {"domain": domain}).mappings().first()
     if txn == "GetTelemetryToken":
         return {
-            "telemetryToken": data["telemetry_token"] if data else "",
+            "telemetry_token": data["telemetry_token"] if data else "",
             "enabled": data["telemetry_enabled"] if data else "",
             "disabled": data["telemetry_disabled"] if data else "",
             "filters": data["telemetry_filters"] if data else "",
         }
     sites = data["ping_sites"] if data else []
     fields: dict[str, object] = {
-        "minPingSitesToPing": data["min_ping_sites_to_ping"] if data else 0,
+        "min_ping_sites_to_ping": data["min_ping_sites_to_ping"] if data else 0,
         "sites": sites,
     }
     return fields
@@ -76,10 +76,8 @@ def _transaction(
     seq = _lease(db, request)
     if seq is None:
         return Reply(close=True)
-    frame = request.frame
-    assert frame is not None
     cid = request.connection_id
-    values = operation(db, cid, frame)
+    values = operation(db, cid, request)
     if goodbye:
         storage.delete_fesl_sessions_2(db, {"cid": cid})
         return Reply(values=values, close=True)
@@ -173,7 +171,9 @@ class HelloHandler(ServiceHandler):
         return _transaction(
             db,
             request,
-            lambda db, cid, f: _hello(request.path == "/server", _domain(), _timeout()),
+            lambda db, cid, f: _hello(
+                request.listener == "FESLServer", _domain(), _timeout()
+            ),
         )
 
 
@@ -186,7 +186,7 @@ class GoodbyeHandler(ServiceHandler):
         return _transaction(
             db,
             request,
-            lambda db, cid, f: dict(reason="GOODBYE_CLIENT_NORMAL", message="n/a"),
+            lambda db, cid, f: {"disconnected": True},
             goodbye=True,
         )
 
@@ -224,7 +224,9 @@ class LoginHandler(ServiceHandler):
         return _transaction(
             db,
             request,
-            lambda db, cid, frame: account.login(db, cid, frame, request.issued_token),
+            lambda db, cid, command: account.login(
+                db, cid, command, request.issued_token
+            ),
         )
 
     def _data_operate(self) -> None:
@@ -232,11 +234,7 @@ class LoginHandler(ServiceHandler):
         if not request.envelope_lookup:
             return super()._data_operate()
         db = self._session
-        salt = (
-            account.login_envelope(db, request.frame.fields.get("name", ""))
-            if request.frame
-            else ""
-        )
+        salt = account.login_envelope(db, request.account_name)
         self._result = api.LoginResult(grant_envelope=salt)
 
 
@@ -251,8 +249,8 @@ class GameSpyPreAuthHandler(ServiceHandler):
         return _transaction(
             db,
             request,
-            lambda db, cid, frame: account.preauth(
-                db, cid, frame, request.partner_grant, request.issued_token
+            lambda db, cid, command: account.preauth(
+                db, cid, command, request.partner_grant, request.issued_token
             ),
         )
 

@@ -28,6 +28,22 @@ class PacketHandler(CmdHandlerBase):
     def _handle_unispy_error(self) -> NoReturn:
         raise UniSpyException("Keymaster backend could not validate request")
 
+    def _data_operate(self):
+        req = self._request
+        if isinstance(req, Auth) and not req.verified:
+            conn = self._client.connection
+            self._result = PacketResult(
+                reply=Reply(
+                    ip=IPv4Address(conn.remote_ip),
+                    port=conn.remote_port,
+                    key_hash=req.key_hash,
+                    session_key=req.session_key,
+                    error="invalid_response",
+                )
+            )
+            return
+        super()._data_operate()
+
     def _get_url(self) -> str:
         return f"{CONFIG.frontend.backend.http_url}/GameSpy/CDKey/PacketHandler"
 
@@ -66,7 +82,7 @@ class PacketHandler(CmdHandlerBase):
                     port=conn.remote_port,
                     key_hash=key_hash,
                     session_key=self._request.session_key,
-                    error="Invalid authentication",
+                    error="unavailable",
                 )
                 self._client.send(PacketResponse(PacketResult(reply=reply)))
             return

@@ -39,7 +39,10 @@ class LegacyHeartbeatRequest(fnt.LegacyHeartbeatRequest, RequestBase):
 
         data_dict["host_name"] = data.request_dict["hostname"]
         data_dict["host_port"] = data.request_dict["hostport"]
+        from frontends.gamespy.protocols.query_report.listing import listing
+
         data = LegacyHeartbeatRequest(**data_dict)
+        data.listing = listing(data.request_dict, data.game_name)
         return data
 
 

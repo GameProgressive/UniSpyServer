@@ -9,9 +9,7 @@ from . import requests as fnt
 
 REAUTH_SECONDS = 5
 
-Failure = Literal[
-    "Invalid CD Key", "Bad Response", "Invalid authentication", "CD Key in use"
-]
+Failure = Literal["invalid_key", "invalid_response", "unavailable", "occupied"]
 
 
 class Reply(BaseModel):

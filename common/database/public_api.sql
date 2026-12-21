@@ -60,7 +60,7 @@ CREATE VIEW public_api.servers AS
     g.slug,
     g.title,
     s.game_name,
-    s.data,
+    s.listing AS data,
     s.update_time
    FROM (gamespy.game_server_caches s
      JOIN public_api.games g ON ((g.slug = lower((s.game_name)::text))))

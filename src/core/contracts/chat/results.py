@@ -224,9 +224,12 @@ class RelayResult(ResultBase):
 
 class ControlReply(BaseModel):
     properties: PolicyProperties | None = None
-    code: int | None = None
+    outcome: str
     recipient: str | None = None
-    message: str
+    subject: str = ""
+    count: int = 0
+    username: str = ""
+    host: str = ""
 
 
 class ControlResult(ResultBase):

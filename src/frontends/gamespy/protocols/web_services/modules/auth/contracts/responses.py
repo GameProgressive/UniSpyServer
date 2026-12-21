@@ -44,9 +44,15 @@ class ProviderResponse(ResponseBase):
         body = ET.SubElement(envelope, "soap:Body")
         response = ET.SubElement(body, action + "Response", {"xmlns": NAMESPACE})
         node = ET.SubElement(response, action + "Result")
-        ET.SubElement(node, "responseCode").text = str(self._result.response_code)
+        ET.SubElement(node, "responseCode").text = (
+            "0" if self._result.outcome == "ok" else "7"
+        )
         if isinstance(self._result, LoginFacebookResult):
-            ET.SubElement(node, "responseMsg").text = self._result.response_message
+            ET.SubElement(node, "responseMsg").text = (
+                "Provider verification is unavailable"
+                if self._result.outcome == "unavailable"
+                else "Invalid Facebook request"
+            )
         xml = ET.tostring(envelope, encoding="unicode")
         self.sending_buffer = HttpData(
             path=None,

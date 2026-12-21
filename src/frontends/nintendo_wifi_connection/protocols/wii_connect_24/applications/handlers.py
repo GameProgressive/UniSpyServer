@@ -14,9 +14,17 @@ class WiiConnect24Handler(CmdHandlerBase):
     _result: results.WiiConnect24Result
 
     def _data_operate(self):
-        fields = self.fields.get("fields")
+        fields = self.fields.pop("fields", None)
+        if (self._request.download and self._request.method not in ("GET", "HEAD")) or (
+            self._request.mail_action
+            in {"account", "check", "send", "receive", "delete"}
+            and self._request.method != "POST"
+        ):
+            self._result = results.WiiConnect24Result(status=405)
+            return
         if not self._request.path.startswith("/cgi-bin/") or fields is None:
             return super()._data_operate()
+        self.fields.update(parsed_mail=True, mailbox=fields.get("mlid", ""))
         key = runtime_options.get("UNISPY_WIICONNECT24_HASH_KEY", "").strip()
         if not key:
             self._result = results.WiiConnect24Result(status=503)
@@ -54,6 +62,10 @@ class WiiConnect24Handler(CmdHandlerBase):
             fields["mlchkid"] = hashlib.sha256(
                 f"{key}\n{fields['mlchkid']}".encode()
             ).hexdigest()
+        self.fields.update(
+            account_grant=fields.get("passwd", ""),
+            check_digest=fields.get("mlchkid", ""),
+        )
         super()._data_operate()
         if account and self._result.mail_outcome == "ok":
             self._result.body = credentials

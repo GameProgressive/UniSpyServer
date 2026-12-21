@@ -546,6 +546,7 @@ CREATE TABLE gamespy.game_server_caches (
     query_report_port integer NOT NULL,
     status smallint NOT NULL,
     data jsonb DEFAULT '{}'::jsonb NOT NULL,
+    listing jsonb DEFAULT '{}'::jsonb NOT NULL,
     available boolean,
     update_time timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
 );

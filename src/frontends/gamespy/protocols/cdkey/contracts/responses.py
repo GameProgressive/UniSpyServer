@@ -2,12 +2,19 @@ from ..abstractions.contracts import ResponseBase
 from ..contracts.results import PacketResult, Reply
 from .requests import xcode
 
+ERRORS = {
+    "invalid_key": "Invalid CD Key",
+    "invalid_response": "Bad Response",
+    "unavailable": "Invalid authentication",
+    "occupied": "CD Key in use",
+}
+
 
 def encode(reply: Reply) -> bytes:
     signed = int.from_bytes(reply.session_key.to_bytes(4), signed=True)
     body = f"\\cd\\{reply.key_hash}\\skey\\{signed}\\"
     if reply.error is not None:
-        frame = f"\\unok\\{body}errmsg\\{reply.error}\\"
+        frame = f"\\unok\\{body}errmsg\\{ERRORS[reply.error]}\\"
     elif reply.challenge is not None:
         frame = f"\\ison\\{body}pch\\{reply.challenge}\\"
     else:

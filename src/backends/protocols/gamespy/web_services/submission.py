@@ -84,7 +84,7 @@ def atlas(db, command, params, game, profile, request):
         sid, cid = UUID(request.new_session_id), UUID(request.new_connection_id)
         db.add(AtlasSession(id=sid, game_id=game, host_id=profile, host_connection=cid))
         db.flush()
-        return {"result": 0, "csid": str(sid), "ccid": str(cid)}
+        return {"outcome": "ok", "csid": str(sid), "ccid": str(cid)}
     sid = UUID(params["csid"])
     match = db.scalar(
         select(AtlasSession)
@@ -96,7 +96,7 @@ def atlas(db, command, params, game, profile, request):
         .with_for_update()
     )
     if not match:
-        return {"result": 1, "message": "Unknown session"}
+        return {"outcome": "unknown_session"}
     if command == "SetReportIntention":
         cid = (
             match.host_connection
@@ -112,7 +112,7 @@ def atlas(db, command, params, game, profile, request):
                 set_={"profile_id": stmt.excluded.profile_id},
             ).returning(AtlasConnection.id)
         )
-        return {"result": 0, "ccid": str(cid)}
+        return {"outcome": "ok", "ccid": str(cid)}
     if command not in ("SubmitReportData", "SubmitReport"):
         raise ValueError("Invalid action")
     cid = UUID(params["ccid"])
@@ -126,7 +126,7 @@ def atlas(db, command, params, game, profile, request):
     report = report_model.validate_python(params["report"])
     authoritative = request.authoritative
     save_report(db, match, cid, profile, report, digest, authoritative)
-    return {"result": 0}
+    return {"outcome": "ok"}
 
 
 def certificate_profile(db: Session, params: dict, game: int) -> int | None:
@@ -184,6 +184,6 @@ def submit(request: SubmissionRequest, db: Session) -> dict:
         result = (
             {"outcome": "NoPermission"}
             if cmd == "ExecuteAdapter"
-            else {"result": 1, "message": "Invalid request or session"}
+            else {"outcome": "invalid"}
         )
     return result

@@ -47,6 +47,6 @@ class Standing(BaseModel):
 
 class StatisticsResult(core.ResultBase):
     action: Action
-    status: int = 0
+    outcome: str = "ok"
     category: str = "Overall"
     rows: list[Standing] = Field(default_factory=list)

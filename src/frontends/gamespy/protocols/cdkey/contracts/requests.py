@@ -4,14 +4,16 @@ import re
 import secrets
 from collections import OrderedDict
 from threading import Lock
-from frontends.verification import operations, local
+
+from pydantic import Field
 
 import core.contracts.cdkey.requests as fnt
+from frontends.verification import local, operations
 
-from ..abstractions.contracts import RequestBase, xcode as xcode
+from ..abstractions.contracts import RequestBase
+from ..abstractions.contracts import xcode as xcode
 from ..aggregates.enums import CommandName
 from ..aggregates.exceptions import PacketError
-
 
 _challenges: OrderedDict[int, str] = OrderedDict()
 _lock = Lock()
@@ -37,6 +39,8 @@ def _number(value: str, *, signed: bool = True) -> int:
 
 
 class Auth(fnt.Auth, RequestBase):
+    verified: bool = Field(exclude=True)
+
     @staticmethod
     def gs_parse(raw_request: object) -> "Auth":
         data = RequestBase.gs_parse(raw_request)

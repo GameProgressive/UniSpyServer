@@ -27,15 +27,15 @@ def standings(
     else:
         profile = profile_for(db, query.gameid, token) if token else None
     if not profile:
-        return StatisticsResult(action=action, status=90)
+        return StatisticsResult(action=action, outcome="unauthorized")
     scope = SCOPES[action]
     category = "Overall"
     if query.queryid is not None:
         binding = db.get(AtlasStatQuery, (query.gameid, query.version, query.queryid))
         if binding is None:
-            return StatisticsResult(action=action, status=102)
+            return StatisticsResult(action=action, outcome="unknown_query")
         if binding.scope != scope:
-            return StatisticsResult(action=action, status=101)
+            return StatisticsResult(action=action, outcome="wrong_scope")
         category = binding.category
     ids, offset, size = query.owner_ids, query.offset, query.limit
     if scope == "Game" and (ids != [0] or offset or size != 1):
@@ -78,9 +78,11 @@ def statistics(request: StatisticsRequest, session: Session) -> StatisticsResult
     query = request.request_dict
     try:
         if "queryid" in query and not query["queryid"]:
-            return StatisticsResult(action=request.command_name, status=102)
+            return StatisticsResult(
+                action=request.command_name, outcome="unknown_query"
+            )
         parsed = StatsQuery.model_validate(query)
         token = request.session_token
         return standings(session, request, parsed, token or "")
     except (TypeError, ValueError):
-        return StatisticsResult(action=request.command_name, status=2)
+        return StatisticsResult(action=request.command_name, outcome="invalid")

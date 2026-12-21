@@ -10,8 +10,4 @@ class PokemonGlobalTerminalRequest(RequestBase):
     data: fnt.PokemonGlobalTerminalRequest
 
     def check(self) -> int:
-        return (
-            0
-            if self.data.method == "TCP" and self.data.path in ("/gen4", "/gen5")
-            else 400
-        )
+        return 0 if len(self.data.formats) <= 256 else 400

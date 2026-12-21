@@ -5,7 +5,6 @@ from xml.etree import ElementTree as ET
 from pydantic import BaseModel
 
 import core.contracts.gamespy.direct2game_requests as fnt
-from core.contracts.gamespy.direct2game_requests import checked
 from core.contracts.gateway import Request
 from frontends.library.transport.soap import object_field as child
 from frontends.library.transport.soap import repeated, uint
@@ -23,7 +22,10 @@ def parse_cents(value: str) -> int:
         raise ValueError("Invalid monetary amount")
     whole, _, fraction = value.removeprefix("-").partition(".")
     amount = int(whole) * 100 + int((fraction + "00")[:2])
-    return checked(-amount if value.startswith("-") else amount)
+    cents = -amount if value.startswith("-") else amount
+    if not fnt.MIN_CENTS <= cents <= fnt.MAX_CENTS:
+        raise ValueError("Monetary amount out of range")
+    return cents
 
 
 class Direct2GameRequest(fnt.Direct2GameRequest, RequestBase):

@@ -6,19 +6,19 @@ from sqlalchemy.orm import Session
 
 import core.contracts.nintendo_wifi_connection.pokemon_global_terminal_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
+from core.contracts.nintendo_wifi_connection.pokemon import Terminal
 from core.contracts.nintendo_wifi_connection.pokemon_global_terminal_results import (
     PokemonGlobalTerminalResult,
 )
-from core.contracts.nintendo_wifi_connection.pokemon import Terminal
 
 from . import data as storage
 from .requests import PokemonGlobalTerminalRequest
 from .responses import PokemonGlobalTerminalResponse
 
 
-def _gallery(db: Session, gen: int, op: int, pid: int, data: Terminal) -> dict:
-    kind = "musical" if gen == 5 else "dressup" if op >= 0x20 else "box"
-    if op in (0x08, 0x20):
+def _gallery(db: Session, pid: int, data: Terminal) -> dict:
+    kind = data.gallery
+    if data.action == "publish":
         category = data.category
         serial = storage.insert_pkmn_terminal_gallery(
             db, {"kind": kind, "pid": pid, "category": category, "data": data.content}
@@ -39,33 +39,6 @@ def _gallery(db: Session, gen: int, op: int, pid: int, data: Terminal) -> dict:
             for row in rows
         ]
     )
-
-
-def _formats(gen: int, ranking: int, category: int) -> tuple[list[int], bool]:
-    """Return matching metagames and whether to order by popularity."""
-    if ranking:
-        first = 1 if gen == 4 else 2
-        cutoff = 15 if gen == 4 else 5
-        if ranking == first:
-            return list(range(cutoff)), True
-        if ranking == first + 1:
-            return list(range(cutoff, 256)), True
-        return list(range(256)), False
-    if gen == 4:
-        spans = {
-            0xFA: [0],
-            0xFB: list(range(1, 7)),
-            0xFC: [7],
-            0xFD: list(range(8, 14)),
-            0xFE: list(range(15)),
-            0xFF: list(range(256)),
-        }
-        return spans.get(category, [category]), False
-    if 0x28 <= category <= 0x2B:
-        return [category, category + 0x40], False
-    if category == 0x38:
-        return list(range(0x38, 0x3C)), False
-    return [category], False
 
 
 def _upload_video(db: Session, gen: int, pid: int, data: Terminal) -> dict | None:
@@ -95,21 +68,15 @@ def _upload_video(db: Session, gen: int, pid: int, data: Terminal) -> dict | Non
 
 
 def _search_videos(db: Session, gen: int, data: Terminal) -> dict:
-    ranking, species, category, country, region = (
-        data.ranking,
-        data.species,
-        data.category,
-        data.country,
-        data.region,
-    )
-    formats, popular = _formats(gen, ranking, category)
+    species, country, region = data.species, data.country, data.region
+    formats, popular = data.formats, data.popular
     # Decay while reading instead of refreshing the whole table as epochs roll over.
     rows = storage.select_pkmn_terminal_videos(
         db,
         {
             "gen": gen,
             "formats": formats,
-            "ranked": ranking != 0,
+            "ranked": data.ranked,
             "species": species,
             "country": country,
             "region": region,
@@ -202,21 +169,18 @@ class PokemonGlobalTerminalHandler(HandlerBase[PokemonGlobalTerminalRequest]):
     def _process(
         self, db: Session, request: fnt.PokemonGlobalTerminalRequest
     ) -> PokemonGlobalTerminalResult:
-        if request.method != "TCP" or request.path not in ("/gen4", "/gen5"):
-            return PokemonGlobalTerminalResult(status=404)
-        gen = 4 if request.path == "/gen4" else 5
-        op, pid = request.op, request.pid
-        if op < 0xD8:
-            body = _gallery(db, gen, op, pid, request)
-        elif gen == 4 and op >= 0xF0:
+        gen, pid = request.generation, request.pid
+        if request.action in ("publish", "browse"):
+            body = _gallery(db, pid, request)
+        elif request.action == "rankings":
             body = _rankings(db, pid, request)
-        elif op in (0xD8, 0xF0):
+        elif request.action == "upload":
             body = _upload_video(db, gen, pid, request)
             if body is None:
                 return PokemonGlobalTerminalResult(status=400)
-        elif op in (0xD9, 0xF1):
+        elif request.action == "search":
             body = _search_videos(db, gen, request)
         else:
             serial = request.serial
-            body = _video_event(db, gen, serial, op in (0xDB, 0xF3))
+            body = _video_event(db, gen, serial, request.action == "save")
         return PokemonGlobalTerminalResult(**body)

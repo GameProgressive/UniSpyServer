@@ -1,33 +1,16 @@
 import unittest
-from datetime import datetime, timezone
+from types import SimpleNamespace
+from unittest.mock import Mock
 
-from pydantic import ValidationError
-from sqlalchemy.orm import Session
-
-from backends.library.database.pg_orm import get_engine, ChatChannelCaches
-from backends.protocols.gamespy.query_report import data
+from backends.protocols.gamespy.server_browser.v1.data import get_peer_group_channel
 
 
 class DataFetchTests(unittest.TestCase):
-    def test_get_peer_staging_channels(self):
-        cache = ChatChannelCaches(
-            channel_name="#GSP!unispy_test_game_name!*",
-            server_id="b6480a17-5e3d-4da0-aeec-c421620bff71",
-            game_name="unispy_test_game_name",
-            room_name="unispy_test_room_name",
-            group_id=0,
-            max_num_user=100,
-            update_time=datetime.now(),
-        )
-        with Session(get_engine()) as session:
-            session.add(cache)
-            session.commit()
-            self.assertRaises(
-                ValidationError,
-                data.get_peer_staging_channels,
-                "unispy_test_game_name",
-                0,
-                session,
-            )
-            session.delete(cache)
-            session.commit()
+    def test_catalog_read_does_not_guess_chat_channels(self):
+        db = Mock()
+        db.query.return_value.select_from.return_value.join.return_value.where.return_value.all.return_value = [
+            SimpleNamespace(group_id=7, room_name="Room")
+        ]
+        rooms = get_peer_group_channel("example", db, {})
+        self.assertEqual([(r.group_id, r.room_name) for r in rooms], [(7, "Room")])
+        db.query.assert_called_once()

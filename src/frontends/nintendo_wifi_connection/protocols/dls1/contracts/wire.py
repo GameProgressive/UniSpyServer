@@ -7,6 +7,10 @@ from frontends.library.passwords import enroll
 
 
 def exchange(name, request, path, post):
+    if request.path == "/download" and request.method != "POST":
+        from core.contracts.nintendo_wifi_connection.http import Response
+
+        return Response(status=405)
     data = WebCommand()
     body = request.body
     try:

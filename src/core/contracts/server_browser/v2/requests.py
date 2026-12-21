@@ -8,7 +8,7 @@ from .base import (
 
 
 class ServerListRequest(ServerListUpdateOptionRequestBase):
-    pass
+    channels: dict[int, tuple[str, str]] = Field(default_factory=dict)
 
 
 class ClientMessageRequest(RequestBase):

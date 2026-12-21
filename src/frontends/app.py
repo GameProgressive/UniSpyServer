@@ -11,14 +11,14 @@ if TYPE_CHECKING:
 
 def gamespy_services() -> list[ServiceBase]:
     from core.configs import CONFIG
+    from frontends.gamespy.protocols.cdkey.applications.server_launcher import (
+        Service as cdkey,
+    )
     from frontends.gamespy.protocols.chat.applications.server_launcher import (
         Service as chat,
     )
     from frontends.gamespy.protocols.game_status.applications.server_launcher import (
         Service as gs,
-    )
-    from frontends.gamespy.protocols.cdkey.applications.server_launcher import (
-        Service as cdkey,
     )
     from frontends.gamespy.protocols.nat_negotiation.applications.server_launcher import (
         services as negotiation_services,
@@ -62,7 +62,7 @@ def gamespy_services() -> list[ServiceBase]:
 if __name__ == "__main__":
     DebugHelper.watch_if_requested(Path(__file__).resolve().parent)
 
-    from core.contracts.gamespy.quic_relay.settings import Player, load
+    from frontends.gamespy.protocols.quic_relay.settings import Player, load
 
     settings = load(Player)
     if settings.mode != "direct":

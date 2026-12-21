@@ -33,7 +33,17 @@ def build_reply(data: results.Direct2GameResult) -> Response:
         xmlns="http://gamespy.net/commerce/2009/02",
     )
     result = ET.SubElement(response, data.command_name + "Result")
-    render(result, {"status": {"code": data.code, "message": data.message}})
+    code, _, message = {
+        "ok": (0, 0, "Success"),
+        "backend_error": (1, 0, "Backend error"),
+        "invalid_certificate": (3, 0, "Invalid certificate"),
+        "placed_order_not_found": (1, 0, "Placed order not found"),
+        "quoted_order_not_found": (1, 0, "Quoted order not found"),
+        "activation_data_not_found": (1, 0, "Activation data not found"),
+        "malformed_request": (1, 0, "Malformed request"),
+        "server_error": (1, 0, "Server error"),
+    }[data.outcome]
+    render(result, {"status": {"code": code, "message": message}})
     from .presentation import present
 
     render(result, present(data.payload))

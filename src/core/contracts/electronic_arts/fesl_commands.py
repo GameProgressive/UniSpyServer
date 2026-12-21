@@ -1,6 +1,20 @@
 from typing import Literal
 
-from .commands import Command, Reply
+from pydantic import BaseModel, Field
+
+from .commands import Reply
+
+
+class Command(BaseModel):
+    operation: str
+    account_name: str = ""
+    credential: str = Field(default="", repr=False)
+    filters: dict[
+        Literal[
+            "entitlement_tag", "group_name", "product_catalog", "product_id", "status"
+        ],
+        str,
+    ] = Field(default_factory=dict)
 
 
 class ConnectRequest(Command):

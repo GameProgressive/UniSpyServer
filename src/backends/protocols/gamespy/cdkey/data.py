@@ -39,9 +39,9 @@ def _resolve(
     lease.pending = lease.pending_until = lease.challenge_id = lease.frontend_id = None
     error: Failure | None = None
     if not key.enabled:
-        error = "Invalid CD Key"
+        error = "invalid_key"
     elif owner_online:
-        error = "CD Key in use"
+        error = "occupied"
     else:
         lease.owner_ip, lease.owner_port = pending.ip, pending.port
         lease.user_ip, lease.session_key = pending.user_ip, pending.session_key
@@ -71,7 +71,7 @@ def _auth(
         )
 
     if not key_hash:
-        return reply("Bad Response")
+        return reply("invalid_response")
     # A product-specific denial takes precedence over a global catalog grant.
     key = session.scalar(
         select(CDKey)
@@ -81,10 +81,7 @@ def _auth(
         .with_for_update()
     )
     if key is None or not key.enabled:
-        return reply("Invalid CD Key")
-    if not cmd.verified:
-        return reply("Bad Response")
-
+        return reply("invalid_key")
     lease = session.get(Lease, (key.id, cmd.product_id), with_for_update=True)
     source = (info.client_ip, info.client_port, cmd.user_ip, cmd.session_key)
     if lease is None:
@@ -119,7 +116,7 @@ def _auth(
                 pending.user_ip,
                 pending.session_key,
             ):
-                return reply("CD Key in use")
+                return reply("occupied")
             if lease.pending_until is not None and lease.pending_until <= now:
                 return _resolve(lease, key, pending, now)
         assert lease.challenge_id is not None

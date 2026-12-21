@@ -120,8 +120,14 @@ def letter(
     elif "from" not in metadata:
         return Letter(ident=ident)
 
+    mid = metadata.get("message-id", metadata.get("messageid", "")).strip("<>")
     return Letter(
-        ident=ident, valid=True, body=body, metadata=metadata, recipients=recipients
+        message_id=mid if mid and mid.isascii() else None,
+        ident=ident,
+        valid=True,
+        body=body,
+        metadata=metadata,
+        recipients=recipients,
     )
 
 

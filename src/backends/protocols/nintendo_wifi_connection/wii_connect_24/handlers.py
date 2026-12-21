@@ -216,15 +216,7 @@ class WiiConnect24Handler(HandlerBase[WiiConnect24Request]):
                 body=b"ok", headers={"content-type": "text/plain; charset=utf-8"}
             )
         if request.download:
-            return (
-                _download(db, request)
-                if request.method in ("GET", "HEAD")
-                else WiiConnect24Result(status=405)
-            )
+            return _download(db, request)
         if request.mail_action not in mail.ACTIONS:
             return WiiConnect24Result(status=404)
-        return (
-            mail.dispatch(db, request, request.mail_action)
-            if request.method == "POST"
-            else WiiConnect24Result(status=405)
-        )
+        return mail.dispatch(db, request, request.mail_action)

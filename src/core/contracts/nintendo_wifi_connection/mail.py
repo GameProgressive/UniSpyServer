@@ -2,6 +2,7 @@ from core.contracts.gateway import Message
 
 
 class Letter(Message):
+    message_id: str | None = None
     ident: int
     valid: bool = False
     body: bytes = b""

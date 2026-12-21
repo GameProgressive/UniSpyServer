@@ -5,6 +5,10 @@ from . import mail as mail
 class WiiConnect24Request(http.FlatRequest, mail.MailRequest):
     download: bool = False
     mail_limit: int = 0
+    mailbox: str = ""
+    account_grant: str = ""
+    check_digest: str = ""
+    parsed_mail: bool = False
     mail_action: str = ""
     asset: bytes | None = None
     invalid_publication: bool = False

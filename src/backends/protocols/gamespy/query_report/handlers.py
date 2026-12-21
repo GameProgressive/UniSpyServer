@@ -59,6 +59,9 @@ class HeartbeatHandler(HandlerBase):
                 game_name=self._request.data.game_name,
                 query_report_port=self._request.info.client_port,
                 status=self._request.data.status,
+                listing=self._request.data.listing.model_dump()
+                if self._request.data.listing
+                else {},
                 data=self._request.data.game_data,
                 available=True,
             )
@@ -72,6 +75,9 @@ class HeartbeatHandler(HandlerBase):
                 game_name=self._request.data.game_name,
                 query_report_port=self._request.info.client_port,
                 server_status=self._request.data.status,
+                listing=self._request.data.listing.model_dump()
+                if self._request.data.listing
+                else {},
                 data=self._request.data.game_data,
                 session=self._session,
             )
@@ -103,6 +109,9 @@ class HeartbeatHandlerV1(HandlerBase):
                 game_name=self._request.data.game_name,
                 query_report_port=self._request.info.client_port,
                 status=GameServerStatus.NORMAL,
+                listing=self._request.data.listing.model_dump()
+                if self._request.data.listing
+                else {},
                 data=self._request.data.request_dict,
                 available=True,
             )
@@ -116,6 +125,9 @@ class HeartbeatHandlerV1(HandlerBase):
                 game_name=self._request.data.game_name,
                 query_report_port=self._request.info.client_port,
                 server_status=GameServerStatus.NORMAL,
+                listing=self._request.data.listing.model_dump()
+                if self._request.data.listing
+                else {},
                 data=self._request.data.request_dict,
                 session=self._session,
             )

@@ -1,5 +1,3 @@
-from backends.services.account_grants import owns
-
 import sqlalchemy as sa
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -10,9 +8,10 @@ from backends.library.database.pg_orm import (
     SubProfiles,
     Users,
 )
+from backends.services.account_grants import owns
+from core.configs import CONFIG
 from core.contracts.chat.messages import KillNotification
 from core.contracts.chat.results import ControlReply, ControlResult
-from core.configs import CONFIG
 
 from . import data, routing
 from .brocker import get_brocker
@@ -48,128 +47,117 @@ class ControlHandler(HandlerBase):
     def _data_operate(self):
         db = self._session
         req = self._request.data
-        irc = req.irc
-        cmd = irc.command
-        if not req.command_name or req.command_name.value != cmd:
-            raise ValueError("Invalid chat command")
-        args = [*irc.params]
-        if irc.trailing:
-            args.append(irc.trailing)
+        cmd = req.action
         user = self._user
         nick = user.nick_name if user and user.nick_name else "*"
         result = self._result = ControlResult()
 
-        def reply(code, body):
-            result.replies.append(ControlReply(code=code, recipient=nick, message=body))
+        def reply(outcome, **values):
+            result.replies.append(
+                ControlReply(outcome=outcome, recipient=nick, **values)
+            )
 
-        def notice(message):
-            result.replies.append(ControlReply(recipient=nick, message=message))
-
-        if cmd == "LUSERS":
+        if cmd == "count_users":
             count = (
                 db.query(ChatUserCaches)
                 .filter(ChatUserCaches.user_name.is_not(None))
                 .count()
             )
-            reply(251, f":There are {count} users")
+            reply("population", count=count)
             return
-        if cmd == "USERHOST":
-            target = data.get_user_cache_by_nick_name(args[0], db) if args else user
+        if cmd == "lookup_user":
+            target = (
+                data.get_user_cache_by_nick_name(req.target, db) if req.target else user
+            )
             if target:
-                host = "unispy.net" if target is not user else str(target.remote_ip)
                 result.replies.append(
                     ControlReply(
-                        code=302,
-                        recipient=nick if args else None,
-                        message=f":{target.nick_name}=+{target.user_name or 'user'}@{host}",
+                        outcome="user",
+                        recipient=nick if req.target else None,
+                        subject=target.nick_name or "",
+                        username=target.user_name or "",
+                        host=str(target.remote_ip) if target is user else "",
                     )
                 )
             return
-        required = {
-            "OPER": 3,
-            "REGISTERNICK": 2,
-            "SETGROUP": 2,
-            "KILL": 2,
-        }
-        if len(args) < required.get(cmd, 1):
-            reply(461, f"{cmd} :Not enough parameters")
-            return
-        if cmd == "REGISTERNICK":
+        if cmd == "register_nick":
             if not req.profile_id:
-                reply(451, ":You have not registered")
+                reply("unregistered")
                 return
-            if not self.register_nick(req.profile_id, args):
-                reply(711, "0 \\ :Registration failed")
+            if not self.register_nick(req.profile_id, req.namespace, req.target):
+                reply("registration_failed")
             else:
-                result.registered_nick = args[1]
+                result.registered_nick = req.target
             return
         if not user or not user.user_name or nick == self._request.info.ip_addr:
-            reply(451, ":You have not registered")
+            reply("unregistered")
             return
-        if cmd == "SETGROUP":
+        if cmd == "rename_group":
             channel = (
                 db.query(ChatChannelCaches)
-                .filter_by(channel_name=args[0])
+                .filter_by(channel_name=req.target)
                 .with_for_update()
                 .first()
             )
-            member = data.get_channel_user_cache_by_nick_name(args[0], nick, db)
+            member = data.get_channel_user_cache_by_nick_name(req.target, nick, db)
             if not channel:
-                reply(403, f"{args[0]} :No such channel")
+                reply("missing_channel", subject=req.target)
             elif not member or not member.is_channel_operator:
-                reply(482, f"{args[0]} :You're not channel operator")
+                reply("channel_forbidden", subject=req.target)
             else:
-                channel.key_values = {**channel.key_values, "groupname": args[1]}
+                channel.key_values = {**channel.key_values, "groupname": req.group_name}
             return
-        if cmd == "OPER":
+        if cmd == "authorize_operator":
             row = (
                 db.query(Profiles, Users)
                 .join(Users, Profiles.user_id == Users.id)
                 .join(SubProfiles, SubProfiles.profile_id == Profiles.id)
                 .filter(
-                    SubProfiles.namespace_id == 0, SubProfiles.unique_nick == args[0]
+                    SubProfiles.namespace_id == 0, SubProfiles.unique_nick == req.target
                 )
                 .one_or_none()
             )
             if (
                 row
                 and authorized(db, row[0].id)
-                and row[1].email.casefold() == args[1].casefold()
-                and owns(args[2], row[1].account_grant)
+                and row[1].email.casefold() == req.email.casefold()
+                and owns(req.grant, row[1].account_grant)
             ):
                 result.operator_id = row[0].id
-                reply(381, ":You are now an IRC operator")
+                reply("operator")
             else:
-                notice("Authentication failed")
+                reply("authentication_failed")
             return
         if not authorized(db, req.operator_id):
-            reply(481, ":Permission Denied- You're not an IRC operator")
+            reply("forbidden")
             return
-        if cmd == "KILL":
-            endpoint = routing.private_endpoint(db, args[0])
+        if cmd == "disconnect_user":
+            endpoint = routing.private_endpoint(db, req.target)
             if not endpoint:
-                reply(401, f"{args[0]} :No such nick/channel")
+                reply("missing_user", subject=req.target)
                 return
             server, address = endpoint
             event = KillNotification(
                 sender_server_id=self._request.info.server_id,
                 recipient_server=server,
                 recipient_endpoint=address,
-                nick=args[0],
-                message=f"KILLED by {nick}: {args[1]}",
+                nick=req.target,
+                message=req.reason,
             )
             result.kill_event = event.model_dump_json()
         elif cmd in {
-            "SETCHANPROPS",
-            "LISTCHANPROPS",
-            "DELCHANPROPS",
-            "SETUSERMODE",
-            "LISTUSERMODES",
-            "DELUSERMODE",
+            "set_channel_policy",
+            "list_channel_policies",
+            "delete_channel_policy",
+            "set_user_policy",
+            "list_user_policies",
+            "delete_user_policy",
         }:
-            for message in policies.execute(cmd, args, nick, req.properties):
+            for message in policies.execute(
+                cmd, req.target, req.policy_id, nick, req.properties
+            ):
                 if isinstance(message, str):
-                    notice(message)
+                    reply(message)
                 else:
                     label, properties = message
                     if "password" in properties.fields:
@@ -177,21 +165,13 @@ class ControlHandler(HandlerBase):
                         properties.fields.pop("password")
                     result.replies.append(
                         ControlReply(
-                            recipient=nick, message=label, properties=properties
+                            recipient=nick, outcome=label, properties=properties
                         )
                     )
 
-    def register_nick(self, profile_id: int, args: list[str]) -> bool:
+    def register_nick(self, profile_id: int, namespace: int | None, name: str) -> bool:
         db = self._session
-        namespace, name = args[:2]
-        if (
-            not namespace.isascii()
-            or not namespace.isdigit()
-            or int(namespace) > 2147483647
-            or not name
-            or name == "*"
-            or any(c.isspace() or c in "\\:" for c in name)
-        ):
+        if namespace is None or not name:
             return False
         db.execute(
             sa.select(

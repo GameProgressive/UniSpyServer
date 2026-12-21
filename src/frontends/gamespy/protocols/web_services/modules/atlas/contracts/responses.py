@@ -19,6 +19,13 @@ class StatisticsResponse(ResponseBase):
 
     def build(self) -> None:
         data = self._result
+        code = {
+            "ok": 0,
+            "unauthorized": 90,
+            "unknown_query": 102,
+            "wrong_scope": 101,
+            "invalid": 2,
+        }[data.outcome]
         scope = SCOPES[data.action]
         envelope = ET.Element(
             "soap:Envelope", {"xmlns:soap": "http://schemas.xmlsoap.org/soap/envelope/"}
@@ -30,12 +37,12 @@ class StatisticsResponse(ResponseBase):
         )
         result = ET.SubElement(content, data.action + "Result")
         status = ET.SubElement(result, "status")
-        ET.SubElement(status, "number").text = str(data.status)
+        ET.SubElement(status, "number").text = str(code)
         ET.SubElement(status, "message").text = (
-            "Statistics query failed" if data.status else "Success"
+            "Statistics query failed" if code else "Success"
         )
         categories = ET.SubElement(result, "categories")
-        if not data.status:
+        if not code:
             category = ET.SubElement(categories, "c")
             ET.SubElement(category, "name").text = data.category
             container = (

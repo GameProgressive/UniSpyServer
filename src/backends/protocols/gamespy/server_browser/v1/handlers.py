@@ -52,7 +52,7 @@ class GroupListHandler(HandlerBase):
 
     def _data_operate(self) -> None:
         self._caches = data.get_peer_group_channel(
-            self._request.data.game_name, self._session
+            self._request.data.game_name, self._session, self._request.data.channels
         )
 
     def _result_construct(self) -> None:

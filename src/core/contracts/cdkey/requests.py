@@ -19,7 +19,6 @@ class Auth(Command):
     command_name: Literal["auth"] = "auth"
     product_id: UInt32
     key_hash: str
-    verified: bool
     next_challenge: Value
     challenge_id: UInt32
     user_ip: UInt32

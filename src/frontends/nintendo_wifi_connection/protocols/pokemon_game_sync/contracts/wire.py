@@ -37,7 +37,42 @@ def _number(value: str | None) -> int | None:
     return int(value)
 
 
+_GET = {
+    "sleepily.bitlist",
+    "account.playstatus",
+    "savedata.download",
+    "savedata.getbw",
+    "worldbattle.download",
+}
+_POST = {
+    "account.create.upload",
+    "account.createdata",
+    "savedata.download.finish",
+    "savedata.upload",
+    "worldbattle.upload",
+}
+
+
 def exchange(name, request, path, post):
+    from core.contracts.nintendo_wifi_connection.http import Response
+
+    if request.path == "/" and request.method in ("GET", "HEAD"):
+        return post(path, request.model_dump(mode="json"))
+    if request.path != "/dsio/gw":
+        return Response(status=404)
+    if request.method not in ("GET", "POST"):
+        return Response(status=405)
+    import hmac
+
+    from core.settings import runtime_options
+
+    expected = runtime_options.get("UNISPY_PKMN_GAMESYNC_BASIC_AUTH_HEADER", "")
+    if not expected or not expected.startswith("Basic ") or not expected[6:].strip():
+        return Response(status=503)
+    if not hmac.compare_digest(
+        request.headers.get("authorization", "").encode(), expected.encode()
+    ):
+        return Response(status=401)
     data = WebCommand()
     body = request.body
     try:
@@ -57,7 +92,15 @@ def exchange(name, request, path, post):
 
     except (ValueError, ET.ParseError):
         data.pairs = None
-    clean = request.model_copy(update={"query": "", "body": body})
+    clean = request.model_copy(
+        update={
+            "query": "",
+            "body": body,
+            "headers": {
+                k: v for k, v in request.headers.items() if k.lower() != "authorization"
+            },
+        }
+    )
     parsed = {}
     if data.pairs and len(dict(data.pairs)) == len(data.pairs):
         query = dict(data.pairs)
@@ -72,6 +115,8 @@ def exchange(name, request, path, post):
             )
         except (KeyError, ValueError):
             pass
+    if parsed.get("sync_action") not in (_GET if request.method == "GET" else _POST):
+        return Response(status=400)
     data.pairs = []
     return post(
         path,

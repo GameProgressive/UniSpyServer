@@ -66,16 +66,17 @@ class LoginHandler(CmdHandlerBase):
 
     def _data_operate(self):
         self.fields["issued_token"] = alphanumeric(24)
-        frame = self.fields.get("frame")
+        frame = self.fields.pop("frame", None)
         fields = frame["fields"] if frame else {}
         key = next((key for key in fields if key.lower() == "password"), None)
         if key and (raw := fields.pop(key)):
+            self.fields["account_name"] = fields.get("name", "")
             salt = lookup(self)
             if salt == "remote":
                 if len(raw) == 6 and raw.isascii() and raw.isdigit():
-                    frame["fields"]["password"] = raw
+                    self.fields["credential"] = raw
             elif salt:
-                frame["fields"]["password"] = unlock("fesl", raw.encode(), salt)
+                self.fields["credential"] = unlock("fesl", raw.encode(), salt)
         super()._data_operate()
 
 

@@ -25,6 +25,18 @@ class SubmissionResponse(ResponseBase):
                     for name, value in values.items()
                 ]
                 payload["Records"] = {"Record": {"Columns": {"anyType": columns}}}
+        else:
+            outcome = payload["outcome"]
+            payload = {
+                "result": int(outcome != "ok"),
+                **{k: v for k, v in payload.items() if k != "outcome"},
+            }
+            if outcome != "ok":
+                payload["message"] = (
+                    "Unknown session"
+                    if outcome == "unknown_session"
+                    else "Invalid request or session"
+                )
         content = {action + "Response": payload}
         if self._result.competition:
             content = {

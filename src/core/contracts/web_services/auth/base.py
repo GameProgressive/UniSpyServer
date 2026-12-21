@@ -16,16 +16,10 @@ class RequestBase(lib.RequestBase):
 
 
 class ResultBase(lib.ResultBase):
-    response_code: int = 0
+    outcome: str = "ok"
 
 
 class LoginResultBase(ResultBase):
-    response_code: int = 0
-    length: int = 303
-    """
-    the length of certificate tag and its childen\n
-    currently hard coded, no effect on anything
-    """
     user_id: int
     profile_id: int
     profile_nick: str

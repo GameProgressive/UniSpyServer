@@ -584,24 +584,81 @@ class ControlHandler(CmdHandlerBase):
     _result: ControlResult
     _response: ControlResponse
 
+    def _data_operate(self):
+        from core.contracts.chat.results import ControlReply
+
+        req = self._request
+        assert req.command_name is not None
+        cmd = req.command_name.value
+        args = list(req.irc.params)
+        if req.irc.trailing:
+            args.append(req.irc.trailing)
+        required = {
+            "LUSERS": 0,
+            "USERHOST": 0,
+            "OPER": 3,
+            "REGISTERNICK": 2,
+            "SETGROUP": 2,
+            "KILL": 2,
+        }
+        nick = self._client.info.nick_name or "*"
+        if len(args) < required.get(cmd, 1):
+            self._result = ControlResult(
+                replies=[
+                    ControlReply(recipient=nick, outcome="incomplete", subject=cmd)
+                ]
+            )
+            return
+        req.target = args[0] if args else ""
+        if cmd == "REGISTERNICK":
+            ns, name = args[:2]
+            if not (
+                ns.isascii()
+                and ns.isdigit()
+                and int(ns) <= 2147483647
+                and name
+                and name != "*"
+                and not any(c.isspace() or c in "\\:" for c in name)
+            ):
+                self._result = ControlResult(
+                    replies=[
+                        ControlReply(
+                            recipient=nick,
+                            outcome="registration_failed"
+                            if self._client.info.login_profile_id
+                            else "unregistered",
+                        )
+                    ]
+                )
+                return
+            req.namespace, req.target = int(ns), name
+        elif cmd == "SETGROUP":
+            req.group_name = args[1]
+        elif cmd == "KILL":
+            req.reason = args[1]
+        elif cmd.startswith("DEL"):
+            req.policy_id = int(req.target) if req.target.isdecimal() else None
+        elif cmd == "OPER":
+            self._client.info.operator_id = None
+            req.email = args[1]
+        super()._data_operate()
+
     def _prepare_data(self):
         super()._prepare_data()
         info = self._client.info
+        data = self._temp_data["data"]
+        data.pop("command_name", None)
+        irc = data.pop("irc")
+        data.pop("raw_request", None)
         if self._request.command_name == CommandName.OPER:
             from frontends.verification.accounts import account
 
-            info.operator_id = None
-            irc = self._temp_data["data"]["irc"]
             args = irc["params"]
-            if len(args) >= 3:
-                args[2] = account(self._temp_data["info"], args[2], email=args[1])
-            elif len(args) == 2 and irc.get("trailing"):
-                irc["trailing"] = account(
-                    self._temp_data["info"], irc["trailing"], email=args[1]
-                )
-        self._temp_data["data"].update(
-            profile_id=info.login_profile_id, operator_id=info.operator_id
-        )
+            secret = args[2] if len(args) >= 3 else irc["trailing"]
+            data["grant"] = account(
+                self._temp_data["info"], secret, email=data["email"]
+            )
+        data.update(profile_id=info.login_profile_id, operator_id=info.operator_id)
 
     def _response_construct(self):
         result = self._result

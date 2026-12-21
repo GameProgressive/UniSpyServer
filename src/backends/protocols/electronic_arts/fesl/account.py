@@ -8,16 +8,13 @@ from sqlalchemy.orm import Session
 from backends.services import game_auth
 from backends.services.account_grants import owns
 from backends.services.partner_auth import service, wire
-from core.contracts.electronic_arts.frames import Frame
+from core.contracts.electronic_arts.fesl_commands import Command
 from core.settings import runtime_options
 
 from . import data as storage
 
 Fields = dict[str, object]
-_FAILED: Fields = {
-    "localizedMessage": "Authentication is not configured.",
-    "errorCode": 122,
-}
+_FAILED: Fields = {"failure": "authentication"}
 
 
 def login_envelope(db: Session, name: str) -> str:
@@ -27,9 +24,9 @@ def login_envelope(db: Session, name: str) -> str:
     return rows[0]["grant_envelope"] if len(rows) == 1 else ""
 
 
-def login(db: Session, connection_id: str, frame: Frame, lkey: str) -> Fields:
-    login, password = frame.fields.get("name", ""), frame.fields.get("password", "")
-    if not login or not password:
+def login(db: Session, connection_id: str, command: Command, lkey: str) -> Fields:
+    login, credential = command.account_name, command.credential
+    if not login or not credential:
         return _FAILED
     accounts = storage.select_fesl_personas(db, {"login": login}).mappings().all()
     if len(accounts) > 1:
@@ -38,7 +35,7 @@ def login(db: Session, connection_id: str, frame: Frame, lkey: str) -> Fields:
     if game_auth.remote():
         if accounts and not stored.startswith(game_auth.PREFIX):
             return _FAILED
-        verified = game_auth.redeem(login, "code", password, stored)
+        verified = game_auth.redeem(login, "code", credential, stored)
         if not verified:
             return _FAILED
         if not accounts:
@@ -56,7 +53,7 @@ def login(db: Session, connection_id: str, frame: Frame, lkey: str) -> Fields:
     elif (
         not accounts
         or not game_auth.allows_password(stored)
-        or not owns(password, stored)
+        or not owns(credential, stored)
     ):
         return _FAILED
     account = accounts[0]
@@ -69,9 +66,9 @@ def login(db: Session, connection_id: str, frame: Frame, lkey: str) -> Fields:
     )
     fields: Fields = {
         "lkey": lkey,
-        "displayName": account["display_name"],
-        "userId": uid,
-        "profileId": account["account_profile_id"],
+        "display_name": account["display_name"],
+        "user_id": uid,
+        "profile_id": account["account_profile_id"],
         "nuid": account["email"],
     }
     features = storage.select_fesl_game_features(db, {"uid": uid}).mappings().all()
@@ -137,19 +134,15 @@ def _preauth(db: Session, account: RowMapping, grant: str, token: str) -> Fields
     return {"ticket": ticket}
 
 
-def _entitlements(db: Session, uid: int, frame: Frame) -> Fields:
-    filters = {
-        "entitlementTag": "entitlement_tag",
-        "groupName": "group_name",
-        "productCatalog": "product_catalog",
-        "productId": "product_id",
-        "status": "status",
-    }
-    values = {
-        col: frame.fields.get(key, "").strip().lower()
-        for key, col in filters.items()
-        if frame.fields.get(key, "").strip()
-    }
+def _entitlements(db: Session, uid: int, command: Command) -> Fields:
+    filters = (
+        "entitlement_tag",
+        "group_name",
+        "product_catalog",
+        "product_id",
+        "status",
+    )
+    values = command.filters
     rows = storage.select_fesl_entitlements(db, {"uid": uid}).mappings()
     matches = [
         row
@@ -161,7 +154,7 @@ def _entitlements(db: Session, uid: int, frame: Frame) -> Fields:
             {
                 k: r[k]
                 for k in (
-                    *filters.values(),
+                    *filters,
                     "entitlement_id",
                     "expires",
                     "grant_start_date",
@@ -176,7 +169,7 @@ def _entitlements(db: Session, uid: int, frame: Frame) -> Fields:
 
 
 def preauth(
-    db: Session, connection_id: str, frame: Frame, grant: str, token: str
+    db: Session, connection_id: str, command: Command, grant: str, token: str
 ) -> Fields:
     account = (
         storage.select_fesl_sessions_reply(db, {"cid": connection_id})
@@ -188,7 +181,7 @@ def preauth(
     return _preauth(db, account, grant, token)
 
 
-def personas(db: Session, connection_id: str, frame: Frame) -> Fields:
+def personas(db: Session, connection_id: str, command: Command) -> Fields:
     account = (
         storage.select_fesl_sessions_reply(db, {"cid": connection_id})
         .mappings()
@@ -198,10 +191,10 @@ def personas(db: Session, connection_id: str, frame: Frame) -> Fields:
         return _FAILED
     uid = account["user_id"]
     names = storage.select_fesl_personas_2(db, {"uid": uid}).all()
-    return {"names": [name for name, in names]}
+    return {"names": [name for (name,) in names]}
 
 
-def persona(db: Session, connection_id: str, frame: Frame) -> Fields:
+def persona(db: Session, connection_id: str, command: Command) -> Fields:
     account = (
         storage.select_fesl_sessions_reply(db, {"cid": connection_id})
         .mappings()
@@ -214,16 +207,16 @@ def persona(db: Session, connection_id: str, frame: Frame) -> Fields:
         db,
         {
             "uid": uid,
-            "name": frame.fields.get("name", frame.fields.get("subAccount", "")),
+            "name": command.account_name,
         },
     )
     if pid is None:
         return _FAILED
     storage.update_fesl_sessions_reply(db, {"cid": connection_id, "pid": pid})
-    return {"lkey": account["lkey"], "profileId": pid, "userId": uid}
+    return {"lkey": account["lkey"], "profile_id": pid, "user_id": uid}
 
 
-def details(db: Session, connection_id: str, frame: Frame) -> Fields:
+def details(db: Session, connection_id: str, command: Command) -> Fields:
     account = (
         storage.select_fesl_sessions_reply(db, {"cid": connection_id})
         .mappings()
@@ -233,24 +226,24 @@ def details(db: Session, connection_id: str, frame: Frame) -> Fields:
         return _FAILED
     uid = account["user_id"]
     return {
-        "parentalEmail": account["parental_email"],
-        "countryCode": account["country"],
-        "countryDesc": account["country_description"],
-        "thirdPartyMailFlag": account["third_party_mail_flag"],
-        "dobDay": account["dob_day"] or "",
-        "dobMonth": account["dob_month"] or "",
-        "dobYear": account["dob_year"] or "",
+        "parental_email": account["parental_email"],
+        "country_code": account["country"],
+        "country_desc": account["country_description"],
+        "third_party_mail_flag": account["third_party_mail_flag"],
+        "dob_day": account["dob_day"] or "",
+        "dob_month": account["dob_month"] or "",
+        "dob_year": account["dob_year"] or "",
         "name": account["display_name"],
         "email": account["email"],
-        "profileID": account["account_profile_id"],
-        "userId": uid,
-        "zipCode": account["zip_code"],
+        "account_profile_id": account["account_profile_id"],
+        "user_id": uid,
+        "zip_code": account["zip_code"],
         "gender": account["gender"],
-        "eaMailFlag": account["ea_mail_flag"],
+        "ea_mail_flag": account["ea_mail_flag"],
     }
 
 
-def entitle(db: Session, connection_id: str, frame: Frame) -> Fields:
+def entitle(db: Session, connection_id: str, command: Command) -> Fields:
     account = (
         storage.select_fesl_sessions_reply(db, {"cid": connection_id})
         .mappings()
@@ -258,13 +251,10 @@ def entitle(db: Session, connection_id: str, frame: Frame) -> Fields:
     )
     if account is None:
         return _FAILED
-    return {
-        "localizedMessage": '"The code is not valid for registering this game"',
-        "errorCode": 181,
-    }
+    return {"failure": "invalid_entitlement"}
 
 
-def entitlements(db: Session, connection_id: str, frame: Frame) -> Fields:
+def entitlements(db: Session, connection_id: str, command: Command) -> Fields:
     account = (
         storage.select_fesl_sessions_reply(db, {"cid": connection_id})
         .mappings()
@@ -273,4 +263,4 @@ def entitlements(db: Session, connection_id: str, frame: Frame) -> Fields:
     if account is None:
         return _FAILED
     uid = account["user_id"]
-    return _entitlements(db, uid, frame)
+    return _entitlements(db, uid, command)

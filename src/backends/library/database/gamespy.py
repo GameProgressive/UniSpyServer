@@ -330,6 +330,9 @@ class GameServerCaches(GameSpyBase):
     data: Mapped[dict] = mapped_column(
         JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb")
     )
+    listing: Mapped[dict] = mapped_column(
+        JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb")
+    )
     available: Mapped[bool | None] = mapped_column()
     update_time: Mapped[datetime] = mapped_column(
         nullable=False, default=datetime.now, server_default=text("CURRENT_TIMESTAMP")

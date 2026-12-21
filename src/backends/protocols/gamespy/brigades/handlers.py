@@ -108,18 +108,16 @@ class BrigadesHandler(HandlerBase[BrigadesRequest]):
                 raise ValueError
             actor = _authenticate(db, request, game, headers.get("sessiontoken", ""))
             if actor is None:
-                return soap.response(action, status=3, message="Invalid certificate")
+                return soap.response(action, outcome="invalid_certificate")
             if action == "BrigadeLogoUpdate":
                 if request.fields.file_id is None or request.fields.brigade_id is None:
                     raise ValueError
                 Store(db, game, actor).group(request.fields.brigade_id)
-                return soap.response(
-                    action, status=1, message="Logo updates are not supported"
-                )
+                return soap.response(action, outcome="logo_updates_are_not_supported")
             with db.begin_nested():
                 rows = Store(db, game, actor).execute(action, node)
             return soap.response(action, rows)
         except soap.Rejected as err:
-            return soap.response(action, code=err.code, message=str(err))
+            return soap.response(action, outcome=err.outcome)
         except ValueError:
-            return soap.response(action, status=1, message="Malformed request")
+            return soap.response(action, outcome="malformed_request")

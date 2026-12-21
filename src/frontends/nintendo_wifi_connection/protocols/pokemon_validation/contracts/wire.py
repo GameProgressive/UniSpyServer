@@ -12,6 +12,8 @@ def exchange(name, request, path, post):
     if isinstance(records, Response):
         return records
     if request.path != "/pokemon/validate" or request.method != "POST":
+        if request.path != "/" or request.method not in ("GET", "HEAD"):
+            return Response(status=405 if request.path == "/pokemon/validate" else 404)
         envelope.pop("body", None)
         return post(path, envelope)
     from .validation import _tail, valid_record

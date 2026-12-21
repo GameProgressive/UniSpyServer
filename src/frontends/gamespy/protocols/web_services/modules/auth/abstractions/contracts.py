@@ -1,4 +1,3 @@
-from core.settings import runtime_options
 import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
@@ -15,18 +14,19 @@ import core.contracts.web_services.auth.base as shared
 from core.contracts.web_services.auth.base import NAMESPACE as NAMESPACE
 from core.contracts.web_services.auth.base import LoginResultBase as LoginResultBase
 from core.contracts.web_services.auth.base import ResultBase as ResultBase
-from frontends.verification.certificate import signed_data
-from ..certificate import (
-    server_data,
-)
+from core.settings import runtime_options
 from frontends.gamespy.library.network.http_data import HttpData
 from frontends.gamespy.protocols.web_services.abstractions import contracts as lib
 from frontends.gamespy.protocols.web_services.aggregates.soap_envelop import (
     SoapEnvelop,
 )
+from frontends.verification.certificate import signed_data
 
 from ..aggregates.enums import (
     AuthCode,
+)
+from ..certificate import (
+    server_data,
 )
 
 PEER_KEY_EXPONENT = "010001"
@@ -105,7 +105,7 @@ class LoginResponseBase(lib.ResponseBase):
     def _build_context(self):
         self._content.add("responseCode", AuthCode.SUCCESS.value)
         self._content.add("certificate")
-        self._content.add("length", self._result.length)
+        self._content.add("length", 303)
         self._content.add("version", self._result.version)
         self._content.add("partnercode", self._result.partner_code)
         self._content.add("namespaceid", self._result.namespace_id)
@@ -142,7 +142,7 @@ class LoginResponseBase(lib.ResponseBase):
     def __compute_hash(self) -> bytes:
         return signed_data(
             {
-                "length": str(self._result.length),
+                "length": str(303),
                 "version": str(self._result.version),
                 "partnercode": str(self._result.partner_code),
                 "namespaceid": str(self._result.namespace_id),

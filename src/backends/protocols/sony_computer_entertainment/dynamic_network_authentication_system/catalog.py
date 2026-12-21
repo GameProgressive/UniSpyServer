@@ -15,12 +15,7 @@ def load(db: Session, root: Path) -> int:
         catalog = DnasCatalog.model_validate_json(f.read(96 * 1024**2 + 1))
     error = catalog.error
     entries = [item.model_dump() for item in catalog.entries]
-    if len(error) + sum(
-        len(item.body) for item in catalog.entries
-    ) > 64 * 1024**2 or any(
-        item.endpoint == "connect" and len(item.body) < 0x148
-        for item in catalog.entries
-    ):
+    if len(error) + sum(len(item.body) for item in catalog.entries) > 64 * 1024**2:
         raise ValueError("Invalid publication size")
     storage.insert_dnas_error_response(db, {"value": error})
     if entries:

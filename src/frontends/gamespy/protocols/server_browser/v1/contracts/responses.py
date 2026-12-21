@@ -61,6 +61,9 @@ class GroupListResponse(ResponseBase):
 
     def build(self) -> None:
         header = f"\\fieldcount\\{len(self._result.peer_rooms)}"
+        if not self._result.peer_rooms:
+            self.sending_buffer = header + "\\final\\"
+            return
         peer_room = self._result.peer_rooms[0]
         keys = "\\".join(gamespy_fields(peer_room).keys())
         values = ""

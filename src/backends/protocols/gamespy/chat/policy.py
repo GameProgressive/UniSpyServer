@@ -53,30 +53,33 @@ class Policies:
         return flags
 
     def execute(
-        self, cmd: str, args: list[str], nick: str, properties: PolicyProperties
+        self,
+        cmd: str,
+        target: str,
+        policy_id: int | None,
+        nick: str,
+        properties: PolicyProperties,
     ) -> Sequence[str | tuple[str, PolicyProperties]]:
         fields = properties.fields
-        users = "USERMODE" in cmd
-        label = "LISTUSERMODE" if users else "LISTCHANPROPS"
+        users = cmd in {"set_user_policy", "list_user_policies", "delete_user_policy"}
+        label = "user_rule" if users else "channel_rule"
         with self.lock:
             records = self.active(users)
-            if cmd.startswith("LIST"):
+            if cmd in {"list_user_policies", "list_channel_policies"}:
                 return [
                     (label, r)
                     for r in records
-                    if matches(args[0], r.fields["chanmask"])
-                    or matches(r.fields["chanmask"], args[0])
-                ] + [(label, PolicyProperties(fields={"final": "1"}))]
-            if cmd.startswith("DEL"):
-                key = int(args[0]) if args[0].isdigit() else -1
+                    if matches(target, r.fields["chanmask"])
+                    or matches(r.fields["chanmask"], target)
+                ] + [(label + "_end", PolicyProperties())]
+            if cmd in {"delete_channel_policy", "delete_user_policy"}:
+                key = policy_id if policy_id is not None else -1
                 if key not in self.records or self.records[key][0] != users:
-                    return [
-                        "Failed to delete " + ("usermode" if users else "chanprops")
-                    ]
+                    return ["missing_user_rule" if users else "missing_channel_rule"]
                 del self.records[key]
-                return ["Usermode deleted"] if users else []
+                return ["usermode_deleted"] if users else []
             if (not fields and not properties.modes) or len(records) >= 4096:
-                return ["Invalid properties"]
+                return ["invalid_properties"]
             allowed = (
                 {"hostmask", "profileid", "comment", "expiressec"}
                 if users
@@ -104,9 +107,9 @@ class Policies:
             if (users and not properties.modes) or any(
                 mode not in supported for mode in properties.modes
             ):
-                return ["Unsupported mode"]
+                return ["unsupported_mode"]
             if fields.keys() - allowed:
-                return ["Unsupported properties"]
+                return ["unsupported_properties"]
             for field in ("limit", "expiressec", "expiresinsec", "profileid"):
                 value = fields.get(field, "0")
                 if (
@@ -114,13 +117,13 @@ class Policies:
                     or not value.isdigit()
                     or int(value) > 2147483647
                 ):
-                    return ["Invalid " + field]
+                    return ["invalid_" + field]
             ttl = int(fields.get("expiressec", fields.get("expiresinsec", "0")))
             key = next(self.ids)
             record = PolicyProperties(
                 fields={
                     "id": str(key),
-                    "chanmask": args[0],
+                    "chanmask": target,
                     **fields,
                     "setByNick": nick,
                 },
@@ -129,13 +132,13 @@ class Policies:
             self.records[key] = users, record, time() + ttl if ttl else 0
             if users:
                 return [
-                    ("SETUSERMODE", record),
-                    ("SETUSERMODE", PolicyProperties(fields={"final": "1"})),
+                    ("user_rule_saved", record),
+                    ("user_saved_end", PolicyProperties()),
                 ]
             return [
                 (
-                    "SETCHANPROPS",
-                    PolicyProperties(fields={"id": str(key), "final": "1"}),
+                    "channel_rule_saved",
+                    PolicyProperties(fields={"id": str(key)}),
                 )
             ]
 

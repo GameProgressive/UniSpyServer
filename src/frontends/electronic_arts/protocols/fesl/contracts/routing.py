@@ -1,4 +1,4 @@
-from core.contracts.electronic_arts.fesl_commands import Command
+from core.contracts.electronic_arts.commands import Command
 
 ACTIONS = {
     ("acct", "NuGetEntitlements"): "GetEntitlements",

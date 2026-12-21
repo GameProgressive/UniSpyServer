@@ -15,7 +15,7 @@ from backends.protocols.nintendo_wifi_connection.nintendo_authentication_server 
 )
 from backends.services.account_grants import owns
 from core.contracts.nintendo_wifi_connection.dls1_results import DLS1Result
-from core.contracts.nintendo_wifi_connection.http import MAX_REPLY, Request
+from core.contracts.nintendo_wifi_connection.http import Request
 from core.settings import runtime_options
 
 from . import data as storage
@@ -237,13 +237,9 @@ def _listing(
         "start": request.start,
     }
     output = []
-    size = 0
     with storage.query_listing(db, page) as rows:
         for row in rows:
             values = list(map(str, row))
-            size += sum(len(v) for v in values) + len(values) + 1
-            if size > MAX_REPLY:
-                return DLS1Result(status=413, headers=headers)
             output.append(values)
     return DLS1Result(rows=output, headers=headers)
 
@@ -275,14 +271,10 @@ class DLS1Handler(HandlerBase[DLS1Request]):
         try:
             if request.path.startswith("/internal/dls1/"):
                 return _admin(db, env, request)
-            if request.path == "/download":
-                if request.method != "POST":
-                    return DLS1Result(status=405)
+            if request.download_action:
                 result = _download(db, env, request)
                 result.public_url = runtime_options.get("UNISPY_DLS1_PUBLIC_URL", "")
                 return result
         except ValueError:
-            if request.path == "/download":
-                return DLS1Result(status=400)
             return DLS1Result(status=400)
         return DLS1Result(status=404)

@@ -1,3 +1,6 @@
+from pydantic import BaseModel
+
+from core.contracts.electronic_arts.frames import Frame
 from frontends.library.transport.commands import RequestBase as Parser
 from frontends.library.transport.commands import ResponseBase as Builder
 
@@ -5,7 +8,9 @@ from ..aggregates.enums import Listener
 from ..aggregates.exceptions import ProtocolError
 
 
-class RequestBase(Parser):
+class RequestBase(Parser, BaseModel):
+    frame: Frame | None = None
+
     @staticmethod
     def listener(name: str):
         try:

@@ -1,3 +1,7 @@
+from typing import Literal
+
+from pydantic import Field
+
 from core.contracts.gateway import Message
 
 
@@ -38,7 +42,12 @@ class Record(Message):
 
 class Terminal(Message):
     sequence: int | None = None
-    op: int
+    generation: Literal[4, 5]
+    action: Literal["publish", "browse", "rankings", "upload", "search", "save", "view"]
+    gallery: Literal["musical", "dressup", "box"] = "box"
+    formats: list[int] = Field(default_factory=list, max_length=256)
+    popular: bool = False
+    ranked: bool = False
     pid: int
     category: int = 0
     serial: int = 0
@@ -49,7 +58,6 @@ class Terminal(Message):
     metagame: int = 0
     country: int = 0
     region: int = 0
-    ranking: int = 0
     species: int = 0
     month: int = 0
     trainer: int = 0

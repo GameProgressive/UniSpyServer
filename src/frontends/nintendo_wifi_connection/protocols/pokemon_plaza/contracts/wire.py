@@ -21,6 +21,8 @@ def exchange(name, request, path, post):
             pass
         envelope["body"] = ""
         return Response.model_validate(post(path, envelope), from_attributes=True)
+    if request.path != "/" and request.method not in ("GET", "POST"):
+        return Response(status=405)
     query = pokemon.parse(request)
     if isinstance(query, Response):
         return query

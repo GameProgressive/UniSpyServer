@@ -575,6 +575,22 @@ class UtmRequest(fnt.UtmRequest, RequestBase):
         return data
 
 
+CONTROL_ACTIONS = {
+    "LUSERS": "count_users",
+    "USERHOST": "lookup_user",
+    "REGISTERNICK": "register_nick",
+    "OPER": "authorize_operator",
+    "KILL": "disconnect_user",
+    "SETGROUP": "rename_group",
+    "SETCHANPROPS": "set_channel_policy",
+    "LISTCHANPROPS": "list_channel_policies",
+    "DELCHANPROPS": "delete_channel_policy",
+    "SETUSERMODE": "set_user_policy",
+    "LISTUSERMODES": "list_user_policies",
+    "DELUSERMODE": "delete_user_policy",
+}
+
+
 class ControlRequest(fnt.ControlRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: bytes | str | HttpData) -> "ControlRequest":
@@ -590,5 +606,8 @@ class ControlRequest(fnt.ControlRequest, RequestBase):
             )
             data_dict["irc"]["params"] = irc.params[:1]
             data_dict["irc"]["trailing"] = ""
+        if data.command_name is None:
+            raise ValueError("Missing control command")
+        data_dict["action"] = CONTROL_ACTIONS[data.command_name.value]
         data = ControlRequest(**data_dict)
         return data

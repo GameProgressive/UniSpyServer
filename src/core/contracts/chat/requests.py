@@ -216,6 +216,8 @@ class UtmRequest(ChannelMessageRequestBase):
     pass
 
 
+from typing import Literal
+
 from pydantic import UUID4, BaseModel
 
 
@@ -225,7 +227,28 @@ class WebsocketIpBindRequest(BaseModel):
     client_ws_address: str
 
 
-class ControlRequest(RequestBase):
+class ControlRequest(BaseModel):
+    action: Literal[
+        "count_users",
+        "lookup_user",
+        "register_nick",
+        "authorize_operator",
+        "disconnect_user",
+        "rename_group",
+        "set_channel_policy",
+        "list_channel_policies",
+        "delete_channel_policy",
+        "set_user_policy",
+        "list_user_policies",
+        "delete_user_policy",
+    ]
+    target: str = ""
+    namespace: int | None = Field(default=None, ge=0, le=2147483647)
+    group_name: str = ""
+    reason: str = ""
+    email: str = ""
+    grant: str = Field(default="", repr=False)
+    policy_id: int | None = None
     properties: PolicyProperties = Field(default_factory=PolicyProperties)
     profile_id: int | None = None
     operator_id: int | None = None

@@ -1,4 +1,5 @@
 from ..enums import GameServerStatus
+from ..listing import Listing
 from .base import (
     RequestBase,
 )
@@ -17,6 +18,7 @@ class ClientMessageAckRequest(RequestBase):
 
 
 class HeartbeatRequest(RequestBase):
+    listing: Listing | None = None
     game_data: dict[str, str]
     status: GameServerStatus
     group_id: int | None

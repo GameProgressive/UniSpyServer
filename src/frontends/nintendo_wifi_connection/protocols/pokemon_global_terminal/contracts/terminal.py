@@ -43,7 +43,36 @@ def crypt_gen4(packet: bytes) -> bytes:
     )
 
 
+def _formats(gen: int, ranking: int, category: int) -> tuple[list[int], bool]:
+    """Return matching metagames and whether to order by popularity."""
+    if ranking:
+        first = 1 if gen == 4 else 2
+        cutoff = 15 if gen == 4 else 5
+        if ranking == first:
+            return list(range(cutoff)), True
+        if ranking == first + 1:
+            return list(range(cutoff, 256)), True
+        return list(range(256)), False
+    if gen == 4:
+        spans = {
+            0xFA: [0],
+            0xFB: list(range(1, 7)),
+            0xFC: [7],
+            0xFD: list(range(8, 14)),
+            0xFE: list(range(15)),
+            0xFF: list(range(256)),
+        }
+        return spans.get(category, [category]), False
+    if 0x28 <= category <= 0x2B:
+        return [category, category + 0x40], False
+    if category == 0x38:
+        return list(range(0x38, 0x3C)), False
+    return [category], False
+
+
 def exchange(request: Request, send) -> Response:
+    if request.method != "TCP" or request.path not in ("/gen4", "/gen5"):
+        return Response(status=400)
     gen = 4 if request.path == "/gen4" else 5
     packet = request.body
     if len(packet) < 320 or struct.unpack_from("<I", packet)[0] != len(packet):
@@ -56,9 +85,11 @@ def exchange(request: Request, send) -> Response:
         packet = crypt_gen4(packet)
     pid = struct.unpack_from("<I", packet, 8)[0]
     data = packet[0x140:]
-    command = Terminal(pid=pid, op=op)
+    command = Terminal(pid=pid, generation=gen, action="view")
     if op < 0xD8:
         kind = "musical" if gen == 5 else "dressup" if op >= 0x20 else "box"
+        command.gallery = kind
+        command.action = "publish" if op in (8, 32) else "browse"
         if op in (8, 32):
             if kind == "box":
                 category = struct.unpack_from("<I", data)[0]
@@ -70,12 +101,14 @@ def exchange(request: Request, send) -> Response:
             category = struct.unpack_from("<I" if kind == "box" else "<H", data, 4)[0]
         command.category = category
     elif gen == 4 and op >= 0xF0:
+        command.action = "rankings"
         if data:
             command.month, command.trainer, command.species = struct.unpack_from(
                 "<2xBBH", data
             )
             command.entries = list(struct.iter_unpack("<II", data[12:]))
     elif op in (0xD8, 0xF0):
+        command.action = "upload"
         header_len = 228 if gen == 4 else 196
         signature = b""
         if gen == 5:
@@ -96,14 +129,18 @@ def exchange(request: Request, send) -> Response:
         if gen == 5 and not data[8]:
             category = 0xFF
         country, region = data[7:9] if gen == 4 else data[10:12]
-        command.ranking, command.species, command.category = ranking, species, category
+        command.action = "search"
+        command.formats, command.popular = _formats(gen, ranking, category)
+        command.ranked = bool(ranking)
+        command.species = species
         command.country, command.region = country, region
     else:
+        command.action = "save" if op in (0xDB, 0xF3) else "view"
         command.serial = struct.unpack_from("<Q", data)[0]
     if op in (0xD8, 0xF0) and not (gen == 4 and op >= 0xF0):
         from .encoding import _video_serial
 
-        reservation = send(Terminal(op=op, pid=command.pid))
+        reservation = send(Terminal(action="upload", generation=gen, pid=command.pid))
         if reservation.status != 200 or not getattr(reservation, "sequence", None):
             return Response(
                 status=reservation.status if reservation.status != 200 else 502

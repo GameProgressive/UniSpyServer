@@ -102,7 +102,10 @@ class HeartbeatRequest(fnt.HeartbeatRequest, RequestBase):
         data_dict["game_data"] = game_data
         data_dict["status"] = int(game_data.get("statechanged", 0))
         data_dict["group_id"] = game_data.get("group_id", 0)
+        from frontends.gamespy.protocols.query_report.listing import listing
+
         data = HeartbeatRequest(**data_dict)
+        data.listing = listing(data.game_data, data.game_name)
         return data
 
     @staticmethod

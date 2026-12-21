@@ -102,7 +102,7 @@ class Store:
             )
         ).first()
         if not row:
-            raise Rejected(6)
+            raise Rejected("object_not_found")
         return row
 
     def nickname(self, profile: int) -> str:
@@ -163,7 +163,7 @@ class Store:
         level = number(node, "BrigadeHistoryEntryType", 31)
         reference = number(node, "MatchID") if match else 0
         if match and not reference:
-            raise Rejected(30)
+            raise Rejected("match_not_found")
         rows = self.run(
             sa.select(
                 GamespyBrigadesHistory.entry_id,
@@ -256,7 +256,7 @@ class Store:
             level=level,
         ).all()
         if not rows:
-            raise Rejected(30 if match else 6)
+            raise Rejected("match_not_found" if match else "object_not_found")
         return [
             {
                 "HistoryEntryID": r.entry_id,
@@ -310,9 +310,9 @@ class Store:
     def require(self, permission: int):
         member = self.membership(self.actor)
         if not member or not member.status & ACTIVE:
-            raise Rejected(16)
+            raise Rejected("requestor_is_not_active_in_the_brigade")
         if permission not in member.entitlements:
-            raise Rejected(22)
+            raise Rejected("no_permission_for_action")
         return member
 
     def _available(self, profile: int):
@@ -342,7 +342,7 @@ class Store:
             profile=profile,
         ).scalar()
         if existing:
-            raise Rejected(13)
+            raise Rejected("maximum_brigade_memberships_reached")
 
     def _default(self) -> int:
         return (
@@ -362,7 +362,7 @@ class Store:
     def _add(self, profile: int, status: int, role: int):
         nick = self.nickname(profile)
         if not nick:
-            raise Rejected(11)
+            raise Rejected("brigade_member_not_found")
         incoming = pg.insert(GamespyBrigadesMembers).values(
             {
                 "brigade_id": sa.bindparam("bid"),
@@ -392,7 +392,7 @@ class Store:
     def save(self, node: dict) -> list[dict]:
         node = node.get("Brigade", {})
         if number(node, "GameID") != self.game:
-            raise Rejected(6)
+            raise Rejected("object_not_found")
         # SDK fields are required but cannot set identity or transfer leadership.
         number(node, "CreatorProfileID")
         number(node, "LeaderProfileID")
@@ -401,13 +401,13 @@ class Store:
         tag = string(node, "Tag", maxlen=64)
         recruiting = number(node, "RecruitingType", 0)
         if recruiting > 3:
-            raise Rejected(29)
+            raise Rejected("action_is_not_valid")
         if bid:
             old = self.group(bid)
             if old.leader_id != self.actor:
-                raise Rejected(20)
+                raise Rejected("profile_is_not_brigade_leader")
             if old.name.casefold() != name.casefold():
-                raise Rejected(7)
+                raise Rejected("brigade_name_is_immutable")
         else:
             self._available(self.actor)
         args = {
@@ -444,7 +444,11 @@ class Store:
             **args,
         ).first()
         if conflict:
-            raise Rejected(4 if conflict[0] else 5)
+            raise Rejected(
+                "brigade_name_already_exists"
+                if conflict[0]
+                else "brigade_tag_already_exists"
+            )
         if bid:
             self.run(
                 sa.update(GamespyBrigadesGroups)
@@ -545,17 +549,17 @@ class Store:
                 target=number(node, "TargetProfileID"),
             ).all()
             if not rows:
-                raise Rejected(6)
+                raise Rejected("object_not_found")
             return [_group(r) for r in rows]
         params = node.get("ExtraParams", [])
         if len(params) > 6 or any(not isinstance(p, str) or p.strip() for p in params):
-            raise Rejected(32)
+            raise Rejected("unexpected_search_criteria")
         limit = min(512, number(node, "MaxResults", 512))
         pattern = string(node, "SearchPattern", "", 128)
         if action == "PlayerSearch":
             bid = number(node, "OnBrigade", 0)
             if not bid and not pattern:
-                raise Rejected(31)
+                raise Rejected("search_criteria_not_met")
             if bid:
                 self.group(bid)
             rows = self.run(
@@ -604,12 +608,12 @@ class Store:
                 lim=limit,
             ).all()
             if not rows:
-                raise Rejected(6)
+                raise Rejected("object_not_found")
             return [_member(r) for r in rows]
         if not pattern and all(
             k not in node for k in ("BrigadeID", "BrigadeRecruitingType", "DateCreated")
         ):
-            raise Rejected(31)
+            raise Rejected("search_criteria_not_met")
         bid = number(node, "BrigadeID", 0)
         recruiting = (
             number(node, "BrigadeRecruitingType")
@@ -684,7 +688,7 @@ class Store:
             lim=limit,
         ).all()
         if not rows:
-            raise Rejected(6)
+            raise Rejected("object_not_found")
         return [_group(r) for r in rows]
 
     def perform(self, group: Row, node: dict):
@@ -709,9 +713,9 @@ class Store:
         member = self.membership(target)
         if action in ("Invite", "RequestJoin"):
             if member and member.status != INACTIVE:
-                raise Rejected(22)
+                raise Rejected("no_permission_for_action")
             if action == "RequestJoin" and group.recruiting >= 2:
-                raise Rejected(9)
+                raise Rejected("brigade_is_invite_only")
             if (
                 self.run(
                     sa.select(sa.func.count())
@@ -728,7 +732,7 @@ class Store:
                 ).scalar_one()
                 >= 64
             ):
-                raise Rejected(12)
+                raise Rejected("brigade_is_full")
             self._available(target)
             status = (
                 INVITED
@@ -739,7 +743,7 @@ class Store:
             )
             self._add(target, status, self._default())
         elif not member:
-            raise Rejected(11)
+            raise Rejected("brigade_member_not_found")
         elif action in (
             "InviteAccept",
             "InviteDecline",
@@ -749,7 +753,11 @@ class Store:
         ):
             required = REQUESTED if action.startswith("Request") else INVITED
             if member.status != required:
-                raise Rejected(10 if required == REQUESTED else 11)
+                raise Rejected(
+                    "member_has_not_requested_to_join"
+                    if required == REQUESTED
+                    else "brigade_member_not_found"
+                )
             if action.endswith("Accept"):
                 self._available(target)
                 self.run(
@@ -768,9 +776,9 @@ class Store:
                 )
         else:
             if member.status & LEADER:
-                raise Rejected(17)
+                raise Rejected("leader_cannot_be_removed")
             if member.status in (BLOCKED, KICKED) and action != "BanMember":
-                raise Rejected(15)
+                raise Rejected("brigade_member_has_already_been_removed")
             status = (
                 BLOCKED
                 if action == "BanMember"
@@ -794,7 +802,7 @@ class Store:
     def update_member(self, action: str, group: Row, node: dict):
         if action == "BrigadeMemberEmailAndNickUpdate":
             if not self.membership(self.actor):
-                raise Rejected(11)
+                raise Rejected("brigade_member_not_found")
             self.run(
                 sa.update(GamespyBrigadesMembers)
                 .values({"nickname": sa.bindparam("nick")})
@@ -834,10 +842,10 @@ class Store:
             member=number(node, "BrigadeMemberID"),
         ).first()
         if not member:
-            raise Rejected(11)
+            raise Rejected("brigade_member_not_found")
         if action == "BrigadeMemberPromoteLeader":
             if group.leader_id != self.actor:
-                raise Rejected(20)
+                raise Rejected("profile_is_not_brigade_leader")
             self.run(
                 sa.update(GamespyBrigadesMembers)
                 .values({"role_id": sa.bindparam("role"), "status": sa.literal(1)})
@@ -868,7 +876,7 @@ class Store:
             self.require(6)
             role = number(node, "RoleID")
             if member.status & LEADER or role == 1:
-                raise Rejected(21)
+                raise Rejected("role_is_a_protected_game_role")
             if not self.run(
                 sa.select(sa.literal(1))
                 .select_from(GamespyBrigadesRoles)
@@ -880,7 +888,7 @@ class Store:
                 ),
                 role=role,
             ).scalar():
-                raise Rejected(6)
+                raise Rejected("object_not_found")
             self.run(
                 sa.update(GamespyBrigadesMembers)
                 .values(
@@ -936,9 +944,9 @@ class Store:
         role = number(fields, "RoleID", 0 if action == "RoleUpdate" else None)
         existing = next((r for r in roles if r.role_id == role), None)
         if role and role <= 2:
-            raise Rejected(21)
+            raise Rejected("role_is_a_protected_game_role")
         if role and not existing:
-            raise Rejected(6)
+            raise Rejected("object_not_found")
         if action == "RoleUpdate":
             name = string(fields, "RoleName", maxlen=128)
             value = string(fields, "IsDefault", "0").lower()
@@ -947,10 +955,10 @@ class Store:
             default = value in ("1", "true")
             rights = sorted({int(str(n)) for n in node.get("EntitlementIDs", [])})
             if any(i < 1 or i > len(ENTITLEMENTS) for i in rights):
-                raise Rejected(29)
+                raise Rejected("action_is_not_valid")
             if not role:
                 if len(roles) >= 512:
-                    raise Rejected(22)
+                    raise Rejected("no_permission_for_action")
                 role = max(r.role_id for r in roles) + 1
             if default:
                 self.run(
@@ -1002,7 +1010,7 @@ class Store:
             self.record(action)
             return [{"RoleID": role}]
         if not existing:
-            raise Rejected(6)
+            raise Rejected("object_not_found")
         if action == "RoleRemove":
             self.run(
                 sa.update(GamespyBrigadesMembers)
@@ -1043,11 +1051,11 @@ class Store:
         else:
             entitlement = number(node, "EntitlementID")
             if not 1 <= entitlement <= len(ENTITLEMENTS):
-                raise Rejected(29)
+                raise Rejected("action_is_not_valid")
             current = set(existing.entitlements)
             if action == "RoleEntitlementRemove":
                 if entitlement not in current:
-                    raise Rejected(6)
+                    raise Rejected("object_not_found")
                 current.remove(entitlement)
             else:
                 current.add(entitlement)
@@ -1105,7 +1113,7 @@ class Store:
                 target=to,
             ).scalar()
             if not bid:
-                raise Rejected(14)
+                raise Rejected("requestor_is_not_in_the_same_brigade")
             self.bid = bid
         self.require(7)
         self.run(
@@ -1247,11 +1255,11 @@ class Store:
                 mask=number(node, "Statuses", 127),
             ).all()
             if not rows:
-                raise Rejected(6)
+                raise Rejected("object_not_found")
             return [_member(row) for row in rows]
         if action == "BrigadeDisband":
             if group.leader_id != self.actor:
-                raise Rejected(20)
+                raise Rejected("profile_is_not_brigade_leader")
             self.run(
                 sa.update(GamespyBrigadesGroups)
                 .values({"disbanded_at": sa.func.now()})

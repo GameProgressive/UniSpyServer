@@ -18,7 +18,7 @@ class LoginPs3CertResult(ProviderResult):
 
 
 class LoginFacebookResult(ProviderResult):
-    response_message: str
+    pass
 
 
 class LoginRemoteAuthResult(LoginResultBase):

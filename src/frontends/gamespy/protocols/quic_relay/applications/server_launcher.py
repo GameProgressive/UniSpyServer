@@ -6,8 +6,8 @@ from functools import partial
 
 import frontends.gamespy.protocols.quic_relay.contracts.wire as wire
 from core.configs import CONFIG
-from core.contracts.gamespy.quic_relay.settings import Relay, load
 from core.settings import runtime_options
+from ..settings import Relay, load
 from frontends.library.network.quic.connection import read_key
 from frontends.library.network.relay.session import (
     expire,

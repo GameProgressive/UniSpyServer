@@ -1,7 +1,6 @@
 """Gen V Game Sync sessions, account registration and save synchronization."""
 
 import hashlib
-import hmac
 
 from sqlalchemy.orm import Session
 
@@ -17,20 +16,6 @@ from .requests import PokemonGameSyncRequest
 from .responses import PokemonGameSyncResponse
 
 _PREFIX = "UNISPY_PKMN_GAMESYNC_"
-_GET = {
-    "sleepily.bitlist",
-    "account.playstatus",
-    "savedata.download",
-    "savedata.getbw",
-    "worldbattle.download",
-}
-_POST = {
-    "account.create.upload",
-    "account.createdata",
-    "savedata.download.finish",
-    "savedata.upload",
-    "worldbattle.upload",
-}
 
 
 def issue_session(db: Session, owner_id: str, token: str, ttl: int = 300) -> str:
@@ -60,10 +45,10 @@ def _enabled(name: str, default: bool = False) -> bool:
     )
 
 
-def _reply(code: int = 0, payload: bytes = b"") -> PokemonGameSyncResult:
+def _reply(outcome: str = "ok", payload: bytes = b"") -> PokemonGameSyncResult:
     return PokemonGameSyncResult(
         body=payload,
-        sync_code=code,
+        sync_outcome=outcome,
     )
 
 
@@ -92,21 +77,6 @@ class PokemonGameSyncHandler(HandlerBase[PokemonGameSyncRequest]):
     def _process(
         self, db: Session, request: fnt.PokemonGameSyncRequest
     ) -> PokemonGameSyncResult:
-        if request.path != "/dsio/gw":
-            return PokemonGameSyncResult(status=404)
-        if request.method not in ("GET", "POST"):
-            return PokemonGameSyncResult(status=405)
-        expected = runtime_options.get(_PREFIX + "BASIC_AUTH_HEADER")
-        if (
-            not expected
-            or not expected.startswith("Basic ")
-            or not expected[6:].strip()
-        ):
-            return PokemonGameSyncResult(status=503)
-        if not hmac.compare_digest(
-            request.headers.get("authorization", "").encode(), expected.encode()
-        ):
-            return PokemonGameSyncResult(status=401)
         if not request.sync_action:
             return PokemonGameSyncResult(status=400)
         gsid, token, op = request.gsid, request.session_token, request.sync_action
@@ -116,8 +86,6 @@ class PokemonGameSyncHandler(HandlerBase[PokemonGameSyncRequest]):
         )
         if owner is None:
             return PokemonGameSyncResult(status=401)
-        if op not in (_GET if request.method == "GET" else _POST):
-            return PokemonGameSyncResult(status=400)
         if op.startswith("worldbattle."):
             mode = (
                 runtime_options.get(_PREFIX + "WORLDBATTLE_MODE", "maintenance")
@@ -130,15 +98,10 @@ class PokemonGameSyncHandler(HandlerBase[PokemonGameSyncRequest]):
         if op == "account.createdata":
             pid = request.pid
             if pid is None or not 0 <= pid <= 0xFFFFFFFF:
-                return _reply(3)
+                return _reply("invalid_pid")
             rom = lang = None
         if not gsid:
-            return _reply(
-                8
-                if op
-                in ("account.create.upload", "account.playstatus", "savedata.getbw")
-                else 1
-            )
+            return _reply("missing_id")
         values = {
             "gsid": gsid,
             "owner": owner,
@@ -157,17 +120,17 @@ class PokemonGameSyncHandler(HandlerBase[PokemonGameSyncRequest]):
                     "body": request.body if sleeping else None,
                 },
             )
-            return _reply(0 if created else 2)
+            return _reply("ok" if created else "duplicate")
         # Hold the player row until the handler transaction commits so that a competing
         # upload observes the new status before evaluating the overwrite policy.
         player = storage.select_pkmn_gamesync_players(db, values).mappings().first()
         if player is None:
-            return _reply(8 if op in ("account.playstatus", "savedata.getbw") else 1)
+            return _reply("unknown_player")
         if op == "account.playstatus":
             return _reply().model_copy(update={"player_status": player.status})
         if op == "sleepily.bitlist":
             return PokemonGameSyncResult(
-                sync_code=0,
+                sync_outcome="ok",
                 bitlist=True,
                 body=bytes(player.sleepy_bitlist or b""),
                 default_bits=runtime_options.get(_PREFIX + "SLEEPY_BITLIST_HEX", "")
@@ -176,25 +139,24 @@ class PokemonGameSyncHandler(HandlerBase[PokemonGameSyncRequest]):
             )
         if op == "savedata.download":
             return _reply(
-                0, bytes(player.download_payload or b"") if player.status else b""
+                "ok", bytes(player.download_payload or b"") if player.status else b""
             )
         if op == "savedata.getbw":
-            if player.rom_code not in (20, 21, 22, 23) or player.language_code not in (
-                1,
-                2,
-                3,
-                4,
-                5,
-                7,
-                8,
-            ):
-                return _reply(5)
-            if player.rom_code in (22, 23):
-                return _reply(10)
             payload = player.memory_link_payload
             if payload is None:
                 payload = player.uploaded_save
-            return _reply(0, bytes(payload)) if payload is not None else _reply(5)
+            result = (
+                _reply("ok", bytes(payload))
+                if payload is not None
+                else _reply("unavailable")
+            )
+            return result.model_copy(
+                update={
+                    "source_rom": player.rom_code,
+                    "source_language": player.language_code,
+                    "memory_link": True,
+                }
+            )
         if op == "savedata.download.finish":
             storage.update_pkmn_gamesync_players_handle(
                 db,
@@ -202,11 +164,11 @@ class PokemonGameSyncHandler(HandlerBase[PokemonGameSyncRequest]):
             )
             return _reply()
         if player.status and not _enabled("ALLOW_OVERWRITE_UPLOADED_SAVE"):
-            return _reply(1)
+            return _reply("missing")
         if not _enabled("ALLOW_PLAYER_VERSION_MISMATCH") and any(
             old is not None and new is not None and old != new
             for old, new in ((player.rom_code, rom), (player.language_code, lang))
         ):
-            return _reply(1)
+            return _reply("missing")
         storage.update_pkmn_gamesync_players(db, values)
         return _reply()

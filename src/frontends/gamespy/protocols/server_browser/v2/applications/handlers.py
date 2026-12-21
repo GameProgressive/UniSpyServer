@@ -111,6 +111,15 @@ class ServerMainListHandler(ServerListUpdateOptionHandlerBase):
 
 
 class P2PGroupRoomListHandler(ServerListUpdateOptionHandlerBase):
+    def _data_operate(self):
+        from frontends.gamespy.protocols.server_browser.groups import channels
+
+        super()._data_operate()
+        rooms = self._result.peer_room_info
+        if rooms:
+            self._request.channels = channels(rooms)
+            super()._data_operate()
+
     _request: ServerListRequest
     _result: P2PGroupRoomListResult
     _response: P2PGroupRoomListResponse

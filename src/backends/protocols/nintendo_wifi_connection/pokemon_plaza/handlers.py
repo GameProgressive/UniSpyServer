@@ -79,8 +79,6 @@ class PokemonPlazaHandler(HandlerBase[PokemonPlazaRequest]):
         route = request.action
         if route not in {"schedule", "vip", "questionnaire", "profile", "submit"}:
             return plain("unknown pokemon plaza route", 404)
-        if request.method not in ("GET", "POST"):
-            return NintendoHttpPayload(status=405)
         try:
             ttl = int(
                 runtime_options.get("UNISPY_PKMN_PLAZA_WRAPPER_TOKEN_TTL_SECS", "300")

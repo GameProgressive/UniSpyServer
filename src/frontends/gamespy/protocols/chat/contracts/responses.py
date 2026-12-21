@@ -453,6 +453,28 @@ class InvitationResponse(ResponseBase):
         )
 
 
+NOTICES = {
+    "user_rule": "LISTUSERMODE",
+    "channel_rule": "LISTCHANPROPS",
+    "user_rule_saved": "SETUSERMODE",
+    "channel_rule_saved": "SETCHANPROPS",
+    "channel_rule_end": "LISTCHANPROPS",
+    "missing_user_rule": "Failed to delete usermode",
+    "missing_channel_rule": "Failed to delete chanprops",
+    "authentication_failed": "Authentication failed",
+    "user_saved_end": "SETUSERMODE",
+    "user_rule_end": "LISTUSERMODE",
+    "usermode_deleted": "Usermode deleted",
+    "invalid_properties": "Invalid properties",
+    "unsupported_mode": "Unsupported mode",
+    "unsupported_properties": "Unsupported properties",
+    "invalid_limit": "Invalid limit",
+    "invalid_expiressec": "Invalid expiressec",
+    "invalid_expiresinsec": "Invalid expiresinsec",
+    "invalid_profileid": "Invalid profileid",
+}
+
+
 class ControlResponse(ResponseBase):
     _result: ControlResult
 
@@ -464,9 +486,34 @@ class ControlResponse(ResponseBase):
         lines = []
         for reply in self._result.replies:
             target = f" {reply.recipient}" if reply.recipient else ""
-            command = str(reply.code) if reply.code else "PRIVMSG"
-            text = reply.message if reply.code else ":" + reply.message
+            subject = reply.subject
+            replies = {
+                "population": (251, f":There are {reply.count} users"),
+                "user": (
+                    302,
+                    f":{subject}=+{reply.username or 'user'}@{reply.host or 'unispy.net'}",
+                ),
+                "incomplete": (461, f"{subject} :Not enough parameters"),
+                "unregistered": (451, ":You have not registered"),
+                "registration_failed": (711, "0 \\ :Registration failed"),
+                "missing_channel": (403, f"{subject} :No such channel"),
+                "channel_forbidden": (482, f"{subject} :You're not channel operator"),
+                "operator": (381, ":You are now an IRC operator"),
+                "forbidden": (481, ":Permission Denied- You're not an IRC operator"),
+                "missing_user": (401, f"{subject} :No such nick/channel"),
+            }
+            if reply.outcome in replies:
+                command, text = replies[reply.outcome]
+            else:
+                command = "PRIVMSG"
+                text = ":" + NOTICES[reply.outcome]
             if reply.properties is not None:
-                text += " " + encode_properties(reply.properties)
+                props = reply.properties.model_copy(deep=True)
+                if (
+                    reply.outcome.endswith("_end")
+                    or reply.outcome == "channel_rule_saved"
+                ):
+                    props.fields["final"] = "1"
+                text += " " + encode_properties(props)
             lines.append(f":{SERVER_DOMAIN} {command}{target} {text}\r\n")
         self.sending_buffer = "".join(lines)

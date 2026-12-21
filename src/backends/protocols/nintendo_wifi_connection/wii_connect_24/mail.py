@@ -87,7 +87,6 @@ def store(db: Session, sender: str, letter: Letter) -> int:
     metadata, recipients, body = letter.metadata, letter.recipients, letter.body
     if not recipients:
         return 0
-    mid = metadata.get("message-id", metadata.get("messageid", "")).strip("<>")
     saved = db.scalars(
         pg.insert(DwcWc24Mail)
         .from_select(
@@ -115,7 +114,7 @@ def store(db: Session, sender: str, letter: Letter) -> int:
         {
             "sender": sender,
             "ids": recipients,
-            "mid": mid if mid and mid.isascii() else None,
+            "mid": letter.message_id,
             "metadata": json.dumps(metadata),
             "body": body,
         },
@@ -179,11 +178,10 @@ def _receive(db: Session, mlid: str, limit: int) -> WiiConnect24Result:
 def dispatch(
     db: Session, request: fnt.WiiConnect24Request, action: str
 ) -> WiiConnect24Result:
-    fields = request.fields
     messages = request.messages
-    if fields is None:
+    if not request.parsed_mail:
         return _response("invalid", 400)
-    mlid = fields.get("mlid", "")
+    mlid = request.mailbox
     if request.envelope_lookup:
         envelope = db.scalar(
             sa.select(DwcWc24Accounts.grant_envelope).where(
@@ -194,8 +192,8 @@ def dispatch(
     if action == "account":
         return _account(
             db,
-            fields.get("passwd", ""),
-            fields.get("mlchkid", ""),
+            request.account_grant,
+            request.check_digest,
             mlid,
             request.grant_envelope,
         )
@@ -208,10 +206,10 @@ def dispatch(
             or not 0 < int(interval) <= 0xFFFFFFFF
         ):
             return WiiConnect24Result(status=503)
-        response = _check(db, fields.get("mlchkid", ""), interval)
+        response = _check(db, request.check_digest, interval)
         response.interval = interval
         return response
-    passwd = fields.get("passwd", "")
+    passwd = request.account_grant
     # Serialize receive/replay/delete against the same mailbox.
     valid = (
         MLID.fullmatch(mlid)

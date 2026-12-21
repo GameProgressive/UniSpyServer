@@ -24,9 +24,20 @@ class PokemonGameSyncResponse(ResponseBase):
             except ValueError:
                 self.sending_buffer = Response(status=503)
                 return
-        if r.sync_code is not None:
+        if r.sync_outcome is not None:
             r.headers["Content-Type"] = "text/plain"
-            r.body = struct.pack("<I124x", r.sync_code) + (
+            r.body = struct.pack(
+                "<I124x",
+                {
+                    "ok": 0,
+                    "missing": 1,
+                    "duplicate": 2,
+                    "invalid_pid": 3,
+                    "unavailable": 5,
+                    "unknown_player": 8,
+                    "unsupported": 10,
+                }[r.sync_outcome],
+            ) + (
                 struct.pack("<H", r.player_status)
                 if r.player_status is not None
                 else r.body

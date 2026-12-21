@@ -46,7 +46,5 @@ class Direct2GameRequest(gateway.FlatRequest, Direct2GameCommand):
     listener: Literal["Direct2Game"] = "Direct2Game"
 
 
-def checked(cents: int) -> int:
-    if not -(2**63) <= cents < 2**63:
-        raise ValueError("Monetary amount out of range")
-    return cents
+MIN_CENTS = -(2**63)
+MAX_CENTS = 2**63 - 1

@@ -128,8 +128,6 @@ class WAPPHandler(HandlerBase[WAPPRequest]):
     def _process(self, db: Session, request: fnt.WAPPRequest) -> WAPPResult:
         if request.path == "/internal/wapp/assets":
             return _publish(db, request)
-        if request.method not in ("GET", "HEAD"):
-            return WAPPResult(status=405)
         if request.path == "/":
             return WAPPResult(
                 body=b"ok", headers={"Content-Type": "text/plain; charset=utf-8"}
@@ -148,7 +146,7 @@ class WAPPHandler(HandlerBase[WAPPRequest]):
             asset_type=asset.content_type,
             asset_tag=asset.etag,
         )
-        if request.method == "HEAD":
+        if request.metadata_only:
             return WAPPResult(**metadata)
         body = storage.select_wapp_assets(db, {"path": path})
         if body is None:

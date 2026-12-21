@@ -12,7 +12,6 @@ from backends.library.database.pg_orm import (
 )
 from backends.protocols.gamespy.query_report.data import __expire_time
 from backends.protocols.gamespy.server_browser.geolocation import locate
-from core.contracts.chat.peer_room import PeerRoom
 from core.contracts.query_report.enums import GameServerStatus
 from core.contracts.query_report.game_server_info import (
     GameServerInfo,
@@ -22,8 +21,10 @@ from core.contracts.query_report.peer_room_info import (
 )
 
 
-def get_peer_group_channel(game_name: str, session: Session) -> list[PeerRoomInfo]:
-    # Query the database for channels matching the constructed group names
+def get_peer_group_channel(
+    game_name: str, session: Session, channels: dict[int, tuple[str, str]]
+) -> list[PeerRoomInfo]:
+    # The first read returns catalog IDs. The second resolves occupancy for those IDs.
     group_data = (
         session.query(GroupList)
         .select_from(Games)
@@ -35,13 +36,17 @@ def get_peer_group_channel(game_name: str, session: Session) -> list[PeerRoomInf
     for gd in group_data:
         # get the group room info from GroupList
 
-        # Construct the group names based on the provided group_ids
-        group_room_channel_name = f"{PeerRoom.GroupRoomPrefix}!{gd.group_id}"
-        channel_name_prefix_regex = f"{group_room_channel_name}!%"
-        # Query the database for channels matching the constructed group names
+        if gd.group_id not in channels:
+            group_info.append(
+                PeerRoomInfo(
+                    groupid=gd.group_id, game_name=game_name, hostname=gd.room_name
+                )
+            )
+            continue
+        room, children = channels[gd.group_id]
         result = (
             session.query(ChatChannelCaches)
-            .where(ChatChannelCaches.channel_name == group_room_channel_name)
+            .where(ChatChannelCaches.channel_name == room)
             .first()
         )
         assert isinstance(gd.group_id, int)
@@ -64,17 +69,17 @@ def get_peer_group_channel(game_name: str, session: Session) -> list[PeerRoomInf
             playing_player_count = (
                 session.query(ChatChannelUserCaches)
                 .where(
-                    ChatChannelUserCaches.channel_name.like(channel_name_prefix_regex)
+                    ChatChannelUserCaches.channel_name.startswith(
+                        children, autoescape=True
+                    )
                 )
                 .count()
             )
-            password = result.password if result.password is not None else ""
-            assert isinstance(password, str)
             info = PeerRoomInfo(
                 groupid=gd.group_id,
                 game_name=game_name,
                 hostname=gd.room_name,
-                password=password,
+                locked=bool(result.password),
                 maxplayers=result.max_num_user,
                 numplayers=waiting_player_count + playing_player_count,
                 numwaiting=waiting_player_count,

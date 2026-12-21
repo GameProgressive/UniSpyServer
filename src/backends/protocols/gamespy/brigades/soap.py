@@ -4,37 +4,11 @@ from datetime import datetime
 
 from core.contracts.gamespy.brigades_results import BrigadesResult
 
-_MESSAGES = {
-    4: "Brigade name already exists",
-    5: "Brigade tag already exists",
-    6: "Object not found",
-    7: "Brigade name is immutable",
-    8: "Game ID is immutable",
-    9: "Brigade is invite only",
-    10: "Member has not requested to join",
-    11: "Brigade member not found",
-    12: "Brigade is full",
-    13: "Maximum brigade memberships reached",
-    14: "Requestor is not in the same brigade",
-    15: "Brigade member has already been removed",
-    16: "Requestor is not active in the brigade",
-    17: "Leader cannot be removed",
-    19: "Entitlement is configured on the role",
-    20: "Profile is not brigade leader",
-    21: "Role is a protected game role",
-    22: "No permission for action",
-    29: "Action is not valid",
-    30: "Match not found",
-    31: "Search criteria not met",
-    32: "Unexpected search criteria",
-    33: "Wrong search criteria data type",
-}
-
 
 class Rejected(Exception):
-    def __init__(self, code: int):
-        super().__init__(_MESSAGES[code])
-        self.code = code
+    def __init__(self, outcome: str):
+        super().__init__(outcome)
+        self.outcome = outcome
 
 
 def string(node: dict, key: str, default: str | None = None, maxlen: int = 2048) -> str:
@@ -70,14 +44,10 @@ def response(
     action: str,
     rows: list[dict] | None = None,
     *,
-    status: int = 0,
-    code: int = 0,
-    message: str = "Success",
+    outcome: str = "ok",
 ) -> BrigadesResult:
     return BrigadesResult(
         command_name=action,
-        status_code=status,
-        code=code,
-        message=message,
+        outcome=outcome,
         rows=[_values(row) for row in rows or []],
     )

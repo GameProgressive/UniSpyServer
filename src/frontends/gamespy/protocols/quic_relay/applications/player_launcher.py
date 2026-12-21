@@ -38,8 +38,8 @@ async def main(args):
 
 
 if __name__ == "__main__":
-    from core.contracts.gamespy.quic_relay.settings import Player, load
     from core.settings import runtime_options
+    from ..settings import Player, load
 
     logging.basicConfig(level=logging.INFO)
     if "UNISPY_RELAY_CONFIG" in runtime_options:

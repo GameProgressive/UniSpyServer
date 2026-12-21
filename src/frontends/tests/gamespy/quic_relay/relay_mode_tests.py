@@ -6,13 +6,13 @@ from unittest.mock import Mock, patch
 
 from pydantic import ValidationError
 
-from core.contracts.gamespy.quic_relay.settings import Player, Relay, load
 from core.settings import runtime_options
 from frontends.gamespy.protocols.quic_relay.applications.adapter import Adapter, Game
 from frontends.gamespy.protocols.quic_relay.applications.path import Identity, PeerPath
 from frontends.gamespy.protocols.quic_relay.applications.player import PlayerTunnel
 from frontends.gamespy.protocols.quic_relay.applications.server import Server
 from frontends.gamespy.protocols.quic_relay.contracts.wire import AVAILABLE, GAME, PATH
+from frontends.gamespy.protocols.quic_relay.settings import Player, Relay, load
 
 
 class ModeTests(unittest.TestCase):

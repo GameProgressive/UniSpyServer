@@ -141,7 +141,9 @@ class LoginPs3CertHandler(HandlerBase):
 
     def _data_operate(self) -> None:
         self._result = LoginPs3CertResult(
-            command_name=self._request.data.command_name, response_code=7, headers={}
+            command_name=self._request.data.command_name,
+            outcome="unavailable",
+            headers={},
         )
 
 
@@ -157,13 +159,8 @@ class LoginFacebookHandler(HandlerBase):
         req = self._request.data
         self._result = LoginFacebookResult(
             command_name=req.command_name,
-            response_code=7,
+            outcome="unavailable" if req.valid_fields else "invalid",
             headers={},
-            response_message=(
-                "Provider verification is unavailable"
-                if req.valid_fields
-                else "Invalid Facebook request"
-            ),
         )
 
 

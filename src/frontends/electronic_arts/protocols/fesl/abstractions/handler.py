@@ -7,6 +7,23 @@ class CmdHandlerBase(Base):
     commands = CommandName
 
     def _data_operate(self):
+        self.fields.pop("frame", None)
+        if frame := self._request.frame:
+            fields = frame.fields
+            self.fields["account_name"] = fields.get(
+                "name", fields.get("subAccount", "")
+            )
+            self.fields["filters"] = {
+                col: fields[key].strip().lower()
+                for key, col in {
+                    "entitlementTag": "entitlement_tag",
+                    "groupName": "group_name",
+                    "productCatalog": "product_catalog",
+                    "productId": "product_id",
+                    "status": "status",
+                }.items()
+                if fields.get(key, "").strip()
+            }
         super()._data_operate()
         from frontends.electronic_arts.library.frames import message
 

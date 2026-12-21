@@ -32,14 +32,14 @@ def _lookup(
         raise ValueError("Missing order ID")
     actor = _actor(db, command, None)
     if actor is None:
-        return wire.reply(action, code=3, message="Invalid certificate")
+        return wire.reply(action, outcome="invalid_certificate")
     game = storage.select_direct2game_orders(db, {"root": root, "actor": actor}).first()
     if (
         not game
         or not allows_title(db, actor, game.game_name)
         or not orders.placed(db, actor, game.game_id, root, data)
     ):
-        return wire.reply(action, code=1, message="Placed order not found")
+        return wire.reply(action, outcome="placed_order_not_found")
     return wire.reply(action, data)
 
 
@@ -66,7 +66,7 @@ def _dispatch(db: Session, command: fnt.Direct2GameCommand) -> Direct2GameResult
     versions = {(item, url): version for item, url, version in command.downloads}
     actor = _actor(db, command, game)
     if actor is None:
-        return wire.reply(action, code=3, message="Invalid certificate")
+        return wire.reply(action, outcome="invalid_certificate")
 
     match action:
         case "GetUserCreditCards":
@@ -75,14 +75,14 @@ def _dispatch(db: Session, command: fnt.Direct2GameCommand) -> Direct2GameResult
             orders.quote(db, actor, game, order, data)
         case "PlaceOrder":
             if not orders.place(db, actor, game, root, order, data):
-                return wire.reply(action, code=1, message="Quoted order not found")
+                return wire.reply(action, outcome="quoted_order_not_found")
         case "GetPurchaseHistory":
             orders.history(db, actor, game, command.access_token, data)
         case "GetDownloadInfo":
             catalog.download(db, actor, game, file_id, data)
         case "GetItemActivationData":
             if not catalog.activation(db, actor, game, package, data):
-                return wire.reply(action, code=1, message="Activation data not found")
+                return wire.reply(action, outcome="activation_data_not_found")
         case "CheckForContentUpdates":
             catalog.updates(db, actor, game, required, versions, data)
         case _:
@@ -111,6 +111,6 @@ class Direct2GameHandler(HandlerBase[Direct2GameRequest]):
             with db.begin_nested():
                 return _dispatch(db, request)
         except ValueError:
-            return wire.reply(operation, code=1, message="Malformed request")
+            return wire.reply(operation, outcome="malformed_request")
         except SQLAlchemyError:
-            return wire.reply(operation, code=1, message="Server error")
+            return wire.reply(operation, outcome="server_error")
