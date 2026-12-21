@@ -313,7 +313,9 @@ class ValidHandler(HandlerBase):
   Keep cross-service foreign keys in `relationships.sql` and include service files
   in dependency order from `common/init.sql`. Do not add incremental migrations,
   schema history, upgrade scripts or startup DDL. Keep user data and the optional
-  game catalog out of the default bootstrap.
+  game catalog out of the default bootstrap. Collect static test data in
+  `common/test_data/test_data.sql`. Load it explicitly in disposable test
+  databases only. Keep it out of service schemas and release packages.
 
 ```python
 def verify_email(email: str, session: Session) -> bool:

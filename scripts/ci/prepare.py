@@ -10,7 +10,6 @@ from pathlib import Path
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
-from backends.library.database.gamespy import Games
 from backends.library.database.partner_auth import Partner, PartnerRule
 
 work = Path(os.environ["CI_WORK"])
@@ -19,18 +18,12 @@ if mode == "restart":
     mode = "relay"
 if os.environ["PGDATABASE"] != "unispy_ci" or os.environ["PGHOST"] != "127.0.0.1":
     raise SystemExit("Local unispy_ci database required")
-subprocess.run(["psql", "-X", "-q", "-f", "common/init.sql"], check=True)
-with Session(create_engine("postgresql+psycopg://")) as db, db.begin():
-    db.add(
-        Games(
-            game_id=1,
-            game_name="gmtest",
-            secret_key="HA6zkS",
-            description="SDK",
-            disabled=False,
-        )
-    )
-    if mode == "direct":
+subprocess.run(
+    ["psql", "-X", "-q", "-f", "common/init.sql", "-f", "common/test_data/test_data.sql"],
+    check=True,
+)
+if mode == "direct":
+    with Session(create_engine("postgresql+psycopg://")) as db, db.begin():
         db.add(Partner(issuer="nas"))
         db.flush()
         db.add(

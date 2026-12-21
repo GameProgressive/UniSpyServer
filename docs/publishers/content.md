@@ -1,6 +1,6 @@
 # Tony Hawk and Team17 HTTP content
 
-Restrict the backend to trusted frontends. The base installation supplies short, synthetic welcome messages and empty Underground vaults. Publish only content you can distribute.
+Restrict the backend to trusted frontends. The base installation supplies empty Underground vaults. Load the [test data](../database.md#test-data) for sample welcome messages in a disposable database. Publish only content you can distribute.
 
 ```sh
 docker compose -f docker/compose/compose.yml up -d activision team17
@@ -66,7 +66,7 @@ Assets take `host`, `path` and a relative `file` below the catalogue directory. 
 
 ## Team17
 
-Team17 matches normalized host and exact, case-sensitive path. Both the title and resource must be enabled. Queries are ignored. The default welcome paths on `www.team17.com` are `/gamespy/web/motd/1073/english` and `/gamespy/wormsforts/motd/70/english`.
+Team17 matches normalized host and exact, case-sensitive path. Both the title and resource must be enabled. Queries are ignored. The sample welcome paths on `www.team17.com` are `/gamespy/web/motd/1073/english` and `/gamespy/wormsforts/motd/70/english`.
 
 The first command inserts only missing entries. Use the second command to update supplied keys and preserve other entries. The catalogue limit is 16 MiB. Duplicate normalized keys are rejected on explicit replacement. A failed import rolls back the entire batch.
 
