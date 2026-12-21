@@ -1,6 +1,6 @@
 # Optional protocol containers
 
-Follow the [Docker guide](../docker/README.md) from the repository root. The [migration service](database-migrations.md) upgrades new and existing databases.
+Follow the [Docker guide](../docker/README.md) from the repository root. PostgreSQL loads all [service schemas](database.md) when initializing an empty volume.
 Back up existing volumes and stop previous workers before starting the new stack.
 
 ```sh
@@ -64,10 +64,7 @@ For optional BFMC clan notifications, set `CONFIG.gamespy.bfmc.notifications=1` 
 ## Upgrading listener keys and stored content
 
 Update the backend and listeners together. The JSON command contracts changed.
-For existing publisher databases apply
-[`th_asset_encoding.sql`](../common/migrations/th_asset_encoding.sql)
-before deploying. Fresh installations already include the column. Existing
-packed resources keep their original bytes. Newly published binary MOTDs
+The Activision schema includes the asset encoding flag. Newly published binary MOTDs
 are marked for encryption at delivery.
 
 | Frontend | Private settings | Container directory |

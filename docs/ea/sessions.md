@@ -1,6 +1,6 @@
 # FESL and Theater
 
-Apply the shared protocol schemas before `common/migrations/ea.sql`. Start the backend on a trusted network. To select both EA services, run the following in the project environment.
+Start the backend on a trusted network. To select both EA services, run the following in the project environment.
 
 ```sh
 docker compose -f docker/compose/frontends/electronic_arts.yml up -d electronic-arts-fesl electronic-arts-theater

@@ -1,6 +1,6 @@
 # WiiConnect24 and Mario Kart Wii
 
-Run the common DWC migration. Select the two HTTP listeners with
+Select the two HTTP listeners with
 the following fields in `common/config/nintendo_wifi_connection.json` on the frontend.
 
 ~~~sh

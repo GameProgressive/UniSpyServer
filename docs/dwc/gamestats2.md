@@ -7,7 +7,7 @@ port.
 
 ## Provision titles
 
-The DWC migration creates four empty GameStats2 tables. A title requires a
+The DWC schema defines four empty GameStats2 tables. A title requires a
 52-byte key consisting of a 20-byte ASCII salt followed by four eight-digit
 hexadecimal constants. The third constant, the cipher modulus, must be nonzero.
 Keep keys outside source control. Restrict database access to this catalog.

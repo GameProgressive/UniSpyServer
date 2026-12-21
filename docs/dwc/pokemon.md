@@ -1,8 +1,7 @@
 # Pokémon services
 
 The Python DWC launcher registers separate HTTP services for Plaza, validation
-and Game Sync. Global Terminal uses two TCP listeners. Apply the DWC migration
-before starting them. Keep credentials and content outside the checkout.
+and Game Sync. Global Terminal uses two TCP listeners. Keep credentials and content outside the checkout.
 All examples below use operator-provided secrets and synthetic data.
 
 | Registry name | Default | Main route or framing |

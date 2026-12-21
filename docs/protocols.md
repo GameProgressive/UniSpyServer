@@ -4,11 +4,7 @@ All listeners run in Python. The [architecture](architecture.md) uses the existi
 
 ## Database and launch
 
-Use one PostgreSQL database. Follow the [database upgrade guide](database-migrations.md).
-The backend and Compose use the same migration sequence. Back up existing
-databases and stop old workers before starting an upgrade.
-
-The migrations create the ea, sce, activision, bioware, team17 and public_api schemas and add publisher tables to gamespy. Grant schema, table and sequence privileges to the runtime role if needed. Existing GameSpy and DWC listeners remain selectable independently. See [Compose deployment](protocols-compose.md) for container ports and private mounts.
+Use one PostgreSQL database. The [initialization script](database.md) creates all service schemas in dependency order. Grant schema, table and sequence privileges to the runtime role if needed. Existing GameSpy and DWC listeners remain selectable independently. See [Compose deployment](protocols-compose.md) for container ports and private mounts.
 
 Install the updated Python dependencies. Edit the JSON files in common/config/. Restrict the REST API to trusted frontends. The wire envelopes can carry credentials and must travel over loopback or a protected network. Do not log request bodies.
 
@@ -50,7 +46,7 @@ Run each launcher in a separate process. See [listener configuration](configurat
 
 ## Verification
 
-The [CI guide](ci-cd.md) describes the isolated PostgreSQL runs. Hardware compatibility, retail keys and production throughput require independent testing. No console credentials or game archives are included in these migrations.
+The [CI guide](ci-cd.md) describes the isolated PostgreSQL runs. Hardware compatibility, retail keys and production throughput require independent testing. No console credentials or game archives are included in the service SQL files.
 
 ## Private protocol REST migration
 

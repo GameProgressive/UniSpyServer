@@ -1,6 +1,6 @@
 # Start a GameSpy test server
 
-Use a fresh checkout of `develop`, Python 3 and Docker Compose v2. Run the following commands from the repository root. For an existing deployment, follow the [upgrade guide](../database-migrations.md) first.
+Use a fresh checkout of `develop`, Python 3 and Docker Compose v2. Run the following commands from the repository root. See [database setup](../database.md) for existing volumes.
 
 ```sh
 python3 docker/configure.py

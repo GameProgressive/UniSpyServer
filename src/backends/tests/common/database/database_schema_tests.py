@@ -9,7 +9,6 @@ from core.settings import runtime_options
 
 # SQL-only protocol stores are intentionally outside the legacy ORM metadata.
 PROTOCOL_TABLES = {
-    "common.schema_migrations",
     "common.broker_events",
     "gamespy.login_tickets",
     "gamespy.peerchat_relay_allocations",
@@ -154,7 +153,6 @@ class SchemaTests(unittest.TestCase):
                 "frontend_info",
                 "relay_leases",
                 "partner_request_nonces",
-                "schema_migrations",
                 "broker_events",
                 "chat_channel_caches",
                 "chat_user_caches",

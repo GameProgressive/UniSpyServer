@@ -7,7 +7,7 @@ same PostgreSQL data, so an exchange can survive a frontend restart.
 
 ## Setup
 
-Apply the DWC migration as part of the server upgrade. Select PokemonGTS, GameStats2,
+Select PokemonGTS, GameStats2,
 or both in the Nintendo Compose file. The dedicated listener
 defaults to port 8087 and accepts nintendo_wifi_connection.json → servers.PokemonGTS.
 

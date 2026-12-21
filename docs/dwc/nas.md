@@ -6,15 +6,14 @@ and connectivity probes on GET `/`. The listener limits bodies to 16 KiB.
 
 ## Deployment
 
-Apply [the DWC migration](../../common/migrations/dwc.sql) after the
-[partner registry](../partner-auth.md). Keep the backend
+The [database setup](../database.md) includes DWC and the [partner registry](../partner-auth.md). Keep the backend
 listener private. On the frontend, select NAS and DLS1 in Compose
 to run just those two Nintendo listeners. The default NAS port is 8090.
 Override the address and port with `nintendo_wifi_connection.json → servers.NAS`. The frontend limits
 requests per IP to 120 per second by default. Set
 `CONFIG.nintendo_wifi_connection.nintendo_authentication_server.max_requests_per_sec_per_ip` to a positive integer to change it.
 
-NAS login needs an explicitly trusted partner issuer. The migration leaves
+NAS login needs an explicitly trusted partner issuer. The initial schema leaves
 this policy empty. For a disposable installation using the GameSpy SDK
 test title, register a local issuer with the following SQL.
 

@@ -31,8 +31,8 @@ The backend owns business decisions, authorization, quotas, database writes,
 one-use challenge consumption, expiry and session state. Keep game algorithms
 out of handlers, storage helpers and SQL. Frontends generate logical file IDs,
 ETags and HTTP conditional responses. Backends store and retrieve these values.
-Retain service authentication, partner trust, relay authorization and migration
-checksums on the server. Keep access checks in place during migration. Do not
+Retain service authentication, partner trust and relay authorization on
+the server. Keep access checks in place. Do not
 turn a game compatibility proof into a service authentication credential.
 
 Read each listener's server_id from configuration and use it unchanged.
@@ -303,12 +303,17 @@ class ValidHandler(HandlerBase):
   and mapped ORM statements passed to `session.execute()` are valid.
   Preserve bound values, locking, conflict handling and transaction semantics.
 - Do not use raw SQL strings, interpolated SQL, `text()`, `literal_column()`,
-  driver SQL or cursors for business data. Schema migrations, model DDL and
+  driver SQL or cursors for business data. Schema definitions, model DDL and
   PostgreSQL broker control commands such as `LISTEN` belong in their
   infrastructure modules. Never use those paths to bypass the ORM.
 - Standalone jobs and startup checks own their scope at their outer entry
   point and pass a session into data functions. Keep schema changes separate
-  from contract refactoring. Never modify an applied migration.
+  from contract refactoring. Maintain the current PostgreSQL schema directly
+  in `common/database/<service>.sql`. Use `electronic_art.sql` for the ea schema.
+  Keep cross-service foreign keys in `relationships.sql` and include service files
+  in dependency order from `common/init.sql`. Do not add incremental migrations,
+  schema history, upgrade scripts or startup DDL. Keep user data and the optional
+  game catalog out of the default bootstrap.
 
 ```python
 def verify_email(email: str, session: Session) -> bool:

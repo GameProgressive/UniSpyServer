@@ -4,11 +4,9 @@ Python 3.12 frontends handle GameSpy packets and SOAP. They send typed requests
 to the FastAPI backend. The backend owns PostgreSQL transactions, game rules
 and LISTEN/NOTIFY notifications. Keep the backend on the trusted service network.
 
-## Database upgrade
+## Database setup
 
-Follow the [database upgrade guide](database-migrations.md). The migrator
-recognizes the original GameSpy schema, the split schema and the partner
-registry. Existing accounts and registrations are retained.
+Follow the [database setup guide](database.md). Load the optional game catalog separately.
 
 ## GameSpy clients
 

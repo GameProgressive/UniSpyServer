@@ -1,1 +1,0 @@
-\ir /bootstrap/init.sql

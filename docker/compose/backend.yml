@@ -1,21 +1,11 @@
 name: unispy
 services:
-  migrate:
+  backends:
     image: unispy-python
     build:
       context: ../..
       dockerfile: docker/Dockerfile
     pull_policy: build
-    restart: "no"
-    command: python -m backends.library.database.migrate upgrade
-    volumes:
-    - ../../common/config/backend.json:/unispy-server/common/config/backend.json:ro
-  backends:
-    image: unispy-python
-    pull_policy: never
-    depends_on:
-      migrate:
-        condition: service_completed_successfully
     restart: always
     volumes:
     - ../../common/credentials/bioware:/unispy-server/common/credentials/bioware:ro

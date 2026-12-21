@@ -1,6 +1,6 @@
 # BFMC and account recovery
 
-The Python gateway exposes `BFMC` on HTTP port 8084 and `AccountWeb` on HTTP port 8101. Existing UniSpy databases need `common/migrations/publishers.sql` once. New installations include it in `common/init.sql`. Keep legacy HTTP listeners on trusted networks. Disable query-string logging because BFMC clients pass GPCM tickets in URLs.
+The Python gateway exposes `BFMC` on HTTP port 8084 and `AccountWeb` on HTTP port 8101. The GameSpy schema includes both services. Keep legacy HTTP listeners on trusted networks. Disable query-string logging because BFMC clients pass GPCM tickets in URLs.
 
 ## BFMC
 
@@ -28,4 +28,4 @@ To enable live notifications set `CONFIG.gamespy.bfmc.notifications=1` on the ba
 
 Valid requests for active local users create a row in `gamespy.account_web_queue` with a request id, user id and timestamp. Operators can review this queue for a separate recovery workflow. No password enters the queue. No SMTP client runs and these routes never change passwords. A recipient cooldown and an IP request limit protect queue admission. Set `CONFIG.gamespy.account_web.reminder_cooldown_secs` (default 300) and `CONFIG.gamespy.account_web.max_requests_per_sec_per_ip` (default 1, or 0 to disable the IP limit).
 
-The built-in recovery form and local CSS contain no external tracking code. Optional HTML, CSS or JavaScript can be supplied in `gamespy.account_web_pages`. The four accepted path keys are listed in the migration, with a 1 MiB limit per asset.
+The built-in recovery form and local CSS contain no external tracking code. Optional HTML, CSS or JavaScript can be supplied in `gamespy.account_web_pages`. The four accepted path keys are listed in the GameSpy schema, with a 1 MiB limit per asset.

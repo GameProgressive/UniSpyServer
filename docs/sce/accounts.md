@@ -1,6 +1,6 @@
 # Medius account and universe services
 
-Run the SCE migration in `common/migrations/sce.sql` once on an existing UniSpy database. New installations include it in `common/init.sql`. The TCP listeners pass complete SCE-RT frames to the Python backend. Connection state lives in the unlogged `sce.medius_connections` table. Restrict access to the backend and that table because active connections carry temporary encryption and session keys.
+The database bootstrap includes the Sony schema. The TCP listeners pass complete SCE-RT frames to the Python backend. Connection state lives in the unlogged `sce.medius_connections` table. Restrict access to the backend and that table because active connections carry temporary encryption and session keys.
 
 ## Configuration
 

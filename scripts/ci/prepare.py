@@ -19,9 +19,7 @@ if mode == "restart":
     mode = "relay"
 if os.environ["PGDATABASE"] != "unispy_ci" or os.environ["PGHOST"] != "127.0.0.1":
     raise SystemExit("Local unispy_ci database required")
-subprocess.run(
-    [sys.executable, "scripts/database/migrate.py", "upgrade", "--libpq"], check=True
-)
+subprocess.run(["psql", "-X", "-q", "-f", "common/init.sql"], check=True)
 with Session(create_engine("postgresql+psycopg://")) as db, db.begin():
     db.add(
         Games(

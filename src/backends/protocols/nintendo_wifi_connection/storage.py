@@ -21,4 +21,4 @@ def check_storage() -> None:
             )
         )
         if not installed:
-            raise RuntimeError("Apply common/migrations/dwc.sql before enabling DWC")
+            raise RuntimeError("Initialize a fresh database with common/init.sql before enabling DWC")

@@ -12,7 +12,7 @@
       "Docker-Deployment": "docker/README.md",
       "Offline-Deployment": "docker/OFFLINE.md",
       "Protocol-Deployment": "docs/protocols-compose.md",
-      "Database-Migrations": "docs/database-migrations.md"
+      "Database-Setup": "docs/database.md"
     },
     "Architecture": {
       "Architecture": "docs/architecture.md"
@@ -60,9 +60,6 @@
       "Contributing": "CONTRIBUTING.md",
       "SDK-Replay": "src/frontends/tests/gamespy/sdk/SDK.md",
       "SDK-Live": "src/tests/integration/gamespy/sdk/SDK_LIVE.md"
-    },
-    "Archive": {
-      "Legacy-Database-Migration": "common/migrations/schema_p1.md"
     }
   },
   "chapters": {

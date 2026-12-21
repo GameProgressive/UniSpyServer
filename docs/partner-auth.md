@@ -3,13 +3,11 @@
 UniSpy accepts preauthenticated identities from a trusted issuer, for example
 [Nintendo NAS](dwc/README.md) or [EA FESL](ea/sessions.md). One PostgreSQL database is enough.
 A separate provider can also answer Ed25519-signed HTTP requests. No issuer,
-private key, listener or external account is enabled by this migration.
+private key, listener or external account is enabled by default.
 
-## Upgrade
+## Database setup
 
-The [database migrator](database-migrations.md) installs or recognizes
-the partner registry. Back up the database and stop old writers before
-upgrading. Provision trusted issuers separately.
+The [common schema](../common/database/common.sql) defines the partner registry. Provision trusted issuers separately.
 
 ## Local issuer
 

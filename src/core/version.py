@@ -1,3 +1,3 @@
-"""Application release, independent of the database migration sequence."""
+"""Application release version."""
 
 VERSION = "0.46"

@@ -26,16 +26,14 @@ def version() -> str:
 def stage(dest: Path, tag: str):
     dest.mkdir(parents=True)
     for name in (
-        "docker/init.sql",
         "docker/.env.example",
         "common/init.sql",
-        "common/migrations/legacy.json",
         "common/dns/dns.json",
     ):
         (dest / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(name, dest / name)
     for folder, pattern in (
-        ("common/migrations", "*.sql"),
+        ("common/database", "*.sql"),
         ("docs", "*.md"),
         ("docker/compose", "*.yml"),
     ):
@@ -61,11 +59,6 @@ def stage(dest: Path, tag: str):
                 if "unispy-python" in text:
                     raise ValueError(f"Unversioned image in {path}")
             target.write_text(text)
-    sql = Path("common/UniSpy_pg.sql").read_text()
-    sql = re.sub(r"^COPY [^\n]*\n.*?^\\\.$", "", sql, flags=re.M | re.S)
-    if re.search(r"^\s*(COPY|INSERT|TRUNCATE|DROP)\b", sql, re.M | re.I):
-        raise ValueError("Unexpected data or destructive SQL in schema")
-    (dest / "common/UniSpy_pg.sql").write_text(sql)
     (dest / "common/config").mkdir()
     for name in (
         "gamespy",

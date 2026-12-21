@@ -1,6 +1,6 @@
 # Sony network services
 
-Apply the SCE migration once. The tables in `common/migrations/sce/network.sql` belong to the backend.
+The tables in `common/database/sony_computer_entertainment.sql` belong to the backend.
 Restrict the backend to trusted frontends.
 Use the NP, SVO and DNAS containers to select these listeners. The NP and SVO names include their companion sockets.
 
@@ -85,7 +85,7 @@ key. The legacy ciphers and RSA size are confined to this protocol.
 
 ## Tests
 
-Use an isolated PostgreSQL database prepared with the migrations.
+Use an isolated PostgreSQL database initialized with `common/init.sql`.
 
 ```sh
 # CONFIG.unittest.test.postgres = 1

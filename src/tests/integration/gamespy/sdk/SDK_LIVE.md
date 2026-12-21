@@ -11,7 +11,7 @@ The original 11 live capture tests read 16 entries from sdk_packets.json. Text p
 
 ## Live environment
 
-Use the UniSpySDK commit pinned in [UniSpy CI](../../../../../.github/workflows/ci.yml). Follow [CI setup](../../../../../docs/ci-cd.md) and [the fixture builder](../../../../../scripts/ci/prepare.py) for disposable PostgreSQL, schema migrations and test accounts. Never use a production database.
+Use the UniSpySDK commit pinned in [UniSpy CI](../../../../../.github/workflows/ci.yml). Follow [CI setup](../../../../../docs/ci-cd.md) and [the fixture builder](../../../../../scripts/ci/prepare.py) for disposable PostgreSQL, schema initialization and test accounts. Never use a production database.
 
 The SDK build generates a temporary auth.pem and compiles the matching public modulus into the web probe. Keep the private key in the isolated test environment. Direct mode uses HTTP port 18080 and verifies HTTPS separately on 18443. See [the live test script](../../../../../scripts/ci/test.sh) for startup, registration checks, execution and cleanup.
 

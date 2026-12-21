@@ -10,7 +10,7 @@ Version tags such as `v1.2.3` supply the exact Docker tag. Other runs use the fr
 | --- | --- |
 | `unispy-backend-<version>` | Docker save archive of the Linux amd64 backend and Core |
 | `unispy-frontend-<version>` | Docker save archive of the Linux amd64 frontends and Core |
-| `unispy-deployment-<version>` | Versioned Compose files, PostgreSQL images, schema, migrations, config generator, checksums and instructions |
+| `unispy-deployment-<version>` | Versioned Compose files, PostgreSQL images, module SQL, config generator, checksums and instructions |
 | `unispy-reports-<version>` | Unit, direct, relay, auto, mixed and restart results in separate folders |
 
 Extract all three deployment ZIPs into one directory. Follow the included README to verify SHA256SUMS, load the images and initialize local credentials. Preserve existing credentials for upgrades. The deployment archive excludes COPY rows, including game keys and user records. Supply your own game data. Optional DNS service images and protocol-specific secrets must be provisioned separately.

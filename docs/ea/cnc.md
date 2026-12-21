@@ -1,6 +1,6 @@
 # C&C Online, Mangler and MatchBot
 
-Apply the EA schema migration once. Start `electronic-arts-command-and-conquer` and `electronic-arts-command-and-conquer-mangler` in electronic_arts.yml.
+Start `electronic-arts-command-and-conquer` and `electronic-arts-command-and-conquer-mangler` in electronic_arts.yml.
 
 | Listener | Frontend setting | Purpose |
 | --- | --- | --- |

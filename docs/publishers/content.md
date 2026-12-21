@@ -1,6 +1,6 @@
 # Tony Hawk and Team17 HTTP content
 
-Apply `common/migrations/publishers.sql` after the shared protocol schema upgrade. Restrict the backend to trusted frontends. The base installation supplies short, synthetic welcome messages and empty Underground vaults. Publish only content you can distribute.
+Restrict the backend to trusted frontends. The base installation supplies short, synthetic welcome messages and empty Underground vaults. Publish only content you can distribute.
 
 ```sh
 docker compose -f docker/compose/compose.yml up -d activision team17

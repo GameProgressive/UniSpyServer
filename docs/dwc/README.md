@@ -6,15 +6,15 @@ GameSpy and Nintendo run independently.
 
 ## Database
 
-DWC uses the same PostgreSQL database and [upgrade sequence](../database-migrations.md)
-as GameSpy. Existing installations keep their data. DWC creates no default
+DWC uses the same PostgreSQL database and [database bootstrap](../database.md)
+as GameSpy. DWC creates no default
 issuer, catalog of title keys, live events or downloadable game files.
 
 ## Start the processes
 
 Keep port 8080 on a private network accessible only to trusted frontends. Each publication API has its own credential.
 
-Use Python 3.12 and configure common/config/nintendo_wifi_connection.json. Apply the migration and set
+Use Python 3.12 and configure common/config/nintendo_wifi_connection.json. Initialize the database and set
 the required backend credentials for each service before restarting the
 backend. The following example uses one local frontend and one backend.
 Run each command in its own shell with the shared settings.
@@ -79,7 +79,7 @@ routing, certificate chain and downloadable assets on the intended console.
 
 ## Compose
 
-The migration service includes DWC on both new and existing volumes.
+The initial database includes the DWC schema.
 
 ```sh
 docker compose -f docker/compose/env.yml up -d

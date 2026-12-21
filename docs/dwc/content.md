@@ -1,7 +1,7 @@
 # Nintendo DLS1 and WiiApp
 
 DLS1 and WAPP serve content from PostgreSQL. A new installation has an empty
-catalog. Publish your own files after applying the DWC migration. The frontends
+catalog. Publish your own files after database initialization. The frontends
 listen on separate
 ports. Use the NAS, DLS1 and WAPP containers to select these listeners.
 

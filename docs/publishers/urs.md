@@ -44,7 +44,7 @@ PeerChat checks current room membership before returning a reusable relay alloca
 
 ## Session leases
 
-Apply the [database migrations](../database-migrations.md) and upgrade all backend workers before starting the updated listener. Set the backend URL in frontend.json and keep the backend port on a private network. The session relay requires the backend and PostgreSQL for creation, membership changes and renewal. The listener sends ClientInfo and data to `POST /Relay/Lease`. The legacy `POST /GameSpy/Relay/Lease` alias remains available. The public game packet format and the existing control API remain unchanged.
+Follow [database setup](../database.md) before starting the listener. Set the backend URL in frontend.json and keep the backend port on a private network. The session relay requires the backend and PostgreSQL for creation, membership changes and renewal. The listener sends ClientInfo and data to `POST /Relay/Lease`. The legacy `POST /GameSpy/Relay/Lease` alias remains available. The public game packet format and the existing control API remain unchanged.
 
 PostgreSQL scopes each lease to the listener and session ID. The backend checks the participant limit atomically. PeerChat and generic rooms permit explicit additions. For NAT negotiation the backend records the original pair and the frontend verifies the game ping and any source port remapping.
 

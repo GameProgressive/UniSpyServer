@@ -7,7 +7,6 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from backends.library.abstractions.contracts import ErrorResponse
-from backends.library.database.migrate import ensure_database
 from backends.library.database.pg_orm import get_engine, init_database
 from backends.protocols.nintendo_wifi_connection import storage as nintendo_storage
 from backends.routers.activision.registry import router as activision_router
@@ -33,7 +32,6 @@ from core.settings import runtime_options
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Runs before FastAPI starts accepting requests
-    ensure_database()
     with Session(get_engine()) as session:
         init_registry(session)
     nintendo_storage.check_storage()

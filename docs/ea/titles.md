@@ -1,6 +1,6 @@
 # Crysis 2 PC and Blaze Redirector
 
-Apply `common/migrations/ea.sql` as part of the normal database upgrade. The HTTP and TCP listeners use the shared protocol gateway.
+The HTTP and TCP listeners use the shared protocol gateway.
 
 ## Crysis 2 PC
 

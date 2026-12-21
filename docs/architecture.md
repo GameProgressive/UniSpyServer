@@ -330,7 +330,7 @@ flowchart TD
 | `gamespy` | Accounts, profiles, game state and GameSpy-specific sessions |
 | Platform schemas | Platform-specific persistence with shared services where required |
 
-[Engine setup](../src/backends/library/database/engine.py) owns connection pooling. [Database models](../src/backends/library/database) map tables. [Startup migration](../src/backends/library/database/migrate.py) runs on the backend. See [database migrations](database-migrations.md) before changing an existing installation.
+[Engine setup](../src/backends/library/database/engine.py) owns connection pooling. [Database models](../src/backends/library/database) map tables. PostgreSQL initializes the [service schemas](database.md) on a fresh volume. The backend opens connections without changing the schema.
 
 ## 12. Events and notifications
 

@@ -1,11 +1,6 @@
 **
 !requirements.txt
 !requirements-relay.txt
-!common/
-!common/migrations/
-!common/migrations/**
-common/config/**
-common/UniSpy_pg.sql
 !src/
 !src/**
 src/.*
@@ -16,5 +11,3 @@ src/.*
 **/*.key
 **/*.p12
 **/.env*
-common/credentials/**
-common/legacy-settings/**

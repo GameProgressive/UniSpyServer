@@ -1,6 +1,6 @@
 # GameSpy Patch Tracking and Arcade
 
-Apply `common/migrations/publishers.sql` after the shared protocol schemas. Start the frontend gateway with the same backend configuration as the other protocols.
+Start the frontend gateway with the same backend configuration as the other protocols.
 
 ```sh
 docker compose -f docker/compose/compose.yml up -d gamespy-pt gamespy-arcade

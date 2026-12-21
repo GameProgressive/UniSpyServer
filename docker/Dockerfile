@@ -11,7 +11,6 @@ COPY src/core/ core/
 
 FROM runtime AS backend
 COPY src/backends/ backends/
-COPY common/migrations/ /unispy-server/common/migrations/
 CMD ["python", "-m", "backends.server"]
 
 FROM runtime AS frontend

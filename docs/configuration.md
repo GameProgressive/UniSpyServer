@@ -360,6 +360,6 @@ on the frontend and replace that row's snapshot with the successful output only
 if the original row has not changed. Retain a backup. The backend rejects
 unconverted binary reports and never scores them as verified data.
 
-Migration 0011 preserves existing CDKey and Arcade hashes. Supply the frontend
+Supply the frontend
 MD5 value in `gamespy.gcd_keys.key_hash` or `gamespy.arcade_service_files.md5`
 for new entries. Hash the exact bytes without a trailing newline for product keys.
