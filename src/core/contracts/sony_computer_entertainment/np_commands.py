@@ -44,7 +44,12 @@ class Event(Message):
 class Reply(GatewayResultBase):
     events: list[Event] = Field(default_factory=list, max_length=4096)
 
-    payload: bytes = Field(default=b"", repr=False, max_length=MAX_PAYLOAD)
+    result_code: int = 0
+    account: tuple[str, str, int] | None = None
+    contacts: list[list[tuple[str, bool]]] = Field(default_factory=list)
+    ids: list[int] = Field(default_factory=list)
+    endpoint: tuple[str, int] | None = None
+    ticket_owner: tuple[int, str, int] | None = None
 
 
 def identify(method: str, path: str, data: Command) -> str | None:

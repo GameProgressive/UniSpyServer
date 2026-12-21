@@ -61,6 +61,21 @@ class GetPlayerDataHandler(CmdHandlerBase):
         request.game_name = client.info.game_name or ""
         super().__init__(client, request)
 
+    def _data_operate(self):
+        import base64
+
+        super()._data_operate()
+        result = self._result
+        if result.values is not None:
+            result.data = "".join(f"\\{k}\\{v}" for k, v in result.values.items())
+        elif result.data.startswith("base64:"):
+            result.data = base64.b64decode(result.data[7:], validate=True).decode()
+        elif result.data.endswith("=="):
+            try:
+                result.data = base64.b64decode(result.data, validate=True).decode()
+            except ValueError:
+                pass
+
 
 class GetProfileIdHandler(CmdHandlerBase):
     _result: GetProfileIdResult
@@ -84,6 +99,13 @@ class SnapshotHandler(CmdHandlerBase):
         super()._prepare_data()
         if isinstance(req, UpdateGameRequest):
             self._temp_data["data"].update(game_data="", request_dict={})
+            fields = self._temp_data["data"].get("fields") or {}
+            for key in ("gametypecrc", "mapcrc"):
+                if key in fields:
+                    n = int(fields[key])
+                    if not -(2**31) <= n <= 0xFFFFFFFF:
+                        raise ValueError("Invalid CRC")
+                    fields[key] = str(n & 0xFFFFFFFF)
         if isinstance(req, (NewGameRequest, UpdateGameRequest)):
             if (
                 req.connection_id not in (None, 0)
@@ -120,6 +142,16 @@ class SetPlayerDataHandler(CmdHandlerBase):
     def __init__(self, client: Client, request: SetPlayerDataRequest) -> None:
         assert isinstance(request, SetPlayerDataRequest)
         super().__init__(client, request)
+
+    def _prepare_data(self):
+        import base64
+
+        super()._prepare_data()
+        data = self._temp_data["data"]
+        if not self._request.is_key_value:
+            data["game_data"] = (
+                "base64:" + base64.b64encode(self._request.game_data.encode()).decode()
+            )
 
 
 class UpdateGameHandler(SnapshotHandler):

@@ -29,19 +29,16 @@ def allows_password(password: str) -> bool:
     return bool(password) and not remote() and not password.startswith(PREFIX)
 
 
-def redeem(
-    identity: str, kind: str, proof: str, stored: str = "", **challenge
-) -> dict | None:
+def redeem(identity: str, kind: str, proof: str, stored: str = "") -> dict | None:
     config = settings()
     if config.mode != "unispynet" or (stored and not stored.startswith(PREFIX)):
         return None
     try:
         account = str(UUID(stored[len(PREFIX) :].split(":", 1)[0])) if stored else None
         payload = {"username": identity, "account": account or subject()}
-        if kind == "code":
-            payload["code"] = proof
-        else:
-            payload.update(kind=kind, proof=proof, **challenge)
+        if kind != "code" or not proof:
+            return None
+        payload["code"] = proof
         result = httpx.post(
             config.origin.rstrip("/") + "/api/v1/auth/game",
             headers={"X-UniSpy-Key": config.backend_key},
@@ -58,11 +55,7 @@ def redeem(
             return None
         if account and account != returned and data.get("legacy_account_id") != account:
             return None
-        if (
-            not isinstance(data["username"], str)
-            or not data["username"]
-            or (kind == "gp-login" and not data.get("server_proof"))
-        ):
+        if not isinstance(data["username"], str) or not data["username"]:
             return None
         return data
     except (ValueError, OSError, KeyError, TypeError, AttributeError, httpx.HTTPError):

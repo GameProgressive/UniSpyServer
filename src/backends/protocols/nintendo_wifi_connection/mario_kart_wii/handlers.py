@@ -18,8 +18,8 @@ from core.contracts.nintendo_wifi_connection.mario_kart_wii_results import (
 from core.settings import runtime_options
 
 from . import data as storage
-from . import formats
-from .mail import message_type
+
+
 from .requests import MKWRaceRequest
 from .responses import MKWRaceResponse
 from .soap import soap
@@ -66,8 +66,8 @@ def _download(db: Session, request: Request) -> MKWRaceResult:
     ).first()
     if not row:
         return MKWRaceResult(status=404)
-    try:
-        payload = formats.distmap(
+    return MKWRaceResult(
+        distribution=(
             row.course_id,
             row.event_id,
             row.active_from,
@@ -78,11 +78,8 @@ def _download(db: Session, request: Request) -> MKWRaceResult:
             bytes(row.rkc_payload),
             bytes(row.tracks or b""),
             bytes(row.ghosts or b""),
-        )
-    except ValueError:
-        return MKWRaceResult(status=404)
-    return MKWRaceResult(
-        body=payload, headers={"content-type": "application/octet-stream"}
+        ),
+        headers={"content-type": "application/octet-stream"},
     )
 
 
@@ -127,17 +124,9 @@ def _artifact(db: Session, request: Request, resource: str, data: dict) -> None:
             payload = base64.b64decode(data["payload_base64"].strip(), validate=True)
             if not 0 < len(payload) <= 8 * 1024**2:
                 raise ValueError
-            if name.startswith("messagedl"):
-                content_type = message_type(payload)
-                if (
-                    data.get("content_type", content_type).lower()
-                    != content_type.lower()
-                ):
-                    raise ValueError
-            else:
-                content_type = data.get("content_type", content_type)
-                if not re.fullmatch(r"[ -~]{1,128}", content_type):
-                    raise ValueError
+            content_type = data.get("content_type", content_type)
+            if not re.fullmatch(r"[ -~]{1,128}", content_type):
+                raise ValueError
     else:
         locale = _locale(data)
         suffix = f"/{locale['region']}/{locale['language']}"
@@ -148,20 +137,9 @@ def _artifact(db: Session, request: Request, resource: str, data: dict) -> None:
                 raise ValueError
         else:
             name = "ghosts" + suffix
-            raw = data["entries_base64"]
-            if not isinstance(raw, list) or len(raw) > 10:
+            payload = base64.b64decode(data["payload_base64"], validate=True)
+            if len(payload) > 1324:
                 raise ValueError
-            if raw:
-                entries = [
-                    base64.b64decode(item.strip(), validate=True) for item in raw
-                ]
-                if any(len(entry) != 132 for entry in entries):
-                    raise ValueError
-                payload = (
-                    len(entries).to_bytes(4, "big")
-                    + b"".join(e[:4] for e in entries)
-                    + b"".join(e[4:] for e in entries)
-                )
     params = {
         "game": data["game_id"],
         "name": name,
@@ -277,7 +255,7 @@ def _operator(db: Session, request: Request) -> MKWRaceResult:
         )
     elif resource == "competitions":
         payload = base64.b64decode(data["rkc_payload_base64"].strip(), validate=True)
-        limit = formats.competition_limit(payload)
+        limit = _integer(data["competition_limit"], 0)
         storage.insert_mkw_competitions(
             db,
             {

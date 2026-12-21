@@ -5,7 +5,6 @@ from backends.services.account_grants import owns
 import re
 import time
 from datetime import datetime
-from io import BytesIO
 from typing import Annotated, Literal
 from urllib.parse import quote, unquote
 
@@ -231,7 +230,7 @@ def _download(db: Session, env: str, request: fnt.DLS1Request) -> DLS1Result:
             if policy and policy.force_single_count
             else storage.select_download(db, args)
         )
-        return DLS1Result(body=str(count).encode(), headers=headers)
+        return DLS1Result(count=count, headers=headers)
     if action == "contents":
         name = fields.get("contents", "")
         headers["Content-Type"] = "application/x-dsdl"
@@ -263,23 +262,24 @@ def _listing(
     if single:
         day = _ordinal(db, fields.get("token", ""))
         rows = storage.single_listing(db, args, day).all()
-        if not rows:
-            return DLS1Result(body=b"\r\n", headers=headers)
-        line = "\t".join(map(str, rows[(day or 0) % len(rows)]))
-        return DLS1Result(body=(line + "\r\n").encode(), headers=headers)
+        selected = [list(map(str, rows[(day or 0) % len(rows)]))] if rows else []
+        return DLS1Result(rows=selected, headers=headers)
 
     page = {
         **args,
         "size": _page(fields.get("num", ""), None),
         "start": _page(fields.get("offset", ""), 0),
     }
-    output = BytesIO()
+    output = []
+    size = 0
     with storage.query_listing(db, page) as rows:
         for row in rows:
-            output.write(("\t".join(map(str, row)) + "\r\n").encode())
-            if output.tell() > MAX_REPLY:
+            values = list(map(str, row))
+            size += sum(len(v) for v in values) + len(values) + 1
+            if size > MAX_REPLY:
                 return DLS1Result(status=413, headers=headers)
-    return DLS1Result(body=output.getvalue() or b"\r\n", headers=headers)
+            output.append(values)
+    return DLS1Result(rows=output, headers=headers)
 
 
 class DLS1Handler(HandlerBase[DLS1Request]):

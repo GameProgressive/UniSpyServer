@@ -1,3 +1,7 @@
+from core.contracts.nintendo_wifi_connection.pokemon_global_trade_station_results import (
+    PokemonGTSResult,
+)
+
 """World Exchange state machine. Each call runs inside the DWC request transaction."""
 
 import sqlalchemy as sa
@@ -14,14 +18,14 @@ from backends.protocols.nintendo_wifi_connection.pokemon import plain
 from core.contracts.nintendo_wifi_connection.http import NintendoHttpPayload
 from core.contracts.nintendo_wifi_connection.pokemon import Query
 
-from . import records
+
 from .records import Criteria
 
-_OK = b"\x01\x00"
-_UNAVAILABLE = b"\x02\x00"
-_MISSING = b"\x05\x00"
-_INVALID = b"\x0c\x00"
-_ERROR = b"\x0e\x00"
+_OK = 1
+_UNAVAILABLE = 2
+_MISSING = 5
+_INVALID = 12
+_ERROR = 14
 _PENDING_SECONDS = 300
 _RESERVATION_SECONDS = 30
 
@@ -34,7 +38,7 @@ def _search(
     species, gender, minimum, maximum, count = data.search
     if not species:
         return plain("invalid gts search species", 400)
-    prefix = _OK if generation == 5 else b""
+    prefix = PokemonGTSResult(search_generation=generation)
     if count == 0:
         return prefix
     incoming = pg.insert(DwcGtsProfiles).values(
@@ -63,32 +67,17 @@ def _search(
                 (DwcGtsRecords.generation == sa.bindparam("g")),
                 (DwcGtsRecords.pid != sa.bindparam("pid")),
                 sa.not_(DwcGtsRecords.exchanged),
-                (
-                    (
-                        sa.func.get_byte(DwcGtsRecords.body, sa.literal(236))
-                        + (
-                            sa.func.get_byte(DwcGtsRecords.body, sa.literal(237))
-                            * sa.literal(256)
-                        )
-                    )
-                    == sa.bindparam("species")
-                ),
+                DwcGtsRecords.criteria[1] == sa.bindparam("species"),
                 sa.or_(
-                    (sa.bindparam("gender") == sa.literal(3)),
-                    (
-                        sa.func.get_byte(DwcGtsRecords.body, sa.literal(238))
-                        == sa.bindparam("gender")
-                    ),
+                    sa.bindparam("gender") == 3,
+                    DwcGtsRecords.criteria[2] == sa.bindparam("gender"),
                 ),
-                sa.func.get_byte(DwcGtsRecords.body, sa.literal(239)).between(
+                DwcGtsRecords.criteria[3].between(
                     sa.bindparam("minimum"), sa.bindparam("maximum")
                 ),
                 sa.or_(
-                    (sa.bindparam("country") == sa.literal(0)),
-                    (
-                        sa.func.get_byte(DwcGtsRecords.body, sa.bindparam("offset"))
-                        == sa.bindparam("country")
-                    ),
+                    sa.bindparam("country") == 0,
+                    DwcGtsRecords.country == sa.bindparam("country"),
                 ),
                 sa.or_(
                     DwcGtsRecords.locked_until.is_(None),
@@ -108,11 +97,12 @@ def _search(
             "minimum": minimum,
             "maximum": maximum or 255,
             "country": data.country,
-            "offset": 0x11E if generation == 4 else 0x120,
             "limit": min(count, 7),
         },
     )
-    return prefix + b"".join(bytes(row) for row in rows)
+    return PokemonGTSResult(
+        search_generation=generation, offers=[bytes(row) for row in rows]
+    )
 
 
 def _save_pending(
@@ -121,6 +111,7 @@ def _save_pending(
     pid: int,
     record: bytes,
     now: int,
+    data: Query,
     trade_id: int | None = None,
 ) -> None:
     expired_cte = (
@@ -151,6 +142,8 @@ def _save_pending(
             "exchange": sa.bindparam("exchange"),
             "trade_id": sa.bindparam("trade"),
             "body": sa.bindparam("body"),
+            "criteria": sa.bindparam("conditions"),
+            "country": sa.bindparam("nation"),
             "created_at": sa.bindparam("now"),
         }
     )
@@ -160,6 +153,8 @@ def _save_pending(
             set_={
                 "trade_id": incoming.excluded.trade_id,
                 "body": incoming.excluded.body,
+                "criteria": incoming.excluded.criteria,
+                "country": incoming.excluded.country,
                 "created_at": incoming.excluded.created_at,
             },
         ).execution_options(dml_strategy="orm"),
@@ -169,6 +164,8 @@ def _save_pending(
             "exchange": trade_id is not None,
             "trade": trade_id,
             "body": record,
+            "conditions": list(data.criteria),
+            "nation": data.country,
             "now": now,
         },
     )
@@ -204,9 +201,7 @@ def _offer(
             return _ERROR
         if not offered.valid():
             return _INVALID
-        _save_pending(
-            db, generation, pid, records.deposit(generation, record, pid, now), now
-        )
+        _save_pending(db, generation, pid, record, now, data)
         return _OK
 
     target_pid = data.target
@@ -215,7 +210,7 @@ def _offer(
     # Recheck the listing after waiting for other buyers. Rows created after
     # this player's last search are ineligible, even when the PID matches.
     target = db.execute(
-        sa.select(DwcGtsRecords.trade_id, DwcGtsRecords.body)
+        sa.select(DwcGtsRecords.trade_id, DwcGtsRecords.body, DwcGtsRecords.criteria)
         .select_from(
             sa.join(
                 DwcGtsRecords,
@@ -245,9 +240,9 @@ def _offer(
     if target is None:
         return _UNAVAILABLE
     listing = bytes(target.body)
-    desired = Criteria.from_record(listing)
+    desired = Criteria(*target.criteria)
     if (
-        record[records.exchange_flag(generation)]
+        data.exchanged
         or not offered.valid()
         or not offered.accepts(desired)
         or not desired.accepts(offered)
@@ -272,7 +267,7 @@ def _offer(
             }.items()
         },
     )
-    _save_pending(db, generation, pid, record, now, target.trade_id)
+    _save_pending(db, generation, pid, record, now, data, target.trade_id)
     return listing
 
 
@@ -296,7 +291,13 @@ def _finish(
         .execution_options(synchronize_session=False)
     )
     pending = db.execute(
-        sa.select(DwcGtsPending.body, DwcGtsPending.created_at, DwcGtsPending.trade_id)
+        sa.select(
+            DwcGtsPending.body,
+            DwcGtsPending.criteria,
+            DwcGtsPending.country,
+            DwcGtsPending.created_at,
+            DwcGtsPending.trade_id,
+        )
         .select_from(DwcGtsPending)
         .where(
             sa.and_(
@@ -321,6 +322,8 @@ def _finish(
                     "generation": sa.bindparam("g"),
                     "pid": sa.bindparam("pid"),
                     "body": sa.bindparam("body"),
+                    "criteria": sa.bindparam("conditions"),
+                    "country": sa.bindparam("nation"),
                     "deposited_at": sa.bindparam("created"),
                 }
             )
@@ -331,6 +334,8 @@ def _finish(
                 "g": generation,
                 "pid": pid,
                 "body": bytes(pending.body),
+                "conditions": pending.criteria,
+                "nation": pending.country,
                 "created": pending.created_at,
             },
         )
@@ -358,7 +363,7 @@ def _finish(
     if target is None:
         return _UNAVAILABLE
     original = bytes(target.body)
-    traded = records.trade(generation, bytes(pending.body), original, now)
+    traded = bytes(pending.body)
     db.execute(
         pg.insert(DwcGtsRecords)
         .values(
@@ -366,8 +371,12 @@ def _finish(
                 "generation": sa.bindparam("g"),
                 "pid": sa.bindparam("pid"),
                 "body": sa.bindparam("body"),
+                "criteria": sa.bindparam("conditions"),
+                "country": sa.bindparam("nation"),
                 "deposited_at": sa.bindparam("deposited"),
                 "exchanged": sa.true(),
+                "original": sa.bindparam("source"),
+                "traded_at": sa.bindparam("completed"),
             }
         )
         .execution_options(dml_strategy="orm"),
@@ -375,6 +384,10 @@ def _finish(
             "g": generation,
             "pid": target.pid,
             "body": traded,
+            "conditions": pending.criteria,
+            "nation": pending.country,
+            "source": original,
+            "completed": now,
             "deposited": target.deposited_at,
         },
     )
@@ -484,12 +497,14 @@ def _listing(
         )
         if removed:
             return _OK
-        return b"\x03\x00" if generation == 4 else _MISSING
+        return 3 if generation == 4 else _MISSING
     row = db.execute(
         sa.select(
             DwcGtsRecords.trade_id,
             DwcGtsRecords.body,
             DwcGtsRecords.exchanged,
+            DwcGtsRecords.original,
+            DwcGtsRecords.traded_at,
             DwcGtsRecords.deposited_at,
         )
         .select_from(DwcGtsRecords)
@@ -504,6 +519,10 @@ def _listing(
     if row is None:
         return _MISSING
     if action == "get" or row.exchanged:
+        if row.exchanged:
+            return PokemonGTSResult(
+                trade=(generation, bytes(row.body), bytes(row.original), row.traded_at)
+            )
         return bytes(row.body)
     if fled_after is not None and row.deposited_at + fled_after <= now:
         removed = db.scalar(
@@ -518,8 +537,8 @@ def _listing(
             .execution_options(synchronize_session=False),
             {"trade": row.trade_id},
         )
-        return b"\x03\x00" if removed else _ERROR
-    return b"\x04\x00"
+        return 3 if removed else _ERROR
+    return 4
 
 
 def handle(

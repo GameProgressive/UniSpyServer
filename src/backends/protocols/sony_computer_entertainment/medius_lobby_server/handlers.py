@@ -1,8 +1,5 @@
 """Medius Lobby Server (MLS) binary gateway."""
 
-import struct
-from struct import pack
-
 from sqlalchemy.orm import Session
 
 import core.contracts.sony_computer_entertainment.medius_lobby_server_requests as fnt
@@ -20,8 +17,7 @@ from core.contracts.sony_computer_entertainment import (
 from core.contracts.sony_computer_entertainment.commands import Application, record
 from core.contracts.sony_computer_entertainment.commands import Push as Delivery
 from core.contracts.sony_computer_entertainment.commands import Reply
-from core.contracts.sony_computer_entertainment.medius import fixed
-from core.contracts.sony_computer_entertainment.medius_lobby_server import header, reply
+
 
 from . import data as storage
 from . import directory, games, lobby
@@ -118,19 +114,12 @@ class ServiceHandler(HandlerBase[req.RequestBase]):
                 or request.application.key != channel.session_key
             ):
                 return Reply()
-        try:
-            return self.execute(db, request, channel, request.application)
-        except struct.error:
-            return Reply()
+        return self.execute(db, request, channel, request.application)
 
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
         raise NotImplementedError
-
-
-def _messages(items: list[bytes]) -> Reply:
-    return Reply(records=[record(10, item) for item in items])
 
 
 class ConnectHandler(ServiceHandler):
@@ -207,7 +196,7 @@ class EndSessionHandler(ServiceHandler):
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
         result = _close(db, ch)
-        result.records = [record(10, reply(payload, 1537))]
+        result.details = {}
         return result
 
 
@@ -220,7 +209,7 @@ class LogoutHandler(ServiceHandler):
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
         result = _close(db, ch)
-        result.records = [record(10, reply(payload, 5633))]
+        result.details = {}
         return result
 
 
@@ -232,7 +221,7 @@ class ChatHandler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        return Reply(deliveries=lobby.chat(db, ch, payload))
+        return lobby.chat(db, ch, payload)
 
 
 class ListChannelsHandler(ServiceHandler):
@@ -243,7 +232,7 @@ class ListChannelsHandler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        return _messages(lobby.listing(db, ch, payload, False))
+        return Reply(details=lobby.listing(db, ch, payload, False))
 
 
 class ListChannelsExtraHandler(ServiceHandler):
@@ -254,7 +243,7 @@ class ListChannelsExtraHandler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        return _messages(lobby.listing(db, ch, payload, True))
+        return Reply(details=lobby.listing(db, ch, payload, True))
 
 
 class JoinChannelHandler(ServiceHandler):
@@ -265,7 +254,7 @@ class JoinChannelHandler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        return _messages([lobby.join(db, ch, payload)])
+        return Reply(details=lobby.join(db, ch, payload))
 
 
 class ListPlayersHandler(ServiceHandler):
@@ -276,7 +265,7 @@ class ListPlayersHandler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        return _messages(lobby.players(db, ch, payload, False))
+        return Reply(details=lobby.players(db, ch, payload, False))
 
 
 class ListPlayersExtraHandler(ServiceHandler):
@@ -287,7 +276,7 @@ class ListPlayersExtraHandler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        return _messages(lobby.players(db, ch, payload, True))
+        return Reply(details=lobby.players(db, ch, payload, True))
 
 
 class CreateGameHandler(ServiceHandler):
@@ -298,7 +287,7 @@ class CreateGameHandler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        return _messages([games.create(db, ch, payload)])
+        return Reply(details=games.create(db, ch, payload))
 
 
 class JoinGameHandler(ServiceHandler):
@@ -309,7 +298,7 @@ class JoinGameHandler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        return _messages([games.join(db, ch, payload)])
+        return Reply(details=games.join(db, ch, payload))
 
     def _data_operate(self) -> None:
         request = self._request.data
@@ -354,7 +343,7 @@ class ListGamesHandler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        return _messages(games.listing(db, ch, payload, False))
+        return Reply(details=games.listing(db, ch, payload, False))
 
 
 class ListGamesExtraHandler(ServiceHandler):
@@ -365,7 +354,7 @@ class ListGamesExtraHandler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        return _messages(games.listing(db, ch, payload, True))
+        return Reply(details=games.listing(db, ch, payload, True))
 
 
 class CreateClanHandler(ServiceHandler):
@@ -376,7 +365,7 @@ class CreateClanHandler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        return _messages([directory.clan(db, ch, 0x5401, payload)])
+        return Reply(details=directory.clan(db, ch, 0x5401, payload))
 
 
 class GetMyClanHandler(ServiceHandler):
@@ -387,7 +376,7 @@ class GetMyClanHandler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        return _messages([directory.clan(db, ch, 0x7C01, payload)])
+        return Reply(details=directory.clan(db, ch, 0x7C01, payload))
 
 
 class GetClanHandler(ServiceHandler):
@@ -398,7 +387,7 @@ class GetClanHandler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        return _messages([directory.clan(db, ch, 0xDA01, payload)])
+        return Reply(details=directory.clan(db, ch, 0xDA01, payload))
 
 
 class GetPlayerHandler(ServiceHandler):
@@ -409,7 +398,7 @@ class GetPlayerHandler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        return _messages(directory.player(db, ch, payload))
+        return Reply(details=directory.player(db, ch, payload))
 
 
 class ServerVersionHandler(ServiceHandler):
@@ -420,7 +409,7 @@ class ServerVersionHandler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        return _messages(directory.version(db, ch, payload))
+        return Reply(details=directory.version(db, ch, payload))
 
 
 class LocationsHandler(ServiceHandler):
@@ -431,7 +420,7 @@ class LocationsHandler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        return _messages(directory.locations(db, ch, payload))
+        return Reply(details=directory.locations(db, ch, payload))
 
 
 class GetPolicyHandler(ServiceHandler):
@@ -442,7 +431,8 @@ class GetPolicyHandler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        return _messages(directory.policy(db, ch, payload))
+        body = directory.policy(db, ch, payload)
+        return Reply() if body is None else Reply(details={}, body=body)
 
 
 class FilterTextHandler(ServiceHandler):
@@ -453,11 +443,7 @@ class FilterTextHandler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        return _messages(
-            [header(payload, 39169) + fixed(payload.name, 64) + bytes(7)]
-            if payload.size >= 110
-            else []
-        )
+        return Reply(details={})
 
 
 class Directory8E01Handler(ServiceHandler):
@@ -468,7 +454,7 @@ class Directory8E01Handler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        return _messages([reply(payload, 0x8F01)])
+        return Reply(details={})
 
 
 class Directory9601Handler(ServiceHandler):
@@ -479,7 +465,7 @@ class Directory9601Handler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        return _messages([reply(payload, 0x9701)])
+        return Reply(details={})
 
 
 class Directory1101Handler(ServiceHandler):
@@ -490,7 +476,7 @@ class Directory1101Handler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        return _messages([reply(payload, 0x1201)])
+        return Reply(details={})
 
 
 class Directory0B04Handler(ServiceHandler):
@@ -501,7 +487,7 @@ class Directory0B04Handler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        return _messages([reply(payload, 0x0C04)])
+        return Reply(details={})
 
 
 class Directory5001Handler(ServiceHandler):
@@ -512,7 +498,7 @@ class Directory5001Handler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        return _messages([reply(payload, 0x5101)])
+        return Reply(details={})
 
 
 class Directory4E01Handler(ServiceHandler):
@@ -523,7 +509,7 @@ class Directory4E01Handler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        return _messages([reply(payload, 0x4F01)])
+        return Reply(details={})
 
 
 class DirectoryD601Handler(ServiceHandler):
@@ -534,7 +520,7 @@ class DirectoryD601Handler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        return _messages(directory.empty_list(0xD601, payload))
+        return Reply(details={})
 
 
 class Directory0F04Handler(ServiceHandler):
@@ -545,7 +531,7 @@ class Directory0F04Handler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        return _messages(directory.empty_list(0x0F04, payload))
+        return Reply(details={})
 
 
 class Directory6401Handler(ServiceHandler):
@@ -556,7 +542,7 @@ class Directory6401Handler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        return _messages(directory.empty_list(0x6401, payload))
+        return Reply(details={})
 
 
 class Directory7A01Handler(ServiceHandler):
@@ -567,7 +553,7 @@ class Directory7A01Handler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        return _messages(directory.empty_list(0x7A01, payload))
+        return Reply(details={})
 
 
 class Directory7E01Handler(ServiceHandler):
@@ -578,7 +564,7 @@ class Directory7E01Handler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        return _messages(directory.empty_list(0x7E01, payload))
+        return Reply(details={})
 
 
 class Directory4C01Handler(ServiceHandler):
@@ -589,7 +575,7 @@ class Directory4C01Handler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        return _messages(directory.empty_list(0x4C01, payload))
+        return Reply(details={})
 
 
 class DirectoryD201Handler(ServiceHandler):
@@ -600,7 +586,7 @@ class DirectoryD201Handler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        return _messages([header(payload, 54017) + pack("<40xii", 1, 1)])
+        return Reply(details={})
 
 
 class Directory0D04Handler(ServiceHandler):
@@ -611,11 +597,7 @@ class Directory0D04Handler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        return _messages(
-            [reply(payload, 3588, 0, payload.content + bytes(400))]
-            if payload.size >= 30
-            else []
-        )
+        return Reply(details={})
 
 
 class DirectoryF101Handler(ServiceHandler):
@@ -626,9 +608,7 @@ class DirectoryF101Handler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        return _messages(
-            [reply(payload, 61953, 1, bytes(8))] if payload.size >= 30 else []
-        )
+        return Reply(details={})
 
 
 class Directory1204Handler(ServiceHandler):
@@ -639,6 +619,4 @@ class Directory1204Handler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
-        return _messages(
-            [reply(payload, 4868, 0, payload.content)] if payload.size >= 50 else []
-        )
+        return Reply(details={})

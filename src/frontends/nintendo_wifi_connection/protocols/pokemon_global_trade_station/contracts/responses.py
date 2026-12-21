@@ -12,6 +12,33 @@ class PokemonGTSResponse(ResponseBase):
         super().__init__(result)
 
     def build(self) -> None:
+        from .records import trade
+
+        r = self._result
+        if r.outcome is not None:
+            r.body = r.outcome.to_bytes(2, "little")
+        elif r.profile_special is not None:
+            r.body = bytes(4) + (2 if r.profile_special else 0).to_bytes(4, "little")
+        elif r.trade is not None:
+            r.body = trade(*r.trade)
+        elif r.battle is not None:
+            r.body = battle(*r.battle)
+        elif r.search_generation:
+            r.body = (bytes([1, 0]) if r.search_generation == 5 else b"") + b"".join(
+                r.offers
+            )
         self.sending_buffer = Response.model_validate(
             self._result, from_attributes=True
         )
+
+
+def battle(size, opponents, leaders):
+    opponents.reverse()
+    if opponents:
+        # A partially populated room repeats the weakest opponents before
+        # the ranked sequence. The final opponent is always the strongest.
+        padding = [opponents[i % len(opponents)] for i in range(7 - len(opponents))]
+        records = b"".join(padding + opponents)
+    else:
+        records = bytes(7 * size)
+    return records + b"".join(leaders).ljust(30 * 34, bytes(1))

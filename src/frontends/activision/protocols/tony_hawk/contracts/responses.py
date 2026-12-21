@@ -12,6 +12,21 @@ class TonyHawkResponse(ResponseBase):
         super().__init__(result)
 
     def build(self) -> None:
+        if self._result.lines is not None:
+            import base64
+            from core.contracts.tony_hawk import MAX_LIST
+
+            output = bytearray()
+            for value in self._result.lines:
+                try:
+                    line = base64.b64decode(value, validate=True)
+                except ValueError:
+                    self.sending_buffer = Response(status=503)
+                    return
+                if len(output) + len(line) > MAX_LIST:
+                    break
+                output.extend(line)
+            self._result.body = bytes(output)
         self.sending_buffer = Response.model_validate(
             self._result, from_attributes=True
         )

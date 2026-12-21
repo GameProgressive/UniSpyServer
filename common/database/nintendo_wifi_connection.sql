@@ -131,6 +131,8 @@ ALTER TABLE dwc.gts_history ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
 );
 
 CREATE TABLE dwc.gts_pending (
+    criteria integer[] NOT NULL,
+    country integer NOT NULL,
     generation smallint NOT NULL,
     pid bigint NOT NULL,
     exchange boolean NOT NULL,
@@ -159,6 +161,10 @@ CREATE TABLE dwc.gts_profiles (
 );
 
 CREATE TABLE dwc.gts_records (
+    criteria integer[] NOT NULL,
+    country integer NOT NULL,
+    original bytea,
+    traded_at bigint,
     trade_id bigint NOT NULL,
     generation smallint NOT NULL,
     pid bigint NOT NULL,
@@ -653,7 +659,7 @@ CREATE UNIQUE INDEX gamestats2_titles_name ON dwc.gamestats2_titles USING btree 
 
 CREATE INDEX gts_pending_expiry ON dwc.gts_pending USING btree (created_at);
 
-CREATE INDEX gts_search ON dwc.gts_records USING btree (generation, ((get_byte(body, 236) + (get_byte(body, 237) * 256))), deposited_at DESC, trade_id DESC) WHERE (NOT exchanged);
+CREATE INDEX gts_search ON dwc.gts_records USING btree (generation, (criteria[1]), deposited_at DESC, trade_id DESC) WHERE (NOT exchanged);
 
 CREATE INDEX mkw_standings ON dwc.mkw_rankings USING btree (game_id, region_id, course_id, event_id, time_ms, updated_at, profile_id);
 

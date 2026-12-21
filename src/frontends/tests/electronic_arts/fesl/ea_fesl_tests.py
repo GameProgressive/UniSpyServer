@@ -1,6 +1,6 @@
 import unittest
 
-from core.contracts.electronic_arts.frames import decode, encode
+from frontends.electronic_arts.library.codec import decode, encode
 
 
 class FrameTests(unittest.TestCase):

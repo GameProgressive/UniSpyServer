@@ -1,5 +1,4 @@
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import PlainTextResponse
 
 from backends.library.abstractions.contracts import RESPONSES_DEF, OKResponse
 from backends.protocols.gamespy.game_status.handlers import (
@@ -83,11 +82,11 @@ def get_profileid(request: GetProfileIdRequest) -> GetProfileIdResponse:
     return handler.response
 
 
-@router.post(f"{GAMESTATUS}/StatisticsHandler", response_class=PlainTextResponse)
-def statistics(request: StatisticsRequestEnvelope) -> str:
+@router.post(f"{GAMESTATUS}/StatisticsHandler")
+def statistics(request: StatisticsRequestEnvelope) -> dict:
     handler = StatisticsHandler(request)
     handler.handle()
-    output = handler.response.result.text
+    output = handler.response.result.page
     if output is None:
         raise HTTPException(404, "No such statistics page")
     return output

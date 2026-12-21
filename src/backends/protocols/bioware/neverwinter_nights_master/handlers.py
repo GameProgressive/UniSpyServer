@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 import core.contracts.bioware.neverwinter_nights_master_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
-from core.contracts.gateway import Delivery
+
 from core.contracts.bioware.neverwinter_nights_master_results import NWMasterResult
 
 from .account import account
@@ -30,23 +30,10 @@ class NWMasterHandler(HandlerBase[NWMasterRequest]):
             return NWMasterResult()
         try:
             if request.tag in {"BMMA", "BMCA", "BMCC", "BMPA"}:
-                packets = account(db, request)
+                return NWMasterResult(**account(db, request))
             elif request.tag in {"BMAU", "BMST", "BMSU", "BMMO", "BMHB", "BMDC"}:
-                return NWMasterResult(body=registry(db, request))
+                return NWMasterResult(**registry(db, request))
             else:
-                return NWMasterResult(body=buddies(db, request))
+                return NWMasterResult(**buddies(db, request))
         except ValueError:
             return NWMasterResult()
-
-        return NWMasterResult(
-            body=packets[0],
-            deliveries=[
-                Delivery(
-                    body=packet,
-                    host=request.client_ip,
-                    port=request.client_port,
-                    source_port=request.server_port,
-                )
-                for packet in packets[1:]
-            ],
-        )

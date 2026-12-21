@@ -26,7 +26,7 @@ from backends.routers.sony_computer_entertainment.medius_universe_information_se
     COMMANDS as MUIS_COMMANDS,
 )
 from core.contracts.gateway import Request
-from core.contracts.sony_computer_entertainment.medius import fixed
+from frontends.sony_computer_entertainment.library.medius.text import fixed
 from core.settings import runtime_options
 from tests.integration.support.protocol_helpers import commands_in_session
 

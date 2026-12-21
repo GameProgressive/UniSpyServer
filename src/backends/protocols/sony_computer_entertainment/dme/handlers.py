@@ -1,8 +1,6 @@
 """DME connection admission, SCE-RT relay, MGCL and NAT address probes."""
 
 from core.settings import runtime_options
-from ipaddress import IPv4Address
-from struct import pack
 
 from sqlalchemy import RowMapping
 from sqlalchemy.orm import Session
@@ -22,17 +20,12 @@ from core.contracts.gateway import Request
 from core.contracts.sony_computer_entertainment import dme_commands as api
 from core.contracts.sony_computer_entertainment.commands import (
     Application,
-    Record,
     RelaySource,
     record,
 )
 from core.contracts.sony_computer_entertainment.commands import Push as Delivery
 from core.contracts.sony_computer_entertainment.commands import Reply
-from core.contracts.sony_computer_entertainment.medius import fixed
-from core.contracts.sony_computer_entertainment.medius_lobby_server import (
-    address,
-    net_info,
-)
+
 
 from . import data as storage
 from . import requests as req
@@ -92,13 +85,12 @@ def _admit(
     channel.established = True
     channel.save(db)
     count = _count(db, world)
-    accept = pack("<BBBHH", 1, 8, 16, slot, count) + fixed(request.client_ip, 16)
-    records = [record(7, accept)]
-    if world is not None:
-        records.append(record(0x18, address("DME_UDP", 10079)))
-    else:
-        records.append(record(0x1A, pack("<H", count)))
-    return Reply(records=records, deliveries=deliveries)
+    return Reply(
+        details=dict(
+            slot=slot, count=count, ip=request.client_ip, player=world is not None
+        ),
+        deliveries=deliveries,
+    )
 
 
 def _deliver(
@@ -165,7 +157,7 @@ def _relay(
     if kind == 2:
         flag, mask = 1, -1
     elif kind == 3 and not packet.malformed and 0 <= packet.target < 10:
-        flag, mask = 4, 1 << packet.target
+        flag, mask = 4, packet.mask
     elif kind == 4 and not packet.malformed:
         flag, mask = 2, packet.mask
     else:
@@ -184,9 +176,9 @@ def _relay(
     )
 
 
-def _bind(db: Session, request: Request, data: Application, ip: bytes) -> list[Record]:
+def _bind(db: Session, request: Request, data: Application) -> dict | None:
     if data.size < 17:
-        return []
+        return None
     world, app, slot = data.world, data.app, data.target
     params = {
         "ip": request.client_ip,
@@ -202,15 +194,13 @@ def _bind(db: Session, request: Request, data: Application, ip: bytes) -> list[R
     )
     bound = storage.update_dme_clients(db, params).scalar()
     if not bound:
-        return []
-    return [
-        record(
-            0x19,
-            pack(
-                "<BBBHH4sH", 1, 8, 16, slot, _count(db, world), ip, request.client_port
-            ),
-        )
-    ]
+        return None
+    return dict(
+        slot=slot,
+        count=_count(db, world),
+        ip=request.client_ip,
+        port=request.client_port,
+    )
 
 
 class ServiceHandler(HandlerBase[req.RequestBase]):
@@ -256,10 +246,7 @@ class ServiceHandler(HandlerBase[req.RequestBase]):
 
 
 def _game_session(ch: Channel, code: int, payload: Application) -> Reply:
-    info = net_info("DME", 0, ch.session_key, ch.access_key)
-    return Reply(
-        records=[record(10, pack("<H", code) + payload.message_id + bytes(6) + info)]
-    )
+    return Reply(details=dict(status=0, session=ch.session_key, access=ch.access_key))
 
 
 def _close(db: Session, channel: Channel) -> Reply:
@@ -289,18 +276,12 @@ def _ready(
         result.deliveries = _notify(db, client, True)
     if kind in (0x17, 0x23) and client["world_id"] is not None:
         version = runtime_options.get("UNISPY_DME_SERVER_VERSION", "2.10.0009")
-        result.records = [
-            record(0x1A, pack("<H", _count(db, client["world_id"]))),
-            record(10, bytes(2) + fixed(version, 16)),
-        ]
+        result.details = dict(count=_count(db, client["world_id"]), version=version)
     elif kind in (0x0D, 0x21):
         flag = data.mask
         storage.update_dme_clients_4(db, {**params, "flag": flag})
         if kind == 0x21:
-            result.records = [
-                record(0x26, pack("<BI", 4, 0)),
-                record(0x18, address("DME_UDP", 10079)),
-            ]
+            result.details = dict(ready=True)
     return result
 
 
@@ -522,14 +503,7 @@ class StartGameHandler(ServiceHandler):
             return Reply()
         app = payload.app
         if app > 0 and app != ch.app_id:
-            return Reply(
-                records=[
-                    record(
-                        10,
-                        pack("<H", 0x0403) + payload.message_id + pack("<i158x", -13),
-                    )
-                ]
-            )
+            return Reply(details=dict(status=-13))
         storage.update_dme_clients_2(db, {"cid": ch.connection_id})
         return _game_session(ch, 0x0403, payload)
 
@@ -561,9 +535,7 @@ class AddressProbeHandler(ServiceHandler):
     def run(self, db: Session, request: fnt.RequestBase) -> Reply:
         if ":" in request.client_ip:
             return Reply()
-        return Reply(
-            body=IPv4Address(request.client_ip).packed + pack(">H", request.client_port)
-        )
+        return Reply(details=dict(ip=request.client_ip, port=request.client_port))
 
 
 class BindAddressHandler(ServiceHandler):
@@ -574,14 +546,7 @@ class BindAddressHandler(ServiceHandler):
     def run(self, db: Session, request: fnt.RequestBase) -> Reply:
         if ":" in request.client_ip:
             return Reply()
-        return Reply(
-            records=_bind(
-                db,
-                request,
-                request.application,
-                IPv4Address(request.client_ip).packed,
-            )
-        )
+        return Reply(details=_bind(db, request, request.application))
 
 
 class EchoDatagramHandler(ServiceHandler):

@@ -256,6 +256,14 @@ Upgrade both applications together. The backend calls `POST /api/v1/auth/game` w
 
 Use the registered email or username@unispy.invalid for GameSpy registration. EA FESL provisions a persona on first successful login. Enter the six-digit code as the game password. Each successful verification consumes one code. Wait for the next code after registration. Failed remote verification never falls back to local passwords. Legacy password-only operations such as direct chat and Web password lookup reject local credentials in this mode. They do not consume another code. Other game protocols retain their own authentication.
 
+For GameSpy challenge-only login in UniSpyNet mode, provision the current
+six-digit code on the player device in the `unispynet` section of
+`common/credentials/player/protocols.json`, keyed by the exact GameSpy login
+identifier. Use a string to preserve leading zeroes. Refresh it after use
+or expiry. The device checks the game response locally before sending the
+code to the existing platform verification endpoint. Never commit this file.
+Standalone login continues to use the local player credentials.
+
 ## Authenticated frontend transport
 
 Keep both ends in `local` mode for a standalone deployment. Missing mode fields default to local. HTTP and WS use the configured address with no account or token exchange. Only use local mode on a trusted network.

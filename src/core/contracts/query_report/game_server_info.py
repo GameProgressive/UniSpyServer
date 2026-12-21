@@ -3,7 +3,6 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
-from core.bytes_utils import ip_to_4_bytes
 
 from .enums import GameServerStatus
 
@@ -20,11 +19,3 @@ class GameServerInfo(BaseModel):
     update_time: datetime
     status: GameServerStatus
     data: dict[str, str]
-
-    @property
-    def query_report_port_bytes(self) -> bytes:
-        return self.query_report_port.to_bytes(2)
-
-    @property
-    def host_ip_address_bytes(self) -> bytes:
-        return ip_to_4_bytes(self.host_ip_address)

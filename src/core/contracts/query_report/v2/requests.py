@@ -30,10 +30,6 @@ class ClientMessageRequest(RequestBase):
     message_key: int
 
     @property
-    def cookie(self) -> int:
-        return int.from_bytes(self.natneg_message[6:10], "little")
-
-    @property
     def target_ip_endpoint(self) -> str:
         return f"{self.target_ip_address}:{self.target_port}"
 

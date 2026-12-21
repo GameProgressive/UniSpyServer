@@ -65,7 +65,7 @@ def check_non_standard_port(header: bytearray, server_info: GameServerInfo):
     # todo we have to check when we need send host port or query report port
     if server_info.query_report_port != QUERY_REPORT_DEFAULT_PORT:
         header[0] ^= GameServerFlags.NON_STANDARD_PORT_FLAG.value
-        hton_port = server_info.query_report_port_bytes
+        hton_port = server_info.query_report_port.to_bytes(2)
         header.extend(hton_port)
 
 

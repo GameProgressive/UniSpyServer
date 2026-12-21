@@ -2,7 +2,6 @@
 
 import re
 from dataclasses import dataclass
-from urllib.parse import unquote_to_bytes
 from .gateway import Message as Contract
 
 HOST = "www.thugonline.com"
@@ -27,56 +26,6 @@ _METADATA = {
     "cat": ("score",),
 }
 _CONTROL = re.compile(rb"[\x00-\x1f\x7f]")
-_ESCAPE = "\ue000"
-
-
-def _decode(data: bytes) -> str:
-    # Preserve arbitrary console bytes in PostgreSQL JSON text, including invalid
-    # UTF-8. The marker is doubled when it occurs literally.
-    raw = data.decode("utf-8", "surrogateescape").replace(_ESCAPE, _ESCAPE * 2)
-    return re.sub(r"[\udc80-\udcff]", lambda m: _ESCAPE + chr(ord(m[0]) - 0xDC00), raw)
-
-
-def _encode(value: str, limit: int | None = None) -> bytes:
-    raw = re.sub(
-        _ESCAPE + "([" + _ESCAPE + "\x80-\xff])",
-        lambda m: _ESCAPE if m[1] == _ESCAPE else chr(ord(m[1]) + 0xDC00),
-        value,
-    )
-    if limit is None:
-        return raw.encode("utf-8", "surrogateescape")
-    result = bytearray()
-    for character in raw:
-        chunk = character.encode("utf-8", "surrogateescape")
-        if len(result) + len(chunk) > limit:
-            break
-        result.extend(chunk)
-    return bytes(result)
-
-
-def normalize_host(value: str) -> str:
-    host, sep, port = value.lower().partition(":")
-    if (
-        host not in (HOST, HOST2)
-        or sep
-        and (not re.fullmatch(r"[0-9]{1,5}", port) or int(port) > 65535)
-    ):
-        raise ValueError("Invalid host")
-    return host
-
-
-def normalize_path(value: str) -> str:
-    raw = unquote_to_bytes(value)
-    path = _decode(raw)
-    if (
-        not path.startswith("/")
-        or len(path.encode()) > 256
-        or b"\\" in raw
-        or _CONTROL.search(raw)
-        or any(part in ("", ".", "..") for part in path.split("/")[1:])
-    ):
-        raise ValueError("Invalid path")
-    return path
 
 
 @dataclass(frozen=True)
@@ -91,7 +40,9 @@ class Upload:
 
 
 class Command(Contract):
+    asset_host: str = ""
+    asset_path: str = ""
     storage_name: str = ""
-    public_line: bytes = b""
-    review_line: bytes = b""
+    public_line: str = ""
+    review_line: str = ""
     upload: Upload | None = None

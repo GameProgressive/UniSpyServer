@@ -27,55 +27,55 @@ def _valid(title: str) -> bool:
     )
 
 
-def command(db: Session, p: Params) -> str:
+def command(db: Session, p: Params) -> dict:
     pid = authenticated(db, p, chat=True)
     if pid is None:
-        return "ERR_FAILURE\\Invalid profile credentials"
+        return dict(room="invalid_profile_credentials")
     cmd = p["cmd"].lower()
     channel = p.get("chan", "").strip()
     if cmd not in {"create", "modify", "destroy", "getpw", "getdesc"}:
-        return "ERR_FAILURE\\Unknown User Room command"
+        return dict(room="unknown_user_room_command")
     if cmd != "create" and not re.fullmatch(
         r"#gsp!cc_[^\\|\r\n ]{1,88}", channel, re.IGNORECASE
     ):
-        return "ERR_FAILURE\\Invalid User Room channel"
+        return dict(room="invalid_user_room_channel")
     directory = RoomDirectory(storage.ChatClubStore(db, pid), limit=5)
     if cmd == "create" and not storage.select_pt_subscriptions_command(
         db, {"pid": pid}
     ):
-        return "ERR_NOTSUB\\You must be a Game Tools or Founders' Club subscriber to create a User Room"
+        return dict(room="notsub")
     if cmd in {"destroy", "getdesc", "getpw"}:
         try:
             if cmd == "destroy":
                 directory.destroy(channel)
-                return "OK_DESTROY"
+                return dict(room="destroy")
             room = directory.get(channel)
             if cmd == "getdesc":
-                return "OK_GETDESC\\" + room.title
+                return dict(room="description", title=room.title)
             secret = room.encrypted_password
-            return "OK_GETPW" + chr(92) + (secret.decode("ascii") if secret else "")
+            return dict(room="password", token=secret.decode("ascii") if secret else "")
         except NotOwner:
-            return "ERR_NOTOWNER\\You do not own that User Room"
+            return dict(room="notowner")
         except ValueError:
-            return "ERR_FAILURE\\Internal error"
+            return dict(room="internal_error")
     title = p.get("title", "").strip()
     if not _valid(title):
-        return "ERR_NODESC\\A User Room needs a title"
+        return dict(room="nodesc")
     if p.get("room_error") == "invalid":
-        return "ERR_FAILURE" + chr(92) + "Invalid User Room password"
+        return dict(room="invalid_user_room_password")
     if p.get("room_error"):
-        return "ERR_FAILURE" + chr(92) + "Private rooms unavailable"
+        return dict(room="private_rooms_unavailable")
     encrypted = p.get("room_token", "").encode("ascii") or None
     try:
         channel = directory.save(
             title, encrypted, channel=channel if cmd == "modify" else None
         )
     except RoomLimit:
-        return "ERR_CLUBLIMIT\\You have reached the maximum limit of 5 userrooms"
+        return dict(room="clublimit")
     except NotOwner:
-        return "ERR_NOTOWNER\\You do not own that User Room"
+        return dict(room="notowner")
     except TitleTaken:
-        return "ERR_TITLEINUSE\\That User Room title is already in use"
+        return dict(room="titleinuse")
     if cmd == "create":
-        return f"OK_CREATE\\{channel}\\{title}"
-    return f"OK_MODIFY\\{channel}\\{title}"
+        return dict(room="create", channel=channel, title=title)
+    return dict(room="modify", channel=channel, title=title)

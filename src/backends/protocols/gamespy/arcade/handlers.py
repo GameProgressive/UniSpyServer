@@ -23,13 +23,8 @@ def _features(db: Session, p: Params) -> ArcadeResult:
         storage.select_pt_subscriptions(db, {"uid": user, "servers": game_servers})
         or []
     )
-    xml = '<?xml version="1.0" encoding="utf-8"?>\r\n<ArrayOfUserSubscriptionFeature xmlns="http://gamespy.net/">'
-    xml += "".join(
-        f"<UserSubscriptionFeature><FeatureID>{v}</FeatureID></UserSubscriptionFeature>"
-        for v in features
-    )
-    return content(
-        (xml + "</ArrayOfUserSubscriptionFeature>").encode(), "text/xml; charset=utf-8"
+    return content(b"", "text/xml; charset=utf-8").model_copy(
+        update={"catalog": dict(features=list(features))}
     )
 
 
@@ -58,7 +53,7 @@ def _dispatch(db: Session, request: fnt.ArcadeRequest) -> ArcadeResult:
     if path == "/users/features.asmx/GetFeatures":
         return _features(db, params)
     if path == "/software/chatclubs/club.aspx":
-        return plain(chatclub.command(db, params))
+        return content(b"").model_copy(update={"catalog": chatclub.command(db, params)})
     if path == "/ws/search":
         if host != "gws.ign.com":
             return ArcadeResult(status=404 if host else 400)

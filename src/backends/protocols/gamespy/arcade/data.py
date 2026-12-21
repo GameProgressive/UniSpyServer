@@ -147,7 +147,7 @@ def with_arcade_documents(db: Session, params):
         sa.select(
             GamespyArcadeDocuments.id,
             GamespyArcadeDocuments.path,
-            GamespyArcadeDocuments.sha256,
+            GamespyArcadeDocuments.body,
         )
         .select_from(GamespyArcadeDocuments)
         .distinct(GamespyArcadeDocuments.path)
@@ -161,10 +161,6 @@ def with_arcade_documents(db: Session, params):
                     == sa.func.lower(
                         sa.func.rtrim(sa.bindparam("path"), sa.literal("/"))
                     )
-                ),
-                (
-                    sa.func.md5(GamespyArcadeDocuments.query)
-                    == sa.func.md5(sa.bindparam("query"))
                 ),
                 (GamespyArcadeDocuments.query == sa.bindparam("query")),
                 sa.or_(
@@ -190,7 +186,7 @@ def with_arcade_documents(db: Session, params):
             sa.or_(
                 (latest_cte.c.path == sa.bindparam("path")),
                 (
-                    sa.select(sa.func.count(sa.distinct(latest_cte.c.sha256)))
+                    sa.select(sa.func.count(sa.distinct(latest_cte.c.body)))
                     .select_from(latest_cte)
                     .scalar_subquery()
                     == sa.literal(1)

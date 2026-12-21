@@ -168,27 +168,16 @@ class LoginHandler(HandlerBase):
         from .tickets import owns_account_grant, save
 
         req = self._request.data
-        proof = None
         if self._data.password_hash.startswith(game_auth.PREFIX):
-            if self._data.banned_flag or req.type == LoginType.AUTH_TOKEN:
+            if (
+                self._data.banned_flag
+                or req.type == LoginType.AUTH_TOKEN
+                or not req.platform_code
+            ):
                 raise GPLoginBadPasswordException()
-            result = game_auth.redeem(
-                self._data.email,
-                "gp-login",
-                req.response,
-                self._data.password_hash,
-                user_data=(
-                    f"{req.partner_id}@{req.user_data}"
-                    if req.partner_id
-                    else req.user_data
-                ),
-                client_challenge=req.user_challenge,
-                server_challenge=req.server_challenge,
-            )
-            if not result:
-                raise GPLoginBadPasswordException()
-            proof = result["server_proof"]
-            if not proof:
+            if not game_auth.redeem(
+                self._data.email, "code", req.platform_code, self._data.password_hash
+            ):
                 raise GPLoginBadPasswordException()
         else:
             if self._data.banned_flag:
@@ -220,9 +209,9 @@ class LoginHandler(HandlerBase):
             user_data="",
             type=req.type,
             partner_id=req.partner_id,
-            user_challenge=req.user_challenge,
+            user_challenge="",
             subprofile_id=self._data.subprofile_id,
-            server_proof=proof,
+            server_proof=None,
             remote_auth_ids=(
                 req.type == LoginType.AUTH_TOKEN
                 and SdkRevisionType.GPIREMOTE_AUTH_IDS_NOTIFICATION in req.sdk_revision

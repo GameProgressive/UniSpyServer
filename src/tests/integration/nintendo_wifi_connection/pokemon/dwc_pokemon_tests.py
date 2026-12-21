@@ -1,3 +1,7 @@
+from frontends.nintendo_wifi_connection.protocols.pokemon_global_terminal.contracts.encoding import (
+    _video_serial,
+)
+
 """Synthetic Pokémon service packets. The database transaction rolls back per test."""
 
 from frontends.nintendo_wifi_connection.protocols.pokemon_game_sync.contracts import (
@@ -24,7 +28,6 @@ from backends.library.database.protocols.nintendo_wifi_connection import (
 )
 from backends.protocols.nintendo_wifi_connection import (
     pokemon_game_sync as gamesync,
-    pokemon_global_terminal as terminal,
     pokemon_validation as vldt,
 )
 from backends.protocols.nintendo_wifi_connection.pokemon_game_sync.handlers import (
@@ -166,8 +169,8 @@ class WireTests(unittest.TestCase):
 
     def test_terminal_known_packets(self):
         self.assertEqual(crypt_gen4(bytes(8)), bytes(5) + b"\x5c\x3d\x0e")
-        self.assertEqual(terminal._video_serial(1), 807262491441)
-        self.assertEqual(terminal._video_serial(10), 604723863350)
+        self.assertEqual(_video_serial(1), 807262491441)
+        self.assertEqual(_video_serial(10), 604723863350)
 
 
 @unittest.skipUnless(

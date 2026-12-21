@@ -100,7 +100,7 @@ class NewUserHandler(HandlerBase):
         if game_auth.remote():
             if self.user and not stored.startswith(game_auth.PREFIX):
                 raise GPNewUserBadPasswordException()
-            result = game_auth.redeem(req.email, "gp-register", req.password, stored)
+            result = game_auth.redeem(req.email, "code", req.password, stored)
             if not result:
                 raise GPNewUserBadPasswordException()
             if self.user is None:

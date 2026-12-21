@@ -8,7 +8,7 @@ import requests
 from pydantic import ValidationError
 
 from core.configs import CONFIG
-from core.contracts.nintendo_wifi_connection import services as dwc
+from frontends.nintendo_wifi_connection import transport as dwc
 from core.contracts.nintendo_wifi_connection.http import Request, Response
 from core.contracts.nintendo_wifi_connection.services import ServiceName
 from frontends.nintendo_wifi_connection import listener

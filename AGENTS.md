@@ -4,6 +4,25 @@ Use the section for the layer being edited. Frontend requests parse wire input.
 Backend requests wrap the shared contract in `data`. Only the frontend uses
 `_response` and `sending_buffer`. The backend uses `response`.
 
+## Protocol ownership across services
+
+Core protocol modules define shared data contracts, operation names, bounds
+and enums only. Never put packet inspection in a property, validator, SQL
+query or database default. Decode once on the player's device. Return typed
+business results and events, then build the game reply in that same Frontend.
+Keep binary assets opaque in storage and use explicit fields for searchable
+metadata. Do not expose account credentials in listings or notifications.
+
+This applies to NP tickets, Medius records, SVO pages, EA frames, Nintendo
+forms, rankings, trades and downloads, GameSpy reports, catalog manifests,
+legacy text, identifiers and checksums. Platform authorization, ownership,
+quotas, transactions and business event pushes remain on Backend. Never use
+event delivery to request protocol work from a device. Do not forward game
+challenges or proofs to the platform verification API.
+
+Update both ends of a contract together. Keep fresh module schemas in
+common/database and test fixtures in common/data. Do not add migrations.
+
 ## Frontend deployment and trust boundaries
 
 All game protocol calculations run on the player's device in the existing

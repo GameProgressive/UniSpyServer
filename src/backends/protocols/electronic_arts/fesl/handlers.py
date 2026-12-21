@@ -9,7 +9,7 @@ import core.contracts.electronic_arts.fesl_requests as fnt
 from backends.library.abstractions.contracts import DataResponse
 from backends.library.abstractions.handler_base import HandlerBase
 from core.contracts.electronic_arts import fesl_commands as api
-from core.contracts.electronic_arts.commands import Reply, message
+from core.contracts.electronic_arts.commands import Reply
 
 from . import account
 from . import data as storage
@@ -82,16 +82,12 @@ def _transaction(
     frame = request.frame
     assert frame is not None
     cid = request.connection_id
-    fields: dict[str, object] = {"TXN": frame.get("TXN")}
-    if any(k.lower() == "tid" for k in frame.fields):
-        fields["TID"] = frame.tid
-    fields.update(operation(db, cid, frame))
+    values = operation(db, cid, frame)
     if goodbye:
         storage.delete_fesl_sessions_2(db, {"cid": cid})
-        return Reply(frames=[message("fsys", frame.identifier, fields)], close=True)
-    seq = ((seq + 1) & 0xFFFFFFFF) or 1
-    storage.update_fesl_sessions(db, {"seq": seq, "cid": cid})
-    return Reply(frames=[message(frame.kind, 0x80000000 | seq, fields)])
+        return Reply(values=values, close=True)
+    storage.update_fesl_sessions(db, {"seq": seq + 1, "cid": cid})
+    return Reply(values=values, sequence=seq + 1)
 
 
 def _domain() -> str:

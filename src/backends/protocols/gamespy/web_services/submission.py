@@ -1,7 +1,7 @@
 """Session-bound GameSpy web operations used by the managed SDK."""
 
 from datetime import UTC, datetime, timedelta
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
@@ -86,9 +86,9 @@ def adapter(db, params, game, profile, digest):
     return reply("Success")
 
 
-def atlas(db, command, params, game, profile):
+def atlas(db, command, params, game, profile, request):
     if command == "CreateSession":
-        sid, cid = uuid4(), uuid4()
+        sid, cid = UUID(request.new_session_id), UUID(request.new_connection_id)
         db.add(AtlasSession(id=sid, game_id=game, host_id=profile, host_connection=cid))
         db.flush()
         return {"result": 0, "csid": str(sid), "ccid": str(cid)}
@@ -105,7 +105,11 @@ def atlas(db, command, params, game, profile):
     if not match:
         return {"result": 1, "message": "Unknown session"}
     if command == "SetReportIntention":
-        cid = match.host_connection if profile == match.host_id else uuid4()
+        cid = (
+            match.host_connection
+            if profile == match.host_id
+            else UUID(request.new_connection_id)
+        )
         stmt = insert(AtlasConnection).values(
             id=cid, session_id=sid, profile_id=profile
         )
@@ -187,7 +191,7 @@ def submit(request: SubmissionRequest, db: Session) -> dict:
                     db, req.request_dict, game, profile, token_digest(token)
                 )
             else:
-                result = atlas(db, cmd, req.request_dict, game, profile)
+                result = atlas(db, cmd, req.request_dict, game, profile, req)
     except (ValueError, TypeError, KeyError, AttributeError):
         result = (
             {"ExecuteAdapterResult": "NoPermission"}

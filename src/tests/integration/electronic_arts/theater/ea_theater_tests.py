@@ -13,7 +13,7 @@ from backends.library.database.protocols.electronic_arts import (
     EaTheaterPlayers,
 )
 from backends.routers.electronic_arts.theater import COMMANDS as Theater_COMMANDS
-from core.contracts.electronic_arts.frames import HEADER, decode, encode
+from frontends.electronic_arts.library.codec import HEADER, decode, encode
 from core.contracts.gateway import Request
 from core.settings import runtime_options
 from tests.integration.support.protocol_helpers import commands_in_session

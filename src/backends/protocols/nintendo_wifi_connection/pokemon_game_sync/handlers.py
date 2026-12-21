@@ -3,7 +3,7 @@
 from core.settings import runtime_options
 import hashlib
 import hmac
-import struct
+
 
 from sqlalchemy.orm import Session
 
@@ -63,7 +63,8 @@ def _enabled(name: str, default: bool = False) -> bool:
 
 def _reply(code: int = 0, payload: bytes = b"") -> PokemonGameSyncResult:
     return PokemonGameSyncResult(
-        body=struct.pack("<I124x", code) + payload,
+        body=payload,
+        sync_code=code,
         headers={"Content-Type": "text/plain"},
     )
 
@@ -186,7 +187,7 @@ class PokemonGameSyncHandler(HandlerBase[PokemonGameSyncRequest]):
         if player is None:
             return _reply(8 if op in ("account.playstatus", "savedata.getbw") else 1)
         if op == "account.playstatus":
-            return _reply(0, struct.pack("<H", player.status))
+            return _reply().model_copy(update={"player_status": player.status})
         if op == "sleepily.bitlist":
             bitlist = player.sleepy_bitlist
             if bitlist is None:

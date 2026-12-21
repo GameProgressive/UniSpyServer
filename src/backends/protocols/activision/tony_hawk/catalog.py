@@ -14,6 +14,24 @@ from core.contracts import tony_hawk as wire
 from . import data as storage
 
 
+def _host(value: str) -> str:
+    if value.lower() not in (wire.HOST, wire.HOST2):
+        raise ValueError("Invalid catalog host")
+    return value.lower()
+
+
+def _path(value: str) -> str:
+    if (
+        not value.startswith("/")
+        or len(value) > 256
+        or any(part in ("", ".", "..") for part in value.split("/")[1:])
+        or chr(92) in value
+        or not value.isprintable()
+    ):
+        raise ValueError("Invalid catalog path")
+    return value
+
+
 class Entry(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
@@ -70,8 +88,8 @@ def _assets(base: Path, catalog: Catalog) -> dict[tuple[str, str], bytes]:
 
     def add(host: str, raw_path: str, body: bytes) -> None:
         nonlocal total
-        path = wire.normalize_path(raw_path)
-        key = (wire.normalize_host(host), path)
+        path = _path(raw_path)
+        key = (_host(host), path)
         total += len(body)
         if path == wire.UPLOAD or key in assets:
             raise ValueError("Duplicate or reserved path")
@@ -135,10 +153,7 @@ def publish_catalog(db: Session, path: Path) -> None:
     base = path.resolve().parent
     catalog = Catalog.model_validate_json(_read(base, path.name, 256 * 1024))
     assets = _assets(base, catalog)
-    messages = {
-        (wire.normalize_host(m.host), wire.normalize_path(m.path))
-        for m in catalog.motds
-    }
+    messages = {(_host(m.host), _path(m.path)) for m in catalog.motds}
     with db.begin_nested():
         storage.update_th_publication_settings(
             db, catalog.model_dump(exclude={"motds", "assets", "vaults"})

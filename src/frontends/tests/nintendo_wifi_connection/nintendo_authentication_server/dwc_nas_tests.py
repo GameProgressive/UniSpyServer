@@ -1,6 +1,6 @@
 import unittest
 
-from core.contracts.nintendo_wifi_connection.form import (
+from frontends.nintendo_wifi_connection.library.form import (
     decode_dwc_form,
     encode_dwc_form,
 )

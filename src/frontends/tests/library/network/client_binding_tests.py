@@ -6,7 +6,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from core.configs import CONFIG, ServerConfig
-from core.contracts.electronic_arts.frames import encode
+from frontends.electronic_arts.library.codec import encode
 from core.settings import runtime_options
 from frontends.electronic_arts.protocols.fesl.applications.client import Client
 from frontends.electronic_arts.protocols.fesl.applications.server_launcher import (
@@ -103,7 +103,7 @@ class BindingTests(TestCase):
         self.assertIn(("mas", "unrelated"), other.codecs)
 
     def test_heartbeat_is_built_locally_only_after_renewal(self):
-        from core.contracts.electronic_arts.frames import decode
+        from frontends.electronic_arts.library.codec import decode
         from core.contracts.gateway import Request
         from frontends.tests.support.replay import dispatch
 

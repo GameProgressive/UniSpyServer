@@ -1,4 +1,6 @@
-from core.contracts.electronic_arts.blaze_redirector import FireFrame
+from frontends.electronic_arts.protocols.blaze_redirector.contracts.fire import (
+    FireFrame,
+)
 from core.contracts.electronic_arts.packets import Redirect
 from core.contracts.gateway import Response
 

@@ -1,8 +1,7 @@
 """Service discovery, INI manifests, resource downloads and search."""
 
-import json
 import re
-from urllib.parse import quote_plus, unquote
+from urllib.parse import unquote
 
 from sqlalchemy import RowMapping
 from sqlalchemy.orm import Session
@@ -56,13 +55,7 @@ def _version(service: RowMapping) -> int | None:
 
 
 def _manifest(service: RowMapping) -> ArcadeResult:
-    output = []
-    for i, file in enumerate(service["files"] or []):
-        output.append(
-            f"[{i}]\r\nfilename={file['name']}\r\nmd5={file['md5']}\r\naver=-1\r\nsver=-1\r\ndelete=0\r\n"
-            f"mand={file['mandatory']}\r\ndltime={file['download_time']}\r\nwritefail=0\r\nsize={file['size']}\r\n"
-        )
-    return plain("".join(output))
+    return plain("").model_copy(update={"catalog": {"files": service["files"] or []}})
 
 
 def _index(db: Session, p: Params) -> ArcadeResult:
@@ -105,28 +98,22 @@ def _index(db: Session, p: Params) -> ArcadeResult:
             )
         ]
         services.sort(key=lambda s: (-stamp(s), s["key"]))
-    output = []
-    for s in services:
-        key = s["key"]
-        if mode == "modified":
-            output.append(
-                f"{key} - {s['detection_modified']} {s['definition_modified']} {s['files_modified']}\n"
-            )
-        elif mode == "files":
-            output.append(
-                f"[{key}]\nfmt={s['files_modified']}\nfsvid={s['file_set_version']}\n"
-            )
-            for item in s["files"] or []:
-                output.append(
-                    f"{item['name']}={item['mandatory']}\\{item['download_time']}\\{item['md5']}\n"
-                )
-        else:
-            section, label = (
-                ("detection", "dmt") if mode == "detect" else ("definition", "fpmt")
-            )
-            output.append(f"[{key}]\n{label}={s[section + '_modified']}\n")
-            output.extend(f"{k}={v}\n" for k, v in _entries(s, section))
-    return plain("".join(output), attachment=True)
+    section = "detection" if mode == "detect" else "definition"
+    entries = [
+        dict(
+            key=s["key"],
+            detection_modified=s["detection_modified"],
+            definition_modified=s["definition_modified"],
+            files_modified=s["files_modified"],
+            file_set_version=s["file_set_version"],
+            files=s["files"] if mode == "files" else [],
+            entries=_entries(s, section) if mode in ("full", "detect") else [],
+        )
+        for s in services
+    ]
+    return plain("", attachment=True).model_copy(
+        update={"catalog": dict(mode=mode, services=entries)}
+    )
 
 
 def serve(db: Session, path: str, p: Params) -> ArcadeResult:
@@ -134,12 +121,16 @@ def serve(db: Session, path: str, p: Params) -> ArcadeResult:
     if route == "index.aspx":
         return _index(db, p)
     if route == "resource.ver":
-        return plain(
-            "".join(
-                f"[{s['key']}]\r\nrsrcvers={v}\r\n"
-                for s in _services(db)
-                if (v := _version(s)) is not None
-            )
+        return plain("").model_copy(
+            update={
+                "catalog": dict(
+                    versions=[
+                        (s["key"], v)
+                        for s in _services(db)
+                        if (v := _version(s)) is not None
+                    ]
+                )
+            }
         )
     service, _, file = route.partition("/")
     if not service or not file or "\0" in route or ".." in route.split("/"):
@@ -176,34 +167,12 @@ def search(db: Session, p: Params) -> ArcadeResult:
             if title and (needle in title.lower() or needle in s["key"].lower()):
                 matches.append((s["key"], title))
         matches.sort(key=lambda row: (row[1].lower(), row[0]))
-    results = [
-        {
-            "N": i,
-            "U": "http://www.gamespyarcade.com/software/gamenews.asp?Game="
-            + quote_plus(key),
-            "T": title,
-            "S": "",
-            "RK": i,
-            "LANG": "en",
-            "L": 1,
+    return content(b"", "text/javascript; charset=utf-8").model_copy(
+        update={
+            "catalog": dict(
+                search=[term, start, len(matches), matches[start : start + count]]
+            )
         }
-        for i, (key, title) in enumerate(matches[start : start + count], start)
-    ]
-    payload = {
-        "GSP": {
-            "TM": "0.0",
-            "Q": term,
-            "RES": {
-                "SN": start + 1 if results else 0,
-                "EN": start + len(results),
-                "M": len(matches),
-                "R": results,
-            },
-        }
-    }
-    body = json.dumps(payload, separators=(",", ":")).replace("<", r"\u003c")
-    return content(
-        f"callback.success({body});\r\n".encode(), "text/javascript; charset=utf-8"
     )
 
 

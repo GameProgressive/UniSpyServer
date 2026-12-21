@@ -1,4 +1,4 @@
-from core.contracts.electronic_arts.commands import message
+from frontends.electronic_arts.library.frames import message
 from ..abstractions.contracts import ResponseBase
 from . import results
 

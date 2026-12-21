@@ -16,7 +16,7 @@ def dwc_user_name(userid: int, gsbrcd: str) -> str:
 
 def exchange(name, request, path, post):
     envelope = request.model_dump(mode="json")
-    from core.contracts.nintendo_wifi_connection.form import decode_dwc_form
+    from frontends.nintendo_wifi_connection.library.form import decode_dwc_form
 
     del envelope["body"]
     if request.method == "POST":
@@ -46,7 +46,7 @@ def exchange(name, request, path, post):
         except ValueError:
             return reply
         if grant.get("returncd") == "001":
-            from core.contracts.nintendo_wifi_connection.form import encode_dwc_form
+            from frontends.nintendo_wifi_connection.library.form import encode_dwc_form
 
             grant["challenge"] = secrets.token_hex(4)
             remember("partner_grant", grant["token"], envelope["partner_grant"])

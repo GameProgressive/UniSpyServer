@@ -18,7 +18,7 @@ from backends.library.database.protocols.electronic_arts import (
 from backends.protocols.electronic_arts.fesl.provision import Account, seed
 from backends.routers.electronic_arts.fesl import COMMANDS as FESL_COMMANDS
 from backends.services.partner_auth.service import resolve
-from core.contracts.electronic_arts.frames import decode, encode
+from frontends.electronic_arts.library.codec import decode, encode
 from core.contracts.gateway import Request
 from core.settings import runtime_options
 from tests.integration.support.protocol_helpers import commands_in_session
@@ -54,7 +54,7 @@ class SessionTests(unittest.TestCase):
         runtime_options.pop("UNISPY_FESL_LOGIN_CRYPTO_PRIVATE_KEY_FILE", None)
         self.request = Request(method="TCP", path="/server", connection_id="origin")
         self.password = secrets.token_hex(16)
-        grant, envelope = enroll("fesl", self.password.encode())
+        self.grant, self.envelope = enroll("fesl", self.password.encode())
 
     def seed(self):
         seed(
@@ -66,8 +66,8 @@ class SessionTests(unittest.TestCase):
                         "account_profile_id": 100,
                         "login": "example",
                         "email": "case@example.invalid",
-                        "account_grant": grant,
-                        "grant_envelope": envelope,
+                        "account_grant": self.grant,
+                        "grant_envelope": self.envelope,
                         "display_name": "Case",
                         "country": "DE",
                         "country_description": "Germany",

@@ -54,6 +54,10 @@ class WiiConnect24Handler(CmdHandlerBase):
                 f"{key}\n{fields['mlchkid']}".encode()
             ).hexdigest()
         super()._data_operate()
+        if self._result.mail_fields is not None:
+            self._result.body = "".join(
+                f"{k}={v}\n" for k, v in self._result.mail_fields.items()
+            ).encode()
         if account and self._result.body.startswith(b"cd=100\n"):
             self._result.body += credentials
 

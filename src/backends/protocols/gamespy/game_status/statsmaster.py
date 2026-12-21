@@ -275,7 +275,7 @@ def persistent(db: Session, game: str, pid: int, index: int) -> dict[str, int] |
     return thug.persistent(config.package, _skaters(db, game), pid, index)
 
 
-def render(db: Session, game: str, page: str, pid: str = "") -> str | None:
+def render(db: Session, game: str, page: str, pid: str = "") -> dict | None:
     config = db.get(StatsProcessor, game)
     if not config or not config.enabled:
         return None
@@ -292,12 +292,12 @@ def render(db: Session, game: str, page: str, pid: str = "") -> str | None:
                 StatsScore.game_name == game, StatsScore.category == int(page[4])
             )
         )
-        return str(best or 0)
+        return dict(best=best or 0)
     ratings = config.package == "st_rank"
     if page != ("playerratings.asp" if ratings else "playertimes.asp"):
         return None
     if not re.fullmatch(r"[0-9]{1,10}", pid) or not 0 < int(pid) < 2**31:
-        return ""
+        return dict(values=[])
     values = {
         r.category: r.values_json
         for r in db.scalars(
@@ -307,7 +307,8 @@ def render(db: Session, game: str, page: str, pid: str = "") -> str | None:
         )
     }
     field, default = ("rating", 1400) if ratings else ("best", 0)
-    return "".join(
-        f"{values.get(c, {}).get(field, default)}\n"
-        for c in range(0 if ratings else 1, 4)
+    return dict(
+        values=[
+            values.get(c, {}).get(field, default) for c in range(0 if ratings else 1, 4)
+        ]
     )

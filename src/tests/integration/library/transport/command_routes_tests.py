@@ -15,7 +15,7 @@ from backends.routers.sony_computer_entertainment import (
     medius_universe_information_server as muis,
     np,
 )
-from core.contracts.electronic_arts.frames import encode
+from frontends.electronic_arts.library.codec import encode
 from core.contracts.gateway import Request
 from core.contracts.sony_computer_entertainment.np_requests import LogoutRequest
 from core.service_names import protocol_id

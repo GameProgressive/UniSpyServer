@@ -3,7 +3,6 @@
 from core.settings import runtime_options
 import hashlib
 import re
-from xml.sax.saxutils import escape
 
 from sqlalchemy.orm import Session
 
@@ -12,7 +11,7 @@ from backends.library.abstractions.handler_base import HandlerBase
 from core.contracts.sony_computer_entertainment.svo_results import SVOResult
 
 from . import data as storage
-from . import templates
+
 from .requests import SVORequest
 from .responses import SVOResponse
 
@@ -25,9 +24,7 @@ def _auth_hash(key: str) -> bytes:
     return hashlib.sha256(key.encode()).digest()
 
 
-def _login(
-    db: Session, request: fnt.SVORequest, lang: str, sp: bool, out: SVOResult
-) -> None:
+def _login(db: Session, request: fnt.SVORequest, out: SVOResult) -> None:
     name = request.name
     if not name or not request.issued_token:
         out.status = 403
@@ -41,25 +38,8 @@ def _login(
     created = storage.insert_svo_sessions(
         db, {"digest": _auth_hash(auth_key), "account": account_id}
     ).scalar_one()
-    cookies = {
-        "LangID": lang,
-        "AcctID": str(account_id),
-        "NPCountry": "us",
-        "ClanID": "-1",
-        "AuthKeyTime": str(created),
-        "NPLang": "1",
-        "ModerateMode": "false",
-        "TimeZone": "PST",
-        "NPContentRating": "201326592",
-        "AuthKey": auth_key,
-        "AcctName": name,
-        "OwnerID": "-255",
-    }
-    out.cookies = [f"{key}={value}; Path=/" for key, value in cookies.items()]
-    template = templates.SP_LOGIN if sp else templates.LOGIN
-    out.body = template.format(
-        name=name, length=len(name), account_id=account_id
-    ).encode()
+    out.account_id = account_id
+    out.created = str(created)
 
 
 class SVOHandler(HandlerBase[SVORequest]):
@@ -82,48 +62,22 @@ class SVOHandler(HandlerBase[SVORequest]):
         domain = runtime_options.get("UNISPY_SVO_DOMAIN", "127.0.0.1")
         if not re.fullmatch("[A-Za-z0-9.-]{1,253}", domain):
             return SVOResult(status=503)
-        base = f"http://{domain}:10060{PREFIX}/"
-        lang = request.language
-        if not re.fullmatch(r"[0-9]{1,10}", lang):
-            out.status = 403
-            return out
+        out.domain = domain
+        out.ip = request.client_ip
         path = request.path.removeprefix(PREFIX)
-        match request.method, path:
-            case "GET", "/index.jsp":
-                out.status = 302
-                out.cookies = [f"LangID={lang}; Path=/"]
-                out.headers["location"] = base + "index1.jsp"
-            case "GET", "/index1.jsp" | "/account/Account_Login.jsp":
-                template = (
-                    templates.BOOT if path == "/index1.jsp" else templates.LOGIN_PAGE
-                )
-                out.body = template.format(base=base, ip=request.client_ip).encode()
-            case (
-                "POST",
-                "/account/Account_Login_Submit.jsp" | "/account/SP_Login_Submit.jsp",
-            ):
-                _login(db, request, lang, path.startswith("/account/SP_"), out)
-                return out
-            case "GET", "/account/Account_Logout.jsp":
-                if request.auth_key is not None:
-                    storage.delete_svo_sessions_handle(
-                        db, {"hash": _auth_hash(request.auth_key)}
-                    )
-                out.body = (
-                    b'<SVML> <_s name="firstpage" >\r\nfunction OnEnterPage()\r\n\r\n'
-                    b'gModule:ExitAll("file:///kin/menu/startscreen.jsp")\r\nend\r\n</_s>\r\n </SVML>'
-                )
-            case "GET", "/ticker/TickerStr.jsp":
-                motd = escape(
-                    runtime_options.get("UNISPY_SVO_MOTD", "Welcome to UniSpy"),
-                    {'"': "&quot;", "'": "&apos;"},
-                )
-                out.body = (
-                    '<?xml version="1.0" encoding="UTF-8"?>\r\n<SVML>\r\n'
-                    f'    <TEXT name="tickerStr">{motd}</TEXT>\r\n</SVML>'
-                ).encode()
-            case _:
-                out.status = 403
-                return out
-        out.headers["content-type"] = SVML
+        if request.method == "POST" and path in (
+            "/account/Account_Login_Submit.jsp",
+            "/account/SP_Login_Submit.jsp",
+        ):
+            _login(db, request, out)
+        elif (
+            request.method == "GET"
+            and path == "/account/Account_Logout.jsp"
+            and request.auth_key is not None
+        ):
+            storage.delete_svo_sessions_handle(
+                db, {"hash": _auth_hash(request.auth_key)}
+            )
+        elif request.method == "GET" and path == "/ticker/TickerStr.jsp":
+            out.motd = runtime_options.get("UNISPY_SVO_MOTD", "Welcome to UniSpy")
         return out

@@ -19,8 +19,58 @@ from core.contracts.tony_hawk import HOST2 as HOST2
 from core.contracts.tony_hawk import MAX_FILE as MAX_FILE
 from core.contracts.tony_hawk import UPLOAD as UPLOAD
 from core.contracts.tony_hawk import Upload as Metadata
-from core.contracts.tony_hawk import _decode as _decode
-from core.contracts.tony_hawk import _encode as _encode
+from urllib.parse import unquote_to_bytes
+
+_ESCAPE = "\ue000"
+
+
+def _decode(data: bytes) -> str:
+    # Preserve arbitrary console bytes in PostgreSQL JSON text, including invalid
+    # UTF-8. The marker is doubled when it occurs literally.
+    raw = data.decode("utf-8", "surrogateescape").replace(_ESCAPE, _ESCAPE * 2)
+    return re.sub(r"[\udc80-\udcff]", lambda m: _ESCAPE + chr(ord(m[0]) - 0xDC00), raw)
+
+
+def _encode(value: str, limit: int | None = None) -> bytes:
+    raw = re.sub(
+        _ESCAPE + "([" + _ESCAPE + "\x80-\xff])",
+        lambda m: _ESCAPE if m[1] == _ESCAPE else chr(ord(m[1]) + 0xDC00),
+        value,
+    )
+    if limit is None:
+        return raw.encode("utf-8", "surrogateescape")
+    result = bytearray()
+    for character in raw:
+        chunk = character.encode("utf-8", "surrogateescape")
+        if len(result) + len(chunk) > limit:
+            break
+        result.extend(chunk)
+    return bytes(result)
+
+
+def normalize_host(value: str) -> str:
+    host, sep, port = value.lower().partition(":")
+    if (
+        host not in (HOST, HOST2)
+        or sep
+        and (not re.fullmatch(r"[0-9]{1,5}", port) or int(port) > 65535)
+    ):
+        raise ValueError("Invalid host")
+    return host
+
+
+def normalize_path(value: str) -> str:
+    raw = unquote_to_bytes(value)
+    path = _decode(raw)
+    if (
+        not path.startswith("/")
+        or len(path.encode()) > 256
+        or b"\\" in raw
+        or _CONTROL.search(raw)
+        or any(part in ("", ".", "..") for part in path.split("/")[1:])
+    ):
+        raise ValueError("Invalid path")
+    return path
 
 
 def _signed(value: int) -> int:
@@ -193,7 +243,15 @@ class Upload(Metadata):
 
 
 def exchange(name, request: Request, call) -> Response:
-    command = Command()
+    try:
+        host = normalize_host(request.headers.get("host", ""))
+    except ValueError:
+        return Response(status=404)
+    try:
+        asset_path = normalize_path(request.path)
+    except ValueError:
+        return Response(status=400)
+    command = Command(asset_host=host, asset_path=asset_path)
     body = b""
     if request.path == UPLOAD and request.method == "POST":
         if len(request.body) > MAX_REQUEST:
@@ -205,12 +263,12 @@ def exchange(name, request: Request, call) -> Response:
             item = Upload.parse(fields, name, body)
             command.upload = item
             command.storage_name = f"{secrets.token_hex(8)}.{item.filetype}"
-            command.public_line = item.listing(
-                command.storage_name, published=True, size=len(body)
-            )
-            command.review_line = item.listing(
-                command.storage_name, published=False, size=len(body)
-            )
+            command.public_line = base64.b64encode(
+                item.listing(command.storage_name, published=True, size=len(body))
+            ).decode("ascii")
+            command.review_line = base64.b64encode(
+                item.listing(command.storage_name, published=False, size=len(body))
+            ).decode("ascii")
         except ValueError:
             # Invalid attempts still count against the backend quota.
             body = b""

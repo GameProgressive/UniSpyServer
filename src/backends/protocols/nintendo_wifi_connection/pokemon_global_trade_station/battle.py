@@ -32,14 +32,6 @@ def _download(
         values,
     )
     opponents = [bytes(row) for row in rows]
-    opponents.reverse()
-    if opponents:
-        # A partially populated room repeats the weakest opponents before
-        # the ranked sequence. The final opponent is always the strongest.
-        padding = [opponents[i % len(opponents)] for i in range(7 - len(opponents))]
-        records = b"".join(padding + opponents)
-    else:
-        records = bytes(7 * size)
     leaders = db.scalars(
         sa.select(DwcGtsBattle.leader)
         .select_from(DwcGtsBattle)
@@ -55,9 +47,11 @@ def _download(
         .limit(sa.literal(30)),
         values,
     )
-    return records + b"".join(bytes(profile) for profile in leaders).ljust(
-        30 * 34, b"\x00"
+    from core.contracts.nintendo_wifi_connection.pokemon_global_trade_station_results import (
+        PokemonGTSResult,
     )
+
+    return PokemonGTSResult(battle=(size, opponents, [bytes(x) for x in leaders]))
 
 
 def _upload(
@@ -166,7 +160,7 @@ def handle(
     db: Session, generation: int, pid: int, action: str, data: Query
 ) -> bytes | NintendoHttpPayload:
     if action == "roomnum":
-        return b"\x32\x00"
+        return 50
     size, upload_len = (228, 239) if generation == 4 else (240, 388)
     if action == "download":
         if data.size != 2 or data.rank > 9 or data.room > 49:
@@ -179,4 +173,4 @@ def handle(
         return plain("invalid battle tower/subway upload body", 400)
     if wins and not _upload(db, generation, pid, rank, room, wins, data.payload or b""):
         return plain("battle facility room full", 503)
-    return b"\x01\x00"
+    return 1

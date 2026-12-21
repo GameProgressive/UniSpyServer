@@ -2,7 +2,6 @@
 
 import json
 import re
-import base64
 from dataclasses import asdict
 
 from sqlalchemy.orm import Session
@@ -74,8 +73,8 @@ def _upload(db: Session, request: fnt.TonyHawkRequest) -> TonyHawkResult:
             "metadata": json.dumps(
                 asdict(item)
                 | {
-                    "public_line": base64.b64encode(request.public_line).decode(),
-                    "review_line": base64.b64encode(request.review_line).decode(),
+                    "public_line": request.public_line,
+                    "review_line": request.review_line,
                 }
             ),
             "body": body,
@@ -88,18 +87,17 @@ def _listing(db: Session, root: str, filetype: str, published: bool) -> TonyHawk
     rows = storage.select_th_uploads_listing(
         db, {"root": root, "type": filetype, "published": published}
     )
-    output = bytearray()
+    lines = []
+    size = 0
     for row in rows:
-        try:
-            line = base64.b64decode(
-                row.upload["public_line" if published else "review_line"], validate=True
-            )
-        except (ValueError, TypeError, KeyError):
+        line = row.upload.get("public_line" if published else "review_line")
+        if not isinstance(line, str) or not line:
             return TonyHawkResult(status=503)
-        if len(output) + len(line) > wire.MAX_LIST:
+        lines.append(line)
+        size += len(line)
+        if size > 4 * wire.MAX_LIST:
             break
-        output.extend(line)
-    return _response(bytes(output), plain=True)
+    return _response(b"", plain=True).model_copy(update={"lines": lines})
 
 
 def _vault(db: Session, request: Request, path: str) -> TonyHawkResult:
@@ -147,9 +145,8 @@ class TonyHawkHandler(HandlerBase[TonyHawkRequest]):
         self._result = self._process(self._session, self._request.data)
 
     def _process(self, db: Session, request: fnt.TonyHawkRequest) -> TonyHawkResult:
-        try:
-            host = wire.normalize_host(request.headers.get("host", ""))
-        except ValueError:
+        host = request.asset_host
+        if host not in (wire.HOST, wire.HOST2):
             return TonyHawkResult(status=404)
         if request.path == wire.UPLOAD:
             if request.method != "POST":
@@ -161,10 +158,7 @@ class TonyHawkHandler(HandlerBase[TonyHawkRequest]):
             )
         if request.method not in ("GET", "HEAD"):
             return TonyHawkResult(status=405)
-        try:
-            path = wire.normalize_path(request.path)
-        except ValueError:
-            return TonyHawkResult(status=400)
+        path = request.asset_path
         asset = storage.select_th_assets(db, {"host": host, "path": path})
         if asset is not None:
             reply = _response(bytes(asset.body), plain=path.endswith(".txt"))

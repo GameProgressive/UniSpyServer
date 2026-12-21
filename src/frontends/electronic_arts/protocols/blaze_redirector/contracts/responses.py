@@ -12,6 +12,14 @@ class BlazeRedirectorResponse(ResponseBase):
         super().__init__(result)
 
     def build(self) -> None:
+        from .codec import instance_payload
+
+        if self._result.endpoint:
+            try:
+                self._result.body = instance_payload(*self._result.endpoint)
+            except ValueError:
+                self.sending_buffer = Response(status=503, close=True)
+                return
         self.sending_buffer = Response.model_validate(
             self._result, from_attributes=True
         )

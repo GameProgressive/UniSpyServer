@@ -3,7 +3,6 @@
 from core.settings import runtime_options
 from backends.services.account_grants import owns
 import time
-from struct import pack
 
 from sqlalchemy.orm import Session
 
@@ -21,7 +20,7 @@ from core.contracts.sony_computer_entertainment import (
 )
 from core.contracts.sony_computer_entertainment.commands import Application, record
 from core.contracts.sony_computer_entertainment.commands import Reply
-from core.contracts.sony_computer_entertainment.medius import fixed
+
 
 from . import data as storage
 from . import requests as req
@@ -66,17 +65,17 @@ def _register(
     )
 
 
-def _address(service: str, kind: int, default_port: int) -> bytes:
+def _address(service: str, kind: int, default_port: int) -> list:
     addr = runtime_options.get(f"UNISPY_MAS_{service}_ADDRESS", "127.0.0.1")
     port = int(runtime_options.get(f"UNISPY_MAS_{service}_PORT", str(default_port)))
     if not 0 < port <= 65535:
         raise ValueError("Invalid port")
-    return pack("<I16sH2x", kind, fixed(addr, 16), port)
+    return [(kind, addr, port)]
 
 
-def _login(db: Session, ch: Channel, data: Application) -> bytes:
-    def fail(status: int) -> bytes:
-        return pack("<H21s3xi168x", 0x0801, data.message_id, status)
+def _login(db: Session, ch: Channel, data: Application) -> Reply:
+    def fail(status: int) -> Reply:
+        return Reply(details=dict(status=status))
 
     if not ch.session_key or data.key != ch.session_key:
         return fail(-993)
@@ -121,22 +120,15 @@ def _login(db: Session, ch: Channel, data: Application) -> bytes:
             "expiry": now + ttl,
         },
     )
-    return (
-        pack(
-            "<H21s3xiiiii",
-            0x0801,
-            data.message_id,
-            0,
-            ch.account_id,
-            account.account_type,
-            0,
-            1,
+    return Reply(
+        details=dict(
+            status=0,
+            account_id=ch.account_id,
+            account_type=account.account_type,
+            endpoints=addresses,
+            session_key=ch.session_key,
+            access_key=ch.access_key,
         )
-        + addresses
-        + bytes(68)
-        + fixed(ch.session_key, 17)
-        + fixed(ch.access_key, 17)
-        + bytes(2)
     )
 
 
@@ -173,10 +165,6 @@ class ServiceHandler(HandlerBase[req.RequestBase]):
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: Application
     ) -> Reply:
         raise NotImplementedError
-
-
-def _status(data: Application, result: int = 0) -> bytes:
-    return pack("<H21s3xi", data.code + 0x100, data.message_id, result)
 
 
 class ConnectHandler(ServiceHandler):
@@ -253,9 +241,7 @@ class BeginSessionHandler(ServiceHandler):
         if not data.issued_token:
             return Reply()
         ch.session_key = data.issued_token
-        return Reply(
-            records=[record(10, _status(data) + fixed(ch.session_key, 17) + bytes(3))]
-        )
+        return Reply(details=dict(status=0, key=ch.session_key))
 
 
 class ConfirmSessionHandler(ServiceHandler):
@@ -268,8 +254,7 @@ class ConfirmSessionHandler(ServiceHandler):
     ) -> Reply:
         if payload.size < 50:
             return Reply()
-        data = payload
-        return Reply(records=[record(10, _status(data))])
+        return Reply(details=dict(status=0, account_id=0))
 
 
 class ServerVersionHandler(ServiceHandler):
@@ -282,13 +267,11 @@ class ServerVersionHandler(ServiceHandler):
     ) -> Reply:
         if payload.size < 40:
             return Reply()
-        data = payload
-        mid = data.message_id
         version = runtime_options.get(
             "UNISPY_MAS_SERVER_VERSION",
             "Medius Authentication Server Version 2.10.0009",
         )
-        return Reply(records=[record(10, pack("<H", 34561) + mid + fixed(version, 56))])
+        return Reply(details=dict(version=version))
 
 
 class GetMyAddressHandler(ServiceHandler):
@@ -301,15 +284,7 @@ class GetMyAddressHandler(ServiceHandler):
     ) -> Reply:
         if payload.size < 40:
             return Reply()
-        data = payload
-        mid = data.message_id
-        return Reply(
-            records=[
-                record(
-                    10, pack("<H", 7169) + mid + fixed(request.client_ip, 20) + bytes(7)
-                )
-            ]
-        )
+        return Reply(details=dict(ip=request.client_ip))
 
 
 class CreateAccountHandler(ServiceHandler):
@@ -325,19 +300,15 @@ class CreateAccountHandler(ServiceHandler):
         data = payload
         key = data.key
         if key != ch.session_key:
-            return Reply(records=[record(10, _status(data, -993) + bytes(4))])
+            return Reply(details=dict(status=-993, account_id=0))
         name, password = data.name, data.password
         if not name or not password:
-            return Reply(records=[record(10, _status(data, -994) + bytes(4))])
+            return Reply(details=dict(status=-994, account_id=0))
         if _configured_grant(name):
-            return Reply(records=[record(10, _status(data, -999) + bytes(4))])
+            return Reply(details=dict(status=-999, account_id=0))
         account = _register(db, name, password, data.grant_envelope, data.app)
         return Reply(
-            records=[
-                record(
-                    10, _status(data, 0 if account else -999) + pack("<i", account or 0)
-                )
-            ]
+            details=dict(status=0 if account else -999, account_id=account or 0)
         )
 
 
@@ -352,7 +323,7 @@ class LoginHandler(ServiceHandler):
         if payload.size < 104:
             return Reply()
         data = payload
-        return Reply(records=[record(10, _login(db, ch, data))])
+        return _login(db, ch, data)
 
     def _data_operate(self) -> None:
         request = self._request.data
@@ -381,13 +352,13 @@ class LogoutHandler(ServiceHandler):
         if key != ch.session_key and (
             ch.session_key or ch.account_id is not None or ch.access_key
         ):
-            return Reply(records=[record(10, _status(data, -993))])
+            return Reply(details=dict(status=-993, account_id=0))
         if ch.access_key:
             revoke(db, ch.access_key)
         ch.account_id = None
         ch.access_key = ""
 
-        return Reply(records=[record(10, _status(data))])
+        return Reply(details=dict(status=0, account_id=0))
 
 
 class EndSessionHandler(ServiceHandler):
@@ -405,10 +376,10 @@ class EndSessionHandler(ServiceHandler):
         if key != ch.session_key and (
             ch.session_key or ch.account_id is not None or ch.access_key
         ):
-            return Reply(records=[record(10, _status(data, -993))])
+            return Reply(details=dict(status=-993, account_id=0))
         if ch.access_key:
             revoke(db, ch.access_key)
         ch.account_id = None
         ch.access_key = ""
         ch.session_key = ""
-        return Reply(records=[record(10, _status(data))])
+        return Reply(details=dict(status=0, account_id=0))

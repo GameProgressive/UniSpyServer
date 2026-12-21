@@ -32,7 +32,7 @@ def _select(
     if len(request.kind) != 4 or len(request.title) != 8:
         return None
     if endpoint == "connect" and request.kind in dnas.CONNECT:
-        row = storage.select_dnas_titles(db, {"id": request.title.hex()}).first()
+        row = storage.select_dnas_titles(db, {"id": request.title_id}).first()
         if row and request.can_generate:
             if not request.fingerprint or not request.challenge:
                 raise ValueError("Invalid handshake")

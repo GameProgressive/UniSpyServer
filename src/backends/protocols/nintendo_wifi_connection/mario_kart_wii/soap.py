@@ -1,6 +1,5 @@
 """NintendoRacingService SOAP methods and event-scoped PostgreSQL rankings."""
 
-import base64
 import time
 
 import sqlalchemy as sa
@@ -275,7 +274,7 @@ def _rankings(db: Session, command: fnt.RaceCommand, result: dict) -> None:
             "ownerid": player,
             "rank": position,
             "time": score,
-            "userdata": base64.b64encode(info).decode(),
+            "userdata": info,
         }
         for player, position, score, info in rows
     ]

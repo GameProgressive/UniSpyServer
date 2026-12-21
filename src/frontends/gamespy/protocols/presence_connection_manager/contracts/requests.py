@@ -242,7 +242,14 @@ class AddBuddyRequest(fnt.AddBuddyRequest, RequestBase):
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
         data_dict["target_profile_id"] = data.request_dict["newprofileid"]
-        data_dict["reason"] = data.request_dict["reason"]
+        reason = data.request_dict["reason"]
+        data_dict["reason"] = (
+            "".join(
+                ch if ch.isprintable() and ch not in "|\\" else " " for ch in reason
+            )
+            .encode()[:1024]
+            .decode(errors="ignore")
+        )
         data_dict["signature"] = data.request_dict.get("syncrequested")
         data_dict["subprofile_id"] = data.request_dict["sesskey"]
         data = AddBuddyRequest(**data_dict)

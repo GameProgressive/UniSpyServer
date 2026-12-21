@@ -19,6 +19,7 @@ class AuthPlayerResult(ResultBase):
 
 @final
 class GetPlayerDataResult(ResultBase):
+    values: dict[str, int] | None = None
     data: str
     profile_id: int
     modified: datetime
@@ -36,4 +37,4 @@ class SetPlayerDataResult(ResultBase):
 
 
 class StatisticsResult(core.ResultBase):
-    text: str | None
+    page: dict | None

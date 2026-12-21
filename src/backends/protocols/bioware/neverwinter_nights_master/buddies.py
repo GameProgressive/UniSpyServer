@@ -1,49 +1,38 @@
 """Persistent buddy lists and independent, expiring availability flags."""
 
-from ipaddress import IPv4Address, ip_address
-
 from sqlalchemy.orm import Session
 
 from core.contracts.neverwinter_nights_master import Command
 
 from . import data as storage
 from .registry import reap
-from .wire import MAX_PACKET, field, setting, word
+from .limits import MAX_PACKET, setting
 
 
-def _list(db: Session, account: str) -> bytes:
+def _list(db: Session, account: str) -> dict:
     reap(db)
     rows = storage.select_biomaster_buddies(db, {"account": account})
-    entries = bytearray()
-    count = 0
-    for row in rows:
-        addr = ip_address(row.ip) if row.ip else None
-        ip = int(addr) if isinstance(addr, IPv4Address) else 0
-        entries.extend(
-            field(row.buddy) + ip.to_bytes(4, "little") + word(row.game_port or 0)
-        )
-        if len(entries) + 8 > MAX_PACKET:
-            return b"BMBF" + word(1) + word(0)
-        count += 1
-    return b"BMBF" + word(0) + word(count) + entries
+    return dict(
+        outcome=0, buddies=[(r.buddy, str(r.ip or ""), r.game_port or 0) for r in rows]
+    )
 
 
-def _update(db: Session, account: str, buddy: str, add: bool) -> bytes:
+def _update(db: Session, account: str, buddy: str, add: bool) -> dict:
     params = {"account": account, "buddy": buddy}
     # Lock one list for both the byte-budget check and the mutation.
     storage.select_update(db, params)
     if not add:
         storage.delete_biomaster_buddies(db, params)
-        return b"BMBD" + field(account) + word(0)
+        return dict(outcome=0)
     row = storage.select_biomaster_buddies_update(db, params).one()
     if not row.present:
         if row.used + 16 + len(buddy.encode()) > MAX_PACKET:
-            return b"BMBB" + field(account) + word(1)
+            return dict(outcome=1)
         storage.insert_biomaster_buddies(db, params)
-    return b"BMBB" + field(account) + word(0)
+    return dict(outcome=0)
 
 
-def _set_availability(db: Session, account: str, value: int) -> bytes:
+def _set_availability(db: Session, account: str, value: int) -> dict:
     params = {
         "account": account,
         "value": value,
@@ -53,10 +42,10 @@ def _set_availability(db: Session, account: str, value: int) -> bytes:
     storage.select_set_availability(db)
     storage.delete_biomaster_availability(db)
     changed = storage.insert_biomaster_availability(db, params).scalar()
-    return b"BMBH" + word(int(changed is None))
+    return dict(outcome=int(changed is None))
 
 
-def buddies(db: Session, cmd: Command) -> bytes:
+def buddies(db: Session, cmd: Command) -> dict:
     account = cmd.name
     if cmd.tag in {"BMBA", "BMBC"}:
         return _update(db, account, cmd.buddy, cmd.tag == "BMBA")
@@ -65,4 +54,4 @@ def buddies(db: Session, cmd: Command) -> bytes:
     if cmd.tag == "BMBE":
         return _list(db, account)
     flag = storage.select_biomaster_availability(db, {"account": account}).scalar()
-    return b"BMBJ" + word(0) + word(flag or 0)
+    return dict(outcome=0, flag=flag or 0)

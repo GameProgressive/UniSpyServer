@@ -16,6 +16,7 @@ OTHERS = (
 
 class Lookup(Message):
     kind: bytes = Field(default=b"", max_length=4)
+    title_id: str = Field(default="", pattern=r"^(?:[0-9a-f]{16})?$")
     title: bytes = Field(default=b"", max_length=8)
     challenge: bytes = Field(default=b"", max_length=32, repr=False)
     token_hash: bytes = Field(default=b"", max_length=32, repr=False)

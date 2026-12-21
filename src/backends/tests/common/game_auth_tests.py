@@ -34,9 +34,7 @@ class GameAuthTests(TestCase):
         self.enterContext(patch.object(game_auth, "settings", return_value=config))
 
     def login(self):
-        return game_auth.redeem(
-            "player", "gp-login", "proof", game_auth.marker(self.uid)
-        )
+        return game_auth.redeem("player", "code", "123456", game_auth.marker(self.uid))
 
     def test_default_never_contacts_network(self):
         config = configs.BackendConfig.model_validate(
@@ -78,10 +76,10 @@ class GameAuthTests(TestCase):
             with self.assertRaises(ValidationError):
                 AuthenticationConfig(mode="unispynet", origin=origin)
 
-    def test_bound_account_and_server_proof(self):
+    def test_bound_account_and_device_proof(self):
         self.enable()
-        self.assertIsNone(self.login())
-        self.response["server_proof"] = "reply"
+        self.assertIsNone(game_auth.redeem("player", "gp-login", "proof"))
+        self.post.assert_not_called()
         self.assertEqual(self.login(), self.response)
         self.assertFalse(self.post.call_args.kwargs["follow_redirects"])
         self.assertEqual(self.post.call_args.kwargs["json"]["account"], self.uid)

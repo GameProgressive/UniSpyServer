@@ -3,11 +3,14 @@ from pydantic import BaseModel
 from .http import NintendoHttpResultBase
 
 
-class Ranking(BaseModel):
+from core.contracts.gateway import Message
+
+
+class Ranking(Message):
     ownerid: int
     rank: int
     time: int
-    userdata: str
+    userdata: bytes
 
 
 class Region(BaseModel):
@@ -23,6 +26,9 @@ class Ghost(BaseModel):
 
 
 class MKWRaceResult(NintendoHttpResultBase):
+    distribution: (
+        tuple[int, int, int, int | None, str, str, dict, bytes, bytes, bytes] | None
+    ) = None
     command_name: str = ""
     code: int = 0
     rankings: list[Ranking] | None = None

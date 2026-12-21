@@ -101,8 +101,7 @@ class LoginHandler(CmdHandlerBase):
         super()._prepare_data()
         data = self._temp_data["data"]
         data["request_dict"] = {}
-        if self._request.local_candidate:
-            data.update(user_challenge="", server_challenge="", response="")
+        data.update(user_challenge="", server_challenge="", response="")
 
     def _data_operate(self) -> None:
         super()._data_operate()

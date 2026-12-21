@@ -373,11 +373,7 @@ def add_buddy(
             namespace_id=ns,
         )
         session.add(row)
-    row.reason = (
-        "".join(ch if ch.isprintable() and ch not in "|\\" else " " for ch in reason)
-        .encode()[:1024]
-        .decode(errors="ignore")
-    )
+    row.reason = reason
     row.update_time = datetime.now()
     session.flush()
     return row

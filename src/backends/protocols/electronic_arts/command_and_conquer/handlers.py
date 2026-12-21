@@ -2,7 +2,6 @@
 
 from core.settings import runtime_options
 import re
-from email.utils import parsedate_to_datetime
 
 from sqlalchemy.orm import Session
 
@@ -32,24 +31,6 @@ def _report(db: Session, request: fnt.CNCOnlineRequest) -> CNCOnlineResult:
         db, {"game": game, "ip": request.client_ip, "body": request.report}
     )
     return CNCOnlineResult(close=True)
-
-
-def _valid_asset(path: str, body: bytes, modified: str) -> bool:
-    if not modified.isascii() or not modified.isprintable():
-        return False
-    try:
-        parsedate_to_datetime(modified)
-    except (TypeError, ValueError, OverflowError):
-        return False
-    if path.endswith("/config.txt"):
-        return len(body) >= 100 and body.endswith(b"\n")
-    if path.endswith("/count.txt"):
-        try:
-            count = body.decode().strip().rsplit("\\", 1)[-1]
-        except UnicodeDecodeError:
-            return False
-        return bool(re.fullmatch(r"\+?[0-9]{1,10}", count) and int(count) < 1 << 32)
-    return True
 
 
 class CNCOnlineHandler(HandlerBase[CNCOnlineRequest]):
@@ -84,8 +65,6 @@ class CNCOnlineHandler(HandlerBase[CNCOnlineRequest]):
         if row is None:
             return CNCOnlineResult(status=404)
         body = bytes(row.body)
-        if not _valid_asset(path, body, row.last_modified):
-            return CNCOnlineResult(status=503)
         return CNCOnlineResult(
             headers={
                 "Content-Type": "text/html" if path.endswith(".html") else "text/plain",
@@ -93,5 +72,5 @@ class CNCOnlineHandler(HandlerBase[CNCOnlineRequest]):
                 "Last-Modified": row.last_modified,
                 "Cache-Control": "no-cache",
             },
-            body=body if request.method == "GET" else b"",
+            body=body,
         )

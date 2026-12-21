@@ -73,6 +73,27 @@ def valid_report(body: bytes) -> bool:
     return True
 
 
+from email.utils import parsedate_to_datetime
+
+
+def _valid_asset(path: str, body: bytes, modified: str) -> bool:
+    if not modified.isascii() or not modified.isprintable():
+        return False
+    try:
+        parsedate_to_datetime(modified)
+    except (TypeError, ValueError, OverflowError):
+        return False
+    if path.endswith("/config.txt"):
+        return len(body) >= 100 and body.endswith(b"\n")
+    if path.endswith("/count.txt"):
+        try:
+            count = body.decode().strip().rsplit("\\", 1)[-1]
+        except UnicodeDecodeError:
+            return False
+        return bool(re.fullmatch(r"\+?[0-9]{1,10}", count) and int(count) < 1 << 32)
+    return True
+
+
 def exchange(name, request, call):
     clean = request.model_copy(update={"query": "", "body": b""})
     data = Ladder()
@@ -86,4 +107,12 @@ def exchange(name, request, call):
             ).get("svcname", [])
         except ValueError:
             return Response(status=400)
-    return call(clean, data)
+    reply = call(clean, data)
+    if request.method in ("GET", "HEAD") and reply.status == 200:
+        path = "/count.txt" if data.names else request.path
+        headers = {k.lower(): v for k, v in reply.headers.items()}
+        if not _valid_asset(path, reply.body, headers.get("last-modified", "")):
+            return Response(status=503)
+        if request.method == "HEAD":
+            reply.body = b""
+    return reply

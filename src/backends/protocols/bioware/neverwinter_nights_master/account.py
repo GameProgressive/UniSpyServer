@@ -8,7 +8,6 @@ from sqlalchemy.orm import Session
 from core.contracts.neverwinter_nights_master import Command
 
 from . import data as storage
-from .wire import field, word
 
 
 def configured(name: str) -> tuple[str, str] | None:
@@ -53,25 +52,19 @@ def _create(
     )
 
 
-def account(db: Session, cmd: Command) -> list[bytes]:
-    port, name = cmd.port, cmd.name
+def account(db: Session, cmd: Command) -> dict:
+    name = cmd.name
     if cmd.tag == "BMPA":
         entry = _lookup(db, name)
-        result = b"BMPR" + field(name)
-        if not entry:
-            return [result + word(1)]
-        if not cmd.digest or not owns(cmd.digest, entry.account_grant):
-            return [result + word(1)]
-        version = runtime_options.get("UNISPY_NWMASTER_GAME_VERSION", "1.69")
-        replies = [result + word(0), b"BMRB" + word(port) + field(version)]
-        if motd := runtime_options.get("UNISPY_NWMASTER_MOTD", "").strip():
-            replies.append(b"BMMB" + field(motd))
-        return replies
-
+        if not entry or not cmd.digest or not owns(cmd.digest, entry.account_grant):
+            return dict(outcome=1)
+        return dict(
+            outcome=0,
+            version=runtime_options.get("UNISPY_NWMASTER_GAME_VERSION", "1.69"),
+            motd=runtime_options.get("UNISPY_NWMASTER_MOTD", "").strip(),
+        )
     if cmd.tag == "BMCC":
-        return [
-            b"BMCD"
-            + field(name)
-            + word(_create(db, name, cmd.email, cmd.digest, cmd.grant_envelope))
-        ]
-    return [b"BMCB" + field(name) + word(2 if _lookup(db, name) else 0)]
+        return dict(
+            outcome=_create(db, name, cmd.email, cmd.digest, cmd.grant_envelope)
+        )
+    return dict(outcome=2 if _lookup(db, name) else 0)

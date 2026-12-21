@@ -1,4 +1,3 @@
-import base64
 from datetime import datetime, timezone
 
 from backends.library.abstractions.contracts import OKResponse
@@ -119,15 +118,16 @@ class GetPlayerDataHandler(HandlerBase):
 
         if self.computed is not None:
             req = self._request.data
-            kv = "".join(
-                f"\\{key}\\{value}"
-                for key, value in self.computed.items()
-                if req.is_get_all_data or key in req.keys
-            )
+            values = {
+                k: v
+                for k, v in self.computed.items()
+                if req.is_get_all_data or k in req.keys
+            }
             self._result = GetPlayerDataResult(
                 local_id=req.local_id,
                 profile_id=req.profile_id,
-                data=kv,
+                data="",
+                values=values,
                 modified=datetime.now(timezone.utc),
             )
             return
@@ -147,15 +147,10 @@ class GetPlayerDataHandler(HandlerBase):
         assert isinstance(self.pd.data, str)
         assert isinstance(self.pd.update_time, datetime)
 
-        if str(self.pd.data).endswith("=="):
-            data_formated = base64.b64decode(self.pd.data).decode()
-        else:
-            data_formated = self.pd.data
-
         self._result = GetPlayerDataResult(
             local_id=self._request.data.local_id,
             profile_id=self._request.data.profile_id,
-            data=data_formated,
+            data=self.pd.data,
             modified=self.pd.update_time,
         )
 
@@ -197,13 +192,6 @@ class SetPlayerDataHandler(HandlerBase):
     response: SetPlayerDataResponse
 
     def _data_operate(self):
-        if not self._request.data.is_key_value:
-            data_formated = base64.b64encode(
-                self._request.data.game_data.encode()
-            ).decode()
-        else:
-            data_formated = self._request.data.game_data
-
         pd = data.get_player_data(
             self._request.data.profile_id,
             self._request.data.storage_type,
@@ -211,7 +199,7 @@ class SetPlayerDataHandler(HandlerBase):
             self._session,
         )
         if pd is not None:
-            data.update_player_data(pd, data_formated, self._session)
+            data.update_player_data(pd, self._request.data.game_data, self._session)
         else:
             data.create_player_data(
                 self._request.data.profile_id,
@@ -250,7 +238,7 @@ class StatisticsHandler(HandlerBase[StatisticsRequestEnvelope]):
 
     def _data_operate(self) -> None:
         self._result = StatisticsResult(
-            text=render(
+            page=render(
                 self._session,
                 self._request.data.game,
                 self._request.data.page,

@@ -94,7 +94,6 @@ class GamespyArcadeDocuments(ProtocolBase):
     content_type = mapped_column(sa.Text, nullable=False)
     cache_control = mapped_column(sa.Text, nullable=False)
     body = mapped_column(sa.LargeBinary, nullable=False)
-    sha256 = mapped_column(sa.LargeBinary, nullable=True)
 
 
 class GamespyArcadeFilePublications(ProtocolBase):

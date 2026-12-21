@@ -1,7 +1,7 @@
 """GameStats2 HTTP dispatch, one-use challenges and operator export."""
 
 from core.settings import runtime_options
-import base64
+
 import re
 import time
 from datetime import UTC, datetime
@@ -22,7 +22,7 @@ from core.contracts.nintendo_wifi_connection.rankings import (
 )
 
 from . import data
-from .protocol import rankings
+
 from .requests import GameStats2Request
 from .responses import GameStats2Response
 
@@ -103,16 +103,11 @@ def _csv(db: Session, title: str, query: dict[str, str]) -> GameStats2Result:
             )
         except ValueError:
             return _reply(b"invalid since", 400)
-    body = bytearray()
-    for group, row in data.export(
-        db, title, sort == "1", region, pid, category, limit, since
-    ):
-        instant = datetime.fromtimestamp(row.updated_at, UTC)
-        # The legacy exporter places the region and UTC timestamp in one column.
-        stamp = f"{instant:%a %b} {instant.day:2d} {instant:%H:%M:%S UTC %Y}"
-        body.extend(f"{row.pid}\t{group}\t{row.region} {stamp}\t{row.score}\t".encode())
-        body.extend(base64.urlsafe_b64encode(row.data) + b"\r\n")
-    return _reply(bytes(body), media="text/plain; charset=utf-8")
+    result = _reply(b"", media="text/plain; charset=utf-8")
+    result.export_rows = list(
+        data.export(db, title, sort == "1", region, pid, category, limit, since)
+    )
+    return result
 
 
 def _client(
@@ -154,7 +149,7 @@ def _client(
         data.upload(db, title, pid, command, now)
         return _reply(b"done")
     total, rows = data.read(db, title, pid, command, now)
-    return _reply(rankings(command.mode, rows, total, now))
+    return _reply(b"").model_copy(update={"page": (command.mode, rows, total, now)})
 
 
 class GameStats2Handler(HandlerBase[GameStats2Request]):

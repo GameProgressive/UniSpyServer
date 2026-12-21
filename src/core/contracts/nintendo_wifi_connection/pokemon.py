@@ -7,6 +7,7 @@ class Query(Message):
     lease_id: str = ""
     size: int = 0
     search: tuple[int, int, int, int, int] | None = None
+    exchanged: bool = False
     criteria: tuple[int, int, int, int, int, int, int] | None = None
     country: int = 0
     target: int = 0
@@ -32,6 +33,7 @@ class Record(Message):
 
 
 class Terminal(Message):
+    sequence: int | None = None
     op: int
     pid: int
     category: int = 0

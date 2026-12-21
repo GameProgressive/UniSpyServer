@@ -1,14 +1,13 @@
 """Universe catalog and SCE-RT variable-information records."""
 
 from core.settings import runtime_options
-from struct import pack
 
 from sqlalchemy.orm import Session
 
 from backends.protocols.sony_computer_entertainment.medius import Channel
 from core.contracts.gateway import Request
 from core.contracts.sony_computer_entertainment.commands import Application
-from core.contracts.sony_computer_entertainment.medius import fixed
+
 
 from . import data as storage
 
@@ -56,10 +55,9 @@ def _universes(db: Session, app_id: int):
 
 def handle_app(
     db: Session, ch: Channel, request: Request, data: Application
-) -> list[bytes]:
+) -> dict | None:
     if data.size < 38 or data.code != 51201:
-        return []
-    mid = data.message_id
+        return None
     mask = data.mask
     app_id = ch.app_id
     rows = _universes(db, app_id)
@@ -67,41 +65,25 @@ def handle_app(
         app_id = 0
         rows = _universes(db, app_id)
     online = world_status(db, app_id)["players_online"] if rows and mask & 64 else 0
-    messages: list[bytes] = []
-    for i, row in enumerate(rows or [None]):
-        if row and mask & 512:
-            url = row.svo_url.encode()[:254]
-            field = (
-                bytes([len(url) + 1]) + url
-                if ch.version >= 109
-                else fixed(row.svo_url, 128)
+    return dict(
+        version=ch.version,
+        online=online,
+        universes=[
+            dict(
+                universe_id=row.universe_id,
+                name=row.name,
+                endpoint=row.endpoint,
+                port=row.port,
+                description=row.description,
+                max_users=row.max_users,
+                extended_info=row.extended_info,
+                svo_url=row.svo_url,
             )
-            messages.append(pack("<H21x", 0x1E04) + field)
-        msg = pack("<H21siI", 0x1104, mid, int(row is None), mask)
-        if mask & 4:
-            msg += pack("<i", row.universe_id if row else 0)
-        if mask & 8:
-            msg += fixed(row.name if row else "", 128)
-        if mask & 16:
-            msg += fixed(row.endpoint if row else "", 128) + pack(
-                "<i", row.port if row else 0
-            )
-        if mask & 32:
-            msg += fixed(row.description if row else "", 256)
-        if mask & 64:
-            msg += pack("<iii", 1, online, row.max_users) if row else bytes(12)
-        if mask & 128:
-            msg += bytes(136)
-        if mask & 256:
-            msg += fixed(row.extended_info if row else "", 128)
-        messages.append(msg + pack("<B3x", i + 1 >= len(rows)))
-    if rows and mask & 2:
-        news = announcements(db, app_id)
-        for i, entry in enumerate(news or [None]):
-            msg = pack("<H21s3xi", 0xC901, mid, int(entry is None))
-            messages.append(
-                msg
-                + fixed(entry.body if entry else "", 256)
-                + pack("<B3x", i + 1 >= len(news))
-            )
-    return messages
+            for row in rows
+        ],
+        news=(
+            [entry.body for entry in announcements(db, app_id)]
+            if rows and mask & 2
+            else []
+        ),
+    )

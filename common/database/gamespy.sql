@@ -92,7 +92,6 @@ CREATE TABLE gamespy.arcade_documents (
     content_type text NOT NULL,
     cache_control text DEFAULT 'no-cache'::text NOT NULL,
     body bytea NOT NULL,
-    sha256 bytea GENERATED ALWAYS AS (sha256(body)) STORED,
     CONSTRAINT arcade_documents_body_check CHECK ((octet_length(body) <= 16777216)),
     CONSTRAINT arcade_documents_cache_control_check CHECK ((cache_control !~ '[[:cntrl:]]'::text)),
     CONSTRAINT arcade_documents_content_type_check CHECK ((content_type !~ '[[:cntrl:]]'::text)),
@@ -1353,7 +1352,7 @@ CREATE INDEX account_web_queue_user_idx ON gamespy.account_web_queue USING btree
 
 CREATE INDEX arcade_arena_order ON gamespy.arcade_arena_teams USING btree (ladder_id, rating DESC, wins DESC);
 
-CREATE INDEX arcade_document_lookup ON gamespy.arcade_documents USING btree (host, lower(rtrim(path, '/'::text)), md5(query), captured_at DESC);
+CREATE INDEX arcade_document_lookup ON gamespy.arcade_documents USING btree (host, lower(rtrim(path, '/'::text)), captured_at DESC);
 
 CREATE UNIQUE INDEX arcade_file_name ON gamespy.arcade_service_files USING btree (service_key, lower(name));
 

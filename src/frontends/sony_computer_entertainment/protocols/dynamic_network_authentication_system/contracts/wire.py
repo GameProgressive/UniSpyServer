@@ -168,6 +168,7 @@ def exchange(name, request: Request, send) -> Response:
                 if token_ref:
                     data.token_hash = bytes.fromhex(token_ref)
         request = request.model_copy(update={"body": b""})
+    data.title_id = data.title.hex()
     out = send(request, data)
     try:
         if out.layout == "connect" and ready is not None:

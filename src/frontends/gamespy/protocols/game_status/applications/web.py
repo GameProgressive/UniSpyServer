@@ -56,11 +56,38 @@ def serve_statistics(handler: HttpHandler) -> bool:
     if result.status_code != 200:
         handler.send_error(404 if result.status_code == 404 else 503)
         return True
+    content = render_page(result.json()).encode()
     handler.send_response(200)
     handler.send_header("Content-Type", "text/plain; charset=utf-8")
-    handler.send_header("Content-Length", str(len(result.content)))
+    handler.send_header("Content-Length", str(len(content)))
     handler.end_headers()
     if handler.command != "HEAD":
-        handler.conn._client.log_network_sending(result.content)
-        handler.wfile.write(result.content)
+        handler.conn._client.log_network_sending(content)
+        handler.wfile.write(content)
     return True
+
+
+def render_page(page):
+    import re
+    from datetime import date, timedelta
+
+    def lines(rows):
+        return "".join(
+            f"{score}:{rating}:{nick}\n"
+            for score, rating, nick in rows
+            if nick and not re.search(r"[\x00-\x1f\x7f]", nick)
+        )
+
+    if "values" in page:
+        return "".join(f"{n}\n" for n in page["values"])
+    if "best" in page:
+        return str(page["best"])
+    if "scores" in page:
+        return lines(page["scores"])
+    out = []
+    if page["since"] is not None:
+        start = date(1970, 1, 1) + timedelta(days=page["since"])
+        out.append(f"{start.month}/{start.day}/{start.year}\n")
+    for crc, rows in page["levels"]:
+        out.append(f"Level:{crc}\n" + lines(rows))
+    return "".join(out)

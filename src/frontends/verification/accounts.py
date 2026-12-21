@@ -5,7 +5,7 @@ from frontends.library.network.backend_client import backend
 from frontends.library.passwords import enroll, unlock
 
 
-def account(info, candidate, *, create=None, **selector):
+def account(info, candidate, *, create=None, registration=None, **selector):
     service = "nwn" if selector.get("nwn") else "gamespy"
     if selector.get("channel"):
         service = "chat"
@@ -18,7 +18,16 @@ def account(info, candidate, *, create=None, **selector):
     if status != 200:
         raise ValueError("Account lookup unavailable")
     if result["remote"] and create is not None and service == "gamespy":
-        return candidate
+        if registration is None:
+            return ""
+        from frontends.gamespy.library.extentions.password_encoder import decode
+
+        fields = getattr(registration, "request_dict", None) or {}
+        code = next(
+            (decode(fields[k]) for k in ("passwordenc", "passenc") if k in fields),
+            fields.get("pass", fields.get("password", "")),
+        )
+        return code if len(code) == 6 and code.isascii() and code.isdigit() else ""
     records = result["envelopes"]
     if not records and create is not None:
         grant, create["grant_envelope"] = enroll(service, candidate.encode())
@@ -57,7 +66,11 @@ def prepare(info, data, request):
 
     if isinstance(request, (search.NewUserRequest, web.CreateUserAccountRequest)):
         data["password"] = account(
-            info, request.password, email=request.email, create=data
+            info,
+            request.password,
+            email=request.email,
+            create=data,
+            registration=request,
         )
     elif isinstance(
         request, (search.CheckRequest, search.NicksRequest, web.LoginProfileRequest)

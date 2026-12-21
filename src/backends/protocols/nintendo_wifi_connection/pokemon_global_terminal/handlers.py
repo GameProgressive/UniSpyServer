@@ -1,6 +1,5 @@
 """Pokémon Global Terminal. The generation is selected by the TCP listener."""
 
-import struct
 from collections import defaultdict
 
 from sqlalchemy.orm import Session
@@ -16,44 +15,15 @@ from . import data as storage
 from .requests import PokemonGlobalTerminalRequest
 from .responses import PokemonGlobalTerminalResponse
 
-_ERROR = b"\x02\0"
-_OK = bytes(2)
-_VIDEO_TEMPLATES = (
-    "693612752240",
-    "807262491441",
-    "149738576472",
-    "941763962753",
-    "464299734614",
-    "951097866355",
-    "887444346296",
-    "637756761957",
-    "267232458978",
-    "219179916569",
-)
 
-
-def _video_serial(key: int) -> int:
-    # Public video numbers permute the decimal digits of a 12-place sequence.
-    digits = list(map(int, f"{key:012d}"))
-    template = list(map(int, _VIDEO_TEMPLATES[digits[-1]]))
-    shift = (digits[9] + digits[10]) % 10
-    if shift + template[1] > 9:
-        template[0] -= 1
-    template[0] = (template[0] + shift - digits[0]) % 9 or 9
-    template[1] = (template[1] + shift) % 10
-    for index in range(1, 10):
-        template[index + 1] = (template[index + 1] + shift - digits[index]) % 10
-    return int("".join(map(str, template)))
-
-
-def _gallery(db: Session, gen: int, op: int, pid: int, data: Terminal) -> bytes:
+def _gallery(db: Session, gen: int, op: int, pid: int, data: Terminal) -> dict:
     kind = "musical" if gen == 5 else "dressup" if op >= 0x20 else "box"
     if op in (0x08, 0x20):
         category = data.category
         serial = storage.insert_pkmn_terminal_gallery(
             db, {"kind": kind, "pid": pid, "category": category, "data": data.content}
         )
-        return struct.pack("<2xQ", serial)
+        return dict(serial=serial)
     category = data.category
     rows = storage.select_pkmn_terminal_gallery(
         db,
@@ -63,14 +33,12 @@ def _gallery(db: Session, gen: int, op: int, pid: int, data: Terminal) -> bytes:
             "limit": {"musical": 5, "dressup": 10, "box": 20}[kind],
         },
     ).all()
-    result = bytearray(struct.pack("<2xI", len(rows)))
-    for row in rows:
-        if kind == "box":
-            result.extend(struct.pack("<IIQ", row.pid, category, row.serial))
-        else:
-            result.extend(struct.pack("<IQ", row.pid, row.serial))
-        result.extend(row.data)
-    return bytes(result)
+    return dict(
+        items=[
+            (row.pid, category if kind == "box" else None, row.serial, bytes(row.data))
+            for row in rows
+        ]
+    )
 
 
 def _formats(gen: int, ranking: int, category: int) -> tuple[list[int], bool]:
@@ -100,10 +68,13 @@ def _formats(gen: int, ranking: int, category: int) -> tuple[list[int], bool]:
     return [category], False
 
 
-def _upload_video(db: Session, gen: int, pid: int, data: Terminal) -> bytes | None:
+def _upload_video(db: Session, gen: int, pid: int, data: Terminal) -> dict | None:
 
-    key = storage.select_upload_video(db).scalar_one()
-    serial = _video_serial(key)
+    if data.sequence is None:
+        return dict(sequence=storage.select_upload_video(db).scalar_one())
+    key, serial = data.sequence, data.serial
+    if not 1 <= key < 10**12 or not 10**11 <= serial < 10**12:
+        return None
     storage.insert_pkmn_terminal_videos(
         db,
         {
@@ -120,10 +91,10 @@ def _upload_video(db: Session, gen: int, pid: int, data: Terminal) -> bytes | No
             "party": data.party,
         },
     )
-    return struct.pack("<2xQ", serial)
+    return dict(serial=serial)
 
 
-def _search_videos(db: Session, gen: int, data: Terminal) -> bytes:
+def _search_videos(db: Session, gen: int, data: Terminal) -> dict:
     ranking, species, category, country, region = (
         data.ranking,
         data.species,
@@ -145,48 +116,31 @@ def _search_videos(db: Session, gen: int, data: Terminal) -> bytes:
             "popular": popular,
         },
     ).all()
-    return struct.pack("<2xI", len(rows)) + b"".join(
-        struct.pack("<IQ", row.pid, row.serial) + bytes(row.header) for row in rows
-    )
+    return dict(items=[(row.pid, None, row.serial, bytes(row.header)) for row in rows])
 
 
-def _video_event(db: Session, gen: int, serial: int, saved: bool) -> bytes:
+def _video_event(db: Session, gen: int, serial: int, saved: bool) -> dict:
     if serial > 999999999999:
-        return _ERROR
+        return dict(error=True)
     row = storage.update_pkmn_terminal_videos(
         db, {"serial": serial, "gen": gen, "view": int(not saved), "save": int(saved)}
     ).first()
     if row is None:
-        return _ERROR
+        return dict(error=True)
     if saved:
-        return _OK
-    return struct.pack("<2xIQ", row.pid, serial) + bytes(row.header) + bytes(row.data)
+        return {}
+    return dict(video=(row.pid, serial, bytes(row.header), bytes(row.data)))
 
 
-def _encode_teams(
-    scores: dict[int, int], count: int, start: int, code: str, show_scores: bool
-) -> bytes:
-    teams = sorted(scores, key=lambda t: (-scores[t], t))[:count]
-    for team in range(start, start + count):
-        if len(teams) == count:
-            break
-        if team not in scores:
-            teams.append(team)
-    result = struct.pack(f"<{count}{code}", *teams)
-    if show_scores:
-        result += struct.pack(f"<{count}Q", *(scores.get(team, 0) for team in teams))
-    return result
-
-
-def _rankings(db: Session, pid: int, data: Terminal) -> bytes:
+def _rankings(db: Session, pid: int, data: Terminal) -> dict:
     if data.entries:
         storage.select_rankings(db)
     periods = storage.select_pkmn_trainer_periods(db).all()
     if len(periods) != 2 or not periods[0].active:
-        return _ERROR
+        return dict(error=True)
     current, previous = periods
     if not data.entries:
-        return _OK + bytes(current.record_types) + b"\x1c"
+        return dict(types=current.record_types)
     month, trainer, species, entries = (
         data.month,
         data.trainer,
@@ -194,13 +148,13 @@ def _rankings(db: Session, pid: int, data: Terminal) -> bytes:
         data.entries,
     )
     if [kind for kind, _ in entries] != current.record_types:
-        return _ERROR
+        return dict(error=True)
     storage.delete_pkmn_trainer_scores(db, {"previous": previous.id})
     retained = storage.select_pkmn_trainer_scores_rankings(
         db, {"current": current.id, "pid": pid}
     ).scalar_one()
     if retained + len(entries) > 65536:
-        return _ERROR
+        return dict(error=True)
     storage.insert_pkmn_trainer_scores(
         db,
         [
@@ -222,25 +176,13 @@ def _rankings(db: Session, pid: int, data: Terminal) -> bytes:
     )
     for row in rows:
         groups[row.period, row.record_type, row.dimension][row.id] = int(row.total)
-    result = bytearray(_OK)
-    for period in (previous, current):
-        for kind in period.record_types:
-            result.extend(struct.pack("<I", kind))
-            for dimension, count, start, fmt in (
-                (1, 16, 0, "B"),
-                (2, 12, 1, "B"),
-                (3, 20, 1, "H"),
-            ):
-                result.extend(
-                    _encode_teams(
-                        groups[period.id, kind, dimension],
-                        count,
-                        start,
-                        fmt,
-                        not period.active,
-                    )
-                )
-    return bytes(result)
+    return dict(
+        groups=[
+            (kind, not period.active, [groups[period.id, kind, i] for i in (1, 2, 3)])
+            for period in (previous, current)
+            for kind in period.record_types
+        ]
+    )
 
 
 class PokemonGlobalTerminalHandler(HandlerBase[PokemonGlobalTerminalRequest]):
@@ -277,4 +219,4 @@ class PokemonGlobalTerminalHandler(HandlerBase[PokemonGlobalTerminalRequest]):
         else:
             serial = request.serial
             body = _video_event(db, gen, serial, op in (0xDB, 0xF3))
-        return PokemonGlobalTerminalResult(body=body)
+        return PokemonGlobalTerminalResult(**body)

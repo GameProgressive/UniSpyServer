@@ -4,7 +4,7 @@ import struct
 from struct import unpack_from
 
 from core.contracts.sony_computer_entertainment.commands import Application, Command
-from core.contracts.sony_computer_entertainment.medius import cstr
+from frontends.sony_computer_entertainment.library.medius.text import cstr
 
 
 def decode(command: Command, operation: str) -> Command:
@@ -31,6 +31,7 @@ def decode(command: Command, operation: str) -> Command:
                 item.content = raw
             case "Unicast" | "UnicastDatagram":
                 item.target = unpack_from("<H", raw)[0]
+                item.mask = 1 << item.target if item.target < 10 else 0
                 item.content = raw[2:]
             case "Multicast" | "MulticastDatagram":
                 if not raw or len(raw) <= raw[0]:

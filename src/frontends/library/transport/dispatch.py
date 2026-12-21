@@ -2,7 +2,7 @@
 
 from typing import Any, ClassVar
 
-from core.contracts.routes import route_for
+from frontends.library.transport.routes import route_for
 
 from ..abstractions.client import ClientBase
 from ..abstractions.switcher import SwitcherBase

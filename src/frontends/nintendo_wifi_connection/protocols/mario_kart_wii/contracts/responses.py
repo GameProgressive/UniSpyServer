@@ -17,6 +17,14 @@ class MKWRaceResponse(ResponseBase):
         super().__init__(result)
 
     def build(self) -> None:
+        if self._result.distribution is not None:
+            from .formats import distmap
+
+            try:
+                self._result.body = distmap(*self._result.distribution)
+            except ValueError:
+                self.sending_buffer = Response(status=404)
+                return
         if not self._result.command_name:
             self.sending_buffer = Response.model_validate(
                 self._result, from_attributes=True
@@ -48,6 +56,10 @@ def build_reply(data: results.MKWRaceResult) -> Response:
     payload = data.model_dump(exclude_none=True)
     if "rankings" in payload:
         rows = payload["rankings"]
+        import base64
+
+        for row in rows:
+            row["userdata"] = base64.b64encode(row["userdata"]).decode("ascii")
         render(
             result,
             {"dataArray": {"numrecords": len(rows), "data": {"RankingData": rows}}},

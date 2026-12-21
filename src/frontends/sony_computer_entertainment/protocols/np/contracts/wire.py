@@ -1,9 +1,13 @@
+import struct
+from ipaddress import IPv4Address
+from core.contracts.sony_computer_entertainment.np import Result
+from .codec import ticket, string
 from core.contracts.gateway import Delivery, Request, Response
 from core.contracts.sony_computer_entertainment import np_commands
 
 
 def exchange(name: str, request: Request, switcher) -> Response:
-    from core.contracts.sony_computer_entertainment.np import (
+    from .codec import (
         GREETING,
         HEADER,
         notification,
@@ -20,7 +24,7 @@ def exchange(name: str, request: Request, switcher) -> Response:
             return Response(close=True)
         data.code = code
         payload = request.body[HEADER.size :]
-        from core.contracts.sony_computer_entertainment.np import names
+        from .codec import names
 
         try:
             if code in (0, 2, 4, 5, 6, 7, 21):
@@ -53,7 +57,18 @@ def exchange(name: str, request: Request, switcher) -> Response:
     if request.method == "OPEN":
         result.body = GREETING
     if data.code is not None:
-        result.body = packet(1, data.code, seq, result.payload) + result.body
+        try:
+            result.body = (
+                packet(1, data.code, seq, encode_result(data, result)) + result.body
+            )
+        except (ValueError, struct.error):
+            return Response(
+                close=True,
+                body=packet(1, data.code, seq, bytes([Result.INVALID_INPUT])),
+            )
+    elif result.endpoint:
+        ip, port = result.endpoint
+        result.body = struct.pack(">xx4sH", IPv4Address(ip).packed, port)
     for event in result.events:
         body = notification(event.command, event.name, event.online)
         if event.connection_id:
@@ -62,4 +77,34 @@ def exchange(name: str, request: Request, switcher) -> Response:
             )
         else:
             result.body += body
-    return Response.model_validate(result.model_dump(exclude={"payload", "events"}))
+    return Response.model_validate(
+        result.model_dump(include=set(Response.model_fields))
+    )
+
+
+def encode_result(data, result):
+    if result.result_code:
+        return bytes([result.result_code])
+    body = bytearray(1)
+    if result.ticket_owner:
+        uid, name, serial = result.ticket_owner
+        blob = ticket(uid, name, data.service, data.cookie, serial)
+        body.extend(struct.pack("<I", len(blob)) + blob)
+    elif result.endpoint:
+        ip, port = result.endpoint
+        body.extend(struct.pack("<4sH", IPv4Address(ip).packed, port))
+    elif result.account:
+        name, avatar, uid = result.account
+        body.extend(string(name) + string(avatar) + struct.pack("<q", uid))
+        for i, group in enumerate(result.contacts):
+            body.extend(struct.pack("<I", len(group)))
+            for contact, online in group:
+                body.extend(string(contact))
+                if i == 0:
+                    body.append(online)
+    elif data.code in (8, 9):
+        kind = "H" if data.code == 8 else "I"
+        body.extend(
+            struct.pack(f"<{len(result.ids)+1}{kind}", len(result.ids), *result.ids)
+        )
+    return bytes(body)

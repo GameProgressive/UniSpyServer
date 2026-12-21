@@ -19,6 +19,8 @@ SCOPES: dict[Action, Scope] = {
 
 
 class StatisticsRequest(RequestBase):
+    new_session_id: str = ""
+    new_connection_id: str = ""
     command_name: Action
 
 

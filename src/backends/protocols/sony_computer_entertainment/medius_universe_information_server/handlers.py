@@ -238,12 +238,7 @@ class GetUniverseInformationHandler(ServiceHandler):
     def execute(
         self, db: Session, request: fnt.RequestBase, ch: Channel, payload: bytes
     ) -> Reply:
-        return Reply(
-            records=[
-                record(10, item)
-                for item in handle_app(db, ch, request, request.application)
-            ]
-        )
+        return Reply(details=handle_app(db, ch, request, request.application))
 
 
 class GetStatsHandler(HttpHandler):

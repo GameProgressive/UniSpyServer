@@ -79,17 +79,15 @@ def _profile(
         if mode is None:
             return plain("invalid info mode", 503)
         if mode != 1:
-            return bytes((mode, 0))
+            return mode
     elif len(body) != 100:
         return plain("invalid setProfile body", 400)
     storage.insert_gts_profiles(
         db, {"g": generation, "pid": pid, "body": body, "now": now}
     )
     if body is None:
-        return b"\x01\x00"
-    if special_profile:
-        return b"\x00\x00\x00\x00\x02\x00\x00\x00"
-    return bytes(8)
+        return 1
+    return PokemonGTSResult(profile_special=special_profile)
 
 
 class PokemonGTSHandler(HandlerBase[PokemonGTSRequest]):
@@ -158,13 +156,17 @@ class PokemonGTSHandler(HandlerBase[PokemonGTSRequest]):
                 .lower()
             )
             if action == "result" and mode in _ERRORS:
-                result = b"\x0e\x00"
+                result = 14
             elif action == "result" and mode not in {"normal", "default"}:
                 return plain("invalid result mode", 503)
             else:
                 result = world.handle(
                     db, generation, pid, action, request, now, fled_after
                 )
+        if isinstance(result, int):
+            result = PokemonGTSResult(outcome=result)
+        if isinstance(result, PokemonGTSResult):
+            result.headers["Content-Type"] = "application/octet-stream"
         if isinstance(result, NintendoHttpPayload):
             return result
         return NintendoHttpPayload(

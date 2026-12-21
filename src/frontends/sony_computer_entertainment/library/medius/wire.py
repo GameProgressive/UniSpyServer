@@ -6,8 +6,8 @@ import math
 import secrets
 import struct
 
-from core.contracts.sony_computer_entertainment.medius import cstr as cstr
-from core.contracts.sony_computer_entertainment.medius import fixed as fixed
+from frontends.sony_computer_entertainment.library.medius.text import cstr as cstr
+from frontends.sony_computer_entertainment.library.medius.text import fixed as fixed
 
 _MASK = 0xFFFFFFFF
 MAX_PAYLOAD = 8192

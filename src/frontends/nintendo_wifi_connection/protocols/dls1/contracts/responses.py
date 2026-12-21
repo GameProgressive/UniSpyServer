@@ -12,6 +12,17 @@ class DLS1Response(ResponseBase):
         super().__init__(result)
 
     def build(self) -> None:
+        from core.contracts.nintendo_wifi_connection.http import MAX_REPLY
+
+        r = self._result
+        if r.count is not None:
+            r.body = str(r.count).encode()
+        if r.rows is not None:
+            body = ("\r\n".join("\t".join(row) for row in r.rows) + "\r\n").encode()
+            if len(body) > MAX_REPLY:
+                r.status = 413
+            else:
+                r.body = body
         self.sending_buffer = Response.model_validate(
             self._result, from_attributes=True
         )

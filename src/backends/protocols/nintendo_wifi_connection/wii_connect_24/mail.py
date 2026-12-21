@@ -26,10 +26,13 @@ CGI = {"account": 310, "check": 320, "send": 330, "receive": 340, "delete": 350}
 def _response(
     code: int = 100, msg: str = "Success.", status: int = 200, /, **fields: object
 ) -> WiiConnect24Result:
-    body = f"cd={code}\nmsg={msg}\n" + "".join(f"{k}={v}\n" for k, v in fields.items())
     return WiiConnect24Result(
         status=status,
-        body=body.encode(),
+        mail_fields={
+            "cd": str(code),
+            "msg": msg,
+            **{k: str(v) for k, v in fields.items()},
+        },
         headers={"content-type": "text/plain;charset=utf-8", "server": "WiiConnect24"},
     )
 

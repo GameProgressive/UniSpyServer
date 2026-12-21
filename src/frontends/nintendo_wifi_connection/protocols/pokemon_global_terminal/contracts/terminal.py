@@ -100,6 +100,16 @@ def exchange(request: Request, send) -> Response:
         command.country, command.region = country, region
     else:
         command.serial = struct.unpack_from("<Q", data)[0]
+    if op in (0xD8, 0xF0) and not (gen == 4 and op >= 0xF0):
+        from .encoding import _video_serial
+
+        reservation = send(Terminal(op=op, pid=command.pid))
+        if reservation.status != 200 or not getattr(reservation, "sequence", None):
+            return Response(
+                status=reservation.status if reservation.status != 200 else 502
+            )
+        command.sequence = reservation.sequence
+        command.serial = _video_serial(reservation.sequence)
     reply = send(command)
     if reply.status != 200:
         return reply

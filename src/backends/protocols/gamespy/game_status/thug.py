@@ -7,7 +7,6 @@ categories are UTC epoch days. The two games use separate sets of rows.
 import re
 from collections import defaultdict
 from collections.abc import Callable
-from datetime import date, timedelta
 
 Rows = dict[tuple[int, int], dict]
 
@@ -71,7 +70,7 @@ def _integer(
     number = int(value)
     if not -(2**31) <= number <= (0xFFFFFFFF if crc else _MAX_LONG):
         raise ValueError(f"Out of range {key}")
-    return number & 0xFFFFFFFF if crc else number
+    return number
 
 
 def _players(fields: dict[str, str], count: int) -> dict[int, tuple[str, int, int]]:
@@ -199,14 +198,8 @@ def persistent(package: str, rows: Rows, pid: int, category: int) -> dict[str, i
     }
 
 
-def _line(score: int, rating: int, nick: str) -> str:
-    if not nick or _CONTROL.search(nick):
-        return ""
-    return f"{score}:{rating}:{nick}\n"
-
-
-def render(package: str, rows: Rows, day: int, page: str) -> str | None:
-    """Build a published Statsmaster text page without modifying stored rows."""
+def render(package: str, rows: Rows, day: int, page: str) -> dict | None:
+    """Select public standings without modifying stored rows."""
     if package not in LEVELS or page not in (
         "ratings.txt",
         "hs_at.txt",
@@ -219,18 +212,18 @@ def render(package: str, rows: Rows, day: int, page: str) -> str | None:
     ratings = _ratings(rows, len(levels))
     if page == "ratings.txt":
         order = sorted(ratings, key=lambda pid: (-ratings[pid], pid))
-        return "".join(
-            _line(
-                rows[pid, 0].get("score", 0), ratings[pid], rows[pid, 0].get("nick", "")
-            )
-            for pid in order[:50]
+        return dict(
+            scores=[
+                (
+                    rows[pid, 0].get("score", 0),
+                    ratings[pid],
+                    rows[pid, 0].get("nick", ""),
+                )
+                for pid in order[:50]
+            ]
         )
     metric = "score" if page.startswith("hs") else "combo"
     recent = page.endswith("_mo.txt")
-    output = []
-    if recent:
-        start = date(1970, 1, 1) + timedelta(days=day - 7)
-        output.append(f"{start.month}/{start.day}/{start.year}\n")
     entries: dict[int, list[tuple[int, int, int, str]]] = defaultdict(list)
     for (pid, category), row in rows.items():
         value = row.get(metric, 0)
@@ -245,8 +238,16 @@ def render(package: str, rows: Rows, day: int, page: str) -> str | None:
         else:
             continue
         entries[level].append((-value, pid, category, nick))
-    for level, crc in enumerate(levels, 1):
-        output.append(f"Level:{crc}\n")
-        for negative_value, pid, _, nick in sorted(entries[level])[:50]:
-            output.append(_line(-negative_value, ratings.get(pid, 0), nick))
-    return "".join(output)
+    return dict(
+        since=day - 7 if recent else None,
+        levels=[
+            (
+                crc,
+                [
+                    (-v, ratings.get(pid, 0), nick)
+                    for v, pid, _, nick in sorted(entries[level])[:50]
+                ],
+            )
+            for level, crc in enumerate(levels, 1)
+        ],
+    )

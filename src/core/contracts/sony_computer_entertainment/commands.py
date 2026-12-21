@@ -55,11 +55,7 @@ class Command(Message):
 
     @property
     def code(self) -> int:
-        if self.application.code >= 0:
-            return self.application.code
-        return (
-            int.from_bytes(self.payload[:2], "little") if len(self.payload) >= 2 else -1
-        )
+        return self.application.code
 
 
 class Record(Message):
@@ -78,6 +74,7 @@ class Push(Delivery):
 
 
 class Reply(Message, core.ResultBase):
+    details: dict | None = None
     status: int = 200
     body: bytes = Field(default=b"", repr=False)
     close: bool = False

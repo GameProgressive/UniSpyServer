@@ -3,8 +3,8 @@
 from core.settings import runtime_options
 import struct
 
-from .commands import Application
-from .medius import fixed
+from core.contracts.sony_computer_entertainment.commands import Application
+from .text import fixed
 
 
 def address(service: str, default_port: int) -> bytes:

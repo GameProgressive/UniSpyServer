@@ -39,6 +39,13 @@ from frontends.gamespy.protocols.game_status.contracts.requests import (
 )
 
 
+def render_text(*args):
+    from frontends.gamespy.protocols.game_status.applications.web import render_page
+
+    page = sm.render(*args)
+    return render_page(page) if page is not None else None
+
+
 class WireTests(unittest.TestCase):
     def test_challenge_field_has_encrypted_terminator(self):
         client = Client.__new__(Client)
@@ -132,19 +139,19 @@ class ProcessorTests(unittest.TestCase):
         game = "st_highscore"
         stream = uuid4().hex
         self.submit(game, [500], done=False, stream=stream)
-        self.assertEqual(sm.render(self.db, game, "top_1.txt"), "0")
+        self.assertEqual(render_text(self.db, game, "top_1.txt"), "0")
         self.submit(game, [10000], stream=stream)
         self.submit(game, [100], stream=stream)
         self.submit(game, [12000])
-        self.assertEqual(sm.render(self.db, game, "top_1.txt"), "10000")
+        self.assertEqual(render_text(self.db, game, "top_1.txt"), "10000")
         self.assertEqual(
-            sm.render(self.db, game, "playertimes.asp", str(self.a)), "10000\n0\n0\n"
+            render_text(self.db, game, "playertimes.asp", str(self.a)), "10000\n0\n0\n"
         )
         score = self.db.get(StatsScore, (game, 1, self.a))
         assert score
         self.assertEqual(score.values_json["played"], 2)
-        self.assertIsNone(sm.render(self.db, game, "playerratings.asp"))
-        self.assertEqual(sm.render(self.db, game, "playertimes.asp", "-1"), "")
+        self.assertIsNone(render_text(self.db, game, "playerratings.asp"))
+        self.assertEqual(render_text(self.db, game, "playertimes.asp", "-1"), "")
 
     def test_invalid_inputs_do_not_change_rank(self):
         game = "st_rank"
@@ -184,7 +191,7 @@ class ProcessorTests(unittest.TestCase):
         self.assertEqual(second.game_data["stats"], "rejected")
         owner.password = "pw"
         self.assertEqual(sm.rebuild(self.db, game), 1)
-        self.assertEqual(sm.render(self.db, game, "top_1.txt"), "100")
+        self.assertEqual(render_text(self.db, game, "top_1.txt"), "100")
 
     def test_malformed_history_and_legacy_connid_not_scored(self):
         for meta in ({"done": True}, {"done": True, "snapshot": "\x01pid_0\x011"}):
@@ -206,7 +213,7 @@ class ProcessorTests(unittest.TestCase):
         cfg.enabled = False
         first = self.submit(game, [10000, 12000])
         self.assertEqual(first.game_data["stats"], "pending")
-        self.assertIsNone(sm.render(self.db, game, "playerratings.asp", str(self.a)))
+        self.assertIsNone(render_text(self.db, game, "playerratings.asp", str(self.a)))
         preview = self.db.begin_nested()
         cfg.enabled = True
         self.assertEqual(sm.rebuild(self.db, game), 1)
@@ -218,7 +225,7 @@ class ProcessorTests(unittest.TestCase):
 
         def ratings():
             return [
-                sm.render(self.db, game, "playerratings.asp", str(p))
+                render_text(self.db, game, "playerratings.asp", str(p))
                 for p in self.players
             ]
 

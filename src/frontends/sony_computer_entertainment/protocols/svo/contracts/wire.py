@@ -49,6 +49,10 @@ def exchange(name, request: Request, call) -> Response:
     mac = hashlib.md5(
         client_mac.encode() + b"sp9ck0348sld00000000000000000000", usedforsecurity=False
     ).hexdigest()
+    if not re.fullmatch(r"[0-9]{1,10}", lang):
+        return Response(
+            status=403, headers={"content-type": "text/xml", "x-svomac": mac}
+        )
     if request.method == "POST" and request.path in {
         "/WARHAWK_SVML/account/Account_Login_Submit.jsp",
         "/WARHAWK_SVML/account/SP_Login_Submit.jsp",
@@ -67,6 +71,19 @@ def exchange(name, request: Request, call) -> Response:
             }
         ),
         data,
+    )
+    from .render import render
+    from types import SimpleNamespace
+
+    reply = render(
+        SimpleNamespace(
+            method=request.method,
+            path=request.path,
+            name=name,
+            language=lang,
+            issued_token=data.issued_token,
+        ),
+        reply,
     )
     if data.issued_token and reply.cookies:
         if request.path.endswith("/SP_Login_Submit.jsp"):

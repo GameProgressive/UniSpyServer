@@ -1,10 +1,5 @@
 """Static private REST paths shared by protocol adapters and FastAPI."""
 
-from core.contracts.nintendo_wifi_connection.form import decode_dwc_form
-from core.contracts.nintendo_wifi_connection.http import Request as ConsoleRequest
-
-from .gateway import Request
-
 ROUTES: dict[str, str] = {}
 
 DWC_NAS = "/DWC/NAS"
@@ -150,25 +145,17 @@ NAS_ACTIONS = {
 }
 
 
-def route_for(listener: str, packet: Request | ConsoleRequest) -> str:
-    """Select only allowlisted paths. Preserve protocol errors for unknown packets."""
+def route_for(listener, packet):
     default = ROUTES[listener]
-    action = None
-    try:
-        if listener == "NAS" and packet.method == "POST" and len(packet.body) <= 16384:
-            if packet.path == "/pr":
-                action = "FilterWords"
-            elif packet.path == "/ac":
-                fields = (
-                    getattr(packet, "fields", None)
-                    if hasattr(packet, "fields")
-                    else decode_dwc_form(packet.body)
-                )
-                if fields is None:
-                    return default
-                action = NAS_ACTIONS.get(fields.get("action", "").strip().lower())
-    except ValueError:
+    if listener != "NAS" or packet.method != "POST":
         return default
-    if action is None:
-        return default
-    return default.rsplit("/", 1)[0] + "/" + action + "Handler"
+    action = (
+        "FilterWords"
+        if packet.path == "/pr"
+        else (
+            NAS_ACTIONS.get((packet.fields or {}).get("action", "").strip().lower())
+            if packet.path == "/ac"
+            else None
+        )
+    )
+    return default.rsplit("/", 1)[0] + "/" + action + "Handler" if action else default

@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 import core.contracts.nintendo_wifi_connection.nintendo_authentication_server_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.services.partner_auth import service as partner
-from core.contracts.nintendo_wifi_connection.form import encode_dwc_form
+
 from core.contracts.nintendo_wifi_connection.nintendo_authentication_server_results import (
     NASResult,
 )
@@ -218,5 +218,5 @@ class NASHandler(HandlerBase[NASRequest]):
             reply = filter_words(fields.get("words", ""), timestamp)
         return NASResult(
             headers={"content-type": "text/plain; charset=utf-8", "node": node},
-            body=encode_dwc_form(reply),
+            fields=reply,
         )

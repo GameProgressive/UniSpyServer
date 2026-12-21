@@ -36,7 +36,9 @@ def content(
 
 
 def plain(body: str, *, attachment: bool = False) -> ArcadeResult:
-    return content(body.encode("cp1252", "replace"), attachment=attachment)
+    return content(b"", attachment=attachment).model_copy(
+        update={"catalog": dict(text=body)}
+    )
 
 
 def redirect(location: str) -> ArcadeResult:

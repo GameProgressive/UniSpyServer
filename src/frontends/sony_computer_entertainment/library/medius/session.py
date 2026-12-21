@@ -405,6 +405,8 @@ def exchange(name: str, packet: Request, switcher, channels=None) -> Response:
     if admitting and tag not in (0, 21):
         return close()
     data = Command(operation="", tag=tag, payload=payload)
+    if len(payload) >= 2:
+        data.application.code = int.from_bytes(payload[:2], "little")
     api = switcher.api
     if not api.identify("TCP", packet.path, data):
         return Response()

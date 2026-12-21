@@ -65,9 +65,9 @@ def sdk(db: Session, request: fnt.ArcadeRequest, host: str) -> ArcadeResult:
             return ArcadeResult(status=404)
         if standing.matches > 1:
             return ArcadeResult(status=503)
-        results.append(str(standing.place if profile else standing.teams))
-    return content(
-        ",".join(results).encode(), "text/plain; charset=us-ascii", cache="no-store"
+        results.append(standing.place if profile else standing.teams)
+    return content(b"", "text/plain; charset=us-ascii", cache="no-store").model_copy(
+        update={"catalog": {"standings": results}}
     )
 
 
@@ -99,10 +99,6 @@ def ratings(
         return ArcadeResult(status=503)
     rows = storage.select_atlas_statistics(db, {"game": titles[0], "pid": pid})
     results = {row.category: (row.place, row.rating) for row in rows}
-    entries = []
-    for ladder, key in [(58938, "Ranked_1v1"), (58940, "Ranked_2v2")]:
-        rank, rating = results.get(key, (-1, -1))
-        entries.append(f"{ladder},-1,{rank},{rating}")
-    return content(
-        ",".join(entries).encode(), "text/plain; charset=utf-8", cache="no-store"
+    return content(b"", "text/plain; charset=utf-8", cache="no-store").model_copy(
+        update={"catalog": {"ratings": results}}
     )

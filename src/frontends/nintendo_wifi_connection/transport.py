@@ -16,10 +16,9 @@ from core.contracts.nintendo_wifi_connection.services import (
     GENERATIONS,
     ServiceName,
     body_limit,
-    check_packet,
-    target,
 )
-from core.contracts.routes import ROUTES, route_for
+from core.contracts.routes import ROUTES
+from frontends.library.transport.routes import route_for
 from core.exceptions.general import UniSpyException
 from frontends.library.network.backend_client import backend
 from frontends.library.network.envelope import bind_sender
@@ -36,6 +35,33 @@ class ConsoleSwitcher(RoutedSwitcher):
         path = route_for(name, self.packet)
         handler = self._create_cmd_handlers(self.handler_type, self.packet)
         return self.codec(name, self.packet, path, handler.dispatch)
+
+
+def target(service: ServiceName, path: str) -> ServiceName:
+    # The two Pokémon titles use the same hostname as generic rankings.
+    # Route locally to the same handlers used by the dedicated listeners.
+    if service == ServiceName.STATS:
+        if path.startswith("/pokemondpds/web/enc/lobby/"):
+            return ServiceName.PLAZA
+        if path.split("/", 2)[1].lower() in {"pokemondpds", "syachi2ds"}:
+            return ServiceName.GTS
+    return service
+
+
+def check_packet(service: ServiceName, request: Request) -> int:
+    if service in GENERATIONS:
+        if (
+            request.method != "TCP"
+            or request.path != GENERATIONS[service]
+            or not 320 <= len(request.body) <= 7820
+            or int.from_bytes(request.body[:4], "little") != len(request.body)
+        ):
+            return 400
+    elif request.method == "TCP":
+        return 405
+    if len(request.body) > body_limit(service, request.path):
+        return 413
+    return 0
 
 
 class ConsoleClient(PacketClient):
@@ -98,7 +124,31 @@ def _post(path: str, envelope: dict) -> NintendoHttpPayload:
             if reply.status_code != 200 or len(reply.content) > 2 * MAX_REPLY:
                 return result_type(status=502)
             result = reply.json()["result"]
-            if path == ROUTES[ServiceName.NAS.value]:
+            if path == ROUTES["DLS1"]:
+                from core.contracts.nintendo_wifi_connection.dls1_results import (
+                    DLS1Result,
+                )
+
+                return DLS1Result.model_validate(result)
+            if path == ROUTES["PokemonGlobalTerminalGen4"]:
+                from core.contracts.nintendo_wifi_connection.pokemon_global_terminal_results import (
+                    PokemonGlobalTerminalResult,
+                )
+
+                return PokemonGlobalTerminalResult.model_validate(result)
+            if path == ROUTES["PokemonGTS"]:
+                from core.contracts.nintendo_wifi_connection.pokemon_global_trade_station_results import (
+                    PokemonGTSResult,
+                )
+
+                return PokemonGTSResult.model_validate(result)
+            if path == ROUTES["PokemonGameSync"]:
+                from core.contracts.nintendo_wifi_connection.pokemon_game_sync_results import (
+                    PokemonGameSyncResult,
+                )
+
+                return PokemonGameSyncResult.model_validate(result)
+            if path.startswith("/DWC/NAS/"):
                 from core.contracts.nintendo_wifi_connection.nintendo_authentication_server_results import (
                     NASResult,
                 )

@@ -29,7 +29,7 @@ from backends.protocols.gamespy.partner import with_grant
 from frontends.verification.login import partner_binding
 from backends.services.partner_auth import service
 from backends.services.partner_auth.wire import opaque_token_hash
-from core.contracts.nintendo_wifi_connection.form import (
+from frontends.nintendo_wifi_connection.library.form import (
     decode_dwc_form,
     encode_dwc_form,
 )

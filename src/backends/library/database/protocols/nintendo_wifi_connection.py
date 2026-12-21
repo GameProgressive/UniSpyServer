@@ -104,6 +104,8 @@ class DwcGtsHistory(ProtocolBase):
 
 class DwcGtsPending(ProtocolBase):
     __tablename__ = "gts_pending"
+    criteria = mapped_column(pg.ARRAY(sa.Integer), nullable=False)
+    country = mapped_column(sa.Integer, nullable=False)
     __table_args__: ClassVar = {"schema": "dwc"}
     generation = mapped_column(sa.SmallInteger, primary_key=True)
     pid = mapped_column(sa.BigInteger, primary_key=True)
@@ -125,6 +127,10 @@ class DwcGtsProfiles(ProtocolBase):
 
 class DwcGtsRecords(ProtocolBase):
     __tablename__ = "gts_records"
+    criteria = mapped_column(pg.ARRAY(sa.Integer), nullable=False)
+    country = mapped_column(sa.Integer, nullable=False)
+    original = mapped_column(sa.LargeBinary, nullable=True)
+    traded_at = mapped_column(sa.BigInteger, nullable=True)
     __table_args__: ClassVar = {"schema": "dwc"}
     trade_id = mapped_column(sa.BigInteger, primary_key=True)
     generation = mapped_column(sa.SmallInteger, nullable=False)

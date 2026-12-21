@@ -123,7 +123,20 @@ def parse(request: Request) -> Query | Response:
             292 if gen4 else 296
         ):
             size = 292 if gen4 else 296
-            data.payload = body[:size]
+            from frontends.nintendo_wifi_connection.protocols.pokemon_global_trade_station.contracts.records import (
+                deposit,
+                exchange_flag,
+            )
+            import time
+
+            gen = 4 if gen4 else 5
+            data.payload = (
+                deposit(gen, body[:size], pid, int(time.time()))
+                if path.endswith("/post.asp")
+                else body[:size]
+            )
+            data.country = body[0x11E if gen4 else 0x120]
+            data.exchanged = bool(body[exchange_flag(gen)])
             data.criteria = struct.unpack_from("<HBBHBBB", body, 0xEC)
             data.target = int.from_bytes(body[size : size + 4], "little")
         elif path.endswith("/checkProfile.asp") and len(body) == 168:

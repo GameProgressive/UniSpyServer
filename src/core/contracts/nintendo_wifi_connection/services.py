@@ -43,24 +43,12 @@ def body_limit(service: ServiceName, path: str) -> int:
     return 2 * _MIB
 
 
-def target(service: ServiceName, path: str) -> ServiceName:
-    # The two Pokémon titles use the same hostname as generic rankings.
-    # Route locally to the same handlers used by the dedicated listeners.
-    if service == ServiceName.STATS:
-        if path.startswith("/pokemondpds/web/enc/lobby/"):
-            return ServiceName.PLAZA
-        if path.split("/", 2)[1].lower() in {"pokemondpds", "syachi2ds"}:
-            return ServiceName.GTS
-    return service
-
-
 def check_packet(service: ServiceName, request: Request) -> int:
     if service in GENERATIONS:
         if (
             request.method != "TCP"
             or request.path != GENERATIONS[service]
             or not 320 <= len(request.body) <= 7820
-            or int.from_bytes(request.body[:4], "little") != len(request.body)
         ):
             return 400
     elif request.method == "TCP":

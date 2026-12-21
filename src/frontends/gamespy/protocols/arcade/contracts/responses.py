@@ -12,6 +12,12 @@ class ArcadeResponse(ResponseBase):
         super().__init__(result)
 
     def build(self) -> None:
+        from .catalog import encode
+
+        self._result.body = encode(self._result)
+        if len(self._result.body) > 16 * 1024**2:
+            self.sending_buffer = Response(status=503)
+            return
         self.sending_buffer = Response.model_validate(
             self._result, from_attributes=True
         )

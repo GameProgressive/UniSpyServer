@@ -1,3 +1,4 @@
+from frontends.gamespy.library.extentions.bytes_extentions import ip_to_4_bytes
 from frontends.gamespy.library.extentions.encoding import get_bytes
 from frontends.gamespy.protocols.query_report.aggregates.peer_room_info import (
     PeerRoomInfo,
@@ -92,7 +93,7 @@ class DeleteServerInfoResponse(AdHocResponseBase):
     def build(self) -> None:
         buffer = bytearray()
         buffer.append(ResponseType.DELETE_SERVER_MESSAGE)
-        buffer.extend(self._result.game_server_info.host_ip_address_bytes)
+        buffer.extend(ip_to_4_bytes(self._result.game_server_info.host_ip_address))
         self.sending_buffer = bytes(buffer)
 
 
@@ -105,7 +106,8 @@ class PushDeleteResponse(DeleteServerInfoResponse):
     def build(self) -> None:
         super().build()
         self.sending_buffer = _frame(
-            self.sending_buffer + self._result.game_server_info.query_report_port_bytes
+            self.sending_buffer
+            + self._result.game_server_info.query_report_port.to_bytes(2)
         )
 
 

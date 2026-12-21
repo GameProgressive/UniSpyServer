@@ -32,6 +32,23 @@ def prepare_login(req) -> str:
     partner = req.type == LoginType.AUTH_TOKEN
     secret = credential("partner" if partner else "gpcm", req.user_data)
     req.local_candidate = ""
+    req.platform_code = ""
+    if not partner:
+        code = credential("unispynet", req.user_data)
+        if code and code.isascii() and code.isdigit() and len(code) == 6:
+            digest = hashlib.md5(code.encode(), usedforsecurity=False).hexdigest()
+            proof = gp_login(
+                req.user_data,
+                int(req.type),
+                req.partner_id,
+                req.user_challenge,
+                req.server_challenge,
+                req.response,
+                digest,
+            )
+            if proof:
+                req.platform_code = code
+                return proof
     if secret:
         proof = gp_login(
             req.user_data,

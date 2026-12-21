@@ -2,7 +2,7 @@
 
 from core.contracts.electronic_arts import fesl_commands, theater_commands
 from core.contracts.electronic_arts.commands import Command
-from core.contracts.electronic_arts.frames import Frame, decode, encode
+from frontends.electronic_arts.library.codec import Frame, decode, encode
 from core.contracts.gateway import Delivery, Request, Response
 
 
@@ -35,6 +35,10 @@ def dispatch(name, packet, switcher):
         return Response(close=packet.method != "UDP")
     from frontends.electronic_arts.protocols.fesl.contracts import fesl
 
+    if api is theater_commands and command.frame:
+        tid = command.frame.tid
+        command.frame.fields = _fields(command.frame)
+        command.frame.fields["TID"] = tid
     credentials = None
     if (
         api is fesl_commands
@@ -52,6 +56,10 @@ def dispatch(name, packet, switcher):
                 credentials = pair
         command.frame = raw.model_copy(update={"fields": fields})
     result = Reply.model_validate(switcher.invoke(packet, command))
+    if api is theater_commands and command.frame:
+        from frontends.electronic_arts.protocols.theater.contracts.render import render
+
+        result = render(command.frame, result)
     if credentials and result.frames and result.frames[0].get("lkey"):
         encrypted = fesl.encrypt(*credentials)
         if encrypted:
@@ -63,4 +71,58 @@ def dispatch(name, packet, switcher):
             Delivery(connection_id=cid, body=_encode(frame))
             for cid, frame in result.notifications.items()
         ],
+    )
+
+
+_KEYS = {
+    name.lower(): name
+    for name in (
+        "GID",
+        "LID",
+        "UGID",
+        "IP",
+        "PORT",
+        "EKEY",
+        "SECRET",
+        "JOIN",
+        "MAX-PLAYERS",
+        "AP",
+        "QUEUE-LENGTH",
+        "PID",
+        "UID",
+        "R-UID",
+        "R-U-accid",
+        "CID",
+        "NAME",
+        "TICKET",
+        "PTYPE",
+        "PL",
+        "R-USER",
+        "R-INT-IP",
+        "R-INT-PORT",
+        "INT-IP",
+        "INT-PORT",
+    )
+}
+
+
+def _fields(frame: Frame) -> dict[str, str]:
+    # Preserve spelling of game-specific extension keys.
+    return {
+        _KEYS.get(key.lower(), key): (
+            val[1:-1]
+            if len(val) >= 2 and val.startswith('"') and val.endswith('"')
+            else val
+        )
+        for key, val in frame.fields.items()
+        if key.lower() != "tid"
+    }
+
+
+from collections.abc import Mapping
+
+
+def message(kind: str, identifier: int, fields: Mapping[str, object]) -> Frame:
+    return Frame(
+        kind=kind, identifier=identifier, fields={k: str(v) for k, v in fields.items()}
     )

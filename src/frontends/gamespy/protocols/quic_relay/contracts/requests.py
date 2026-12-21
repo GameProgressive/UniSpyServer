@@ -1,3 +1,4 @@
+from .layout import HEADER
 import core.contracts.gamespy.quic_relay.wire as wire
 from frontends.library.network.quic.fragmentation import MAX_PAYLOAD
 
@@ -5,10 +6,10 @@ from ..abstractions.contracts import Datagram
 
 
 def parse(frame: bytes) -> Datagram | None:
-    if wire.HEADER.size <= len(frame) <= wire.HEADER.size + MAX_PAYLOAD:
-        kind, cookie, index = wire.HEADER.unpack_from(frame)
+    if HEADER.size <= len(frame) <= HEADER.size + MAX_PAYLOAD:
+        kind, cookie, index = HEADER.unpack_from(frame)
         if index < 2:
-            return Datagram(kind, (cookie, index), frame[wire.HEADER.size :])
+            return Datagram(kind, (cookie, index), frame[HEADER.size :])
     return None
 
 

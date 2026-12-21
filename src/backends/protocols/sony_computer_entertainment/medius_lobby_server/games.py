@@ -1,17 +1,12 @@
 """App-scoped MLS game discovery, admission and server reports."""
 
 from backends.services.account_grants import owns
-from struct import pack
 
 from sqlalchemy.orm import Session
 
 from backends.protocols.sony_computer_entertainment.medius import Channel
 from core.contracts.sony_computer_entertainment.commands import Application
-from core.contracts.sony_computer_entertainment.medius import fixed
-from core.contracts.sony_computer_entertainment.medius_lobby_server import (
-    net_info,
-    reply,
-)
+
 
 from . import data as storage
 
@@ -20,7 +15,7 @@ FULL = -948
 PASSWORD = -978
 
 
-def create(db: Session, channel: Channel, payload: Application) -> bytes:
+def create(db: Session, channel: Channel, payload: Application) -> dict:
     app, minimum, maximum, level, name = (
         payload.app,
         payload.minimum,
@@ -38,11 +33,11 @@ def create(db: Session, channel: Channel, payload: Application) -> bytes:
         payload.attrs,
     )
     if maximum <= 0 or not name:
-        return reply(payload, 0x1E01, -966, bytes(4))
+        return dict(status=-966, id=0)
     if app > 0 and app != channel.app_id:
-        return reply(payload, 0x1E01, DENIED, bytes(4))
+        return dict(status=DENIED, id=0)
     if bool(payload.password) != bool(payload.grant_envelope):
-        return reply(payload, 0x1E01, -966, bytes(4))
+        return dict(status=-966, id=0)
     args = {
         "app": channel.app_id,
         "owner": channel.account_id,
@@ -63,7 +58,7 @@ def create(db: Session, channel: Channel, payload: Application) -> bytes:
     # Check all three quotas under one transaction-scoped lock.
     storage.select_create(db)
     world = storage.insert_mls_game_worlds(db, args)
-    return reply(payload, 0x1E01, 0 if world else -988, pack("<i", world or 0))
+    return dict(status=0 if world else -988, id=world or 0)
 
 
 def leave(db: Session, account: int) -> None:
@@ -74,31 +69,32 @@ def leave(db: Session, account: int) -> None:
         storage.update_mls_game_worlds(db, {"old": old})
 
 
-def join(db: Session, channel: Channel, payload: Application) -> bytes:
+def join(db: Session, channel: Channel, payload: Application) -> dict:
     world = payload.world
     account = channel.account_id
     if account is None:
-        return reply(payload, 0x2401, DENIED, bytes(160))
+        return dict(status=DENIED)
     args = {"app": channel.app_id, "world": world, "account": account}
     # Lock both worlds in stable order when users swap between full games.
     rows = storage.select_mls_game_worlds_join(db, args)
     game = next((row for row in rows if row.world_id == world), None)
     if not game:
-        return reply(payload, 0x2401, DENIED, bytes(160))
+        return dict(status=DENIED)
     players = storage.select_mls_game_world_players(db, args).one()
     if not players[1]:
         if game.status != 1:
-            return reply(payload, 0x2401, DENIED, bytes(160))
+            return dict(status=DENIED)
         if game.game_password:
             if not owns(payload.password, game.game_password):
-                return reply(payload, 0x2401, PASSWORD, bytes(160))
+                return dict(status=PASSWORD)
         if players[0] >= game.max_players:
-            return reply(payload, 0x2401, FULL, bytes(160))
+            return dict(status=FULL)
         leave(db, account)
         storage.insert_mls_game_world_players(db, args)
         storage.update_mls_game_worlds_join(db, {**args, "count": players[0] + 1})
-    info = net_info("MLS", world, channel.session_key, channel.access_key, game=True)
-    return reply(payload, 0x2401, 0, pack("<i", 4) + info)
+    return dict(
+        status=0, world=world, session=channel.session_key, access=channel.access_key
+    )
 
 
 def report(db: Session, channel: Channel, payload: Application) -> None:
@@ -123,15 +119,13 @@ def report(db: Session, channel: Channel, payload: Application) -> None:
 
 def listing(
     db: Session, channel: Channel, payload: Application, extended: bool
-) -> list[bytes]:
+) -> dict:
     if extended:
-        code, width = 0xEB01, 372
         page, size = 1, 128
     else:
-        code, width = 0x2A01, 84
         page, size = payload.page, payload.limit
         if page < 1 or not 1 <= size <= 128:
-            return [reply(payload, code, DENIED, bytes(width - 4) + pack("<i", 1))]
+            return dict(status=DENIED, rows=[])
     games = storage.select_mls_game_worlds_listing(
         db,
         {
@@ -141,42 +135,25 @@ def listing(
             "offset": (page - 1) * size,
         },
     ).all()
-    if not games:
-        return [reply(payload, code, 1, bytes(width - 4) + pack("<i", 1))]
-    out = []
-    for i, game in enumerate(games):
-        last = i + 1 == len(games)
-        name = fixed(game.name, 64)
-        if extended:
-            counts = [
-                max(0, min(65535, n))
-                for n in (game.player_count, game.min_players, game.max_players)
-            ]
-            data = pack(
-                "<iHHH2x9i64s256xi",
-                game.world_id,
-                *counts,
-                game.game_level,
-                game.player_skill_level,
-                game.rules_set,
-                game.gen_field1,
-                game.gen_field2,
-                game.gen_field3,
-                bool(game.game_password),
-                game.status,
-                game.game_host_type,
-                name,
-                last,
+    return dict(
+        status=0 if games else 1,
+        rows=[
+            dict(
+                world_id=x.world_id,
+                name=x.name,
+                status=x.status,
+                game_host_type=x.game_host_type,
+                player_count=x.player_count,
+                min_players=x.min_players,
+                max_players=x.max_players,
+                game_level=x.game_level,
+                player_skill_level=x.player_skill_level,
+                rules_set=x.rules_set,
+                gen_field1=x.gen_field1,
+                gen_field2=x.gen_field2,
+                gen_field3=x.gen_field3,
+                protected=bool(x.game_password),
             )
-        else:
-            data = pack(
-                "<i64s4i",
-                game.world_id,
-                name,
-                game.status,
-                game.game_host_type,
-                game.player_count,
-                last,
-            )
-        out.append(reply(payload, code, 0, data))
-    return out
+            for x in games
+        ],
+    )

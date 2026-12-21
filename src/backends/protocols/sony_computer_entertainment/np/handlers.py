@@ -3,7 +3,6 @@
 from core.settings import runtime_options
 from backends.services.account_grants import owns
 import re
-import struct
 from ipaddress import IPv4Address
 
 from sqlalchemy.exc import SQLAlchemyError
@@ -16,8 +15,6 @@ from core.contracts.sony_computer_entertainment import np_commands as api
 from core.contracts.sony_computer_entertainment.np import (
     MAX_PAYLOAD,
     Result,
-    string,
-    ticket,
 )
 from core.contracts.sony_computer_entertainment.np_commands import Reply
 
@@ -34,7 +31,7 @@ def _create(db: Session, payload: api.Command) -> Result:
         not re.fullmatch(r"[a-zA-Z0-9_-]{3,16}", name)
         or not 3 <= len(online.encode()) <= 16
         or not all(c.isalpha() or c in "-_0123456789" for c in online)
-        or len(string(online)) + len(string(avatar)) + 25 > MAX_PAYLOAD
+        or len(online.encode()) + len(avatar.encode()) + 27 > MAX_PAYLOAD
         or not re.fullmatch(r"[^@\s]+@[^.\s@][^@\s]*\.[^@\s.]+", email)
         or len(email.encode()) > 320
     ):
@@ -62,13 +59,13 @@ def _create(db: Session, payload: api.Command) -> Result:
     return Result.EMAIL_TAKEN
 
 
-def _login(db: Session, request: fnt.RequestBase, response: Reply) -> bytes:
+def _login(db: Session, request: fnt.RequestBase, response: Reply) -> Result:
     name, password, _ = request.values
     row = storage.select_np_accounts_login(db, {"name": name}).first()
     if row is None:
-        return bytes([Result.UNKNOWN_NAME])
+        return Result.UNKNOWN_NAME
     if not owns(password, row.account_grant):
-        return bytes([Result.INVALID_PASSWORD])
+        return Result.INVALID_PASSWORD
     params = {
         "uid": row.user_id,
         "connection": request.connection_id,
@@ -77,25 +74,21 @@ def _login(db: Session, request: fnt.RequestBase, response: Reply) -> bytes:
     storage.delete_np_sessions(db)
     inserted = storage.insert_np_sessions(db, params)
     if not inserted:
-        return bytes([Result.ONLINE])
+        return Result.ONLINE
     storage.update_np_accounts(db, params)
-    account = (
-        string(row.online_name)
-        + string(row.avatar_url)
-        + struct.pack("<q", row.user_id)
-    )
-    contacts = presence(db, row.user_id, row.npid, True, response)
+    response.account = (row.online_name, row.avatar_url, row.user_id)
+    response.contacts = presence(db, row.user_id, row.npid, True, response)
     response.close = False
-    return b"\0" + account + contacts
+    return Result.OK
 
 
-def _discover(db: Session, command: int, payload: api.Command) -> bytes:
+def _discover(db: Session, command: int, payload: api.Command, out: Reply) -> Result:
     com_id = payload.communication_id
     if not com_id:
-        return bytes([Result.INVALID_INPUT])
+        return Result.INVALID_INPUT
     target = payload.target
     if target == 0:
-        return bytes([Result.INVALID_INPUT])
+        return Result.INVALID_INPUT
     for entry in runtime_options.get("UNISPY_NP_SEED_SERVERS", "").split(","):
         parts = entry.strip().split(":")
         if parts[0] != com_id:
@@ -109,14 +102,13 @@ def _discover(db: Session, command: int, payload: api.Command) -> bytes:
         storage.insert_np_worlds(db, {"id": com_id, "srv": server, "world": world})
     if target is None:
         ids = storage.select_np_worlds(db, {"id": com_id}).all()
-        prefix, integer = "H", "H"
     else:
         ids = storage.select_np_worlds_discover(db, {"id": com_id, "srv": target}).all()
-        prefix, integer = "I", "I"
     if not ids:
         storage.insert_np_worlds_discover(db, {"id": com_id, "srv": target or 1})
         ids = [1]
-    return struct.pack(f"<x{prefix}{len(ids)}{integer}", len(ids), *ids)
+    out.ids = list(ids)
+    return Result.OK
 
 
 def _udp(db: Session, request: fnt.RequestBase) -> Reply:
@@ -131,11 +123,7 @@ def _udp(db: Session, request: fnt.RequestBase) -> Reply:
     valid = storage.update_np_sessions(
         db, {"uid": uid, "port": request.client_port, "ip": str(ip)}
     )
-    return (
-        Reply(body=struct.pack(">xx4sH", ip.packed, request.client_port))
-        if valid
-        else Reply()
-    )
+    return Reply(endpoint=(str(ip), request.client_port)) if valid else Reply()
 
 
 class ServiceHandler(HandlerBase[req.RequestBase]):
@@ -162,13 +150,13 @@ class ServiceHandler(HandlerBase[req.RequestBase]):
                     db, {"cid": request.connection_id}
                 ).first()
                 if (user is None) != self.anonymous:
-                    out.payload = bytes([Result.INVALID])
+                    out.result_code = Result.INVALID
                     out.close = user is None
                     return out
                 out.close = user is None
                 if request.malformed:
                     raise ValueError("Malformed NP request")
-                out.payload = self.execute(db, request, user, out)
+                out.result_code = self.execute(db, request, user, out)
             return out
         except (ValueError, SQLAlchemyError) as exc:
             result = (
@@ -176,7 +164,7 @@ class ServiceHandler(HandlerBase[req.RequestBase]):
                 if isinstance(exc, ValueError)
                 else Result.STORAGE_ERROR
             )
-            return api.Reply(payload=bytes([result]), close=True)
+            return api.Reply(result_code=result, close=True)
 
     anonymous = False
 
@@ -186,7 +174,7 @@ class ServiceHandler(HandlerBase[req.RequestBase]):
         request: fnt.RequestBase,
         user,
         out: Reply,
-    ) -> bytes:
+    ) -> Result:
         raise NotImplementedError
 
 
@@ -248,7 +236,7 @@ class LoginHandler(ServiceHandler):
         request: fnt.RequestBase,
         user,
         out: Reply,
-    ) -> bytes:
+    ) -> Result:
         return _login(db, request, out)
 
     def _data_operate(self) -> None:
@@ -277,8 +265,8 @@ class CreateAccountHandler(ServiceHandler):
         request: fnt.RequestBase,
         user,
         out: Reply,
-    ) -> bytes:
-        return bytes([_create(db, request)])
+    ) -> Result:
+        return _create(db, request)
 
 
 class AddFriendHandler(ServiceHandler):
@@ -292,7 +280,7 @@ class AddFriendHandler(ServiceHandler):
         request: fnt.RequestBase,
         user,
         out: Reply,
-    ) -> bytes:
+    ) -> Result:
         return change(db, user.user_id, user.npid, 4, request.values[0], out)
 
 
@@ -307,7 +295,7 @@ class RemoveFriendHandler(ServiceHandler):
         request: fnt.RequestBase,
         user,
         out: Reply,
-    ) -> bytes:
+    ) -> Result:
         return change(db, user.user_id, user.npid, 5, request.values[0], out)
 
 
@@ -322,7 +310,7 @@ class BlockUserHandler(ServiceHandler):
         request: fnt.RequestBase,
         user,
         out: Reply,
-    ) -> bytes:
+    ) -> Result:
         return change(db, user.user_id, user.npid, 6, request.values[0], out)
 
 
@@ -337,7 +325,7 @@ class UnblockUserHandler(ServiceHandler):
         request: fnt.RequestBase,
         user,
         out: Reply,
-    ) -> bytes:
+    ) -> Result:
         return change(db, user.user_id, user.npid, 7, request.values[0], out)
 
 
@@ -352,8 +340,8 @@ class ListServersHandler(ServiceHandler):
         request: fnt.RequestBase,
         user,
         out: Reply,
-    ) -> bytes:
-        return _discover(db, 8, request)
+    ) -> Result:
+        return _discover(db, 8, request, out)
 
 
 class ListWorldsHandler(ServiceHandler):
@@ -367,8 +355,8 @@ class ListWorldsHandler(ServiceHandler):
         request: fnt.RequestBase,
         user,
         out: Reply,
-    ) -> bytes:
-        return _discover(db, 9, request)
+    ) -> Result:
+        return _discover(db, 9, request, out)
 
 
 class GetPeerAddressHandler(ServiceHandler):
@@ -382,7 +370,7 @@ class GetPeerAddressHandler(ServiceHandler):
         request: fnt.RequestBase,
         user,
         out: Reply,
-    ) -> bytes:
+    ) -> Result:
         name = request.values[0]
         if len(name.encode()) > 16:
             raise ValueError("Name too long")
@@ -390,9 +378,12 @@ class GetPeerAddressHandler(ServiceHandler):
             db, {"name": name, "uid": user.user_id}
         ).first()
         if not target:
-            return bytes([Result.NOT_FOUND])
-        address = IPv4Address(target.addr).packed if target.udp_port else bytes(4)
-        return struct.pack("<x4sH", address, target.udp_port)
+            return Result.NOT_FOUND
+        out.endpoint = (
+            str(target.addr) if target.udp_port else "0.0.0.0",
+            target.udp_port or 0,
+        )
+        return Result.OK
 
 
 class GetTicketHandler(ServiceHandler):
@@ -406,18 +397,9 @@ class GetTicketHandler(ServiceHandler):
         request: fnt.RequestBase,
         user,
         out: Reply,
-    ) -> bytes:
-        serial = storage.select_command(db)
-        try:
-            blob = ticket(
-                user.user_id, user.npid, request.service, request.cookie, serial
-            )
-            if len(blob) > MAX_PAYLOAD - 5:
-                raise ValueError("Ticket too large")
-        except (ValueError, struct.error):
-            out.close = True
-            return bytes([Result.INVALID_INPUT])
-        return struct.pack("<xI", len(blob)) + blob
+    ) -> Result:
+        out.ticket_owner = (user.user_id, user.npid, storage.select_command(db))
+        return Result.OK
 
 
 class UnsupportedHandler(ServiceHandler):
@@ -431,8 +413,8 @@ class UnsupportedHandler(ServiceHandler):
         request: fnt.RequestBase,
         user,
         out: Reply,
-    ) -> bytes:
-        return bytes([Result.UNSUPPORTED])
+    ) -> Result:
+        return Result.UNSUPPORTED
 
 
 class InvalidHandler(ServiceHandler):
@@ -446,6 +428,6 @@ class InvalidHandler(ServiceHandler):
         request: fnt.RequestBase,
         user,
         out: Reply,
-    ) -> bytes:
+    ) -> Result:
         out.close = True
-        return bytes([Result.INVALID])
+        return Result.INVALID

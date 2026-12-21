@@ -7,18 +7,63 @@ from .mail import build_mail
 
 
 def exchange(name, request, path, post):
+    resource = request.path.removeprefix("/internal/mkw-race/")
     if (
         request.method == "POST"
-        and request.path == "/internal/mkw-race/track-rankings"
+        and request.path.startswith("/internal/mkw-race/")
+        and resource
+        in {"track-rankings", "special-ghosts", "competitions", "download-artifacts"}
         and len(request.body) <= 12 * 1024**2
     ):
         try:
-            payload = base64.b64decode(
-                json.loads(request.body)["payload_base64"].strip(), validate=True
+            data = json.loads(request.body)
+            if resource == "track-rankings":
+                payload = base64.b64decode(
+                    data["payload_base64"].strip(), validate=True
+                )
+                if payload:
+                    validate_tracks(payload)
+            elif resource == "special-ghosts":
+                raw = data.pop("entries_base64")
+                if not isinstance(raw, list) or len(raw) > 10:
+                    raise ValueError
+                entries = [base64.b64decode(v.strip(), validate=True) for v in raw]
+                if any(len(e) != 132 for e in entries):
+                    raise ValueError
+                blob = (
+                    len(entries).to_bytes(4, "big")
+                    + b"".join(e[:4] for e in entries)
+                    + b"".join(e[4:] for e in entries)
+                    if entries
+                    else b""
+                )
+                data["payload_base64"] = base64.b64encode(blob).decode()
+            elif resource == "competitions":
+                from .formats import competition_limit
+
+                data["competition_limit"] = competition_limit(
+                    base64.b64decode(data["rkc_payload_base64"].strip(), validate=True)
+                )
+            elif data["file_name"].startswith("messagedl"):
+                from .download import message_type
+
+                mime = message_type(
+                    base64.b64decode(data["payload_base64"].strip(), validate=True)
+                )
+                if data.get("content_type", mime).lower() != mime.lower():
+                    raise ValueError
+                data["content_type"] = mime
+            request = request.model_copy(
+                update={"body": json.dumps(data, separators=(",", ":")).encode()}
             )
-            if payload:
-                validate_tracks(payload)
-        except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
+        except (
+            ValueError,
+            TypeError,
+            KeyError,
+            AttributeError,
+            RecursionError,
+            OverflowError,
+        ):
             return Response(status=400)
     envelope = request.model_dump(mode="json")
     if (

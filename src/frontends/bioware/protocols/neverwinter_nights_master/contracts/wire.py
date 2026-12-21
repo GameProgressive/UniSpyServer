@@ -46,7 +46,9 @@ def _proof(data: bytes) -> str | None:
         return None
     # The wire format has its own padding. Use PyCryptodome's blinded raw
     # private operation, as used internally by its RSA padding implementations.
-    message = _key()._decrypt_to_bytes(cipher)  # pyright: ignore[reportAttributeAccessIssue]
+    message = _key()._decrypt_to_bytes(
+        cipher
+    )  # pyright: ignore[reportAttributeAccessIssue]
     limbs = struct.unpack(">16I", message)
     if limbs[0] or limbs[1] & ~0x7FFF != 0x08000000:
         return None
@@ -187,7 +189,9 @@ def exchange(name, request: Request, send) -> Response:
         ).encode()
         field = len(salt).to_bytes(2, "little") + salt
         return Response(body=b"BMDA" + (1).to_bytes(2, "little") + field + field)
-    reply = send(request.model_copy(update={"body": b""}), cmd)
+    from .encoding import render
+
+    reply = render(send(request.model_copy(update={"body": b""}), cmd), cmd, request)
     if cmd.tag == "BMCC" and cmd.digest and reply.body.startswith(b"BMCD"):
         from frontends.verification.local import remember
 

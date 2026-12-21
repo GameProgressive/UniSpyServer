@@ -9,61 +9,18 @@ import core.contracts.electronic_arts.theater_requests as fnt
 from backends.library.abstractions.contracts import DataResponse
 from backends.library.abstractions.handler_base import HandlerBase
 from core.contracts.electronic_arts import theater_commands as api
-from core.contracts.electronic_arts.commands import Reply, message
+from core.contracts.electronic_arts.commands import Reply
 from core.contracts.electronic_arts.frames import Frame
 from core.contracts.gateway import Request
 
 from . import requests as req
 from . import responses as res
-from .data import Game, Store
-
-_KEYS = {
-    name.lower(): name
-    for name in (
-        "GID",
-        "LID",
-        "UGID",
-        "IP",
-        "PORT",
-        "EKEY",
-        "SECRET",
-        "JOIN",
-        "MAX-PLAYERS",
-        "AP",
-        "QUEUE-LENGTH",
-        "PID",
-        "UID",
-        "R-UID",
-        "R-U-accid",
-        "CID",
-        "NAME",
-        "TICKET",
-        "PTYPE",
-        "PL",
-        "R-USER",
-        "R-INT-IP",
-        "R-INT-PORT",
-        "INT-IP",
-        "INT-PORT",
-    )
-}
-
-
-def _fields(frame: Frame) -> dict[str, str]:
-    # Preserve spelling of game-specific extension keys.
-    return {
-        _KEYS.get(key.lower(), key): (
-            val[1:-1]
-            if len(val) >= 2 and val.startswith('"') and val.endswith('"')
-            else val
-        )
-        for key, val in frame.fields.items()
-        if key.lower() != "tid"
-    }
+from .data import Store
 
 
 def _create(store: Store, request: Request, frame: Frame) -> Reply:
-    data = _fields(frame)
+    data = dict(frame.fields)
+    data.pop("TID", None)
     data.pop("GID", None)
     data["IP"] = request.client_ip
     if not data.get("EKEY") or not data.get("SECRET"):
@@ -72,69 +29,7 @@ def _create(store: Store, request: Request, frame: Frame) -> Reply:
     data.setdefault("AP", "0")
     data.setdefault("QUEUE-LENGTH", "0")
     game = store.create(data)
-    join = data.get("JOIN", "O")
-    return Reply(
-        frames=[
-            message(
-                "CGAM",
-                frame.identifier,
-                {
-                    "TID": frame.tid,
-                    "LID": "1",
-                    "GID": game.gid,
-                    "UGID": data.get("UGID", ""),
-                    "MAX-PLAYERS": data.get("MAX-PLAYERS", "0"),
-                    "EKEY": data["EKEY"],
-                    "SECRET": data["SECRET"],
-                    "JOIN": join,
-                    "J": join,
-                },
-            )
-        ]
-    )
-
-
-def _enter(game: Game, frame: Frame, pid: str, player: dict[str, str]) -> Reply:
-    lobby = player.get("LID", "1")
-    info = game.fields
-    pl = info.get("PL", "PC")
-    ip = info["IP"]
-    port = info.get("PORT", "0")
-    first = message(
-        "EGAM", frame.identifier, {"TID": frame.tid, "LID": lobby, "GID": game.gid}
-    )
-    second = message(
-        "EGEG",
-        frame.identifier,
-        {
-            "TID": frame.tid,
-            "PL": pl,
-            "TICKET": 0,
-            "PID": pid,
-            "I": ip,
-            "P": port,
-            "HUID": 1,
-            "EKEY": info["EKEY"],
-            "INT-IP": info.get("INT-IP", ip),
-            "INT-PORT": info.get("INT-PORT", port),
-            "SECRET": info["SECRET"],
-            "UGID": info.get("UGID", ""),
-            "LID": lobby,
-            "GID": game.gid,
-        },
-    )
-    player.update(TID=frame.tid, LID=lobby, PL=pl)
-    player.setdefault("TICKET", "0")
-    player.setdefault("PTYPE", "P")
-    for key in ("NAME", "UID", "R-USER", "R-UID", "R-U-accid"):
-        player.setdefault(key, pid)
-    for key in ("IP", "PORT"):
-        player["INT-" + key] = player.setdefault("R-INT-" + key, player[key])
-    notify = message("EGRQ", frame.identifier, player)
-    return Reply(
-        frames=[first, second],
-        notifications={game.owner: notify},
-    )
+    return Reply(game=dict(gid=game.gid, fields=data))
 
 
 def _store(db: Session, request: fnt.RequestBase) -> Store:
@@ -145,15 +40,14 @@ def _store(db: Session, request: fnt.RequestBase) -> Store:
 
 
 def _reply(frame: Frame, **fields) -> Reply:
-    return Reply(
-        frames=[message(frame.kind, frame.identifier, {"TID": frame.tid, **fields})]
-    )
+    return Reply(values=fields)
 
 
 def _player(store: Store, request: fnt.RequestBase, frame: Frame) -> Reply:
     if frame.kind in {"EGAM", "PENT", "UPLA"}:
         store.admission()
-    data = _fields(frame)
+    data = dict(frame.fields)
+    data.pop("TID", None)
     game = store.game(data.pop("GID", ""))
     pid = next(
         (
@@ -168,7 +62,9 @@ def _player(store: Store, request: fnt.RequestBase, frame: Frame) -> Reply:
     )
     store.player(game, pid, frame.kind, data)
     if frame.kind == "EGAM":
-        return _enter(game, frame, pid, data)
+        return Reply(
+            game=dict(gid=game.gid, fields=game.fields), player=data, owner=game.owner
+        )
     if frame.kind == "UPLA":
         return Reply()
     return _reply(frame, PID=pid)
@@ -248,7 +144,7 @@ class GetGameDataHandler(ServiceHandler):
         frame = request.frame
         assert frame is not None
         store = _store(db, request)
-        game = store.game(_fields(frame).get("GID", ""))
+        game = store.game(dict(frame.fields).get("GID", ""))
         return _reply(frame, **{**game.fields, "GID": game.gid})
 
 
@@ -261,7 +157,8 @@ class UpdateGameHandler(ServiceHandler):
         frame = request.frame
         assert frame is not None
         store = _store(db, request)
-        data = _fields(frame)
+        data = dict(frame.fields)
+        data.pop("TID", None)
         game = store.game(data.pop("GID", ""))
         data.pop("IP", None)
         store.update(game, data)

@@ -82,12 +82,12 @@ class GatewayTests(unittest.TestCase):
 
 class OperationRoutes(unittest.TestCase):
     def test_operation_routing(self):
-        from core.contracts.nintendo_wifi_connection.form import encode_dwc_form
+        from frontends.nintendo_wifi_connection.library.form import encode_dwc_form
         from core.contracts.nintendo_wifi_connection.http import (
             Request as ConsoleRequest,
         )
-        from core.contracts.electronic_arts.frames import encode
-        from core.contracts.routes import route_for
+        from frontends.electronic_arts.library.codec import encode
+        from frontends.library.transport.routes import route_for
 
         paths = app.openapi()["paths"]
         for listener, packet, path in (
@@ -125,7 +125,7 @@ class OperationRoutes(unittest.TestCase):
         )
 
     def test_wrong_operation_rejected(self):
-        from core.contracts.electronic_arts.frames import encode
+        from frontends.electronic_arts.library.codec import encode
 
         packet = Request(method="TCP", body=encode("acct", 1, {"TXN": "Login"}))
         client = TestClient(app)

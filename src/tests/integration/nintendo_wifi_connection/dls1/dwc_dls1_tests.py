@@ -22,7 +22,7 @@ from backends.protocols.nintendo_wifi_connection.nintendo_authentication_server.
 from backends.protocols.nintendo_wifi_connection.nintendo_authentication_server.requests import (
     NASRequest,
 )
-from core.contracts.nintendo_wifi_connection.form import (
+from frontends.nintendo_wifi_connection.library.form import (
     decode_dwc_form,
     encode_dwc_form,
 )
