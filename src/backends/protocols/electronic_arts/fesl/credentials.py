@@ -1,17 +1,10 @@
 """FESL password verifiers."""
 
 import secrets
-from base64 import b64decode, b64encode
-from hashlib import pbkdf2_hmac
+from base64 import b64decode
 
 _ROUNDS = 600_000
 _PREFIX = "$fesl$pbkdf2-sha256$v1$" + str(_ROUNDS) + "$"
-
-
-def verifier(password: str) -> str:
-    salt = secrets.token_bytes(16)
-    digest = pbkdf2_hmac("sha256", password.encode(), salt, _ROUNDS)
-    return _PREFIX + b64encode(salt).decode() + "$" + b64encode(digest).decode()
 
 
 def salt_hex(stored: str) -> str:

@@ -105,7 +105,7 @@ class CompetitionTests(unittest.TestCase):
         from frontends.gamespy.protocols.web_services.modules.auth.certificate import (
             server_data,
         )
-        from core.contracts.web_services.auth.certificate import (
+        from frontends.verification.certificate import (
             signed_data,
         )
 
@@ -143,12 +143,19 @@ class CompetitionTests(unittest.TestCase):
                 item + bytes(-len(item) % 4) for item in (name, media, data)
             )
 
-        self.enterContext(
-            patch(
-                "backends.protocols.gamespy.certificate._public_key",
-                return_value=signer.public_key(),
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from cryptography.hazmat.primitives import serialization
+        from core.settings import runtime_options
+
+        key = Path(self.enterContext(TemporaryDirectory())) / "public.pem"
+        key.write_bytes(
+            signer.public_key().public_bytes(
+                serialization.Encoding.PEM,
+                serialization.PublicFormat.SubjectPublicKeyInfo,
             )
         )
+        self.enterContext(patch.dict(runtime_options, UNISPY_AUTH_PUBLIC_KEY=str(key)))
         for challenge, expected in (("00" * 16, "1"), (proof, "0")):
             body = f'<Envelope><Body><SubmitReport xmlns="http://gamespy.net/competition/"><certificate>{fields}</certificate><proof>{challenge}</proof><csid>{self.sid}</csid><ccid>{self.a}</ccid><authoritative>1</authoritative><gameid>{self.game}</gameid></SubmitReport></Body></Envelope>'.encode()
             packet = record(

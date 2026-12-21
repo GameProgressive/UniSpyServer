@@ -306,3 +306,18 @@ Nintendo challenges expire. Existing database password formats are unchanged.
 * The WAPP and WiiConnect24 listeners generate ETags and answer conditional
   requests. Crysis 2 listeners supply logical file IDs. Direct internal API
   clients must send the new fields or use the corresponding frontend.
+
+## Operator-side frontend verification
+
+Deploy `src/frontends/verification/` alongside `src/core/` and `src/backends/`
+on the operator host. The backend Docker image includes this directory.
+Source deployments need the project dependencies installed in the interpreter
+environment, since the worker runs with Python isolated mode (`-I`).
+Allow local child processes and read access to the configured Web Auth key.
+No new listener or port is required.
+
+Database-backed proofs, configured account initialization and archived ATLAS
+checks use an isolated frontend process per request. The backend sends inputs
+through an anonymous pipe and waits up to 15 seconds per process. Each backend
+process allows four concurrent checks. Account authorization and database
+updates remain in the backend. A failed worker cannot authorize a request.

@@ -11,6 +11,8 @@ COPY src/core/ core/
 
 FROM runtime AS backend
 COPY src/backends/ backends/
+# Operator-side frontend adapter, invoked only through anonymous pipes.
+COPY src/frontends/verification/ frontends/verification/
 COPY common/migrations/ /unispy-server/common/migrations/
 CMD ["python", "-m", "backends.server"]
 

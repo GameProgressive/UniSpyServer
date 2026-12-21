@@ -1,3 +1,5 @@
+from frontends.verification.operations import player_proof
+
 """GameStats native SDK fixtures and database-backed processor lifecycle."""
 
 from core.settings import runtime_options
@@ -108,7 +110,7 @@ class ProcessorTests(unittest.TestCase):
                     f"time_{i}",
                     str(t),
                     f"auth_{i}",
-                    sm.player_proof(7 ^ 0x38F371E6, "pw"),
+                    player_proof(7 ^ 0x38F371E6, "pw"),
                 ]
             )
         snapshot = "\x01" + "\x01".join(fields) + extra

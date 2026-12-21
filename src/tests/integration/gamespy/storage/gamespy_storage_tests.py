@@ -22,6 +22,8 @@ from core.contracts.game_status.exceptions import GSException
 from core.contracts.presence_connection_manager.enums import LoginType
 from core.contracts.presence_connection_manager.proof import (
     SERVER_CHALLENGE,
+)
+from frontends.verification.login import (
     generate_proof,
 )
 from core.contracts.presence_connection_manager.requests import LoginRequest

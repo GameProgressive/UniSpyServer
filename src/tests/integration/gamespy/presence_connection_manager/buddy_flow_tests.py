@@ -26,7 +26,7 @@ from backends.protocols.gamespy.presence_connection_manager import tickets
 from backends.routers.gamespy.presence_connection_manager import router
 from core.configs import CONFIG
 from core.contracts.presence_connection_manager.enums import LoginType
-from core.contracts.presence_connection_manager.proof import generate_proof
+from frontends.verification.login import generate_proof
 from core.settings import runtime_options
 from frontends.gamespy.protocols.presence_connection_manager.applications.client import (
     Client,

@@ -1,4 +1,3 @@
-import hashlib
 import secrets
 from time import time
 
@@ -16,7 +15,6 @@ from core.contracts.presence_connection_manager.enums import (
     LoginType,
     SdkRevisionType,
 )
-from core.contracts.presence_connection_manager.proof import generate_proof
 from core.contracts.presence_connection_manager.results import (
     BlockListResult,
     BuddyListResult,
@@ -128,7 +126,7 @@ class LoginHandler(HandlerBase):
         from backends.protocols.gamespy.partner import provision
         from backends.services.partner_auth import service
 
-        from .tickets import verify
+        from .tickets import login_proof
 
         req = self._request.data
         assert req.auth_token is not None
@@ -137,8 +135,8 @@ class LoginHandler(HandlerBase):
         )
         if resolved is None:
             raise GPLoginBadPreAuthException()
-        proof_secret = hashlib.md5(resolved.partner_challenge.encode()).hexdigest()
-        if not verify(req, proof_secret):
+        self._partner_proof = login_proof(req, resolved.partner_challenge)
+        if not self._partner_proof:
             raise GPLoginBadPreAuthException()
         account = provision(self._session, resolved, req.game_name, req.product_id)
         if account is None:
@@ -159,7 +157,7 @@ class LoginHandler(HandlerBase):
             nick=profile.nick,
             email=user.email,
             unique_nick=sub.unique_nick or profile.nick,
-            password_hash=proof_secret,
+            password_hash="",
             email_verified_flag=user.email_verified,
             banned_flag=user.banned or user.deleted,
             namespace_id=sub.namespace_id,
@@ -169,12 +167,10 @@ class LoginHandler(HandlerBase):
         if self._data is None:
             raise GPLoginException("login information is incorrect.")
 
-        from .tickets import issue
+        from .tickets import login_proof, save
 
         req = self._request.data
         if self._data.password_hash.startswith(game_auth.PREFIX):
-            from .tickets import save
-
             if self._data.banned_flag or req.type == LoginType.AUTH_TOKEN:
                 raise GPLoginBadPasswordException()
             result = game_auth.redeem(
@@ -191,22 +187,19 @@ class LoginHandler(HandlerBase):
             if not result:
                 raise GPLoginBadPasswordException()
             proof = result["server_proof"]
-            ticket = secrets.token_urlsafe(16) + "__"
-            save(ticket, self._data.profile_id, self._session)
         else:
-            if req.type != LoginType.AUTH_TOKEN and game_auth.remote():
+            if self._data.banned_flag:
                 raise GPLoginBadPasswordException()
-            ticket = issue(req, self._data, self._session)
-            if ticket is None:
+            if req.type == LoginType.AUTH_TOKEN:
+                proof = self._partner_proof
+            elif game_auth.remote():
                 raise GPLoginBadPasswordException()
-            proof = generate_proof(
-                req.user_data,
-                req.type,
-                req.partner_id,
-                req.server_challenge,
-                req.user_challenge,
-                self._data.password_hash,
-            )
+            else:
+                proof = login_proof(req, self._data.password_hash)
+        if not proof:
+            raise GPLoginBadPasswordException()
+        ticket = secrets.token_urlsafe(16) + "__"
+        save(ticket, self._data.profile_id, self._session)
         data.update_online_status(
             self._data.subprofile_id, LoginStatus.COMPLETED, self._session
         )

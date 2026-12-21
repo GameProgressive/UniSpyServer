@@ -1,7 +1,5 @@
 """Process final, authenticated GameStats reports with native Python rules."""
 
-import hashlib
-import hmac
 import json
 import re
 from collections.abc import Callable
@@ -12,6 +10,7 @@ from pathlib import Path
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from backends.services.verification import run
 from backends.library.database.gamespy import GameStatusSnapShot, Profiles, Users
 from backends.library.database.statsmaster import StatsProcessor, StatsScore
 from backends.services import game_auth
@@ -36,13 +35,6 @@ _HANDICAPS = (
     715,
 )
 _LOAD = Callable[[int, int], dict]
-
-
-def player_proof(value: int, secret: str) -> str:
-    challenge = bytes(
-        ord(ch) + 17 + i for i, ch in enumerate(f"{value & 0xFFFFFFFF:08x}")
-    )
-    return hashlib.md5(secret.encode() + challenge).hexdigest()
 
 
 @lru_cache(maxsize=1)
@@ -71,19 +63,6 @@ def _verified(db: Session, row: GameStatusSnapShot) -> dict[str, str]:
         fields = fields_for(row.game_data.get("snapshot"))
     # Never accept client-supplied resolved profile IDs.
     fields = {k: v for k, v in fields.items() if not k.startswith("id_")}
-    challenge = row.game_data.get("challenge")
-    if row.connection_id == 0:
-        # Some legacy titles send connid 0 with no proof of an offline game.
-        if (
-            not isinstance(challenge, str)
-            or int(challenge) != int(row.session_key) ^ 0x38F371E6
-        ):
-            raise ValueError("unverified offline game")
-        value = int(challenge)
-    else:
-        if challenge is not None:
-            raise ValueError("unexpected challenge")
-        value = row.connection_id ^ 0x38F371E6
     players: dict[str, int] = {}
     for key, text in fields.items():
         if key.startswith("pid_"):
@@ -114,15 +93,22 @@ def _verified(db: Session, row: GameStatusSnapShot) -> dict[str, str]:
             .with_for_update(read=True, key_share=True, of=Profiles)
         )
     }
+    checks = [
+        (secrets.get(pid), fields.pop(f"auth_{slot}", ""))
+        for slot, pid in players.items()
+    ]
+    if (
+        run(
+            "statistics",
+            row.connection_id,
+            row.session_key,
+            row.game_data.get("challenge"),
+            checks,
+        )
+        is not True
+    ):
+        raise ValueError("unverified player")
     for slot, pid in players.items():
-        proof = fields.pop(f"auth_{slot}", "").lower()
-        secret = secrets.get(pid)
-        if (
-            not secret
-            or not proof.isascii()
-            or not hmac.compare_digest(player_proof(value, secret), proof)
-        ):
-            raise ValueError("unverified player")
         fields[f"id_{slot}"] = str(pid)
     fields["done"] = "1"
     return {k: v for k, v in fields.items() if not k.startswith("auth_")}

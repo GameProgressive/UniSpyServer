@@ -15,7 +15,7 @@ import core.contracts.web_services.auth.base as shared
 from core.contracts.web_services.auth.base import NAMESPACE as NAMESPACE
 from core.contracts.web_services.auth.base import LoginResultBase as LoginResultBase
 from core.contracts.web_services.auth.base import ResultBase as ResultBase
-from core.contracts.web_services.auth.certificate import signed_data
+from frontends.verification.certificate import signed_data
 from ..certificate import (
     server_data,
 )

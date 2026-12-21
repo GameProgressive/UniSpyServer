@@ -3,6 +3,7 @@
 from datetime import UTC, datetime
 from uuid import UUID
 
+from backends.services.verification import run
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
@@ -12,7 +13,6 @@ from backends.library.database.gamespy import AtlasConnection, AtlasSession, Gam
 from core.contracts.web_services.altas.report import (
     Report,
     report_model,
-    decode_snapshot,
 )
 
 from . import atlas_elo, atlas_rules
@@ -210,14 +210,7 @@ def _check_results(host: Report, peer: Report) -> None:
 
 def _legacy_report(snapshot: bytes, previous_id: UUID) -> Report:
     """Verify archived pre-SCJ1 rows before using them to corroborate scores."""
-    from hashlib import md5
-
-    digest = md5(
-        snapshot[:8] + bytes(16) + snapshot[24:], usedforsecurity=False
-    ).digest()
-    if digest != snapshot[8:24]:
-        raise ValueError("Invalid archived report checksum")
-    return decode_snapshot(snapshot, previous_id)
+    return report_model.validate_json(run("atlas", snapshot.hex(), str(previous_id)))
 
 
 def save_report(
@@ -254,11 +247,9 @@ def save_report(
     if authoritative is not None and authoritative != report.authoritative:
         raise ValueError("Authority flag mismatch")
     if own.snapshot is not None:
-        from hashlib import sha256
-
         if own.snapshot != payload and (
             own.snapshot.startswith(b"SCJ1")
-            or sha256(own.snapshot).hexdigest() != digest
+            or not run("atlas_match", own.snapshot.hex(), digest)
         ):
             raise ValueError("Conflicting resubmission")
         return

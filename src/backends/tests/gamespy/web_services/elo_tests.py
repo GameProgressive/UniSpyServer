@@ -1,24 +1,15 @@
-import hashlib
-import struct
 import unittest
 from unittest.mock import Mock, patch
 from uuid import uuid4
 
 from backends.protocols.gamespy.web_services import atlas_elo, atlas_scoring
-from core.contracts.web_services.altas.report import HEADER, decode_snapshot
+from core.contracts.web_services.altas.report import Player, Report
 from core.settings import runtime_options
 
 
 def report_for(*places: bytes):
-    ids = [uuid4() for _ in places]
-    n = len(ids)
-    roster = b"".join(cid.bytes + bytes(4) for cid in ids)
-    keys = b"".join(struct.pack(">HHHB", 1, 23, 3, len(p)) + p for p in places)
-    sections = (roster, bytes(16 * n), bytes(4 * n), b"", keys, b"")
-    raw = HEADER.pack(
-        2, 7, bytes(16), 0, 3, n, 0, 0, n, 0, 0, *map(len, sections)
-    ) + b"".join(sections)
-    return decode_snapshot(raw[:8] + hashlib.md5(raw).digest() + raw[24:], ids[0])
+    players = {uuid4(): Player(0, 0, {23: place}) for place in places}
+    return Report(7, 0, True, False, {}, players, {})
 
 
 class EloTests(unittest.TestCase):

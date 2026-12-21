@@ -1,7 +1,5 @@
 """Authoritative Keymaster state. Serialize competing claims on the issued key."""
 
-import hashlib
-import hmac
 import re
 import secrets
 from datetime import datetime, timedelta
@@ -14,6 +12,7 @@ from sqlalchemy.orm import Session
 
 import core.contracts.base as core
 import core.contracts.cdkey.requests as fnt
+from backends.services.verification import run
 from backends.library.database.cdkey import CDKey
 from backends.library.database.cdkey import CDKeySession as Lease
 from core.contracts.cdkey.results import REAUTH_SECONDS, Failure, Reply
@@ -35,16 +34,7 @@ class Challenger(BaseModel):
 
 def _valid(key: CDKey, challenge: str, response: str, *, reauth: bool = False) -> bool:
     """Check the SDK's legacy proof against a server-provisioned product key."""
-    if not RESPONSE.match(response) or response[:32].lower() != key.key_hash:
-        return False
-    nonce = int(response[32:40], 16) % 0xFFFF
-    message = (
-        f"{challenge}{nonce}{key.cd_key}"
-        if reauth
-        else f"{key.cd_key}{nonce}{challenge}"
-    )
-    expected = hashlib.md5(message.encode(), usedforsecurity=False).hexdigest()
-    return hmac.compare_digest(expected, response[40:72].lower())
+    return run("cdkey", key.cd_key, key.key_hash, challenge, response, reauth) is True
 
 
 def _resolve(

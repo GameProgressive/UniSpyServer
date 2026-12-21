@@ -1,5 +1,3 @@
-import hashlib
-import hmac
 from datetime import datetime
 from time import time
 from typing import TYPE_CHECKING, cast
@@ -12,6 +10,7 @@ from sqlalchemy.dialects.postgresql import INET
 from sqlalchemy.orm import Session
 
 import backends.protocols.gamespy.presence_search_player.data as psp
+from backends.services.verification import run
 from backends.library.database.pg_orm import (
     Blacklist,
     Friendlist,
@@ -345,10 +344,17 @@ def remove_block(subprofile_id: int, target_profile_id: int, session: Session) -
     )
 
 
+def _request_fields(row: FriendRequest):
+    return (
+        row.sender_profile_id,
+        row.receiver_profile_id,
+        row.id,
+        row.update_time.isoformat(),
+    )
+
+
 def request_signature(row: FriendRequest) -> str:
-    # Opaque SDK echo token. Authorization also requires the recipient's ticket.
-    value = f"gp-request:{row.sender_profile_id}:{row.receiver_profile_id}:{row.id}:{row.update_time.isoformat()}"
-    return hashlib.md5(value.encode(), usedforsecurity=False).hexdigest()
+    return run("buddy_signatures", [_request_fields(row)])[0]
 
 
 def add_buddy(
@@ -396,15 +402,18 @@ def get_friend_add_info(
         .filter_by(receiver_profile_id=profile_id, namespace_id=namespace_id)
         .order_by(FriendRequest.id)
     )
+    visible = [row for row in pending if row.sender_profile_id not in blocked]
+    if not visible:
+        return []
+    signatures = run("buddy_signatures", [_request_fields(row) for row in visible])
     return [
         BuddyMessageFriendAddResult.BuddyMessageFriendAddData(
             from_profile_id=row.sender_profile_id,
             date=row.update_time,
             message=row.reason,
-            signature=request_signature(row),
+            signature=signature,
         )
-        for row in pending
-        if row.sender_profile_id not in blocked
+        for row, signature in zip(visible, signatures, strict=True)
     ]
 
 
@@ -430,7 +439,7 @@ def set_friendship_bidirectional(
     if (
         row is None
         or sender_profile_id in blocked_ids(pid, ns, session)
-        or not hmac.compare_digest(signature.encode(), request_signature(row).encode())
+        or run("buddy_verify", _request_fields(row), signature) is not True
     ):
         raise GPAddBuddyException("Invalid friend request")
     for source, target in ((pid, sender_profile_id), (sender_profile_id, pid)):

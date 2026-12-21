@@ -6,13 +6,22 @@ Backend requests wrap the shared contract in `data`. Only the frontend uses
 
 ## Frontend deployment and trust boundaries
 
-The frontend runs on the user's device. It owns all game protocol computation
+The game-facing frontend runs on the user's device. The frontend layer owns protocol computation
 in both directions. Parse and validate wire fields, perform encryption,
 decryption, signing, verification, challenge/response and password derivation
 in the frontend. Embed public game compatibility keys and certificates there.
 Do not distribute operator credentials or service signing keys as game keys.
 Keep protocol computations out of core contracts. Contracts describe typed
 business data, not a second implementation of a wire codec.
+
+When computation requires private database material or archived packets, use
+the operator-side frontend in `src/frontends/verification`. Keep GPCM proofs
+and buddy signatures, Web Auth verification, CDKey checks, Game Status proofs,
+NWN login, FESL and Medius provisioning, and legacy ATLAS verification there.
+The backend may call fixed operations over private pipes. Never expose this
+interface over HTTP, accept a caller-selected operation, or forward stored
+credentials to a player device. Reject failed verification before committing
+a login or score. Keep the worker independent of backend imports and databases.
 
 Local deployments assume trusted frontends. Send processed values to the
 backend. For salted accounts, read only the salt before login and compare the

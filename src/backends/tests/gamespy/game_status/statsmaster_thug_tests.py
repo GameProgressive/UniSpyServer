@@ -175,7 +175,7 @@ class ThugTests(TestCase):
         profile = Profiles(user_id=user.id, nick=name)
         db.add(profile)
         db.flush()
-        proof = statsmaster.player_proof(1 ^ 0x38F371E6, user.password)
+        proof = "d86e7bad064272a51ea449294fbd213e"
         fields = dict(REPORT, pid_0=str(profile.id), id_0="9999", auth_0=proof)
         del fields["done"]
         raw = "".join(f"\x01{k}\x01{v}" for k, v in fields.items())

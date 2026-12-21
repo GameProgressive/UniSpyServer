@@ -1,7 +1,7 @@
 """Medius Authentication Server. Authentication tickets survive the MAS socket."""
 
 from core.settings import runtime_options
-import hashlib
+from backends.services.verification import run
 import re
 import hmac
 import secrets
@@ -109,9 +109,8 @@ def _login(db: Session, ch: Channel, data: Application) -> bytes:
     created = None
     if account is None and (configured := _configured_password(username)):
         # Bootstrap a legacy operator-configured account using only its local secret.
-        salt = bytes.fromhex(password[:32])
-        expected = hashlib.pbkdf2_hmac("sha256", configured.encode(), salt, 600_000)
-        _register(db, username, (salt + expected).hex(), 1)
+        candidate = run("medius", configured, password[:32])
+        _register(db, username, candidate, 1)
         account = storage.find_account(db, username)
     if account is None and runtime_options.get(
         "UNISPY_MAS_AUTO_CREATE_ACCOUNTS", "true"

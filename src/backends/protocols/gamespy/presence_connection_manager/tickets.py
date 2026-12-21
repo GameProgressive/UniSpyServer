@@ -1,7 +1,6 @@
 """Short-lived GP login tickets shared by GPSP and PeerChat."""
 
 import hashlib
-import hmac
 import secrets
 from datetime import timedelta
 
@@ -9,11 +8,9 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 import core.contracts.presence_connection_manager.requests as fnt
+from backends.services.verification import run
 from backends.library.database.expiry import prune
 from backends.library.database.protocols.gamespy import GamespyLoginTickets
-from core.contracts.presence_connection_manager.proof import (
-    generate_proof,
-)
 from core.contracts.presence_connection_manager.results import LoginData
 
 
@@ -33,25 +30,21 @@ def key(ticket: str) -> str:
     return hashlib.sha256(ticket.encode()).hexdigest()
 
 
-def verify(req: fnt.LoginRequest, password_hash: str) -> bool:
-    expected = generate_proof(
+def login_proof(req: fnt.LoginRequest, credential: str) -> str | None:
+    return run(
+        "gp_login",
         req.user_data,
-        req.type,
+        int(req.type),
         req.partner_id,
         req.user_challenge,
         req.server_challenge,
-        password_hash,
-    )
-    return bool(
-        req.user_challenge
-        and req.server_challenge
-        and req.response.isascii()
-        and hmac.compare_digest(expected, req.response.lower())
+        req.response,
+        credential,
     )
 
 
 def issue(req: fnt.LoginRequest, player: LoginData, session: Session) -> str | None:
-    if player.banned_flag or not verify(req, player.password_hash):
+    if player.banned_flag or not login_proof(req, player.password_hash):
         return None
     ticket = secrets.token_urlsafe(16) + "__"
     save(ticket, player.profile_id, session)
