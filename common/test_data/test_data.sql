@@ -2,9 +2,6 @@
 \set ON_ERROR_STOP on
 BEGIN;
 
-INSERT INTO gamespy.games (game_id, game_name, secret_key, description, disabled)
-VALUES (1, 'gmtest', 'HA6zkS', 'SDK', false);
-
 -- Both formats contain the synthetic message 'Welcome to UniSpy.' only.
 INSERT INTO activision.th_assets (host, path, body) VALUES
     ('www.thugonline.com','/motd.txt','2039516426 0 Welcome to UniSpy.'),

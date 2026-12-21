@@ -312,8 +312,9 @@ class ValidHandler(HandlerBase):
   in `common/database/<service>.sql`. Use `electronic_art.sql` for the ea schema.
   Keep cross-service foreign keys in `relationships.sql` and include service files
   in dependency order from `common/init.sql`. Do not add incremental migrations,
-  schema history, upgrade scripts or startup DDL. Keep user data and the optional
-  game catalog out of the default bootstrap. Collect static test data in
+  schema history, upgrade scripts or startup DDL. Keep the GameSpy game, group and
+  partner catalog in `common/database/gamespy.sql`. Exclude user data from
+  the default bootstrap. Collect static test data in
   `common/test_data/test_data.sql`. Load it explicitly in disposable test
   databases only. Keep it out of service schemas and release packages.
 

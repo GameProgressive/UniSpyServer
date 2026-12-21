@@ -6,7 +6,7 @@ and LISTEN/NOTIFY notifications. Keep the backend on the trusted service network
 
 ## Database setup
 
-Follow the [database setup guide](database.md). Load the optional game catalog separately.
+Follow the [database setup guide](database.md). GameSpy initialization includes the game catalog.
 
 ## GameSpy clients
 

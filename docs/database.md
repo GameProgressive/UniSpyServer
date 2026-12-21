@@ -37,25 +37,20 @@ the entry point for a complete installation.
 ## Test data
 
 CI loads [test_data.sql](../common/test_data/test_data.sql) after initialization.
-For local testing, run the following once on an empty disposable database
-without the optional game catalog.
+For local testing, run the following once on an empty disposable database.
 
 ```sh
 psql -X -U unispy -d unispy_test -f common/init.sql -f common/test_data/test_data.sql
 ```
 
-This adds the GameSpy SDK game `gmtest` and sample Activision and Team17
-welcome messages. Compose initialization and offline releases omit these rows.
+The test file adds sample Activision and Team17 welcome messages.
+Compose initialization and offline releases omit these samples.
 
-## Optional GameSpy catalog
+## GameSpy catalog
 
-The source checkout includes a separate catalog for games, groups and
-partners. It contains no user accounts. Load it once into empty catalog
-tables if needed. The offline release omits this file.
-
-```sh
-psql -X -U unispy -d unispy -f common/game_catalog.sql
-```
+`common/database/gamespy.sql` includes games, groups and partners. Every
+fresh installation loads the catalog, including the SDK game `gmtest`,
+in the same transaction as the schema. It contains no user accounts.
 
 ## Existing deployments
 
