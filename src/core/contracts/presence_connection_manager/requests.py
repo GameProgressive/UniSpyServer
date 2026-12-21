@@ -277,4 +277,5 @@ class AuthRequest(RequestBase):
 class SocialRequest(RequestBase):
     """Wire fields for the social command group, before session enrichment."""
 
+    grant_envelope: str = ""
     password_hash: str | None = None

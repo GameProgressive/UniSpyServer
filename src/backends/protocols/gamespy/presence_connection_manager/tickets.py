@@ -1,5 +1,6 @@
 """Short-lived GP login tickets shared by GPSP and PeerChat."""
 
+from backends.services.account_grants import owns
 import hashlib
 import secrets
 from datetime import timedelta
@@ -29,14 +30,12 @@ def key(ticket: str) -> str:
     return hashlib.sha256(ticket.encode()).hexdigest()
 
 
-def matches_account(req: fnt.LoginRequest, credential: str) -> bool:
-    return bool(credential) and secrets.compare_digest(
-        req.local_candidate.encode(), credential.encode()
-    )
+def owns_account_grant(req: fnt.LoginRequest, credential: str) -> bool:
+    return owns(req.local_candidate, credential)
 
 
 def issue(req: fnt.LoginRequest, player: LoginData, session: Session) -> str | None:
-    if player.banned_flag or not matches_account(req, player.password_hash):
+    if player.banned_flag or not owns_account_grant(req, player.password_hash):
         return None
     ticket = secrets.token_urlsafe(16) + "__"
     save(ticket, player.profile_id, session)

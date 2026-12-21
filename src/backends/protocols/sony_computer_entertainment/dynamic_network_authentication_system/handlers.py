@@ -34,7 +34,7 @@ def _select(
     if endpoint == "connect" and request.kind in dnas.CONNECT:
         row = storage.select_dnas_titles(db, {"id": request.title.hex()}).first()
         if row and request.can_generate:
-            if not request.fingerprint or len(request.challenge) != 32:
+            if not request.fingerprint or not request.challenge:
                 raise ValueError("Invalid handshake")
             sealed = bytes(row.sealed_key or b"")
             if not request.token_hash:
@@ -59,17 +59,11 @@ def _select(
                 },
             )
             return dnas.DNASResult(layout="connect")
-    if (
-        endpoint == "others"
-        and request.kind in dnas.OTHERS
-        and (request.challenge or request.token_hash)
-    ):
-        match = "challenge" if request.challenge else "token_hash"
+    if endpoint == "others" and request.kind in dnas.OTHERS and request.token_hash:
         echo = storage.select_dnas_sessions(
             db,
-            match,
             {
-                "value": request.challenge or request.token_hash,
+                "value": request.token_hash,
                 "region": region,
                 "ip": request.client_ip,
             },

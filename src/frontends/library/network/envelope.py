@@ -18,7 +18,12 @@ def bind_sender(send, server_id: UUID, client_ip: str, client_port: int):
         data = fields.copy()
         data.pop("client_ip", None)
         data.pop("client_port", None)
-        return send(path, request_body(info, data))
+        envelope = request_body(info, data)
+        if data.get("listener") in ("Arcade", "PublicAPI", "NWMaster"):
+            from frontends.verification.accounts import prepare_packet
+
+            prepare_packet(envelope["info"], data)
+        return send(path, envelope)
 
     return post
 

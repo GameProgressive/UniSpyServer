@@ -1,21 +1,15 @@
 import unittest
-from base64 import b64decode
 
-from frontends.library.passwords import derive
+from frontends.library.passwords import enroll, unlock
 from frontends.verification import operations
 
 
 class VerificationTests(unittest.TestCase):
     def test_provisioning_matches_login(self):
-        verifier = operations.fesl("test-only")
-        prefix, salt, digest = verifier.rsplit("$", 2)
-        self.assertEqual(prefix, "$fesl$pbkdf2-sha256$v1$600000")
-        salt_hex = b64decode(salt).hex()
-        candidate = derive(b"test-only", salt_hex)
-        self.assertEqual(candidate[16:], b64decode(digest))
-        self.assertEqual(operations.medius("test-only", salt_hex), candidate.hex())
-        with self.assertRaises(ValueError):
-            operations.medius("test-only", "")
+        grant, envelope = enroll("fesl", b"test-only")
+        self.assertEqual(unlock("fesl", b"test-only", envelope), grant)
+        self.assertEqual(unlock("fesl", b"wrong", envelope), "")
+        self.assertEqual(unlock("mas", b"test-only", envelope), "")
 
     def test_reject_changed_friend_request(self):
         row = (11, 12, 7, "2026-01-01")
@@ -58,9 +52,14 @@ class VerificationTests(unittest.TestCase):
             convert("fesl", b'[{"login":"user","password":"test-only"}]')
         )[0]
         self.assertNotIn("password", record)
-        self.assertTrue(record["password_verifier"].startswith("$fesl$"))
+        self.assertEqual(
+            unlock("fesl", b"test-only", record["grant_envelope"]),
+            record["account_grant"],
+        )
         mas = convert("medius", b"user:test-only").decode().strip()
-        self.assertRegex(mas, r"^user:[a-f0-9]{96}$")
+        name, grant, envelope = mas.split(":")
+        self.assertEqual(name, "user")
+        self.assertEqual(unlock("mas", b"test-only", envelope), grant)
 
     def test_local_proof_is_bound_to_challenge(self):
         from unittest.mock import patch

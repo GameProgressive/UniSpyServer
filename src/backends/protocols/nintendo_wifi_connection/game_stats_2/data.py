@@ -1,6 +1,5 @@
 """PostgreSQL storage for the DWC GameStats2 service."""
 
-import hmac
 from collections.abc import Iterator
 
 import sqlalchemy as sa
@@ -41,7 +40,7 @@ def enabled(db: Session, title: str) -> bool:
 
 
 def issue(
-    db: Session, title: str, endpoint: str, pid: int, digest: str, now: int, ttl: int
+    db: Session, title: str, endpoint: str, pid: int, lease_id: str, now: int, ttl: int
 ) -> bool:
     # Serialize issuers at the capacity boundary without blocking consumers.
     db.execute(
@@ -58,12 +57,12 @@ def issue(
         {"now": now},
     )
     incoming = pg.insert(DwcGamestats2Challenges).from_select(
-        ["title", "endpoint", "pid", "expected_hash", "expires_at"],
+        ["title", "endpoint", "pid", "lease_id", "expires_at"],
         sa.select(
             sa.bindparam("title", type_=sa.Text),
             sa.bindparam("endpoint", type_=sa.Text),
             sa.bindparam("pid"),
-            sa.bindparam("digest"),
+            sa.bindparam("lease_id"),
             sa.bindparam("expiry"),
         ).where(
             sa.or_(
@@ -98,7 +97,7 @@ def issue(
             incoming.on_conflict_do_update(
                 index_elements=["title", "endpoint", "pid"],
                 set_={
-                    "expected_hash": incoming.excluded.expected_hash,
+                    "lease_id": incoming.excluded.lease_id,
                     "expires_at": incoming.excluded.expires_at,
                 },
             )
@@ -108,7 +107,7 @@ def issue(
                 "title": title,
                 "endpoint": endpoint,
                 "pid": pid,
-                "digest": digest,
+                "lease_id": lease_id,
                 "expiry": now + ttl,
             },
         )
@@ -117,7 +116,7 @@ def issue(
 
 
 def consume(
-    db: Session, title: str, endpoint: str, pid: int, digest: str, now: int
+    db: Session, title: str, endpoint: str, pid: int, lease_id: str, now: int
 ) -> bool:
     # Failed proofs consume the challenge as well. Only one concurrent DELETE
     # can return the row, even when the clients reach different workers.
@@ -133,16 +132,15 @@ def consume(
                 (DwcGamestats2Challenges.pid == sa.bindparam("pid")),
             )
         )
-        .returning(
-            DwcGamestats2Challenges.expected_hash, DwcGamestats2Challenges.expires_at
-        )
+        .returning(DwcGamestats2Challenges.lease_id, DwcGamestats2Challenges.expires_at)
         .execution_options(synchronize_session=False),
         {"title": title, "endpoint": endpoint, "pid": pid},
     ).first()
     return bool(
         row is not None
         and row.expires_at >= now
-        and hmac.compare_digest(row.expected_hash.encode(), digest.lower().encode())
+        and bool(lease_id)
+        and row.lease_id == lease_id
     )
 
 

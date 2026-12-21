@@ -45,7 +45,12 @@ def _error(reason: str = "Invalid credentials.") -> dict[str, str]:
 
 
 def _login(
-    db: Session, userid: int, gamecd: str, fields: dict[str, str], client_ip: str
+    db: Session,
+    userid: int,
+    gamecd: str,
+    fields: dict[str, str],
+    client_ip: str,
+    grant: str,
 ) -> dict[str, str]:
     try:
         name = dwc_user_name(userid, fields.get("gsbrcd", ""))
@@ -58,7 +63,7 @@ def _login(
                 runtime_options.get("UNISPY_REMOTE_AUTH_TOKEN_TTL_SECS", "900"),
             )
         )
-        token, challenge = partner.issue(
+        token, _ = partner.issue(
             db,
             issuer=issuer,
             partner_id=11,
@@ -70,6 +75,7 @@ def _login(
             email=f"{name}@nds",
             ttl=ttl,
             compact=True,
+            binding=grant,
         )
     except ValueError:
         # No profile changes or local fallback when the issuer is not trusted.
@@ -82,7 +88,6 @@ def _login(
         "retry": "0",
         "returncd": "001",
         "locator": "gamespy.com",
-        "challenge": challenge,
         "token": token,
     }
 
@@ -120,12 +125,14 @@ def _locate(
     }
 
 
-def _account(db: Session, request: Request, fields: dict[str, str]) -> dict[str, str]:
+def _account(
+    db: Session, request: fnt.NASRequest, fields: dict[str, str]
+) -> dict[str, str]:
     password = fields.pop("passwd", "")
     fields = {k: v.strip() for k, v in fields.items() if v.strip()}
     action = fields.get("action", "").lower()
     if action == "acctcreate":
-        userid = store.create_account(db, password)
+        userid = store.create_account(db, password, request.grant_envelope)
         if userid is None:
             return _error()
         return {"retry": "0", "returncd": "002", "userid": str(userid)}
@@ -148,7 +155,9 @@ def _account(db: Session, request: Request, fields: dict[str, str]) -> dict[str,
     ):
         return _error()
     if action == "login":
-        return _login(db, userid, gamecd, fields, request.client_ip)
+        return _login(
+            db, userid, gamecd, fields, request.client_ip, request.partner_grant
+        )
     return _locate(db, userid, gamecd, fields, request)
 
 
@@ -189,12 +198,14 @@ class NASHandler(HandlerBase[NASRequest]):
         fields = request.fields
         if fields is None:
             return NASResult(status=400, body=b"invalid form body")
-        if request.salt_lookup:
+        if request.envelope_lookup:
             uid = fields.get("userid", "").strip()
             return NASResult(
-                password_salt=store.password_salt(db, int(uid))
-                if re.fullmatch("[0-9]{1,20}", uid)
-                else ""
+                grant_envelope=(
+                    store.grant_envelope(db, int(uid))
+                    if re.fullmatch("[0-9]{1,20}", uid)
+                    else ""
+                )
             )
         timestamp = datetime.now(UTC).strftime("%Y%m%d%H%M%S")
         if request.path == "/ac":

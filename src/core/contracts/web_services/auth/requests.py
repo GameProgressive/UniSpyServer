@@ -36,6 +36,7 @@ class LoginUniqueNickRequest(RequestBase):
 
 
 class CreateUserAccountRequest(RequestBase):
+    grant_envelope: str = ""
     email: str
     nick: str
     uniquenick: str

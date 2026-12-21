@@ -1,8 +1,7 @@
 """Compatibility with the original NWN account enrollment and login protocol."""
 
 from core.settings import runtime_options
-import hmac
-import re
+from backends.services.account_grants import owns
 
 from sqlalchemy.orm import Session
 
@@ -12,24 +11,36 @@ from . import data as storage
 from .wire import field, word
 
 
-def _lookup(db: Session, name: str):
+def configured(name: str) -> tuple[str, str] | None:
     for entry in runtime_options.get("UNISPY_NWMASTER_ACCOUNTS", "").split(","):
-        user, _, digest = entry.strip().partition(":")
-        if name == user and re.fullmatch("[0-9a-fA-F]{32}", digest):
-            storage.insert_biomaster_accounts(
-                db, {"name": name, "digest": digest.lower()}
-            )
-            break
+        username, _, value = entry.strip().partition(":")
+        if username == name:
+            grant, _, envelope = value.partition(":")
+            if not grant or not envelope:
+                raise ValueError("Expected a device-prepared NWMaster account")
+            return grant, envelope
+    return None
+
+
+def _lookup(db: Session, name: str):
+    if prepared := configured(name):
+        storage.insert_biomaster_accounts(
+            db, {"name": name, "digest": prepared[0], "envelope": prepared[1]}
+        )
     return storage.select_biomaster_accounts(db, {"name": name}).first()
 
 
-def _create(db: Session, name: str, email: str, digest: str | None) -> int:
+def _create(
+    db: Session, name: str, email: str, digest: str | None, envelope: str
+) -> int:
     if digest is None:
         return 1
     existing = _lookup(db, name)
     if existing is None:
+        if not envelope:
+            return 1
         inserted = storage.insert_biomaster_accounts_create(
-            db, {"name": name, "digest": digest, "email": email}
+            db, {"name": name, "digest": digest, "envelope": envelope, "email": email}
         ).scalar()
         if inserted:
             return 0
@@ -37,9 +48,7 @@ def _create(db: Session, name: str, email: str, digest: str | None) -> int:
         existing = _lookup(db, name)
     return (
         0
-        if existing
-        and hmac.compare_digest(existing.password_md5_hex, digest)
-        and existing.email == email
+        if existing and owns(digest, existing.account_grant) and existing.email == email
         else 0x82
     )
 
@@ -51,7 +60,7 @@ def account(db: Session, cmd: Command) -> list[bytes]:
         result = b"BMPR" + field(name)
         if not entry:
             return [result + word(1)]
-        if not cmd.digest or cmd.digest != entry.password_md5_hex:
+        if not cmd.digest or not owns(cmd.digest, entry.account_grant):
             return [result + word(1)]
         version = runtime_options.get("UNISPY_NWMASTER_GAME_VERSION", "1.69")
         replies = [result + word(0), b"BMRB" + word(port) + field(version)]
@@ -60,5 +69,9 @@ def account(db: Session, cmd: Command) -> list[bytes]:
         return replies
 
     if cmd.tag == "BMCC":
-        return [b"BMCD" + field(name) + word(_create(db, name, cmd.email, cmd.digest))]
+        return [
+            b"BMCD"
+            + field(name)
+            + word(_create(db, name, cmd.email, cmd.digest, cmd.grant_envelope))
+        ]
     return [b"BMCB" + field(name) + word(2 if _lookup(db, name) else 0)]

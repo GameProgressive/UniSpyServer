@@ -1,7 +1,7 @@
 """RPCN-style account, presence, discovery and peer address service."""
 
 from core.settings import runtime_options
-import hmac
+from backends.services.account_grants import owns
 import re
 import struct
 from ipaddress import IPv4Address
@@ -41,9 +41,8 @@ def _create(db: Session, payload: api.Command) -> Result:
         return Result.INVALID_INPUT
     local, domain = email.lower().split("@")
     canonical = local.partition("+")[0] + "@" + domain
-    if not re.fullmatch("[0-9a-f]{96}", password):
+    if not password or not payload.grant_envelope:
         return Result.INVALID_INPUT
-    salt = bytes.fromhex(password[:32])
     user = storage.insert_np_accounts(
         db,
         {
@@ -52,8 +51,8 @@ def _create(db: Session, payload: api.Command) -> Result:
             "avatar": avatar,
             "email": email,
             "canonical": canonical,
-            "salt": salt,
-            "digest": bytes.fromhex(password[32:]),
+            "salt": payload.grant_envelope,
+            "digest": password,
         },
     )
     if user:
@@ -68,9 +67,7 @@ def _login(db: Session, request: fnt.RequestBase, response: Reply) -> bytes:
     row = storage.select_np_accounts_login(db, {"name": name}).first()
     if row is None:
         return bytes([Result.UNKNOWN_NAME])
-    if not hmac.compare_digest(
-        bytes(row.password_salt) + bytes(row.password_hash), bytes.fromhex(password)
-    ):
+    if not owns(password, row.account_grant):
         return bytes([Result.INVALID_PASSWORD])
     params = {
         "uid": row.user_id,
@@ -256,7 +253,7 @@ class LoginHandler(ServiceHandler):
 
     def _data_operate(self) -> None:
         request = self._request.data
-        if not request.salt_lookup:
+        if not request.envelope_lookup:
             return super()._data_operate()
         db = self._session
         row = (
@@ -264,8 +261,8 @@ class LoginHandler(ServiceHandler):
             if len(request.values) == 3
             else None
         )
-        salt = bytes(row.password_salt).hex() if row else ""
-        self._result = api.LoginResult(password_salt=salt)
+        salt = row.grant_envelope if row else ""
+        self._result = api.LoginResult(grant_envelope=salt)
 
 
 class CreateAccountHandler(ServiceHandler):

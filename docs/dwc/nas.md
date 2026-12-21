@@ -35,10 +35,9 @@ backend only. Configure a single unambiguous route for these legacy tokens.
 ## Authentication
 
 **The backend requires a password by default.** With `CONFIG.nintendo_wifi_connection.nintendo_authentication_server.require_password=1`,
-`acctcreate` requires a nonempty `passwd`. Each account stores a fresh
-16-byte salt and a PBKDF2-HMAC-SHA256 digest with 600,000 iterations.
-Both `login` and `svcloc` check the password. Existing accounts with no
-password hash are denied. Enabling this setting does not invalidate
+`acctcreate` requires a nonempty `passwd`. The device creates a grant and a password-encrypted copy.
+The frontend unlocks the grant in both `login` and `svcloc`. The backend
+rejects requests without the bound grant for protected accounts. Enabling this setting does not invalidate
 previously issued grants. Disabling it leaves protected accounts protected.
 
 Explicitly setting `CONFIG.nintendo_wifi_connection.nintendo_authentication_server.require_password=0` matches the reference Rust behavior for clients

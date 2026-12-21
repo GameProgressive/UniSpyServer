@@ -20,8 +20,8 @@ def insert_np_accounts(db: Session, params):
                 "avatar_url": sa.bindparam("avatar"),
                 "email": sa.bindparam("email"),
                 "email_check": sa.bindparam("canonical"),
-                "password_salt": sa.bindparam("salt"),
-                "password_hash": sa.bindparam("digest"),
+                "grant_envelope": sa.bindparam("salt"),
+                "account_grant": sa.bindparam("digest"),
             }
         )
         .on_conflict_do_nothing()
@@ -81,8 +81,8 @@ def select_np_accounts_login(db: Session, params):
         sa.select(
             SceNpAccounts.user_id,
             SceNpAccounts.npid,
-            SceNpAccounts.password_salt,
-            SceNpAccounts.password_hash,
+            SceNpAccounts.grant_envelope,
+            SceNpAccounts.account_grant,
             SceNpAccounts.online_name,
             SceNpAccounts.avatar_url,
             SceNpAccounts.email,

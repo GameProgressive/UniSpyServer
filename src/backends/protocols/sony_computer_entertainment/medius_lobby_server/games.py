@@ -1,6 +1,6 @@
 """App-scoped MLS game discovery, admission and server reports."""
 
-import hmac
+from backends.services.account_grants import owns
 from struct import pack
 
 from sqlalchemy.orm import Session
@@ -41,8 +41,7 @@ def create(db: Session, channel: Channel, payload: Application) -> bytes:
         return reply(payload, 0x1E01, -966, bytes(4))
     if app > 0 and app != channel.app_id:
         return reply(payload, 0x1E01, DENIED, bytes(4))
-    raw = payload.game_password
-    if raw and len(raw) != 48:
+    if bool(payload.password) != bool(payload.grant_envelope):
         return reply(payload, 0x1E01, -966, bytes(4))
     args = {
         "app": channel.app_id,
@@ -58,7 +57,8 @@ def create(db: Session, channel: Channel, payload: Application) -> bytes:
         "g3": g3,
         "host": host,
         "attrs": attrs,
-        "password": raw.hex() if raw else "",
+        "password": payload.password,
+        "envelope": payload.grant_envelope,
     }
     # Check all three quotas under one transaction-scoped lock.
     storage.select_create(db)
@@ -90,7 +90,7 @@ def join(db: Session, channel: Channel, payload: Application) -> bytes:
         if game.status != 1:
             return reply(payload, 0x2401, DENIED, bytes(160))
         if game.game_password:
-            if not hmac.compare_digest(game.game_password, payload.game_password.hex()):
+            if not owns(payload.password, game.game_password):
                 return reply(payload, 0x2401, PASSWORD, bytes(160))
         if players[0] >= game.max_players:
             return reply(payload, 0x2401, FULL, bytes(160))

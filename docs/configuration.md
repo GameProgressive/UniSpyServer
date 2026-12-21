@@ -287,10 +287,18 @@ Deploy the frontend and backend from the same revision. The internal request
 and response fields changed. Drain active game sessions first and let pending
 Nintendo challenges expire. Existing database password formats are unchanged.
 
-* FESL, NAS, NP and Medius local logins can make an extra read-only request
-  for a salt. The final request contains a password equivalent. Keep both the
-  candidate and the original credential out of logs. Only trusted local
-  frontends may use this model. Preserve existing remote identity checks.
+* For a password-protected account or resource, the device creates a random
+  grant and encrypts a copy using a fresh salt, PBKDF2-SHA256 and AES-GCM.
+  The backend stores the grant and the encrypted copy. On login the device
+  requests only the encrypted copy and unlocks it locally. The backend checks
+  ownership of the grant in the final transaction. Keep grants private.
+  This applies to local logins. Existing UniSpyNet redemption stays separate.
+* Initialize a fresh database with the matching schemas. Previous password
+  records cannot be used directly. Recreate local accounts or prepare them
+  again from their original inputs. Keep the original database backed up.
+* Pending Nintendo game proofs, DNAS echo mappings and local partner
+  challenges live in frontend memory. Use the same running frontend for the
+  exchange. Restart the handshake after a restart or cache eviction.
 * GameSpy Chat, Server Browser V2, Game Status and SAKE use the bundled
   catalog in `src/frontends/gamespy/library/title_keys.py`. Add custom game
   IDs and names there before deploying. An entry in the database alone
@@ -346,14 +354,20 @@ umask 077
 export PYTHONPATH=src
 python -m frontends.verification.prepare fesl < accounts.json > accounts.prepared.json
 python -m frontends.verification.prepare medius < users.txt > users.prepared.txt
+python -m frontends.verification.prepare nwn < nwn.txt > nwn.prepared.txt
+python -m frontends.verification.prepare gamestats < players.json > players.prepared.json
 python -m frontends.verification.prepare atlas --connection "$CONNECTION_UUID" < report.bin > report.scj1
 python -m frontends.verification.prepare md5 < asset.bin > asset.md5
 ```
 
 The FESL input is a JSON array with a password per account. The result replaces
-each password with a salted verifier. Medius accepts one `name:password` per line.
+each password with a grant and encrypted copy. Medius and NWMaster accept
+one `name:password` per line. Supply comma-separated prepared NWMaster entries
+to the ACCOUNTS setting. For GameStats, supply a JSON object keyed by profile
+ID with the original statistics secret as its value. Only the prepared JSON
+goes to the backend.
 Point `mas.users_file` at the prepared file or use its comma-separated entries in
-`mas.users`. Existing database accounts retain their original salts.
+`mas.users`. Use fresh records for the new storage format.
 
 For a pre-SCJ1 ATLAS row, export the binary snapshot and connection ID. Convert it
 on the frontend and replace that row's snapshot with the successful output only

@@ -71,7 +71,8 @@ class SceMasAccounts(ProtocolBase):
     __table_args__: ClassVar = {"schema": "sce"}
     accountid = mapped_column(sa.Integer, primary_key=True)
     username = mapped_column(sa.Text, nullable=False)
-    password = mapped_column(sa.Text, nullable=False)
+    account_grant = mapped_column(sa.Text, nullable=False)
+    grant_envelope = mapped_column(sa.Text, nullable=False)
     account_type = mapped_column(sa.Integer, nullable=False)
     created_at = mapped_column(sa.BigInteger, nullable=False)
     last_login_at = mapped_column(sa.BigInteger, nullable=False)
@@ -143,6 +144,7 @@ class SceMlsGameWorlds(ProtocolBase):
     gen_field3 = mapped_column(sa.Integer, nullable=False)
     game_host_type = mapped_column(sa.Integer, nullable=False)
     attributes = mapped_column(sa.Integer, nullable=False)
+    grant_envelope = mapped_column(sa.Text, nullable=False, server_default="")
     game_password = mapped_column(sa.Text, nullable=False)
     player_count = mapped_column(sa.Integer, nullable=False)
     created_at = mapped_column(sa.BigInteger, nullable=False)
@@ -206,8 +208,8 @@ class SceNpAccounts(ProtocolBase):
     __table_args__: ClassVar = {"schema": "sce"}
     user_id = mapped_column(sa.BigInteger, primary_key=True)
     npid = mapped_column(sa.String, nullable=False)
-    password_salt = mapped_column(sa.LargeBinary, nullable=False)
-    password_hash = mapped_column(sa.LargeBinary, nullable=False)
+    grant_envelope = mapped_column(sa.Text, nullable=False)
+    account_grant = mapped_column(sa.Text, nullable=False)
     online_name = mapped_column(sa.String, nullable=False)
     avatar_url = mapped_column(sa.Text, nullable=False)
     email = mapped_column(sa.String, nullable=False)

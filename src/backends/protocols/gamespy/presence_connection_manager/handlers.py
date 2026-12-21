@@ -126,7 +126,7 @@ class LoginHandler(HandlerBase):
         from backends.protocols.gamespy.partner import provision
         from backends.services.partner_auth import service
 
-        from .tickets import matches_account
+        from .tickets import owns_account_grant
 
         req = self._request.data
         assert req.auth_token is not None
@@ -135,7 +135,7 @@ class LoginHandler(HandlerBase):
         )
         if resolved is None:
             raise GPLoginBadPreAuthException()
-        if not matches_account(req, resolved.partner_challenge):
+        if not owns_account_grant(req, resolved.partner_challenge):
             raise GPLoginBadPreAuthException()
         account = provision(self._session, resolved, req.game_name, req.product_id)
         if account is None:
@@ -166,7 +166,7 @@ class LoginHandler(HandlerBase):
         if self._data is None:
             raise GPLoginException("login information is incorrect.")
 
-        from .tickets import matches_account, save
+        from .tickets import owns_account_grant, save
 
         req = self._request.data
         proof = None
@@ -178,9 +178,11 @@ class LoginHandler(HandlerBase):
                 "gp-login",
                 req.response,
                 self._data.password_hash,
-                user_data=f"{req.partner_id}@{req.user_data}"
-                if req.partner_id
-                else req.user_data,
+                user_data=(
+                    f"{req.partner_id}@{req.user_data}"
+                    if req.partner_id
+                    else req.user_data
+                ),
                 client_challenge=req.user_challenge,
                 server_challenge=req.server_challenge,
             )
@@ -193,7 +195,8 @@ class LoginHandler(HandlerBase):
             if self._data.banned_flag:
                 raise GPLoginBadPasswordException()
             if req.type != LoginType.AUTH_TOKEN and (
-                game_auth.remote() or not matches_account(req, self._data.password_hash)
+                game_auth.remote()
+                or not owns_account_grant(req, self._data.password_hash)
             ):
                 raise GPLoginBadPasswordException()
         ticket = secrets.token_urlsafe(16) + "__"
@@ -417,15 +420,17 @@ class AddBlockHandler(EventHandler):
         self._result = BuddyEventsResult(
             operation_id=req.operation_id,
             error=0 if added else 0x1201,
-            events=data.pair_status(
-                self.actor.profile_id,
-                req.target_profile_id,
-                self.actor.namespace_id,
-                self._session,
-                hidden=True,
-            )
-            if added
-            else [],
+            events=(
+                data.pair_status(
+                    self.actor.profile_id,
+                    req.target_profile_id,
+                    self.actor.namespace_id,
+                    self._session,
+                    hidden=True,
+                )
+                if added
+                else []
+            ),
         )
 
 
@@ -543,12 +548,14 @@ class RemoveBlockHandler(EventHandler):
         self._result = BuddyEventsResult(
             operation_id=self._request.data.operation_id,
             error=0 if removed else 0x1301,
-            events=data.pair_status(
-                self.actor.profile_id,
-                self._request.data.target_profile_id,
-                self.actor.namespace_id,
-                self._session,
-            )
-            if removed
-            else [],
+            events=(
+                data.pair_status(
+                    self.actor.profile_id,
+                    self._request.data.target_profile_id,
+                    self.actor.namespace_id,
+                    self._session,
+                )
+                if removed
+                else []
+            ),
         )

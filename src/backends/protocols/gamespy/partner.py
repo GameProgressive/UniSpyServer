@@ -1,7 +1,7 @@
 """Common identity checks for GameSpy logins backed by partner issuers."""
 
 import hashlib
-import hmac
+from backends.services.account_grants import owns
 import json
 import re
 import secrets
@@ -33,22 +33,20 @@ def is_managed(db: Session, user_id: int) -> bool:
     )
 
 
-def with_challenge(
+def with_grant(
     db: Session,
     token: str,
-    challenge: str,
+    grant: str,
     game_name: str,
     partner_id: int | None = None,
     namespace_id: int | None = None,
 ) -> tuple[Users, Profiles, SubProfiles] | None:
-    """PeerChat and SOAP send the partner challenge directly, unlike GP."""
+    """Check the issuer binding after the device has verified the player."""
 
-    if not challenge:
+    if not grant:
         return None
     record = service.resolve(db, token, partner_id, namespace_id)
-    if record is None or not hmac.compare_digest(
-        record.partner_challenge.encode(), challenge.encode()
-    ):
+    if record is None or not owns(grant, record.partner_challenge):
         return None
     return provision(db, record, game_name, None)
 
@@ -90,7 +88,7 @@ def _bind(
         # Provider metadata must never claim a pre-existing local email or password.
         user = Users(
             email=f"{secrets.token_hex(20)}@partner.invalid",
-            password="!partner:" + secrets.token_urlsafe(32),
+            account_grant="!partner:" + secrets.token_urlsafe(32),
             email_verified=False,
         )
         db.add(user)

@@ -2,11 +2,11 @@ CREATE SCHEMA bioware;
 
 CREATE TABLE bioware.biomaster_accounts (
     name text NOT NULL,
-    password_md5_hex text NOT NULL,
+    account_grant text NOT NULL,
+    grant_envelope text NOT NULL,
     email text,
     CONSTRAINT biomaster_accounts_email_check CHECK ((octet_length(email) <= 1024)),
-    CONSTRAINT biomaster_accounts_name_check CHECK (((octet_length(name) >= 1) AND (octet_length(name) <= 256))),
-    CONSTRAINT biomaster_accounts_password_md5_hex_check CHECK ((password_md5_hex ~ '^[a-f0-9]{32}$'::text))
+    CONSTRAINT biomaster_accounts_name_check CHECK (((octet_length(name) >= 1) AND (octet_length(name) <= 256)))
 );
 
 CREATE TABLE bioware.biomaster_availability (

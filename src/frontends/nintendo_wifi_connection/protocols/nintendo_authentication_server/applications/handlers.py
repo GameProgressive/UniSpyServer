@@ -1,4 +1,4 @@
-from frontends.library.passwords import derive, lookup
+from frontends.library.passwords import enroll, lookup, unlock
 from ..abstractions.handler import CmdHandlerBase
 from ..contracts import requests, responses, results
 
@@ -19,6 +19,10 @@ class NASHandler(CmdHandlerBase):
                 and "\ufffd" not in raw
                 and action in ("acctcreate", "login", "svcloc")
             ):
-                salt = lookup(self) if action != "acctcreate" else ""
-                fields["passwd"] = derive(raw.encode(), salt).hex()
+                if action == "acctcreate":
+                    fields["passwd"], self.fields["grant_envelope"] = enroll(
+                        "nas", raw.encode()
+                    )
+                else:
+                    fields["passwd"] = unlock("nas", raw.encode(), lookup(self))
         super()._data_operate()

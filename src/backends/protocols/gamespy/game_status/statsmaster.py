@@ -1,11 +1,8 @@
 """Process final, authenticated GameStats reports with native Python rules."""
 
-import json
 import re
 from collections.abc import Callable
 from datetime import UTC, datetime
-from functools import lru_cache
-from pathlib import Path
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
@@ -13,7 +10,6 @@ from sqlalchemy.orm import Session
 from backends.library.database.gamespy import GameStatusSnapShot, Profiles, Users
 from backends.library.database.statsmaster import StatsProcessor, StatsScore
 from backends.services import game_auth
-from core.settings import runtime_options
 
 _HANDICAPS = (
     12,
@@ -36,19 +32,25 @@ _HANDICAPS = (
 _LOAD = Callable[[int, int], dict]
 
 
-@lru_cache(maxsize=1)
-def _profile_keys(path: str) -> dict[str, str]:
-    """Optional operator-managed GameStats credentials, loaded once per worker."""
-    try:
-        keys = json.loads(Path(path).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        raise RuntimeError("Cannot load GameStats key file") from None
-    if not isinstance(keys, dict) or any(
-        not pid.isdecimal() or not isinstance(secret, str) or not secret
-        for pid, secret in keys.items()
+def profile_grants() -> dict[str, dict[str, str]] | None:
+    import json
+    from pathlib import Path
+    from core.settings import runtime_options
+
+    path = runtime_options.get("UNISPY_GAMESTATS_KEYS_FILE")
+    if not path:
+        return None
+    records = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(records, dict) or any(
+        not pid.isdecimal()
+        or not isinstance(item, dict)
+        or not all(
+            isinstance(item.get(k), str) and item[k] for k in ("grant", "envelope")
+        )
+        for pid, item in records.items()
     ):
-        raise RuntimeError("Invalid GameStats key file")
-    return keys
+        raise ValueError("Expected device-prepared statistics grants")
+    return records
 
 
 def _verified(
@@ -72,14 +74,17 @@ def _verified(
             players[key[4:]] = pid
     if not players:
         raise ValueError("missing player")
-    key_file = runtime_options.get("UNISPY_GAMESTATS_KEYS_FILE")
-    keys = _profile_keys(key_file) if key_file else None
-    secrets = {
-        pid: keys.get(str(pid))
-        if keys is not None
-        else (password if password and game_auth.allows_password(password) else None)
+    independent = profile_grants()
+    grants = {
+        pid: (
+            independent.get(str(pid), {}).get("grant")
+            if independent is not None
+            else (
+                password if password and game_auth.allows_password(password) else None
+            )
+        )
         for pid, password in db.execute(
-            select(Profiles.id, Users.password)
+            select(Profiles.id, Users.account_grant)
             .join(Users)
             .where(
                 Profiles.id.in_(players.values()),
@@ -90,7 +95,7 @@ def _verified(
         )
     }
     for slot, pid in players.items():
-        expected = secrets.get(pid)
+        expected = grants.get(pid)
         if not expected or candidates.get(str(pid)) != expected:
             raise ValueError("unverified player")
         fields[f"id_{slot}"] = str(pid)

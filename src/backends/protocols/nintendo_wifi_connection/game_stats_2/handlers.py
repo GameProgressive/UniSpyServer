@@ -127,7 +127,7 @@ def _client(
     except ValueError:
         return _reply(b"invalid Gamestats2 profile ID", 400)
     now = int(time.time())
-    if "hash" not in query:
+    if not request.redeem_lease:
         try:
             ttl = _uint(
                 runtime_options.get(_PREFIX + "CHALLENGE_TTL_SECS", "120"),
@@ -136,14 +136,14 @@ def _client(
             )
         except ValueError:
             return _reply(b"Gamestats2 configuration unavailable", 500)
-        if not re.fullmatch("[0-9a-f]{40}", request.expected_proof):
+        if len(request.lease_id) != 32:
             return _reply(b"invalid challenge", 400)
-        if not data.issue(db, title, endpoint, pid, request.expected_proof, now, ttl):
+        if not data.issue(db, title, endpoint, pid, request.lease_id, now, ttl):
             return _reply(b"Gamestats2 storage unavailable", 500)
         return _reply(b"")
     if not request.has_data:
         return _reply(b"missing Gamestats2 data", 400)
-    if not data.consume(db, title, endpoint, pid, query["hash"], now):
+    if not data.consume(db, title, endpoint, pid, request.lease_id, now):
         return _reply(b"invalid Gamestats2 challenge", 403)
     command = request.upload if endpoint.startswith("put") else request.ranking
     if command is None:

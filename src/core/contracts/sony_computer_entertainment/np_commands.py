@@ -22,6 +22,7 @@ ACTIONS = {
 
 
 class Command(Message):
+    grant_envelope: str = ""
     operation: str
     code: int | None = Field(default=None, ge=0, le=65535)
     values: list[str] = Field(default_factory=list, repr=False, max_length=5)
@@ -102,12 +103,12 @@ class LogoutResult(Reply):
 
 
 class LoginRequest(Command):
-    salt_lookup: bool = False
+    envelope_lookup: bool = False
     operation: Literal["Login"]
 
 
 class LoginResult(Reply):
-    password_salt: str = ""
+    grant_envelope: str = ""
     operation: Literal["Login"] = "Login"
 
 

@@ -136,7 +136,8 @@ def select_fesl_personas(db: Session, params):
             EaFeslAccounts.account_profile_id,
             EaFeslAccounts.login,
             EaFeslAccounts.email,
-            EaFeslAccounts.password_verifier,
+            EaFeslAccounts.account_grant,
+            EaFeslAccounts.grant_envelope,
             EaFeslAccounts.display_name,
             EaFeslAccounts.country,
             EaFeslAccounts.country_description,
@@ -334,7 +335,8 @@ def select_fesl_sessions_reply(db: Session, params):
             EaFeslAccounts.account_profile_id,
             EaFeslAccounts.login,
             EaFeslAccounts.email,
-            EaFeslAccounts.password_verifier,
+            EaFeslAccounts.account_grant,
+            EaFeslAccounts.grant_envelope,
             EaFeslAccounts.display_name,
             EaFeslAccounts.country,
             EaFeslAccounts.country_description,
@@ -393,7 +395,7 @@ def create_linked_account(
                     account_profile_id=profile,
                     login=name,
                     email=email,
-                    password_verifier=verifier,
+                    account_grant=verifier,
                     display_name=name,
                 )
             )

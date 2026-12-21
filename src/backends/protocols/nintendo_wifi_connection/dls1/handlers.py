@@ -1,7 +1,7 @@
 """Nintendo DLS1 title policies, downloadable content and NAS day selection."""
 
 import base64
-import hmac
+from backends.services.account_grants import owns
 import re
 import time
 from datetime import datetime
@@ -39,7 +39,8 @@ class _Policy(BaseModel):
     gamecd: str
     selection_mode: Literal["standard", "token_date_single"]
     force_single_count: bool
-    password_hash: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    account_grant: str | None = None
+    grant_envelope: str | None = None
     enabled: bool | None = None
 
 
@@ -64,7 +65,9 @@ def _valid_filename(name: str) -> bool:
 
 
 def _policy(db: Session, env: str, data: _Policy) -> DLS1Result:
-    if not _CODE.fullmatch(data.gamecd):
+    if not _CODE.fullmatch(data.gamecd) or bool(data.grant_envelope) != bool(
+        data.account_grant
+    ):
         return DLS1Result(status=400)
     storage.insert_dls1_policies(
         db,
@@ -73,7 +76,8 @@ def _policy(db: Session, env: str, data: _Policy) -> DLS1Result:
             "code": data.gamecd.upper(),
             "mode": data.selection_mode,
             "single": data.force_single_count,
-            "digest": data.password_hash,
+            "digest": data.account_grant,
+            "envelope": data.grant_envelope,
             "enabled": data.enabled is not False,
         },
     )
@@ -203,21 +207,21 @@ def _download(db: Session, env: str, request: fnt.DLS1Request) -> DLS1Result:
         "c": fields.get("attr3", ""),
     }
     policy = storage.select_dls1_policies(db, args).one_or_none()
+    if request.envelope_lookup:
+        return DLS1Result(
+            grant_envelope=(
+                (policy.grant_envelope or "") if policy and policy.enabled else ""
+            )
+        )
     if policy is None:
         if runtime_options.get(
             "UNISPY_DLS1_REQUIRE_TITLE_POLICY", "false"
         ).strip().lower() not in ("false", "0", "no", "off"):
             return DLS1Result(status=403, headers=headers)
     else:
-        password = fields.get("passwd", "")
         if not policy.enabled or (
-            policy.password_hash is not None
-            and (
-                not password
-                or not hmac.compare_digest(
-                    password.encode(), policy.password_hash.encode()
-                )
-            )
+            policy.account_grant is not None
+            and not owns(fields.get("passwd", ""), policy.account_grant)
         ):
             return DLS1Result(status=403, headers=headers)
 

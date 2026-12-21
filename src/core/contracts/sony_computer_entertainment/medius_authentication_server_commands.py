@@ -100,12 +100,12 @@ class CreateAccountResult(Reply):
 
 
 class LoginRequest(Command):
-    salt_lookup: bool = False
+    envelope_lookup: bool = False
     operation: Literal["Login"]
 
 
 class LoginResult(Reply):
-    password_salt: str = ""
+    grant_envelope: str = ""
     operation: Literal["Login"] = "Login"
 
 

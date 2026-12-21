@@ -420,7 +420,7 @@ class LoginPreAuthHandler(HandlerBase):
         else:
             if len(req.auth_token) == 24 and req.auth_token.endswith("__"):
                 raise LoginFailedException("Expired GP login ticket")
-            account = partner.with_challenge(
+            account = partner.with_grant(
                 self._session, req.auth_token, req.partner_challenge, req.game_name
             )
             if account is None:
@@ -609,9 +609,11 @@ class WhoHandler(HandlerBase):
                     user_name=row.user_name,
                     nick_name=row.display_name,
                     channel_name=row.channel_name,
-                    public_ip_addr=str(row.remote_ip)
-                    if row.display_name == user.display_name
-                    else "unispy.net",
+                    public_ip_addr=(
+                        str(row.remote_ip)
+                        if row.display_name == user.display_name
+                        else "unispy.net"
+                    ),
                     role=ChannelMemberRole(row.role),
                     member_modes=[ChannelMemberMode(m) for m in row.member_modes],
                 )

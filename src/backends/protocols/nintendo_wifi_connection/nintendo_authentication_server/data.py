@@ -1,6 +1,6 @@
 """PostgreSQL NAS storage. The HTTP router owns the request transaction."""
 
-import re
+from backends.services.account_grants import owns
 import secrets
 from datetime import timedelta
 
@@ -31,21 +31,21 @@ def _require_password() -> bool:
     }
 
 
-def password_salt(db: Session, userid: int) -> str:
+def grant_envelope(db: Session, userid: int) -> str:
     if not 0 < userid < MAX_USER_ID:
         return ""
     value = db.scalar(
-        sa.select(DwcNasAccounts.password_salt).where(DwcNasAccounts.userid == userid)
+        sa.select(DwcNasAccounts.grant_envelope).where(DwcNasAccounts.userid == userid)
     )
-    return bytes(value).hex() if value else ""
+    return value or ""
 
 
-def create_account(db: Session, password: str) -> int | None:
+def create_account(db: Session, password: str, envelope: str) -> int | None:
     salt = digest = None
     if _require_password():
-        if not re.fullmatch("[0-9a-f]{96}", password):
+        if not password or not envelope:
             return None
-        salt, digest = bytes.fromhex(password[:32]), bytes.fromhex(password[32:])
+        salt, digest = envelope, password
     for _ in range(8):
         userid = secrets.randbelow(MAX_USER_ID - 1) + 1
         if db.scalar(
@@ -53,8 +53,8 @@ def create_account(db: Session, password: str) -> int | None:
             .values(
                 {
                     "userid": sa.bindparam("userid"),
-                    "password_salt": sa.bindparam("salt"),
-                    "password_hash": sa.bindparam("digest"),
+                    "grant_envelope": sa.bindparam("salt"),
+                    "account_grant": sa.bindparam("digest"),
                 }
             )
             .on_conflict_do_nothing()
@@ -68,7 +68,7 @@ def create_account(db: Session, password: str) -> int | None:
 
 def authenticate(db: Session, userid: int, password: str) -> bool:
     row = db.execute(
-        sa.select(DwcNasAccounts.password_salt, DwcNasAccounts.password_hash)
+        sa.select(DwcNasAccounts.grant_envelope, DwcNasAccounts.account_grant)
         .select_from(DwcNasAccounts)
         .where(DwcNasAccounts.userid == sa.bindparam("userid"))
         .with_for_update(read=True),
@@ -76,13 +76,10 @@ def authenticate(db: Session, userid: int, password: str) -> bool:
     ).one_or_none()
     if row is None:
         return False
-    if row.password_salt is None:
+    if row.grant_envelope is None:
         return not _require_password()
     # Never silently downgrade an account created in password-required mode.
-    return secrets.compare_digest(
-        password.encode(),
-        (bytes(row.password_salt) + bytes(row.password_hash)).hex().encode(),
-    )
+    return owns(password, row.account_grant)
 
 
 def save_profile(db: Session, userid: int, fields: dict[str, str]) -> None:

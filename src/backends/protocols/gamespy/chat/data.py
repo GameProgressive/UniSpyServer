@@ -51,7 +51,7 @@ def resolve_chat_login(
         .join(Profiles, Users.id == Profiles.user_id)
         .join(SubProfiles, Profiles.id == SubProfiles.profile_id)
         .where(
-            Users.password == password_hash,
+            Users.account_grant == password_hash,
             local_accounts(),
             Users.banned.is_(False),
             Users.deleted.is_(False),
@@ -115,7 +115,7 @@ def nick_and_email_login(
         .where(
             Users.email == email,
             Profiles.nick == nick_name,
-            Users.password == password_hash,
+            Users.account_grant == password_hash,
         )
         .first()
     )

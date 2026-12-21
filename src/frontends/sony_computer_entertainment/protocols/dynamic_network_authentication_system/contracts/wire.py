@@ -162,7 +162,11 @@ def exchange(name, request: Request, send) -> Response:
             if len(body) >= 184:
                 data.token_hash = sha256(body[56:64]).digest()
             elif len(body) >= 36 and data.kind in OTHERS[1:]:
-                data.challenge = body[4:36]
+                from frontends.verification.local import credential
+
+                token_ref = credential("dnas", body[4:36].hex())
+                if token_ref:
+                    data.token_hash = bytes.fromhex(token_ref)
         request = request.model_copy(update={"body": b""})
     out = send(request, data)
     try:
@@ -176,13 +180,21 @@ def exchange(name, request: Request, send) -> Response:
             out = send(request, data)
             if out.layout != "connect":
                 raise ValueError("Session refused")
+            from frontends.verification.local import remember
+
+            remember("dnas", data.challenge.hex(), data.token_hash.hex())
             out.body = rendered
         elif out.layout == "template":
             out.body = wrap(body, out.body, material())
         elif out.layout == "follow":
+            import hmac
+
+            echoed = len(body) < 184
+            if echoed and not hmac.compare_digest(body[4:36], out.body):
+                raise ValueError("Session challenge mismatch")
             tail = (
                 material(short=True).short_tail
-                if data.challenge and data.kind == OTHERS[2]
+                if echoed and data.kind == OTHERS[2]
                 else None
             )
             out.body = others(body, out.body, tail)

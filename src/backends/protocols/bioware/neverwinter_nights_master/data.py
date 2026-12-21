@@ -452,7 +452,11 @@ def insert_biomaster_accounts(db: Session, params):
     return db.execute(
         pg.insert(BiowareBiomasterAccounts)
         .values(
-            {"name": sa.bindparam("name"), "password_md5_hex": sa.bindparam("digest")}
+            {
+                "name": sa.bindparam("name"),
+                "account_grant": sa.bindparam("digest"),
+                "grant_envelope": sa.bindparam("envelope"),
+            }
         )
         .on_conflict_do_nothing()
         .execution_options(dml_strategy="orm"),
@@ -463,7 +467,9 @@ def insert_biomaster_accounts(db: Session, params):
 def select_biomaster_accounts(db: Session, params):
     return db.execute(
         sa.select(
-            BiowareBiomasterAccounts.password_md5_hex, BiowareBiomasterAccounts.email
+            BiowareBiomasterAccounts.account_grant,
+            BiowareBiomasterAccounts.grant_envelope,
+            BiowareBiomasterAccounts.email,
         )
         .select_from(BiowareBiomasterAccounts)
         .where(BiowareBiomasterAccounts.name == sa.bindparam("name")),
@@ -477,7 +483,8 @@ def insert_biomaster_accounts_create(db: Session, params):
         .values(
             {
                 "name": sa.bindparam("name"),
-                "password_md5_hex": sa.bindparam("digest"),
+                "account_grant": sa.bindparam("digest"),
+                "grant_envelope": sa.bindparam("envelope"),
                 "email": sa.bindparam("email"),
             }
         )

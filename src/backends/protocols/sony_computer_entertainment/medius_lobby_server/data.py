@@ -116,6 +116,7 @@ def insert_mls_game_worlds(db: Session, params):
                 "game_host_type",
                 "attributes",
                 "game_password",
+                "grant_envelope",
             ],
             sa.select(
                 sa.bindparam("app"),
@@ -132,6 +133,7 @@ def insert_mls_game_worlds(db: Session, params):
                 sa.bindparam("host"),
                 sa.bindparam("attrs"),
                 sa.bindparam("password"),
+                sa.bindparam("envelope"),
             ).where(
                 sa.and_(
                     (
@@ -212,6 +214,7 @@ def select_mls_game_worlds_join(db: Session, params):
             SceMlsGameWorlds.world_id,
             SceMlsGameWorlds.status,
             SceMlsGameWorlds.game_password,
+            SceMlsGameWorlds.grant_envelope,
             SceMlsGameWorlds.max_players,
         )
         .select_from(SceMlsGameWorlds)

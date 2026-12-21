@@ -6,3 +6,5 @@ class WiiConnect24Result(NintendoHttpResultBase):
 
     mail_check: tuple[str, int, int, str] | None = None
     delivery: tuple[list[bytes], int, int] | None = None
+
+    grant_envelope: str = ""

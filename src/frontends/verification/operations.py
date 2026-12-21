@@ -3,8 +3,6 @@
 import hashlib
 import hmac
 import re
-from base64 import b64encode
-from frontends.library.passwords import derive
 
 from core.contracts.presence_connection_manager.enums import LoginType
 from .login import generate_proof
@@ -87,20 +85,3 @@ def statistics(
 def nwn(stored: str, salt: bytes, proof: bytes) -> bool:
     expected = hashlib.md5(stored.encode() + salt, usedforsecurity=False).hexdigest()
     return hmac.compare_digest(expected.encode(), proof)
-
-
-def fesl(password: str) -> str:
-    candidate = derive(password.encode())
-    salt, digest = candidate[:16], candidate[16:]
-    return (
-        "$fesl$pbkdf2-sha256$v1$600000$"
-        + b64encode(salt).decode()
-        + "$"
-        + b64encode(digest).decode()
-    )
-
-
-def medius(password: str, salt_hex: str) -> str:
-    if not salt_hex:
-        raise ValueError("Missing Medius salt")
-    return derive(password.encode(), salt_hex).hex()

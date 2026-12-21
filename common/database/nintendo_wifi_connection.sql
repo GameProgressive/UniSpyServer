@@ -27,11 +27,12 @@ CREATE TABLE dwc.dls1_policies (
     gamecd text NOT NULL,
     selection_mode text NOT NULL,
     force_single_count boolean DEFAULT false NOT NULL,
-    password_hash text,
+    account_grant text,
+    grant_envelope text,
     enabled boolean DEFAULT true NOT NULL,
     CONSTRAINT dls1_policies_environment_check CHECK ((environment = ANY (ARRAY['development'::text, 'production'::text]))),
     CONSTRAINT dls1_policies_gamecd_check CHECK ((gamecd ~ '^[0-9A-Z]{4}$'::text)),
-    CONSTRAINT dls1_policies_password_hash_check CHECK ((password_hash ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT dls1_grant_pair CHECK ((account_grant IS NULL) = (grant_envelope IS NULL)),
     CONSTRAINT dls1_policies_selection_mode_check CHECK ((selection_mode = ANY (ARRAY['standard'::text, 'token_date_single'::text])))
 );
 
@@ -49,7 +50,7 @@ CREATE TABLE dwc.gamestats2_challenges (
     title text NOT NULL,
     endpoint text NOT NULL,
     pid bigint NOT NULL,
-    expected_hash character(40) NOT NULL,
+    lease_id text NOT NULL,
     expires_at bigint NOT NULL,
     CONSTRAINT gamestats2_challenges_pid_check CHECK (((pid >= 0) AND (pid <= '4294967295'::bigint)))
 );
@@ -257,11 +258,10 @@ CREATE TABLE dwc.mkw_regions (
 
 CREATE TABLE dwc.nas_accounts (
     userid bigint NOT NULL,
-    password_salt bytea,
-    password_hash bytea,
+    grant_envelope text,
+    account_grant text,
     created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    CONSTRAINT nas_accounts_check CHECK (((password_salt IS NULL) = (password_hash IS NULL))),
-    CONSTRAINT nas_accounts_check1 CHECK (((octet_length(password_salt) = 16) AND (octet_length(password_hash) = 32))),
+    CONSTRAINT nas_accounts_check CHECK ((grant_envelope IS NULL) = (account_grant IS NULL)),
     CONSTRAINT nas_accounts_userid_check CHECK (((userid > 0) AND (userid < '8796093022208'::bigint)))
 );
 
@@ -470,7 +470,8 @@ CREATE TABLE dwc.wapp_assets (
 
 CREATE TABLE dwc.wc24_accounts (
     mlid text NOT NULL,
-    password_hash text NOT NULL,
+    account_grant text NOT NULL,
+    grant_envelope text NOT NULL,
     mlchkid_hash text NOT NULL,
     disabled boolean DEFAULT false NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,

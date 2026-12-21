@@ -91,7 +91,11 @@ class LoginRemoteAuthRequest(fnt.LoginRemoteAuthRequest, RequestBase):
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
         data_dict["auth_token"] = data.str_mapping["authtoken"]
-        data_dict["challenge"] = data.str_mapping["challenge"]
+        from frontends.verification.login import partner_binding
+
+        data_dict["challenge"] = partner_binding(
+            data_dict["auth_token"], data.str_mapping["challenge"]
+        )
 
         data = LoginRemoteAuthRequest(**data_dict)
         return data
@@ -103,7 +107,7 @@ class LoginUniqueNickRequest(fnt.LoginUniqueNickRequest, RequestBase):
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
         data_dict["uniquenick"] = data.str_mapping["uniquenick"]
-        data_dict["password"] = data._parse_password()
+        data_dict["password"] = LoginProfileRequest._profile_password(data)
         data = LoginUniqueNickRequest(**data_dict)
         return data
 
@@ -116,7 +120,7 @@ class CreateUserAccountRequest(fnt.CreateUserAccountRequest, RequestBase):
         data_dict["email"] = data.str_mapping["email"]
         data_dict["nick"] = data.str_mapping["profilenick"]
         data_dict["uniquenick"] = data.str_mapping["uniquenick"]
-        data_dict["password"] = data._parse_password()
+        data_dict["password"] = LoginProfileRequest._profile_password(data)
         data = CreateUserAccountRequest(**data_dict)
         return data
 

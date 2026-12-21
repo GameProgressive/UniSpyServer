@@ -2,5 +2,7 @@ from . import http as http
 
 
 class NASRequest(http.Request):
+    grant_envelope: str = ""
     fields: dict[str, str] | None = None
-    salt_lookup: bool = False
+    partner_grant: str = ""
+    envelope_lookup: bool = False

@@ -123,7 +123,7 @@ class GameAuthTests(TestCase):
             patch.object(account.credentials, "verify", return_value=False) as verify,
         ):
             lookup.return_value.mappings.return_value.all.return_value = [
-                {"password_verifier": "local"}
+                {"account_grant": "local"}
             ]
             frame = Frame(
                 kind="acct", identifier=1, fields={"name": "user", "password": "123456"}

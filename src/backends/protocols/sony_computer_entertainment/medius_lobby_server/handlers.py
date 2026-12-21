@@ -313,7 +313,7 @@ class JoinGameHandler(ServiceHandler):
 
     def _data_operate(self) -> None:
         request = self._request.data
-        if not request.salt_lookup:
+        if not request.envelope_lookup:
             return super()._data_operate()
         db = self._session
         ch = load(db, request, "mls")
@@ -325,13 +325,13 @@ class JoinGameHandler(ServiceHandler):
             )
             salt = next(
                 (
-                    r.game_password[:32]
+                    r.grant_envelope
                     for r in rows
                     if r.world_id == world and r.game_password
                 ),
                 "",
             )
-        self._result = api.JoinGameResult(password_salt=salt)
+        self._result = api.JoinGameResult(grant_envelope=salt)
 
 
 class ReportGameHandler(ServiceHandler):

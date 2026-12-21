@@ -1,4 +1,4 @@
-"""Derive local account verifiers without transferring console passwords."""
+"""Unlock device-wrapped account grants without transferring game passwords."""
 
 import hashlib
 import secrets
@@ -17,5 +17,31 @@ def derive(raw: bytes, salt_hex: str = "", *, rounds: int = 600_000) -> bytes:
 
 def lookup(handler) -> str:
     # The caller removes the password first. Do not retry the final mutation.
-    response = handler.send(handler.path, handler.fields | {"salt_lookup": True})
-    return handler.result_type.model_validate(response).password_salt
+    response = handler.send(handler.path, handler.fields | {"envelope_lookup": True})
+    return handler.result_type.model_validate(response).grant_envelope
+
+
+def enroll(service: str, raw: bytes) -> tuple[str, str]:
+    """Bind an independent account grant to a local password."""
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+    material = derive(raw)
+    nonce = secrets.token_bytes(12)
+    grant = secrets.token_bytes(32)
+    sealed = AESGCM(material[16:]).encrypt(nonce, grant, service.encode())
+    return grant.hex(), (material[:16] + nonce + sealed).hex()
+
+
+def unlock(service: str, raw: bytes, envelope: str) -> str:
+    """Invalid credentials yield no grant, including corrupt or legacy records."""
+    from cryptography.exceptions import InvalidTag
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+    try:
+        data = bytes.fromhex(envelope)
+        if len(data) != 76:
+            return ""
+        key = derive(raw, data[:16].hex())[16:]
+        return AESGCM(key).decrypt(data[16:28], data[28:], service.encode()).hex()
+    except (ValueError, InvalidTag):
+        return ""

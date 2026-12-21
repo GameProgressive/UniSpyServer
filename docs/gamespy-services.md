@@ -200,14 +200,14 @@ Custom floating-point fields and external Arena ladder updates are unsupported.
 The game must be enabled in the game catalog and know its title secret.
 GameStats verifies each participant before scoring final reports. The SDK
 computes its proof from a player secret and the match challenge. By default
-the frontend uses its local `gamestats` entry for the profile and the backend compares the prepared candidate with the stored account value. A GP password digest cannot verify
-a proof built from the original cleartext password.
+the frontend uses the local `gamestats` entry to check the proof and unlock
+the player's account grant. A GP password digest cannot verify a proof built
+from the original cleartext password.
 
-For independent GameStats credentials, set `common/credentials/gamespy/gamestats.keys_file` on
-all backend workers and the management process. Use a private JSON object
-mapping decimal profile IDs to dedicated secret strings. Give clients the
-matching GameStats secret. Do not store GP passwords in this file. When set,
-profiles without a key fail verification. Restart workers after rotation.
+For independent GameStats credentials, use [offline conversion](configuration.md#offline-conversion-on-the-player-device)
+and point `common/credentials/gamespy/gamestats.keys_file` at the prepared
+file on all workers. Only the frontend needs the original player secret.
+When configured, profiles without an entry fail verification.
 Historical verification results are retained across rebuilds.
 
 Built-in Python rules are bound to st_highscore, st_rank, thugpc and thug2pc.

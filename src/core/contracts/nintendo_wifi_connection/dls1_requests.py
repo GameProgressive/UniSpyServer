@@ -4,4 +4,4 @@ from . import http as http
 
 
 class DLS1Request(http.FlatRequest, web_command.WebCommand):
-    pass
+    envelope_lookup: bool = False

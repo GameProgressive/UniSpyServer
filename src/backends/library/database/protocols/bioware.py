@@ -11,7 +11,8 @@ class BiowareBiomasterAccounts(ProtocolBase):
     __tablename__ = "biomaster_accounts"
     __table_args__: ClassVar = {"schema": "bioware"}
     name = mapped_column(sa.Text, primary_key=True)
-    password_md5_hex = mapped_column(sa.Text, nullable=False)
+    account_grant = mapped_column(sa.Text, nullable=False)
+    grant_envelope = mapped_column(sa.Text, nullable=False)
     email = mapped_column(sa.Text, nullable=True)
 
 

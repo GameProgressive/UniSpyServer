@@ -1,5 +1,5 @@
 import hashlib
-import hmac
+from backends.services.account_grants import owns
 import re
 import secrets
 from datetime import UTC, datetime
@@ -48,7 +48,7 @@ def is_user_exist(
             SubProfiles.partner_id == partner_id,
             SubProfiles.namespace_id == namespace_id,
             Users.email == email,
-            Users.password == password,
+            Users.account_grant == password,
         )
         .first()
     )
@@ -87,7 +87,7 @@ def authenticate_profile(
     if row is None:
         return None
     user, profile, sub = row
-    if not hmac.compare_digest(user.password, password):
+    if not owns(password, user.account_grant):
         return None
     if (sub.cd_key_enc or cdkey) and sub.cd_key_enc != cdkey:
         return None
@@ -115,7 +115,7 @@ def get_info_by_uniquenick(
         .where(
             SubProfiles.unique_nick == uniquenick,
             SubProfiles.partner_id == partner_id,
-            Users.password == password,
+            Users.account_grant == password,
             local_accounts(),
             Users.deleted.is_(False),
             Users.banned.is_(False),

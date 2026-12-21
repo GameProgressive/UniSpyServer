@@ -1,4 +1,4 @@
-from frontends.library.passwords import derive, lookup
+from frontends.library.passwords import enroll, lookup, unlock
 from ..abstractions.handler import CmdHandlerBase
 from ..contracts import requests, responses, results
 
@@ -87,13 +87,13 @@ class CreateGameHandler(CmdHandlerBase):
     _result: results.CreateGameResult
 
     def _data_operate(self):
-        from base64 import urlsafe_b64decode, urlsafe_b64encode
+        from base64 import urlsafe_b64decode
 
         item = self.fields["application"]
-        if raw := item["game_password"]:
-            item["game_password"] = urlsafe_b64encode(
-                derive(urlsafe_b64decode(raw), rounds=100000)
-            ).decode()
+        if raw := item.pop("game_password", ""):
+            item["password"], item["grant_envelope"] = enroll(
+                "mls", urlsafe_b64decode(raw)
+            )
         super()._data_operate()
 
 
@@ -103,14 +103,11 @@ class JoinGameHandler(CmdHandlerBase):
     _result: results.JoinGameResult
 
     def _data_operate(self):
-        from base64 import urlsafe_b64decode, urlsafe_b64encode
+        from base64 import urlsafe_b64decode
 
         item = self.fields["application"]
-        raw, item["game_password"] = item["game_password"], ""
-        if raw:
-            item["game_password"] = urlsafe_b64encode(
-                derive(urlsafe_b64decode(raw), lookup(self), rounds=100000)
-            ).decode()
+        if raw := item.pop("game_password", ""):
+            item["password"] = unlock("mls", urlsafe_b64decode(raw), lookup(self))
         super()._data_operate()
 
 

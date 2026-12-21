@@ -425,6 +425,16 @@ class ModeHandler(ChannelHandlerBase):
         self._temp_data["data"] = self._request.model_dump(
             mode="json", include={"channel_name", "changes"}
         )
+        from frontends.library.passwords import enroll
+        from core.contracts.chat.enums import ChannelMode
+
+        for change, entry in zip(
+            self._request.changes, self._temp_data["data"]["changes"]
+        ):
+            if change.mode == ChannelMode.PASSWORD_PROTECTED and isinstance(
+                change.value, str
+            ):
+                entry["value"] = ":".join(enroll("chat", change.value.encode()))
 
     def _request_check(self) -> None:
         super()._request_check()
@@ -555,7 +565,17 @@ class ControlHandler(CmdHandlerBase):
         super()._prepare_data()
         info = self._client.info
         if self._request.command_name == CommandName.OPER:
+            from frontends.verification.accounts import account
+
             info.operator_id = None
+            irc = self._temp_data["data"]["irc"]
+            args = irc["params"]
+            if len(args) >= 3:
+                args[2] = account(self._temp_data["info"], args[2], email=args[1])
+            elif len(args) == 2 and irc.get("trailing"):
+                irc["trailing"] = account(
+                    self._temp_data["info"], irc["trailing"], email=args[1]
+                )
         self._temp_data["data"].update(
             profile_id=info.login_profile_id, operator_id=info.operator_id
         )

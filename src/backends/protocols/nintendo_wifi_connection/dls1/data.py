@@ -15,7 +15,8 @@ def insert_dls1_policies(db: Session, params):
             "gamecd": sa.bindparam("code"),
             "selection_mode": sa.bindparam("mode"),
             "force_single_count": sa.bindparam("single"),
-            "password_hash": sa.bindparam("digest"),
+            "account_grant": sa.bindparam("digest"),
+            "grant_envelope": sa.bindparam("envelope"),
             "enabled": sa.bindparam("enabled"),
         }
     )
@@ -25,7 +26,8 @@ def insert_dls1_policies(db: Session, params):
             set_={
                 "selection_mode": incoming.excluded.selection_mode,
                 "force_single_count": incoming.excluded.force_single_count,
-                "password_hash": incoming.excluded.password_hash,
+                "account_grant": incoming.excluded.account_grant,
+                "grant_envelope": incoming.excluded.grant_envelope,
                 "enabled": incoming.excluded.enabled,
             },
         ).execution_options(dml_strategy="orm"),
@@ -85,7 +87,8 @@ def select_dls1_policies(db: Session, params):
         sa.select(
             DwcDls1Policies.selection_mode,
             DwcDls1Policies.force_single_count,
-            DwcDls1Policies.password_hash,
+            DwcDls1Policies.account_grant,
+            DwcDls1Policies.grant_envelope,
             DwcDls1Policies.enabled,
         )
         .select_from(DwcDls1Policies)

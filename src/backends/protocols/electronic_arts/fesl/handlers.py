@@ -20,11 +20,11 @@ from . import responses as res
 def _hello(server: bool, domain: str, timeout: int) -> dict[str, object]:
     return {
         "domainPartition.domain": domain,
-        "domainPartition.subDomain": runtime_options.get(
-            "UNISPY_FESL_SERVER_SUBDOMAIN", "bfwest-server"
-        )
-        if server
-        else runtime_options.get("UNISPY_FESL_CLIENT_SUBDOMAIN", "bfwest-dedicated"),
+        "domainPartition.subDomain": (
+            runtime_options.get("UNISPY_FESL_SERVER_SUBDOMAIN", "bfwest-server")
+            if server
+            else runtime_options.get("UNISPY_FESL_CLIENT_SUBDOMAIN", "bfwest-dedicated")
+        ),
         "activityTimeoutSecs": timeout,
         "curTime": datetime.now(UTC).strftime("%b-%d-%Y %H:%M:%S UTC"),
         "messengerIp": runtime_options.get(
@@ -32,9 +32,11 @@ def _hello(server: bool, domain: str, timeout: int) -> dict[str, object]:
         ),
         "messengerPort": runtime_options.get("UNISPY_FESL_MESSENGER_PORT", "13505"),
         "theaterIp": runtime_options.get("UNISPY_FESL_THEATER_HOST", "127.0.0.1"),
-        "theaterPort": runtime_options.get("UNISPY_FESL_THEATER_SERVER_PORT", "18056")
-        if server
-        else runtime_options.get("UNISPY_FESL_THEATER_CLIENT_PORT", "18275"),
+        "theaterPort": (
+            runtime_options.get("UNISPY_FESL_THEATER_SERVER_PORT", "18056")
+            if server
+            else runtime_options.get("UNISPY_FESL_THEATER_CLIENT_PORT", "18275")
+        ),
     }
 
 
@@ -228,13 +230,15 @@ class LoginHandler(ServiceHandler):
 
     def _data_operate(self) -> None:
         request = self._request.data
-        if not request.salt_lookup:
+        if not request.envelope_lookup:
             return super()._data_operate()
         db = self._session
         salt = (
-            account.login_salt(db, request.frame.get("name")) if request.frame else ""
+            account.login_envelope(db, request.frame.get("name"))
+            if request.frame
+            else ""
         )
-        self._result = api.LoginResult(password_salt=salt)
+        self._result = api.LoginResult(grant_envelope=salt)
 
 
 class GameSpyPreAuthHandler(ServiceHandler):
@@ -243,7 +247,15 @@ class GameSpyPreAuthHandler(ServiceHandler):
     response: res.GameSpyPreAuthResponse
 
     def run(self, db: Session, request: fnt.RequestBase) -> Reply:
-        return _transaction(db, request, account.preauth)
+        if not isinstance(request, fnt.GameSpyPreAuthRequest):
+            raise ValueError("Expected a partner grant request")
+        return _transaction(
+            db,
+            request,
+            lambda db, cid, frame: account.preauth(
+                db, cid, frame, request.partner_grant
+            ),
+        )
 
 
 class GetPersonasHandler(ServiceHandler):

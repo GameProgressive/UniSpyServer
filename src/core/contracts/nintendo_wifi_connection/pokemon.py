@@ -3,7 +3,8 @@ from core.contracts.gateway import Message
 
 class Query(Message):
     configured: bool = False
-    expected_proof: str = ""
+    redeem_lease: bool = False
+    lease_id: str = ""
     size: int = 0
     search: tuple[int, int, int, int, int] | None = None
     criteria: tuple[int, int, int, int, int, int, int] | None = None

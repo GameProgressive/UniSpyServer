@@ -29,7 +29,8 @@ class DwcDls1Policies(ProtocolBase):
     gamecd = mapped_column(sa.Text, primary_key=True)
     selection_mode = mapped_column(sa.Text, nullable=False)
     force_single_count = mapped_column(sa.Boolean, nullable=False)
-    password_hash = mapped_column(sa.Text, nullable=True)
+    account_grant = mapped_column(sa.Text, nullable=True)
+    grant_envelope = mapped_column(sa.Text, nullable=True)
     enabled = mapped_column(sa.Boolean, nullable=False)
 
 
@@ -49,7 +50,7 @@ class DwcGamestats2Challenges(ProtocolBase):
     title = mapped_column(sa.Text, primary_key=True)
     endpoint = mapped_column(sa.Text, primary_key=True)
     pid = mapped_column(sa.BigInteger, primary_key=True)
-    expected_hash = mapped_column(sa.CHAR, nullable=False)
+    lease_id = mapped_column(sa.Text, nullable=False)
     expires_at = mapped_column(sa.BigInteger, nullable=False)
 
 
@@ -215,8 +216,8 @@ class DwcNasAccounts(ProtocolBase):
     __tablename__ = "nas_accounts"
     __table_args__: ClassVar = {"schema": "dwc"}
     userid = mapped_column(sa.BigInteger, primary_key=True)
-    password_salt = mapped_column(sa.LargeBinary, nullable=True)
-    password_hash = mapped_column(sa.LargeBinary, nullable=True)
+    grant_envelope = mapped_column(sa.Text, nullable=True)
+    account_grant = mapped_column(sa.Text, nullable=True)
     created_at = mapped_column(sa.DateTime(timezone=True), nullable=False)
 
 
@@ -388,7 +389,8 @@ class DwcWc24Accounts(ProtocolBase):
     __tablename__ = "wc24_accounts"
     __table_args__: ClassVar = {"schema": "dwc"}
     mlid = mapped_column(sa.Text, primary_key=True)
-    password_hash = mapped_column(sa.Text, nullable=False)
+    account_grant = mapped_column(sa.Text, nullable=False)
+    grant_envelope = mapped_column(sa.Text, nullable=False)
     mlchkid_hash = mapped_column(sa.Text, nullable=False)
     disabled = mapped_column(sa.Boolean, nullable=False)
     created_at = mapped_column(sa.DateTime(timezone=True), nullable=False)

@@ -49,6 +49,7 @@ class RegistryTests(unittest.TestCase):
 
     def grant(self, account="stable-account", persona="first"):
         return service.issue(
+            binding="test-grant",
             self.db,
             issuer=self.issuer,
             partner_id=11,

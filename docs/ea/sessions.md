@@ -15,7 +15,7 @@ For network deployments, enable FESL TLS on the frontend with `CONFIG.electronic
 
 ## Accounts and title data
 
-On the player device run `PYTHONPATH=src python -m frontends.verification.prepare fesl < "$PRIVATE_ACCOUNT_FILE" > accounts.prepared.json` with a restrictive umask. Transfer the prepared file privately. Run `PYTHONPATH=src python -m backends.protocols.electronic_arts.fesl.provision < accounts.prepared.json` on the backend host. The command imports a private JSON array of up to 8 MiB. Invalid accounts and duplicate identifiers roll back the batch. The importer writes salted PBKDF2-SHA256 verifiers. Protect the source file separately.
+On the player device run `PYTHONPATH=src python -m frontends.verification.prepare fesl < "$PRIVATE_ACCOUNT_FILE" > accounts.prepared.json` with a restrictive umask. Transfer the prepared file privately. Run `PYTHONPATH=src python -m backends.protocols.electronic_arts.fesl.provision < accounts.prepared.json` on the backend host. The command imports a private JSON array of up to 8 MiB. Invalid accounts and duplicate identifiers roll back the batch. The importer stores the prepared account grant and encrypted copy. Protect the source file separately.
 
 - Each source account requires `user_id`, `account_profile_id`, `login`, `email`, `password`, `display_name`, `country` and at least one persona in `personas` with `profile_id` and `name`.
 - Optional fields include `date_of_birth` with `day`, `month` and `year`, `game_features` and `entitlements`. The exact input types are defined in `src/backends/protocols/electronic_arts/fesl/provision.py`.

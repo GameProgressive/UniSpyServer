@@ -67,6 +67,7 @@ class PartnerLoginTests(unittest.TestCase):
         )
         self.nick = uuid4().hex[:12]
         self.token, self.challenge = service.issue(
+            binding="test-grant",
             self.db,
             issuer=self.issuer,
             partner_id=11,

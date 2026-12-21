@@ -1,8 +1,5 @@
 """The one-time GameStats query wrapper shared by Pokémon GTS and Plaza."""
 
-import hmac
-import base64
-import re
 import time
 
 import sqlalchemy as sa
@@ -33,7 +30,7 @@ def _error(reason: str) -> NintendoHttpPayload:
 
 
 def _challenge(
-    db: Session, path: str, pid: int, ttl: int, expected: str
+    db: Session, path: str, pid: int, ttl: int, token: str
 ) -> NintendoHttpPayload:
     # Serialize admission only. Atomic DELETE ... RETURNING consumes challenges
     # without blocking unrelated requests, even with multiple backend workers.
@@ -49,10 +46,8 @@ def _challenge(
         .execution_options(synchronize_session=False),
         {"now": now},
     )
-    if not re.fullmatch("[0-9a-f]{40}", expected):
-        return plain("invalid challenge", 400)
-    # Store the 20-byte expected response in the legacy varchar(32) column.
-    token = base64.b64encode(bytes.fromhex(expected)).decode()
+    if len(token) != 32:
+        return plain("invalid lease", 400)
     incoming = pg.insert(DwcPkmnWrapperTokens).from_select(
         ["path", "pid", "token", "expires_at"],
         sa.select(
@@ -104,14 +99,14 @@ def resolve(
 ) -> NintendoHttpPayload | tuple[int, bytes]:
     """Call only after matching a known route. Never trust a raw body as a PID proof."""
     pid = request.pid
-    if request.error == "pid" and request.proof is None:
+    if request.error == "pid" and not request.redeem_lease:
         return _error("pid")
     if not request.configured:
         return plain("unconfigured title", 503)
-    if request.proof is None:
+    if not request.redeem_lease:
         if request.error:
             return _error("data length")
-        return _challenge(db, request.path, pid, ttl, request.expected_proof)
+        return _challenge(db, request.path, pid, ttl, request.lease_id)
     result = db.execute(
         sa.delete(DwcPkmnWrapperTokens)
         .where(
@@ -128,10 +123,7 @@ def resolve(
         return _error("token not found")
     if result.expires_at <= int(time.time()):
         return _error("token expired")
-    supplied = request.proof
-    if not supplied.isascii() or not hmac.compare_digest(
-        supplied.lower(), base64.b64decode(result.token).hex()
-    ):
+    if not request.lease_id or request.lease_id != result.token:
         return _error("incorrect hash")
     if request.payload is None:
         return _error(request.error or "data length")

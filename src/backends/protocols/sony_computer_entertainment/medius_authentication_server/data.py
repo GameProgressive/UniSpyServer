@@ -14,7 +14,8 @@ def insert_mas_accounts(db: Session, params):
         .values(
             {
                 "username": sa.bindparam("name"),
-                "password": sa.bindparam("hash"),
+                "account_grant": sa.bindparam("grant"),
+                "grant_envelope": sa.bindparam("envelope"),
                 "account_type": sa.bindparam("kind"),
                 "created_at": sa.bindparam("created"),
             }
@@ -65,7 +66,8 @@ def find_account(db: Session, username: str):
     lookup = (
         sa.select(
             SceMasAccounts.accountid,
-            SceMasAccounts.password,
+            SceMasAccounts.account_grant,
+            SceMasAccounts.grant_envelope,
             SceMasAccounts.account_type,
         )
         .select_from(SceMasAccounts)

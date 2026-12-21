@@ -85,13 +85,17 @@ def exchange(name, request: Request, call) -> Response:
                         )
                     except ValueError:
                         params["room_error"] = "unavailable"
-        sensitive = club or "ppass" in params
+        sensitive = club or "ppass" in params or "passmd5" in params
         if password := params.get("ppass"):
             params["ppass"] = hashlib.md5(
                 password.encode(), usedforsecurity=False
             ).hexdigest()
         if sensitive:
-            pairs = [(k, v) for k, v in pairs if k.lower() not in ("ppass", "privpw")]
+            pairs = [
+                (k, v)
+                for k, v in pairs
+                if k.lower() not in ("ppass", "privpw", "passmd5")
+            ]
         data = ArcadeFields(pairs=pairs, params=params, size=len(request.body))
         if request.method == "POST" and request.path in (
             "/search/",

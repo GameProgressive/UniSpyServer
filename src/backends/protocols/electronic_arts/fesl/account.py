@@ -12,7 +12,7 @@ from backends.services.partner_auth import service, wire
 from core.contracts.electronic_arts.frames import Frame
 from core.settings import runtime_options
 
-from . import credentials
+from backends.services.account_grants import owns
 from . import data as storage
 
 Fields = dict[str, object]
@@ -23,11 +23,11 @@ _FAILED: Fields = {
 }
 
 
-def login_salt(db: Session, name: str) -> str:
+def login_envelope(db: Session, name: str) -> str:
     if game_auth.remote():
         return "remote"
     rows = storage.select_fesl_personas(db, {"login": name}).mappings().all()
-    return credentials.salt_hex(rows[0]["password_verifier"]) if len(rows) == 1 else ""
+    return rows[0]["grant_envelope"] if len(rows) == 1 else ""
 
 
 def login(db: Session, connection_id: str, frame: Frame) -> Fields:
@@ -37,11 +37,9 @@ def login(db: Session, connection_id: str, frame: Frame) -> Fields:
     accounts = storage.select_fesl_personas(db, {"login": login}).mappings().all()
     if len(accounts) > 1:
         return _FAILED
-    stored = accounts[0]["password_verifier"] if accounts else ""
+    stored = accounts[0]["account_grant"] if accounts else ""
     if game_auth.remote():
         if accounts and not stored.startswith(game_auth.PREFIX):
-            return _FAILED
-        if len(password) != 6 or not password.isascii() or not password.isdigit():
             return _FAILED
         verified = game_auth.redeem(login, "code", password, stored)
         if not verified:
@@ -61,7 +59,7 @@ def login(db: Session, connection_id: str, frame: Frame) -> Fields:
     elif (
         not accounts
         or not game_auth.allows_password(stored)
-        or not credentials.verify(password, stored)
+        or not owns(password, stored)
     ):
         return _FAILED
     account = accounts[0]
@@ -88,19 +86,17 @@ def login(db: Session, connection_id: str, frame: Frame) -> Fields:
             {
                 prefix + "gameFeatureId": feature["game_feature_id"],
                 prefix + "status": feature["status"],
-                prefix + "entitlementExpirationDays": feature[
-                    "entitlement_expiration_days"
-                ],
-                prefix + "entitlementExpirationDate": feature[
-                    "entitlement_expiration_date"
-                ],
+                prefix
+                + "entitlementExpirationDays": feature["entitlement_expiration_days"],
+                prefix
+                + "entitlementExpirationDate": feature["entitlement_expiration_date"],
                 prefix + "message": feature["message"],
             }
         )
     return fields
 
 
-def _preauth(db: Session, account: RowMapping) -> Fields:
+def _preauth(db: Session, account: RowMapping, grant: str) -> Fields:
     try:
         issuer = runtime_options["UNISPY_FESL_REMOTE_AUTH_ISSUER"]
         partner_id = int(runtime_options["UNISPY_FESL_GAMESPY_PARTNERID"])
@@ -126,7 +122,7 @@ def _preauth(db: Session, account: RowMapping) -> Fields:
     if total >= 16384 or by_profile >= 16:
         return _FAILED
     try:
-        ticket, challenge = service.issue(
+        ticket, _ = service.issue(
             db,
             issuer=issuer,
             partner_id=partner_id,
@@ -135,6 +131,7 @@ def _preauth(db: Session, account: RowMapping) -> Fields:
             profile_key=str(pid),
             nick=account["persona"] or account["display_name"],
             compact="fesl",
+            binding=grant,
             ttl=ttl,
         )
     except ValueError:
@@ -142,7 +139,7 @@ def _preauth(db: Session, account: RowMapping) -> Fields:
     storage.insert_fesl_grants(
         db, {"digest": wire.opaque_token_hash(ticket), "uid": uid, "pid": pid}
     )
-    return {"challenge": challenge, "ticket": ticket}
+    return {"ticket": ticket}
 
 
 def _entitlements(db: Session, uid: int, frame: Frame) -> Fields:
@@ -186,7 +183,7 @@ def _entitlements(db: Session, uid: int, frame: Frame) -> Fields:
     return fields
 
 
-def preauth(db: Session, connection_id: str, frame: Frame) -> Fields:
+def preauth(db: Session, connection_id: str, frame: Frame, grant: str) -> Fields:
     txn = frame.get("TXN")
     account = (
         storage.select_fesl_sessions_reply(db, {"cid": connection_id})
@@ -196,7 +193,7 @@ def preauth(db: Session, connection_id: str, frame: Frame) -> Fields:
     if account is None:
         return _FAILED
     uid = account["user_id"]
-    return _preauth(db, account)
+    return _preauth(db, account, grant)
 
 
 def personas(db: Session, connection_id: str, frame: Frame) -> Fields:

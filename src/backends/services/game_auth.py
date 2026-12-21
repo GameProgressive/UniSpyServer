@@ -26,7 +26,7 @@ def remote() -> bool:
 
 
 def allows_password(password: str) -> bool:
-    return not remote() and not password.startswith(PREFIX)
+    return bool(password) and not remote() and not password.startswith(PREFIX)
 
 
 def redeem(

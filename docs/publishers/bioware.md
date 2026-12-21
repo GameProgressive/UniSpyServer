@@ -23,7 +23,7 @@ Use lowercase fields under `CONFIG.bioware.nwmaster` or `CONFIG.backend.nwmaster
 | Suffix | Default or behavior |
 | --- | --- |
 | GAME_VERSION, MOTD | Version 1.69, no welcome message |
-| ACCOUNTS | Optional comma-separated `name:md5_hex` entries. The backend seeds a missing entry on first lookup and preserves existing records |
+| ACCOUNTS | Optional comma-separated entries prepared by [the NWMaster converter](../configuration.md#offline-conversion-on-the-player-device). The backend seeds a missing entry on first lookup and preserves existing records |
 | CREATION_KEY_FILE | Optional path to a private 512-bit RSA key with exponent 65537. A single publisher frontend generates a temporary key by default. Multiple workers must share this key file or keep both creation steps on one worker |
 | SERVER_TTL_SECS, UNREGISTERED_PRESENCE_TTL_SECS, AVAILABILITY_TTL_SECS | Each defaults to 300 seconds |
 | MAX_SERVERS, MAX_PRESENCE, MAX_AVAILABILITIES | 16384, 65536 and 65536 respectively |

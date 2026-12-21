@@ -1,4 +1,4 @@
-import hmac
+from backends.services.account_grants import owns
 from datetime import datetime
 
 from backends.library.abstractions.handler_base import HandlerBase
@@ -66,7 +66,7 @@ class CheckHandler(HandlerBase):
     def _data_operate(self) -> None:
         if not data.verify_email(self._request.data.email, self._session):
             raise CheckException("The email is not existed")
-        if not data.verify_email_and_password(
+        if not data.has_account_grant(
             self._request.data.email, self._request.data.password, self._session
         ):
             raise CheckException("The password is incorrect")
@@ -94,7 +94,7 @@ class NewUserHandler(HandlerBase):
         # check if user exist
         self.user = data.get_user(self._request.data.email, self._session)
         req = self._request.data
-        stored = self.user.password if self.user else ""
+        stored = self.user.account_grant if self.user else ""
         if self.user and is_managed(self._session, self.user.id):
             raise GPException("Account managed by a partner")
         if game_auth.remote():
@@ -110,8 +110,10 @@ class NewUserHandler(HandlerBase):
         ):
             raise GPNewUserBadPasswordException()
         elif self.user is None:
+            if not req.grant_envelope or not req.password:
+                raise GPNewUserBadPasswordException()
             self._create_user(req.password)
-        elif not hmac.compare_digest(stored.encode(), req.password.encode()):
+        elif not owns(req.password, stored):
             raise GPNewUserBadPasswordException()
 
         assert self.user
@@ -143,7 +145,8 @@ class NewUserHandler(HandlerBase):
     def _create_user(self, verifier: str) -> None:
         self.user = Users(
             email=self._request.data.email,
-            password=verifier,
+            account_grant=verifier,
+            grant_envelope=self._request.data.grant_envelope,
             last_ip=self._request.info.client_ip,
             last_online=datetime.now(),
             created_date=datetime.now(),

@@ -280,8 +280,13 @@ class PeerChatMembership:
             channel.channel_name, self.user, self.request.data.profile_id
         )
         state = channel_policy(channel)
-        password = state.password
-        if password and self.request.data.password != password:
+        from backends.services.account_grants import owns
+
+        assigned = state.password
+        supplied = self.request.data.password or ""
+        if assigned and not owns(
+            supplied.partition(":")[0], assigned.partition(":")[0]
+        ):
             raise BadChannelKeyException(
                 "Invalid channel password", channel.channel_name
             )

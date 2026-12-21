@@ -43,6 +43,19 @@ def prepare_login(req) -> str:
             secret,
         )
         if proof:
-            req.local_candidate = secret
+            req.local_candidate = (
+                partner_binding(req.user_data, secret) if partner else secret
+            )
             return proof
     return ""
+
+
+def partner_binding(token: str, challenge: str) -> str:
+    """Release the device's grant only after a matching wire challenge."""
+    from hmac import compare_digest
+    from .local import credential
+
+    expected = credential("partner", token)
+    if not expected or not compare_digest(expected.encode(), challenge.encode()):
+        return ""
+    return credential("partner_grant", token) or expected

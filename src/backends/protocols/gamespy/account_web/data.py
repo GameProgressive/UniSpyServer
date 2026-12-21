@@ -80,7 +80,7 @@ def select_users(db: Session, params):
                 (Users.email == sa.bindparam("email")),
                 sa.not_(Users.deleted),
                 sa.not_(Users.banned),
-                (Users.password != sa.literal("")),
+                (Users.account_grant != sa.literal("")),
             )
         ),
         params,

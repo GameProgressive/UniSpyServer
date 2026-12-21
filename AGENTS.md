@@ -21,11 +21,21 @@ prepare FESL and Medius credentials, CDKey and Arcade digests and ATLAS records.
 Pass only the prepared material to the backend. Never provision a player device
 from a database dump of stored login or product secrets.
 
-Local deployments assume trusted frontends. Send processed values to the
-backend. For salted accounts, read only the salt before login and compare the
-derived candidate against the stored value in the final transaction. Never
-return stored verifiers. Match existing account formats and never log passwords,
-password equivalents, keys or session tokens. Do not retry a mutation.
+Local deployments assume trusted frontends on player devices. Perform all
+game password validation, format conversion, challenge generation and response
+verification in that existing Frontend. Only the device opens encrypted account
+grants. Registration creates a random grant and a password-encrypted copy.
+Store both in one transaction. Read-only lookup may return only the encrypted
+copy. Never send game passwords, password digests or expected proofs to the
+backend. Never return the stored grant or accept a success flag. The final
+transaction binds the presented grant to the requested account or resource.
+Only the existing UniSpyNet flow may forward its platform credentials.
+Do not retry a mutation or log credential payloads.
+
+Keep pending game proofs on the device. The backend may store and atomically
+consume opaque lease IDs, including on failed attempts. Keep issuer authority,
+expiry, quotas and access control in the backend. The backend must not parse
+game password formats or generate game challenges, even in offline tools.
 
 The backend owns business decisions, authorization, quotas, database writes,
 one-use challenge consumption, expiry and session state. Keep game algorithms

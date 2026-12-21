@@ -78,18 +78,6 @@ class RequestBase(shared.RequestBase, lib.RequestBase):
         data = RequestBase(**data_dict)
         return data
 
-    def _parse_password(self):
-        password_dict = self.request_dict["password"]
-        assert isinstance(password_dict, dict)
-        enc_password = password_dict["Value"]
-        password = decrypt_rsa(enc_password)
-        import hashlib
-
-        hash_obj = hashlib.sha256()
-        hash_obj.update(password.encode("utf-8"))
-        hash_hex = hash_obj.hexdigest()
-        return hash_hex
-
 
 class LoginResponseBase(lib.ResponseBase):
     _result: LoginResultBase

@@ -157,9 +157,11 @@ class LoginFacebookHandler(HandlerBase):
             command_name=req.command_name,
             response_code=7,
             headers={},
-            response_message="Provider verification is unavailable"
-            if req.valid_fields
-            else "Invalid Facebook request",
+            response_message=(
+                "Provider verification is unavailable"
+                if req.valid_fields
+                else "Invalid Facebook request"
+            ),
         )
 
 
@@ -183,7 +185,7 @@ class LoginRemoteAuthHandler(HandlerBase):
             if game is None or game.disabled:
                 raise InvalidGameId("Invalid game", req.command_name)
             game_name = game.game_name
-        account = partner.with_challenge(
+        account = partner.with_grant(
             self._session,
             req.auth_token,
             req.challenge,
@@ -263,14 +265,23 @@ class CreateUserAccountHandler(HandlerBase):
         game = data.game_by_id(self._session, game_id)
         if not game or game.disabled:
             raise InvalidGameId("Invalid game", req.command_name)
-        if data.account_taken(
-            self._session, req.email, req.uniquenick, req.namespace_id, req.partner_code
+        if (
+            not req.password
+            or not req.grant_envelope
+            or data.account_taken(
+                self._session,
+                req.email,
+                req.uniquenick,
+                req.namespace_id,
+                req.partner_code,
+            )
         ):
             raise InvalidPasswordException("Account unavailable", req.command_name)
         now = datetime.now()
         self.user = Users(
             email=req.email,
-            password=req.password,
+            account_grant=req.password,
+            grant_envelope=req.grant_envelope,
             last_ip=self._request.info.client_ip,
             last_online=now,
             created_date=now,

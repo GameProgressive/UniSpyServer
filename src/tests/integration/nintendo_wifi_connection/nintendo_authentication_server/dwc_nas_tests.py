@@ -22,7 +22,8 @@ from backends.protocols.nintendo_wifi_connection.nintendo_authentication_server.
 from backends.protocols.nintendo_wifi_connection.nintendo_authentication_server.requests import (
     NASRequest,
 )
-from backends.protocols.gamespy.partner import with_challenge
+from backends.protocols.gamespy.partner import with_grant
+from frontends.verification.login import partner_binding
 from backends.services.partner_auth import service
 from backends.services.partner_auth.wire import opaque_token_hash
 from core.contracts.nintendo_wifi_connection.form import (
@@ -183,24 +184,36 @@ class NasAccountTests(unittest.TestCase):
         self.assertEqual(resolved.partner_account_key, self.userid)
         self.assertEqual(resolved.partner_profile_key, name)
         self.assertEqual(resolved.email, f"{name}@nds")
-        self.assertEqual(resolved.partner_challenge, challenge)
+        binding = partner_binding(token, challenge)
+        self.assertNotEqual(binding, challenge)
+        self.assertEqual(resolved.partner_challenge, binding)
         self.assertEqual((resolved.partnerid, resolved.namespaceid), (11, 16))
-        self.assertIsNone(with_challenge(self.db, token, "wrong", "gmtest"))
-        self.assertIsNone(with_challenge(self.db, token, challenge, "other"))
-        first = with_challenge(self.db, token, challenge, "gmtest")
+        self.assertIsNone(with_grant(self.db, token, "wrong", "gmtest"))
+        self.assertIsNone(with_grant(self.db, token, binding, "other"))
+        first = with_grant(self.db, token, binding, "gmtest")
         assert first
         self.assertEqual(first[2].unique_nick, name)
         second = self.login()
-        again = with_challenge(self.db, second["token"], second["challenge"], "gmtest")
+        again = with_grant(
+            self.db,
+            second["token"],
+            partner_binding(second["token"], second["challenge"]),
+            "gmtest",
+        )
         assert again
         self.assertEqual(first[1].id, again[1].id)
         other = self.login(branch="ADAE1rojt0e")
-        third = with_challenge(self.db, other["token"], other["challenge"], "gmtest")
+        third = with_grant(
+            self.db,
+            other["token"],
+            partner_binding(other["token"], other["challenge"]),
+            "gmtest",
+        )
         assert third
         self.assertEqual(first[0].id, third[0].id)
         self.assertNotEqual(first[1].id, third[1].id)
         self.assertTrue(service.revoke(self.db, token))
-        self.assertIsNone(with_challenge(self.db, token, challenge, "gmtest"))
+        self.assertIsNone(with_grant(self.db, token, binding, "gmtest"))
 
     def test_profile_updates_and_rejected_login_preserves_previous_values(self):
         self.login(unitcd="0", devname="日本".encode("utf-16-le"), lang="00")
@@ -274,14 +287,17 @@ class NasAccountTests(unittest.TestCase):
             self.assertEqual(self.login(passwd=passwd)["returncd"], "001")
             self.assertEqual(locate(passwd)["returncd"], "007")
             row = self.db.execute(
-                sa.select(DwcNasAccounts.password_salt, DwcNasAccounts.password_hash)
+                sa.select(DwcNasAccounts.grant_envelope, DwcNasAccounts.account_grant)
                 .select_from(DwcNasAccounts)
                 .where(DwcNasAccounts.userid == sa.bindparam("userid")),
                 {"userid": int(self.userid)},
             ).one()
-            self.assertEqual(len(row.password_salt), 16)
-            self.assertEqual(len(row.password_hash), 32)
-            self.assertNotEqual(bytes(row.password_hash), passwd.encode())
+            from frontends.library.passwords import unlock
+
+            self.assertEqual(
+                unlock("nas", passwd.encode(), row.grant_envelope), row.account_grant
+            )
+            self.assertNotEqual(row.account_grant, passwd)
         self.assertEqual(self.login()["returncd"], "3915")
         self.assertEqual(locate("")["returncd"], "3915")
 

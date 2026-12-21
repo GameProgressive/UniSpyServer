@@ -18,7 +18,7 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import INET, JSONB
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, synonym
 from sqlalchemy.types import TypeDecorator
 
 from core.contracts.nat_negotiation.enums import (
@@ -60,7 +60,11 @@ class Users(GameSpyBase):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     email: Mapped[str] = mapped_column(String, unique=True, nullable=False)
-    password: Mapped[str] = mapped_column(String, nullable=False)
+    grant_envelope: Mapped[str] = mapped_column(
+        String, nullable=False, server_default=""
+    )
+    account_grant: Mapped[str] = mapped_column(String, nullable=False)
+    password = synonym("account_grant")
     email_verified: Mapped[bool] = mapped_column(
         Boolean, default=True, server_default=text("true"), nullable=False
     )

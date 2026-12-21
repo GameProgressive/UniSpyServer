@@ -1,4 +1,4 @@
-import hmac
+from backends.services.account_grants import owns
 
 import sqlalchemy as sa
 from sqlalchemy.exc import SQLAlchemyError
@@ -135,7 +135,7 @@ class ControlHandler(HandlerBase):
                 row
                 and authorized(db, row[0].id)
                 and row[1].email.casefold() == args[1].casefold()
-                and hmac.compare_digest(row[1].password.encode(), args[2].encode())
+                and owns(args[2], row[1].account_grant)
             ):
                 result.operator_id = row[0].id
                 reply(381, ":You are now an IRC operator")
@@ -172,6 +172,9 @@ class ControlHandler(HandlerBase):
                     notice(message)
                 else:
                     label, properties = message
+                    if "password" in properties.fields:
+                        properties = properties.model_copy(deep=True)
+                        properties.fields.pop("password")
                     result.replies.append(
                         ControlReply(
                             recipient=nick, message=label, properties=properties

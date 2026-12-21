@@ -13,6 +13,7 @@ from . import (
     server_browser,
     web_services,
 )
+from .account_envelope import router as account_envelope
 from .account_web import router as account_web
 from .arcade import router as arcade
 from .bfmc import router as bfmc
@@ -22,6 +23,7 @@ from .patch_tracking import router as patch_tracking
 
 router = APIRouter()
 
+router.include_router(account_envelope)
 router.include_router(patch_tracking)
 
 router.include_router(arcade)

@@ -1,13 +1,12 @@
 """Regression tests for the business envelopes produced by protocol adapters."""
 
-import hashlib
 import unittest
 from copy import deepcopy
 from unittest.mock import Mock
 
 from core.contracts.nintendo_wifi_connection.http import Request, Response
 from frontends.gamespy.library.title_keys import TITLE_KEYS, TITLE_NAMES
-from frontends.library.passwords import derive
+from frontends.library.passwords import derive, enroll
 from frontends.nintendo_wifi_connection.protocols.nintendo_authentication_server.applications.handlers import (
     NASHandler,
 )
@@ -15,13 +14,13 @@ from frontends.nintendo_wifi_connection.protocols.wapp.contracts.wire import exc
 
 
 class BoundaryTests(unittest.TestCase):
-    def test_salt_then_candidate(self):
+    def test_envelope_then_grant(self):
         captured = []
-        salt = bytes(range(16))
+        grant, envelope = enroll("nas", b"test-only")
 
         def send(path, fields):
             captured.append(deepcopy(fields))
-            return {"password_salt": salt.hex()} if fields.get("salt_lookup") else {}
+            return {"grant_envelope": envelope} if fields.get("envelope_lookup") else {}
 
         handler = NASHandler(Mock(), send)
         handler.dispatch(
@@ -35,9 +34,8 @@ class BoundaryTests(unittest.TestCase):
         self.assertEqual(len(captured), 2)
         self.assertNotIn("passwd", captured[0]["fields"])
         self.assertNotIn("test-only", repr(captured))
-        expected = hashlib.pbkdf2_hmac("sha256", b"test-only", salt, 600000)
-        self.assertEqual(captured[1]["fields"]["passwd"], (salt + expected).hex())
-        self.assertFalse(captured[1].get("salt_lookup"))
+        self.assertEqual(captured[1]["fields"]["passwd"], grant)
+        self.assertFalse(captured[1].get("envelope_lookup"))
 
     def test_bad_salt(self):
         with self.assertRaises(ValueError):

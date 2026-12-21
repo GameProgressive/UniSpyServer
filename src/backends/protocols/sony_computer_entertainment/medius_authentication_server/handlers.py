@@ -1,8 +1,7 @@
 """Medius Authentication Server. Authentication tickets survive the MAS socket."""
 
 from core.settings import runtime_options
-import re
-import hmac
+from backends.services.account_grants import owns
 import secrets
 import string
 import time
@@ -37,19 +36,7 @@ def _token() -> str:
     )
 
 
-def _valid(value: str) -> bool:
-    return bool(
-        re.fullmatch(r"pbkdf2_sha256\$600000\$[0-9a-f]{32}\$[0-9a-f]{64}", value)
-    )
-
-
-def _encoded(candidate: str) -> str:
-    if not re.fullmatch("[0-9a-f]{96}", candidate):
-        raise ValueError("Invalid verifier")
-    return f"pbkdf2_sha256$600000${candidate[:32]}${candidate[32:]}"
-
-
-def _configured_password(username: str) -> str | None:
+def _configured_grant(username: str) -> tuple[str, str] | None:
     entries = runtime_options.get("UNISPY_MAS_USERS", "").split(",")
     path = runtime_options.get("UNISPY_MAS_USERS_FILE")
     if path:
@@ -61,23 +48,26 @@ def _configured_password(username: str) -> str | None:
         except OSError as exc:
             raise ValueError("MAS account file unavailable") from exc
     for entry in entries:
-        name, _, password = entry.partition(":")
-        if name.strip() == username and password.strip():
-            candidate = password.strip()
-            if not re.fullmatch("[0-9a-f]{96}", candidate):
+        name, _, prepared = entry.partition(":")
+        if name.strip() == username and prepared.strip():
+            grant, _, envelope = prepared.strip().partition(":")
+            if not grant or not envelope:
                 raise ValueError("Expected a frontend-prepared MAS account")
-            return candidate
+            return grant, envelope
     return None
 
 
 def _register(
-    db: Session, username: str, password: str, account_type: int
+    db: Session, username: str, password: str, envelope: str, account_type: int
 ) -> int | None:
+    if not password or not envelope:
+        return None
     return storage.insert_mas_accounts(
         db,
         {
             "name": username,
-            "hash": _encoded(password),
+            "grant": password,
+            "envelope": envelope,
             "kind": account_type,
             "created": int(time.time()),
         },
@@ -109,20 +99,18 @@ def _login(db: Session, ch: Channel, data: Application) -> bytes:
         return fail(-995)
     account = storage.find_account(db, username)
     created = None
-    if account is None and (configured := _configured_password(username)):
-        _register(db, username, configured, 1)
+    if account is None and (configured := _configured_grant(username)):
+        _register(db, username, *configured, 1)
         account = storage.find_account(db, username)
     if account is None and runtime_options.get(
         "UNISPY_MAS_AUTO_CREATE_ACCOUNTS", "true"
     ).lower() in {"1", "true", "yes", "on"}:
-        created = _register(db, username, password, 1)
+        created = _register(db, username, password, data.grant_envelope, 1)
         # Another MAS worker may have won the race for this name.
         account = storage.find_account(db, username)
     if account is None:
         return fail(-998)
-    if account.accountid != created and not hmac.compare_digest(
-        _encoded(password), account.password
-    ):
+    if account.accountid != created and not owns(password, account.account_grant):
         return fail(-978)
     addresses = _address("MLS", 1, 10078) + _address("NAT", 3, 10070)
     ch.account_id = account.accountid
@@ -345,9 +333,9 @@ class CreateAccountHandler(ServiceHandler):
         name, password = data.name, data.password
         if not name or not password:
             return Reply(records=[record(10, _status(data, -994) + bytes(4))])
-        if _configured_password(name):
+        if _configured_grant(name):
             return Reply(records=[record(10, _status(data, -999) + bytes(4))])
-        account = _register(db, name, password, data.app)
+        account = _register(db, name, password, data.grant_envelope, data.app)
         return Reply(
             records=[
                 record(
@@ -372,14 +360,14 @@ class LoginHandler(ServiceHandler):
 
     def _data_operate(self) -> None:
         request = self._request.data
-        if not request.salt_lookup:
+        if not request.envelope_lookup:
             return super()._data_operate()
         db = self._session
         row = storage.find_account(db, request.application.name)
-        salt = row.password.split("$")[2] if row and _valid(row.password) else ""
+        salt = row.grant_envelope if row else ""
         if not row:
-            salt = (_configured_password(request.application.name) or "")[:32]
-        self._result = api.LoginResult(password_salt=salt)
+            salt = (_configured_grant(request.application.name) or ("", ""))[1]
+        self._result = api.LoginResult(grant_envelope=salt)
 
 
 class LogoutHandler(ServiceHandler):

@@ -1,0 +1,128 @@
+"""Exchange only sealed account records and independent grants with storage."""
+
+from core.configs import CONFIG
+from frontends.library.network.backend_client import backend
+from frontends.library.passwords import enroll, unlock
+
+
+def account(info, candidate, *, create=None, **selector):
+    service = "nwn" if selector.get("nwn") else "gamespy"
+    if selector.get("channel"):
+        service = "chat"
+    if not isinstance(candidate, str) or not candidate:
+        return ""
+    status, result = backend.post_json(
+        f"{CONFIG.frontend.backend.http_url}/GameSpy/AccountEnvelope",
+        json={"info": info, "data": selector},
+    )
+    if status != 200:
+        raise ValueError("Account lookup unavailable")
+    if result["remote"] and create is not None and service == "gamespy":
+        return candidate
+    records = result["envelopes"]
+    if not records and create is not None:
+        grant, create["grant_envelope"] = enroll(service, candidate.encode())
+        return grant + ":" + create["grant_envelope"] if service == "chat" else grant
+    for value in records:
+        grant = unlock(service, candidate.encode(), value)
+        if grant:
+            return grant
+    return ""
+
+
+def prepare(info, data, request):
+    from core.contracts.presence_search_player import requests as search
+    from core.contracts.presence_connection_manager import requests as presence
+    from core.contracts.chat import requests as chat
+    from core.contracts.web_services.auth import requests as web
+    from core.contracts.game_status import requests as stats
+
+    if isinstance(request, (search.NewUserRequest, web.CreateUserAccountRequest)):
+        data["password"] = account(
+            info, request.password, email=request.email, create=data
+        )
+    elif isinstance(
+        request, (search.CheckRequest, search.NicksRequest, web.LoginProfileRequest)
+    ):
+        data["password"] = account(info, request.password, email=request.email)
+    elif isinstance(request, web.LoginRemoteAuthRequest):
+        data["request_dict"] = {}
+    elif isinstance(request, web.LoginUniqueNickRequest):
+        data["password"] = account(
+            info,
+            request.password,
+            nick=request.uniquenick,
+            namespace=request.namespace_id,
+        )
+    elif isinstance(request, presence.LoginRequest):
+        if request.local_candidate and not request.auth_token:
+            data["local_candidate"] = account(
+                info,
+                request.local_candidate,
+                email=request.email or "",
+                nick=request.unique_nick or "",
+                namespace=request.namespace_id,
+            )
+    elif isinstance(request, presence.SocialRequest) and request.password_hash:
+        data["password_hash"], data["grant_envelope"] = enroll(
+            "gamespy", request.password_hash.encode()
+        )
+    elif isinstance(request, chat.JoinRequest) and request.password:
+        data["password"] = (
+            account(info, request.password, channel=request.channel_name, create={})
+            or None
+        )
+        data["irc"]["params"] = [request.channel_name]
+    elif isinstance(request, chat.ControlRequest) and request.properties.fields.get(
+        "password"
+    ):
+        props = data["properties"]["fields"]
+        props["password"] = ":".join(enroll("chat", props["password"].encode()))
+    elif isinstance(request, chat.LoginRequest):
+        data["password_hash"] = account(
+            info,
+            request.password_hash,
+            email=data.get("email") or "",
+            nick=data.get("unique_nick") or "",
+            namespace=data.get("namespace_id"),
+        )
+        data["irc"]["params"][2] = ""
+    elif isinstance(request, chat.LoginPreAuthRequest):
+        data["irc"]["params"][1] = ""
+    elif isinstance(request, stats.UpdateGameRequest):
+        data["candidates"] = {
+            pid: account(info, secret, profile=int(pid), stats=True)
+            for pid, secret in (request.candidates or {}).items()
+        }
+    else:
+        return
+    if "request_dict" in data and not isinstance(request, presence.SocialRequest):
+        data["request_dict"] = {}
+
+
+def prepare_packet(info, data):
+    if data.get("listener") == "NWMaster" and data.get("digest"):
+        data["digest"] = (
+            account(
+                info,
+                data["digest"],
+                nwn=data["name"],
+                create=data if data["tag"] == "BMCC" else None,
+            )
+            or None
+        )
+    elif data.get("listener") == "Arcade":
+        params = data.get("params") or {}
+        for key in ("ppass", "passmd5"):
+            if params.get(key):
+                pid = params.get("pid", "")
+                params[key] = (
+                    account(info, params[key].lower(), profile=int(pid))
+                    if pid.isdecimal() and len(pid) <= 10
+                    else ""
+                )
+    elif data.get("listener") == "PublicAPI" and data.get("claim"):
+        claim = data["claim"]
+        claim["password_hash"] = account(
+            info, claim["password_hash"], nick=claim.get("uniquenick", "")
+        )

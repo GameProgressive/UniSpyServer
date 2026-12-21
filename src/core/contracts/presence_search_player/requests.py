@@ -14,6 +14,7 @@ class CheckRequest(RequestBase):
 
 
 class NewUserRequest(RequestBase):
+    grant_envelope: str = ""
     nick: str
     email: str
     password: str

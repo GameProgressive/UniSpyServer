@@ -1,4 +1,4 @@
-from frontends.library.passwords import derive, lookup
+from frontends.library.passwords import lookup, unlock
 from ..abstractions.handler import CmdHandlerBase
 from ..contracts import requests, responses, results
 
@@ -63,17 +63,16 @@ class LoginHandler(CmdHandlerBase):
     _result: results.LoginResult
 
     def _data_operate(self):
-        from base64 import b64encode
-
         frame = self.fields.get("frame")
-        if frame and (raw := frame["fields"].pop("password", None)):
+        fields = frame["fields"] if frame else {}
+        key = next((key for key in fields if key.lower() == "password"), None)
+        if key and (raw := fields.pop(key)):
             salt = lookup(self)
             if salt == "remote":
                 if len(raw) == 6 and raw.isascii() and raw.isdigit():
                     frame["fields"]["password"] = raw
             elif salt:
-                data = derive(raw.encode(), salt)
-                frame["fields"]["password"] = b64encode(data[16:]).decode()
+                frame["fields"]["password"] = unlock("fesl", raw.encode(), salt)
         super()._data_operate()
 
 
@@ -81,6 +80,24 @@ class GameSpyPreAuthHandler(CmdHandlerBase):
     _request: requests.GameSpyPreAuthRequest
     _response: responses.GameSpyPreAuthResponse
     _result: results.GameSpyPreAuthResult
+
+    def _data_operate(self):
+        import secrets
+        import string
+        from frontends.verification.local import remember
+
+        grant = secrets.token_urlsafe(24)
+        self.fields["partner_grant"] = grant
+        super()._data_operate()
+        for frame in self._result.frames:
+            if ticket := frame.get("ticket"):
+                challenge = "".join(
+                    secrets.choice(string.ascii_letters + string.digits)
+                    for _ in range(16)
+                )
+                remember("partner_grant", ticket, grant)
+                remember("partner", ticket, challenge)
+                frame.fields["challenge"] = challenge
 
 
 class GetPersonasHandler(CmdHandlerBase):

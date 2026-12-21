@@ -460,7 +460,7 @@ def select_games(db: Session):
 
 def select_users(db: Session, params):
     return db.execute(
-        sa.select(Users.id, Users.password)
+        sa.select(Users.id, Users.account_grant)
         .select_from(sa.join(Users, Profiles, (Profiles.user_id == Users.id)))
         .where(
             sa.and_(

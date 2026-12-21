@@ -1,4 +1,4 @@
-from frontends.library.passwords import derive, lookup
+from frontends.library.passwords import enroll, lookup, unlock
 from ..abstractions.handler import CmdHandlerBase
 from ..contracts import requests, responses, results
 
@@ -42,7 +42,7 @@ class LoginHandler(CmdHandlerBase):
         values = self.fields["values"]
         if len(values) == 3:
             raw, values[1] = values[1], ""
-            values[1] = derive(raw.encode(), lookup(self)).hex()
+            values[1] = unlock("np", raw.encode(), lookup(self))
         super()._data_operate()
 
 
@@ -54,7 +54,7 @@ class CreateAccountHandler(CmdHandlerBase):
     def _data_operate(self):
         values = self.fields["values"]
         if len(values) == 5:
-            values[1] = derive(values[1].encode()).hex()
+            values[1], self.fields["grant_envelope"] = enroll("np", values[1].encode())
         super()._data_operate()
 
 

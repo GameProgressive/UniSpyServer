@@ -34,36 +34,35 @@ def _response(
     )
 
 
-def _account(db: Session, passwd: str, check: str, mlid: str) -> WiiConnect24Result:
+def _account(
+    db: Session, passwd: str, check: str, mlid: str, envelope: str
+) -> WiiConnect24Result:
     if not MLID.fullmatch(mlid):
         return _response(610, "Invalid Wii Friend Code.")
-    if not re.fullmatch("[a-f0-9]{64}", passwd) or not re.fullmatch(
-        "[a-f0-9]{64}", check
-    ):
+    if not passwd or not envelope or not check:
         return _response(310, "Invalid account credentials.")
     inserted = db.scalar(
         pg.insert(DwcWc24Accounts)
         .values(
             {
                 "mlid": sa.bindparam("id"),
-                "password_hash": sa.bindparam("pw"),
+                "account_grant": sa.bindparam("pw"),
+                "grant_envelope": sa.bindparam("envelope"),
                 "mlchkid_hash": sa.bindparam("check"),
             }
         )
         .on_conflict_do_nothing(index_elements=["mlid"])
         .returning(DwcWc24Accounts.mlid)
         .execution_options(dml_strategy="orm"),
-        {"id": mlid, "pw": passwd, "check": check},
+        {"id": mlid, "pw": passwd, "check": check, "envelope": envelope},
     )
     if not inserted:
         return _response(211, "Duplicate registration.")
     return _response(mlid=mlid)
 
 
-def _check(
-    db: Session, check: str, challenge: str, interval: str
-) -> WiiConnect24Result:
-    if not check or not challenge:
+def _check(db: Session, check: str, interval: str) -> WiiConnect24Result:
+    if not check:
         return _response(320, "Unable to parse parameters.")
     mlid = db.scalar(
         sa.select(DwcWc24Accounts.mlid)
@@ -193,8 +192,21 @@ def dispatch(
     if fields is None:
         return _response(CGI[action], "Unable to parse parameters.", 400)
     mlid = fields.get("mlid", "")
+    if request.envelope_lookup:
+        envelope = db.scalar(
+            sa.select(DwcWc24Accounts.grant_envelope).where(
+                DwcWc24Accounts.mlid == mlid, sa.not_(DwcWc24Accounts.disabled)
+            )
+        )
+        return WiiConnect24Result(grant_envelope=envelope or "")
     if action == "account":
-        return _account(db, fields.get("passwd", ""), fields.get("mlchkid", ""), mlid)
+        return _account(
+            db,
+            fields.get("passwd", ""),
+            fields.get("mlchkid", ""),
+            mlid,
+            request.grant_envelope,
+        )
     if action == "check":
         interval = runtime_options.get(
             "UNISPY_WIICONNECT24_MAIL_INTERVAL_MINUTES", "10"
@@ -204,9 +216,7 @@ def dispatch(
             or not 0 < int(interval) <= 0xFFFFFFFF
         ):
             return WiiConnect24Result(status=503)
-        response = _check(
-            db, fields.get("mlchkid", ""), fields.get("chlng", ""), interval
-        )
+        response = _check(db, fields.get("mlchkid", ""), interval)
         for span in ("mail-download", "mail-check", "download"):
             response.headers[f"x-wii-{span}-span"] = interval
         return response
@@ -221,7 +231,7 @@ def dispatch(
             .where(
                 sa.and_(
                     (DwcWc24Accounts.mlid == sa.bindparam("id")),
-                    (DwcWc24Accounts.password_hash == sa.bindparam("pw")),
+                    (DwcWc24Accounts.account_grant == sa.bindparam("pw")),
                     sa.not_(DwcWc24Accounts.disabled),
                 )
             )

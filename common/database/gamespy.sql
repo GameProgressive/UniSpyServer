@@ -1025,7 +1025,8 @@ ALTER SEQUENCE gamespy.subprofiles_id_seq OWNED BY gamespy.subprofiles.id;
 CREATE TABLE gamespy.users (
     id integer NOT NULL,
     email character varying NOT NULL,
-    password character varying NOT NULL,
+    account_grant character varying NOT NULL,
+    grant_envelope text DEFAULT '' NOT NULL,
     email_verified boolean DEFAULT true NOT NULL,
     last_ip inet,
     last_online timestamp without time zone DEFAULT CURRENT_TIMESTAMP,

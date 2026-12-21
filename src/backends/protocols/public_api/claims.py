@@ -20,12 +20,12 @@ class Claim(BaseModel):
     model_config = ConfigDict(extra="forbid")
     sub: str = Field(min_length=1, max_length=255)
     uniquenick: str = Field(min_length=1, max_length=128)
-    password_hash: str = Field(pattern=r"^[a-f0-9]{32}$", repr=False)
+    password_hash: str = Field(max_length=128, repr=False)
 
 
 def _create(db: Session, claim: Claim):
     candidates = db.execute(
-        sa.select(SubProfiles.id, SubProfiles.profile_id, Users.password)
+        sa.select(SubProfiles.id, SubProfiles.profile_id, Users.account_grant)
         .select_from(
             sa.join(
                 sa.join(SubProfiles, Profiles, (Profiles.id == SubProfiles.profile_id)),
@@ -53,7 +53,7 @@ def _create(db: Session, claim: Claim):
         (
             r
             for r in candidates
-            if hmac.compare_digest(r.password.lower().encode(), digest)
+            if hmac.compare_digest(r.account_grant.encode(), digest)
         ),
         None,
     )

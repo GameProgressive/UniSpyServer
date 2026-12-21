@@ -22,7 +22,7 @@ def verify_email(email: str, session: Session):
     return count == 1
 
 
-def verify_email_and_password(email: str, password: str, session: Session):
+def has_account_grant(email: str, password: str, session: Session):
     assert isinstance(email, str)
     assert isinstance(password, str)
     if not game_auth.allows_password(password):
@@ -30,7 +30,7 @@ def verify_email_and_password(email: str, password: str, session: Session):
 
     result = (
         session.query(Users)
-        .where(Users.email == email, Users.password == password)
+        .where(Users.email == email, Users.account_grant == password)
         .count()
     )
     return result == 1
@@ -47,7 +47,7 @@ def get_profile_id(
         .join(SubProfiles, Profiles.id == SubProfiles.profile_id)
         .where(
             Users.email == email,
-            Users.password == password,
+            Users.account_grant == password,
             Profiles.nick == nick_name,
             SubProfiles.partner_id == partner_id,
         )
@@ -142,7 +142,7 @@ def get_nick_and_unique_nick_list(
         .join(SubProfiles, Profiles.id == SubProfiles.profile_id)
         .where(
             Users.email == email,
-            Users.password == password,
+            Users.account_grant == password,
             SubProfiles.namespace_id == namespace_id,
         )
         .all()

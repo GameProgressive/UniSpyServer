@@ -165,18 +165,26 @@ def exchange(request: Request, path: str, post) -> Response:
         return Response(status=500, body=b"Gamestats2 configuration unavailable")
     if codec is None:
         return Response(status=404, body=b"unknown Gamestats2 title")
+    from frontends.verification import challenges
+
+    pid = fields.get("pid", "").lstrip("0") or "0"
     if "hash" not in fields:
         token = "".join(
             secrets.choice(string.ascii_letters + string.digits) for _ in range(32)
         ).encode()
-        envelope["expected_proof"] = codec.challenge_hash(token)
+        envelope["lease_id"] = challenges.issue(
+            title, request.path, pid, codec.challenge_hash(token)
+        )
         result = post(path, envelope)
         return Response(
             status=result.status,
             headers=result.headers,
             body=token if result.status == 200 else result.body,
         )
+    supplied = fields.pop("hash")
+    envelope["redeem_lease"] = True
     if encoded is not None:
+        envelope["lease_id"] = challenges.consume(title, request.path, pid, supplied)
         envelope["has_data"] = True
         try:
             command = decode(

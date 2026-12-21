@@ -162,7 +162,7 @@ _login_infos = [
     Profiles.nick,
     Users.email,
     SubProfiles.unique_nick,
-    Users.password,
+    Users.account_grant,
     Users.email_verified,
     Users.banned,
     SubProfiles.namespace_id,

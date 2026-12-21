@@ -1,4 +1,4 @@
-import hashlib
+from frontends.library.passwords import enroll
 import json
 from urllib.parse import parse_qsl
 from xml.etree import ElementTree as ET
@@ -15,12 +15,14 @@ def exchange(name, request, path, post):
             if isinstance(policy, dict):
                 password = policy.pop("password", None)
                 policy.pop("password_hash", None)
+                policy.pop("account_grant", None)
+                policy.pop("grant_envelope", None)
                 if password is not None:
                     if not isinstance(password, str):
                         raise ValueError
-                    policy["password_hash"] = hashlib.sha256(
-                        password.strip().encode()
-                    ).hexdigest()
+                    policy["account_grant"], policy["grant_envelope"] = enroll(
+                        "dls1", password.strip().encode()
+                    )
                 body = json.dumps(policy).encode()
         if request.path == "/download":
             body = b""
@@ -31,15 +33,6 @@ def exchange(name, request, path, post):
                 max_num_fields=64,
             )
 
-            data.pairs = [
-                (
-                    k,
-                    hashlib.sha256(v.strip().encode()).hexdigest()
-                    if k == "passwd" and v.strip()
-                    else v,
-                )
-                for k, v in data.pairs
-            ]
     except (ValueError, ET.ParseError, RecursionError):
         if request.path == "/internal/dls1/policies":
             body = b""

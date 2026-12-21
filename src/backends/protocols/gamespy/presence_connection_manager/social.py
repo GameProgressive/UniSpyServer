@@ -130,7 +130,7 @@ class SocialHandler(HandlerBase):
 
                 if (
                     is_managed(db, user.id)
-                    or not game_auth.allows_password(user.password)
+                    or not game_auth.allows_password(user.account_grant)
                 ) and (email != user.email or req.password_hash):
                     result.error = 0x501
                     return
@@ -150,7 +150,11 @@ class SocialHandler(HandlerBase):
                     result.error = 0x501
                     return
                 if req.password_hash:
-                    user.password = req.password_hash
+                    if not req.grant_envelope:
+                        result.error = 0x501
+                        return
+                    user.grant_envelope = req.grant_envelope
+                    user.account_grant = req.password_hash
                 for key in (
                     "cpuspeed",
                     "connectionid",

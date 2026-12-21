@@ -90,7 +90,7 @@ class WiiConnectTests(unittest.TestCase):
         self.assertNotEqual(
             sender["passwd"],
             self.db.scalar(
-                sa.select(DwcWc24Accounts.password_hash)
+                sa.select(DwcWc24Accounts.account_grant)
                 .select_from(DwcWc24Accounts)
                 .where(DwcWc24Accounts.mlid == sa.bindparam("id")),
                 {"id": SENDER},

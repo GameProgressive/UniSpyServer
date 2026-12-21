@@ -16,13 +16,13 @@ class DataFetchTests(TestCase):
             result2 = data.verify_email("spyguy@gamespy.com", session)
             self.assertTrue(result2)
 
-    def test_verify_email_and_password(self):
+    def test_has_account_grant(self):
         with Session(get_engine()) as session:
-            result1 = data.verify_email_and_password(
+            result1 = data.has_account_grant(
                 "spyguy@gamespy.com", "4a7d1ed414474e4033ac29ccb8653d91", session
             )
             self.assertFalse(result1)
-            result2 = data.verify_email_and_password(
+            result2 = data.has_account_grant(
                 "spyguy@gamespy.com", "4a7d1ed414474e4033ac29ccb8653d9b", session
             )
             self.assertTrue(result2)

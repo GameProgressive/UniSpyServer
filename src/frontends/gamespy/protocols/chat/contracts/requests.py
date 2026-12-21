@@ -127,7 +127,11 @@ class LoginPreAuthRequest(fnt.LoginPreAuthRequest, RequestBase):
             raise ChatException("Missing LOGINPREAUTH parameters")
         data_dict = data.model_dump()
         data_dict["auth_token"] = data.irc.params[0]
-        data_dict["partner_challenge"] = data.irc.params[1]
+        from frontends.verification.login import partner_binding
+
+        data_dict["partner_challenge"] = partner_binding(
+            data.irc.params[0], data.irc.params[1]
+        )
         data = LoginPreAuthRequest(**data_dict)
         return data
 

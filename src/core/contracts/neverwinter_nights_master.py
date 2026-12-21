@@ -27,7 +27,8 @@ class Command(Message):
     name: str = Field(default="", max_length=256)
     buddy: str = Field(default="", max_length=256)
     email: str = Field(default="", max_length=1024)
-    digest: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$", repr=False)
+    grant_envelope: str = Field(default="", repr=False)
+    digest: str | None = Field(default=None, repr=False)
     keys: list[str] = Field(default_factory=list)
     value: int = Field(default=0, ge=0, le=65535)
     shutdown: bool = False

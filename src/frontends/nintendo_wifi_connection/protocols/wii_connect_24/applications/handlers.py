@@ -20,6 +20,16 @@ class WiiConnect24Handler(CmdHandlerBase):
         if not key:
             self._result = results.WiiConnect24Result(status=503)
             return
+        challenge = fields.pop("chlng", "")
+        if self._request.path == "/cgi-bin/check.cgi" and not challenge:
+            self._result = results.WiiConnect24Result(
+                body=b"cd=320\nmsg=Unable to parse parameters.\n",
+                headers={
+                    "content-type": "text/plain;charset=utf-8",
+                    "server": "WiiConnect24",
+                },
+            )
+            return
         account = self._request.path == "/cgi-bin/account.cgi"
         credentials = b""
         if account:
@@ -31,11 +41,18 @@ class WiiConnect24Handler(CmdHandlerBase):
             credentials = (
                 f"passwd={fields['passwd']}\nmlchkid={fields['mlchkid']}\n".encode()
             )
-        for field in ("passwd", "mlchkid"):
-            if fields.get(field):
-                fields[field] = hashlib.sha256(
-                    f"{key}\n{fields[field]}".encode()
-                ).hexdigest()
+        from frontends.library.passwords import enroll, lookup, unlock
+
+        if raw := fields.pop("passwd", ""):
+            secret = f"{key}\n{raw}".encode()
+            if account:
+                fields["passwd"], self.fields["grant_envelope"] = enroll("wc24", secret)
+            else:
+                fields["passwd"] = unlock("wc24", secret, lookup(self))
+        if fields.get("mlchkid"):
+            fields["mlchkid"] = hashlib.sha256(
+                f"{key}\n{fields['mlchkid']}".encode()
+            ).hexdigest()
         super()._data_operate()
         if account and self._result.body.startswith(b"cd=100\n"):
             self._result.body += credentials

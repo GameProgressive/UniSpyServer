@@ -57,7 +57,7 @@ def select_dnas_titles(db: Session, params):
     )
 
 
-def select_dnas_sessions(db: Session, match, params):
+def select_dnas_sessions(db: Session, params):
     return db.scalar(
         sa.select(SceDnasSessions.challenge)
         .select_from(
@@ -69,7 +69,7 @@ def select_dnas_sessions(db: Session, match, params):
         )
         .where(
             sa.and_(
-                (getattr(SceDnasSessions, match) == sa.bindparam("value")),
+                (SceDnasSessions.token_hash == sa.bindparam("value")),
                 (SceDnasSessions.region == sa.bindparam("region")),
                 (SceDnasSessions.client_ip == sa.cast(sa.bindparam("ip"), pg.INET)),
                 (SceDnasSessions.expires_at > sa.func.now()),

@@ -16,12 +16,22 @@ def sign_token(key: str, token: str) -> str:
 
 
 def dispatch(query: Query, path, envelope, post, setting: str):
+    from frontends.verification import challenges
+
     key = runtime_options.get(setting, "")
     envelope["configured"] = bool(key)
     token = None
     if key and query.proof is None and not query.error:
         token = secrets.token_hex(16)
-        envelope["expected_proof"] = sign_token(key, token)
+        envelope["lease_id"] = challenges.issue(
+            setting, envelope["path"], str(query.pid), sign_token(key, token)
+        )
+    elif query.proof is not None:
+        envelope.pop("proof", None)
+        envelope["redeem_lease"] = True
+        envelope["lease_id"] = challenges.consume(
+            setting, envelope["path"], str(query.pid), query.proof
+        )
     response = post(path, envelope)
     if token and response.status == 200 and response.body == b"":
         response.body = token.encode()

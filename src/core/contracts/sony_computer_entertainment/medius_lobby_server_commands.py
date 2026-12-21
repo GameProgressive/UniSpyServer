@@ -161,12 +161,12 @@ class CreateGameResult(Reply):
 
 
 class JoinGameRequest(Command):
-    salt_lookup: bool = False
+    envelope_lookup: bool = False
     operation: Literal["JoinGame"]
 
 
 class JoinGameResult(Reply):
-    password_salt: str = ""
+    grant_envelope: str = ""
     operation: Literal["JoinGame"] = "JoinGame"
 
 

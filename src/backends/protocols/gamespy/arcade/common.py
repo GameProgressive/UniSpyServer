@@ -1,7 +1,7 @@
 """Arcade response and legacy profile authentication helpers."""
 
 import re
-from hmac import compare_digest
+from backends.services.account_grants import owns
 
 from sqlalchemy.orm import Session
 
@@ -47,17 +47,16 @@ def authenticated(db: Session, params: Params, *, chat: bool = False) -> int | N
     pid = number(params["pid"])
     row = storage.select_users(db, {"pid": pid}).first()
     if chat:
-        proof = params["passmd5"].lower()
+        proof = params["passmd5"]
     else:
         uid = number(params["uid"])
         if row is None or uid != row.id or not params["ppass"]:
             return None
         proof = params["ppass"]
-    if row is None or not re.fullmatch("[0-9a-f]{32}", proof):
-        return None
-    # UniSpy stores the GameSpy MD5 verifier in users.password.
-    if not game_auth.allows_password(row.password) or not compare_digest(
-        row.password.lower().encode(), proof.encode()
+    if (
+        row is None
+        or not game_auth.allows_password(row.account_grant)
+        or not owns(proof, row.account_grant)
     ):
         return None
     return pid

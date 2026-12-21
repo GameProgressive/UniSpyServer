@@ -1,4 +1,4 @@
-from frontends.verification.operations import fesl as derive_fesl
+from frontends.library.passwords import enroll, unlock
 import secrets
 import unittest
 from unittest.mock import patch
@@ -15,7 +15,6 @@ from backends.library.database.protocols.electronic_arts import (
     EaFeslSessions,
     EaFeslTitleData,
 )
-from backends.protocols.electronic_arts.fesl.credentials import verify
 from backends.protocols.electronic_arts.fesl.provision import Account, seed
 from backends.routers.electronic_arts.fesl import COMMANDS as FESL_COMMANDS
 from backends.services.partner_auth.service import resolve
@@ -29,8 +28,8 @@ handle = commands_in_session("FESL", FESL_COMMANDS)
 
 class FrameTests(unittest.TestCase):
     def test_bad_verifier(self):
-        self.assertFalse(verify("x", "x"))
-        self.assertFalse(verify("x", "$fesl$pbkdf2-sha256$v1$600000$bad$bad"))
+        self.assertFalse(unlock("fesl", b"x", "x"))
+        self.assertFalse(unlock("fesl", b"x", "$fesl$pbkdf2-sha256$v1$600000$bad$bad"))
 
 
 @unittest.skipUnless(
@@ -55,6 +54,7 @@ class SessionTests(unittest.TestCase):
         runtime_options.pop("UNISPY_FESL_LOGIN_CRYPTO_PRIVATE_KEY_FILE", None)
         self.request = Request(method="TCP", path="/server", connection_id="origin")
         self.password = secrets.token_hex(16)
+        grant, envelope = enroll("fesl", self.password.encode())
 
     def seed(self):
         seed(
@@ -66,7 +66,8 @@ class SessionTests(unittest.TestCase):
                         "account_profile_id": 100,
                         "login": "example",
                         "email": "case@example.invalid",
-                        "password_verifier": derive_fesl(self.password),
+                        "account_grant": grant,
+                        "grant_envelope": envelope,
                         "display_name": "Case",
                         "country": "DE",
                         "country_description": "Germany",
@@ -235,7 +236,11 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(proof.partner_account_key, "42")
         self.assertEqual(proof.partner_profile_key, "102")
         self.assertEqual(proof.nick, "Second")
-        self.assertEqual(proof.partner_challenge, response.get("challenge"))
+        from frontends.verification.login import partner_binding
+
+        self.assertEqual(
+            proof.partner_challenge, partner_binding(ticket, response.get("challenge"))
+        )
         self.assertNotEqual(
             ticket,
             self.db.scalar(

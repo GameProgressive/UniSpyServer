@@ -82,27 +82,26 @@ def issue(
     nick: str | None = None,
     uniquenick: str | None = None,
     email: str | None = None,
+    binding: str,
     compact: bool | Literal["fesl"] = False,
     ttl: int = 300,
 ) -> tuple[str, str]:
     """Call only after the issuer has authenticated the player. Never expose as a public route."""
     if (
-        not 1 <= ttl <= 86400
+        not binding
+        or not 1 <= ttl <= 86400
         or issuer in {"sony_np", "facebook"}
         or not _rule(db, issuer, partner_id, namespace_id)
     ):
         raise ValueError("Invalid local partner grant")
-    # Legacy DWC clients require a 32-character token and 8-character challenge.
+    # Preserve the token width required by each issuer.
     if compact == "fesl":
         alphabet = string.ascii_letters + string.digits
         token = "".join(secrets.choice(alphabet) for _ in range(32))
-        challenge = "".join(secrets.choice(alphabet) for _ in range(16))
     elif compact:
         token = secrets.token_hex(16)
-        challenge = secrets.token_hex(4)
     else:
         token = _prefix(issuer) + secrets.token_urlsafe(32)
-        challenge = secrets.token_urlsafe(24)
     attrs = {
         "partner_account_key": account_key,
         "partner_profile_key": profile_key,
@@ -117,7 +116,7 @@ def issue(
         issuer=issuer,
         partnerid=partner_id,
         namespaceid=namespace_id,
-        partner_challenge=challenge,
+        partner_challenge=binding,
         partner_account_key=account_key,
         partner_profile_key=profile_key,
         nick=nick,
@@ -137,13 +136,13 @@ def issue(
             partner_id=partner_id,
             namespace_id=namespace_id,
             token_hash=digest,
-            challenge=challenge,
+            challenge=binding,
             attributes=attrs,
             expires_at=expires_at,
         )
     )
     db.flush()
-    return token, challenge
+    return token, binding
 
 
 def revoke(db: Session, token: str) -> bool:

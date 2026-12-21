@@ -1,6 +1,5 @@
 """Associate backend calls with their originating client, including async tasks."""
 
-import json
 import logging
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -28,14 +27,8 @@ def traffic_client(client):
 
 
 def _emit(direction, url, status, payload):
-    # Binary replies (for example downloaded files) are not JSON documents.
-    if isinstance(payload, (bytes, str)):
-        try:
-            payload = json.loads(payload)
-        except (ValueError, RecursionError):
-            payload = {"body": repr(payload)}
-    text = json.dumps(payload, ensure_ascii=True, default=repr)
-    message = BackendLog(f"[{url}] {status} {text}")
+    # Payloads can contain reusable account grants in nested game fields.
+    message = BackendLog(f"[{url}] {status}")
     client = _current.get()
     if client is None:
         logging.getLogger("unispy").info(format_event(direction, message))

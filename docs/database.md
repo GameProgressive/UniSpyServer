@@ -65,6 +65,13 @@ Compose initialization and offline releases omit these fixtures.
 fresh installation loads the catalog, including the SDK game `gmtest`,
 in the same transaction as the schema. It contains no user accounts.
 
+## Account storage
+
+The current service schemas use opaque account grants and encrypted copies.
+Old password, proof and challenge rows are incompatible. Reprovision accounts
+using [the frontend conversion tools](configuration.md#offline-conversion-on-the-player-device).
+The four GameSpy test accounts use the same credentials as before.
+
 ## Existing deployments
 
 Back up the original database. To deploy a changed schema, create a
