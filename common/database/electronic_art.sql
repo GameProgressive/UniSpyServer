@@ -32,7 +32,7 @@ CREATE TABLE ea.crysis2_telemetry_files (
     file_id text NOT NULL,
     payload bytea NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT crysis2_telemetry_files_file_id_check CHECK ((file_id ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT crysis2_telemetry_files_file_id_check CHECK (octet_length(file_id) BETWEEN 1 AND 64),
     CONSTRAINT crysis2_telemetry_files_payload_check CHECK ((octet_length(payload) <= 67108864))
 );
 

@@ -1,6 +1,5 @@
 """Tony Hawk Underground catalog and upload metadata."""
 
-import re
 from dataclasses import dataclass
 from typing import Literal
 
@@ -12,22 +11,6 @@ UPLOAD = "/cgi-bin/upload2.pl"
 MAX_FILE = 80 * 1024
 MAX_REQUEST = MAX_FILE + 16 * 1024
 MAX_LIST = 99999
-COMPONENT = re.compile(r"[A-Za-z0-9_-]{1,23}")
-_METADATA = {
-    "cap": (
-        "width",
-        "height",
-        "num_pieces",
-        "num_gaps",
-        "num_goals",
-        "theme",
-        "tod_script",
-    ),
-    "cas": ("is_male",),
-    "cag": ("num_goals",),
-    "cat": ("score",),
-}
-_CONTROL = re.compile(rb"[\x00-\x1f\x7f]")
 
 
 @dataclass(frozen=True)

@@ -61,7 +61,7 @@ CREATE TABLE sce.dnas_titles (
     enabled boolean DEFAULT true NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT dnas_titles_check CHECK ((((key_ref = 'derived'::text) AND (sealed_key IS NULL)) OR ((key_ref = (title_id)::text) AND (octet_length(sealed_key) > 28) AND (sealed_key IS NOT NULL)))),
-    CONSTRAINT dnas_titles_title_id_check CHECK (((title_id)::text ~ '^[0-9a-f]{16}$'::text))
+    CONSTRAINT dnas_titles_title_id_check CHECK (octet_length(title_id) BETWEEN 1 AND 16)
 );
 
 CREATE TABLE sce.mas_accounts (

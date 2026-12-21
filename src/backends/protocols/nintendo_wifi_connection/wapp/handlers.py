@@ -2,7 +2,6 @@
 
 import re
 from datetime import UTC, datetime
-from email.utils import format_datetime
 
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -19,48 +18,12 @@ from .responses import WAPPResponse
 
 _TOKEN = "UNISPY_WAPP_INTERNAL_TOKEN"
 _MAX_BYTES = 16 * 1024**2
-_DATE_FORMATS = (
-    "%a, %d %b %Y %H:%M:%S GMT",
-    "%A, %d-%b-%y %H:%M:%S GMT",
-    "%a %b %d %H:%M:%S %Y",
-)
 
 
 class _Publication(BaseModel):
     path: str
     content_type: str | None = None
-    last_modified: str | None = None
-
-
-def _asset_path(value: str) -> str | None:
-    path = value.strip().lstrip("/")
-    if (
-        not 1 <= len(path) <= 240
-        or not path.isascii()
-        or not path.isprintable()
-        or "\\" in path
-        or any(part in ("", ".", "..") for part in path.split("/"))
-        or path.startswith("internal/")
-    ):
-        return None
-    return path
-
-
-def _http_date(raw: str) -> datetime | None:
-    # Accept the two obsolete HTTP-date formats as well as IMF-fixdate. Do
-    # not let a permissive mail-date parser ignore an extra, combined header.
-    if not raw or len(raw) > 64 or not raw.isascii():
-        return None
-    for fmt in _DATE_FORMATS:
-        try:
-            date = datetime.strptime(raw.strip(), fmt).replace(tzinfo=UTC)
-        except ValueError:
-            continue
-        # strptime otherwise accepts an incorrect weekday and ignores it.
-        expected = format_datetime(date, usegmt=True)[:3]
-        if date.year >= 1970 and raw.strip()[:3] == expected:
-            return date
-    return None
+    last_modified: int | None = None
 
 
 def _publish(db: Session, request: fnt.WAPPRequest) -> WAPPResult:
@@ -86,15 +49,19 @@ def _publish(db: Session, request: fnt.WAPPRequest) -> WAPPResult:
             raise ValueError
     except ValueError:
         return WAPPResult(status=400)
-    path = _asset_path(data.path)
+    path = data.path
     if not path or not 1 <= len(body) <= _MAX_BYTES:
         return WAPPResult(status=400)
     mime = (data.content_type or "").strip()
     if not 1 <= len(mime) <= 128 or not mime.isascii() or not mime.isprintable():
         mime = "application/octet-stream"
-    date = (data.last_modified or "").strip()
-    modified = _http_date(date) if date else datetime.now(UTC).replace(microsecond=0)
-    if modified is None:
+    try:
+        modified = (
+            datetime.now(UTC).replace(microsecond=0)
+            if data.last_modified is None
+            else datetime.fromtimestamp(data.last_modified, UTC)
+        )
+    except (ValueError, OverflowError, OSError):
         return WAPPResult(status=400)
     if not re.fullmatch(r'"[0-9a-f]{64}"', request.asset_etag):
         return WAPPResult(status=400)
@@ -128,11 +95,7 @@ class WAPPHandler(HandlerBase[WAPPRequest]):
     def _process(self, db: Session, request: fnt.WAPPRequest) -> WAPPResult:
         if request.path == "/internal/wapp/assets":
             return _publish(db, request)
-        if request.path == "/":
-            return WAPPResult(
-                body=b"ok", headers={"Content-Type": "text/plain; charset=utf-8"}
-            )
-        path = _asset_path(request.asset_key)
+        path = request.asset_key
         if not path:
             return WAPPResult(status=404)
         # Keep the validator and content from the same revision without loading

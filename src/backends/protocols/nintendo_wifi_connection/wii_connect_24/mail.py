@@ -19,7 +19,6 @@ from core.contracts.nintendo_wifi_connection.wii_connect_24_results import (
 from core.settings import runtime_options
 
 MAX_MAIL = 203776
-MLID = re.compile(r"w[0-9]{16}")
 ACTIONS = {"account", "check", "send", "receive", "delete"}
 
 
@@ -30,7 +29,7 @@ def _response(outcome: str = "ok", status: int = 200, **values) -> WiiConnect24R
 def _account(
     db: Session, passwd: str, check: str, mlid: str, envelope: str
 ) -> WiiConnect24Result:
-    if not MLID.fullmatch(mlid):
+    if not mlid:
         return _response("invalid_id")
     if not passwd or not envelope or not check:
         return _response("invalid_credentials")
@@ -212,7 +211,7 @@ def dispatch(
     passwd = request.account_grant
     # Serialize receive/replay/delete against the same mailbox.
     valid = (
-        MLID.fullmatch(mlid)
+        mlid
         and passwd
         and db.scalar(
             sa.select(DwcWc24Accounts.mlid)

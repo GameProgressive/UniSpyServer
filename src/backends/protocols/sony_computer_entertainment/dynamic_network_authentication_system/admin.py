@@ -38,7 +38,8 @@ def _register(db: Session, raw: bytes, sealed: bytes | None) -> GatewayPayload:
 
     if (
         not isinstance(title, str)
-        or not re.fullmatch("[0-9a-f]{16}", title)
+        or not title
+        or len(title) > 16
         or not isinstance(name, str)
         or not 1 <= len(name.encode()) <= 128
         or not name.isprintable()
@@ -88,7 +89,7 @@ def handle(db: Session, request: DNASRequest) -> GatewayPayload:
             return _json(400, {"error": "invalid title or key configuration"})
     if request.method == "DELETE":
         title = request.path.removeprefix(PATH + "/")
-        if not re.fullmatch("[0-9a-f]{16}", title):
+        if not title or len(title) > 16:
             return _json(400, {"error": "invalid title id"})
         deleted = storage.delete_dnas_titles(db, {"title": title})
         return _json(204) if deleted else _json(404, {"error": "unknown title"})

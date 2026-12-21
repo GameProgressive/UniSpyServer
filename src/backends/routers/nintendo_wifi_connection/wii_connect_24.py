@@ -12,11 +12,12 @@ from backends.protocols.nintendo_wifi_connection.wii_connect_24.responses import
     WiiConnect24Response,
 )
 from backends.urls import DWC_WC24
-from core.contracts.nintendo_wifi_connection.services import ServiceName, body_limit
+from core.contracts.nintendo_wifi_connection.services import ServiceName
+from backends.protocols.nintendo_wifi_connection.limits import submission_limit
 
 router = APIRouter(
     tags=["DWC WiiConnect24"],
-    route_class=limited_route(body_limit(ServiceName.WC24, "/internal/")),
+    route_class=limited_route(submission_limit(ServiceName.WC24)),
 )
 
 

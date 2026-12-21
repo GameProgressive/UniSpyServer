@@ -1,7 +1,6 @@
 """Crysis 2 telemetry uploads, retaining both the logical file and individual writes."""
 
 import json
-import re
 import time
 from uuid import uuid4
 
@@ -95,7 +94,7 @@ def store(db: Session, request: fnt.Crysis2Request) -> Crysis2Result:
             raise ValueError("Invalid flags")
         is_server, append, stream = request.flags
         identity = request.logical_file_id
-        if not identity or not re.fullmatch("[0-9a-f]{64}", identity):
+        if not identity or len(identity) > 64:
             raise ValueError("Invalid file identifier")
         if not all(
             fields.get(k) for k in ("filename", "session2", "client", "platform")

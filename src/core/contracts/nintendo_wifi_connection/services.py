@@ -20,22 +20,10 @@ class ServiceName(StrEnum):
 
 GENERATIONS = {ServiceName.GEN4: "/gen4", ServiceName.GEN5: "/gen5"}
 
-_MIB = 1024 * 1024
-_ADMIN_LIMITS = {
-    ServiceName.DLS1: 4 * _MIB + 16384,
-    ServiceName.WAPP: 16 * _MIB,
-    ServiceName.WC24: 12 * _MIB,
-    ServiceName.MKW: 12 * _MIB,
+MIB = 1024 * 1024
+ADMIN_LIMITS = {
+    ServiceName.DLS1: 4 * MIB + 16384,
+    ServiceName.WAPP: 16 * MIB,
+    ServiceName.WC24: 12 * MIB,
+    ServiceName.MKW: 12 * MIB,
 }
-
-
-def body_limit(service: ServiceName, path: str) -> int:
-    if service in GENERATIONS:
-        return 7820
-    if service == ServiceName.NAS:
-        return 16384
-    if path.startswith("/internal/"):
-        return _ADMIN_LIMITS.get(service, 2 * _MIB)
-    if service == ServiceName.WC24:
-        return _MIB
-    return 2 * _MIB

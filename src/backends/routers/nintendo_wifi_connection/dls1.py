@@ -6,11 +6,12 @@ from backends.protocols.nintendo_wifi_connection.dls1.handlers import DLS1Handle
 from backends.protocols.nintendo_wifi_connection.dls1.requests import DLS1Request
 from backends.protocols.nintendo_wifi_connection.dls1.responses import DLS1Response
 from backends.urls import DWC_DLS1
-from core.contracts.nintendo_wifi_connection.services import ServiceName, body_limit
+from core.contracts.nintendo_wifi_connection.services import ServiceName
+from backends.protocols.nintendo_wifi_connection.limits import submission_limit
 
 router = APIRouter(
     tags=["DWC DLS1"],
-    route_class=limited_route(body_limit(ServiceName.DLS1, "/internal/")),
+    route_class=limited_route(submission_limit(ServiceName.DLS1)),
 )
 
 

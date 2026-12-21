@@ -6,11 +6,12 @@ from backends.protocols.nintendo_wifi_connection.wapp.handlers import WAPPHandle
 from backends.protocols.nintendo_wifi_connection.wapp.requests import WAPPRequest
 from backends.protocols.nintendo_wifi_connection.wapp.responses import WAPPResponse
 from backends.urls import DWC_WAPP
-from core.contracts.nintendo_wifi_connection.services import ServiceName, body_limit
+from core.contracts.nintendo_wifi_connection.services import ServiceName
+from backends.protocols.nintendo_wifi_connection.limits import submission_limit
 
 router = APIRouter(
     tags=["DWC WAPP"],
-    route_class=limited_route(body_limit(ServiceName.WAPP, "/internal/")),
+    route_class=limited_route(submission_limit(ServiceName.WAPP)),
 )
 
 

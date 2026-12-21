@@ -30,6 +30,18 @@ class DLS1Handler(CmdHandlerBase):
         if self._request.path == "/download" and self._request.method == "POST":
             from .download import format_download
 
+            count = self._result.candidate_count
+            if count is not None:
+                if count:
+                    from secrets import randbelow
+
+                    day = self._result.login_day
+                    self.fields["candidate_index"] = (
+                        randbelow(count) if day is None else day % count
+                    )
+                    super()._data_operate()
+                else:
+                    self._result.rows = []
             format_download(self._result, self._request, fields)
 
 

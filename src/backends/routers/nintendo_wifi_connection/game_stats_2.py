@@ -12,11 +12,12 @@ from backends.protocols.nintendo_wifi_connection.game_stats_2.responses import (
     GameStats2Response,
 )
 from backends.urls import DWC_GAMESTATS2
-from core.contracts.nintendo_wifi_connection.services import ServiceName, body_limit
+from core.contracts.nintendo_wifi_connection.services import ServiceName
+from backends.protocols.nintendo_wifi_connection.limits import submission_limit
 
 router = APIRouter(
     tags=["DWC GameStats2"],
-    route_class=limited_route(body_limit(ServiceName.STATS, "/internal/")),
+    route_class=limited_route(submission_limit(ServiceName.STATS)),
 )
 
 

@@ -2,6 +2,7 @@
 
 import base64
 import json
+import re
 from pathlib import Path
 from typing import Literal
 
@@ -9,6 +10,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from core.contracts import tony_hawk as wire
 from core.contracts.publication import HawkCatalog
+
+
+COMPONENT = re.compile(r"[A-Za-z0-9_-]{1,23}")
 
 
 def _host(value: str) -> str:
@@ -49,7 +53,7 @@ class Asset(Entry):
 
 
 class Vault(Entry):
-    root: str = Field(pattern=r"^[A-Za-z0-9_-]{1,23}$")
+    root: str = Field(pattern=COMPONENT)
     filetype: Literal["cap", "cas", "cag", "cat"]
 
 
@@ -136,7 +140,7 @@ def _assets(base: Path, catalog: Catalog) -> dict[tuple[str, str], bytes]:
                 raise ValueError("Conflicting vault list")
             if suffix.endswith("/dir_list.txt"):
                 category = suffix.removesuffix("/dir_list.txt")
-                if not wire.COMPONENT.fullmatch(category):
+                if not COMPONENT.fullmatch(category):
                     raise ValueError("Invalid category")
                 categories.add(category)
         listing = "".join(f"{category}\r\n" for category in sorted(categories)).encode()

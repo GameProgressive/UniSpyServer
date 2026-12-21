@@ -22,7 +22,6 @@ from .requests import DLS1Request
 from .responses import DLS1Response
 
 _TOKEN = "UNISPY_DLS1_INTERNAL_TOKEN"
-_TEXT = {"Content-Type": "text/plain; charset=utf-8"}
 _MAX_CONTENT = 3 * 1024**2
 _MAX_JSON = 4 * 1024**2 + 16 * 1024
 _CODE = re.compile(r"[A-Za-z0-9]{4}")
@@ -244,16 +243,17 @@ def _listing(
     request: fnt.DLS1Request,
 ) -> DLS1Result:
     if single:
-        day = _ordinal(db, request.selection_token)
-        rows = storage.single_listing(db, args, day).all()
-        selected = [_entry(rows[(day or 0) % len(rows)])] if rows else []
-        return DLS1Result(rows=selected, headers=headers)
-
-    page = {
-        **args,
-        "size": request.page_size,
-        "start": request.start,
-    }
+        index = request.candidate_index
+        if index is None:
+            return DLS1Result(
+                candidate_count=storage.select_download(db, args),
+                login_day=_ordinal(db, request.selection_token),
+            )
+        if not 0 <= index < 2**63:
+            return DLS1Result(status=400)
+        page = {**args, "size": 1, "start": index}
+    else:
+        page = {**args, "size": request.page_size, "start": request.start}
     output = []
     with storage.query_listing(db, page) as rows:
         for row in rows:
@@ -284,8 +284,6 @@ class DLS1Handler(HandlerBase[DLS1Request]):
         )
         if env not in ("development", "production"):
             return DLS1Result(status=503)
-        if request.path == "/" and request.method in ("GET", "HEAD"):
-            return DLS1Result(body=b"ok", headers=_TEXT)
         try:
             if request.path.startswith("/internal/dls1/"):
                 return _admin(db, env, request)

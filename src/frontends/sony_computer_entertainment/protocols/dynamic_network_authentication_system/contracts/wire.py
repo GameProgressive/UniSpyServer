@@ -1,6 +1,7 @@
 """Regional DNAS v2/v2.5 envelope and challenge layouts."""
 
 import json
+import re
 from dataclasses import dataclass
 from hashlib import sha1, sha256
 from pathlib import Path
@@ -123,10 +124,20 @@ def exchange(name, request: Request, send) -> Response:
     ready = None
     admin = request.path == "/dnas/titles" or request.path.startswith("/dnas/titles/")
     connect_request = request.path.endswith("_i-connect")
+    if (
+        admin
+        and request.method == "DELETE"
+        and not re.fullmatch("/dnas/titles/[0-9a-f]{16}", request.path)
+    ):
+        request = request.model_copy(update={"path": "/dnas/titles/"})
     if admin and request.method == "POST" and len(body) <= 65536:
         try:
             fields = json.loads(body)
             if not isinstance(fields, dict):
+                raise ValueError
+            if not isinstance(fields.get("title_id"), str) or not re.fullmatch(
+                "[0-9a-f]{16}", fields["title_id"]
+            ):
                 raise ValueError
             pem = fields.pop("private_pem", None)
             if pem is not None:

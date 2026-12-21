@@ -12,11 +12,12 @@ from backends.protocols.nintendo_wifi_connection.pokemon_plaza.responses import 
     PokemonPlazaResponse,
 )
 from backends.urls import DWC_PLAZA
-from core.contracts.nintendo_wifi_connection.services import ServiceName, body_limit
+from core.contracts.nintendo_wifi_connection.services import ServiceName
+from backends.protocols.nintendo_wifi_connection.limits import submission_limit
 
 router = APIRouter(
     tags=["DWC PokemonPlaza"],
-    route_class=limited_route(body_limit(ServiceName.PLAZA, "/internal/")),
+    route_class=limited_route(submission_limit(ServiceName.PLAZA)),
 )
 
 

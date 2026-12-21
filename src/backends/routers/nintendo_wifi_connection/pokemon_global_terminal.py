@@ -12,11 +12,12 @@ from backends.protocols.nintendo_wifi_connection.pokemon_global_terminal.respons
     PokemonGlobalTerminalResponse,
 )
 from backends.urls import DWC_TERMINAL
-from core.contracts.nintendo_wifi_connection.services import ServiceName, body_limit
+from core.contracts.nintendo_wifi_connection.services import ServiceName
+from backends.protocols.nintendo_wifi_connection.limits import submission_limit
 
 router = APIRouter(
     tags=["DWC PokemonGlobalTerminal"],
-    route_class=limited_route(body_limit(ServiceName.GEN4, "/internal/")),
+    route_class=limited_route(submission_limit(ServiceName.GEN4)),
 )
 
 

@@ -214,16 +214,6 @@ def _listing():
     )
 
 
-def single_listing(db: Session, params, day: int | None):
-    query = _listing()
-    if day is None:
-        query = query.order_by(sa.func.random()).limit(1)
-    else:
-        # A zero-based ordinal can only wrap when there are fewer than day + 1 rows.
-        query = query.order_by(DwcDls1Content.filename).limit(day + 1)
-    return db.execute(query, params)
-
-
 def query_listing(db: Session, params):
     query = (
         _listing()

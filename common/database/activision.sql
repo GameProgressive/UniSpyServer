@@ -43,8 +43,8 @@ CREATE TABLE activision.th_uploads (
     published boolean DEFAULT false NOT NULL,
     created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
     CONSTRAINT th_uploads_body_check CHECK (((octet_length(body) >= 1) AND (octet_length(body) <= 81920))),
-    CONSTRAINT th_uploads_filename_check CHECK ((filename ~ '^[0-9a-f]{16}[.](cap|cas|cag|cat)$'::text)),
-    CONSTRAINT th_uploads_root_check CHECK ((root ~ '^[a-zA-Z0-9_-]{1,23}$'::text)),
+    CONSTRAINT th_uploads_filename_check CHECK (octet_length(filename) BETWEEN 1 AND 20),
+    CONSTRAINT th_uploads_root_check CHECK (octet_length(root) BETWEEN 1 AND 23),
     CONSTRAINT th_uploads_upload_check CHECK ((jsonb_typeof(upload) = 'object'::text))
 );
 
@@ -52,7 +52,7 @@ CREATE TABLE activision.th_vaults (
     root text NOT NULL,
     filetype text NOT NULL,
     CONSTRAINT th_vaults_filetype_check CHECK ((filetype = ANY (ARRAY['cap'::text, 'cas'::text, 'cag'::text, 'cat'::text]))),
-    CONSTRAINT th_vaults_root_check CHECK ((root ~ '^[a-zA-Z0-9_-]{1,23}$'::text))
+    CONSTRAINT th_vaults_root_check CHECK (octet_length(root) BETWEEN 1 AND 23)
 );
 
 ALTER TABLE ONLY activision.th_assets

@@ -21,12 +21,4 @@ class PokemonValidationHandler(HandlerBase[PokemonValidationRequest]):
         if self._error:
             self._result = PokemonValidationResult(status=self._error)
             return
-        if self._request.data.path == "/" and self._request.data.method in (
-            "GET",
-            "HEAD",
-        ):
-            self._result = PokemonValidationResult(
-                body=b"ok", headers={"Content-Type": "text/plain; charset=utf-8"}
-            )
-            return
         self._result = PokemonValidationResult(status=404)

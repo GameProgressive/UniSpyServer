@@ -12,11 +12,12 @@ from backends.protocols.nintendo_wifi_connection.mario_kart_wii.responses import
     MKWRaceResponse,
 )
 from backends.urls import DWC_MKW
-from core.contracts.nintendo_wifi_connection.services import ServiceName, body_limit
+from core.contracts.nintendo_wifi_connection.services import ServiceName
+from backends.protocols.nintendo_wifi_connection.limits import submission_limit
 
 router = APIRouter(
     tags=["DWC MKWRace"],
-    route_class=limited_route(body_limit(ServiceName.MKW, "/internal/")),
+    route_class=limited_route(submission_limit(ServiceName.MKW)),
 )
 
 

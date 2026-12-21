@@ -28,7 +28,7 @@ def _dispatch(db: Session, r: fnt.ArcadeRequest) -> ArcadeResult:
                 if r.action == "file"
                 else storage.select_arcade_profile_images
             )
-            blob = read(db, {"path": r.asset_path})
+            blob = read(db, {"pid": r.profile, "path": r.asset_path})
             return (
                 ArcadeResult(body=bytes(blob))
                 if blob is not None

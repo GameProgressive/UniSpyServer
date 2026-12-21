@@ -1,3 +1,4 @@
+from core.contracts.nintendo_wifi_connection.http import Response
 import json
 from urllib.parse import parse_qsl
 from xml.etree import ElementTree as ET
@@ -7,9 +8,11 @@ from frontends.library.passwords import enroll
 
 
 def exchange(name, request, path, post):
+    if request.path == "/" and request.method in ("GET", "HEAD"):
+        return Response(
+            body=b"ok", headers={"Content-Type": "text/plain; charset=utf-8"}
+        )
     if request.path == "/download" and request.method != "POST":
-        from core.contracts.nintendo_wifi_connection.http import Response
-
         return Response(status=405)
     data = WebCommand()
     body = request.body
@@ -43,8 +46,6 @@ def exchange(name, request, path, post):
         data.pairs = None
     if request.path == "/download" and request.method == "POST":
         import re
-
-        from core.contracts.nintendo_wifi_connection.http import Response
 
         if len(request.body) > 2 * 1024**2:
             return Response(status=413)

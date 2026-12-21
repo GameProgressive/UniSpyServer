@@ -111,7 +111,7 @@ class GamespyArcadeFilePublications(ProtocolBase):
 class GamespyArcadeProfileImages(ProtocolBase):
     __tablename__ = "arcade_profile_images"
     __table_args__: ClassVar = {"schema": "gamespy"}
-    profile_id = mapped_column(sa.Integer, nullable=False)
+    profile_id = mapped_column(sa.Integer, primary_key=True)
     public_path = mapped_column(sa.Text, primary_key=True)
     body = mapped_column(sa.LargeBinary, nullable=False)
     updated_at = mapped_column(sa.DateTime(timezone=True), nullable=False)
@@ -149,7 +149,7 @@ class GamespyArcadeServices(ProtocolBase):
 class GamespyArcadeUserFiles(ProtocolBase):
     __tablename__ = "arcade_user_files"
     __table_args__: ClassVar = {"schema": "gamespy"}
-    profile_id = mapped_column(sa.Integer, nullable=False)
+    profile_id = mapped_column(sa.Integer, primary_key=True)
     public_path = mapped_column(sa.Text, primary_key=True)
     body = mapped_column(sa.LargeBinary, nullable=False)
     updated_at = mapped_column(sa.DateTime(timezone=True), nullable=False)

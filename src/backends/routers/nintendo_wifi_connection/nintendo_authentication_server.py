@@ -13,12 +13,13 @@ from backends.protocols.nintendo_wifi_connection.nintendo_authentication_server.
     NASResponse,
 )
 from backends.urls import DWC_NAS
-from core.contracts.nintendo_wifi_connection.services import ServiceName, body_limit
+from core.contracts.nintendo_wifi_connection.services import ServiceName
+from backends.protocols.nintendo_wifi_connection.limits import submission_limit
 from core.contracts.routes import NAS_ACTIONS
 
 router = APIRouter(
     tags=["DWC NAS"],
-    route_class=limited_route(body_limit(ServiceName.NAS, "/internal/")),
+    route_class=limited_route(submission_limit(ServiceName.NAS)),
 )
 
 

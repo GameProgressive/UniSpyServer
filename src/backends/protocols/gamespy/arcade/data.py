@@ -55,45 +55,36 @@ def select_pt_subscriptions(db: Session, params):
     )
 
 
-def insert_arcade_user_files(db: Session, params):
-    incoming = pg.insert(GamespyArcadeUserFiles).values(
-        {
-            "profile_id": sa.bindparam("pid"),
-            "public_path": sa.bindparam("path"),
-            "body": sa.bindparam("data"),
-        }
+def _store_asset(db: Session, table, params) -> bool:
+    incoming = pg.insert(table).values(
+        profile_id=params["pid"], public_path=params["path"], body=params["data"]
     )
-    return db.execute(
-        incoming.on_conflict_do_update(
-            index_elements=["public_path"],
-            set_={"body": incoming.excluded.body, "updated_at": sa.func.now()},
-        ).execution_options(dml_strategy="orm"),
-        params,
-    )
+    # Older deployments used a path-only primary key with the same name.
+    # Never overwrite another owner's row on either schema.
+    statement = incoming.on_conflict_do_update(
+        constraint=f"{table.name}_pkey",
+        set_={"body": incoming.excluded.body, "updated_at": sa.func.now()},
+        where=table.c.profile_id == incoming.excluded.profile_id,
+    ).returning(table.c.profile_id)
+    return db.scalar(statement) is not None
 
 
-def insert_arcade_profile_images(db: Session, params):
-    incoming = pg.insert(GamespyArcadeProfileImages).values(
-        {
-            "profile_id": sa.bindparam("pid"),
-            "public_path": sa.bindparam("path"),
-            "body": sa.bindparam("data"),
-        }
-    )
-    return db.execute(
-        incoming.on_conflict_do_update(
-            index_elements=["public_path"],
-            set_={"body": incoming.excluded.body, "updated_at": sa.func.now()},
-        ).execution_options(dml_strategy="orm"),
-        params,
-    )
+def insert_arcade_user_files(db: Session, params) -> bool:
+    return _store_asset(db, GamespyArcadeUserFiles.__table__, params)
+
+
+def insert_arcade_profile_images(db: Session, params) -> bool:
+    return _store_asset(db, GamespyArcadeProfileImages.__table__, params)
 
 
 def select_arcade_user_files(db: Session, params):
     return db.scalar(
         sa.select(GamespyArcadeUserFiles.body)
         .select_from(GamespyArcadeUserFiles)
-        .where(GamespyArcadeUserFiles.public_path == sa.bindparam("path")),
+        .where(
+            GamespyArcadeUserFiles.profile_id == sa.bindparam("pid"),
+            GamespyArcadeUserFiles.public_path == sa.bindparam("path"),
+        ),
         params,
     )
 
@@ -102,7 +93,10 @@ def select_arcade_profile_images(db: Session, params):
     return db.scalar(
         sa.select(GamespyArcadeProfileImages.body)
         .select_from(GamespyArcadeProfileImages)
-        .where(GamespyArcadeProfileImages.public_path == sa.bindparam("path")),
+        .where(
+            GamespyArcadeProfileImages.profile_id == sa.bindparam("pid"),
+            GamespyArcadeProfileImages.public_path == sa.bindparam("path"),
+        ),
         params,
     )
 

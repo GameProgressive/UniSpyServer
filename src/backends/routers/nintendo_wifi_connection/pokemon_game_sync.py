@@ -12,11 +12,12 @@ from backends.protocols.nintendo_wifi_connection.pokemon_game_sync.responses imp
     PokemonGameSyncResponse,
 )
 from backends.urls import DWC_GAMESYNC
-from core.contracts.nintendo_wifi_connection.services import ServiceName, body_limit
+from core.contracts.nintendo_wifi_connection.services import ServiceName
+from backends.protocols.nintendo_wifi_connection.limits import submission_limit
 
 router = APIRouter(
     tags=["DWC PokemonGameSync"],
-    route_class=limited_route(body_limit(ServiceName.GAMESYNC, "/internal/")),
+    route_class=limited_route(submission_limit(ServiceName.GAMESYNC)),
 )
 
 

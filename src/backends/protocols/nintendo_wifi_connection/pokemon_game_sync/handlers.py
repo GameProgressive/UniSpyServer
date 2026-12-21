@@ -64,14 +64,6 @@ class PokemonGameSyncHandler(HandlerBase[PokemonGameSyncRequest]):
         if self._error:
             self._result = PokemonGameSyncResult(status=self._error)
             return
-        if self._request.data.path == "/" and self._request.data.method in (
-            "GET",
-            "HEAD",
-        ):
-            self._result = PokemonGameSyncResult(
-                body=b"ok", headers={"Content-Type": "text/plain; charset=utf-8"}
-            )
-            return
         self._result = self._process(self._session, self._request.data)
 
     def _process(

@@ -1121,7 +1121,7 @@ ALTER TABLE ONLY gamespy.arcade_file_publications
     ADD CONSTRAINT arcade_file_publications_pkey PRIMARY KEY (file_id, gamename);
 
 ALTER TABLE ONLY gamespy.arcade_profile_images
-    ADD CONSTRAINT arcade_profile_images_pkey PRIMARY KEY (public_path);
+    ADD CONSTRAINT arcade_profile_images_pkey PRIMARY KEY (profile_id, public_path);
 
 ALTER TABLE ONLY gamespy.arcade_service_files
     ADD CONSTRAINT arcade_service_files_pkey PRIMARY KEY (service_key, name);
@@ -1130,7 +1130,7 @@ ALTER TABLE ONLY gamespy.arcade_services
     ADD CONSTRAINT arcade_services_pkey PRIMARY KEY (key);
 
 ALTER TABLE ONLY gamespy.arcade_user_files
-    ADD CONSTRAINT arcade_user_files_pkey PRIMARY KEY (public_path);
+    ADD CONSTRAINT arcade_user_files_pkey PRIMARY KEY (profile_id, public_path);
 
 ALTER TABLE ONLY gamespy.atlas_connections
     ADD CONSTRAINT atlas_connections_pkey PRIMARY KEY (id);

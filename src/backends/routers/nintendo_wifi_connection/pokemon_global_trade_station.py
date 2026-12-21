@@ -12,11 +12,12 @@ from backends.protocols.nintendo_wifi_connection.pokemon_global_trade_station.re
     PokemonGTSResponse,
 )
 from backends.urls import DWC_GTS
-from core.contracts.nintendo_wifi_connection.services import ServiceName, body_limit
+from core.contracts.nintendo_wifi_connection.services import ServiceName
+from backends.protocols.nintendo_wifi_connection.limits import submission_limit
 
 router = APIRouter(
     tags=["DWC PokemonGTS"],
-    route_class=limited_route(body_limit(ServiceName.GTS, "/internal/")),
+    route_class=limited_route(submission_limit(ServiceName.GTS)),
 )
 
 

@@ -10,8 +10,6 @@ from urllib.parse import unquote_to_bytes
 
 from core.contracts.gateway import Request, Response
 from core.contracts.tony_hawk import (
-    _CONTROL,
-    _METADATA,
     MAX_REQUEST,
     Command,
 )
@@ -20,6 +18,23 @@ from core.contracts.tony_hawk import HOST2 as HOST2
 from core.contracts.tony_hawk import MAX_FILE as MAX_FILE
 from core.contracts.tony_hawk import UPLOAD as UPLOAD
 from core.contracts.tony_hawk import Upload as Metadata
+
+_METADATA = {
+    "cap": (
+        "width",
+        "height",
+        "num_pieces",
+        "num_gaps",
+        "num_goals",
+        "theme",
+        "tod_script",
+    ),
+    "cas": ("is_male",),
+    "cag": ("num_goals",),
+    "cat": ("score",),
+}
+_CONTROL = re.compile(rb"[\x00-\x1f\x7f]")
+
 
 _ESCAPE = "\ue000"
 

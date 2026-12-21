@@ -12,11 +12,12 @@ from backends.protocols.nintendo_wifi_connection.pokemon_validation.responses im
     PokemonValidationResponse,
 )
 from backends.urls import DWC_VLDT
-from core.contracts.nintendo_wifi_connection.services import ServiceName, body_limit
+from core.contracts.nintendo_wifi_connection.services import ServiceName
+from backends.protocols.nintendo_wifi_connection.limits import submission_limit
 
 router = APIRouter(
     tags=["DWC PokemonValidation"],
-    route_class=limited_route(body_limit(ServiceName.VLDT, "/internal/")),
+    route_class=limited_route(submission_limit(ServiceName.VLDT)),
 )
 
 

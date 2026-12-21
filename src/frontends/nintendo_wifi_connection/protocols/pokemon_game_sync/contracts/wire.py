@@ -1,3 +1,4 @@
+from core.contracts.nintendo_wifi_connection.http import Response
 import binascii
 import secrets
 from urllib.parse import parse_qsl
@@ -54,10 +55,11 @@ _POST = {
 
 
 def exchange(name, request, path, post):
-    from core.contracts.nintendo_wifi_connection.http import Response
-
     if request.path == "/" and request.method in ("GET", "HEAD"):
-        return post(path, request.model_dump(mode="json"))
+        return Response(
+            body=b"ok", headers={"Content-Type": "text/plain; charset=utf-8"}
+        )
+
     if request.path != "/dsio/gw":
         return Response(status=404)
     if request.method not in ("GET", "POST"):

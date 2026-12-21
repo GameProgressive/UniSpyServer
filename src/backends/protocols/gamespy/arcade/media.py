@@ -14,24 +14,17 @@ def store(db: Session, request: ArcadeRequest) -> ArcadeResult:
     pid = authenticated(db, request)
     if pid is None:
         return ArcadeResult(status=403)
-    folder = f"{pid // 1000000}/{pid // 1000 % 1000}/{pid % 1000}"
     path = request.asset_path
-    if request.action == "store_file":
-        if not path.startswith(folder + "/") or len(request.body) > 65536:
-            return ArcadeResult(status=400)
-        insert = storage.insert_arcade_user_files
-    else:
-        if (
-            not path.startswith(
-                ("portraits/user/" + folder + "/", "icons/user/" + folder + "/")
-            )
-            or len(request.body) > 2 * 1024**2
-        ):
-            return ArcadeResult(status=400)
-        insert = storage.insert_arcade_profile_images
-    if ".." in path.split("/") or len(path) > 256:
+    if not path or len(path) > 256:
         return ArcadeResult(status=400)
-    insert(db, {"pid": pid, "path": path, "data": request.body})
+    if request.action == "store_file":
+        limit, insert = 65536, storage.insert_arcade_user_files
+    else:
+        limit, insert = 2 * 1024**2, storage.insert_arcade_profile_images
+    if len(request.body) > limit:
+        return ArcadeResult(status=400)
+    if not insert(db, {"pid": pid, "path": path, "data": request.body}):
+        return ArcadeResult(status=409)
     return ArcadeResult()
 
 

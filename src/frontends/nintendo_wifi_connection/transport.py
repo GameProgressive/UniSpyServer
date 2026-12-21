@@ -15,7 +15,8 @@ from core.contracts.nintendo_wifi_connection.http import (
 from core.contracts.nintendo_wifi_connection.services import (
     GENERATIONS,
     ServiceName,
-    body_limit,
+    ADMIN_LIMITS,
+    MIB,
 )
 from core.contracts.routes import ROUTES
 from core.exceptions.general import UniSpyException
@@ -27,6 +28,18 @@ from frontends.library.network.parameters import listener_params
 from frontends.library.network.tcp_handler import TcpConnection, _ThreadingTcpServer
 from frontends.library.transport.dispatch import PacketClient, RoutedSwitcher
 from frontends.library.transport.routes import route_for
+
+
+def body_limit(service: ServiceName, path: str) -> int:
+    if service in GENERATIONS:
+        return 7820
+    if service == ServiceName.NAS:
+        return 16384
+    if path.startswith("/internal/"):
+        return ADMIN_LIMITS.get(service, 2 * MIB)
+    if service == ServiceName.WC24:
+        return MIB
+    return 2 * MIB
 
 
 class ConsoleSwitcher(RoutedSwitcher):

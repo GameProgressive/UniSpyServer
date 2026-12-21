@@ -40,6 +40,18 @@ class WiiConnect24Handler(CmdHandlerBase):
             )
             return
         account = self._request.path == "/cgi-bin/account.cgi"
+        from ..contracts.mail import MLID
+
+        if self._request.mail_action in {
+            "account",
+            "send",
+            "receive",
+            "delete",
+        } and not MLID.fullmatch(fields.get("mlid", "")):
+            self._result = results.WiiConnect24Result(
+                mail_outcome="invalid_id" if account else "denied"
+            )
+            return
         credentials = b""
         if account:
             for field, length in (("passwd", 16), ("mlchkid", 32)):

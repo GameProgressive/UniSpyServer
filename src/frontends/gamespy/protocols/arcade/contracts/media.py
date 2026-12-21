@@ -80,6 +80,18 @@ def _upload(
     return plain("GSIOK")
 
 
+def _owner(path: str) -> int | None:
+    match = re.fullmatch(
+        r"(?:[a-z]+/user/)?(0|[1-9][0-9]{0,3})/(0|[1-9][0-9]{0,2})/(0|[1-9][0-9]{0,2})/[^/]+",
+        path,
+    )
+    if not match:
+        return None
+    high, middle, low = map(int, match.groups())
+    pid = high * 1000000 + middle * 1000 + low
+    return pid if 0 < pid <= 2147483647 else None
+
+
 def serve(fetch: Lookup, request: Page, p: Params, mime: str) -> ArcadeResult:
     route = request.path.removeprefix("/software/imglib/")
     if route in {"userfilepost.asp", "ppost.asp", "ippost.asp"}:
@@ -90,7 +102,10 @@ def serve(fetch: Lookup, request: Page, p: Params, mime: str) -> ArcadeResult:
         return ArcadeResult(status=404)
     if route.startswith("userfiles/"):
         path = route.removeprefix("userfiles/").strip("/")
-        row = fetch("file", asset_path=path)
+        pid = _owner(path)
+        if pid is None:
+            return ArcadeResult(status=404)
+        row = fetch("file", profile=pid, asset_path=path)
         body = row.body if row.status == 200 else None
         if body is None:
             return ArcadeResult(status=404)
@@ -99,7 +114,10 @@ def serve(fetch: Lookup, request: Page, p: Params, mime: str) -> ArcadeResult:
         return response
     if route.startswith(("portraits/user/", "icons/user/")):
         path = route.rstrip("/").removesuffix(".jpg").removesuffix(".jpeg")
-        row = fetch("image", asset_path=path)
+        pid = _owner(path)
+        if pid is None:
+            return ArcadeResult(status=404)
+        row = fetch("image", profile=pid, asset_path=path)
         body = row.body if row.status == 200 else None
         if body is not None:
             return content(bytes(body), "image/jpeg")

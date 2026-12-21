@@ -76,7 +76,7 @@ CREATE TABLE dwc.gamestats2_titles (
     enabled boolean DEFAULT true NOT NULL,
     updated_at bigint DEFAULT (EXTRACT(epoch FROM now()))::bigint NOT NULL,
     CONSTRAINT gamestats2_titles_gamename_check CHECK ((gamename ~ '^[A-Za-z0-9_-]+$'::text)),
-    CONSTRAINT gamestats2_titles_ranking_key_check CHECK (((octet_length((ranking_key)::text) = 52) AND ("right"((ranking_key)::text, 32) ~ '^[0-9A-Fa-f]{32}$'::text) AND (SUBSTRING(ranking_key FROM 37 FOR 8) <> '00000000'::text)))
+    CONSTRAINT gamestats2_titles_ranking_key_check CHECK (octet_length(ranking_key) BETWEEN 1 AND 52)
 );
 
 CREATE TABLE dwc.gts_battle (

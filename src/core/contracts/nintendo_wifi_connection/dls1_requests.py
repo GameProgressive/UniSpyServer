@@ -15,5 +15,6 @@ class DLS1Request(http.FlatRequest, web_command.WebCommand):
     start: int = 0
     attributes: tuple[str, str, str] = ("", "", "")
     filename: str = ""
+    candidate_index: int | None = None
     selection_token: str = ""
     envelope_lookup: bool = False
