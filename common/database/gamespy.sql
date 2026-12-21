@@ -1559,7 +1559,6 @@ ALTER TABLE ONLY gamespy.stats_scores
 ALTER TABLE ONLY gamespy.subprofiles
     ADD CONSTRAINT subprofiles_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES gamespy.profiles(id);
 
--- Generated service data from common/data/gamespy.py
 -- Statistics processors
 INSERT INTO gamespy.stats_processors(game_name, package) VALUES
     ('st_highscore','st_highscore'), ('st_rank','st_rank'),

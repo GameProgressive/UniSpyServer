@@ -18,12 +18,8 @@ if mode == "restart":
     mode = "relay"
 if os.environ["PGDATABASE"] != "unispy_ci" or os.environ["PGHOST"] != "127.0.0.1":
     raise SystemExit("Local unispy_ci database required")
-fixtures = subprocess.check_output([sys.executable, "common/data", "--test-data"])
-subprocess.run(
-    ["psql", "-X", "-q", "-f", "common/init.sql", "-f", "-"],
-    input=fixtures,
-    check=True,
-)
+subprocess.run(["psql", "-X", "-q", "-f", "common/init.sql"], check=True)
+subprocess.run([sys.executable, "common/data", "--test-data"], check=True)
 if mode == "direct":
     with Session(create_engine("postgresql+psycopg://")) as db, db.begin():
         db.add(Partner(issuer="nas"))

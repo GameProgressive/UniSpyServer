@@ -1,13 +1,13 @@
-"""PostgreSQL defaults and optional test fixtures for team17."""
+"""Disposable team17 test fixtures."""
 
-DEFAULT_SQL = r"""
--- Service defaults
-INSERT INTO team17.titles (title_key, display_name) VALUES
-    ('worms3', 'Worms 3D'), ('wormsforts', 'Worms Forts: Under Siege');
-"""
+from psycopg import Cursor
 
-TEST_SQL = r"""
-INSERT INTO team17.content_resources (title_key, host, path, body) VALUES
-    ('worms3','www.team17.com','/gamespy/web/motd/1073/english',E'Welcome to UniSpy.\r\n'),
-    ('wormsforts','www.team17.com','/gamespy/wormsforts/motd/70/english',E'Welcome to UniSpy.\r\n');
-"""
+
+def load(cursor: Cursor) -> None:
+    cursor.execute(
+        r"""
+        INSERT INTO team17.content_resources (title_key, host, path, body) VALUES
+            ('worms3','www.team17.com','/gamespy/web/motd/1073/english',E'Welcome to UniSpy.\r\n'),
+            ('wormsforts','www.team17.com','/gamespy/wormsforts/motd/70/english',E'Welcome to UniSpy.\r\n');
+        """
+    )

@@ -312,11 +312,11 @@ class ValidHandler(HandlerBase):
   in `common/database/<service>.sql`. Use `electronic_art.sql` for the ea schema.
   Keep cross-service foreign keys in `relationships.sql` and include service files
   in dependency order from `common/init.sql`. Do not add incremental migrations,
-  schema history, upgrade scripts or startup DDL. Maintain static service data in
-  `common/data/<service>.py`. Keep default rows in `DEFAULT_SQL` and disposable
-  fixtures in `TEST_SQL`. Register services in `common/data/__main__.py`.
-  Run `python common/data --write-defaults` and commit generated service SQL.
-  Keep test accounts out of the default bootstrap and release packages.
+  schema history, upgrade scripts or startup DDL. Maintain default data directly
+  in the corresponding service SQL file, including the GameSpy catalog.
+  Keep only disposable test fixtures in `common/data/<service>.py` and
+  register their loaders in `common/data/__main__.py`. Never generate
+  service SQL from Python. Exclude fixtures from release packages.
   Use `python common/data --test-data` only for disposable databases.
 
 ```python

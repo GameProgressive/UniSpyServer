@@ -36,27 +36,23 @@ the entry point for a complete installation.
 
 ## Service data
 
-In a source checkout, edit `DEFAULT_SQL` and `TEST_SQL` in
-`common/data/<service>.py` for GameSpy, Activision or Team17. For a new
-service, register its module in `common/data/__main__.py` and append the
-marker `-- Generated service data from common/data/<service>.py` at the
-end of the corresponding schema file. Regenerate and commit the SQL with
-
-```sh
-python common/data --write-defaults
-```
-
-This replaces only the generated tail of each service file. Docker and
-offline packages use the generated defaults directly without Python.
+Edit default data directly in `common/database/<service>.sql`. Docker and
+offline packages load these files through `common/init.sql`.
 
 ## Test data
 
-CI loads the combined test fixtures after initialization. To do this
-locally from a source checkout, use an empty disposable database.
+Only disposable fixtures belong in `common/data/<service>.py`. CI loads
+them after initialization. To do this locally, use the project Python
+environment with psycopg 3 installed and an empty disposable database.
 
 ```sh
-python common/data --test-data | psql -X -U unispy -d unispy_test -f common/init.sql -f -
+export PGUSER=unispy PGDATABASE=unispy_test
+psql -X -f common/init.sql
+python common/data --test-data
 ```
+
+The loader uses the PostgreSQL connection environment and writes all
+fixtures directly in one transaction.
 
 GameSpy fixtures restore the accounts `spyguy`, `gptestc1`, `gptestc2`
 and `gptestc3` with their original profiles and subprofiles. Login creates
