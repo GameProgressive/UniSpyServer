@@ -93,13 +93,18 @@ def _deliver(
     client: RowMapping,
     kind: str,
     payload: bytes,
-    flag: int,
+    subscription: str,
     *,
-    mask: int = -1,
+    destinations: list[int] | None = None,
     udp_port: int | None = None,
 ) -> list[Delivery]:
     peers = storage.select_dme_clients_deliver(
-        db, {"world": client["world_id"], "source": client["player_id"], "flag": flag}
+        db,
+        {
+            "world": client["world_id"],
+            "source": client["player_id"],
+            "flag": subscription,
+        },
     ).mappings()
     source = RelaySource(
         player_id=client["player_id"],
@@ -107,7 +112,7 @@ def _deliver(
     )
     deliveries = []
     for peer in recipients(
-        peers, client["player_id"], lambda row: row["player_id"], mask
+        peers, client["player_id"], lambda row: row["player_id"], destinations
     ):
         if udp_port is not None:
             if peer["udp_ip"]:
@@ -136,7 +141,7 @@ def _deliver(
 
 
 def _notify(db: Session, client: RowMapping, joined: bool) -> list[Delivery]:
-    return _deliver(db, client, "joined" if joined else "left", b"", 8)
+    return _deliver(db, client, "joined" if joined else "left", b"", "membership")
 
 
 def _relay(
@@ -146,16 +151,14 @@ def _relay(
     packet: Application,
     udp_port: int | None = None,
 ) -> list[Delivery]:
-    """Broadcast, single recipient or bit list. Always replace the source id."""
+    """Route to the selected recipients. Always replace the source id."""
     if client["world_id"] is None or not client["ready"]:
         return []
-    if kind == "Broadcast":
-        flag, mask = 1, -1
-    elif kind == "Unicast" and not packet.malformed and 0 <= packet.target < 10:
-        flag, mask = 4, packet.mask
-    elif kind == "Multicast" and not packet.malformed:
-        flag, mask = 2, packet.mask
-    else:
+    if kind not in ("Broadcast", "Unicast", "Multicast") or packet.malformed:
+        return []
+    subscription = kind.lower()
+    destinations = None if kind == "Broadcast" else packet.destinations or []
+    if kind == "Unicast" and len(destinations) != 1:
         return []
     payload = packet.content
     if len(payload) > 8190:
@@ -165,8 +168,8 @@ def _relay(
         client,
         "message",
         payload,
-        flag,
-        mask=mask,
+        subscription,
+        destinations=destinations,
         udp_port=udp_port,
     )
 
@@ -241,7 +244,9 @@ class ServiceHandler(HandlerBase[req.RequestBase]):
 
 
 def _game_session(ch: Channel) -> Reply:
-    return Reply(details=dict(status=0, session=ch.session_key, access=ch.access_key))
+    return Reply(
+        details=dict(outcome="ok", session=ch.session_key, access=ch.access_key)
+    )
 
 
 def _close(db: Session, channel: Channel) -> Reply:
@@ -273,8 +278,8 @@ def _ready(
         version = runtime_options.get("UNISPY_DME_SERVER_VERSION", "2.10.0009")
         result.details = dict(count=_count(db, client["world_id"]), version=version)
     elif kind in ("SetReceiveFlag", "ReadyTcp"):
-        flag = data.mask
-        storage.update_dme_clients_4(db, {**params, "flag": flag})
+        subscription = data.subscriptions
+        storage.update_dme_clients_4(db, {**params, "flag": subscription})
         if kind == "ReadyTcp":
             result.details = dict(ready=True)
     return result
@@ -498,7 +503,7 @@ class StartGameHandler(ServiceHandler):
             return Reply()
         app = payload.app
         if app > 0 and app != ch.app_id:
-            return Reply(details=dict(status=-13))
+            return Reply(details=dict(outcome="rejected"))
         storage.update_dme_clients_2(db, {"cid": ch.connection_id})
         return _game_session(ch)
 

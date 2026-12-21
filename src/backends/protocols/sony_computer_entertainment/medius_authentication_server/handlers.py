@@ -63,29 +63,29 @@ def _register(
     )
 
 
-def _address(service: str, kind: int, default_port: int) -> list:
+def _address(service: str, default_port: int) -> list:
     addr = runtime_options.get(f"UNISPY_MAS_{service}_ADDRESS", "127.0.0.1")
     port = int(runtime_options.get(f"UNISPY_MAS_{service}_PORT", str(default_port)))
     if not 0 < port <= 65535:
         raise ValueError("Invalid port")
-    return [(kind, addr, port)]
+    return [(service, addr, port)]
 
 
 def _login(db: Session, ch: Channel, data: Application) -> Reply:
-    def fail(status: int) -> Reply:
-        return Reply(details=dict(status=status))
+    def fail(outcome: str) -> Reply:
+        return Reply(details=dict(outcome=outcome))
 
     if not ch.session_key or data.key != ch.session_key:
-        return fail(-993)
+        return fail("invalid_session")
     if ch.account_id is not None:
-        return fail(-997)
+        return fail("already_logged_in")
     now = int(time.time())
     ttl = int(runtime_options.get("UNISPY_MAS_SESSION_TTL_SECS", "86400"))
     if not 0 < ttl < 2**63 - now:
-        return fail(-995)
+        return fail("invalid_credentials")
     username, password = data.name, data.password
     if not username or not password:
-        return fail(-995)
+        return fail("invalid_credentials")
     account = storage.find_account(db, username)
     created = None
     if account is None and (configured := _configured_grant(username)):
@@ -98,13 +98,13 @@ def _login(db: Session, ch: Channel, data: Application) -> Reply:
         # Another MAS worker may have won the race for this name.
         account = storage.find_account(db, username)
     if account is None:
-        return fail(-998)
+        return fail("unknown_account")
     if account.accountid != created and not owns(password, account.account_grant):
-        return fail(-978)
-    addresses = _address("MLS", 1, 10078) + _address("NAT", 3, 10070)
+        return fail("access_denied")
+    addresses = _address("MLS", 10078) + _address("NAT", 10070)
     ch.account_id = account.accountid
     if not data.issued_token:
-        return fail(-978)
+        return fail("access_denied")
     ch.access_key = data.issued_token
     storage.update_mas_accounts(db, {"now": now, "id": ch.account_id})
     storage.delete_mas_sessions(db, {"now": now})
@@ -120,7 +120,7 @@ def _login(db: Session, ch: Channel, data: Application) -> Reply:
     )
     return Reply(
         details=dict(
-            status=0,
+            outcome="ok",
             account_id=ch.account_id,
             account_type=account.account_type,
             endpoints=addresses,
@@ -239,7 +239,7 @@ class BeginSessionHandler(ServiceHandler):
         if not data.issued_token:
             return Reply()
         ch.session_key = data.issued_token
-        return Reply(details=dict(status=0, key=ch.session_key))
+        return Reply(details=dict(outcome="ok", key=ch.session_key))
 
 
 class ConfirmSessionHandler(ServiceHandler):
@@ -252,7 +252,7 @@ class ConfirmSessionHandler(ServiceHandler):
     ) -> Reply:
         if payload.malformed:
             return Reply()
-        return Reply(details=dict(status=0, account_id=0))
+        return Reply(details=dict(outcome="ok", account_id=0))
 
 
 class ServerVersionHandler(ServiceHandler):
@@ -298,15 +298,18 @@ class CreateAccountHandler(ServiceHandler):
         data = payload
         key = data.key
         if key != ch.session_key:
-            return Reply(details=dict(status=-993, account_id=0))
+            return Reply(details=dict(outcome="invalid_session", account_id=0))
         name, password = data.name, data.password
         if not name or not password:
-            return Reply(details=dict(status=-994, account_id=0))
+            return Reply(details=dict(outcome="account_exists", account_id=0))
         if _configured_grant(name):
-            return Reply(details=dict(status=-999, account_id=0))
+            return Reply(details=dict(outcome="registration_failed", account_id=0))
         account = _register(db, name, password, data.grant_envelope, data.app)
         return Reply(
-            details=dict(status=0 if account else -999, account_id=account or 0)
+            details=dict(
+                outcome="ok" if account else "registration_failed",
+                account_id=account or 0,
+            )
         )
 
 
@@ -350,13 +353,13 @@ class LogoutHandler(ServiceHandler):
         if key != ch.session_key and (
             ch.session_key or ch.account_id is not None or ch.access_key
         ):
-            return Reply(details=dict(status=-993, account_id=0))
+            return Reply(details=dict(outcome="invalid_session", account_id=0))
         if ch.access_key:
             revoke(db, ch.access_key)
         ch.account_id = None
         ch.access_key = ""
 
-        return Reply(details=dict(status=0, account_id=0))
+        return Reply(details=dict(outcome="ok", account_id=0))
 
 
 class EndSessionHandler(ServiceHandler):
@@ -374,10 +377,10 @@ class EndSessionHandler(ServiceHandler):
         if key != ch.session_key and (
             ch.session_key or ch.account_id is not None or ch.access_key
         ):
-            return Reply(details=dict(status=-993, account_id=0))
+            return Reply(details=dict(outcome="invalid_session", account_id=0))
         if ch.access_key:
             revoke(db, ch.access_key)
         ch.account_id = None
         ch.access_key = ""
         ch.session_key = ""
-        return Reply(details=dict(status=0, account_id=0))
+        return Reply(details=dict(outcome="ok", account_id=0))

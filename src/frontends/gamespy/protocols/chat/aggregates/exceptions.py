@@ -1,4 +1,5 @@
 import core.contracts.chat.exceptions as shared
+from core.contracts.chat.enums import IRCErrorCode
 from core.contracts.chat.exceptions import ChatException as ChatException
 from core.contracts.chat.exceptions import (
     IrcChannelExceptionValidator as IrcChannelExceptionValidator,
@@ -13,8 +14,33 @@ from frontends.gamespy.library.exceptions.general import (
 
 from ..abstractions.contracts import SERVER_DOMAIN
 
+_CODES = {
+    shared.ErrOneUSNickNameException: IRCErrorCode.ERR_ONE_US_NICK_NAME,
+    shared.LoginFailedException: IRCErrorCode.LOGIN_FAILED,
+    shared.MoreParametersException: IRCErrorCode.MORE_PARAMETERS,
+    shared.NickNameInUseException: IRCErrorCode.NICK_NAME_IN_USE,
+    shared.NoSuchNickException: IRCErrorCode.NO_SUCH_NICK,
+    shared.NoUniqueNickException: IRCErrorCode.NO_UNIQUE_NICK,
+    shared.RegisterNickFaildException: IRCErrorCode.REGISTER_NICK_FAILED,
+    shared.TooManyChannelsException: IRCErrorCode.TOO_MANY_CHANNELS,
+    shared.UniqueNickExpiredException: IRCErrorCode.UNIQUE_NICK_EXPIRED,
+    shared.BadChannelMaskException: IRCErrorCode.BAD_CHAN_MASK,
+    shared.BadChannelKeyException: IRCErrorCode.BAD_CHANNEL_KEY,
+    shared.BannedFromChanException: IRCErrorCode.BANNED_FROM_CHAN,
+    shared.ChannelIsFullException: IRCErrorCode.CHANNEL_IS_FULL,
+    shared.InviteOnlyChanException: IRCErrorCode.INVITE_ONLY_CHAN,
+    shared.NoSuchChannelException: IRCErrorCode.NO_SUCH_CHANNEL,
+    shared.NotRegisteredException: IRCErrorCode.NOT_REGISTERED,
+    shared.ChannelOperatorRequiredException: IRCErrorCode.CHANNEL_OPERATOR_REQUIRED,
+    shared.UserNotInChannelException: IRCErrorCode.USER_NOT_IN_CHANNEL,
+}
+
 
 class IRCException(shared.IRCException, ChatException, ResponseBase):
+    @property
+    def error_code(self):
+        return next(code for cls, code in _CODES.items() if isinstance(self, cls))
+
     def build(self):
         if type(self) is IRCException:
             self.sending_buffer = self.message.encode()

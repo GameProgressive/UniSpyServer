@@ -1,0 +1,18 @@
+STATUS = {
+    "ok": 0,
+    "empty": 1,
+    "invalid_session": -993,
+    "already_logged_in": -997,
+    "invalid_credentials": -995,
+    "unknown_account": -998,
+    "access_denied": -978,
+    "account_exists": -994,
+    "registration_failed": -999,
+    "invalid_request": -966,
+    "duplicate_name": -992,
+    "membership_required": -976,
+    "full": -948,
+    "unavailable": -985,
+    "creation_failed": -988,
+    "rejected": -13,
+}

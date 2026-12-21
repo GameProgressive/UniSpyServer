@@ -1,6 +1,7 @@
 import abc
 
 import core.contracts.web_services.auth.exceptions as shared
+from core.contracts.web_services.auth.enums import AuthCode
 from core.contracts.web_services.auth.exceptions import (
     AuthExceptionValidator as AuthExceptionValidator,
 )
@@ -15,8 +16,22 @@ from frontends.gamespy.protocols.web_services.aggregates.soap_envelop import (
     SoapEnvelop,
 )
 
+_CODES = {
+    shared.LoginServerInitFailedException: AuthCode.SERVER_INIT_FAILED,
+    shared.UserNotFoundException: AuthCode.USER_NOT_FOUND,
+    shared.InvalidPasswordException: AuthCode.INVALID_PASSWORD,
+    shared.InvalidProfileException: AuthCode.INVALID_PROFILE,
+    shared.ParseException: AuthCode.PARSE_ERROR,
+    shared.InvalidGameId: AuthCode.INVALID_GAMEID,
+    shared.InvalidAccessKey: AuthCode.INVALID_GAMEID,
+}
+
 
 class AuthException(shared.AuthException, WebException):
+    @property
+    def response_code(self):
+        return next(code for cls, code in _CODES.items() if isinstance(self, cls))
+
     @abc.abstractmethod
     def build(self) -> None:
         xml = SoapEnvelop(f"{self.command_name.value}Result")

@@ -35,7 +35,7 @@ def games(payload, extended, games, status):
                 game.gen_field2,
                 game.gen_field3,
                 game.protected,
-                game.status,
+                {"open": 1, "active": 2, "closed": 3}[game.status],
                 game.game_host_type,
                 name,
                 last,
@@ -45,7 +45,7 @@ def games(payload, extended, games, status):
                 "<i64s4i",
                 game.world_id,
                 name,
-                game.status,
+                {"open": 1, "active": 2, "closed": 3}[game.status],
                 game.game_host_type,
                 game.player_count,
                 last,
@@ -164,6 +164,10 @@ def empty_list(code: int, payload: Application) -> list[bytes]:
 
 def render(result, payload, op):
     r = SimpleNamespace(**result.details)
+    if "outcome" in result.details:
+        from frontends.sony_computer_entertainment.library.medius.outcomes import STATUS
+
+        r.status = STATUS[r.outcome]
     rows = [SimpleNamespace(**row) for row in getattr(r, "rows", [])]
     extra = op.endswith("Extra")
     if op == "Chat":

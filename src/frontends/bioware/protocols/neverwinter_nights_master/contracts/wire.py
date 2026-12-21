@@ -9,8 +9,32 @@ from Crypto.PublicKey import RSA
 from Crypto.Util.number import getPrime
 
 from core.contracts.gateway import Request, Response
-from core.contracts.neverwinter_nights_master import Command
+from core.contracts.neverwinter_nights_master import Command as BusinessCommand
 from core.settings import runtime_options
+
+ACTIONS = {
+    "BMMA": "challenge",
+    "BMCA": "availability",
+    "BMCC": "create_account",
+    "BMPA": "login",
+    "BMAU": "authorize_keys",
+    "BMST": "server_status",
+    "BMSU": "update_server",
+    "BMMO": "update_module",
+    "BMHB": "heartbeat",
+    "BMDC": "disconnect",
+    "BMBA": "add_buddy",
+    "BMBC": "remove_buddy",
+    "BMBE": "list_buddies",
+    "BMBI": "get_flag",
+    "BMFG": "set_flag",
+}
+
+
+class Command(BusinessCommand):
+    @property
+    def tag(self):
+        return next(key for key, value in ACTIONS.items() if value == self.action)
 
 
 def _creation_key() -> RSA.RsaKey:
@@ -99,7 +123,8 @@ class Reader:
 def parse(packet: bytes) -> Command:
     if not 4 <= len(packet) <= MAX_PACKET:
         raise ValueError("Bad datagram")
-    cmd = Command.model_validate({"tag": packet[:4].decode("ascii")})
+    tag = packet[:4].decode("ascii")
+    cmd = Command.model_validate({"action": ACTIONS.get(tag)})
     tag = cmd.tag
     r = Reader(packet[4:])
     if tag in {

@@ -82,15 +82,18 @@ class LobbyMembership:
 def join(db: Session, channel: Channel, payload: Application) -> dict:
     lobby = payload.target
     if channel.account_id is None:
-        return dict(status=-976)
+        return dict(outcome="membership_required")
     result = ChatService.join_channel(
         LobbyMembership(db, lobby, channel.app_id, channel.account_id)
     )
     if isinstance(result, JoinDenied):
-        status = -948 if result is JoinDenied.FULL else -976
-        return dict(status=status)
+        outcome = "full" if result is JoinDenied.FULL else "membership_required"
+        return dict(outcome=outcome)
     return dict(
-        status=0, world=lobby, session=channel.session_key, access=channel.access_key
+        outcome="ok",
+        world=lobby,
+        session=channel.session_key,
+        access=channel.access_key,
     )
 
 

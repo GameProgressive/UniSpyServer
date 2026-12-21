@@ -1,6 +1,4 @@
-from typing import Any
-
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 import core.contracts.presence_search_player.requests as psp
 
@@ -106,19 +104,6 @@ class LoginRequest(RequestBase):
     game_name: str
     quiet_mode_flags: int = 0
     firewall: bool | None = None
-
-    def model_post_init(self, context: Any) -> None:
-        super().model_post_init(context)
-        if self.type == LoginType.AUTH_TOKEN:
-            # A new SDK client typically knows neither its user nor profile ID.
-            if not self.auth_token or self.user_data != self.auth_token:
-                raise ValueError("invalid authentication token")
-        if self.type == LoginType.NICK_EMAIL:
-            if self.nick is None or self.email is None or self.namespace_id is None:
-                raise ValueError("nick or email is missing")
-        if self.type == LoginType.UNIQUENICK_NAMESPACE_ID:
-            if self.unique_nick is None or self.namespace_id is None:
-                raise ValueError("uniquenick or namespace is missing")
 
 
 class SessionRequest(RequestBase):
@@ -279,6 +264,18 @@ class AuthRequest(RequestBase):
 class SocialRequest(RequestBase):
     """Social command fields prepared by the device."""
 
+    target_id: int = 0
+    target_name: str = ""
+    selected_namespace: int | None = None
+    changes: dict = Field(default_factory=dict)
+    hardware: dict[str, int] = Field(default_factory=dict)
+    email: str | None = None
+    nick: str | None = None
+    unique: str | None = None
+    state: GPStatusCode | None = None
+    status_text: str | None = None
+    status_fields: dict[str, str] = Field(default_factory=dict)
+    location: str = ""
     quiet_flags: int = 0
     products: list[int] = []
 

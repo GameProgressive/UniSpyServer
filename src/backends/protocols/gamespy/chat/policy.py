@@ -34,6 +34,8 @@ class Policies:
         for item in self.active(False):
             if matches(item.fields["chanmask"], room):
                 props.fields.update(item.fields)
+                if "password" in item.fields:
+                    props.grant_envelope = item.grant_envelope
                 if item.modes:
                     props.modes = item.modes
         return props
@@ -128,6 +130,7 @@ class Policies:
                     "setByNick": nick,
                 },
                 modes=properties.modes,
+                grant_envelope=properties.grant_envelope,
             )
             self.records[key] = users, record, time() + ttl if ttl else 0
             if users:

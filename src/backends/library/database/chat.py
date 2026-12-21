@@ -23,6 +23,7 @@ class ChatChannelCaches(Base):
     room_name: Mapped[str] = mapped_column(nullable=False)
     topic: Mapped[str | None] = mapped_column()
     password: Mapped[str | None] = mapped_column()
+    grant_envelope: Mapped[str | None] = mapped_column()
     group_id: Mapped[int] = mapped_column(nullable=False)
     max_num_user: Mapped[int] = mapped_column(nullable=False)
     key_values: Mapped[dict] = mapped_column(

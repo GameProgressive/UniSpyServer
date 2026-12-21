@@ -26,57 +26,56 @@ from .requests import SubmissionRequest
 __all__ = ["submit"]
 
 
-def adapter(db, params, game, profile, digest, fields):
+def adapter(db, req, game, profile, digest):
+    fields = req.adapter_fields
+
     def reply(code, values=None):
         return {"outcome": code, "values": values}
 
     if fields is None:
-        return reply("NoPermission")
-    if not allow_owner_update(db, game, params["configid"]):
-        return reply("NoPermission")
+        return reply("denied")
+    if not allow_owner_update(db, game, req.adapter_table):
+        return reply("denied")
     values = dict(fields)
     rows = (
         db.query(SakeStorage)
-        .filter_by(table_id=params["configid"], game_id=game, owner_id=profile)
+        .filter_by(table_id=req.adapter_table, game_id=game, owner_id=profile)
         .with_for_update()
     )
     now = datetime.now(UTC)
-    if params["adapterName"] == "ReadAndLock":
-        if int(values["OwnerID"]) != profile:
-            return reply("NoPermission")
+    if req.adapter_action == "lock":
+        if req.adapter_owner_id != profile:
+            return reply("denied")
         row = rows.order_by(SakeStorage.id).first()
         if not row:
-            return reply("RecordNotFound")
+            return reply("missing")
         if row.lock_until and row.lock_until > now:
-            return reply("RecordLocked")
+            return reply("locked")
         row.lock_digest = digest
         row.lock_until = now + timedelta(seconds=60)
         result = {key: field["value"] for key, field in row.record.items()}
         result["recordid"] = row.id
-        return reply("Success", result)
-    if params["adapterName"] != "UpdateAndUnlock":
-        return reply("NoPermission")
-    row = rows.filter_by(id=int(values.pop("recordid"))).first()
+        return reply("ok", result)
+    if req.adapter_action != "update":
+        return reply("denied")
+    row = rows.filter_by(id=req.adapter_record_id).first()
     if (
         not row
         or row.lock_digest != digest
         or not row.lock_until
         or row.lock_until <= now
     ):
-        return reply("NoPermission")
+        return reply("denied")
     record = dict(row.record)
     for name, value in values.items():
         if name not in record:
-            return reply("FieldNotFound")
+            return reply("unknown_field")
         entry = record[name]
-        if entry["type"] in ("intValue", "int64Value", "shortValue", "byteValue"):
-            value = int(value)
-        elif entry["type"] == "floatValue":
-            value = float(value)
+        value = value[entry["type"]]
         record[name] = {**entry, "value": value}
     row.record = record
     row.lock_digest = row.lock_until = None
-    return reply("Success")
+    return reply("ok")
 
 
 def atlas(db, command, params, game, profile, request):
@@ -172,18 +171,15 @@ def submit(request: SubmissionRequest, db: Session) -> dict:
             if cmd == "ExecuteAdapter":
                 result = adapter(
                     db,
-                    req.request_dict,
+                    req,
                     game,
                     profile,
                     token_digest(token),
-                    req.adapter_fields,
                 )
             else:
                 result = atlas(db, cmd, req.request_dict, game, profile, req)
     except (ValueError, TypeError, KeyError, AttributeError):
         result = (
-            {"outcome": "NoPermission"}
-            if cmd == "ExecuteAdapter"
-            else {"outcome": "invalid"}
+            {"outcome": "denied"} if cmd == "ExecuteAdapter" else {"outcome": "invalid"}
         )
     return result

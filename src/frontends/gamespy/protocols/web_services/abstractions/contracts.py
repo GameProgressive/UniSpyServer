@@ -21,6 +21,34 @@ def remove_namespace(data) -> list | dict:
 
 
 class RequestBase(shared.RequestBase, lib.RequestBase):
+    @property
+    def str_mapping(self) -> dict[str, str]:
+        """
+        type checking trick
+        """
+        return self.request_dict  # type: ignore
+
+    @property
+    def int_mapping(self) -> dict[str, int]:
+        """
+        type checking trick
+        """
+        return self.request_dict  # type: ignore
+
+    @property
+    def list_mapping(self) -> dict[str, list]:
+        """
+        type checking trick
+        """
+        return self.request_dict  # type: ignore
+
+    @property
+    def dict_mapping(self) -> dict[str, dict]:
+        """
+        type checking trick
+        """
+        return self.request_dict  # type: ignore
+
     @staticmethod
     def gs_parse(raw_request: lib.HttpData) -> "RequestBase":
         data = lib.RequestBase.gs_parse(raw_request)

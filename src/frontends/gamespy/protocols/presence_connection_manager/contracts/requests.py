@@ -44,6 +44,21 @@ class SdkRevisionRequest(fnt.SdkRevisionRequest, RequestBase):
 
 
 class LoginRequest(fnt.LoginRequest, RequestBase):
+    def model_post_init(self, context: object) -> None:
+        super().model_post_init(context)
+        if self.type == LoginType.AUTH_TOKEN and (
+            not self.auth_token or self.user_data != self.auth_token
+        ):
+            raise ValueError("invalid authentication token")
+        if self.type == LoginType.NICK_EMAIL and (
+            self.nick is None or self.email is None or self.namespace_id is None
+        ):
+            raise ValueError("nick or email is missing")
+        if self.type == LoginType.UNIQUENICK_NAMESPACE_ID and (
+            self.unique_nick is None or self.namespace_id is None
+        ):
+            raise ValueError("uniquenick or namespace is missing")
+
     _local_proof: str = PrivateAttr(default="")
 
     @staticmethod
@@ -467,6 +482,92 @@ class SocialRequest(fnt.SocialRequest, RequestBase):
                 for i in products.split(",")
                 if i.strip().isascii() and i.strip().isdigit()
             ]
+        cmd = data.command_name
+        if cmd == CommandName.REVOKE:
+            target = fields.get("profileid", "")
+            data_dict["target_id"] = (
+                int(target)
+                if target.isascii()
+                and target.isdigit()
+                and len(target) <= 10
+                and int(target) <= 2147483647
+                else 0
+            )
+        elif cmd == CommandName.DELPROFILE and "namespaceid" in fields:
+            data_dict["selected_namespace"] = int(fields["namespaceid"])
+        elif cmd in (CommandName.UPDATEPRO, CommandName.UPDATEUI):
+            changes = fnt.ExtraInfo.model_validate(
+                {
+                    k: v
+                    for k, v in fields.items()
+                    if k in fnt.ExtraInfo.model_fields
+                    and v != ""
+                    and k not in ("adminrights", "subscription")
+                }
+            )
+            data_dict["changes"] = changes.model_dump(exclude_unset=True)
+            if cmd == CommandName.UPDATEUI:
+                if "email" in fields:
+                    data_dict["email"] = fields["email"].strip()
+                data_dict["hardware"] = {
+                    k: int(fields[k])
+                    for k in (
+                        "cpuspeed",
+                        "connectionid",
+                        "connectionspeed",
+                        "hasnetwork",
+                    )
+                    if k in fields
+                }
+            else:
+                if "nick" in fields:
+                    data_dict["nick"] = fields["nick"].strip()
+                data_dict["unique"] = fields.get("uniquenick")
+        elif cmd == CommandName.DELBUDDY:
+            data_dict.update(
+                target_id=int(
+                    fields.get("delprofileid")
+                    or fields.get("profileid")
+                    or fields.get("buddyid")
+                    or 0
+                ),
+                target_name=fields.get("uniquenick")
+                or fields.get("nick")
+                or fields.get("user")
+                or "",
+            )
+        elif cmd == CommandName.STATUSINFO:
+            state = fnt.GPStatusCode(int(fields.get("state", 1)))
+            status = {
+                k: fields.get(k, "0")
+                for k in (
+                    "bip",
+                    "bport",
+                    "hostip",
+                    "hprivip",
+                    "qport",
+                    "hport",
+                    "sessflags",
+                    "qmodeflags",
+                )
+            }
+            status.update(
+                state=str(state.value),
+                gameType=fields.get("gametype", ""),
+                gameVnt=fields.get("gamevariant", ""),
+                gameMn=fields.get("gamemapname", ""),
+                product=fields.get("productid", fields.get("gameid", "0")),
+            )
+            data_dict.update(
+                state=state,
+                status_fields=status,
+                status_text=fields.get("richstatus", fields.get("rechstatus")),
+            )
+        elif cmd in (CommandName.BM, CommandName.PINVITE):
+            data_dict.update(
+                target_id=int(fields.get("t") or fields.get("profileid") or 0),
+                location=fields.get("location", ""),
+            )
         data = SocialRequest(**data_dict)
         return data
 

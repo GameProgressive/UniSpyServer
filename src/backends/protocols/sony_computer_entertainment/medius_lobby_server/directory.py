@@ -14,11 +14,11 @@ def clan(db: Session, channel: Channel, operation: str, payload: Application) ->
     if operation == "CreateClan":
         app, name = payload.app, payload.name
         if app not in (0, channel.app_id) or not name:
-            return dict(status=-966, id=0)
+            return dict(outcome="invalid_request", id=0)
         if storage.select_mls_clans(db, args):
-            return dict(status=-992, id=0)
+            return dict(outcome="duplicate_name", id=0)
         clan_id = storage.insert_mls_clans(db, {**args, "name": name})
-        return dict(status=0 if clan_id else -966, id=clan_id or 0)
+        return dict(outcome="ok" if clan_id else "invalid_request", id=clan_id or 0)
 
     wanted = payload.target if operation == "GetClan" else None
     row = storage.select_mls_clans_clan(db, args).first()

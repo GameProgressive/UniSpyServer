@@ -9,6 +9,7 @@ from .enums import ChannelMemberMode, ChannelMemberRole, ChannelMode, ModeOperat
 
 class ModeChange(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    grant_envelope: str | None = Field(default=None, repr=False)
     operation: ModeOperation
     mode: ChannelMode | ChannelMemberRole | ChannelMemberMode
     value: str | StrictInt | None = Field(default=None, repr=False)
@@ -37,6 +38,7 @@ class ChannelModeCommand(BaseModel):
 
 
 class PolicyProperties(BaseModel):
+    grant_envelope: str | None = Field(default=None, repr=False)
     model_config = ConfigDict(extra="forbid")
     fields: dict[str, str] = Field(default_factory=dict, repr=False)
     modes: list[ChannelMode | ChannelMemberMode | ChannelMemberRole] = Field(

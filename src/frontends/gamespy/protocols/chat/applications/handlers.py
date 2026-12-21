@@ -457,7 +457,9 @@ class ModeHandler(ChannelHandlerBase):
             if change.mode == ChannelMode.PASSWORD_PROTECTED and isinstance(
                 change.value, str
             ):
-                entry["value"] = ":".join(enroll("chat", change.value.encode()))
+                entry["value"], entry["grant_envelope"] = enroll(
+                    "chat", change.value.encode()
+                )
 
     def _request_check(self) -> None:
         super()._request_check()

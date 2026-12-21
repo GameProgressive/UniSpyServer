@@ -31,7 +31,7 @@ def account(info, candidate, *, create=None, registration=None, **selector):
     records = result["envelopes"]
     if not records and create is not None:
         grant, create["grant_envelope"] = enroll(service, candidate.encode())
-        return grant + ":" + create["grant_envelope"] if service == "chat" else grant
+        return grant
     for value in records:
         grant = unlock(service, candidate.encode(), value)
         if grant:
@@ -76,7 +76,10 @@ def prepare(info, data, request):
         request, (search.CheckRequest, search.NicksRequest, web.LoginProfileRequest)
     ):
         data["password"] = account(info, request.password, email=request.email)
-    elif isinstance(request, web.LoginRemoteAuthRequest):
+    elif isinstance(
+        request,
+        (web.LoginRemoteAuthRequest, search.PMatchRequest, search.ProfileListRequest),
+    ):
         data["request_dict"] = {}
     elif isinstance(request, web.LoginUniqueNickRequest):
         data["password"] = account(
@@ -94,13 +97,14 @@ def prepare(info, data, request):
                 nick=request.unique_nick or "",
                 namespace=request.namespace_id,
             )
-    elif isinstance(request, presence.SocialRequest) and request.password_hash:
-        data["password_hash"], data["grant_envelope"] = enroll(
-            "gamespy", request.password_hash.encode()
-        )
+    elif isinstance(request, presence.SocialRequest):
+        if request.password_hash:
+            data["password_hash"], data["grant_envelope"] = enroll(
+                "gamespy", request.password_hash.encode()
+            )
     elif isinstance(request, chat.JoinRequest) and request.password:
         data["password"] = (
-            account(info, request.password, channel=request.channel_name, create={})
+            account(info, request.password, channel=request.channel_name, create=data)
             or None
         )
         data["irc"]["params"] = [request.channel_name]
@@ -108,7 +112,9 @@ def prepare(info, data, request):
         "password"
     ):
         props = data["properties"]["fields"]
-        props["password"] = ":".join(enroll("chat", props["password"].encode()))
+        props["password"], data["properties"]["grant_envelope"] = enroll(
+            "chat", props["password"].encode()
+        )
     elif isinstance(request, chat.LoginRequest):
         data["password_hash"] = account(
             info,
@@ -127,7 +133,7 @@ def prepare(info, data, request):
         }
     else:
         return
-    if "request_dict" in data and not isinstance(request, presence.SocialRequest):
+    if "request_dict" in data:
         data["request_dict"] = {}
 
 
@@ -138,7 +144,7 @@ def prepare_packet(info, data):
                 info,
                 data["digest"],
                 nwn=data["name"],
-                create=data if data["tag"] == "BMCC" else None,
+                create=data if data["action"] == "create_account" else None,
             )
             or None
         )

@@ -74,8 +74,12 @@ class ValidRequest(RequestBase):
 
 
 class PMatchRequest(RequestBase):
-    pass
+    actor_id: int
+    product_id: int | None = None
+    game_name: str = ""
 
 
 class ProfileListRequest(RequestBase):
-    pass
+    target_id: int
+    limit: int
+    ticket: str = ""

@@ -163,6 +163,7 @@ class ControlHandler(HandlerBase):
                     if "password" in properties.fields:
                         properties = properties.model_copy(deep=True)
                         properties.fields.pop("password")
+                        properties.grant_envelope = None
                     result.replies.append(
                         ControlReply(
                             recipient=nick, outcome=label, properties=properties

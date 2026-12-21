@@ -143,9 +143,28 @@ class ValidRequest(fnt.ValidRequest, RequestBase):
 
 class PMatchRequest(fnt.PMatchRequest, RequestBase):
     @staticmethod
+    def _parse_id(value: str) -> int:
+        value = value.strip()
+        if not value.isascii() or not value.isdigit() or len(value) > 10:
+            raise ValueError("Invalid identifier")
+        number = int(value)
+        if number > 0xFFFFFFFF:
+            raise ValueError("Invalid identifier")
+        return number
+
+    @staticmethod
     def gs_parse(raw_request: str) -> "PMatchRequest":
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
+        fields = data.request_dict
+        game = fields.get("gamename", "").strip().lower()
+        data_dict.update(
+            actor_id=PMatchRequest._parse_id(fields.get("profileid", "")),
+            product_id=PMatchRequest._parse_id(fields["productid"])
+            if "productid" in fields
+            else None,
+            game_name="" if game == "none" else game,
+        )
         data = PMatchRequest(**data_dict)
         return data
 
@@ -155,5 +174,11 @@ class ProfileListRequest(fnt.ProfileListRequest, RequestBase):
     def gs_parse(raw_request: str) -> "ProfileListRequest":
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
+        fields = data.request_dict
+        data_dict.update(
+            target_id=int(fields["searchprofileid"]),
+            limit=int(fields.get("maxresults", "0")),
+            ticket=fields.get("lt") or fields.get("loginticket", ""),
+        )
         data = ProfileListRequest(**data_dict)
         return data

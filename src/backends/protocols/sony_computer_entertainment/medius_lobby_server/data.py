@@ -289,7 +289,7 @@ def update_mls_game_worlds_report(db: Session, params):
                 (SceMlsGameWorlds.world_id == params["world"]),
                 (SceMlsGameWorlds.app_id == params["app"]),
                 (SceMlsGameWorlds.host_accountid == params["account"]),
-                (SceMlsGameWorlds.status != sa.literal(3)),
+                (SceMlsGameWorlds.status != sa.literal("closed")),
             )
         )
         .returning(SceMlsGameWorlds.world_id)
@@ -343,7 +343,9 @@ def select_mls_game_worlds_listing(db: Session, params):
                 (SceMlsGameWorlds.app_id == sa.bindparam("app")),
                 sa.or_(
                     sa.not_(sa.bindparam("extended")),
-                    SceMlsGameWorlds.status.in_([sa.literal(1), sa.literal(2)]),
+                    SceMlsGameWorlds.status.in_(
+                        [sa.literal("open"), sa.literal("active")]
+                    ),
                 ),
             )
         )

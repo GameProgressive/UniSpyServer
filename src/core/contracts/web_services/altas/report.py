@@ -12,6 +12,7 @@ class Player(NamedTuple):
     team: int
     result: int
     values: Values
+    placements: dict[int, tuple[int, int]] | None = None
 
 
 class Report(NamedTuple):

@@ -12,7 +12,7 @@ from backends.library.database.pg_orm import (
 )
 from backends.protocols.gamespy.partner import is_managed
 from backends.services.chat.service import ChatService
-from core.contracts.presence_connection_manager.enums import CommandName, GPStatusCode
+from core.contracts.presence_connection_manager.enums import CommandName
 from core.contracts.presence_connection_manager.social import (
     SocialResult,
 )
@@ -30,7 +30,6 @@ class SocialHandler(HandlerBase):
     def _data_operate(self) -> None:
         db = self._session
         req = self._request.data
-        f = req.request_dict
         cmd = req.command_name
         if cmd != self.command:
             raise ValueError("Mismatched GP command")
@@ -51,19 +50,14 @@ class SocialHandler(HandlerBase):
             result.quiet_flags = req.quiet_flags
             return
         if cmd == CommandName.REVOKE:
-            target = f.get("profileid", "")
-            if (
-                not target.isascii()
-                or not target.isdigit()
-                or len(target) > 10
-                or int(target) > 2147483647
-            ):
+            target = req.target_id
+            if target <= 0:
                 result.error = "revoke_invalid"
                 return
             removed = (
                 db.query(Friendlist)
                 .filter_by(
-                    profile_id=int(target),
+                    profile_id=target,
                     target_id=p.id,
                     namespace_id=sub.namespace_id,
                 )
@@ -72,12 +66,13 @@ class SocialHandler(HandlerBase):
             if not removed:
                 result.error = "revoke_failed"
                 return
-            result.kind = 6
-            result.recipients = [int(target)]
-            result.message = "I have revoked you from my list.|signed|d41d8cd98f00b204e9800998ecf8427e"
+            result.recipients = [target]
             return
         if cmd == CommandName.DELPROFILE:
-            if f.get("namespaceid", str(sub.namespace_id)) != str(sub.namespace_id):
+            if (
+                req.selected_namespace is not None
+                and req.selected_namespace != sub.namespace_id
+            ):
                 result.error = "delete_invalid"
                 return
             # Serialize sibling deletions before checking the last profile.
@@ -118,10 +113,10 @@ class SocialHandler(HandlerBase):
                 "subscription",
             }
             changes = fnt.ExtraInfo.model_validate(
-                {k: v for k, v in f.items() if k in allowed and v != ""}
+                {k: v for k, v in req.changes.items() if k in allowed and v != ""}
             )
             if cmd == CommandName.UPDATEUI:
-                email = f.get("email", user.email).strip()
+                email = user.email if req.email is None else req.email
                 from backends.services import game_auth
 
                 if (
@@ -151,17 +146,17 @@ class SocialHandler(HandlerBase):
                         return
                     user.grant_envelope = req.grant_envelope
                     user.account_grant = req.password_hash
-                for key in (
-                    "cpuspeed",
-                    "connectionid",
-                    "connectionspeed",
-                    "hasnetwork",
-                ):
-                    if key in f:
-                        extra[key] = int(f[key])
+                extra.update(
+                    {
+                        key: value
+                        for key, value in req.hardware.items()
+                        if key
+                        in {"cpuspeed", "connectionid", "connectionspeed", "hasnetwork"}
+                    }
+                )
             else:
-                nick = f.get("nick", p.nick).strip()
-                unique = f.get("uniquenick")
+                nick = p.nick if req.nick is None else req.nick
+                unique = req.unique
                 if (
                     not nick
                     or db.query(Profiles)
@@ -196,12 +191,8 @@ class SocialHandler(HandlerBase):
             profile_id=p.id, namespace_id=sub.namespace_id
         )
         if cmd == CommandName.DELBUDDY:
-            target = int(
-                f.get("delprofileid") or f.get("profileid") or f.get("buddyid") or 0
-            )
-            if not target and (
-                nick := f.get("uniquenick") or f.get("nick") or f.get("user")
-            ):
+            target = req.target_id
+            if not target and (nick := req.target_name):
                 target = (
                     db.query(SubProfiles.profile_id)
                     .join(Profiles)
@@ -232,59 +223,25 @@ class SocialHandler(HandlerBase):
             ((edge.profile_id, edge.target_id) for edge in blocked),
         )
         if cmd == CommandName.STATUSINFO:
-            state = GPStatusCode(int(f.get("state", 1)))
-            p.status = state
-            p.status_string = f.get(
-                "richstatus", f.get("rechstatus", p.status_string or "")
-            )
-            fields = {
-                k: f.get(k, "0")
-                for k in (
-                    "state",
-                    "bip",
-                    "bport",
-                    "hostip",
-                    "hprivip",
-                    "qport",
-                    "hport",
-                    "sessflags",
-                    "qmodeflags",
-                )
-            }
-            fields.update(
-                state=str(state.value),
-                rstatus=p.status_string,
-                gameType=f.get("gametype", ""),
-                gameVnt=f.get("gamevariant", ""),
-                gameMn=f.get("gamemapname", ""),
-                product=f.get("productid", f.get("gameid", "0")),
-            )
-            p.extra_info = {**extra, "statusinfo": fields}
-            result.status = fields
+            if req.state is None:
+                raise ValueError("Missing status")
+            p.status = req.state
+            if req.status_text is not None:
+                p.status_string = req.status_text
+            p.extra_info = {**extra, "statusinfo": req.status_fields}
+            result.message = p.status_string or ""
             result.recipients = sorted(ChatService.broadcast(routes))
             return
-        target = int(f.get("t") or f.get("profileid") or 0)
+        target = req.target_id
         recipients = ChatService.whisper(target, routes)
         if not recipients:
             result.error = "unavailable"
             return
         if cmd == CommandName.PINVITE:
-            product = int(f.get("productid", 0))
-            location = (
-                f.get("location")
-                or extra.get("locstring")
-                or extra.get("location")
-                or ""
+            result.message = (
+                req.location or extra.get("locstring") or extra.get("location") or ""
             )
-            result.kind = 101
-            result.message = f"|p|{product}|l|{location}"
-        elif cmd == CommandName.BM:
-            result.kind = int(f.get("bm") or 1)
-            if result.kind not in (1, 5, 102, 103):
-                result.error = "invalid_message"
-                return
-            result.message = f.get("msg", "")
-        else:
+        elif cmd != CommandName.BM:
             raise ValueError("Invalid social command")
         result.recipients = recipients
 

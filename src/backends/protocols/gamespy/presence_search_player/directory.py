@@ -18,21 +18,9 @@ class PMatchHandler(HandlerBase):
     _result: DirectoryResult
     response: PMatchResponse
 
-    @staticmethod
-    def _parse_id(value: str) -> int:
-        value = value.strip()
-        if not value.isascii() or not value.isdigit() or len(value) > 10:
-            raise GPParseException()
-        number = int(value)
-        if number > 0xFFFFFFFF:
-            raise GPParseException()
-        return number
-
-    def _data_operate(self) -> None:
+    def _data_operate(self):
         req = self._request.data
-        fields = req.request_dict
-        actor = self._parse_id(fields.get("profileid", ""))
-        product = self._parse_id(fields["productid"]) if "productid" in fields else None
+        actor, product = req.actor_id, req.product_id
         db = self._session
         if db.get(Profiles, actor) is None:
             raise GPParseException()
@@ -62,7 +50,7 @@ class PMatchHandler(HandlerBase):
                     ),
                 )
             )
-        elif (game := fields.get("gamename", "").strip().lower()) and game != "none":
+        elif game := req.game_name:
             query = query.filter(func.lower(SubProfiles.game_name) == game)
         rows = query.distinct().order_by(Profiles.id).limit(512).all()
         self._result = DirectoryResult(
@@ -85,9 +73,7 @@ class ProfileListHandler(HandlerBase):
 
     def _data_operate(self) -> None:
         req = self._request.data
-        f = req.request_dict
-        target = int(f["searchprofileid"])
-        limit = int(f.get("maxresults", "0"))
+        target, limit = req.target_id, req.limit
         if limit < 0:
             raise ValueError("Negative maxresults")
         db = self._session
@@ -101,7 +87,7 @@ class ProfileListHandler(HandlerBase):
             self._result = DirectoryResult()
             return
         if not int((profile.extra_info or {}).get("publicmask", 0)) & 64:
-            owner = resolve(f.get("lt") or f.get("loginticket", ""), db)
+            owner = resolve(req.ticket, db)
             player = db.get(Profiles, owner) if owner else None
             if not player or player.user_id != profile.user_id:
                 self._result = DirectoryResult(hidden=True)

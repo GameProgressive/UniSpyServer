@@ -23,7 +23,7 @@ class SceDmeClients(ProtocolBase):
     ready = mapped_column(sa.Boolean, nullable=False)
     server_session = mapped_column(sa.Boolean, nullable=False)
     server_authenticated = mapped_column(sa.Boolean, nullable=False)
-    recv_flag = mapped_column(sa.SmallInteger, nullable=False)
+    recv_flag = mapped_column(sa.ARRAY(sa.Text), nullable=False)
 
 
 class SceDnasErrorResponse(ProtocolBase):
@@ -132,7 +132,7 @@ class SceMlsGameWorlds(ProtocolBase):
     world_id = mapped_column(sa.Integer, primary_key=True)
     app_id = mapped_column(sa.BigInteger, nullable=False)
     name = mapped_column(sa.Text, nullable=False)
-    status = mapped_column(sa.Integer, nullable=False)
+    status = mapped_column(sa.Text, nullable=False)
     host_accountid = mapped_column(sa.Integer, nullable=False)
     min_players = mapped_column(sa.Integer, nullable=False)
     max_players = mapped_column(sa.Integer, nullable=False)

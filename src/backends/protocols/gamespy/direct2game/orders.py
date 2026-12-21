@@ -28,16 +28,16 @@ def _receipt_data(parent, order, root, date, status, lines, *, purchased):
     )
 
 
-def _account_status(db: Session, actor: int, game: int, account: int) -> int:
+def _account_status(db: Session, actor: int, game: int, account: int) -> str:
     if account == FREE_ACCOUNT:
         online = storage.select_direct2game_stores(db, {"game": game})
-        return 1 if online else 42
+        return "ok" if online else "missing_account"
     row = storage.select_direct2game_accounts(
         db, {"actor": actor, "game": game, "account": account}
     ).first()
     if row is None:
-        return 42
-    return row.status_code if row.active else 60
+        return "missing_account"
+    return row.status_code if row.active else "failed"
 
 
 def _items(db: Session, game: int, ids: list[int]) -> dict[int, RowMapping]:
@@ -66,7 +66,7 @@ def quote(db: Session, actor: int, game: int, order: Order, data: dict) -> None:
     for line in order["items"]:
         item = catalog.get(line["itemid"])
         if not item or item["status_id"] != 10:
-            statuses.append(23)
+            statuses.append("missing_item")
             line["subtotal"] = checked(line["price"] * line["quantity"])
             line["total"] = checked(
                 line["subtotal"] + checked(line["tax"] * line["quantity"])
@@ -75,13 +75,13 @@ def quote(db: Session, actor: int, game: int, order: Order, data: dict) -> None:
         changed = (
             item["price_cents"] != line["price"] or item["tax_cents"] != line["tax"]
         )
-        statuses.append(31 if changed else 1)
+        statuses.append("price_changed" if changed else "ok")
         line.update(_line(item, line["quantity"]))
         subtotal = checked(subtotal + line["subtotal"])
         tax = checked(tax + checked(line["tax"] * line["quantity"]))
     status = (
-        100
-        if any(code != 1 for code in statuses)
+        "invalid_items"
+        if any(code != "ok" for code in statuses)
         else _account_status(db, actor, game, order["accountid"])
     )
     order.update(subtotal=subtotal, tax=tax, total=checked(subtotal + tax))
@@ -162,22 +162,22 @@ def _attach(db: Session, actor: int, game: int, order: Order) -> list[int] | Non
 
 
 def _fulfill(db: Session, row: RowMapping) -> None:
-    if row["purchase_status"] not in (None, 61):
+    if row["purchase_status"] not in (None, "pending"):
         return
     order = row["quote"]
     actor, game = row["profile_id"], row["game_id"]
     status = row["quote_status"]
     owned = []
-    if status in (1, 61):
+    if status in ("ok", "pending"):
         status = _account_status(db, actor, game, order["accountid"])
-        if status == 1:
+        if status == "ok":
             receipt = deepcopy(order)
             ids = _attach(db, actor, game, receipt)
             if ids:
                 order = receipt
                 owned = ids
             else:
-                status = 60
+                status = "failed"
     storage.update_direct2game_orders(
         db,
         {
@@ -246,7 +246,7 @@ def placed(
     row = storage.query_placed(db, query, params).mappings().first()
     if not row:
         return False
-    if refresh and row["purchase_status"] == 61:
+    if refresh and row["purchase_status"] == "pending":
         _fulfill(db, row)
         row = storage.query_placed_placed(db, query, params).mappings().one()
     _receipt(data, row)

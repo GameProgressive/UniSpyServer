@@ -187,10 +187,10 @@ def select_muis_clan_members_http(db: Session, params):
 def select_mls_game_worlds(db: Session, params):
     return db.execute(
         sa.select(
-            sa.func.count().filter(SceMlsGameWorlds.status == sa.literal(2)),
+            sa.func.count().filter(SceMlsGameWorlds.status == sa.literal("active")),
             sa.func.coalesce(
                 sa.func.sum(SceMlsGameWorlds.player_count).filter(
-                    SceMlsGameWorlds.status != sa.literal(3)
+                    SceMlsGameWorlds.status != sa.literal("closed")
                 ),
                 sa.literal(0),
             ),

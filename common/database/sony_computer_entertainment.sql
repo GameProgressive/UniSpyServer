@@ -14,7 +14,7 @@ CREATE UNLOGGED TABLE sce.dme_clients (
     ready boolean DEFAULT false NOT NULL,
     server_session boolean DEFAULT false NOT NULL,
     server_authenticated boolean DEFAULT false NOT NULL,
-    recv_flag smallint DEFAULT 15 NOT NULL,
+    recv_flag text[] DEFAULT ARRAY['broadcast','multicast','unicast','membership'] NOT NULL,
     CONSTRAINT dme_clients_player_id_check CHECK (((player_id >= 0) AND (player_id <= 9))),
     CONSTRAINT dme_clients_service_check CHECK ((service = 'dme'::text))
 );
@@ -136,7 +136,7 @@ CREATE TABLE sce.mls_game_worlds (
     world_id integer NOT NULL,
     app_id bigint NOT NULL,
     name text NOT NULL,
-    status integer DEFAULT 1 NOT NULL,
+    status text DEFAULT 'open' NOT NULL CHECK (status IN ('open','active','closed')),
     host_accountid integer NOT NULL,
     min_players integer DEFAULT 0 NOT NULL,
     max_players integer NOT NULL,

@@ -267,7 +267,7 @@ def select_direct2game_orders_place(db: Session, params):
             sa.case(
                 (
                     GamespyDirect2gameOrders.purchase_status.in_(
-                        [sa.literal(1), sa.literal(61)]
+                        [sa.literal("ok"), sa.literal("pending")]
                     ),
                     sa.literal(2),
                 ),

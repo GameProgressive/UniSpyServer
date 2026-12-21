@@ -23,7 +23,7 @@ def _register(db: Session, peer: dict, port: int) -> dict:
     if accepted is None:
         return {}
     storage.update_biomaster_presence(db, peer)
-    return dict(outcome=0)
+    return dict(outcome="ok")
 
 
 def _validate(db: Session, peer: dict, cmd: Command) -> dict:
@@ -54,7 +54,7 @@ def _validate(db: Session, peer: dict, cmd: Command) -> dict:
             db, {"key": key, "expansion": expansion, "account": account}
         ).scalar_one()
         entries.append((key, status == "banned", expansion))
-    return dict(outcome=0, keys=entries)
+    return dict(outcome="ok", keys=entries)
 
 
 def registry(db: Session, request: NWMasterRequest) -> dict:
@@ -63,14 +63,16 @@ def registry(db: Session, request: NWMasterRequest) -> dict:
         "port": request.client_port,
         "ttl": setting("SERVER_TTL_SECS", 300),
     }
-    if request.tag == "BMAU":
+    if request.action == "authorize_keys":
         return _validate(db, peer, request)
     reap(db)
-    if request.tag == "BMST":
+    if request.action == "server_status":
         return _register(db, peer, request.port)
-    changes = request.changes if request.tag in ("BMSU", "BMMO") else {}
-    shutdown = request.tag == "BMDC" and request.shutdown
-    keys = request.keys if request.tag == "BMDC" else []
+    changes = (
+        request.changes if request.action in ("update_server", "update_module") else {}
+    )
+    shutdown = request.action == "disconnect" and request.shutdown
+    keys = request.keys if request.action == "disconnect" else []
     if shutdown:
         storage.delete_biomaster_presence_registry(db, peer)
         storage.delete_biomaster_servers(db, peer)

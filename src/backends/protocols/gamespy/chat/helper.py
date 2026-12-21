@@ -39,6 +39,9 @@ def channel_policy(
         props.get("password", channel.password),
         int(props.get("limit", channel.max_num_user)) or None,
         list(channel.ban_rules),
+        overlay.grant_envelope
+        if overlay and "password" in props
+        else channel.grant_envelope,
     )
 
 
@@ -134,6 +137,7 @@ class ChannelHelper:
         session: Session,
         channel_modes: list,
         creator: str | None = None,
+        grant_envelope: str | None = None,
     ) -> ChatChannelCaches:
         # check whether if channel exist, if not user is creator
         is_exist = data.is_channel_exist(channel_name, game_name, session)
@@ -146,6 +150,7 @@ class ChannelHelper:
             server_id=server_id,
             channel_name=channel_name,
             password=password,
+            grant_envelope=grant_envelope,
             game_name=game_name,
             room_name=room_name,
             topic=topic,
@@ -199,6 +204,7 @@ class ChannelHelper:
         channel.channel_modes = state.modes
         channel.max_num_user = state.capacity or 0
         channel.password = state.password
+        channel.grant_envelope = state.grant_envelope
         channel.ban_rules = state.bans
         for row, member in members.values():
             row.role = member.role
@@ -260,6 +266,7 @@ class PeerChatMembership:
             server_id=self.request.info.server_id,
             channel_name=self.request.data.channel_name,
             password=self.request.data.password,
+            grant_envelope=self.request.data.grant_envelope,
             game_name=cast(str, self.user.game_name),
             room_name="",
             topic="",
@@ -284,9 +291,7 @@ class PeerChatMembership:
 
         assigned = state.password
         supplied = self.request.data.password or ""
-        if assigned and not owns(
-            supplied.partition(":")[0], assigned.partition(":")[0]
-        ):
+        if assigned and not owns(supplied, assigned):
             raise BadChannelKeyException(
                 "Invalid channel password", channel.channel_name
             )

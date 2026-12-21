@@ -1,5 +1,3 @@
-from pydantic import field_validator
-
 from .base import (
     ResultBase,
 )
@@ -19,13 +17,6 @@ class UpdateRecordResult(ResultBase):
 class GetMyRecordsResult(ResultBase):
     records: list[dict]
     fields: list[str]
-
-    @field_validator("records", mode="before")
-    @classmethod
-    def accept_legacy_record(cls, value: object) -> object:
-        if isinstance(value, dict):
-            return [value] if value else []
-        return value
 
 
 class SearchForRecordsResult(ResultBase):

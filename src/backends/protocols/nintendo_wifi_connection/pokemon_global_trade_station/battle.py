@@ -60,6 +60,7 @@ def _upload(
     room: int,
     wins: int,
     record: bytes,
+    leader: bytes | None,
 ) -> bool:
     # Lock by room, including first admission to a currently empty room.
     db.execute(
@@ -117,8 +118,8 @@ def _upload(
             },
         )
     # Preserve a leader's last seven-win profile across later lower scores.
-    offset = 0xA8 if generation == 4 else 0xB4
-    leader = record[offset : offset + 34] if wins == 7 else None
+    if wins != 7:
+        leader = None
     incoming = pg.insert(DwcGtsBattle).values(
         {
             "generation": sa.bindparam("g"),
@@ -168,6 +169,8 @@ def handle(
     rank, room, wins = data.rank, data.room, data.wins
     if rank > 9 or room > 49 or wins > 7:
         return plain("invalid battle tower/subway upload body", 400)
-    if wins and not _upload(db, generation, pid, rank, room, wins, data.payload or b""):
+    if wins and not _upload(
+        db, generation, pid, rank, room, wins, data.payload or b"", data.leader
+    ):
         return plain("battle facility room full", 503)
     return 1

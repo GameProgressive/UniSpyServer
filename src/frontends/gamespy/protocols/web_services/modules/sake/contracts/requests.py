@@ -1,14 +1,52 @@
+import base64
+import math
 import re
 from decimal import Decimal
 
 import core.contracts.web_services.sake.requests as fnt
-from core.contracts.web_services.sake.enums import SakeCode
+from core.contracts.web_services.sake.enums import SakeCode, SakeRecordType
 from frontends.gamespy.library.abstractions.contracts import HttpData
 
 from ..abstractions.contracts import (
     RequestBase,
 )
 from ..aggregates.exceptions import SakeException
+
+_INTEGER_BOUNDS = {
+    SakeRecordType.BYTE: (0, 255),
+    SakeRecordType.SHORT: (-(2**15), 2**15 - 1),
+    SakeRecordType.INT: (-(2**31), 2**31 - 1),
+    SakeRecordType.INT64: (-(2**63), 2**63 - 1),
+}
+
+
+def validate_records(records: dict[str, dict]) -> dict[str, dict]:
+    for field in records.values():
+        if set(field) != {"type", "value"}:
+            raise ValueError("Expected a typed SAKE value")
+        kind = SakeRecordType(field["type"])
+        if kind == SakeRecordType.BINARY:
+            base64.b64decode(field["value"], validate=True)
+        if kind == SakeRecordType.BYTE and isinstance(field["value"], str):
+            field["value"] = int(field["value"])
+        value = field["value"]
+        if kind in _INTEGER_BOUNDS:
+            low, high = _INTEGER_BOUNDS[kind]
+            number = value
+            valid = type(number) is int and low <= number <= high
+        elif kind == SakeRecordType.FLOAT:
+            valid = (
+                type(value) in (int, float)
+                and abs(value) <= 3.4028235e38
+                and math.isfinite(value)
+            )
+        elif kind == SakeRecordType.BOOL:
+            valid = isinstance(value, bool)
+        else:
+            valid = isinstance(value, str) and "\0" not in value
+        if not valid:
+            raise ValueError(f"Invalid {kind.value}")
+    return records
 
 
 def _conditions(req):
@@ -61,17 +99,7 @@ class CreateRecordRequest(fnt.CreateRecordRequest, RequestBase):
     def gs_parse(raw_request: HttpData) -> "CreateRecordRequest":
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
-        data_dict["records"] = RequestBase._get_record_field(data)
-        import base64
-
-        from core.contracts.web_services.sake.enums import SakeRecordType
-
-        for field in data_dict["records"].values():
-            kind = SakeRecordType(field["type"])
-            if kind == SakeRecordType.BINARY:
-                base64.b64decode(field["value"], validate=True)
-            if kind == SakeRecordType.BYTE and isinstance(field["value"], str):
-                field["value"] = int(field["value"])
+        data_dict["records"] = validate_records(RequestBase._get_record_field(data))
         data = CreateRecordRequest(**data_dict)
         return data
 
@@ -81,7 +109,7 @@ class DeleteRecordRequest(fnt.DeleteRecordRequest, RequestBase):
     def gs_parse(raw_request: HttpData) -> "DeleteRecordRequest":
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
-        data_dict["record_id"] = data.int_mapping["recordid"]
+        data_dict["record_id"] = int(data.str_mapping["recordid"])
         data = DeleteRecordRequest(**data_dict)
         return data
 
@@ -126,8 +154,10 @@ class GetSpecificRecordsRequest(fnt.GetSpecificRecordsRequest, RequestBase):
     def gs_parse(raw_request: HttpData) -> "GetSpecificRecordsRequest":
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
-        data_dict["record_ids"] = {"int": _items(data.dict_mapping["recordids"]["int"])}
-        data_dict["fields"] = {"string": _items(data.dict_mapping["fields"]["string"])}
+        data_dict["record_ids"] = [
+            int(i) for i in _items(data.dict_mapping["recordids"]["int"])
+        ]
+        data_dict["fields"] = _items(data.dict_mapping["fields"]["string"])
         data = GetSpecificRecordsRequest(**data_dict)
         return data
 
@@ -137,8 +167,8 @@ class RateRecordRequest(fnt.RateRecordRequest, RequestBase):
     def gs_parse(raw_request: HttpData) -> "RateRecordRequest":
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
-        data_dict["record_id"] = data.str_mapping["recordid"]
-        data_dict["rating"] = data.str_mapping["rating"]
+        data_dict["record_id"] = int(data.str_mapping["recordid"])
+        data_dict["rating"] = int(data.str_mapping["rating"])
 
         data = RateRecordRequest(**data_dict)
         return data
@@ -149,7 +179,7 @@ class SearchForRecordsRequest(fnt.SearchForRecordsRequest, RequestBase):
     def gs_parse(raw_request: HttpData) -> "SearchForRecordsRequest":
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
-        data_dict["offset"] = data.str_mapping["offset"]
+        data_dict["offset"] = int(data.str_mapping["offset"])
         data_dict["max_value"] = data.int_mapping["max"]
         fields = data.dict_mapping["fields"]
         names = fields["string"]
@@ -176,8 +206,8 @@ class UpdateRecordRequest(fnt.UpdateRecordRequest, RequestBase):
     def gs_parse(raw_request: HttpData) -> "UpdateRecordRequest":
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
-        data_dict["record_id"] = data.str_mapping["recordid"]
-        data_dict["records"] = RequestBase._get_record_field(data)
+        data_dict["record_id"] = int(data.str_mapping["recordid"])
+        data_dict["records"] = validate_records(RequestBase._get_record_field(data))
         data = UpdateRecordRequest(**data_dict)
         return data
 

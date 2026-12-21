@@ -488,7 +488,7 @@ class GetSpecificRecordsHandler(HandlerBase):
             command_name=req.command_name,
             login_ticket=req.login_ticket,
             records=records,
-            fields=req.fields["string"],
+            fields=req.fields,
         )
 
 

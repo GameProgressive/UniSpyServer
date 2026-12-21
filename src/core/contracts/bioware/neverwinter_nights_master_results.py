@@ -4,7 +4,7 @@ from core.contracts.gateway import GatewayResultBase
 class NWMasterResult(GatewayResultBase):
     """Backend result for neverwinter nights master."""
 
-    outcome: int | None = None
+    outcome: str | None = None
     version: str = ""
     motd: str = ""
     keys: list[tuple[str, bool, int]] = []

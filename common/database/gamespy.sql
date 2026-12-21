@@ -396,9 +396,9 @@ CREATE TABLE gamespy.direct2game_accounts (
     expires_at timestamp with time zone DEFAULT '2038-01-19 11:14:07+08'::timestamp with time zone NOT NULL,
     valid boolean DEFAULT true NOT NULL,
     is_default boolean DEFAULT false NOT NULL,
-    status_code integer DEFAULT 1 NOT NULL,
+    status_code text DEFAULT 'ok' NOT NULL,
     CONSTRAINT direct2game_accounts_account_id_check CHECK (((account_id >= 0) AND (account_id <= 2147483646))),
-    CONSTRAINT direct2game_accounts_status_code_check CHECK ((status_code = ANY (ARRAY[1, 60, 61, 63])))
+    CONSTRAINT direct2game_accounts_status_code_check CHECK ((status_code = ANY (ARRAY['ok','failed','pending','insufficient_funds'])))
 );
 
 CREATE TABLE gamespy.direct2game_downloads (
@@ -469,15 +469,15 @@ CREATE TABLE gamespy.direct2game_orders (
     game_id bigint NOT NULL,
     quoted_at timestamp with time zone DEFAULT now() NOT NULL,
     quote jsonb NOT NULL,
-    quote_status integer NOT NULL,
-    line_status integer[] NOT NULL,
+    quote_status text NOT NULL,
+    line_status text[] NOT NULL,
     purchase jsonb,
     purchased_at timestamp with time zone,
-    purchase_status integer,
+    purchase_status text,
     owned_ids bigint[] DEFAULT '{}'::bigint[] NOT NULL,
     CONSTRAINT direct2game_orders_check CHECK (((purchase IS NULL) = (purchased_at IS NULL))),
     CONSTRAINT direct2game_orders_check1 CHECK (((purchase IS NULL) = (purchase_status IS NULL))),
-    CONSTRAINT direct2game_orders_check2 CHECK (((cardinality(owned_ids) = 0) OR (NOT (purchase_status IS DISTINCT FROM 1))))
+    CONSTRAINT direct2game_orders_check2 CHECK (((cardinality(owned_ids) = 0) OR (NOT (purchase_status IS DISTINCT FROM 'ok'))))
 );
 
 CREATE VIEW gamespy.direct2game_owned AS
@@ -485,7 +485,7 @@ CREATE VIEW gamespy.direct2game_owned AS
     game_id,
     unnest(owned_ids) AS item_id
    FROM gamespy.direct2game_orders
-  WHERE (purchase_status = 1);
+  WHERE (purchase_status = 'ok');
 
 CREATE TABLE gamespy.direct2game_stores (
     game_id bigint NOT NULL,

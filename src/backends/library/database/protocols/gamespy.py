@@ -289,7 +289,7 @@ class GamespyDirect2gameAccounts(ProtocolBase):
     expires_at = mapped_column(sa.DateTime(timezone=True), nullable=False)
     valid = mapped_column(sa.Boolean, nullable=False)
     is_default = mapped_column(sa.Boolean, nullable=False)
-    status_code = mapped_column(sa.Integer, nullable=False)
+    status_code = mapped_column(sa.Text, nullable=False)
 
 
 class GamespyDirect2gameDownloads(ProtocolBase):
@@ -354,11 +354,11 @@ class GamespyDirect2gameOrders(ProtocolBase):
     game_id = mapped_column(sa.BigInteger, nullable=False)
     quoted_at = mapped_column(sa.DateTime(timezone=True), nullable=False)
     quote = mapped_column(pg.JSONB, nullable=False)
-    quote_status = mapped_column(sa.Integer, nullable=False)
-    line_status = mapped_column(sa.ARRAY(sa.Integer), nullable=False)
+    quote_status = mapped_column(sa.Text, nullable=False)
+    line_status = mapped_column(sa.ARRAY(sa.Text), nullable=False)
     purchase = mapped_column(pg.JSONB, nullable=True)
     purchased_at = mapped_column(sa.DateTime(timezone=True), nullable=True)
-    purchase_status = mapped_column(sa.Integer, nullable=True)
+    purchase_status = mapped_column(sa.Text, nullable=True)
     owned_ids = mapped_column(sa.ARRAY(sa.BigInteger), nullable=False)
 
 

@@ -8,10 +8,6 @@ from core.contracts.sony_computer_entertainment.commands import Application
 
 from . import data as storage
 
-DENIED = -985
-FULL = -948
-PASSWORD = -978
-
 
 def create(db: Session, channel: Channel, payload: Application) -> dict:
     app, minimum, maximum, level, name = (
@@ -31,11 +27,11 @@ def create(db: Session, channel: Channel, payload: Application) -> dict:
         payload.attrs,
     )
     if maximum <= 0 or not name:
-        return dict(status=-966, id=0)
+        return dict(outcome="invalid_request", id=0)
     if app > 0 and app != channel.app_id:
-        return dict(status=DENIED, id=0)
+        return dict(outcome="unavailable", id=0)
     if bool(payload.password) != bool(payload.grant_envelope):
-        return dict(status=-966, id=0)
+        return dict(outcome="invalid_request", id=0)
     args = {
         "app": channel.app_id,
         "owner": channel.account_id,
@@ -56,7 +52,7 @@ def create(db: Session, channel: Channel, payload: Application) -> dict:
     # Check all three quotas under one transaction-scoped lock.
     storage.select_create(db)
     world = storage.insert_mls_game_worlds(db, args)
-    return dict(status=0 if world else -988, id=world or 0)
+    return dict(outcome="ok" if world else "creation_failed", id=world or 0)
 
 
 def leave(db: Session, account: int) -> None:
@@ -71,27 +67,30 @@ def join(db: Session, channel: Channel, payload: Application) -> dict:
     world = payload.world
     account = channel.account_id
     if account is None:
-        return dict(status=DENIED)
+        return dict(outcome="unavailable")
     args = {"app": channel.app_id, "world": world, "account": account}
     # Lock both worlds in stable order when users swap between full games.
     rows = storage.select_mls_game_worlds_join(db, args)
     game = next((row for row in rows if row.world_id == world), None)
     if not game:
-        return dict(status=DENIED)
+        return dict(outcome="unavailable")
     players = storage.select_mls_game_world_players(db, args).one()
     if not players[1]:
-        if game.status != 1:
-            return dict(status=DENIED)
+        if game.status != "open":
+            return dict(outcome="unavailable")
         if game.game_password:
             if not owns(payload.password, game.game_password):
-                return dict(status=PASSWORD)
+                return dict(outcome="access_denied")
         if players[0] >= game.max_players:
-            return dict(status=FULL)
+            return dict(outcome="full")
         leave(db, account)
         storage.insert_mls_game_world_players(db, args)
         storage.update_mls_game_worlds_join(db, {**args, "count": players[0] + 1})
     return dict(
-        status=0, world=world, session=channel.session_key, access=channel.access_key
+        outcome="ok",
+        world=world,
+        session=channel.session_key,
+        access=channel.access_key,
     )
 
 
@@ -100,7 +99,7 @@ def report(db: Session, channel: Channel, payload: Application) -> None:
         return
     world, count = payload.world, payload.count
     status = payload.status
-    if count < 0 or status not in (1, 2, 3):
+    if count < 0 or status not in ("open", "active", "closed"):
         return
     args = {
         "world": world,
@@ -110,7 +109,7 @@ def report(db: Session, channel: Channel, payload: Application) -> None:
         "status": status,
     }
     changed = storage.update_mls_game_worlds_report(db, args)
-    if changed and status == 3:
+    if changed and status == "closed":
         storage.delete_dme_clients(db, args)
         storage.delete_mls_game_world_players_report(db, args)
 
@@ -123,7 +122,7 @@ def listing(
     else:
         page, size = payload.page, payload.limit
         if page < 1 or not 1 <= size <= 128:
-            return dict(status=DENIED, rows=[])
+            return dict(outcome="unavailable", rows=[])
     games = storage.select_mls_game_worlds_listing(
         db,
         {
@@ -134,7 +133,7 @@ def listing(
         },
     ).all()
     return dict(
-        status=0 if games else 1,
+        outcome="ok" if games else "empty",
         rows=[
             dict(
                 world_id=x.world_id,

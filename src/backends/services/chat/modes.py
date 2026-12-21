@@ -23,6 +23,7 @@ class ChannelPolicy:
     password: str | None
     capacity: int | None
     bans: list[str]
+    grant_envelope: str | None = None
 
     @property
     def enabled(self) -> list[ChannelMode]:
@@ -43,6 +44,7 @@ class ChannelPolicy:
         add = change.operation == ModeOperation.ADD
         if change.mode == ChannelMode.PASSWORD_PROTECTED:
             self.password = str(change.value) if add else None
+            self.grant_envelope = change.grant_envelope if add else None
         elif change.mode == ChannelMode.USER_LIMIT:
             self.capacity = (
                 int(change.value) if add and isinstance(change.value, int) else None

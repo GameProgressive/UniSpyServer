@@ -13,7 +13,8 @@ def _list(db: Session, account: str) -> dict:
     reap(db)
     rows = storage.select_biomaster_buddies(db, {"account": account})
     return dict(
-        outcome=0, buddies=[(r.buddy, str(r.ip or ""), r.game_port or 0) for r in rows]
+        outcome="ok",
+        buddies=[(r.buddy, str(r.ip or ""), r.game_port or 0) for r in rows],
     )
 
 
@@ -25,13 +26,13 @@ def _update(
     storage.select_update(db, params)
     if not add:
         storage.delete_biomaster_buddies(db, params)
-        return dict(outcome=0)
+        return dict(outcome="ok")
     row = storage.select_biomaster_buddies_update(db, params).one()
     if not row.present:
         if cost <= 0 or row.used + cost > budget:
-            return dict(outcome=1)
+            return dict(outcome="failed")
         storage.insert_biomaster_buddies(db, dict(params, cost=cost))
-    return dict(outcome=0)
+    return dict(outcome="ok")
 
 
 def _set_availability(db: Session, account: str, value: int) -> dict:
@@ -44,23 +45,23 @@ def _set_availability(db: Session, account: str, value: int) -> dict:
     storage.select_set_availability(db)
     storage.delete_biomaster_availability(db)
     changed = storage.insert_biomaster_availability(db, params).scalar()
-    return dict(outcome=int(changed is None))
+    return dict(outcome="failed" if changed is None else "ok")
 
 
 def buddies(db: Session, cmd: Command) -> dict:
     account = cmd.name
-    if cmd.tag in {"BMBA", "BMBC"}:
+    if cmd.action in {"add_buddy", "remove_buddy"}:
         return _update(
             db,
             account,
             cmd.buddy,
-            cmd.tag == "BMBA",
+            cmd.action == "add_buddy",
             cmd.contact_cost,
             cmd.contact_budget,
         )
-    if cmd.tag == "BMFG":
+    if cmd.action == "set_flag":
         return _set_availability(db, account, cmd.value)
-    if cmd.tag == "BMBE":
+    if cmd.action == "list_buddies":
         return _list(db, account)
     flag = storage.select_biomaster_availability(db, {"account": account}).scalar()
-    return dict(outcome=0, flag=flag or 0)
+    return dict(outcome="ok", flag=flag or 0)

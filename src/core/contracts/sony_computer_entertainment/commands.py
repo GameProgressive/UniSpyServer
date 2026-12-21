@@ -24,7 +24,7 @@ class Application(Message):
     app: int = 0
     world: int = 0
     count: int = 0
-    status: int = 0
+    status: str = ""
     minimum: int = 0
     maximum: int = 0
     level: int = 0
@@ -40,6 +40,8 @@ class Application(Message):
     target: int = 0
     mode: int = 0
     mask: int = 0
+    subscriptions: list[str] = Field(default_factory=list, max_length=4)
+    destinations: list[int] | None = Field(default=None, max_length=10)
     content: bytes = b""
 
 

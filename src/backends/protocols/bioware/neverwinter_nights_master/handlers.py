@@ -29,9 +29,21 @@ class NWMasterHandler(HandlerBase[NWMasterRequest]):
         if request.body or request.method != "UDP" or not request.client_port:
             return NWMasterResult()
         try:
-            if request.tag in {"BMMA", "BMCA", "BMCC", "BMPA"}:
+            if request.action in {
+                "challenge",
+                "availability",
+                "create_account",
+                "login",
+            }:
                 return NWMasterResult(**account(db, request))
-            elif request.tag in {"BMAU", "BMST", "BMSU", "BMMO", "BMHB", "BMDC"}:
+            elif request.action in {
+                "authorize_keys",
+                "server_status",
+                "update_server",
+                "update_module",
+                "heartbeat",
+                "disconnect",
+            }:
                 return NWMasterResult(**registry(db, request))
             else:
                 return NWMasterResult(**buddies(db, request))

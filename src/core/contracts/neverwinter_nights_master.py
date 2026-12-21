@@ -6,22 +6,22 @@ from .gateway import Message
 
 
 class Command(Message):
-    tag: Literal[
-        "BMMA",
-        "BMCA",
-        "BMCC",
-        "BMPA",
-        "BMAU",
-        "BMST",
-        "BMSU",
-        "BMMO",
-        "BMHB",
-        "BMDC",
-        "BMBA",
-        "BMBC",
-        "BMBE",
-        "BMBI",
-        "BMFG",
+    action: Literal[
+        "challenge",
+        "availability",
+        "create_account",
+        "login",
+        "authorize_keys",
+        "server_status",
+        "update_server",
+        "update_module",
+        "heartbeat",
+        "disconnect",
+        "add_buddy",
+        "remove_buddy",
+        "list_buddies",
+        "get_flag",
+        "set_flag",
     ]
     port: int = Field(default=0, ge=0, le=65535)
     name: str = Field(default="", max_length=256)

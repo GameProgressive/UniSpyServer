@@ -32,6 +32,7 @@ CREATE TABLE common.chat_channel_caches (
     room_name character varying NOT NULL,
     topic character varying,
     password character varying,
+    grant_envelope text,
     group_id integer NOT NULL,
     max_num_user integer NOT NULL,
     key_values jsonb DEFAULT '{}'::jsonb NOT NULL,

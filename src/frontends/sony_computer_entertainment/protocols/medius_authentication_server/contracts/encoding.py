@@ -9,7 +9,7 @@ def login(data, r):
     if r.status:
         return pack("<H21s3xi168x", 0x0801, data.message_id, r.status)
     addresses = b"".join(
-        pack("<I16sH2x", kind, fixed(host, 16), port)
+        pack("<I16sH2x", {"MLS": 1, "NAT": 3}[kind], fixed(host, 16), port)
         for kind, host, port in r.endpoints
     )
     return (
@@ -33,6 +33,10 @@ def login(data, r):
 
 def render(result, data, op):
     r = SimpleNamespace(**result.details)
+    if "outcome" in result.details:
+        from frontends.sony_computer_entertainment.library.medius.outcomes import STATUS
+
+        r.status = STATUS[r.outcome]
     if op == "Login":
         body = login(data, r)
     elif op == "ServerVersion":

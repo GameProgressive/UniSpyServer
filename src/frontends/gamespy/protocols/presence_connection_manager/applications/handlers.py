@@ -419,6 +419,22 @@ class SocialHandler(LoginedHandlerBase):
             return
         if not result.recipients:
             return
+        fields = self._request.request_dict
+        if cmd == CommandName.STATUSINFO:
+            result.status = {**self._request.status_fields, "rstatus": result.message}
+        elif cmd == CommandName.REVOKE:
+            result.kind = 6
+            result.message = "I have revoked you from my list.|signed|d41d8cd98f00b204e9800998ecf8427e"
+        elif cmd == CommandName.PINVITE:
+            result.kind = 101
+            result.message = f"|p|{int(fields.get('productid', 0))}|l|{result.message}"
+        elif cmd == CommandName.BM:
+            result.kind = int(fields.get("bm") or 1)
+            if result.kind not in (1, 5, 102, 103):
+                result.error = "invalid_message"
+                self._client.send(SocialErrorResponse(result))
+                return
+            result.message = fields.get("msg", "")
         notification = SocialNotificationResponse(
             SocialNotificationResult(
                 operation_id=result.operation_id,

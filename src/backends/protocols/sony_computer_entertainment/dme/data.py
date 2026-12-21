@@ -56,7 +56,7 @@ def select_mls_game_worlds(db: Session, params):
             sa.and_(
                 (SceMlsGameWorlds.world_id == sa.bindparam("world")),
                 (SceMlsGameWorlds.app_id == sa.bindparam("app")),
-                (SceMlsGameWorlds.status != sa.literal(3)),
+                (SceMlsGameWorlds.status != sa.literal("closed")),
                 sa.or_(
                     (SceMlsGameWorlds.host_accountid == sa.bindparam("account")),
                     sa.select(sa.literal(1))
@@ -116,10 +116,7 @@ def select_dme_clients_deliver(db: Session, params):
                     )
                 ),
                 (SceDmeClients.player_id != sa.bindparam("source")),
-                (
-                    SceDmeClients.recv_flag.op("&")(sa.bindparam("flag"))
-                    != sa.literal(0)
-                ),
+                sa.bindparam("flag") == sa.any_(SceDmeClients.recv_flag),
             )
         ),
         params,

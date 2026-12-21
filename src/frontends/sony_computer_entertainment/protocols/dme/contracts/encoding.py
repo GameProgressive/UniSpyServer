@@ -12,6 +12,10 @@ from frontends.sony_computer_entertainment.library.medius.text import fixed
 
 def render(result, data, op):
     r = SimpleNamespace(**result.details)
+    if "outcome" in result.details:
+        from frontends.sony_computer_entertainment.library.medius.outcomes import STATUS
+
+        r.status = STATUS[r.outcome]
     if op == "AddressProbe":
         result.body = IPv4Address(r.ip).packed + pack(">H", r.port)
     elif op == "BindAddress":

@@ -1,4 +1,4 @@
-from pydantic import Field, field_validator
+from pydantic import Field
 
 from .base import RequestBase
 from .channel import (
@@ -56,18 +56,8 @@ class LoginRequest(RequestBase):
     password_hash: str
 
 
-INVALID_CHARS = "#@$%^&()~"
-
-
 class NickRequest(RequestBase):
     nick_name: str
-
-    @field_validator("nick_name")
-    def validate_nick_name(cls, value: str) -> str:
-        invalid = set(value) & set(INVALID_CHARS)
-        if invalid:
-            raise ValueError(f"Invalid characters: {', '.join(sorted(invalid))}")
-        return value
 
 
 class PingRequest(RequestBase):
@@ -146,6 +136,7 @@ class GetUdpRelayRequest(ChannelRequestBase):
 
 
 class JoinRequest(ChannelRequestBase):
+    grant_envelope: str = Field(default="", repr=False)
     profile_id: int | None = None
     password: str | None = None
 

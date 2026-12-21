@@ -5,6 +5,14 @@ from frontends.gamespy.library.network.http_data import HttpData
 
 from .results import SubmissionResult
 
+_ADAPTER_RESULTS = {
+    "denied": "NoPermission",
+    "missing": "RecordNotFound",
+    "locked": "RecordLocked",
+    "unknown_field": "FieldNotFound",
+    "ok": "Success",
+}
+
 
 class SubmissionResponse(ResponseBase):
     _result: SubmissionResult
@@ -18,7 +26,7 @@ class SubmissionResponse(ResponseBase):
         payload = self._result.body
         if action == "ExecuteAdapter":
             values = payload.get("values")
-            payload = {"ExecuteAdapterResult": payload["outcome"]}
+            payload = {"ExecuteAdapterResult": _ADAPTER_RESULTS[payload["outcome"]]}
             if isinstance(values, dict) and values:
                 columns = [
                     {"Name": name, "Value": str(value)}

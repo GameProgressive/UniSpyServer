@@ -111,7 +111,9 @@ def decode_snapshot(payload: bytes, connection: UUID) -> Report:
     if relative and max(outcomes) > 5:
         raise ValueError("Invalid SCGameResult")
     members = {
-        UUID(bytes=ccid): Player(tid, outcomes[i], player_values[i])
+        UUID(bytes=ccid): Player(
+            tid, outcomes[i], player_values[i], _placements(player_values[i])
+        )
         for i, (ccid, tid) in enumerate(struct.iter_unpack(">16sI", roster))
     }
     if len(members) != players or connection not in members:
@@ -124,6 +126,28 @@ def decode_snapshot(payload: bytes, connection: UUID) -> Report:
     return Report(
         version, status, bool(flags & 1), relative, values, members, team_results
     )
+
+
+def _placements(values):
+    placements = {}
+    for key, raw in values.items():
+        if not isinstance(raw, bytes):
+            continue
+        rank, separator, tied = raw.partition(b"t")
+        if not rank.isdigit() or (separator and not tied.isdigit()):
+            continue
+        rank = rank.lstrip(b"0")
+        tied = tied.lstrip(b"0") if separator else b"1"
+        if (
+            not rank
+            or not tied
+            or len(rank) > 3
+            or len(tied) > 3
+            or (separator and tied == b"1")
+        ):
+            continue
+        placements[key] = (int(rank), int(tied))
+    return placements
 
 
 def validate_snapshot(payload: bytes, connection: UUID) -> Report:

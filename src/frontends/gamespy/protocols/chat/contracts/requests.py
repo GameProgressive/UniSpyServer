@@ -1,7 +1,9 @@
 import core.contracts.chat.requests as fnt
 from frontends.gamespy.library.network.http_data import HttpData
 
-INVALID_CHARS = fnt.INVALID_CHARS
+INVALID_CHARS = "#@$%^&()~"
+from pydantic import field_validator
+
 from frontends.gamespy.library.extentions.string_extentions import (
     convert_keystr_to_list,
     convert_kvstring_to_dictionary,
@@ -163,6 +165,14 @@ class LoginRequest(fnt.LoginRequest, RequestBase):
 
 
 class NickRequest(fnt.NickRequest, RequestBase):
+    @field_validator("nick_name")
+    @classmethod
+    def validate_nick_name(cls, value):
+        invalid = set(value) & set(INVALID_CHARS)
+        if invalid:
+            raise ValueError(f"Invalid characters: {', '.join(sorted(invalid))}")
+        return value
+
     @staticmethod
     def gs_parse(raw_request: bytes | str | HttpData) -> "NickRequest":
         if not isinstance(raw_request, str):

@@ -31,40 +31,40 @@ def _lookup(db: Session, name: str):
 
 def _create(
     db: Session, name: str, email: str, digest: str | None, envelope: str
-) -> int:
+) -> str:
     if digest is None:
-        return 1
+        return "failed"
     existing = _lookup(db, name)
     if existing is None:
         if not envelope:
-            return 1
+            return "failed"
         inserted = storage.insert_biomaster_accounts_create(
             db, {"name": name, "digest": digest, "envelope": envelope, "email": email}
         ).scalar()
         if inserted:
-            return 0
+            return "ok"
         # A concurrent BMCC committed first. Only an identical retry succeeds.
         existing = _lookup(db, name)
     return (
-        0
+        "ok"
         if existing and owns(digest, existing.account_grant) and existing.email == email
-        else 0x82
+        else "conflict"
     )
 
 
 def account(db: Session, cmd: Command) -> dict:
     name = cmd.name
-    if cmd.tag == "BMPA":
+    if cmd.action == "login":
         entry = _lookup(db, name)
         if not entry or not cmd.digest or not owns(cmd.digest, entry.account_grant):
-            return dict(outcome=1)
+            return dict(outcome="failed")
         return dict(
-            outcome=0,
+            outcome="ok",
             version=runtime_options.get("UNISPY_NWMASTER_GAME_VERSION", "1.69"),
             motd=runtime_options.get("UNISPY_NWMASTER_MOTD", "").strip(),
         )
-    if cmd.tag == "BMCC":
+    if cmd.action == "create_account":
         return dict(
             outcome=_create(db, name, cmd.email, cmd.digest, cmd.grant_envelope)
         )
-    return dict(outcome=2 if _lookup(db, name) else 0)
+    return dict(outcome="taken" if _lookup(db, name) else "ok")

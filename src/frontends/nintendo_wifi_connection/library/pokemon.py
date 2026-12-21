@@ -149,6 +149,9 @@ def parse(request: Request) -> Query | Response:
         elif path.endswith("/upload.asp") and len(body) == (239 if gen4 else 388):
             size = 228 if gen4 else 240
             data.rank, data.room, data.wins = body[size : size + 3]
+            if data.wins == 7:
+                offset = 0xA8 if gen4 else 0xB4
+                data.leader = body[offset : offset + 34]
             data.payload = body[:size]
         elif path.endswith("/setProfile.asp"):
             data.payload = body

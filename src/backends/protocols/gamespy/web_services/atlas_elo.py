@@ -46,18 +46,11 @@ def placements(
     places: dict[UUID, int] = {}
     sizes: dict[int, int] = {}
     for cid, player in report.players.items():
-        raw = player.values.get(key)
-        if not isinstance(raw, bytes):
+        placement = (player.placements or {}).get(key)
+        if placement is None:
             raise ValueError("Missing FFA placement")
-        rank, separator, tied = raw.partition(b"t")
-        if not rank.isdigit() or (separator and not tied.isdigit()):
-            raise ValueError("Invalid FFA placement")
-        place, size = int(rank), int(tied or b"1")
-        if (
-            not 1 <= place <= count
-            or not 1 <= size <= count
-            or (separator and size == 1)
-        ):
+        place, size = placement
+        if not 1 <= place <= count or not 1 <= size <= count:
             raise ValueError("Invalid FFA rank or tie size")
         if sizes.setdefault(place, size) != size:
             raise ValueError("Conflicting tie sizes")

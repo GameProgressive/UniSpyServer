@@ -44,6 +44,16 @@ def pairs(parent: dict, name: str, values: dict[str, str]) -> None:
 
 
 append_record = add
+_CODES = {
+    "ok": 1,
+    "missing_item": 23,
+    "price_changed": 31,
+    "missing_account": 42,
+    "failed": 60,
+    "pending": 61,
+    "insufficient_funds": 63,
+    "invalid_items": 100,
+}
 _MESSAGES = {
     1: "Success",
     23: "Catalog item does not exist",
@@ -171,8 +181,8 @@ def present(source: dict) -> dict:
                 entry["order"],
                 entry["root"],
                 datetime.fromtimestamp(entry["timestamp"], UTC),
-                entry["status"],
-                entry["lines"],
+                _CODES[entry["status"]],
+                [_CODES[line] for line in entry["lines"]],
                 purchased=entry["purchased"],
             )
     else:

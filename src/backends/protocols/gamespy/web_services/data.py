@@ -185,7 +185,7 @@ def _owner(session: Session, req) -> int:
     game = session.get(Games, req.game_id)
     if game is None or game.disabled:
         raise SakeException(SakeCode.SERVICE_DISABLED.value, req.command_name)
-    ticket = req.str_mapping.get("loginTicket")
+    ticket = req.login_ticket if req.session_token is None else None
     tokens = [req.session_token] if req.session_token is not None else []
     if ticket and not tokens and ticket == req.login_ticket:
         profile_id = resolve(ticket, session)
@@ -358,7 +358,7 @@ def search_for_record(session, req):
             name = term.name
             field = _column(name, owner)
             rows = rows.order_by(field.desc() if term.descending else field.asc())
-    offset = max(0, int(req.offset))
+    offset = max(0, req.offset)
     rows = rows.order_by(SakeStorage.id).offset(offset).limit(max(0, req.max_value))
     return _project(session, req, rows, owner, req.fields, offset)
 
@@ -371,13 +371,13 @@ def get_my_records(session, req):
 
 def get_specific_records(session, req):
     owner = _owner(session, req)
-    ids = [int(i) for i in req.record_ids["int"]]
+    ids = req.record_ids
     rows = (
         _readable(session, req, owner)
         .filter(SakeStorage.id.in_(ids))
         .order_by(SakeStorage.id)
     )
-    result = _project(session, req, rows, owner, req.fields["string"])
+    result = _project(session, req, rows, owner, req.fields)
     if not result:
         raise SakeException(SakeCode.RECORD_NOT_FOUND.value, req.command_name)
     return result
@@ -404,10 +404,7 @@ def rate_record(session, req):
         raise SakeException(SakeCode.NOT_RATABLE.value, req.command_name)
     # Serialize votes against deletes and return a summary including this vote.
     row = (
-        _table_rows(session, req)
-        .filter_by(id=int(req.record_id))
-        .with_for_update()
-        .first()
+        _table_rows(session, req).filter_by(id=req.record_id).with_for_update().first()
     )
     if row is None:
         raise SakeException(SakeCode.RECORD_NOT_FOUND.value, req.command_name)
@@ -417,7 +414,7 @@ def rate_record(session, req):
         raise SakeException(SakeCode.NO_PERMISSION.value, req.command_name)
     if session.get(SakeRating, (row.id, owner)) is not None:
         raise SakeException(SakeCode.ALREADY_RATED.value, req.command_name)
-    session.add(SakeRating(record_id=row.id, profile_id=owner, rating=int(req.rating)))
+    session.add(SakeRating(record_id=row.id, profile_id=owner, rating=req.rating))
     session.flush()
     return session.execute(
         select(func.count(), func.avg(SakeRating.rating)).where(
@@ -472,10 +469,7 @@ def _editable(session, req, deleting=False):
     if policy and not (policy.owner_delete if deleting else policy.owner_update):
         raise SakeException(SakeCode.NO_PERMISSION.value, req.command_name)
     row = (
-        _table_rows(session, req)
-        .filter_by(id=int(req.record_id))
-        .with_for_update()
-        .first()
+        _table_rows(session, req).filter_by(id=req.record_id).with_for_update().first()
     )
     if row is None:
         raise SakeException(SakeCode.RECORD_NOT_FOUND.value, req.command_name)

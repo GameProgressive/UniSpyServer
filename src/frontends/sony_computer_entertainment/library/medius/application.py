@@ -26,19 +26,32 @@ def decode(command: Command, operation: str) -> Command:
                 item.world, item.app, item.target = unpack_from("<3xHI6xH", raw)
             case "ReadyTcp" | "SetReceiveFlag":
                 offset = int(operation == "ReadyTcp")
-                item.mask = raw[offset] if len(raw) > offset else 0
+                mask = raw[offset] if len(raw) > offset else 0
+                item.subscriptions = [
+                    name
+                    for bit, name in (
+                        (1, "broadcast"),
+                        (2, "multicast"),
+                        (4, "unicast"),
+                        (8, "membership"),
+                    )
+                    if mask & bit
+                ]
             case "Broadcast" | "BroadcastDatagram":
                 item.content = raw
             case "Unicast" | "UnicastDatagram":
                 item.target = unpack_from("<H", raw)[0]
-                item.mask = 1 << item.target if item.target < 10 else 0
+                item.destinations = [item.target] if item.target < 10 else []
                 item.content = raw[2:]
             case "Multicast" | "MulticastDatagram":
                 if not raw or len(raw) <= raw[0]:
                     item.malformed = True
                 else:
                     end = raw[0] + 1
-                    item.mask = int.from_bytes(raw[1:end], "little") & 1023
+                    mask = int.from_bytes(raw[1:end], "little")
+                    item.destinations = [
+                        slot for slot in range(10) if mask & (1 << slot)
+                    ]
                     item.content = raw[end:]
             case "StartGame":
                 item.app = unpack_from("<i", raw, 30)[0]
@@ -77,7 +90,9 @@ def decode(command: Command, operation: str) -> Command:
             case "ReportGame":
                 item.key = cstr(raw[2:19])
                 item.world, item.count = unpack_from("<ii", raw, 22)
-                item.status = unpack_from("<i", raw, 382)[0]
+                item.status = {1: "open", 2: "active", 3: "closed"}.get(
+                    unpack_from("<i", raw, 382)[0], ""
+                )
             case "ListGames":
                 item.page, item.limit = unpack_from("<HH", raw, 46)
             case "CreateClan":

@@ -22,6 +22,7 @@ class Query(Message):
     rank: int = 0
     room: int = 0
     wins: int = 0
+    leader: bytes | None = None
     questionnaire: tuple[int, bytes, int, int, int, int, int, int, int] | None = None
     echo: bytes = b""
     special_profile: bool = False

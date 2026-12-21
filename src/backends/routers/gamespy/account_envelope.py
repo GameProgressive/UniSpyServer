@@ -54,13 +54,15 @@ def account_envelope(request: EnvelopeRequest, response: Response):
 
         with Session(get_engine()) as db:
             assigned = db.scalar(
-                select(ChatChannelCaches.password).where(
+                select(ChatChannelCaches.grant_envelope).where(
                     ChatChannelCaches.channel_name == key.channel
                 )
             )
-        assigned = policies.channel(key.channel).fields.get("password", assigned)
+        overlay = policies.channel(key.channel)
+        if "password" in overlay.fields:
+            assigned = overlay.grant_envelope
         return {
-            "envelopes": [assigned.partition(":")[2]] if assigned else [],
+            "envelopes": [assigned] if assigned else [],
             "remote": False,
         }
     if key.stats and key.profile:

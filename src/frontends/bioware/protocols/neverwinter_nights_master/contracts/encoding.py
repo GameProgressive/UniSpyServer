@@ -20,11 +20,11 @@ def render(result, cmd, request):
     if result.outcome is None:
         return Response()
     tag = cmd.tag
-    status = word(result.outcome)
+    status = word({"ok": 0, "taken": 2, "failed": 1, "conflict": 0x82}[result.outcome])
     extra = []
     if tag == "BMPA":
         body = b"BMPR" + field(cmd.name) + status
-        if not result.outcome:
+        if result.outcome == "ok":
             extra.append(b"BMRB" + word(cmd.port) + field(result.version))
             if result.motd:
                 extra.append(b"BMMB" + field(result.motd))
