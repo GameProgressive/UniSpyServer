@@ -413,8 +413,10 @@ class LoginPreAuthHandler(HandlerBase):
         )
 
         req = self._request.data
-        profile_id = resolve(req.auth_token, self._session)
-        if profile_id is not None:
+        if req.auth_kind == "gp_ticket":
+            profile_id = resolve(req.auth_token, self._session)
+            if profile_id is None:
+                raise LoginFailedException("Expired GP login ticket")
             # Preserve the GP ticket flow for clients already authenticated by GP.
             profile = data.active_profile(self._session, profile_id)
             if (
@@ -425,8 +427,6 @@ class LoginPreAuthHandler(HandlerBase):
                 raise LoginFailedException("Invalid login")
             name = profile.nick
         else:
-            if len(req.auth_token) == 24 and req.auth_token.endswith("__"):
-                raise LoginFailedException("Expired GP login ticket")
             account = partner.with_grant(
                 self._session, req.auth_token, req.partner_challenge, req.game_name
             )
@@ -434,13 +434,15 @@ class LoginPreAuthHandler(HandlerBase):
                 raise LoginFailedException("Invalid login")
             _, profile, sub = account
             name = sub.unique_nick or profile.nick
-        if (
-            not name
-            or name == "*"
-            or name.startswith(":")
-            or any(c.isspace() for c in name)
-        ):
-            raise LoginFailedException("No usable nickname")
+        if not name:
+            raise LoginFailedException("No account nickname")
+        self._result = LoginResult(
+            profile_id=profile.id, user_id=profile.user_id, account_name=name
+        )
+        if req.reservation is None:
+            return
+        if req.reservation != (profile.id, name):
+            raise LoginFailedException("Login identity changed")
         info = self._request.info
         self._user = ChatUserCaches(
             server_id=info.server_id,
@@ -453,7 +455,6 @@ class LoginPreAuthHandler(HandlerBase):
         )
         data.stage_user(self._session, self._user)
         data.flush_nick(self._session, "*", name)
-        self._result = LoginResult(profile_id=profile.id, user_id=profile.user_id)
 
 
 class LoginHandler(HandlerBase):
@@ -479,7 +480,15 @@ class LoginHandler(HandlerBase):
             nick=None if by_unique else req.nick_name,
             email=None if by_unique else req.email,
             session=self._session,
+            use_profile_name=req.use_profile_name,
         )
+        self._result = LoginResult(
+            profile_id=profile_id, user_id=user_id, account_name=name
+        )
+        if req.reservation is None:
+            return
+        if req.reservation != (profile_id, name):
+            raise LoginFailedException("Login identity changed")
         self._user = ChatUserCaches(
             server_id=info.server_id,
             remote_ip=info.client_ip,
@@ -491,7 +500,6 @@ class LoginHandler(HandlerBase):
         )
         data.stage_user(self._session, self._user)
         data.flush_nick(self._session, "*", name)
-        self._result = LoginResult(profile_id=profile_id, user_id=user_id)
 
 
 class NickHandler(HandlerBase):
@@ -503,9 +511,9 @@ class NickHandler(HandlerBase):
         assert self._user is not None
         old = self._user.nick_name
         name = self._request.data.nick_name
-        if name == "*":
+        if name is None:
             if not old or old == self._request.info.ip_addr:
-                raise NoUniqueNickException("Login required for NICK *")
+                raise NoUniqueNickException("Login required for existing nickname")
             return
         self._user.nick_name = name
         data.flush_nick(self._session, old or "*", name)

@@ -21,10 +21,12 @@ from ..aggregates.enums import (
     ModeRequestType,
 )
 from ..aggregates.exceptions import (
+    LoginFailedException,
     NoUniqueNickException,
     UserNotInChannelException,
 )
 from ..contracts.requests import (
+    usable_nickname,
     AtmRequest,
     CdkeyRequest,
     ControlRequest,
@@ -170,6 +172,20 @@ from core.contracts.chat.results import RelayResult
 from ..contracts.responses import InvitationResponse, RelayResponse
 
 
+def _reserve_login(handler, error_type):
+    candidate = handler._result
+    if not usable_nickname(candidate.account_name):
+        raise error_type("No usable nickname")
+    # Reuse the prepared grant. The server rechecks the identity before reservation.
+    handler._temp_data["data"]["reservation"] = [
+        candidate.profile_id,
+        candidate.account_name,
+    ]
+    handler._upload_data()
+    handler._fetch_data()
+    handler._client.info.login_profile_id = handler._result.profile_id
+
+
 class LoginPreAuthHandler(CmdHandlerBase):
     _request: LoginPreAuthRequest
     _result: LoginResult
@@ -178,7 +194,7 @@ class LoginPreAuthHandler(CmdHandlerBase):
     def _data_operate(self) -> None:
         self._request.game_name = self._client.info.gamename or ""
         super()._data_operate()
-        self._client.info.login_profile_id = self._result.profile_id
+        _reserve_login(self, LoginFailedException)
 
 
 class GetUdpRelayHandler(CmdHandlerBase):
@@ -254,7 +270,7 @@ class LoginHandler(CmdHandlerBase):
 
     def _data_operate(self) -> None:
         super()._data_operate()
-        self._client.info.login_profile_id = self._result.profile_id
+        _reserve_login(self, NoUniqueNickException)
 
 
 class NickHandler(CmdHandlerBase):
@@ -268,7 +284,7 @@ class NickHandler(CmdHandlerBase):
 
     def _request_check(self) -> None:
         if (
-            self._request.nick_name == "*"
+            self._request.nick_name is None
             and self._client.info.login_profile_id is None
         ):
             raise NoUniqueNickException("Login required for NICK *")

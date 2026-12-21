@@ -52,7 +52,7 @@ def _member(row: Row) -> dict:
     return {
         "brigade_member_id": row.member_id,
         "brigade_id": row.brigade_id,
-        "ProfileID": row.profile_id,
+        "profile_id": row.profile_id,
         "added_at": row.added_at,
         "status": row.status,
         "title": row.title,
@@ -1221,7 +1221,7 @@ class Store:
             return [_group(group)]
         if action == "BrigadeHistoryGet":
             return self.history(node, False)
-        if action.startswith("role"):
+        if action.startswith("Role"):
             return self.roles(action, node)
         if action in ("BrigadeMembersByBrigadeIDGet", "BrigadeMemberListByStatusGet"):
             rows = self.run(

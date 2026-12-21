@@ -50,7 +50,7 @@ def revoke(ticket: str, session: Session) -> None:
 
 
 def resolve(ticket: str, session: Session) -> int | None:
-    if len(ticket) != 24:
+    if not ticket:
         return None
     return (
         session.query(GamespyLoginTickets.profile_id)

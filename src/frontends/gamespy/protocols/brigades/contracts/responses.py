@@ -40,6 +40,7 @@ _OUTPUT_NAMES = {
     "disbanded_at": "DisbandDate",
     "created_at": "CreatedDate",
     "brigade_member_id": "BrigadeMemberID",
+    "profile_id": "ProfileID",
     "added_at": "DateAdded",
     "status": "Status",
     "title": "Title",

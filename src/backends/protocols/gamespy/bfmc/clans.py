@@ -195,7 +195,7 @@ def _mutate(db: Session, cmd: str, params: dict, actor: int) -> str:
 
 
 def mutate(db: Session, cmd: str, params: dict) -> str:
-    actor = tickets.resolve(params.get("authtoken", "").strip(), db)
+    actor = tickets.resolve(params.get("authtoken", ""), db)
     if (
         not actor
         or not _active(db, actor)

@@ -41,6 +41,7 @@ def resolve_chat_login(
     nick: str | None,
     email: str | None,
     session: Session,
+    use_profile_name: bool,
 ) -> tuple[int, int, str]:
     """Resolve one authenticated identity before reserving a Chat nickname."""
     if not game_auth.allows_password(password_hash):
@@ -68,15 +69,9 @@ def resolve_chat_login(
     if len(rows) != 1 or not password_hash:
         raise LoginFailedException("Invalid login")
     user_id, profile_id, profile_nick, canonical = rows[0]
-    # ciSendNick uses the profile nick only for namespace-zero profile login.
-    name = profile_nick if not unique_nick and namespace_id == 0 else canonical
-    if (
-        not name
-        or name == "*"
-        or name.startswith(":")
-        or any(c.isspace() for c in name)
-    ):
-        raise NoUniqueNickException("No usable nickname")
+    name = profile_nick if use_profile_name else canonical
+    if not name:
+        raise NoUniqueNickException("No account nickname")
     return user_id, profile_id, name
 
 

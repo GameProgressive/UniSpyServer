@@ -1,6 +1,8 @@
 import re
 from urllib.parse import urlencode
 
+from frontends.gamespy.library.gp_tickets import is_ticket
+
 from ...patch_tracking.contracts.wire import download_response
 from . import documents, media
 from . import services as catalog
@@ -73,7 +75,12 @@ def dispatch(fetch: Lookup, request: Page) -> ArcadeResult:
     mime = headers.get("content-type", "")
     params = request.params
     if path == "/GetPlayerLadderRatings.aspx":
-        result = fetch("ratings", host=host, grant=params.get("gp", ""))
+        ticket = params.get("gp", "")
+        result = (
+            ArcadeResult(status=401)
+            if ticket and not is_ticket(ticket)
+            else fetch("ratings", host=host, grant=ticket)
+        )
         result.headers = {
             "content-type": "text/plain; charset=utf-8",
             "cache-control": "no-store",

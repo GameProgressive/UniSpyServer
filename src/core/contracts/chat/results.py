@@ -47,6 +47,7 @@ class ListResult(ResultBase):
 
 
 class LoginResult(ResultBase):
+    account_name: str
     profile_id: int
     user_id: int
 

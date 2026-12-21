@@ -1,8 +1,8 @@
 import core.contracts.chat.requests as fnt
 from frontends.gamespy.library.network.http_data import HttpData
 
-INVALID_CHARS = "#@$%^&()~"
 from pydantic import field_validator
+from frontends.gamespy.library.gp_tickets import is_ticket
 
 from frontends.gamespy.library.extentions.string_extentions import (
     convert_keystr_to_list,
@@ -26,6 +26,9 @@ from ..aggregates.exceptions import (
     ChatException,
     MoreParametersException,
 )
+
+
+INVALID_CHARS = "#@$%^&()~"
 
 
 class CdkeyRequest(fnt.CdkeyRequest, RequestBase):
@@ -129,6 +132,9 @@ class LoginPreAuthRequest(fnt.LoginPreAuthRequest, RequestBase):
             raise ChatException("Missing LOGINPREAUTH parameters")
         data_dict = data.model_dump()
         data_dict["auth_token"] = data.irc.params[0]
+        data_dict["auth_kind"] = (
+            "gp_ticket" if is_ticket(data.irc.params[0]) else "partner"
+        )
         from frontends.verification.login import partner_binding
 
         data_dict["partner_challenge"] = partner_binding(
@@ -150,6 +156,7 @@ class LoginRequest(fnt.LoginRequest, RequestBase):
             if data.irc.trailing.count("@") != 2:
                 raise ChatException("The profile nick format is incorrect.")
             profile_nick_index = data.irc.trailing.index("@")
+            data_dict["use_profile_name"] = data_dict["namespace_id"] == 0
             data_dict["request_type"] = LoginRequestType.NICK_AND_EMAIL_LOGIN
             data_dict["password_hash"] = data.irc.params[2]
             data_dict["nick_name"] = data.irc.trailing[0:profile_nick_index]
@@ -164,10 +171,23 @@ class LoginRequest(fnt.LoginRequest, RequestBase):
             return data
 
 
+def usable_nickname(name: str) -> bool:
+    return (
+        bool(name)
+        and name != "*"
+        and not name.startswith(":")
+        and not any(ch.isspace() for ch in name)
+    )
+
+
 class NickRequest(fnt.NickRequest, RequestBase):
     @field_validator("nick_name")
     @classmethod
     def validate_nick_name(cls, value):
+        if value == "*":
+            return None
+        if not usable_nickname(value):
+            raise ValueError("Invalid nickname")
         invalid = set(value) & set(INVALID_CHARS)
         if invalid:
             raise ValueError(f"Invalid characters: {', '.join(sorted(invalid))}")

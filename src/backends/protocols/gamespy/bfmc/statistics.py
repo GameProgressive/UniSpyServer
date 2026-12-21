@@ -1,18 +1,18 @@
-"""BFMC comma-separated stats and player rankings."""
+"""BFMC stats and player rankings."""
 
 from sqlalchemy.orm import Session
 
+from core.contracts.gamespy.bfmc_requests import RankingQuery
 from core.settings import runtime_options
 
 from . import data as storage
 
-_KITS = {"assault": 1, "sniper": 2, "specialops": 3, "engineer": 4, "support": 5}
 _VEHICLES = {
     "light": "lavd",
     "medium": "mavd",
     "heavy": "havd",
-    "helis": "hed",
-    "boats": "bod",
+    "helicopter": "hed",
+    "boat": "bod",
 }
 
 
@@ -26,29 +26,25 @@ def player_info(db: Session, params: dict) -> str | dict:
     return {"stats": dict(stats) if stats else None}
 
 
-def _expression(params: dict):
+def _expression(query: RankingQuery):
     import sqlalchemy as sa
 
     from backends.library.database.protocols.gamespy import (
         GamespyBfmcPlayerStats as stats,
     )
 
-    sort = params.get("sort")
-    if sort in ("rank", "score", "pph"):
+    sort = query.metric
+    if sort == "points_per_hour":
+        return stats.pph
+    if sort in ("rank", "score"):
         return getattr(stats, sort)
     if sort == "vehicles":
-        if "v_filter" not in params:
+        if query.vehicle is None:
             return stats.lavd + stats.mavd + stats.havd + stats.hed + stats.bod
-        field = _VEHICLES.get(params["v_filter"])
-        return getattr(stats, field) if field else None
-    if sort not in ("kills", "ratio"):
-        return None
+        return getattr(stats, _VEHICLES[query.vehicle])
     kills, deaths = stats.kills, stats.deaths
-    if "k_filter" in params:
-        kit = _KITS.get(params["k_filter"])
-        if kit is None:
-            return None
-        kills, deaths = getattr(stats, f"k{kit}"), getattr(stats, f"s{kit}")
+    if query.kit is not None:
+        kills, deaths = getattr(stats, f"k{query.kit}"), getattr(stats, f"s{query.kit}")
     if sort == "kills":
         return kills
     return sa.func.coalesce(
@@ -56,13 +52,11 @@ def _expression(params: dict):
     )
 
 
-def leaderboard(db: Session, params: dict) -> str | dict:
-    value = _expression(params)
-    if value is None:
+def leaderboard(db: Session, query: RankingQuery | None) -> str | dict:
+    if query is None:
         return "no_results"
-    ids = params.get("players", [])
-    if len(ids) > 1024:
-        raise ValueError("Too many players")
+    value = _expression(query)
+    ids = query.player_ids
     own = ids[0] if ids else None
     around = own if len(ids) == 1 else None
     from backends.library.database.protocols.gamespy import (
@@ -70,7 +64,7 @@ def leaderboard(db: Session, params: dict) -> str | dict:
     )
 
     order = [value.desc()]
-    if params["sort"] == "rank":
+    if query.metric == "rank":
         order.extend([stats.score.desc(), stats.pph.desc()])
     rows = storage.with_bfmc_player_stats(
         db,
@@ -81,7 +75,7 @@ def leaderboard(db: Session, params: dict) -> str | dict:
     return {
         "ranking": {
             "own": own,
-            "sort": params["sort"],
+            "metric": query.metric,
             "rows": [
                 {
                     k: getattr(row, k)

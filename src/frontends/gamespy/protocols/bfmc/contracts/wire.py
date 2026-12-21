@@ -1,6 +1,7 @@
 from urllib.parse import parse_qsl
 
-from core.contracts.gamespy.bfmc_requests import ClanCommand
+from core.contracts.gamespy.bfmc_requests import ClanCommand, RankingQuery
+from frontends.gamespy.library.gp_tickets import ticket_or_empty
 from core.contracts.gateway import Response
 from frontends.gamespy.library.clan_messages import valid_message
 
@@ -65,6 +66,47 @@ def _fields(params: dict[str, str], update: bool) -> dict[str, str | int | None]
     return fields
 
 
+_METRICS = {
+    "rank": "rank",
+    "score": "score",
+    "pph": "points_per_hour",
+    "vehicles": "vehicles",
+    "kills": "kills",
+    "ratio": "kill_ratio",
+}
+_KITS = {"assault": 1, "sniper": 2, "specialops": 3, "engineer": 4, "support": 5}
+_VEHICLES = {
+    "light": "light",
+    "medium": "medium",
+    "heavy": "heavy",
+    "helis": "helicopter",
+    "boats": "boat",
+}
+
+
+def _ranking(params: dict[str, str]) -> RankingQuery | None:
+    metric = _METRICS.get(params.get("sort", ""))
+    if metric is None:
+        return None
+    kit = vehicle = None
+    if metric in ("kills", "kill_ratio") and "k_filter" in params:
+        kit = _KITS.get(params["k_filter"])
+        if kit is None:
+            return None
+    if metric == "vehicles" and "v_filter" in params:
+        vehicle = _VEHICLES.get(params["v_filter"])
+        if vehicle is None:
+            return None
+    ids = [
+        pid
+        for raw in params.get("pid", "").split(",")
+        if (pid := number(raw)) is not None
+    ]
+    return RankingQuery.model_validate(
+        dict(metric=metric, kit=kit, vehicle=vehicle, player_ids=ids)
+    )
+
+
 def exchange(name, request, call):
     if request.method not in ("GET", "POST", "HEAD"):
         return Response(status=405)
@@ -73,6 +115,7 @@ def exchange(name, request, call):
         return Response(status=404)
     if request.method == "HEAD" and request.path in _WRITE:
         return Response(status=405)
+    ranking = None
     try:
         params = dict(
             parse_qsl(
@@ -82,6 +125,8 @@ def exchange(name, request, call):
                 max_num_fields=32,
             )
         )
+        if op in _WRITE.values():
+            params["authtoken"] = ticket_or_empty(params.get("authtoken", "").strip())
         if op == "clanmessage" and not valid_message(params.get("message", "")):
             params.pop("message", None)
         if (
@@ -96,11 +141,8 @@ def exchange(name, request, call):
                 "changes": _fields(params, op == "updateclan"),
             }
         elif op == "statistics.leaderboard":
-            params["players"] = [
-                pid
-                for raw in params.pop("pid", "").split(",")
-                if (pid := number(raw)) is not None
-            ]
+            ranking = _ranking(params)
+            params = {}
         else:
             for key in ("clanid", "startrank", "profileid", "pid", "rank"):
                 if key in params:
@@ -109,7 +151,7 @@ def exchange(name, request, call):
         params = None
     result = call(
         request.model_copy(update={"query": "", "body": b""}),
-        ClanCommand(action=op, params=params),
+        ClanCommand(action=op, params=params, ranking=ranking),
     )
     if result.status == 200:
         result.headers = {"content-type": "text/plain", "cache-control": "no-store"}

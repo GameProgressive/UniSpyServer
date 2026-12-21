@@ -13,7 +13,6 @@ from .responses import BFMCResponse
 
 _READ = {
     "statistics.player_info": statistics.player_info,
-    "statistics.leaderboard": statistics.leaderboard,
     "clans.leaderboard": clans.leaderboard,
     "clans.info": clans.info,
     "clans.members": clans.members,
@@ -45,7 +44,9 @@ class BFMCHandler(HandlerBase[BFMCRequest]):
             params = request.params
             if params is None:
                 raise ValueError
-            if request.action in _READ:
+            if request.action == "statistics.leaderboard":
+                body = statistics.leaderboard(db, request.ranking)
+            elif request.action in _READ:
                 body = _READ[request.action](db, params)
             elif request.action in _WRITE:
                 body = clans.mutate(db, request.action, params)

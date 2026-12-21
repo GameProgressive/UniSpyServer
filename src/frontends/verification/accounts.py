@@ -52,7 +52,9 @@ def prepare(info, data, request):
         data["issued_token"] = str(secrets.randbelow(2**31 - 1) + 1)
         return
     if isinstance(request, presence.LoginRequest):
-        data["issued_token"] = secrets.token_urlsafe(16) + "__"
+        from frontends.gamespy.library.gp_tickets import issue
+
+        data["issued_token"] = issue()
     if isinstance(
         request,
         (

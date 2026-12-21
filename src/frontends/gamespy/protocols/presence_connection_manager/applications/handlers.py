@@ -1,6 +1,8 @@
 from time import time
 from typing import final
 
+from frontends.gamespy.library.gp_tickets import ticket_or_empty
+
 from ..abstractions.handler import (
     CmdHandlerBase,
     LoginedHandlerBase,
@@ -110,8 +112,10 @@ class LoginHandler(CmdHandlerBase):
 
     def _response_send(self) -> None:
         super()._response_send()
-        self._client.info.login_ticket = self._result.login_ticket or ""
-        self._client.info.proof_verified = bool(self._result.login_ticket)
+        self._client.info.login_ticket = ticket_or_empty(
+            self._result.login_ticket or ""
+        )
+        self._client.info.proof_verified = bool(self._client.info.login_ticket)
         self._client.info.profile_id = self._result.data.profile_id
         self._client.info.namespace_id = self._result.data.namespace_id
         self._client.info.sdk_revision = self._request.sdk_revision

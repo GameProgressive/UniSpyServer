@@ -1,4 +1,5 @@
 import core.contracts.presence_search_player.requests as fnt
+from frontends.gamespy.library.gp_tickets import ticket_or_empty
 from frontends.gamespy.library.extentions.registration import registration_fields
 from frontends.gamespy.library.extentions.password_encoder import process_password
 
@@ -178,7 +179,7 @@ class ProfileListRequest(fnt.ProfileListRequest, RequestBase):
         data_dict.update(
             target_id=int(fields["searchprofileid"]),
             limit=int(fields.get("maxresults", "0")),
-            ticket=fields.get("lt") or fields.get("loginticket", ""),
+            ticket=ticket_or_empty(fields.get("lt") or fields.get("loginticket", "")),
         )
         data = ProfileListRequest(**data_dict)
         return data

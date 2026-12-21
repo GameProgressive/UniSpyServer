@@ -74,14 +74,13 @@ def player_info(stats):
 
 
 def ranking(data):
-    params = data
     own = data["own"]
     rows = [SimpleNamespace(**row) for row in data["rows"]]
     lines = []
     for row in rows:
-        if params["sort"] == "rank":
+        if data["metric"] == "rank":
             result = f"{row.rank},{row.pph},{row.score}"
-        elif params["sort"] == "ratio":
+        elif data["metric"] == "kill_ratio":
             result = f"{row.stat:.6f}"
         else:
             result = str(row.stat)

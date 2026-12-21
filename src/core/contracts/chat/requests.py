@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import Field
 
 from .base import RequestBase
@@ -42,12 +44,16 @@ class ListLimitRequest(ListRequest):
 
 
 class LoginPreAuthRequest(RequestBase):
+    auth_kind: Literal["gp_ticket", "partner"]
+    reservation: tuple[int, str] | None = None
     game_name: str = ""
     auth_token: str
     partner_challenge: str
 
 
 class LoginRequest(RequestBase):
+    reservation: tuple[int, str] | None = None
+    use_profile_name: bool = False
     request_type: LoginRequestType
     namespace_id: int
     nick_name: str | None = None
@@ -57,7 +63,7 @@ class LoginRequest(RequestBase):
 
 
 class NickRequest(RequestBase):
-    nick_name: str
+    nick_name: str | None
 
 
 class PingRequest(RequestBase):

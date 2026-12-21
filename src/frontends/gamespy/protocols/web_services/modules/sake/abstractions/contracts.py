@@ -1,3 +1,4 @@
+from frontends.gamespy.library.gp_tickets import is_ticket
 from frontends.gamespy.library.title_keys import TITLE_KEYS, TITLE_NAMES
 import core.contracts.web_services.sake.base as shared
 from core.contracts.web_services.sake.base import NAMESPACE as NAMESPACE
@@ -49,7 +50,11 @@ class RequestBase(shared.RequestBase, lib.RequestBase):
             for header, value in (raw_request.headers or {}).items()
             if header.lower() == "sessiontoken"
         ]
-        if ticket and tokens or len(tokens) > 1 or not (ticket or tokens):
+        if (
+            (ticket and (tokens or not is_ticket(ticket)))
+            or len(tokens) > 1
+            or not (ticket or tokens)
+        ):
             raise SakeException(
                 SakeCode.LOGIN_TICKET_INVALID.value, data_dict["command_name"]
             )
