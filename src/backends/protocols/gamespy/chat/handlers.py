@@ -417,6 +417,9 @@ class LoginPreAuthHandler(HandlerBase):
             profile_id = resolve(req.auth_token, self._session)
             if profile_id is None:
                 raise LoginFailedException("Expired GP login ticket")
+            from backends.services.client_sessions import attach
+
+            attach(self._session, profile_id, req.auth_token)
             # Preserve the GP ticket flow for clients already authenticated by GP.
             profile = data.active_profile(self._session, profile_id)
             if (

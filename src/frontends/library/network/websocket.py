@@ -1,3 +1,6 @@
+import json
+from urllib.parse import parse_qs, urlsplit
+from uuid import uuid4
 import threading
 
 from websockets.exceptions import WebSocketException
@@ -35,18 +38,34 @@ class WebSocketListener(BrockerBase):
         delay = 1
         while not self._stop.is_set():
             try:
-                headers = grant.headers(self.url, self.additional_headers)
+                credentials = grant.credentials(self.url)
                 with connect(
                     self.url,
                     open_timeout=3,
                     close_timeout=2,
-                    additional_headers=headers or None,
-                    **({"ssl": grant.context, "proxy": None} if grant.context else {}),
+                    additional_headers=self.additional_headers or None,
+                    **(
+                        {"ssl": grant.context, "proxy": None}
+                        if self.url.startswith("wss://")
+                        else {}
+                    ),
                 ) as ws:
+                    server = parse_qs(urlsplit(self.url).query)["server_id"][0]
+                    ws.send(
+                        json.dumps(
+                            {
+                                "info": dict(
+                                    credentials,
+                                    server_id=server,
+                                    connection_id=str(uuid4()),
+                                )
+                            }
+                        )
+                    )
                     self._subscriber = ws
                     delay = 1
                     while not self._stop.is_set():
-                        if headers != grant.headers(self.url, self.additional_headers):
+                        if credentials != grant.credentials(self.url):
                             break
                         try:
                             message = ws.recv(timeout=1)

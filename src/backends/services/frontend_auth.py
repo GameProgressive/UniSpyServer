@@ -1,6 +1,8 @@
 """Authenticate frontend transport before dispatching HTTP and WebSocket requests."""
 
 import asyncio
+import json
+from . import deployment, local_identity, client_sessions
 import time
 from contextvars import ContextVar
 from threading import Lock
@@ -12,7 +14,7 @@ from fastapi import HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
-from starlette.datastructures import Headers, QueryParams
+from starlette.datastructures import QueryParams
 from starlette.requests import HTTPConnection
 from starlette.responses import JSONResponse
 
@@ -70,11 +72,7 @@ class Keys:
             return self.keys[kid]
 
 
-def verify(headers, keys, config):
-    values = headers.getlist("x-unispy-frontend") or headers.getlist("authorization")
-    if len(values) != 1 or not values[0].startswith("Bearer "):
-        raise ValueError("Missing bearer")
-    token = values[0][7:]
+def verify(token, keys, config):
     header = jwt.get_unverified_header(token)
     if header.get("alg") != "RS256" or not isinstance(header.get("kid"), str):
         raise ValueError("Invalid JWT header")
@@ -156,6 +154,48 @@ async def require_listener(request: HTTPConnection):
         raise HTTPException(403, "Inactive frontend lease")
 
 
+async def dispatch(app, scope, receive, send, state):
+    """Attach credentials only after successful handler completion."""
+    start = None
+    success = False
+
+    async def outgoing(event):
+        nonlocal start, success
+        if event["type"] == "http.response.start":
+            success = event["status"] == 200
+            if success and state.get("response"):
+                start = event
+                return
+        if start:
+            body = json.loads(event["body"])
+            body["info"] = state["response"]
+            event["body"] = json.dumps(body, separators=(",", ":")).encode()
+            start["headers"] = [
+                (k, v) for k, v in start["headers"] if k.lower() != b"content-length"
+            ]
+            start["headers"].append(
+                (b"content-length", str(len(event["body"])).encode())
+            )
+            await send(start)
+            start = None
+        await send(event)
+
+    try:
+        await app(scope, receive, outgoing)
+    finally:
+        remote = state.get("remote")
+        close = state.get("close")
+        if remote and (not success or not state.get("response")):
+            close = remote["client_session_id"]
+        if close and isinstance(
+            deployment.provider, deployment.UniSpyNetAuthentication
+        ):
+            try:
+                await run_in_threadpool(deployment.provider.sessions, [close], True)
+            except httpx.HTTPError:
+                pass  # Platform expiry bounds a failed logout.
+
+
 class FrontendAuth:
     def __init__(self, app):
         self.app = app
@@ -167,42 +207,117 @@ class FrontendAuth:
         if (
             scope["type"] not in ("http", "websocket")
             or not CONFIG.private
-            or CONFIG.backend.authentication.mode == "local"
-            or (not ws and scope["path"] in HEALTH)
+            or (not ws and scope["path"] in HEALTH | {"/identity/local"})
         ):
             return await self.app(scope, receive, send)
+        original_receive, original_send = receive, send
+        config = CONFIG.backend.authentication
+        online = config.mode == "unispynet"
         try:
-            if scope["scheme"] != ("wss" if ws else "https"):
+            if online and scope["scheme"] != ("wss" if ws else "https"):
                 raise ValueError("TLS required")
-            claims = await run_in_threadpool(
-                verify, Headers(scope=scope), self.keys, CONFIG.backend.authentication
-            )
             if ws:
-                ids = QueryParams(scope["query_string"]).getlist("server_id")
-                if len(ids) != 1:
-                    raise ValueError("Missing server ID")
-                server_id = UUID(ids[0])
-                if not await run_in_threadpool(owns, claims, server_id):
-                    raise ValueError("Bad lease")
+                opening = await receive()
+                if opening["type"] != "websocket.connect":
+                    return
+                await send({"type": "websocket.accept"})
+                frame = await asyncio.wait_for(receive(), timeout=5)
+                raw = frame["text"]
+                if len(raw) > 16384:
+                    raise ValueError("Oversized authentication")
+                packet = json.loads(raw)
+                first = True
+
+                async def replay():
+                    nonlocal first
+                    if first:
+                        first = False
+                        return opening
+                    return await original_receive()
+
+                async def forward(event):
+                    if event["type"] != "websocket.accept":
+                        await original_send(event)
+
+                receive, send = replay, forward
+            else:
+                raw = bytearray()
+                while True:
+                    event = await receive()
+                    if event["type"] == "http.disconnect":
+                        return
+                    raw.extend(event.get("body", b""))
+                    if len(raw) > 32 * 1024 * 1024:
+                        return await JSONResponse({"detail": "Request too large"}, 413)(
+                            scope, receive, send
+                        )
+                    if not event.get("more_body"):
+                        break
+                packet = json.loads(raw)
+                pending = True
+
+                async def replay_body():
+                    nonlocal pending
+                    if pending:
+                        pending = False
+                        return {
+                            "type": "http.request",
+                            "body": bytes(raw),
+                            "more_body": False,
+                        }
+                    return await original_receive()
+
+                receive = replay_body
+            info = packet["info"]
+            if not UUID(info["connection_id"]).int:
+                raise ValueError("Invalid connection")
+            claims: dict
+            if online:
+                claims = await run_in_threadpool(
+                    verify, info["frontend_token"], self.keys, config
+                )
+                if claims.get("backend_id") != str(deployment.provider.id) or any(
+                    claims[k] != info[k] for k in ("frontend_id", "instance_id")
+                ):
+                    raise ValueError("Grant mismatch")
+            else:
+                claims = await run_in_threadpool(local_identity.validate, info)
+            server_id = UUID(info["server_id"])
+            if ws:
+                if QueryParams(scope["query_string"]).getlist("server_id") != [
+                    str(server_id)
+                ] or not await run_in_threadpool(owns, claims, server_id):
+                    raise ValueError("Bad listener")
+            data = packet.get("data") or {}
+            state = dict(
+                info=info,
+                owner=owner(claims),
+                game=str(data.get("game_name") or "")[:160],
+                service=scope["path"].rsplit("/", 1)[0][:160],
+            )
+            if not ws:
+                await run_in_threadpool(client_sessions.validate, state)
         except (
             ValueError,
             TypeError,
             KeyError,
             AttributeError,
             OverflowError,
+            TimeoutError,
             jwt.PyJWTError,
             httpx.HTTPError,
         ):
             if ws:
-                return await send({"type": "websocket.close", "code": 1008})
+                return await original_send({"type": "websocket.close", "code": 1008})
             return await JSONResponse(
-                {"detail": "Frontend authentication required"}, status_code=401
+                {"detail": "Frontend authentication required"}, 401
             )(scope, receive, send)
         scope["frontend"] = claims
-        context = _subject.set(claims["sub"])
+        context = _subject.set(claims["sub"] if online else None)
+        session_context = client_sessions.current.set(state)
         try:
             if not ws:
-                return await self.app(scope, receive, send)
+                return await dispatch(self.app, scope, receive, send, state)
             assert server_id is not None
             subscription = asyncio.create_task(self.app(scope, receive, send))
             try:
@@ -213,6 +328,11 @@ class FrontendAuth:
                             owns, claims, server_id
                         ):
                             break
+                        if not done and not online:
+                            try:
+                                await run_in_threadpool(local_identity.validate, info)
+                            except ValueError:
+                                break
                     if subscription.done():
                         return await subscription
             except TimeoutError:
@@ -223,4 +343,5 @@ class FrontendAuth:
                     await asyncio.gather(subscription, return_exceptions=True)
             await send({"type": "websocket.close", "code": 1008})
         finally:
+            client_sessions.current.reset(session_context)
             _subject.reset(context)

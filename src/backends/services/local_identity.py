@@ -1,0 +1,90 @@
+from hashlib import sha256
+import secrets
+from uuid import UUID, uuid4
+from fastapi import HTTPException
+from pydantic import BaseModel, Field
+from datetime import UTC, datetime, timedelta
+from sqlalchemy.orm import Session
+from backends.library.database.identity import Device, Instance
+from backends.library.database.engine import get_engine
+from . import deployment
+
+
+class Enrollment(BaseModel):
+    instance_id: UUID
+    frontend_id: UUID | None = None
+    renewal: str | None = Field(default=None, max_length=128, repr=False)
+
+
+def digest(value):
+    return sha256(value.encode()).digest()
+
+
+def enroll(body: Enrollment):
+    if (
+        not isinstance(deployment.provider, deployment.LocalAuthentication)
+        or not body.instance_id.int
+    ):
+        raise HTTPException(403, "Local registration unavailable")
+    token, renewal = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
+    device_id = body.frontend_id or uuid4()
+    backend = deployment.provider.id
+    with Session(get_engine()) as db, db.begin():
+        if body.frontend_id is None and body.renewal is None:
+            db.add(
+                Device(id=device_id, backend_id=backend, renewal_digest=digest(renewal))
+            )
+            db.flush()
+        else:
+            device = db.get(Device, device_id, with_for_update=True)
+            if (
+                not device
+                or device.disabled
+                or device.backend_id != backend
+                or not secrets.compare_digest(
+                    device.renewal_digest, digest(body.renewal or "")
+                )
+            ):
+                raise HTTPException(403, "Local enrollment revoked or expired")
+            device.renewal_digest = digest(renewal)
+        db.merge(
+            Instance(
+                frontend_id=device_id,
+                instance_id=body.instance_id,
+                access_digest=digest(token),
+                expires_at=datetime.now(UTC) + timedelta(seconds=900),
+            )
+        )
+    return dict(
+        backend_id=backend,
+        frontend_id=device_id,
+        renewal=renewal,
+        frontend_token=token,
+        expires_in=900,
+    )
+
+
+def validate(info):
+    with Session(get_engine()) as db:
+        exp = (
+            db.query(Instance.expires_at)
+            .join(Device, Device.id == Instance.frontend_id)
+            .where(
+                Device.disabled.is_(False),
+                Device.backend_id == deployment.provider.id,
+                Device.id == UUID(info["frontend_id"]),
+                Instance.instance_id == UUID(info["instance_id"]),
+                Instance.access_digest == digest(info["frontend_token"]),
+                Instance.expires_at > datetime.now(UTC),
+            )
+            .scalar()
+        )
+    if not exp:
+        raise ValueError("Invalid local credential")
+    return dict(
+        sub=info["frontend_id"],
+        sid=str(deployment.provider.id),
+        frontend_id=info["frontend_id"],
+        instance_id=info["instance_id"],
+        exp=int(exp.timestamp()),
+    )

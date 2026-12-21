@@ -1,3 +1,5 @@
+import asyncio
+from backends.services import deployment, client_sessions, local_identity
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, status
@@ -29,22 +31,36 @@ from core.log_manager import LogManager
 from core.settings import runtime_options
 
 
+async def maintain():
+    while True:
+        await asyncio.sleep(30)
+        try:
+            await asyncio.to_thread(client_sessions.maintenance)
+        except Exception as exc:
+            logger.error(f"Identity maintenance failed ({type(exc).__name__})")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Runs before FastAPI starts accepting requests
     with Session(get_engine()) as session:
         init_registry(session)
     nintendo_storage.check_storage()
+    await asyncio.to_thread(deployment.initialize)
+    task = asyncio.create_task(maintain())
     try:
         # Only the direct-mode selection policy belongs to the API.
         app.state.relay_mode = runtime_options.get("UNISPY_NATNEG_MODE")
         yield
     finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
         get_engine().dispose()
 
 
 app = FastAPI(lifespan=lifespan, dependencies=[Depends(require_listener)])
 app.add_middleware(FrontendAuth)
+app.post("/identity/local")(local_identity.enroll)
 app.include_router(public_api_router)
 app.include_router(team17_router)
 app.include_router(activision_router)

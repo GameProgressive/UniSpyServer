@@ -305,3 +305,31 @@ ALTER TABLE ONLY common.partner_rules
 
 ALTER TABLE ONLY common.partner_tokens
     ADD CONSTRAINT partner_tokens_issuer_partner_id_namespace_id_fkey FOREIGN KEY (issuer, partner_id, namespace_id) REFERENCES common.partner_rules(issuer, partner_id, namespace_id);
+
+
+CREATE TABLE common.backend_identity (
+    mode text PRIMARY KEY, id uuid UNIQUE NOT NULL
+);
+CREATE TABLE common.frontends (
+    id uuid PRIMARY KEY, backend_id uuid NOT NULL REFERENCES common.backend_identity(id),
+    renewal_digest bytea NOT NULL, disabled boolean DEFAULT false NOT NULL
+);
+CREATE TABLE common.frontend_instances (
+    frontend_id uuid PRIMARY KEY REFERENCES common.frontends(id),
+    instance_id uuid NOT NULL, access_digest bytea NOT NULL, expires_at timestamptz NOT NULL
+);
+CREATE TABLE common.client_sessions (
+    id uuid PRIMARY KEY, backend_id uuid NOT NULL, frontend_id uuid NOT NULL,
+    instance_id uuid NOT NULL, owner_id uuid NOT NULL, account_id uuid, platform_session_id uuid,
+    profile_id bigint, game text NOT NULL, service text NOT NULL, token_digest bytea NOT NULL,
+    ticket_digest bytea, created_at timestamptz DEFAULT now(), last_seen timestamptz DEFAULT now(),
+    expires_at timestamptz NOT NULL, revoked_at timestamptz
+);
+CREATE TABLE common.client_connections (
+    id uuid PRIMARY KEY, session_id uuid REFERENCES common.client_sessions(id) ON DELETE CASCADE,
+    server_id uuid NOT NULL, access_digest bytea
+);
+CREATE INDEX client_sessions_owner ON common.client_sessions(owner_id,profile_id);
+CREATE UNIQUE INDEX client_session_ticket ON common.client_sessions(ticket_digest) WHERE ticket_digest IS NOT NULL;
+
+CREATE VIEW common.frontend_servers AS SELECT server_id, instance_id, protocol, server_name, update_time FROM common.frontend_info;

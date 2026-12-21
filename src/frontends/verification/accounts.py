@@ -48,6 +48,14 @@ def prepare(info, data, request):
 
     import secrets
 
+    if isinstance(request, search.CheckRequest):
+        from .local import credential
+
+        data["login_ticket"] = credential("gp_session", request.email.casefold())
+        if data["login_ticket"] and CONFIG.frontend.backend.secure:
+            data["password"] = ""
+            data["request_dict"] = {}
+            return
     if isinstance(request, stats.AuthGameRequest):
         data["issued_token"] = str(secrets.randbelow(2**31 - 1) + 1)
         return
@@ -74,6 +82,11 @@ def prepare(info, data, request):
             create=data,
             registration=request,
         )
+        if CONFIG.frontend.backend.secure and isinstance(
+            request, search.NewUserRequest
+        ):
+            info["authenticator"] = data["password"]
+            data["password"] = ""
     elif isinstance(
         request, (search.CheckRequest, search.NicksRequest, web.LoginProfileRequest)
     ):

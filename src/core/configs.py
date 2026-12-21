@@ -6,13 +6,10 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
-    PrivateAttr,
-    SecretStr,
     field_validator,
     model_validator,
 )
 
-from . import CONFIG_DIR
 from .listener import ServerConfig as ServerConfig
 from .module_settings import ProtocolSettings
 from .settings import documents, listeners, modules
@@ -47,7 +44,8 @@ class AuthenticationConfig(BaseModel):
     mode: Literal["local", "unispynet"] = "local"
     origin: str = ""
     timeout: float = Field(default=5, gt=0, le=60)
-    _key: SecretStr | None = PrivateAttr(default=None)
+    session_timeout: int = Field(default=180, ge=60)
+    allow_concurrent: bool = True
 
     @model_validator(mode="after")
     def validate_provider(self):
@@ -70,24 +68,7 @@ class AuthenticationConfig(BaseModel):
             )
         ):
             raise ValueError("UniSpyNet requires an HTTPS origin or loopback HTTP")
-        try:
-            key = (
-                (CONFIG_DIR.parent / "credentials" / "common" / "unispynet.key")
-                .read_text(encoding="ascii")
-                .strip()
-            )
-        except (OSError, UnicodeError):
-            raise ValueError("Cannot read backend unispynet.key") from None
-        if len(key) < 32 or not key.isprintable():
-            raise ValueError("Invalid backend unispynet.key")
-        self._key = SecretStr(key)
         return self
-
-    @property
-    def backend_key(self) -> str:
-        if self._key is None:
-            raise RuntimeError("UniSpyNet is disabled")
-        return self._key.get_secret_value()
 
 
 class BackendConfig(BaseModel):
@@ -100,6 +81,8 @@ class BackendConfig(BaseModel):
 class BackendEndpoint(BaseModel):
     url: str
     mode: Literal["local", "unispynet"] = "local"
+    backend_id: str | None = None
+    tls: bool = False
     ca_file: str | None = None
 
     @field_validator("url")
@@ -123,11 +106,11 @@ class BackendEndpoint(BaseModel):
 
     @property
     def http_url(self) -> str:
-        return ("https://" if self.secure else "http://") + self.url
+        return ("https://" if self.secure or self.tls else "http://") + self.url
 
     @property
     def ws_url(self) -> str:
-        return ("wss://" if self.secure else "ws://") + self.url
+        return ("wss://" if self.secure or self.tls else "ws://") + self.url
 
 
 class UnittestConfig(BaseModel):

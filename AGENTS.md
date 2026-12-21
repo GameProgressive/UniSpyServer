@@ -111,7 +111,7 @@ names with HTTP 409. A per-launch instance UUID tracks lease ownership only.
 Keep local deployments on the existing HTTP and WS defaults without JWTs.
 In unispynet mode, require HTTPS and WSS between the frontend and backend.
 Verify the backend certificate and hostname before sending a token. Never send
-UniSpyNet credentials over that link. UniSpyNet issues the frontend JWT.
+UniSpyNet account or Backend credentials over that link. UniSpyNet issues the frontend JWT.
 UniSpyClient passes it through a private pipe and rotates it for the same
 runtime instance. Validate the signature, issuer, audience, scope, expiry,
 instance and lease ownership on the backend. Keep signing keys on UniSpyNet
@@ -427,3 +427,12 @@ Keep wire IDs, registration names, URLs, database schema names, credentials,
 environment variable prefixes and deployment IDs stable. Use
 `src/core/service_names.py` when translating those IDs to package names.
 GameSpy's `quic_relay` is distinct from the shared relay service.
+
+
+## Deployment and player identity
+
+- Select authentication.mode on the Backend. Never downgrade on failure. A local Backend persists its own ID and assigns each Frontend its ID, opaque access token and rotating renewal credential. Require the token and listener ownership after enrollment. Local mode contacts no platform.
+- UniSpyNet assigns online Backend and Frontend IDs. The Backend proves possession of its own persistent deployment key at startup and renewal. Only an explicitly approved deployment can redeem game codes or manage sessions. Server account verification is deferred.
+- Keep deployment keys and Backend JWTs off player machines. Only the device-scoped Frontend JWT crosses from UniSpyClient through the private pipe. Keep account tokens and refresh secrets inside UniSpyClient.
+- Use request.info for device and connection identity, current Frontend token, optional Authenticator and ClientSession credentials. Authenticate the first WebSocket message before subscribing. Never inject a Frontend HTTP authorization header. Send session credentials only in response.info and exclude authentication fields from logs.
+- Bind additional sockets through a verified grant or ticket. One game login may cover multiple sockets. Revoke on logout, expiry or lost ownership. Preserve the Chat and QR forwarding contracts and keep all wire codecs and compatibility proofs on the player device.

@@ -426,3 +426,21 @@ def is_email_exist(email: str, session: Session) -> bool:
 def insert(session: Session, record: object) -> None:
     session.add(record)
     session.flush()
+
+
+def matches_ticket_profile(
+    profile_id: int, email: str, nick: str, partner_id: int, session: Session
+) -> bool:
+    return (
+        session.query(Profiles.id)
+        .join(Users, Profiles.user_id == Users.id)
+        .join(SubProfiles, Profiles.id == SubProfiles.profile_id)
+        .where(
+            Profiles.id == profile_id,
+            Users.email == email,
+            Profiles.nick == nick,
+            SubProfiles.partner_id == partner_id,
+        )
+        .first()
+        is not None
+    )

@@ -8,6 +8,7 @@ import httpx
 from core.configs import CONFIG, AuthenticationConfig
 
 from .frontend_auth import subject
+from . import deployment, client_sessions
 
 PREFIX = "!unispy-totp!"
 
@@ -29,7 +30,14 @@ def allows_password(password: str) -> bool:
     return bool(password) and not remote() and not password.startswith(PREFIX)
 
 
-def redeem(identity: str, kind: str, proof: str, stored: str = "") -> dict | None:
+def redeem(
+    identity: str,
+    kind: str,
+    proof: str,
+    stored: str = "",
+    *,
+    create_session: bool = True,
+) -> dict | None:
     config = settings()
     if config.mode != "unispynet" or (stored and not stored.startswith(PREFIX)):
         return None
@@ -39,17 +47,25 @@ def redeem(identity: str, kind: str, proof: str, stored: str = "") -> dict | Non
         if kind != "code" or not proof:
             return None
         payload["code"] = proof
-        result = httpx.post(
-            config.origin.rstrip("/") + "/api/v1/auth/game",
-            headers={"X-UniSpy-Key": config.backend_key},
-            json=payload,
-            timeout=config.timeout,
-            follow_redirects=False,
-            trust_env=False,
-        )
-        if result.status_code != 200:
+        state = client_sessions.current.get()
+        if not state or not isinstance(
+            deployment.provider, deployment.UniSpyNetAuthentication
+        ):
             return None
-        data = result.json()
+        info = state["info"]
+        payload.update(
+            create_session=create_session,
+            frontend_token=info["frontend_token"],
+            listener_id=info["server_id"],
+            connection_id=info["connection_id"],
+            game=state["game"],
+            service=state["service"],
+        )
+        data = deployment.provider.post(
+            "auth/game", payload, deployment.provider.refresh()
+        )
+        if create_session:
+            state["remote"] = data
         returned = str(UUID(data["account_id"]))
         if subject() is not None and subject() != returned:
             return None
@@ -57,6 +73,10 @@ def redeem(identity: str, kind: str, proof: str, stored: str = "") -> dict | Non
             return None
         if not isinstance(data["username"], str) or not data["username"]:
             return None
-        return data
+        return {
+            key: value
+            for key, value in data.items()
+            if not key.startswith("client_session_")
+        }
     except (ValueError, OSError, KeyError, TypeError, AttributeError, httpx.HTTPError):
         return None

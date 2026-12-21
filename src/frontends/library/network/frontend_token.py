@@ -7,7 +7,7 @@ import ssl
 import sys
 import threading
 from pathlib import Path
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from core import CONFIG_DIR
 from core.configs import CONFIG
@@ -17,6 +17,7 @@ from core.exceptions.general import UniSpyException
 class FrontendToken:
     def __init__(self):
         self.instance = None
+        self.device = None
         self._token = None
         self.context = None
         self.verify = True
@@ -24,7 +25,14 @@ class FrontendToken:
     def update(self, line):
         data = json.loads(line)
         instance = UUID(data["instance_id"])
-        token = data["access_token"]
+        token = data["frontend_token"]
+        device = UUID(data["frontend_id"])
+        if (
+            self.device not in (None, device)
+            or data["backend_id"] != CONFIG.frontend.backend.backend_id
+        ):
+            raise ValueError("Grant identity changed")
+        self.device = device
         if (
             not instance.int
             or self.instance not in (None, instance)
@@ -36,24 +44,40 @@ class FrontendToken:
         self.instance = instance
         self._token = token
 
-    def headers(self, url, existing=None):
-        headers = dict(existing or {})
-        if not CONFIG.client or not CONFIG.frontend.backend.secure:
-            return headers
+    def credentials(self, url):
         endpoint = CONFIG.frontend.backend
         if not self._token or not url.startswith(
             (endpoint.http_url + "/", endpoint.ws_url + "/")
         ):
-            raise UniSpyException(
-                "Missing frontend token or unexpected backend address"
-            )
-        name = (
-            "X-UniSpy-Frontend"
-            if any(k.lower() == "authorization" for k in headers)
-            else "Authorization"
+            raise UniSpyException("Missing credentials or unexpected Backend address")
+        return dict(
+            frontend_id=str(self.device),
+            instance_id=str(self.instance),
+            frontend_token=self._token,
         )
-        headers[name] = "Bearer " + self._token
-        return headers
+
+    def local(self, stop):
+        from .local_token import renew
+
+        self.instance = uuid4()
+
+        def refresh():
+            result = renew(CONFIG.frontend.backend, self.instance, self.verify)
+            self.device = UUID(result["frontend_id"])
+            self._token = result["frontend_token"]
+            return result["expires_in"] - 90
+
+        delay = refresh()
+
+        def rotate():
+            try:
+                wait = delay
+                while not stop.wait(wait):
+                    wait = refresh()
+            except Exception:
+                stop.set()
+
+        threading.Thread(target=rotate, daemon=True).start()
 
     def _lines(self):
         pending = b""
@@ -77,6 +101,8 @@ class FrontendToken:
 
     def start(self, stop):
         self.configure()
+        if not CONFIG.frontend.backend.secure:
+            return self.local(stop)
         if sys.stdin is None or sys.stdin.isatty():
             raise RuntimeError("Start the authenticated frontend through UniSpyClient")
         lines = self._lines()

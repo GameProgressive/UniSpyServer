@@ -1,5 +1,7 @@
 """Bounded backend calls. Never replay a potentially mutating POST."""
 
+import json
+from uuid import uuid4
 from threading import local
 
 import requests
@@ -8,7 +10,7 @@ from core.configs import CONFIG
 from core.exceptions.general import UniSpyException
 
 from .frontend_token import grant
-from .traffic import backend_exchange
+from .traffic import backend_exchange, _current
 
 
 class BackendClient:
@@ -27,9 +29,35 @@ class BackendClient:
             self._local.session = requests.Session()
         session = self._local.session
         session.cookies.clear()
-        if CONFIG.client and CONFIG.frontend.backend.secure:
+        client = _current.get()
+        original_info = None
+        if CONFIG.client:
             session.trust_env = False
-            kwargs["headers"] = grant.headers(url, kwargs.get("headers"))
+            payload = kwargs.get("json")
+            if payload is None:
+                payload = json.loads(kwargs.pop("data"))
+            original_info = payload["info"]
+            info = dict(original_info)
+            info.update(grant.credentials(url))
+            info["connection_id"] = (
+                client.connection_id
+                if client
+                else info.get("connection_id") or str(uuid4())
+            )
+            if client:
+                info.update(client.session_credentials)
+            data = dict(payload["data"])
+            if CONFIG.frontend.backend.secure:
+                if data.get("platform_code"):
+                    info["authenticator"] = data.pop("platform_code")
+                elif (
+                    data.get("account_name")
+                    and data.get("credential")
+                    and data.get("issued_token")
+                ):
+                    info["authenticator"] = data["credential"]
+                    data["credential"] = ""
+            kwargs["json"] = dict(payload, info=info, data=data)
             kwargs["verify"] = grant.verify
         try:
             payload = kwargs.get("json", kwargs.get("data"))
@@ -40,6 +68,27 @@ class BackendClient:
                     allow_redirects=False,
                     **kwargs,
                 )
+                if (
+                    original_info is not None
+                    and response.status_code == 200
+                    and response.content
+                ):
+                    result = response.json()
+                    if isinstance(result, dict) and "info" in result:
+                        credentials = result["info"] or {}
+                        if "client_session_id" in credentials:
+                            issued = {
+                                key: credentials[key]
+                                for key in ("client_session_id", "client_session_token")
+                            }
+                            original_info.update(issued)
+                            if client:
+                                client.session_credentials = issued
+                        elif credentials.get("closed"):
+                            original_info.pop("client_session_id", None)
+                            original_info.pop("client_session_token", None)
+                            if client:
+                                client.session_credentials.clear()
                 received(response)
                 return response
         except requests.RequestException as exc:

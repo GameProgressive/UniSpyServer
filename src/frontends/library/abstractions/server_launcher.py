@@ -196,7 +196,7 @@ class ServiceBase:
             return
         # A second factory in the same process must never run this service's jobs.
         self._heartbeat_job = self._scheduler.every(30).seconds.do(self._run_heartbeat)
-        if CONFIG.client and CONFIG.frontend.backend.secure:
+        if CONFIG.client:
             self._post_task()
         else:
             self._run_heartbeat()
@@ -229,11 +229,7 @@ class ServicesFactory:
             cleanup.callback(backend.close)
             for launcher in self._launchers:
                 cleanup.callback(launcher.stop)
-            if (
-                CONFIG.client
-                and CONFIG.frontend.backend.secure
-                and any(s.requires_backend for s in self._launchers)
-            ):
+            if CONFIG.client and any(s.requires_backend for s in self._launchers):
                 grant.start(self._stopping)
                 assert grant.instance is not None
                 for launcher in self._launchers:

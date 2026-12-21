@@ -79,6 +79,9 @@ def _transaction(
     cid = request.connection_id
     values = operation(db, cid, request)
     if goodbye:
+        from backends.services.client_sessions import logout
+
+        logout(db)
         storage.delete_fesl_sessions_2(db, {"cid": cid})
         return Reply(values=values, close=True)
     storage.update_fesl_sessions(db, {"seq": seq + 1, "cid": cid})
@@ -129,6 +132,9 @@ class DisconnectHandler(ServiceHandler):
     response: res.DisconnectResponse
 
     def run(self, db: Session, request: fnt.RequestBase) -> Reply:
+        from backends.services.client_sessions import logout
+
+        logout(db)
         storage.delete_fesl_sessions(db, {"cid": request.connection_id})
         return Reply()
 

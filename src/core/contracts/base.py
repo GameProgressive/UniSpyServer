@@ -9,6 +9,13 @@ from .http_data import HttpData
 class ClientInfo(BaseModel):
     model_config = ConfigDict(extra="forbid")
     server_id: UUID
+    frontend_id: UUID | None = None
+    frontend_token: str | None = Field(default=None, repr=False, max_length=8192)
+    instance_id: UUID | None = None
+    connection_id: UUID | None = None
+    client_session_id: UUID | None = None
+    client_session_token: str | None = Field(default=None, repr=False, max_length=256)
+    authenticator: str | None = Field(default=None, repr=False, max_length=64)
     client_ip: str
     client_port: int = Field(ge=1, le=65535)
 

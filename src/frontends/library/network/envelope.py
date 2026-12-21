@@ -1,17 +1,20 @@
 """Build the JSON body of internal HTTP requests at the frontend boundary."""
 
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import core.contracts.base as core
 
 
 def request_body(info: core.ClientInfo, data: dict) -> dict:
-    return {"info": info.model_dump(mode="json"), "data": data}
+    return {"info": info.model_dump(mode="json", exclude_none=True), "data": data}
 
 
 def bind_sender(send, server_id: UUID, client_ip: str, client_port: int):
     info = core.ClientInfo(
-        server_id=server_id, client_ip=client_ip, client_port=client_port
+        connection_id=uuid4(),
+        server_id=server_id,
+        client_ip=client_ip,
+        client_port=client_port,
     )
 
     def post(path: str, fields: dict):
@@ -23,7 +26,15 @@ def bind_sender(send, server_id: UUID, client_ip: str, client_port: int):
             from frontends.verification.accounts import prepare_packet
 
             prepare_packet(envelope["info"], data)
-        return send(path, envelope)
+        result = send(path, envelope)
+        sent = envelope["info"]
+        if sent.get("client_session_id"):
+            info.client_session_id = UUID(sent["client_session_id"])
+            info.client_session_token = sent["client_session_token"]
+        else:
+            info.client_session_id = None
+            info.client_session_token = None
+        return result
 
     return post
 

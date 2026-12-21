@@ -8,7 +8,7 @@ from backends.protocols.gamespy.presence_search_player.handlers import (
 from backends.protocols.gamespy.presence_search_player.requests import (
     NewUserRequest as RegistrationRequest,
 )
-from backends.services import game_auth
+from backends.services import game_auth, client_sessions
 from core.contracts.presence_connection_manager.enums import (
     LoginStatus,
     LoginType,
@@ -171,11 +171,14 @@ class LoginHandler(HandlerBase):
             if (
                 self._data.banned_flag
                 or req.type == LoginType.AUTH_TOKEN
-                or not req.platform_code
+                or not self._request.info.authenticator
             ):
                 raise GPLoginBadPasswordException()
             if not game_auth.redeem(
-                self._data.email, "code", req.platform_code, self._data.password_hash
+                self._data.email,
+                "code",
+                self._request.info.authenticator,
+                self._data.password_hash,
             ):
                 raise GPLoginBadPasswordException()
         else:
@@ -189,6 +192,7 @@ class LoginHandler(HandlerBase):
         ticket = req.issued_token
         if not ticket:
             raise GPLoginBadPasswordException()
+        client_sessions.opened(self._session, self._data.profile_id, ticket)
         save(ticket, self._data.profile_id, self._session)
         data.update_online_status(
             self._data.subprofile_id, LoginStatus.COMPLETED, self._session
@@ -220,6 +224,7 @@ class SessionHandler(HandlerBase):
     def _request_check(self) -> None:
         req = self._request.data
         pid = resolve(self._request.data.ticket, self._session)
+        client_sessions.require_profile(pid)
         if pid is None:
             raise GPLoginBadPreAuthException()
         actor = getattr(req, "subprofile_id", None)
@@ -243,6 +248,7 @@ class LogoutHandler(EventHandler):
     response: BuddyEventsResponse
 
     def _data_operate(self) -> None:
+        client_sessions.logout(self._session)
         revoke(self._request.data.ticket, self._session)
         data.update_online_status(
             self.actor.id, LoginStatus.DISCONNECTED, self._session

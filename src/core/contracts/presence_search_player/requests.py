@@ -7,6 +7,7 @@ from .enums import (
 
 
 class CheckRequest(RequestBase):
+    login_ticket: str = ""
     nick: str
     password: str
     email: str

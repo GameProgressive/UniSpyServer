@@ -5,7 +5,7 @@ import time
 from sqlalchemy import RowMapping
 from sqlalchemy.orm import Session
 
-from backends.services import game_auth
+from backends.services import game_auth, client_sessions
 from backends.services.account_grants import owns
 from backends.services.partner_auth import service, wire
 from core.contracts.electronic_arts.fesl_commands import Command
@@ -26,6 +26,9 @@ def login_envelope(db: Session, name: str) -> str:
 
 def login(db: Session, connection_id: str, command: Command, lkey: str) -> Fields:
     login, credential = command.account_name, command.credential
+    state = client_sessions.current.get()
+    if game_auth.remote() and state:
+        credential = state["info"].get("authenticator")
     if not login or not credential:
         return _FAILED
     accounts = storage.select_fesl_personas(db, {"login": login}).mappings().all()
@@ -60,6 +63,7 @@ def login(db: Session, connection_id: str, command: Command, lkey: str) -> Field
     uid = account["user_id"]
     if not lkey:
         return _FAILED
+    client_sessions.opened(db, account["profile_id"], None)
     storage.update_fesl_sessions_login(
         db,
         {"uid": uid, "pid": account["profile_id"], "lkey": lkey, "cid": connection_id},
