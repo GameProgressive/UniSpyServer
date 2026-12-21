@@ -3,7 +3,8 @@
 from datetime import UTC, datetime
 from uuid import UUID
 
-from backends.services.verification import run
+from frontends.verification.atlas import validate_snapshot
+from frontends.verification import operations
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
@@ -210,7 +211,7 @@ def _check_results(host: Report, peer: Report) -> None:
 
 def _legacy_report(snapshot: bytes, previous_id: UUID) -> Report:
     """Verify archived pre-SCJ1 rows before using them to corroborate scores."""
-    return report_model.validate_json(run("atlas", snapshot.hex(), str(previous_id)))
+    return validate_snapshot(snapshot, previous_id)
 
 
 def save_report(
@@ -249,7 +250,7 @@ def save_report(
     if own.snapshot is not None:
         if own.snapshot != payload and (
             own.snapshot.startswith(b"SCJ1")
-            or not run("atlas_match", own.snapshot.hex(), digest)
+            or not operations.atlas_match(own.snapshot, digest)
         ):
             raise ValueError("Conflicting resubmission")
         return

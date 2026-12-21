@@ -1,6 +1,5 @@
 """Authoritative Keymaster state. Serialize competing claims on the issued key."""
 
-import re
 import secrets
 from datetime import datetime, timedelta
 from ipaddress import IPv4Address
@@ -12,7 +11,7 @@ from sqlalchemy.orm import Session
 
 import core.contracts.base as core
 import core.contracts.cdkey.requests as fnt
-from backends.services.verification import run
+from frontends.verification import operations
 from backends.library.database.cdkey import CDKey
 from backends.library.database.cdkey import CDKeySession as Lease
 from core.contracts.cdkey.results import REAUTH_SECONDS, Failure, Reply
@@ -21,7 +20,6 @@ from .requests import PacketRequest
 
 SERVER_TTL = timedelta(seconds=120)
 PROOF_TTL = timedelta(seconds=REAUTH_SECONDS)
-RESPONSE = re.compile(r"[a-fA-F0-9]{72}")
 
 
 class Challenger(BaseModel):
@@ -34,7 +32,9 @@ class Challenger(BaseModel):
 
 def _valid(key: CDKey, challenge: str, response: str, *, reauth: bool = False) -> bool:
     """Check the SDK's legacy proof against a server-provisioned product key."""
-    return run("cdkey", key.cd_key, key.key_hash, challenge, response, reauth) is True
+    return (
+        operations.cdkey(key.cd_key, key.key_hash, challenge, response, reauth) is True
+    )
 
 
 def _resolve(
@@ -68,7 +68,7 @@ def _resolve(
 def _auth(
     session: Session, info: core.ClientInfo, cmd: fnt.Auth, now: datetime
 ) -> Reply:
-    key_hash = cmd.response[:32].lower() if RESPONSE.match(cmd.response) else ""
+    key_hash = operations.product_hash(cmd.response)
 
     def reply(error: Failure | None = None) -> Reply:
         return Reply(

@@ -1,7 +1,7 @@
 """Authorize the profile bound to a locally verified SDK certificate."""
 
 from core.settings import runtime_options
-from backends.services.verification import run
+from frontends.verification.certificate import verify as verify_certificate
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -18,7 +18,7 @@ def verify(
         for name in ("UNISPY_AUTH_PUBLIC_KEY", "UNISPY_AUTH_KEY")
         if runtime_options.get(name)
     }
-    identity = run("web_auth", certificate, proof, paths)
+    identity = verify_certificate(certificate, proof, paths)
     if not identity:
         return None
     profile, user = identity

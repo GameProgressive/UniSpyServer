@@ -8,7 +8,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 import core.contracts.presence_connection_manager.requests as fnt
-from backends.services.verification import run
+from frontends.verification import operations
 from backends.library.database.expiry import prune
 from backends.library.database.protocols.gamespy import GamespyLoginTickets
 from core.contracts.presence_connection_manager.results import LoginData
@@ -31,8 +31,7 @@ def key(ticket: str) -> str:
 
 
 def login_proof(req: fnt.LoginRequest, credential: str) -> str | None:
-    return run(
-        "gp_login",
+    return operations.gp_login(
         req.user_data,
         int(req.type),
         req.partner_id,

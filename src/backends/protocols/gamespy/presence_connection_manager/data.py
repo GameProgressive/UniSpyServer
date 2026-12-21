@@ -10,7 +10,7 @@ from sqlalchemy.dialects.postgresql import INET
 from sqlalchemy.orm import Session
 
 import backends.protocols.gamespy.presence_search_player.data as psp
-from backends.services.verification import run
+from frontends.verification import operations
 from backends.library.database.pg_orm import (
     Blacklist,
     Friendlist,
@@ -354,7 +354,7 @@ def _request_fields(row: FriendRequest):
 
 
 def request_signature(row: FriendRequest) -> str:
-    return run("buddy_signatures", [_request_fields(row)])[0]
+    return operations.buddy_signatures([_request_fields(row)])[0]
 
 
 def add_buddy(
@@ -405,7 +405,7 @@ def get_friend_add_info(
     visible = [row for row in pending if row.sender_profile_id not in blocked]
     if not visible:
         return []
-    signatures = run("buddy_signatures", [_request_fields(row) for row in visible])
+    signatures = operations.buddy_signatures([_request_fields(row) for row in visible])
     return [
         BuddyMessageFriendAddResult.BuddyMessageFriendAddData(
             from_profile_id=row.sender_profile_id,
@@ -439,7 +439,7 @@ def set_friendship_bidirectional(
     if (
         row is None
         or sender_profile_id in blocked_ids(pid, ns, session)
-        or run("buddy_verify", _request_fields(row), signature) is not True
+        or operations.buddy_verify(_request_fields(row), signature) is not True
     ):
         raise GPAddBuddyException("Invalid friend request")
     for source, target in ((pid, sender_profile_id), (sender_profile_id, pid)):

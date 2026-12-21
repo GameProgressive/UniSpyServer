@@ -16,7 +16,14 @@ for role in backend frontend; do
     docker run --rm "$image" sh -ec \
         "test -d core && test -d ${role}s && test ! -d ${role}s/tests && test ! -d tests"
 done
-docker run --rm "unispy-backend:$version" test ! -d frontends
+docker run --rm "unispy-backend:$version" python -B -c '
+from pathlib import Path
+root = Path("frontends")
+assert {p.name for p in root.iterdir()} == {"verification", "library"}
+assert {p.name for p in (root / "library").iterdir()} == {"passwords.py"}
+assert not (root / "verification/worker.py").exists()
+from frontends.verification import operations, atlas, certificate
+'
 docker run --rm "unispy-frontend:$version" test ! -d backends
 docker pull postgres:14
 docker image save postgres:14 | gzip -1 > "$out/deployment/infrastructure.tar.gz"

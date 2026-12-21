@@ -14,14 +14,19 @@ Do not distribute operator credentials or service signing keys as game keys.
 Keep protocol computations out of core contracts. Contracts describe typed
 business data, not a second implementation of a wire codec.
 
-When computation requires private database material or archived packets, use
-the operator-side frontend in `src/frontends/verification`. Keep GPCM proofs
-and buddy signatures, Web Auth verification, CDKey checks, Game Status proofs,
-NWN login, FESL and Medius provisioning, and legacy ATLAS verification there.
-The backend may call fixed operations over private pipes. Never expose this
-interface over HTTP, accept a caller-selected operation, or forward stored
-credentials to a player device. Reject failed verification before committing
-a login or score. Keep the worker independent of backend imports and databases.
+Implement protocol calculations directly in the existing frontend. Do not
+launch a verification process, introduce IPC, or dispatch by operation name.
+Use fixed public compatibility material only for protocol fields that permit
+constants. Preserve fresh account salts, service credentials and session tokens.
+
+Keep GPCM proofs and buddy signatures, Web Auth verification, CDKey checks,
+Game Status proofs, NWN login, FESL and Medius provisioning and legacy ATLAS
+checks in `frontends.verification`. For credential-bound checks and archived
+records, backend protocol modules can call these functions in process on the
+operator host. Keep them independent of listeners, databases and backend code.
+Never send stored secrets to a player device. Reject failed verification before
+committing a login or score. Keep role-specific CI imports and Docker copies
+limited to these functions and their password derivation dependency.
 
 Local deployments assume trusted frontends. Send processed values to the
 backend. For salted accounts, read only the salt before login and compare the

@@ -1,11 +1,10 @@
-"""Operator-side frontend computations. No sockets, database or game sessions."""
+"""Frontend protocol functions. No sockets, database or game sessions."""
 
 import hashlib
 import hmac
 import re
-import secrets
 from base64 import b64encode
-from uuid import UUID
+from frontends.library.passwords import derive
 
 from core.contracts.presence_connection_manager.enums import LoginType
 from .login import generate_proof
@@ -31,7 +30,7 @@ def gp_login(
     return generate_proof(user, mode, partner, server, client, credential)
 
 
-def buddy_signatures(rows: list[list]) -> list[str]:
+def buddy_signatures(rows: list[tuple[int, int, int, str]]) -> list[str]:
     return [
         hashlib.md5(
             f"gp-request:{sender}:{receiver}:{ident}:{timestamp}".encode(),
@@ -41,12 +40,16 @@ def buddy_signatures(rows: list[list]) -> list[str]:
     ]
 
 
-def buddy_verify(row: list, signature: str) -> bool:
+def buddy_verify(row: tuple[int, int, int, str], signature: str) -> bool:
     return hmac.compare_digest(signature.encode(), buddy_signatures([row])[0].encode())
 
 
+def product_hash(response: str) -> str:
+    return response[:32].lower() if re.match(r"[a-fA-F0-9]{72}", response) else ""
+
+
 def cdkey(key: str, key_hash: str, challenge: str, response: str, reauth: bool) -> bool:
-    if not re.match(r"[a-fA-F0-9]{72}", response) or response[:32].lower() != key_hash:
+    if not key_hash or product_hash(response) != key_hash:
         return False
     nonce = int(response[32:40], 16) % 0xFFFF
     message = f"{challenge}{nonce}{key}" if reauth else f"{key}{nonce}{challenge}"
@@ -62,7 +65,10 @@ def player_proof(value: int, secret: str) -> str:
 
 
 def statistics(
-    connection: int, session: str, challenge: str | None, players: list[list[str]]
+    connection: int,
+    session: str,
+    challenge: str | None,
+    players: list[tuple[str | None, str]],
 ) -> bool:
     value = (connection or int(session)) ^ 0x38F371E6
     if connection == 0:
@@ -78,16 +84,14 @@ def statistics(
     )
 
 
-def nwn(stored: str, salt_hex: str, proof_hex: str) -> bool:
-    expected = hashlib.md5(
-        stored.encode() + bytes.fromhex(salt_hex), usedforsecurity=False
-    ).hexdigest()
-    return hmac.compare_digest(expected.encode(), bytes.fromhex(proof_hex))
+def nwn(stored: str, salt: bytes, proof: bytes) -> bool:
+    expected = hashlib.md5(stored.encode() + salt, usedforsecurity=False).hexdigest()
+    return hmac.compare_digest(expected.encode(), proof)
 
 
 def fesl(password: str) -> str:
-    salt = secrets.token_bytes(16)
-    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 600_000)
+    candidate = derive(password.encode())
+    salt, digest = candidate[:16], candidate[16:]
     return (
         "$fesl$pbkdf2-sha256$v1$600000$"
         + b64encode(salt).decode()
@@ -97,46 +101,10 @@ def fesl(password: str) -> str:
 
 
 def medius(password: str, salt_hex: str) -> str:
-    salt = bytes.fromhex(salt_hex)
-    if len(salt) != 16:
-        raise ValueError
-    return (
-        salt + hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 600_000)
-    ).hex()
+    if not salt_hex:
+        raise ValueError("Missing Medius salt")
+    return derive(password.encode(), salt_hex).hex()
 
 
-def web_auth(fields: dict, proof: str, paths: dict):
-    from .certificate import verify
-
-    return verify(fields, proof, paths)
-
-
-def atlas(data: str, identifier: str) -> str:
-    from core.contracts.web_services.altas.report import report_model
-    from .atlas import validate_snapshot
-
-    return report_model.dump_json(
-        validate_snapshot(bytes.fromhex(data), UUID(identifier))
-    ).decode()
-
-
-def atlas_match(data: str, digest: str) -> bool:
-    return hmac.compare_digest(hashlib.sha256(bytes.fromhex(data)).hexdigest(), digest)
-
-
-OPERATIONS = {
-    fn.__name__: fn
-    for fn in (
-        gp_login,
-        buddy_signatures,
-        buddy_verify,
-        cdkey,
-        statistics,
-        nwn,
-        fesl,
-        medius,
-        web_auth,
-        atlas,
-        atlas_match,
-    )
-}
+def atlas_match(data: bytes, digest: str) -> bool:
+    return hmac.compare_digest(hashlib.sha256(data).hexdigest(), digest)

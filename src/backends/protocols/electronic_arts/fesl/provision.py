@@ -25,7 +25,7 @@ from backends.library.database.protocols.electronic_arts import (
     EaFeslPersonas,
 )
 
-from backends.services.verification import run
+from frontends.verification import operations
 
 Name = Annotated[
     str,
@@ -134,7 +134,9 @@ def seed(db: Session, accounts: list[Account]) -> None:
                         "entitlements",
                     }
                 ),
-                "password_verifier": run("fesl", account.password.get_secret_value()),
+                "password_verifier": operations.fesl(
+                    account.password.get_secret_value()
+                ),
                 "day": dob.day if dob else None,
                 "month": dob.month if dob else None,
                 "year": dob.year if dob else None,

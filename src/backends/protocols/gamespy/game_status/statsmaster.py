@@ -10,7 +10,7 @@ from pathlib import Path
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from backends.services.verification import run
+from frontends.verification import operations
 from backends.library.database.gamespy import GameStatusSnapShot, Profiles, Users
 from backends.library.database.statsmaster import StatsProcessor, StatsScore
 from backends.services import game_auth
@@ -98,8 +98,7 @@ def _verified(db: Session, row: GameStatusSnapShot) -> dict[str, str]:
         for slot, pid in players.items()
     ]
     if (
-        run(
-            "statistics",
+        operations.statistics(
             row.connection_id,
             row.session_key,
             row.game_data.get("challenge"),

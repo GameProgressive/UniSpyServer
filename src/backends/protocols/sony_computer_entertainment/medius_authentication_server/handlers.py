@@ -1,7 +1,7 @@
 """Medius Authentication Server. Authentication tickets survive the MAS socket."""
 
 from core.settings import runtime_options
-from backends.services.verification import run
+from frontends.verification import operations
 import re
 import hmac
 import secrets
@@ -109,7 +109,7 @@ def _login(db: Session, ch: Channel, data: Application) -> bytes:
     created = None
     if account is None and (configured := _configured_password(username)):
         # Bootstrap a legacy operator-configured account using only its local secret.
-        candidate = run("medius", configured, password[:32])
+        candidate = operations.medius(configured, password[:32])
         _register(db, username, candidate, 1)
         account = storage.find_account(db, username)
     if account is None and runtime_options.get(
