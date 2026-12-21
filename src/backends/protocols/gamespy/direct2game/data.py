@@ -43,7 +43,7 @@ def select_direct2game_stores(db: Session, params):
         .where(
             sa.and_(
                 (GamespyDirect2gameStores.game_id == sa.bindparam("game")),
-                (GamespyDirect2gameStores.status_id == sa.literal(10)),
+                (GamespyDirect2gameStores.availability == sa.literal("available")),
             )
         )
         .limit(sa.literal(1))
@@ -97,7 +97,7 @@ def select_direct2game_items(db: Session, params):
             GamespyDirect2gameItems.categories,
             GamespyDirect2gameItems.images,
             GamespyDirect2gameItems.extensions,
-            GamespyDirect2gameStores.status_id,
+            GamespyDirect2gameStores.availability,
         )
         .select_from(
             sa.join(
@@ -337,7 +337,7 @@ def select_direct2game_orders_history(db: Session, params):
 def select_direct2game_stores_browse(db: Session, params):
     return db.execute(
         sa.select(
-            GamespyDirect2gameStores.status_id, GamespyDirect2gameStores.extensions
+            GamespyDirect2gameStores.availability, GamespyDirect2gameStores.extensions
         )
         .select_from(GamespyDirect2gameStores)
         .where(
@@ -416,7 +416,7 @@ def select_direct2game_stores_accounts(db: Session, params):
         .where(
             sa.and_(
                 (GamespyDirect2gameStores.game_id == sa.bindparam("game")),
-                (GamespyDirect2gameStores.status_id == sa.literal(10)),
+                (GamespyDirect2gameStores.availability == sa.literal("available")),
             )
         )
         .limit(sa.literal(1)),

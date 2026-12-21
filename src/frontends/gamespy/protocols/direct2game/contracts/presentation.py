@@ -149,7 +149,12 @@ def _render_items(
             _render_items(node, nested, [1] * len(nested), purchased=True)
 
 
+STORE_CODES = {"available": 10, "maintenance": 20, "retired": 50, "not_launched": 100}
+
+
 def present(source: dict) -> dict:
+    if "availability" in source:
+        return {"storestatusid": STORE_CODES[source["availability"]]}
     data = {}
     if "items" in source:
         items = [SimpleNamespace(**row) for row in source["items"]]

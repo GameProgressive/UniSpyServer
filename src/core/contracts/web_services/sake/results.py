@@ -1,6 +1,7 @@
 from .base import (
     ResultBase,
 )
+from .requests import RecordField
 
 
 class CreateRecordResult(ResultBase):
@@ -15,12 +16,12 @@ class UpdateRecordResult(ResultBase):
 
 
 class GetMyRecordsResult(ResultBase):
-    records: list[dict]
+    records: list[dict[str, RecordField | int | float]]
     fields: list[str]
 
 
 class SearchForRecordsResult(ResultBase):
-    records_list: list[dict]
+    records_list: list[dict[str, RecordField | int | float]]
     fields: list[str]
 
 

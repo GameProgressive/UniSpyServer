@@ -23,7 +23,9 @@ class SakeException(shared.SakeException, WebException):
         command = self.command_name.value
         content = SoapEnvelop(f"{command}Response")
         try:
-            code = SakeCode(self.message)
+            code = SakeCode.__members__.get(self.message.upper()) or SakeCode(
+                self.message
+            )
         except ValueError:
             code = SakeCode.DATABASE_UNAVAILABLE
         content.add(f"{command}Result", code.value)

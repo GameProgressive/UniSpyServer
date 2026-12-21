@@ -21,9 +21,8 @@ def standings(
     db: Session, request: StatisticsRequest, query: StatsQuery, token: str
 ) -> StatisticsResult:
     action = request.command_name
-    params = request.request_dict
-    if params.get("certificate_present"):
-        profile = certificate_profile(db, params, query.gameid)
+    if request.certificate_present:
+        profile = certificate_profile(db, request.identity, query.gameid)
     else:
         profile = profile_for(db, query.gameid, token) if token else None
     if not profile:
@@ -75,13 +74,14 @@ def standings(
 
 
 def statistics(request: StatisticsRequest, session: Session) -> StatisticsResult:
-    query = request.request_dict
     try:
-        if "queryid" in query and not query["queryid"]:
+        if request.unknown_query:
             return StatisticsResult(
                 action=request.command_name, outcome="unknown_query"
             )
-        parsed = StatsQuery.model_validate(query)
+        parsed = request.query
+        if parsed is None:
+            raise ValueError("Invalid query")
         token = request.session_token
         return standings(session, request, parsed, token or "")
     except (TypeError, ValueError):

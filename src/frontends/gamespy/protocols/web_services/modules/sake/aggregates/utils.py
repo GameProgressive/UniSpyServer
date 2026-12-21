@@ -36,14 +36,19 @@ class RecordConverter:
                 value = "1970-01-01T00:00:00Z"
             elif value is None:
                 value = ""
-            searchable_kv[name] = {"value": value, "type": wire_type}
+            searchable_kv[name] = {"value": value, "type": kind.name.lower()}
         return searchable_kv
 
     @staticmethod
-    def wire_value(field: dict) -> dict:
+    def wire_value(field: dict | float) -> dict:
+        if not isinstance(field, dict):
+            kind = (
+                SakeRecordType.FLOAT if isinstance(field, float) else SakeRecordType.INT
+            )
+            return {kind.value: {"value": str(field)}}
         value = field["value"]
         text = str(value).lower() if isinstance(value, bool) else str(value)
-        return {field["type"]: {"value": text}}
+        return {SakeRecordType[field["type"].upper()].value: {"value": text}}
 
     @staticmethod
     def to_gamespy_format(searchable_kv: dict) -> list[dict]:

@@ -48,6 +48,7 @@ def insert_dls1_content(db: Session, params):
             "starts_at": sa.bindparam("start"),
             "ends_at": sa.bindparam("end"),
             "body": sa.bindparam("body"),
+            "asset_size": sa.bindparam("asset_size"),
         }
     )
     return db.execute(
@@ -61,6 +62,7 @@ def insert_dls1_content(db: Session, params):
                 "starts_at": incoming.excluded.starts_at,
                 "ends_at": incoming.excluded.ends_at,
                 "body": incoming.excluded.body,
+                "asset_size": incoming.excluded.asset_size,
             },
         ).execution_options(dml_strategy="orm"),
         params,
@@ -180,7 +182,7 @@ def _listing():
             DwcDls1Content.attr1,
             DwcDls1Content.attr2,
             DwcDls1Content.attr3,
-            sa.func.octet_length(DwcDls1Content.body),
+            DwcDls1Content.asset_size,
         )
         .select_from(DwcDls1Content)
         .where(

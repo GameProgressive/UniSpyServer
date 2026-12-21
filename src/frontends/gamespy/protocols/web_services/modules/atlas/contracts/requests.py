@@ -78,8 +78,16 @@ class StatisticsRequest(fnt.StatisticsRequest, RequestBase):
                 fnt.SCOPES[data.command_name], query.pop("parameters", {})
             )
             query.update(owner_ids=owners, offset=offset, limit=size)
+            if "queryid" in query and not query["queryid"]:
+                data_dict["unknown_query"] = True
+            else:
+                data_dict.update(
+                    query=fnt.StatsQuery.model_validate(query),
+                    identity=query.get("identity"),
+                    certificate_present=query.get("certificate_present", False),
+                )
         except (ValueError, KeyError, TypeError, AttributeError):
-            query = {}
-        data_dict["request_dict"] = query
+            pass
+        data_dict["request_dict"] = {}
         data = StatisticsRequest(**data_dict)
         return data

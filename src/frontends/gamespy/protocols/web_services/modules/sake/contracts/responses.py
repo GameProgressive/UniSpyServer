@@ -72,7 +72,14 @@ def _records(command: str, rows: list[dict], fields: list[str]) -> SoapEnvelop:
     remaining = 32 * 1024**2
     for row in rows:
         remaining -= sum(
-            128 + 6 * len(str(row[key]["value"]).encode()) for key in fields
+            128
+            + 6
+            * len(
+                str(
+                    row[key]["value"] if isinstance(row[key], dict) else row[key]
+                ).encode()
+            )
+            for key in fields
         )
         if remaining < 0:
             raise SakeException(

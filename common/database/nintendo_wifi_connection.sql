@@ -10,6 +10,7 @@ CREATE TABLE dwc.dls1_content (
     attr3 text NOT NULL,
     starts_at bigint,
     ends_at bigint,
+    asset_size integer NOT NULL CHECK (asset_size BETWEEN 0 AND 3145728),
     body bytea NOT NULL,
     CONSTRAINT dls1_content_attr1_check CHECK (((char_length(attr1) <= 10) AND (attr1 !~ '[[:cntrl:]]'::text))),
     CONSTRAINT dls1_content_attr2_check CHECK (((char_length(attr2) <= 10) AND (attr2 !~ '[[:cntrl:]]'::text))),

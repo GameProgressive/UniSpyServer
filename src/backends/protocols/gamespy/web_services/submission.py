@@ -1,7 +1,6 @@
 """Session-bound GameSpy web operations used by the managed SDK."""
 
 from datetime import UTC, datetime, timedelta
-from uuid import UUID
 
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
@@ -13,7 +12,6 @@ from backends.library.database.pg_orm import (
     SakeStorage,
 )
 from backends.protocols.gamespy.certificate import verify
-from core.contracts.web_services.altas.report import report_model
 
 from .atlas_scoring import save_report
 from .data import (
@@ -54,9 +52,8 @@ def adapter(db, req, game, profile, digest):
         row.lock_digest = digest
         row.lock_until = now + timedelta(seconds=60)
         result = {key: field["value"] for key, field in row.record.items()}
-        result["recordid"] = row.id
-        return reply("ok", result)
-    if req.adapter_action != "update":
+        return {**reply("ok", result), "record_id": row.id}
+    if req.adapter_action not in ("describe", "update"):
         return reply("denied")
     row = rows.filter_by(id=req.adapter_record_id).first()
     if (
@@ -66,25 +63,28 @@ def adapter(db, req, game, profile, digest):
         or row.lock_until <= now
     ):
         return reply("denied")
+    if req.adapter_action == "describe":
+        return reply("ok", {key: field["type"] for key, field in row.record.items()})
     record = dict(row.record)
     for name, value in values.items():
         if name not in record:
             return reply("unknown_field")
-        entry = record[name]
-        value = value[entry["type"]]
-        record[name] = {**entry, "value": value}
+        if value["type"] != record[name]["type"]:
+            return reply("denied")
+        record[name] = value
     row.record = record
     row.lock_digest = row.lock_until = None
     return reply("ok")
 
 
-def atlas(db, command, params, game, profile, request):
+def atlas(db, command, game, profile, request):
+    sid, cid = request.session_id, request.connection_id
+    if sid is None or cid is None:
+        raise ValueError("Missing session or connection")
     if command == "CreateSession":
-        sid, cid = UUID(request.new_session_id), UUID(request.new_connection_id)
         db.add(AtlasSession(id=sid, game_id=game, host_id=profile, host_connection=cid))
         db.flush()
-        return {"outcome": "ok", "csid": str(sid), "ccid": str(cid)}
-    sid = UUID(params["csid"])
+        return {"outcome": "ok", "session_id": str(sid), "connection_id": str(cid)}
     match = db.scalar(
         select(AtlasSession)
         .where(
@@ -97,11 +97,7 @@ def atlas(db, command, params, game, profile, request):
     if not match:
         return {"outcome": "unknown_session"}
     if command == "SetReportIntention":
-        cid = (
-            match.host_connection
-            if profile == match.host_id
-            else UUID(request.new_connection_id)
-        )
+        cid = match.host_connection if profile == match.host_id else cid
         stmt = insert(AtlasConnection).values(
             id=cid, session_id=sid, profile_id=profile
         )
@@ -111,25 +107,20 @@ def atlas(db, command, params, game, profile, request):
                 set_={"profile_id": stmt.excluded.profile_id},
             ).returning(AtlasConnection.id)
         )
-        return {"outcome": "ok", "ccid": str(cid)}
+        return {"outcome": "ok", "connection_id": str(cid)}
     if command not in ("SubmitReportData", "SubmitReport"):
         raise ValueError("Invalid action")
-    cid = UUID(params["ccid"])
-    digest = params["snapshotDigest"]
-    if (
-        not isinstance(digest, str)
-        or len(digest) != 64
-        or any(c not in "0123456789abcdef" for c in digest)
-    ):
-        raise ValueError("Invalid digest")
-    report = report_model.validate_python(params["report"])
+    report, digest = request.report, request.snapshot_digest
+    if report is None or digest is None:
+        raise ValueError("Missing snapshot")
     authoritative = request.authoritative
     save_report(db, match, cid, profile, report, digest, authoritative)
     return {"outcome": "ok"}
 
 
-def certificate_profile(db: Session, params: dict, game: int) -> int | None:
-    identity = params.get("identity")
+def certificate_profile(
+    db: Session, identity: tuple[int, int] | None, game: int
+) -> int | None:
     if (
         not isinstance(identity, (list, tuple))
         or len(identity) != 2
@@ -157,11 +148,9 @@ def submit(request: SubmissionRequest, db: Session) -> dict:
         token = req.session_token
         with db.begin_nested():
             if cmd != "ExecuteAdapter" and (
-                req.request_dict.get("certificate_present")
-                or cmd == "SubmitReport"
-                or req.competition
+                req.certificate_present or cmd == "SubmitReport" or req.competition
             ):
-                profile = certificate_profile(db, req.request_dict, game)
+                profile = certificate_profile(db, req.identity, game)
             elif isinstance(token, str) and token:
                 profile = profile_for(db, game, token)
             else:
@@ -177,7 +166,7 @@ def submit(request: SubmissionRequest, db: Session) -> dict:
                     token_digest(token),
                 )
             else:
-                result = atlas(db, cmd, req.request_dict, game, profile, req)
+                result = atlas(db, cmd, game, profile, req)
     except (ValueError, TypeError, KeyError, AttributeError):
         result = (
             {"outcome": "denied"} if cmd == "ExecuteAdapter" else {"outcome": "invalid"}

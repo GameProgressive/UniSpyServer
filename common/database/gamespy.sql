@@ -492,11 +492,11 @@ CREATE TABLE gamespy.direct2game_stores (
     version bigint NOT NULL,
     region character varying(32) DEFAULT ''::character varying NOT NULL,
     access_token character varying(256) DEFAULT ''::character varying NOT NULL,
-    status_id integer DEFAULT 10 NOT NULL,
+    availability text DEFAULT 'available' NOT NULL,
     extensions jsonb DEFAULT '{}'::jsonb NOT NULL,
     CONSTRAINT direct2game_stores_extensions_check CHECK ((jsonb_typeof(extensions) = 'object'::text)),
     CONSTRAINT direct2game_stores_game_id_check CHECK (((game_id >= 0) AND (game_id <= '4294967295'::bigint))),
-    CONSTRAINT direct2game_stores_status_id_check CHECK ((status_id >= 0)),
+    CONSTRAINT direct2game_stores_availability_check CHECK (availability IN ('available','maintenance','retired','not_launched')),
     CONSTRAINT direct2game_stores_version_check CHECK (((version >= 0) AND (version <= '4294967295'::bigint)))
 );
 

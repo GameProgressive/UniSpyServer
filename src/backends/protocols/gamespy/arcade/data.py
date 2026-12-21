@@ -249,26 +249,19 @@ def select_game_server_caches(db: Session):
     return db.execute(
         sa.select(
             sa.func.lower(GameServerCaches.game_name).label("game"),
-            sa.func.sum(
-                sa.cast(
-                    GameServerCaches.data.op("->>", return_type=sa.Text)(
-                        sa.literal("numplayers")
-                    ),
-                    sa.BigInteger,
-                )
-            ).label("players"),
+            sa.func.sum(GameServerCaches.listing["players"].as_integer()).label(
+                "players"
+            ),
         )
         .select_from(GameServerCaches)
         .where(
             sa.and_(
+                GameServerCaches.listing["players"].as_integer().is_not(None),
                 GameServerCaches.available.is_(True),
                 (
                     GameServerCaches.update_time
                     >= (sa.func.now() - sa.cast(sa.literal("5 days"), pg.INTERVAL))
                 ),
-                GameServerCaches.data.op("->>", return_type=sa.Text)(
-                    sa.literal("numplayers")
-                ).op("~")(sa.literal("^[0-9]{1,9}$")),
                 sa.select(sa.literal(1))
                 .select_from(Games)
                 .where(

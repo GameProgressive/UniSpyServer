@@ -18,7 +18,15 @@ class DLS1Response(ResponseBase):
         if r.count is not None:
             r.body = str(r.count).encode()
         if r.rows is not None:
-            body = ("\r\n".join("\t".join(row) for row in r.rows) + "\r\n").encode()
+            body = (
+                "\r\n".join(
+                    "\t".join(
+                        (row.filename, row.description, *row.attributes, str(row.size))
+                    )
+                    for row in r.rows
+                )
+                + "\r\n"
+            ).encode()
             if len(body) > MAX_REPLY:
                 r.status = 413
             else:

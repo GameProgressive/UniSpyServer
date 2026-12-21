@@ -14,4 +14,6 @@ class DLS1Request(fnt.DLS1Request, RequestBase):
         from frontends.nintendo_wifi_connection.library.publication import prepare
 
         prepare(data)
+        if data.asset is not None:
+            data.asset_size = len(data.asset)
         return data

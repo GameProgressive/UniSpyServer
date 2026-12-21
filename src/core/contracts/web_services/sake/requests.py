@@ -2,8 +2,25 @@ from decimal import Decimal
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
+from typing_extensions import TypedDict
 
 from .base import RequestBase
+
+
+class RecordField(TypedDict):
+    type: Literal[
+        "byte",
+        "short",
+        "int",
+        "int64",
+        "float",
+        "ascii",
+        "unicode",
+        "bool",
+        "date",
+        "binary",
+    ]
+    value: int | float | bool | str
 
 
 class Condition(BaseModel):
@@ -19,7 +36,7 @@ class Order(BaseModel):
 
 
 class CreateRecordRequest(RequestBase):
-    records: dict[str, dict] = Field(min_length=1, max_length=256)
+    records: dict[str, RecordField] = Field(min_length=1, max_length=256)
 
 
 class DeleteRecordRequest(RequestBase):

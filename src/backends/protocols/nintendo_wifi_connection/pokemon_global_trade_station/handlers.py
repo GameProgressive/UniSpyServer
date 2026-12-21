@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 import core.contracts.nintendo_wifi_connection.pokemon_global_trade_station_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
-from backends.protocols.nintendo_wifi_connection.pokemon import plain, resolve
+from backends.protocols.nintendo_wifi_connection.pokemon import notice, resolve
 from core.contracts.nintendo_wifi_connection.http import NintendoHttpPayload
 from core.contracts.nintendo_wifi_connection.pokemon_global_trade_station_results import (
     PokemonGTSResult,
@@ -35,12 +35,12 @@ _ACTIONS = {
     "battletower": ("info", "roomnum", "download", "upload"),
 }
 _INFO_MODE = {
-    "available": 1,
-    "normal": 1,
-    "online": 1,
-    "maintenance": 6,
-    "crowded": 7,
-    "busy": 7,
+    "available": "ok",
+    "normal": "ok",
+    "online": "ok",
+    "maintenance": "maintenance",
+    "crowded": "crowded",
+    "busy": "crowded",
 }
 _ERRORS = {
     "generic-error",
@@ -58,7 +58,7 @@ def _profile(
     body: bytes | None,
     now: int,
     special_profile: bool,
-) -> bytes | NintendoHttpPayload:
+) -> str | bytes | NintendoHttpPayload:
     if body is None:
         mode = _INFO_MODE.get(
             runtime_options.get("UNISPY_PKMN_GTS_INFO_MODE", "available")
@@ -66,14 +66,14 @@ def _profile(
             .lower()
         )
         if mode is None:
-            return plain("invalid info mode", 503)
-        if mode != 1:
+            return notice("invalid_info_mode")
+        if mode != "ok":
             return mode
     storage.insert_gts_profiles(
         db, {"g": generation, "pid": pid, "body": body, "now": now}
     )
     if body is None:
-        return 1
+        return "ok"
     return PokemonGTSResult(profile_special=special_profile)
 
 
@@ -93,9 +93,7 @@ class PokemonGTSHandler(HandlerBase[PokemonGTSRequest]):
             "GET",
             "HEAD",
         ):
-            self._result = PokemonGTSResult(
-                body=b"ok", headers={"Content-Type": "text/plain; charset=utf-8"}
-            )
+            self._result = PokemonGTSResult(notice="healthy")
             return
         self._result = PokemonGTSResult.model_validate(
             self._process(self._session, self._request.data), from_attributes=True
@@ -105,10 +103,10 @@ class PokemonGTSHandler(HandlerBase[PokemonGTSRequest]):
         self, db: Session, request: fnt.PokemonGTSRequest
     ) -> NintendoHttpPayload:
         if request.path == "/" and request.method in {"GET", "HEAD"}:
-            return plain("ok")
+            return notice("healthy")
         generation, family, action = request.generation, request.family, request.action
         if generation not in (4, 5) or action not in _ACTIONS.get(family, ()):
-            return plain("unknown pokemon route", 404)
+            return notice("unknown_pokemon_route")
         try:
             ttl = int(
                 runtime_options.get("UNISPY_PKMN_GTS_WRAPPER_TOKEN_TTL_SECS", "300")
@@ -116,16 +114,16 @@ class PokemonGTSHandler(HandlerBase[PokemonGTSRequest]):
             age = runtime_options.get("UNISPY_PKMN_GTS_FLED_AFTER_SECS")
             fled_after = int(age) if age is not None else None
         except ValueError:
-            return plain("invalid GTS lifetime", 503)
+            return notice("invalid_gts_lifetime")
         if ttl <= 0 or (fled_after is not None and fled_after < 0):
-            return plain("invalid GTS lifetime", 503)
+            return notice("invalid_gts_lifetime")
         resolved = resolve(db, request, ttl)
         if isinstance(resolved, NintendoHttpPayload):
             return resolved
         pid, body = resolved
         now = int(time.time())
         if action == "setProfile" and request.invalid_shape:
-            return plain("invalid setProfile body", 400)
+            return notice("invalid_setprofile_body")
         if action in {"setProfile", "info"}:
             result = _profile(
                 db,
@@ -144,17 +142,15 @@ class PokemonGTSHandler(HandlerBase[PokemonGTSRequest]):
                 .lower()
             )
             if action == "result" and mode in _ERRORS:
-                result = 14
+                result = "error"
             elif action == "result" and mode not in {"normal", "default"}:
-                return plain("invalid result mode", 503)
+                return notice("invalid_result_mode")
             else:
                 result = world.handle(
                     db, generation, pid, action, request, now, fled_after
                 )
-        if isinstance(result, int):
-            result = PokemonGTSResult(outcome=result)
+        if isinstance(result, str):
+            result = PokemonGTSResult(outcome=result, generation=generation)
         if isinstance(result, NintendoHttpPayload):
             return result
-        return NintendoHttpPayload(
-            body=result, headers={"Content-Type": "application/octet-stream"}
-        )
+        return NintendoHttpPayload(body=result)

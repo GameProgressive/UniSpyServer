@@ -18,15 +18,10 @@ _MAX_TOKENS = 16384
 
 class Notice(NintendoHttpPayload):
     notice: str | None = None
-    wrapper_error: bool = False
 
 
-def plain(body: str, status: int = 200) -> NintendoHttpPayload:
-    return Notice(notice=body, status=status)
-
-
-def _error(reason: str) -> NintendoHttpPayload:
-    return Notice(notice=reason, wrapper_error=True)
+def notice(reason: str) -> Notice:
+    return Notice(notice=reason)
 
 
 def _challenge(
@@ -39,7 +34,7 @@ def _challenge(
     )
     now = int(time.time())
     if ttl <= 0 or ttl > 2**63 - 1 - now:
-        return plain("invalid challenge lifetime", 503)
+        return notice("invalid_challenge_lifetime")
     db.execute(
         sa.delete(DwcPkmnWrapperTokens)
         .where(DwcPkmnWrapperTokens.expires_at <= sa.bindparam("now"))
@@ -47,7 +42,7 @@ def _challenge(
         {"now": now},
     )
     if len(token) != 32:
-        return plain("invalid lease", 400)
+        return notice("invalid_lease")
     incoming = pg.insert(DwcPkmnWrapperTokens).from_select(
         ["path", "pid", "token", "expires_at"],
         sa.select(
@@ -88,8 +83,8 @@ def _challenge(
         },
     )
     if saved is None:
-        return plain("too many pending challenges", 503)
-    return plain("")
+        return notice("too_many_pending_challenges")
+    return notice("issued")
 
 
 def resolve(
@@ -99,13 +94,13 @@ def resolve(
 ) -> NintendoHttpPayload | tuple[int, bytes]:
     """Call only after matching a known route. Never trust a raw body as a PID proof."""
     pid = request.pid
-    if request.error == "pid" and not request.redeem_lease:
-        return _error("pid")
+    if request.error == "invalid_player" and not request.redeem_lease:
+        return notice("invalid_player")
     if not request.configured:
-        return plain("unconfigured title", 503)
+        return notice("unconfigured_title")
     if not request.redeem_lease:
         if request.error:
-            return _error("data length")
+            return notice("invalid_length")
         return _challenge(db, request.path, pid, ttl, request.lease_id)
     result = db.execute(
         sa.delete(DwcPkmnWrapperTokens)
@@ -120,11 +115,11 @@ def resolve(
         {"path": request.path, "pid": pid},
     ).first()
     if result is None:
-        return _error("token not found")
+        return notice("lease_missing")
     if result.expires_at <= int(time.time()):
-        return _error("token expired")
+        return notice("lease_expired")
     if not request.lease_id or request.lease_id != result.token:
-        return _error("incorrect hash")
+        return notice("lease_mismatch")
     if request.payload is None:
-        return _error(request.error or "data length")
+        return notice(request.error or "invalid_length")
     return pid, request.payload

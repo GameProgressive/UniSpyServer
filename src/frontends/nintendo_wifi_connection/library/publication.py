@@ -11,7 +11,7 @@ def prepare(data):
         data.asset_key = unquote(path)
         return
     try:
-        if data.method == "GET":
+        if data.method == "GET" and hasattr(data, "filters"):
             data.filters = dict(parse_qsl(data.query, max_num_fields=20))
             data.query = ""
         if data.method == "DELETE":

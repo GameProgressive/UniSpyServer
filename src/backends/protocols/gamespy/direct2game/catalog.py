@@ -22,7 +22,7 @@ def browse(
     }
     store = storage.select_direct2game_stores_browse(db, scope).first()
     if action == "GetStoreAvailability":
-        data.update(storestatusid=store.status_id if store else 100)
+        data.update(availability=store.availability if store else "not_launched")
         return
     if action == "GetStoreExtensionData":
         data["extensions"] = store.extensions if store else {}

@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 import core.contracts.nintendo_wifi_connection.pokemon_plaza_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.nintendo_wifi_connection.admin import authorized
-from backends.protocols.nintendo_wifi_connection.pokemon import plain, resolve
+from backends.protocols.nintendo_wifi_connection.pokemon import notice, resolve
 from core.contracts.nintendo_wifi_connection.http import NintendoHttpPayload
 from core.contracts.nintendo_wifi_connection.pokemon_plaza_results import (
     PokemonPlazaResult,
@@ -42,9 +42,7 @@ def _update(db: Session, request: fnt.PokemonPlazaRequest) -> NintendoHttpPayloa
 
 
 def _binary(body: bytes) -> NintendoHttpPayload:
-    return NintendoHttpPayload(
-        body=body, headers={"Content-Type": "application/octet-stream"}
-    )
+    return NintendoHttpPayload(body=body)
 
 
 class PokemonPlazaHandler(HandlerBase[PokemonPlazaRequest]):
@@ -63,9 +61,7 @@ class PokemonPlazaHandler(HandlerBase[PokemonPlazaRequest]):
             "GET",
             "HEAD",
         ):
-            self._result = PokemonPlazaResult(
-                body=b"ok", headers={"Content-Type": "text/plain; charset=utf-8"}
-            )
+            self._result = PokemonPlazaResult(notice="healthy")
             return
         self._result = PokemonPlazaResult.model_validate(
             self._process(self._session, self._request.data), from_attributes=True
@@ -78,7 +74,7 @@ class PokemonPlazaHandler(HandlerBase[PokemonPlazaRequest]):
             return _update(db, request)
         route = request.action
         if route not in {"schedule", "vip", "questionnaire", "profile", "submit"}:
-            return plain("unknown pokemon plaza route", 404)
+            return notice("unknown_pokemon_plaza_route")
         try:
             ttl = int(
                 runtime_options.get("UNISPY_PKMN_PLAZA_WRAPPER_TOKEN_TTL_SECS", "300")
@@ -91,17 +87,15 @@ class PokemonPlazaHandler(HandlerBase[PokemonPlazaRequest]):
         pid, body = result
         if route == "profile":
             if request.invalid_shape:
-                return plain("invalid plaza profile request", 400)
+                return notice("invalid_plaza_profile_request")
             storage.insert_pkmn_plaza_profiles(db, {"pid": pid, "data": body})
             return _binary(request.echo)
         if route == "submit":
             if request.questionnaire is None:
-                return plain("invalid plaza questionnaire submission", 400)
+                return notice("invalid_plaza_questionnaire_submission")
             values = request.questionnaire
             if values[0] != pid:
-                return plain(
-                    "questionnaire profile ID does not match authenticated PID", 400
-                )
+                return notice("profile_mismatch")
             columns = (
                 "pid",
                 "context",
@@ -119,5 +113,5 @@ class PokemonPlazaHandler(HandlerBase[PokemonPlazaRequest]):
             return PokemonPlazaResult(acknowledged=True)
         state = storage.select_pkmn_plaza_runtime(db).mappings().first()
         if state is None:
-            return plain("pkmn-plaza runtime state is not provisioned", 503)
+            return notice("pkmn_plaza_runtime_state_is_not_provisioned")
         return PokemonPlazaResult(state_data=bytes(state[route]))

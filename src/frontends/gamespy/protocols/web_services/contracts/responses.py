@@ -26,6 +26,8 @@ class SubmissionResponse(ResponseBase):
         payload = self._result.body
         if action == "ExecuteAdapter":
             values = payload.get("values")
+            if isinstance(values, dict) and "record_id" in payload:
+                values = {**values, "recordid": payload["record_id"]}
             payload = {"ExecuteAdapterResult": _ADAPTER_RESULTS[payload["outcome"]]}
             if isinstance(values, dict) and values:
                 columns = [
@@ -37,7 +39,11 @@ class SubmissionResponse(ResponseBase):
             outcome = payload["outcome"]
             payload = {
                 "result": int(outcome != "ok"),
-                **{k: v for k, v in payload.items() if k != "outcome"},
+                **{
+                    wire: payload[key]
+                    for key, wire in (("session_id", "csid"), ("connection_id", "ccid"))
+                    if key in payload
+                },
             }
             if outcome != "ok":
                 payload["message"] = (

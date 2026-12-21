@@ -18,10 +18,6 @@ SCOPES: dict[Action, Scope] = {
 }
 
 
-class StatisticsRequest(RequestBase):
-    command_name: Action
-
-
 class StatsQuery(BaseModel):
     gameid: int = Field(ge=0, le=2147483647)
     version: int = Field(ge=0, le=4294967295)
@@ -31,6 +27,14 @@ class StatsQuery(BaseModel):
     )
     offset: int = Field(ge=0, le=4294967295000)
     limit: int = Field(ge=1, le=1000)
+
+
+class StatisticsRequest(RequestBase):
+    command_name: Action
+    query: StatsQuery | None = None
+    unknown_query: bool = False
+    identity: tuple[int, int] | None = None
+    certificate_present: bool = False
 
 
 class Standing(BaseModel):

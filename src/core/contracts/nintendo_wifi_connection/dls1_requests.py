@@ -4,6 +4,7 @@ from . import http as http
 
 
 class DLS1Request(http.FlatRequest, web_command.WebCommand):
+    asset_size: int | None = None
     asset: bytes | None = None
     invalid_publication: bool = False
     asset_key: str = ""
@@ -12,5 +13,7 @@ class DLS1Request(http.FlatRequest, web_command.WebCommand):
     grant: str = ""
     page_size: int | None = None
     start: int = 0
-    filters: dict[str, str] = {}
+    attributes: tuple[str, str, str] = ("", "", "")
+    filename: str = ""
+    selection_token: str = ""
     envelope_lookup: bool = False

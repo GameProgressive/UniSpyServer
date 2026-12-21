@@ -63,10 +63,7 @@ class CatalogHandler(HandlerBase[CatalogRequest]):
         private = path.startswith("/v1/claims")
         now = datetime.now(UTC)
         try:
-            params = request.parameters()
-            query = dict(params)
-            if len(query) != len(params):
-                raise ValueError
+            query = dict(request.pairs or [])
             if match := re.fullmatch(r"/v1/claims(?:/([0-9]+))?", path):
                 status, data = claims.handle(db, request, query, match[1])
                 return _json(status, data, True)

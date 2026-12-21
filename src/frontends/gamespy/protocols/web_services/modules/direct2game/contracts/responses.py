@@ -1,3 +1,4 @@
+from frontends.gamespy.protocols.direct2game.contracts.presentation import STORE_CODES
 from frontends.gamespy.protocols.web_services.aggregates.soap_envelop import (
     SoapEnvelop,
 )
@@ -40,5 +41,5 @@ class GetStoreAvailabilityResponse(ResponseBase):
         self._content.add("status")
         self._content.add("code", self._result.code)
         self._content.go_to_content_element()
-        self._content.add("storestatusid", int(self._result.store_status_id))
+        self._content.add("storestatusid", STORE_CODES[self._result.availability])
         super().build()

@@ -14,10 +14,9 @@ class PokemonPlazaResponse(ResponseBase):
     def build(self) -> None:
         r = self._result
         if r.notice is not None:
-            r.body = (
-                f"error: {r.notice:<15}" if r.wrapper_error else r.notice
-            ).encode()
-            r.headers["Content-Type"] = "text/plain; charset=utf-8"
+            from frontends.nintendo_wifi_connection.library.pokemon import format_notice
+
+            format_notice(r)
         elif not r.headers and r.status == 200:
             r.headers["Content-Type"] = "application/octet-stream"
         if r.acknowledged or r.state_data is not None:

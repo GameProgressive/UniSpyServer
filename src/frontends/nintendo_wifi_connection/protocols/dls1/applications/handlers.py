@@ -16,11 +16,11 @@ class DLS1Handler(CmdHandlerBase):
             self.fields.update(
                 game_code=fields["gamecd"].upper(),
                 download_action=fields["action"].lower(),
-                filters={
-                    k: fields[k]
-                    for k in ("attr1", "attr2", "attr3", "contents", "token")
-                    if k in fields
-                },
+                attributes=tuple(
+                    fields.get(key, "") for key in ("attr1", "attr2", "attr3")
+                ),
+                filename=fields.get("contents", ""),
+                selection_token=fields.get("token", ""),
                 page_size=_page(fields.get("num", ""), None),
                 start=_page(fields.get("offset", ""), 0),
             )

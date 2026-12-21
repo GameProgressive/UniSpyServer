@@ -377,7 +377,7 @@ class GamespyDirect2gameStores(ProtocolBase):
     version = mapped_column(sa.BigInteger, primary_key=True)
     region = mapped_column(sa.String, primary_key=True)
     access_token = mapped_column(sa.String, primary_key=True)
-    status_id = mapped_column(sa.Integer, nullable=False)
+    availability = mapped_column(sa.Text, nullable=False)
     extensions = mapped_column(pg.JSONB, nullable=False)
 
 

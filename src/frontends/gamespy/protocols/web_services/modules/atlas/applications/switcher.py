@@ -35,19 +35,12 @@ class Switcher(web.Switcher):
             request = SubmissionRequest.gs_parse(raw_request)
             if name in ("SubmitReportData", "SubmitReport"):
                 from hashlib import sha256
-                from uuid import UUID
 
-                from core.contracts.web_services.altas.report import (
-                    MAX_REPORT,
-                    report_model,
-                )
+                from core.contracts.web_services.altas.report import MAX_REPORT
+
                 from ..report import validate_snapshot
 
-                params = request.request_dict
-                encoded = params.pop("snapshotData", None)
-                # Never accept client-supplied internal fields.
-                params.pop("report", None)
-                params.pop("snapshotDigest", None)
+                encoded = request._snapshot
                 try:
                     if name == "SubmitReport":
                         if self.attachment is None or encoded is not None:
@@ -60,9 +53,10 @@ class Switcher(web.Switcher):
                         ):
                             raise ValueError
                         payload = bytes.fromhex(encoded)
-                    report = validate_snapshot(payload, UUID(str(params["ccid"])))
-                    params["report"] = report_model.dump_python(report, mode="json")
-                    params["snapshotDigest"] = sha256(payload).hexdigest()
+                    if request.connection_id is None:
+                        raise ValueError
+                    request.report = validate_snapshot(payload, request.connection_id)
+                    request.snapshot_digest = sha256(payload).hexdigest()
                 except (ValueError, KeyError, TypeError):
                     pass  # Keep the normal invalid-submission response.
             request.raw_request = request.raw_request.model_copy(update={"body": ""})

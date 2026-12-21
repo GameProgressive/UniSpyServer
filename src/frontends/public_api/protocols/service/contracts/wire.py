@@ -31,6 +31,23 @@ def exchange(name, request, call):
         data.pairs = parse_qsl(
             request.query, keep_blank_values=True, errors="strict", max_num_fields=32
         )
+        if len(dict(data.pairs)) != len(data.pairs):
+            raise ValueError("Duplicate parameters")
     except (ValueError, ET.ParseError):
-        data.pairs = None
+        from core.contracts.gateway import Response
+
+        headers = {
+            "Content-Type": "application/json; charset=utf-8",
+            "Cache-Control": "no-store",
+        }
+        if not request.path.startswith("/v1/claims"):
+            headers.update(
+                {
+                    "Access-Control-Allow-Origin": "*",
+                    "Access-Control-Expose-Headers": "ETag",
+                }
+            )
+        return Response(
+            status=400, headers=headers, body=b'{"error":"invalid_request"}'
+        )
     return call(request.model_copy(update={"query": "", "body": body}), data)

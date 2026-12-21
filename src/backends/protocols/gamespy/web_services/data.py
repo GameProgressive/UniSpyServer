@@ -18,7 +18,6 @@ from backends.protocols.gamespy.partner import allows_title, local_accounts
 from backends.protocols.gamespy.presence_connection_manager.tickets import resolve
 from backends.services import game_auth
 from backends.services.account_grants import owns
-from core.contracts.web_services.sake.enums import SakeCode
 from core.contracts.web_services.sake.exceptions import (
     SakeException,
 )
@@ -184,7 +183,7 @@ def _owner(session: Session, req) -> int:
     """Accept a GP ticket with its game secret or a game-bound web session."""
     game = session.get(Games, req.game_id)
     if game is None or game.disabled:
-        raise SakeException(SakeCode.SERVICE_DISABLED.value, req.command_name)
+        raise SakeException("service_disabled", req.command_name)
     ticket = req.login_ticket if req.session_token is None else None
     tokens = [req.session_token] if req.session_token is not None else []
     if ticket and not tokens and ticket == req.login_ticket:
@@ -203,7 +202,7 @@ def _owner(session: Session, req) -> int:
     else:
         owner = None
     if owner is None or (ticket and not allows_title(session, owner, game.game_name)):
-        raise SakeException(SakeCode.LOGIN_TICKET_INVALID.value, req.command_name)
+        raise SakeException("login_ticket_invalid", req.command_name)
     return owner
 
 
@@ -259,23 +258,19 @@ def _filtered(session, req, owner):
         name, op = condition.name, condition.op
         field = _column(name, owner)
         if name.lower() == "row":
-            raise SakeException(SakeCode.FILTER_INVALID.value, req.command_name)
+            raise SakeException("filter_invalid", req.command_name)
         if condition.text is not None:
             if name.lower() in _SYSTEM_FIELDS:
-                raise SakeException(SakeCode.FILTER_INVALID.value, req.command_name)
+                raise SakeException("filter_invalid", req.command_name)
             field, value = field.astext, condition.text
         else:
             if name.lower() not in _SYSTEM_FIELDS:
                 field = case(
                     (func.jsonb_typeof(field) == "number", field.astext.cast(Numeric)),
-                    (
-                        SakeStorage.record[name]["type"].astext == "byteValue",
-                        field.astext.cast(Numeric),
-                    ),
                 )
             value = condition.number
             if value is None:
-                raise SakeException(SakeCode.FILTER_INVALID.value, req.command_name)
+                raise SakeException("filter_invalid", req.command_name)
         query = query.where(field.op(op)(value))
     return query
 
@@ -293,10 +288,10 @@ def _project(session, req, rows, owner, fields, offset=0):
     if use_ratings:
         policy = session.get(SakeTablePolicy, (req.game_id, req.table_id))
         if policy and not policy.rateable:
-            raise SakeException(SakeCode.FIELD_NOT_FOUND.value, req.command_name)
+            raise SakeException("field_not_found", req.command_name)
     for batch in batched(rows.yield_per(64), 64):
         if len(result) + len(batch) > 100_000:
-            raise SakeException(SakeCode.DATABASE_UNAVAILABLE.value, req.command_name)
+            raise SakeException("database_unavailable", req.command_name)
         ratings = _ratings(session, batch, owner) if use_ratings else {}
         for row in batch:
             projected = _project_row(
@@ -304,9 +299,7 @@ def _project(session, req, rows, owner, fields, offset=0):
             )
             remaining_cells -= len(fields)
             if remaining_cells < 0:
-                raise SakeException(
-                    SakeCode.DATABASE_UNAVAILABLE.value, req.command_name
-                )
+                raise SakeException("database_unavailable", req.command_name)
             result.append(projected)
     return result
 
@@ -333,19 +326,19 @@ def _project_row(row, ratings, fields, req, index):
     record = {key.lower(): value for key, value in row.record.items()}
     record.update(
         {
-            "recordid": {"type": "intValue", "value": row.id},
-            "ownerid": {"type": "intValue", "value": row.owner_id},
-            "num_ratings": {"type": "intValue", "value": count},
-            "average_rating": {"type": "floatValue", "value": average},
-            "my_rating": {"type": "intValue", "value": mine},
+            "recordid": row.id,
+            "ownerid": row.owner_id,
+            "num_ratings": count,
+            "average_rating": average,
+            "my_rating": mine,
         }
     )
     if hasattr(req, "offset"):
-        record["row"] = {"type": "intValue", "value": index}
+        record["row"] = index
     try:
         return {key: record[key.lower()] for key in fields}
     except KeyError as ex:
-        raise SakeException(SakeCode.FIELD_NOT_FOUND.value, req.command_name) from ex
+        raise SakeException("field_not_found", req.command_name) from ex
 
 
 def search_for_record(session, req):
@@ -379,7 +372,7 @@ def get_specific_records(session, req):
     )
     result = _project(session, req, rows, owner, req.fields)
     if not result:
-        raise SakeException(SakeCode.RECORD_NOT_FOUND.value, req.command_name)
+        raise SakeException("record_not_found", req.command_name)
     return result
 
 
@@ -401,19 +394,19 @@ def rate_record(session, req):
     owner = _owner(session, req)
     policy = session.get(SakeTablePolicy, (req.game_id, req.table_id))
     if policy and not policy.rateable:
-        raise SakeException(SakeCode.NOT_RATABLE.value, req.command_name)
+        raise SakeException("not_ratable", req.command_name)
     # Serialize votes against deletes and return a summary including this vote.
     row = (
         _table_rows(session, req).filter_by(id=req.record_id).with_for_update().first()
     )
     if row is None:
-        raise SakeException(SakeCode.RECORD_NOT_FOUND.value, req.command_name)
+        raise SakeException("record_not_found", req.command_name)
     if row.owner_id != owner and not (
         policy and policy.public_read and row.owner_id is not None
     ):
-        raise SakeException(SakeCode.NO_PERMISSION.value, req.command_name)
+        raise SakeException("no_permission", req.command_name)
     if session.get(SakeRating, (row.id, owner)) is not None:
-        raise SakeException(SakeCode.ALREADY_RATED.value, req.command_name)
+        raise SakeException("already_rated", req.command_name)
     session.add(SakeRating(record_id=row.id, profile_id=owner, rating=req.rating))
     session.flush()
     return session.execute(
@@ -432,7 +425,7 @@ def _validate_fields(req):
             or key.lower() in _SYSTEM_FIELDS
             or key.lower() in seen
         ):
-            raise SakeException(SakeCode.FIELD_NOT_FOUND.value, req.command_name)
+            raise SakeException("field_not_found", req.command_name)
         seen.add(key.lower())
 
 
@@ -441,7 +434,7 @@ def create_records(session, req):
     policy = session.get(SakeTablePolicy, (req.game_id, req.table_id))
     if policy:
         if not policy.allow_create:
-            raise SakeException(SakeCode.NO_PERMISSION.value, req.command_name)
+            raise SakeException("no_permission", req.command_name)
         if policy.limit_per_owner:
             # Lock even when no records exist yet so two first inserts cannot exceed the quota.
             session.execute(
@@ -451,9 +444,7 @@ def create_records(session, req):
                 _table_rows(session, req).filter_by(owner_id=owner).count()
                 >= policy.limit_per_owner
             ):
-                raise SakeException(
-                    SakeCode.RECORD_LIMIT_REACHED.value, req.command_name
-                )
+                raise SakeException("record_limit_reached", req.command_name)
     _validate_fields(req)
     row = SakeStorage(
         table_id=req.table_id, record=req.records, game_id=req.game_id, owner_id=owner
@@ -467,16 +458,16 @@ def _editable(session, req, deleting=False):
     owner = _owner(session, req)
     policy = session.get(SakeTablePolicy, (req.game_id, req.table_id))
     if policy and not (policy.owner_delete if deleting else policy.owner_update):
-        raise SakeException(SakeCode.NO_PERMISSION.value, req.command_name)
+        raise SakeException("no_permission", req.command_name)
     row = (
         _table_rows(session, req).filter_by(id=req.record_id).with_for_update().first()
     )
     if row is None:
-        raise SakeException(SakeCode.RECORD_NOT_FOUND.value, req.command_name)
+        raise SakeException("record_not_found", req.command_name)
     if row.owner_id != owner:
-        raise SakeException(SakeCode.NOT_OWNED.value, req.command_name)
+        raise SakeException("not_owned", req.command_name)
     if row.lock_until and row.lock_until > datetime.now(UTC):
-        raise SakeException(SakeCode.RECORD_LOCKED.value, req.command_name)
+        raise SakeException("record_locked", req.command_name)
     return row
 
 
@@ -488,7 +479,7 @@ def update_record(session, req):
     for name, item in req.records.items():
         key = existing.get(name.lower(), name)
         if key in record and record[key]["type"] != item["type"]:
-            raise SakeException(SakeCode.FIELD_TYPE_INVALID.value, req.command_name)
+            raise SakeException("field_type_invalid", req.command_name)
         record[key] = item
     row.record = record
     return row.id

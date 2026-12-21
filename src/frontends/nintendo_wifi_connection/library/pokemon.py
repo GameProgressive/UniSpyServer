@@ -1,7 +1,7 @@
-import hashlib
-import secrets
 import base64
 import binascii
+import hashlib
+import secrets
 import struct
 from itertools import permutations
 from urllib.parse import parse_qs
@@ -32,6 +32,11 @@ def dispatch(query: Query, path, envelope, post, setting: str):
         envelope["lease_id"] = challenges.consume(
             setting, envelope["path"], str(query.pid), query.proof
         )
+    if query.error:
+        envelope["error"] = {
+            "pid": "invalid_player",
+            "check sum": "invalid_checksum",
+        }.get(query.error, "invalid_length")
     response = post(path, envelope)
     if token and response.status == 200 and response.body == b"":
         response.body = token.encode()
@@ -123,11 +128,12 @@ def parse(request: Request) -> Query | Response:
             292 if gen4 else 296
         ):
             size = 292 if gen4 else 296
+            import time
+
             from frontends.nintendo_wifi_connection.protocols.pokemon_global_trade_station.contracts.records import (
                 deposit,
                 exchange_flag,
             )
-            import time
 
             gen = 4 if gen4 else 5
             data.payload = (
@@ -206,3 +212,73 @@ def records(request: Request):
         parse_record(payload[pos : pos + _RECORD_SIZE])
         for pos in range(2, len(payload), _RECORD_SIZE)
     ]
+
+
+_NOTICES = {
+    "invalid_exchange": (400, "invalid worldexchange exchange body", False),
+    "invalid_post": (400, "invalid worldexchange post body", False),
+    "invalid_exchange_finish": (
+        400,
+        "invalid worldexchange exchange_finish body",
+        False,
+    ),
+    "invalid_post_finish": (400, "invalid worldexchange post_finish body", False),
+    "invalid_challenge_lifetime": (503, "invalid challenge lifetime", False),
+    "invalid_lease": (400, "invalid lease", False),
+    "too_many_pending_challenges": (503, "too many pending challenges", False),
+    "issued": (200, "", False),
+    "invalid_player": (200, "pid", True),
+    "unconfigured_title": (503, "unconfigured title", False),
+    "invalid_length": (200, "data length", True),
+    "lease_missing": (200, "token not found", True),
+    "lease_expired": (200, "token expired", True),
+    "lease_mismatch": (200, "incorrect hash", True),
+    "unknown_pokemon_plaza_route": (404, "unknown pokemon plaza route", False),
+    "invalid_plaza_profile_request": (400, "invalid plaza profile request", False),
+    "invalid_plaza_questionnaire_submission": (
+        400,
+        "invalid plaza questionnaire submission",
+        False,
+    ),
+    "profile_mismatch": (
+        400,
+        "questionnaire profile ID does not match authenticated PID",
+        False,
+    ),
+    "pkmn_plaza_runtime_state_is_not_provisioned": (
+        503,
+        "pkmn-plaza runtime state is not provisioned",
+        False,
+    ),
+    "invalid_worldexchange_search_body": (
+        400,
+        "invalid worldexchange search body",
+        False,
+    ),
+    "invalid_gts_search_species": (400, "invalid gts search species", False),
+    "invalid_info_mode": (503, "invalid info mode", False),
+    "healthy": (200, "ok", False),
+    "unknown_pokemon_route": (404, "unknown pokemon route", False),
+    "invalid_gts_lifetime": (503, "invalid GTS lifetime", False),
+    "invalid_setprofile_body": (400, "invalid setProfile body", False),
+    "invalid_result_mode": (503, "invalid result mode", False),
+    "invalid_battle_tower_subway_download_body": (
+        400,
+        "invalid battle tower/subway download body",
+        False,
+    ),
+    "invalid_battle_tower_subway_upload_body": (
+        400,
+        "invalid battle tower/subway upload body",
+        False,
+    ),
+    "battle_facility_room_full": (503, "battle facility room full", False),
+    "invalid_checksum": (200, "check sum", True),
+}
+
+
+def format_notice(result):
+    status, text, wrapped = _NOTICES[result.notice]
+    result.status = status
+    result.body = (f"error: {text:<15}" if wrapped else text).encode()
+    result.headers["Content-Type"] = "text/plain; charset=utf-8"

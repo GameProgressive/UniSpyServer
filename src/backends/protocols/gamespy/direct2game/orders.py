@@ -65,7 +65,7 @@ def quote(db: Session, actor: int, game: int, order: Order, data: dict) -> None:
     statuses = []
     for line in order["items"]:
         item = catalog.get(line["itemid"])
-        if not item or item["status_id"] != 10:
+        if not item or item["availability"] != "available":
             statuses.append("missing_item")
             line["subtotal"] = checked(line["price"] * line["quantity"])
             line["total"] = checked(
@@ -132,7 +132,11 @@ def _attach(db: Session, actor: int, game: int, order: Order) -> list[int] | Non
         for item in pending:
             item_id = item["itemid"]
             current = catalog.get(item_id)
-            if not current or current["status_id"] != 10 or item_id in owned:
+            if (
+                not current
+                or current["availability"] != "available"
+                or item_id in owned
+            ):
                 return None
             if depth == 0:
                 if item != _line(current, item["quantity"]):

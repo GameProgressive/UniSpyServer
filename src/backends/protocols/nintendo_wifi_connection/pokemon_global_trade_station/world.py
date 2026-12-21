@@ -14,29 +14,24 @@ from backends.library.database.protocols.nintendo_wifi_connection import (
     DwcGtsProfiles,
     DwcGtsRecords,
 )
-from backends.protocols.nintendo_wifi_connection.pokemon import plain
+from backends.protocols.nintendo_wifi_connection.pokemon import notice
 from core.contracts.nintendo_wifi_connection.http import NintendoHttpPayload
 from core.contracts.nintendo_wifi_connection.pokemon import Query
 
 from .records import Criteria
 
-_OK = 1
-_UNAVAILABLE = 2
-_MISSING = 5
-_INVALID = 12
-_ERROR = 14
 _PENDING_SECONDS = 300
 _RESERVATION_SECONDS = 30
 
 
 def _search(
     db: Session, generation: int, pid: int, data: Query, now: int
-) -> bytes | NintendoHttpPayload:
+) -> str | bytes | NintendoHttpPayload:
     if data.search is None:
-        return plain("invalid worldexchange search body", 400)
+        return notice("invalid_worldexchange_search_body")
     species, gender, minimum, maximum, count = data.search
     if not species:
-        return plain("invalid gts search species", 400)
+        return notice("invalid_gts_search_species")
     prefix = PokemonGTSResult(search_generation=generation)
     if count == 0:
         return prefix
@@ -172,10 +167,10 @@ def _save_pending(
 
 def _offer(
     db: Session, generation: int, pid: int, data: Query, now: int, exchange: bool
-) -> bytes | NintendoHttpPayload:
+) -> str | bytes | NintendoHttpPayload:
     if data.invalid_shape or data.criteria is None or data.payload is None:
         action = "exchange" if exchange else "post"
-        return plain(f"invalid worldexchange {action} body", 400)
+        return notice("invalid_" + action)
     record = data.payload
     offered = Criteria(*data.criteria)
     if not exchange:
@@ -190,15 +185,15 @@ def _offer(
             ),
             {"g": generation, "pid": pid},
         ):
-            return _ERROR
+            return "error"
         if not offered.valid():
-            return _INVALID
+            return "invalid"
         _save_pending(db, generation, pid, record, now, data)
-        return _OK
+        return "ok"
 
     target_pid = data.target
     if target_pid == pid:
-        return _UNAVAILABLE
+        return "unavailable"
     # Recheck the listing after waiting for other buyers. Rows created after
     # this player's last search are ineligible, even when the PID matches.
     target = db.execute(
@@ -230,7 +225,7 @@ def _offer(
         {"g": generation, "pid": pid, "target": target_pid, "now": now},
     ).first()
     if target is None:
-        return _UNAVAILABLE
+        return "unavailable"
     listing = bytes(target.body)
     desired = Criteria(*target.criteria)
     if (
@@ -239,7 +234,7 @@ def _offer(
         or not offered.accepts(desired)
         or not desired.accepts(offered)
     ):
-        return _INVALID
+        return "invalid"
     db.execute(
         sa.update(DwcGtsRecords)
         .values(
@@ -265,10 +260,10 @@ def _offer(
 
 def _finish(
     db: Session, generation: int, pid: int, data: Query, now: int, exchange: bool
-) -> bytes | NintendoHttpPayload:
+) -> str | bytes | NintendoHttpPayload:
     if data.invalid_shape:
         op = "exchange_finish" if exchange else "post_finish"
-        return plain(f"invalid worldexchange {op} body", 400)
+        return notice("invalid_" + op)
     # Keep pending rows on a conflict so the client may retry before expiry.
     key = {"g": generation, "pid": pid, "exchange": exchange}
     discard = (
@@ -302,10 +297,10 @@ def _finish(
         key,
     ).first()
     if pending is None:
-        return _UNAVAILABLE
+        return "unavailable"
     if pending.created_at < now - _PENDING_SECONDS:
         db.execute(discard, key)
-        return _UNAVAILABLE
+        return "unavailable"
     if not exchange:
         inserted = db.scalar(
             pg.insert(DwcGtsRecords)
@@ -332,9 +327,9 @@ def _finish(
             },
         )
         if inserted is None:
-            return _MISSING if generation == 4 else _UNAVAILABLE
+            return "already_listed"
         db.execute(discard, key)
-        return _OK
+        return "ok"
 
     # A buyer may finish after the reservation window provided nobody
     # superseded it. DELETE atomically checks ownership and consumes the listing.
@@ -353,7 +348,7 @@ def _finish(
         {"g": generation, "trade": pending.trade_id, "pid": pid},
     ).first()
     if target is None:
-        return _UNAVAILABLE
+        return "unavailable"
     original = bytes(target.body)
     traded = bytes(pending.body)
     db.execute(
@@ -419,7 +414,7 @@ def _finish(
         },
     )
     db.execute(discard, key)
-    return _OK
+    return "ok"
 
 
 def _listing(
@@ -429,7 +424,7 @@ def _listing(
     action: str,
     now: int,
     fled_after: int | None,
-) -> bytes:
+) -> str | bytes | NintendoHttpPayload:
     values = {"g": generation, "pid": pid, "now": now}
     if action == "return":
         removed = db.scalar(
@@ -449,7 +444,7 @@ def _listing(
             .execution_options(synchronize_session=False),
             values,
         )
-        return _OK if removed else _UNAVAILABLE
+        return "ok" if removed else "unavailable"
     if action == "delete":
         removed_cte = (
             sa.delete(DwcGtsRecords)
@@ -488,8 +483,8 @@ def _listing(
             values,
         )
         if removed:
-            return _OK
-        return 3 if generation == 4 else _MISSING
+            return "ok"
+        return "no_exchange"
     row = db.execute(
         sa.select(
             DwcGtsRecords.trade_id,
@@ -509,7 +504,7 @@ def _listing(
         values,
     ).first()
     if row is None:
-        return _MISSING
+        return "missing"
     if action == "get" or row.exchanged:
         if row.exchanged:
             return PokemonGTSResult(
@@ -529,8 +524,8 @@ def _listing(
             .execution_options(synchronize_session=False),
             {"trade": row.trade_id},
         )
-        return 3 if removed else _ERROR
-    return 4
+        return "expired" if removed else "error"
+    return "pending"
 
 
 def handle(
@@ -541,7 +536,7 @@ def handle(
     data: Query,
     now: int,
     fled_after: int | None,
-) -> bytes | NintendoHttpPayload:
+) -> str | bytes | NintendoHttpPayload:
     # Serialize a player's two-step operations even before any rows exist.
     db.execute(
         sa.select(sa.func.pg_advisory_xact_lock(sa.bindparam("lock"))),

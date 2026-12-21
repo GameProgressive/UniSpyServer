@@ -15,7 +15,6 @@ from backends.protocols.nintendo_wifi_connection.nintendo_authentication_server 
 )
 from backends.services.account_grants import owns
 from core.contracts.nintendo_wifi_connection.dls1_results import DLS1Result
-from core.contracts.nintendo_wifi_connection.http import Request
 from core.settings import runtime_options
 
 from . import data as storage
@@ -80,7 +79,11 @@ def _policy(db: Session, env: str, data: _Policy) -> DLS1Result:
 
 
 def _publish(
-    db: Session, env: str, data: _Publication, body: bytes | None
+    db: Session,
+    env: str,
+    data: _Publication,
+    body: bytes | None,
+    asset_size: int | None,
 ) -> DLS1Result:
     if (
         not _CODE.fullmatch(data.gamecd)
@@ -96,7 +99,7 @@ def _publish(
         return DLS1Result(status=400)
     if body is None:
         return DLS1Result(status=400)
-    if len(body) > _MAX_CONTENT:
+    if len(body) > _MAX_CONTENT or asset_size != len(body):
         return DLS1Result(status=400)
     storage.insert_dls1_content(
         db,
@@ -111,12 +114,13 @@ def _publish(
             "start": data.starts_at,
             "end": data.ends_at,
             "body": body,
+            "asset_size": asset_size,
         },
     )
     return DLS1Result(status=204)
 
 
-def _admin(db: Session, env: str, req: Request) -> DLS1Result:
+def _admin(db: Session, env: str, req: fnt.DLS1Request) -> DLS1Result:
     if not runtime_options.get(_TOKEN, "").strip():
         return DLS1Result(status=404)
     if not authorized(req, _TOKEN):
@@ -150,7 +154,11 @@ def _admin(db: Session, env: str, req: Request) -> DLS1Result:
         return _policy(db, env, _Policy.model_validate_json(req.body, strict=True))
     if req.path == "/internal/dls1/content":
         return _publish(
-            db, env, _Publication.model_validate_json(req.body, strict=True), req.asset
+            db,
+            env,
+            _Publication.model_validate_json(req.body, strict=True),
+            req.asset,
+            req.asset_size,
         )
     return DLS1Result(status=404)
 
@@ -163,7 +171,7 @@ def _ordinal(db: Session, token: str) -> int | None:
 def _download(db: Session, env: str, request: fnt.DLS1Request) -> DLS1Result:
     if len(request.body) > 2 * 1024**2:
         return DLS1Result(status=413)
-    fields = request.filters
+    attrs = request.attributes
     action = request.download_action
     code = request.game_code
     headers = {}
@@ -171,9 +179,9 @@ def _download(db: Session, env: str, request: fnt.DLS1Request) -> DLS1Result:
         "env": env,
         "code": code,
         "now": int(time.time()),
-        "a": fields.get("attr1", ""),
-        "b": fields.get("attr2", ""),
-        "c": fields.get("attr3", ""),
+        "a": attrs[0],
+        "b": attrs[1],
+        "c": attrs[2],
     }
     policy = storage.select_dls1_policies(db, args).one_or_none()
     if request.envelope_lookup:
@@ -202,7 +210,7 @@ def _download(db: Session, env: str, request: fnt.DLS1Request) -> DLS1Result:
         )
         return DLS1Result(count=count, headers=headers)
     if action == "contents":
-        name = fields.get("contents", "")
+        name = request.filename
 
         body = None
         if _valid_filename(name):
@@ -214,21 +222,31 @@ def _download(db: Session, env: str, request: fnt.DLS1Request) -> DLS1Result:
         return DLS1Result(headers=headers)
 
     single = policy is not None and policy.selection_mode == "token_date_single"
-    return _listing(db, args, fields, headers, single, request)
+    return _listing(db, args, headers, single, request)
+
+
+def _entry(row):
+    from core.contracts.nintendo_wifi_connection.dls1_results import DownloadEntry
+
+    return DownloadEntry(
+        filename=row.filename,
+        description=row.description,
+        attributes=(row.attr1, row.attr2, row.attr3),
+        size=row.asset_size,
+    )
 
 
 def _listing(
     db: Session,
     args: dict[str, str | int],
-    fields: dict[str, str],
     headers: dict[str, str],
     single: bool,
     request: fnt.DLS1Request,
 ) -> DLS1Result:
     if single:
-        day = _ordinal(db, fields.get("token", ""))
+        day = _ordinal(db, request.selection_token)
         rows = storage.single_listing(db, args, day).all()
-        selected = [list(map(str, rows[(day or 0) % len(rows)]))] if rows else []
+        selected = [_entry(rows[(day or 0) % len(rows)])] if rows else []
         return DLS1Result(rows=selected, headers=headers)
 
     page = {
@@ -239,7 +257,7 @@ def _listing(
     output = []
     with storage.query_listing(db, page) as rows:
         for row in rows:
-            values = list(map(str, row))
+            values = _entry(row)
             output.append(values)
     return DLS1Result(rows=output, headers=headers)
 

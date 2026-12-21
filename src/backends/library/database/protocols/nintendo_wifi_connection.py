@@ -19,6 +19,7 @@ class DwcDls1Content(ProtocolBase):
     attr3 = mapped_column(sa.Text, nullable=False)
     starts_at = mapped_column(sa.BigInteger, nullable=True)
     ends_at = mapped_column(sa.BigInteger, nullable=True)
+    asset_size = mapped_column(sa.Integer, nullable=False)
     body = mapped_column(sa.LargeBinary, nullable=False)
 
 

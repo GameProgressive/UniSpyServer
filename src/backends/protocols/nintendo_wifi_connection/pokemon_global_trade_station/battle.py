@@ -5,14 +5,16 @@ from sqlalchemy.dialects import postgresql as pg
 from sqlalchemy.orm import Session
 
 from backends.library.database.protocols.nintendo_wifi_connection import DwcGtsBattle
-from backends.protocols.nintendo_wifi_connection.pokemon import plain
+from backends.protocols.nintendo_wifi_connection.pokemon import notice
 from core.contracts.nintendo_wifi_connection.http import NintendoHttpPayload
 from core.contracts.nintendo_wifi_connection.pokemon import Query
 
 _ROOM_LIMIT = 4096
 
 
-def _download(db: Session, generation: int, pid: int, rank: int, room: int) -> bytes:
+def _download(
+    db: Session, generation: int, pid: int, rank: int, room: int
+) -> NintendoHttpPayload:
     values = {"g": generation, "pid": pid, "rank": rank, "room": room}
     rows = db.scalars(
         sa.select(DwcGtsBattle.body)
@@ -157,20 +159,20 @@ def _upload(
 
 def handle(
     db: Session, generation: int, pid: int, action: str, data: Query
-) -> bytes | NintendoHttpPayload:
+) -> str | bytes | NintendoHttpPayload:
     if action == "roomnum":
-        return 50
+        return "room_count"
     if action == "download":
         if data.invalid_shape or data.rank > 9 or data.room > 49:
-            return plain("invalid battle tower/subway download body", 400)
+            return notice("invalid_battle_tower_subway_download_body")
         return _download(db, generation, pid, data.rank, data.room)
     if data.invalid_shape:
-        return plain("invalid battle tower/subway upload body", 400)
+        return notice("invalid_battle_tower_subway_upload_body")
     rank, room, wins = data.rank, data.room, data.wins
     if rank > 9 or room > 49 or wins > 7:
-        return plain("invalid battle tower/subway upload body", 400)
+        return notice("invalid_battle_tower_subway_upload_body")
     if wins and not _upload(
         db, generation, pid, rank, room, wins, data.payload or b"", data.leader
     ):
-        return plain("battle facility room full", 503)
-    return 1
+        return notice("battle_facility_room_full")
+    return "ok"

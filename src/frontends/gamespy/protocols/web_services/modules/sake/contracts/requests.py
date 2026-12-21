@@ -4,12 +4,12 @@ import re
 from decimal import Decimal
 
 import core.contracts.web_services.sake.requests as fnt
-from core.contracts.web_services.sake.enums import SakeCode, SakeRecordType
 from frontends.gamespy.library.abstractions.contracts import HttpData
 
 from ..abstractions.contracts import (
     RequestBase,
 )
+from ..aggregates.enums import SakeCode, SakeRecordType
 from ..aggregates.exceptions import SakeException
 
 _INTEGER_BOUNDS = {
@@ -24,7 +24,7 @@ def validate_records(records: dict[str, dict]) -> dict[str, dict]:
     for field in records.values():
         if set(field) != {"type", "value"}:
             raise ValueError("Expected a typed SAKE value")
-        kind = SakeRecordType(field["type"])
+        kind = SakeRecordType[field["type"].upper()]
         if kind == SakeRecordType.BINARY:
             base64.b64decode(field["value"], validate=True)
         if kind == SakeRecordType.BYTE and isinstance(field["value"], str):
