@@ -15,7 +15,7 @@ from .frontend_token import grant
 
 class WebSocketListener(BrockerBase):
     additional_headers: dict[str, str] | None = None
-    _subscriber: Connection | None = None
+    _subscriber: object = None
 
     def subscribe(self):
         if self.is_started:
@@ -29,7 +29,7 @@ class WebSocketListener(BrockerBase):
     @property
     def ip_port(self) -> str:
         subscriber = self._subscriber
-        if subscriber is None:
+        if not isinstance(subscriber, Connection):
             raise ValueError("websocket disconnected")
         name = subscriber.socket.getsockname()
         return f"{name[0]}:{name[1]}"
@@ -52,12 +52,21 @@ class WebSocketListener(BrockerBase):
                     ),
                 ) as ws:
                     server = parse_qs(urlsplit(self.url).query)["server_id"][0]
+                    auth = dict(credentials)
+                    if self.url.startswith("wss://") and grant.key is not None:
+                        nonce = json.loads(ws.recv(timeout=5))["nonce"]
+                        auth["dpop_proof"] = grant.proof(
+                            self.url.replace("wss://", "https://", 1),
+                            credentials["frontend_token"],
+                            nonce=nonce,
+                            method="GET",
+                        )
                     ws.send(
                         json.dumps(
                             {
                                 "event_ack": True,
                                 "info": dict(
-                                    credentials,
+                                    auth,
                                     server_id=server,
                                     connection_id=str(uuid4()),
                                 ),
@@ -96,7 +105,14 @@ class WebSocketListener(BrockerBase):
                             self._logger.warn(
                                 f"Websocket callback failed: {type(exc).__name__}"
                             )
-            except (OSError, WebSocketException, EOFError) as exc:
+            except (
+                OSError,
+                WebSocketException,
+                EOFError,
+                ValueError,
+                KeyError,
+                TypeError,
+            ) as exc:
                 if not self._stop.is_set():
                     self._logger.warn(f"Websocket disconnected: {type(exc).__name__}")
             finally:
@@ -109,7 +125,7 @@ class WebSocketListener(BrockerBase):
             return
         self._stop.set()
         ws = self._subscriber
-        if ws is not None:
+        if isinstance(ws, Connection):
             ws.close()
         if self._thread is not threading.current_thread():
             self._thread.join(timeout=5)

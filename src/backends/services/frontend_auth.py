@@ -1,6 +1,8 @@
 """Authenticate frontend transport before dispatching HTTP and WebSocket requests."""
 
 import asyncio
+import secrets
+from . import launch
 import json
 from . import deployment, local_identity, client_sessions
 import time
@@ -202,6 +204,7 @@ class FrontendAuth:
         self.keys = Keys()
 
     async def __call__(self, scope, receive, send):
+        nonce = None
         ws = scope["type"] == "websocket"
         server_id = None
         if (
@@ -221,6 +224,11 @@ class FrontendAuth:
                 if opening["type"] != "websocket.connect":
                     return
                 await send({"type": "websocket.accept"})
+                if online:
+                    nonce = secrets.token_urlsafe(32)
+                    await send(
+                        {"type": "websocket.send", "text": json.dumps({"nonce": nonce})}
+                    )
                 frame = await asyncio.wait_for(receive(), timeout=5)
                 raw = frame["text"]
                 if len(raw) > 16384:
@@ -270,19 +278,29 @@ class FrontendAuth:
 
                 receive = replay_body
             info = packet["info"]
-            if not UUID(info["connection_id"]).int:
-                raise ValueError("Invalid connection")
             claims: dict
             if online:
                 claims = await run_in_threadpool(
                     verify, info["frontend_token"], self.keys, config
                 )
-                if claims.get("backend_id") != str(deployment.provider.id) or any(
+                if not claims.get("cnf", {}).get("jkt") or any(
                     claims[k] != info[k] for k in ("frontend_id", "instance_id")
                 ):
                     raise ValueError("Grant mismatch")
+                result = await run_in_threadpool(
+                    launch.authorize,
+                    claims,
+                    info,
+                    scope["path"],
+                    "GET" if ws else scope["method"],
+                    nonce,
+                )
+                if result is not None:
+                    return await JSONResponse(result)(scope, receive, send)
             else:
                 claims = await run_in_threadpool(local_identity.validate, info)
+            if not UUID(info["connection_id"]).int:
+                raise ValueError("Invalid connection")
             server_id = UUID(info["server_id"])
             if ws:
                 if QueryParams(scope["query_string"]).getlist("server_id") != [
@@ -342,6 +360,8 @@ class FrontendAuth:
                             owns, claims, server_id
                         ):
                             break
+                        if not done and online:
+                            await run_in_threadpool(launch.status, claims, info)
                         if not done and not online:
                             try:
                                 await run_in_threadpool(local_identity.validate, info)
@@ -349,7 +369,7 @@ class FrontendAuth:
                                 break
                     if subscription.done():
                         return await subscription
-            except TimeoutError:
+            except (TimeoutError, httpx.HTTPError, ValueError):
                 pass
             finally:
                 if not subscription.done():

@@ -360,3 +360,14 @@ CREATE TABLE common.session_personas (
  issuer text NOT NULL, attributes jsonb NOT NULL,
  PRIMARY KEY(owner_id,partner_id,namespace_id)
 );
+
+CREATE TABLE common.device_proofs (
+ thumbprint text NOT NULL, proof_id uuid NOT NULL,
+ expires_at timestamptz NOT NULL, PRIMARY KEY(thumbprint,proof_id)
+);
+CREATE INDEX device_proof_expiry ON common.device_proofs(expires_at);
+CREATE TABLE common.launch_checks (
+ token_id uuid PRIMARY KEY, backend_id uuid NOT NULL,
+ public_origin text NOT NULL, expires_at timestamptz NOT NULL
+);
+CREATE INDEX launch_check_expiry ON common.launch_checks(expires_at);

@@ -54,6 +54,7 @@ class BackendClient:
             info["login_request_id"] = info.get("login_request_id") or str(uuid4())
             data = dict(payload["data"])
             if CONFIG.frontend.backend.secure:
+                info["dpop_proof"] = grant.proof(url, info["frontend_token"])
                 if data.get("platform_code"):
                     info["authenticator"] = data.pop("platform_code")
                 elif (

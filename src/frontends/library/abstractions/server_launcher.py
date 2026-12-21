@@ -238,7 +238,7 @@ class ServicesFactory:
             # Check ownership before opening routed WebSockets or serving games.
             self._run_post_tasks()
             self._launch_servers()
-            print("Server successfully launched.")
+            print("Server successfully launched.", flush=True)
             print("Press ctr+c to Quit")
             self._keep_running()
             if grant.logout_requested and grant.shared:

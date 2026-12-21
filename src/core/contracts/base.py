@@ -10,6 +10,7 @@ class ClientInfo(BaseModel):
     model_config = ConfigDict(extra="forbid")
     server_id: UUID
     frontend_id: UUID | None = None
+    dpop_proof: str | None = Field(default=None, repr=False, max_length=4096)
     frontend_token: str | None = Field(default=None, repr=False, max_length=8192)
     instance_id: UUID | None = None
     connection_id: UUID | None = None

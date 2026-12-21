@@ -438,3 +438,5 @@ GameSpy's `quic_relay` is distinct from the shared relay service.
 - Share one active ClientSession per logical Backend and user across games, services and replicas. Validate each launch binding separately. A service disconnect only detaches that connection. Explicit global sign-out revokes the shared session.
 - Keep all shared identity, lease, routing and event state in PostgreSQL. Do not introduce Redis, sticky sessions or server account authentication. Keep local activity off UniSpyNet.
 - Preserve Chat and QR forwarding and keep protocol calculations on the player device. Use explicit account links and verified personas. Never infer ownership from a nickname.
+- Online launches use a device-bound DPoP JWT. Never take a Backend ID from the launcher or export the device private key. Keep launch identity stable through renewal. Only UniSpyNet may bind a launch to an approved cluster.
+- Use the approved public HTTPS origin, fresh proofs and PostgreSQL replay protection. The internal request.info envelope carries online proofs. Keep Local enrollment and opaque credentials independent of the platform.

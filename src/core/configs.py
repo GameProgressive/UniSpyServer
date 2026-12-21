@@ -82,7 +82,6 @@ class BackendConfig(BaseModel):
 class BackendEndpoint(BaseModel):
     url: str
     mode: Literal["local", "unispynet"] = "local"
-    backend_id: str | None = None
     tls: bool = False
     ca_file: str | None = None
 
