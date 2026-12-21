@@ -377,10 +377,11 @@ goes to the backend.
 Point `mas.users_file` at the prepared file or use its comma-separated entries in
 `mas.users`. Use fresh records for the new storage format.
 
-For a pre-SCJ1 ATLAS row, export the binary snapshot and connection ID. Convert it
-on the frontend and replace that row's snapshot with the successful output only
-if the original row has not changed. Retain a backup. The backend rejects
-unconverted binary reports and never scores them as verified data.
+Prepare legacy ATLAS reports on the frontend using the original binary report
+and connection ID. The converter emits a JSON object. Store its `snapshot`
+array in the JSONB column and its `report_digest` string in the text column
+of the same connection in one transaction. Keep a backup of the original
+data. The current schema requires both fields for submitted reports.
 
 Supply the frontend
 MD5 value in `gamespy.gcd_keys.key_hash` or `gamespy.arcade_service_files.md5`

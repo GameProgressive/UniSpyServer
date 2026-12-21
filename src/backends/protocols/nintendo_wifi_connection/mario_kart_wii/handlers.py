@@ -20,12 +20,8 @@ from .requests import MKWRaceRequest
 from .responses import MKWRaceResponse
 from .soap import soap
 
-SOAP_PATH = "/RaceService/NintendoRacingService.asmx"
 ADMIN = "/internal/mkw-race/"
 TOKEN = "UNISPY_MKW_RACE_INTERNAL_TOKEN"
-DOWNLOAD = re.compile(
-    r"(maindl|messagedl)_([A-Za-z0-9-]{1,16})_([A-Za-z0-9-]{1,16})\.ashx"
-)
 
 
 def _download(db: Session, request: fnt.MKWRaceRequest) -> MKWRaceResult:
@@ -107,7 +103,7 @@ def _artifact(db: Session, request: Request, resource: str, data: dict) -> None:
     payload = b""
     if resource == "download-artifacts":
         name = data["file_name"]
-        if not DOWNLOAD.fullmatch(name):
+        if not name or "/" in name or len(name) > 128:
             raise ValueError
         if request.method == "POST":
             payload = request.asset
@@ -126,15 +122,13 @@ def _artifact(db: Session, request: Request, resource: str, data: dict) -> None:
             payload = request.asset
             if payload is None:
                 raise ValueError
-            if len(payload) > 0x39C0:
-                raise ValueError
+
         else:
             name = "ghosts" + suffix
             payload = request.asset
             if payload is None:
                 raise ValueError
-            if len(payload) > 1324:
-                raise ValueError
+
     params = {
         "game": data["game_id"],
         "name": name,
@@ -329,10 +323,4 @@ class MKWRaceHandler(HandlerBase[MKWRaceRequest]):
                 return MKWRaceResult(status=400)
         if request.download is not None:
             return _download(db, request)
-        if request.path != SOAP_PATH:
-            return MKWRaceResult(status=404)
-        if request.method != "POST" or request.path != SOAP_PATH:
-            return MKWRaceResult(status=405)
-        if len(request.body) > 2 * 1024**2:
-            return MKWRaceResult(status=413)
         return soap(db, request)

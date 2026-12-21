@@ -111,27 +111,19 @@ class Team17Handler(HandlerBase[Team17Request]):
         self._result = self._process(self._session, self._request.data)
 
     def _process(self, db: Session, request: fnt.Team17Request) -> Team17Result:
-        if request.method not in ("GET", "HEAD"):
-            return Team17Result(status=405)
-        try:
-            host = normalize_host(request.headers["host"])
-        except (KeyError, ValueError):
-            return Team17Result(status=400)
         row = storage.select_content_resources(
             db,
             {
-                "host": host,
-                "path": normalize_path(request.path),
-                "head": request.method == "HEAD",
+                "host": request.host,
+                "path": request.resource,
+                "head": request.metadata_only,
             },
         ).one_or_none()
         if not row:
             return Team17Result(status=404)
         return Team17Result(
-            body=bytes(row.body) if row.body is not None else b"",
-            headers={
-                "Content-Length": str(row.length),
-                "Content-Type": row.content_type,
-                "Cache-Control": row.cache_control,
-            },
+            body=bytes(row.body or b""),
+            length=row.length,
+            media_type=row.content_type,
+            cache_policy=row.cache_control,
         )

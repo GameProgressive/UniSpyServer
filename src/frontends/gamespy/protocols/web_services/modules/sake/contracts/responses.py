@@ -6,8 +6,10 @@ from ..abstractions.contracts import (
     ResponseBase,
 )
 from ..aggregates.enums import (
+    CommandName,
     SakeCode,
 )
+from ..aggregates.exceptions import SakeException
 from ..aggregates.utils import (
     RecordConverter,
 )
@@ -67,6 +69,15 @@ class DeleteRecordResponse(ResponseBase):
 
 
 def _records(command: str, rows: list[dict], fields: list[str]) -> SoapEnvelop:
+    remaining = 32 * 1024**2
+    for row in rows:
+        remaining -= sum(
+            128 + 6 * len(str(row[key]["value"]).encode()) for key in fields
+        )
+        if remaining < 0:
+            raise SakeException(
+                SakeCode.DATABASE_UNAVAILABLE.value, CommandName(command)
+            )
     content = SoapEnvelop(f"{command}Response")
     content.add(f"{command}Result", SakeCode.SUCCESS.value)
     content.add("values")

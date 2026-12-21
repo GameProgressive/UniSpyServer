@@ -21,6 +21,7 @@ from .requests import (
     GetProfileIdRequest,
     NewGameRequest,
     SetPlayerDataRequest,
+    StatisticsRequestEnvelope,
     UpdateGameRequest,
 )
 from .responses import (
@@ -29,7 +30,9 @@ from .responses import (
     GetPlayerDataResponse,
     GetProfileIdResponse,
     SetPlayerDataResponse,
+    StatisticsResponse,
 )
+from .statsmaster import render
 
 
 class AuthGameHandler(HandlerBase):
@@ -118,16 +121,13 @@ class GetPlayerDataHandler(HandlerBase):
 
         if self.computed is not None:
             req = self._request.data
-            values = {
-                k: v
-                for k, v in self.computed.items()
-                if req.is_get_all_data or k in req.keys
-            }
+            package, values = self.computed
             self._result = GetPlayerDataResult(
                 local_id=req.local_id,
                 profile_id=req.profile_id,
                 data="",
                 values=values,
+                package=package,
                 modified=datetime.now(timezone.utc),
             )
             return
@@ -224,11 +224,6 @@ class UpdateGameHandler(HandlerBase):
 
     def _data_operate(self) -> None:
         data.save_snapshot(self._session, self._request.data)
-
-
-from .requests import StatisticsRequestEnvelope
-from .responses import StatisticsResponse
-from .statsmaster import render
 
 
 class StatisticsHandler(HandlerBase[StatisticsRequestEnvelope]):

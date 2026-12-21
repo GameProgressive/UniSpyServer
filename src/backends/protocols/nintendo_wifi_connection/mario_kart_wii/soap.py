@@ -30,7 +30,7 @@ ACTIONS = RANKINGS | {
 
 
 def _scope(
-    db: Session, game: int, course: int, *, reading: bool = False
+    db: Session, game: int, course: int, *, reading: bool = False, alias: int = 0
 ) -> tuple[int, int, int] | None:
     """Resolve direct and PAL event alias keys, rejecting conflicting locale rows."""
     if course < 32:
@@ -64,7 +64,7 @@ def _scope(
             )
         )
         .with_for_update(read=True, of=[DwcMkwActive, DwcMkwCompetitions]),
-        {"game": game, "course": course, "alias": course - 63 if reading else 0},
+        {"game": game, "course": course, "alias": alias},
     ).all()
     if not rows:
         return course, 0, 0
@@ -186,7 +186,7 @@ def _ghost(db: Session, command: fnt.RaceCommand) -> None:
 def _rankings(db: Session, command: fnt.RaceCommand, result: dict) -> None:
     game, region, course = command.game_id, command.region_id, command.course_id
     profile, action = command.profile_id, command.command_name
-    scope = _scope(db, game, course, reading=True)
+    scope = _scope(db, game, course, reading=True, alias=command.event_alias)
     rows = []
     if scope:
         # Calculate worldwide/regional positions before narrowing the result
@@ -339,9 +339,11 @@ def soap(db: Session, request: fnt.MKWRaceRequest) -> MKWRaceResult:
     try:
         with db.begin_nested():
             _run(db, request, result)
-        code = 0
+        outcome = "ok"
     except ValueError:
-        code = 7
+        outcome = "invalid"
     except SQLAlchemyError:
-        code = 6
-    return MKWRaceResult(command_name=action, code=code, **(result if not code else {}))
+        outcome = "unavailable"
+    return MKWRaceResult(
+        command_name=action, outcome=outcome, **(result if outcome == "ok" else {})
+    )

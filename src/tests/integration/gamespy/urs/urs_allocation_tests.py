@@ -19,7 +19,6 @@ from backends.protocols.gamespy.nat_negotiation import requests as nat_api
 from core.configs import CONFIG
 from core.contracts.base import ClientInfo
 from core.contracts.chat.exceptions import NoSuchChannelException
-from core.contracts.nat_negotiation.base import MAGIC_DATA
 from core.contracts.nat_negotiation.enums import (
     CommandName,
     ConnectPacketStatus,
@@ -31,6 +30,9 @@ from core.contracts.nat_negotiation.requests import ReportRequest
 from core.settings import runtime_options
 from frontends.gamespy.protocols.chat.contracts import requests as irc
 from frontends.gamespy.protocols.chat.contracts.responses import RelayResponse
+from frontends.gamespy.protocols.nat_negotiation.abstractions.contracts import (
+    MAGIC_DATA,
+)
 from frontends.gamespy.protocols.nat_negotiation.contracts import requests as packets
 from frontends.gamespy.protocols.nat_negotiation.contracts.responses import (
     ConnectResponse,

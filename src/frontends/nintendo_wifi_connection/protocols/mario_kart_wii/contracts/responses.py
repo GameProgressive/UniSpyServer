@@ -59,7 +59,7 @@ def build_reply(data: results.MKWRaceResult) -> Response:
         response if action in RANKINGS else ET.SubElement(response, action + "Result")
     )
     code = result if action == "SubmitGhost" else ET.SubElement(result, "responseCode")
-    code.text = str(data.code)
+    code.text = {"ok": "0", "invalid": "7", "unavailable": "6"}[data.outcome]
     payload = data.model_dump(exclude_none=True)
     if "rankings" in payload:
         rows = payload["rankings"]

@@ -1,11 +1,12 @@
+import base64
+import json
 import re
+import secrets
 import struct
 import zlib
-import secrets
-import json
-import base64
 from email.message import Message
 from email.parser import HeaderParser
+from urllib.parse import unquote_to_bytes
 
 from core.contracts.gateway import Request, Response
 from core.contracts.tony_hawk import (
@@ -19,7 +20,6 @@ from core.contracts.tony_hawk import HOST2 as HOST2
 from core.contracts.tony_hawk import MAX_FILE as MAX_FILE
 from core.contracts.tony_hawk import UPLOAD as UPLOAD
 from core.contracts.tony_hawk import Upload as Metadata
-from urllib.parse import unquote_to_bytes
 
 _ESCAPE = "\ue000"
 
@@ -252,8 +252,28 @@ def exchange(name, request: Request, call) -> Response:
     except ValueError:
         return Response(status=400)
     command = Command(asset_host=host, asset_path=asset_path)
+    if host not in (HOST, HOST2):
+        return Response(status=404)
+    if request.path == UPLOAD:
+        if request.method != "POST":
+            return Response(status=405)
+        command.operation = "upload"
+    elif request.method not in ("GET", "HEAD"):
+        return Response(status=405)
+    else:
+        command.root, _, suffix = asset_path[1:].partition("/")
+        if suffix == "Community/dir_list.txt":
+            command.vault = "public"
+        elif suffix == "uploads.txt":
+            command.vault = "pending"
+        else:
+            filename = suffix.removeprefix("Community/").split(":", 1)[0]
+            if re.fullmatch(r"[a-zA-Z0-9.]{1,23}", filename):
+                command.vault = "file"
+                command.file_name = filename
+                command.review = not suffix.startswith("Community/")
     body = b""
-    if request.path == UPLOAD and request.method == "POST":
+    if command.operation == "upload":
         if len(request.body) > MAX_REQUEST:
             return Response(status=413)
         try:
@@ -273,6 +293,20 @@ def exchange(name, request: Request, call) -> Response:
             # Invalid attempts still count against the backend quota.
             body = b""
     reply = call(request.model_copy(update={"body": body}), command)
+    vault_file = reply.headers.pop("X-UniSpy-Vault", None)
+    if reply.status == 200:
+        plain = not vault_file and (
+            asset_path.endswith(".txt") or command.operation == "upload"
+        )
+        reply.headers.update(
+            {
+                "Content-Type": "text/plain; charset=windows-1252"
+                if plain
+                else "application/octet-stream",
+                "Cache-Control": "no-store",
+                "X-Content-Type-Options": "nosniff",
+            }
+        )
     if reply.headers.pop("X-UniSpy-Motd", None) == "1":
         try:
             data = json.loads(reply.body)

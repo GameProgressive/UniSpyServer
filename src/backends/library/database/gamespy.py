@@ -10,7 +10,6 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
-    LargeBinary,
     SmallInteger,
     String,
     Text,
@@ -366,7 +365,8 @@ class AtlasConnection(GameSpyBase):
         ForeignKey("gamespy.atlas_sessions.id")
     )
     profile_id: Mapped[int]
-    snapshot: Mapped[bytes | None] = mapped_column(LargeBinary)
+    snapshot: Mapped[list | None] = mapped_column(JSONB(none_as_null=True))
+    report_digest: Mapped[str | None]
     submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     __table_args__ = (
         UniqueConstraint("session_id", "profile_id"),

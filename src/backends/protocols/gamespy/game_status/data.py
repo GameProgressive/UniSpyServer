@@ -57,9 +57,6 @@ def save_snapshot(
             game_data={
                 "stream": req.stream_id,
                 "done": False,
-                "challenge": req.challenge
-                if isinstance(req, fnt.NewGameRequest)
-                else None,
             },
         )
         session.add(row)
@@ -67,8 +64,7 @@ def save_snapshot(
         row.game_data = {
             "stream": req.stream_id,
             "done": req.is_done,
-            "challenge": row.game_data.get("challenge"),
-            "fields": req.fields,
+            "match": req.match.model_dump() if req.match else None,
             "disk_log": req.is_local_storage,
         }
         row.update_time = datetime.now(UTC).replace(tzinfo=None)

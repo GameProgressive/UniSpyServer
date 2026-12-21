@@ -1,4 +1,5 @@
 """Incremental stream framing. One decoder per connection."""
+
 from collections.abc import Iterator
 
 

@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import Field
 
 from .base import ResultBase
@@ -11,12 +13,29 @@ class SocialCommand(SocialRequest):
     profile: int
 
 
+type Failure = Literal[
+    "unauthorized",
+    "revoke_invalid",
+    "revoke_failed",
+    "delete_invalid",
+    "delete_failed",
+    "invalid_user",
+    "invalid_profile",
+    "remove_failed",
+    "unavailable",
+    "invalid_message",
+    "delivery_failed",
+    "block_failed",
+    "unblock_failed",
+]
+
+
 class SocialResult(ResultBase):
     recipients: list[int] = Field(default_factory=list)
     kind: int = 0
     message: str = ""
     status: dict[str, str] = Field(default_factory=dict)
-    error: int = 0
+    error: Failure | None = None
     quiet_flags: int = 0
 
 
@@ -42,4 +61,4 @@ class BuddyEvent(SocialNotificationResult):
 
 class BuddyEventsResult(ResultBase):
     events: list[BuddyEvent] = Field(default_factory=list)
-    error: int = 0
+    error: Failure | None = None

@@ -8,10 +8,9 @@ from sqlalchemy.orm import Session, aliased
 
 import core.contracts.relay_requests as fnt
 from backends.library.database.common import RelayLease
+from backends.services.relay.policy import plan
 from core.contracts.relay import address
 from core.settings import runtime_options
-
-from core.relay_policy import plan
 
 # A fresh allocation can replace an expired ID. A renewal can never insert it.
 incoming = pg.insert(RelayLease).values(

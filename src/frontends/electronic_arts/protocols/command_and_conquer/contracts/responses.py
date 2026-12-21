@@ -12,6 +12,8 @@ class CNCOnlineResponse(ResponseBase):
         super().__init__(result)
 
     def build(self) -> None:
+        if self._result.modified:
+            self._result.headers["Last-Modified"] = self._result.modified
         self.sending_buffer = Response.model_validate(
             self._result, from_attributes=True
         )

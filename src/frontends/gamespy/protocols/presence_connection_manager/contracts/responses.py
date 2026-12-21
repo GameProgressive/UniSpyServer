@@ -1,10 +1,10 @@
-from frontends.verification.buddy import sign
 from typing import final
 
 from frontends.gamespy.library.extentions.gamespy_ramdoms import (
     StringType,
     generate_random_string,
 )
+from frontends.verification.buddy import sign
 
 from ..abstractions.contracts import (
     ResponseBase,
@@ -137,7 +137,7 @@ class BlockListResponse(ResponseBase):
         # \blk\< num in list >\list\< profileid list - comma delimited >\final\
         self.sending_buffer = f"\\blk\\{len(self._result.profile_ids)}\\list\\"
         self.sending_buffer += ",".join(str(pid) for pid in self._result.profile_ids)
-        self.sending_buffer += f"\\final\\"
+        self.sending_buffer += "\\final\\"
 
 
 class BuddyListResponse(ResponseBase):
@@ -151,7 +151,7 @@ class BuddyListResponse(ResponseBase):
         # \bdy\< num in list >\list\< profileid list - comma delimited >\final\
         self.sending_buffer = f"\\bdy\\{len(self._result.profile_ids)}\\list\\"
         self.sending_buffer += ",".join(str(pid) for pid in self._result.profile_ids)
-        self.sending_buffer += f"\\final\\"
+        self.sending_buffer += "\\final\\"
 
 
 # region Buddy Message (no operation id needed)
@@ -325,6 +325,23 @@ class RegisterNickResponse(ResponseBase):
         self.sending_buffer = f"\\rn\\\\id\\{self._result.operation_id}\\final\\"
 
 
+ERROR_CODES = {
+    "unauthorized": 4,
+    "revoke_invalid": 0xF00,
+    "revoke_failed": 0xF01,
+    "delete_invalid": 0xC00,
+    "delete_failed": 0xC01,
+    "invalid_user": 0x501,
+    "invalid_profile": 0x401,
+    "remove_failed": 0xB01,
+    "unavailable": 0x901,
+    "invalid_message": 0x900,
+    "delivery_failed": 0x903,
+    "block_failed": 0x1201,
+    "unblock_failed": 0x1301,
+}
+
+
 class SocialErrorResponse(ResponseBase):
     _result: SocialResult
 
@@ -334,9 +351,7 @@ class SocialErrorResponse(ResponseBase):
 
     def build(self) -> None:
         result = self._result
-        self.sending_buffer = (
-            f"\\error\\\\err\\{result.error}\\id\\{result.operation_id}\\final\\"
-        )
+        self.sending_buffer = f"\\error\\\\err\\{ERROR_CODES[result.error or 'unauthorized']}\\id\\{result.operation_id}\\final\\"
 
 
 class DeleteProfileResponse(ResponseBase):

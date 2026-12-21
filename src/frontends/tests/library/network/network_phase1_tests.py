@@ -8,7 +8,6 @@ from unittest.mock import Mock, patch
 
 import requests
 
-from core.framing import FrameBuffer
 from frontends.gamespy.library.abstractions.connections import (
     NetworkServiceBase,
     WorkerMixin,
@@ -17,6 +16,7 @@ from frontends.gamespy.library.exceptions.general import UniSpyException
 from frontends.gamespy.library.network.backend_client import BackendClient
 from frontends.gamespy.library.network.tcp_handler import TcpConnection
 from frontends.gamespy.protocols.game_status.aggregates.gscrypt import GSCrypt
+from frontends.library.network.framing import FrameBuffer
 
 
 class NetworkTests(unittest.TestCase):

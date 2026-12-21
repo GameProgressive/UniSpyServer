@@ -1,5 +1,7 @@
 from socket import inet_ntoa
 
+from pydantic import Field
+
 import core.contracts.server_browser.v2.requests as fnt
 
 from ..abstractions.contracts import (
@@ -16,6 +18,9 @@ from ..aggregates.exceptions import (
 
 
 class ServerListRequest(fnt.ServerListRequest, RequestBase):
+    client_challenge: str = Field(exclude=True)
+    update_option: ServerListUpdateOption = Field(exclude=True)
+
     @staticmethod
     def gs_parse(raw_request: bytes) -> "ServerListRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -42,9 +47,9 @@ class ServerListRequest(fnt.ServerListRequest, RequestBase):
 
         remain_data = remain_data[8:]
         filter_index = remain_data.index(0)
-        data_dict["filter"] = None
-        if filter_index > 0:
-            data_dict["filter"] = remain_data[:filter_index].decode()
+        from ...filters import parse_filter
+
+        data_dict["conditions"] = parse_filter(remain_data[:filter_index].decode())
         remain_data = remain_data[filter_index + 1 :]
 
         keys_index = remain_data.index(0)
@@ -69,6 +74,10 @@ class ServerListRequest(fnt.ServerListRequest, RequestBase):
             if len(remain_data) != 4:
                 raise SBException("The max number of server is incorrect.")
             data_dict["max_servers"] = int.from_bytes(remain_data, "little")
+        if data_dict["update_option"] & ServerListUpdateOption.PUSH_UPDATES:
+            from .results import PUSH_KEYS
+
+            data_dict["extra_keys"] = [key for key, _ in PUSH_KEYS]
         data = ServerListRequest(**data_dict)
         return data
 

@@ -1,6 +1,8 @@
 import hashlib
 import hmac
 
+from pydantic import Field
+
 import core.contracts.game_status.requests as fnt
 from frontends.gamespy.library.title_keys import TITLE_KEYS
 
@@ -116,6 +118,8 @@ class GetProfileIdRequest(fnt.GetProfileIdRequest, RequestBase):
 
 
 class NewGameRequest(fnt.NewGameRequest, RequestBase):
+    challenge: str | None = Field(default=None, exclude=True)
+
     @staticmethod
     def gs_parse(raw_request: str) -> "NewGameRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -124,6 +128,8 @@ class NewGameRequest(fnt.NewGameRequest, RequestBase):
         data_dict["session_key"] = data.request_dict.get("sesskey")
         data_dict["challenge"] = data.request_dict.get("challenge")
         data_dict["connection_id"] = int(data.request_dict.get("connid", 0))
+        if data_dict["session_key"] is None and data_dict["challenge"] is None:
+            raise GSException("Authentication info missing")
         data = NewGameRequest(**data_dict)
         return data
 
@@ -146,6 +152,8 @@ class SetPlayerDataRequest(fnt.SetPlayerDataRequest, RequestBase):
 
 
 class UpdateGameRequest(fnt.UpdateGameRequest, RequestBase):
+    fields: dict[str, str] | None = Field(default=None, exclude=True)
+
     @staticmethod
     def gs_parse(raw_request: str) -> "UpdateGameRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -164,6 +172,13 @@ class UpdateGameRequest(fnt.UpdateGameRequest, RequestBase):
         data = UpdateGameRequest(**data_dict)
         if data.fields and data.connection_id:
             data.verify_players()
+        if data.fields:
+            from .match import normalize
+
+            try:
+                data.match = normalize(data.fields)
+            except ValueError:
+                data.match = None
         return data
 
     def verify_players(self, challenge: str | None = None) -> None:

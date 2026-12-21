@@ -44,7 +44,7 @@ class SocialHandler(HandlerBase):
             or sub.profile_id != req.profile
             or resolve(req.ticket, db) != req.profile
         ):
-            result.error = 4
+            result.error = "unauthorized"
             return
         p = db.query(Profiles).filter_by(id=req.profile).with_for_update().one()
         if cmd == CommandName.QUIET:
@@ -58,7 +58,7 @@ class SocialHandler(HandlerBase):
                 or len(target) > 10
                 or int(target) > 2147483647
             ):
-                result.error = 0xF00
+                result.error = "revoke_invalid"
                 return
             removed = (
                 db.query(Friendlist)
@@ -70,7 +70,7 @@ class SocialHandler(HandlerBase):
                 .delete()
             )
             if not removed:
-                result.error = 0xF01
+                result.error = "revoke_failed"
                 return
             result.kind = 6
             result.recipients = [int(target)]
@@ -78,7 +78,7 @@ class SocialHandler(HandlerBase):
             return
         if cmd == CommandName.DELPROFILE:
             if f.get("namespaceid", str(sub.namespace_id)) != str(sub.namespace_id):
-                result.error = 0xC00
+                result.error = "delete_invalid"
                 return
             # Serialize sibling deletions before checking the last profile.
             db.query(Users).filter_by(id=p.user_id).with_for_update().one()
@@ -91,7 +91,7 @@ class SocialHandler(HandlerBase):
                 )
             )
             if not scope.filter(Profiles.id != p.id).first():
-                result.error = 0xC01
+                result.error = "delete_failed"
                 return
             for relation in (Friendlist, Blacklist):
                 db.query(relation).filter(
@@ -128,7 +128,7 @@ class SocialHandler(HandlerBase):
                     is_managed(db, user.id)
                     or not game_auth.allows_password(user.account_grant)
                 ) and (email != user.email or req.password_hash):
-                    result.error = 0x501
+                    result.error = "invalid_user"
                     return
                 if (
                     not email
@@ -137,17 +137,17 @@ class SocialHandler(HandlerBase):
                     .filter(Users.email == email, Users.id != user.id)
                     .first()
                 ):
-                    result.error = 0x501
+                    result.error = "invalid_user"
                     return
                 if user.email != email:
                     user.email = email
                     user.email_verified = False
                 if req.password_hash and req.password_hash.startswith(game_auth.PREFIX):
-                    result.error = 0x501
+                    result.error = "invalid_user"
                     return
                 if req.password_hash:
                     if not req.grant_envelope:
-                        result.error = 0x501
+                        result.error = "invalid_user"
                         return
                     user.grant_envelope = req.grant_envelope
                     user.account_grant = req.password_hash
@@ -171,7 +171,7 @@ class SocialHandler(HandlerBase):
                     )
                     .first()
                 ):
-                    result.error = 0x401
+                    result.error = "invalid_profile"
                     return
                 if unique:
                     if (
@@ -183,7 +183,7 @@ class SocialHandler(HandlerBase):
                         )
                         .first()
                     ):
-                        result.error = 0x401
+                        result.error = "invalid_profile"
                         return
                     sub.unique_nick = unique
                 p.nick = nick
@@ -212,7 +212,7 @@ class SocialHandler(HandlerBase):
                     .scalar()
                 )
             if not target or not roster.filter_by(target_id=target).first():
-                result.error = 0xB01
+                result.error = "remove_failed"
                 return
             db.query(Friendlist).filter(
                 Friendlist.namespace_id == sub.namespace_id,
@@ -266,7 +266,7 @@ class SocialHandler(HandlerBase):
         target = int(f.get("t") or f.get("profileid") or 0)
         recipients = ChatService.whisper(target, routes)
         if not recipients:
-            result.error = 0x901
+            result.error = "unavailable"
             return
         if cmd == CommandName.PINVITE:
             product = int(f.get("productid", 0))
@@ -281,7 +281,7 @@ class SocialHandler(HandlerBase):
         elif cmd == CommandName.BM:
             result.kind = int(f.get("bm") or 1)
             if result.kind not in (1, 5, 102, 103):
-                result.error = 0x900
+                result.error = "invalid_message"
                 return
             result.message = f.get("msg", "")
         else:

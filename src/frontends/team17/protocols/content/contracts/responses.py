@@ -12,6 +12,13 @@ class Team17Response(ResponseBase):
         super().__init__(result)
 
     def build(self) -> None:
+        row = self._result
+        if row.status == 200:
+            row.headers = {
+                "Content-Length": str(row.length),
+                "Content-Type": row.media_type,
+                "Cache-Control": row.cache_policy,
+            }
         self.sending_buffer = Response.model_validate(
             self._result, from_attributes=True
         )

@@ -8,6 +8,7 @@ from frontends.nintendo_wifi_connection.library.mii import validate_tracks
 
 from .mail import build_mail
 
+SOAP_PATH = "/RaceService/NintendoRacingService.asmx"
 DOWNLOAD = re.compile(
     r"(maindl|messagedl)_([A-Za-z0-9-]{1,16})_([A-Za-z0-9-]{1,16})\.ashx"
 )
@@ -15,7 +16,7 @@ DOWNLOAD = re.compile(
 
 def exchange(name, request, path, post):
     if request.path in (
-        "/RaceService/NintendoRacingService.asmx",
+        SOAP_PATH,
         "/RaceService/test.txt",
     ) and request.method in ("GET", "HEAD"):
         return Response(
@@ -23,6 +24,12 @@ def exchange(name, request, path, post):
             headers={"content-type": "text/plain; charset=utf-8"},
         )
     resource = request.path.removeprefix("/internal/mkw-race/")
+    if resource == "download-artifacts" and request.method in ("POST", "DELETE"):
+        try:
+            if not DOWNLOAD.fullmatch(json.loads(request.body)["file_name"]):
+                return Response(status=400)
+        except (TypeError, ValueError, KeyError, RecursionError):
+            return Response(status=400)
     if (
         request.method == "POST"
         and request.path.startswith("/internal/mkw-race/")
@@ -36,6 +43,8 @@ def exchange(name, request, path, post):
                 payload = base64.b64decode(
                     data["payload_base64"].strip(), validate=True
                 )
+                if len(payload) > 0x39C0:
+                    raise ValueError
                 if payload:
                     validate_tracks(payload)
             elif resource == "special-ghosts":
@@ -102,6 +111,13 @@ def exchange(name, request, path, post):
             except (ValueError, OverflowError, OSError, TypeError):
                 pass
         return reply
+    if not request.path.startswith("/internal/mkw-race/"):
+        if request.path != SOAP_PATH:
+            return Response(status=404)
+        if request.method != "POST":
+            return Response(status=405)
+        if len(request.body) > 2 * 1024**2:
+            return Response(status=413)
     if (
         request.path != "/internal/mkw-race/wc24-mail"
         or request.method != "POST"

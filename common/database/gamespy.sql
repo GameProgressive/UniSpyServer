@@ -175,7 +175,8 @@ CREATE TABLE gamespy.atlas_connections (
     id uuid NOT NULL,
     session_id uuid NOT NULL,
     profile_id integer NOT NULL,
-    snapshot bytea,
+    snapshot jsonb,
+    report_digest text,
     submitted_at timestamp with time zone
 );
 

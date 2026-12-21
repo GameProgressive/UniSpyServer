@@ -1,3 +1,7 @@
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
 import core.contracts.base as core
 from core.contracts.query_report.game_server_info import (
     GameServerInfo,
@@ -6,7 +10,6 @@ from core.contracts.query_report.game_server_info import (
 from .enums import (
     CommandName,
     GameServerFlags,
-    ServerListUpdateOption,
 )
 
 QUERY_REPORT_DEFAULT_PORT: int = 6500
@@ -22,6 +25,17 @@ class ResultBase(core.ResultBase):
     pass
 
 
+class Comparison(BaseModel):
+    field: str = Field(max_length=2048)
+    op: Literal["eq", "ne", "lt", "gt", "le", "ge", "like"]
+    value: str = Field(max_length=2048)
+    literal: bool
+    mask: int | None = None
+
+
+type Condition = Comparison | Literal["and", "or"]
+
+
 class ServerListUpdateOptionRequestBase(RequestBase):
     request_version: int
     protocol_version: int
@@ -30,10 +44,9 @@ class ServerListUpdateOptionRequestBase(RequestBase):
     query_options: int | None = None
     dev_game_name: str
     game_name: str
-    client_challenge: str
-    update_option: ServerListUpdateOption
+    extra_keys: list[str] = Field(default_factory=list, max_length=16)
     keys: list[str]
-    filter: str | None
+    conditions: list[Condition] = Field(default_factory=list, max_length=128)
     source_ip: str | None
     max_servers: int | None
 

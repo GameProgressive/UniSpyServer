@@ -149,7 +149,10 @@ class SessionHandler(LoginedHandlerBase):
         ):
             self._client.send(
                 SocialErrorResponse(
-                    SocialResult(operation_id=self._request.operation_id or 0, error=4)
+                    SocialResult(
+                        operation_id=self._request.operation_id or 0,
+                        error="unauthorized",
+                    )
                 )
             )
             raise ValueError("Invalid GP session")
@@ -377,7 +380,9 @@ class SocialHandler(LoginedHandlerBase):
         ):
             self._client.send(
                 SocialErrorResponse(
-                    SocialResult(error=4, operation_id=self._request.operation_id)
+                    SocialResult(
+                        error="unauthorized", operation_id=self._request.operation_id
+                    )
                 )
             )
             raise ValueError("Invalid GP session")
@@ -442,7 +447,9 @@ class SocialHandler(LoginedHandlerBase):
         if not delivered and result.kind and cmd != CommandName.REVOKE:
             self._client.send(
                 SocialErrorResponse(
-                    SocialResult(error=0x903, operation_id=result.operation_id)
+                    SocialResult(
+                        error="delivery_failed", operation_id=result.operation_id
+                    )
                 )
             )
 

@@ -23,10 +23,14 @@ class Crysis2Request(fnt.Crysis2Request, RequestBase):
                 data.resource, data.alternative = lookup(
                     unquote(data.path.removeprefix("/webdata/pc/"))
                 )
+                data.allow_fallback = data.alternative == "rss-English.xml"
+                data.use_overrides = data.resource == "datapatch.szxml"
             except ValueError:
                 pass
         if data.method == "POST" and data.pairs is not None:
             fields = dict(data.pairs)
+            data.metadata = fields if len(fields) == len(data.pairs) else None
+            data.media_type = data.headers.get("content-type")
             try:
                 data.flags = (
                     _flag(fields["isserver"]),
@@ -38,6 +42,8 @@ class Crysis2Request(fnt.Crysis2Request, RequestBase):
                 )
             except (KeyError, ValueError):
                 data.logical_file_id = None
+        data.operation = "upload" if data.method == "POST" else "download"
+        data.pairs = []
         return data
 
 

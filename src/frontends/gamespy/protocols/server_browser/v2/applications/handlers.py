@@ -24,6 +24,7 @@ from ..contracts.responses import (
     ServerMainListResponse,
 )
 from ..contracts.results import (
+    PUSH_KEYS,
     P2PGroupRoomListResult,
     PushKeysResult,
     ServerFullInfoListResult,
@@ -77,7 +78,7 @@ class ServerMainListHandler(ServerListUpdateOptionHandlerBase):
                 client.info.game_secret_key, self._request.client_challenge
             )
             client.send(self._response)
-            client.send(PushKeysResponse(PushKeysResult()))
+            client.send(PushKeysResponse(PushKeysResult(keys=PUSH_KEYS)))
             self._snapshot = _snapshot(self._result.servers_info)
             client.refresh = self.refresh
 

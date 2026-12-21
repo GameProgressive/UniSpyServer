@@ -1,6 +1,6 @@
-import secrets
 import hashlib
 import re
+import secrets
 
 from core.contracts.gateway import Request, Response
 from core.contracts.sony_computer_entertainment.svo import Command
@@ -62,6 +62,16 @@ def exchange(name, request: Request, call) -> Response:
                 status=403, headers={"content-type": "text/xml", "x-svomac": mac}
             )
         data.issued_token = secrets.token_hex(32)
+        data.operation = "login"
+    elif (
+        request.method == "GET"
+        and request.path == "/WARHAWK_SVML/account/Account_Logout.jsp"
+    ):
+        data.operation = "logout"
+    elif (
+        request.method == "GET" and request.path == "/WARHAWK_SVML/ticker/TickerStr.jsp"
+    ):
+        data.operation = "ticker"
     reply = call(
         request.model_copy(
             update={
@@ -72,8 +82,10 @@ def exchange(name, request: Request, call) -> Response:
         ),
         data,
     )
-    from .render import render
+    reply.headers.setdefault("content-type", "text/xml")
     from types import SimpleNamespace
+
+    from .render import render
 
     reply = render(
         SimpleNamespace(

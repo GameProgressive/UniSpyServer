@@ -7,7 +7,6 @@ from backends.library.database.atlas import AtlasStatistic as Stat
 from backends.library.database.atlas import AtlasStatQuery
 from core.contracts.web_services.altas.statistics import (
     SCOPES,
-    Scope,
     Standing,
     StatisticsRequest,
     StatisticsResult,
@@ -16,33 +15,6 @@ from core.contracts.web_services.altas.statistics import (
 
 from .data import profile_for
 from .submission import certificate_profile
-
-
-def _selection(
-    scope: Scope, params: dict[str, str]
-) -> tuple[list[int] | None, int, int]:
-    if scope == "Game":
-        if params:
-            raise ValueError("Global game stats have no parameters")
-        return [0], 0, 1
-    key = "teamid" if scope == "Team" else "profileid"
-    if set(params) == {key} or set(params) == {key + "s"}:
-        raw = next(iter(params.values()))
-        if len(raw) > 16384:
-            raise ValueError("Owner list too long")
-        ids = raw.split(",")
-        if len(ids) > (1 if key in params else 1000):
-            raise ValueError("Too many owners")
-        owners = [int(value) for value in ids]
-        if not all(0 <= value <= 4294967295 for value in owners):
-            raise ValueError("Invalid owner")
-        return owners, 0, len(owners)
-    if params and params.keys() != {"pageindex", "pagesize"}:
-        raise ValueError("Missing or unsupported page parameters")
-    page, size = int(params.get("pageindex", "1")), int(params.get("pagesize", "100"))
-    if not 1 <= page <= 4294967295 or not 1 <= size <= 1000:
-        raise ValueError("Invalid page")
-    return None, (page - 1) * size, size
 
 
 def standings(
@@ -65,7 +37,9 @@ def standings(
         if binding.scope != scope:
             return StatisticsResult(action=action, status=101)
         category = binding.category
-    ids, offset, size = _selection(scope, query.parameters)
+    ids, offset, size = query.owner_ids, query.offset, query.limit
+    if scope == "Game" and (ids != [0] or offset or size != 1):
+        raise ValueError
     ranked = (
         select(
             Stat.owner_id,
@@ -106,10 +80,7 @@ def statistics(request: StatisticsRequest, session: Session) -> StatisticsResult
         if "queryid" in query and not query["queryid"]:
             return StatisticsResult(action=request.command_name, status=102)
         parsed = StatsQuery.model_validate(query)
-        headers = request.raw_request.headers or {}
-        token = {k.lower(): v for k, v in headers.items()}.get("sessiontoken")
-        if token is not None and not isinstance(token, str):
-            return StatisticsResult(action=request.command_name, status=90)
+        token = request.session_token
         return standings(session, request, parsed, token or "")
     except (TypeError, ValueError):
         return StatisticsResult(action=request.command_name, status=2)

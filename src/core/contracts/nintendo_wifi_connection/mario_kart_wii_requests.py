@@ -12,6 +12,7 @@ class Score(Message):
 
 
 class RaceCommand(BaseModel):
+    event_alias: int = 0
     command_name: str = ""
     malformed: bool = False
     invalid_fields: bool = False

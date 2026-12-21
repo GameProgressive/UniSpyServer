@@ -46,6 +46,10 @@ contains only the shared forwarding contracts.
 
 ## Frontend deployment and trust boundaries
 
+- Parse Server Browser and SAKE filters, ATLAS paging, and indexed game statistics on the device. Send typed conditions, ranges and participant records. Backend authorizes owners and executes bounded queries and scoring rules.
+- Return observed NAT endpoints and relay eligibility to the requesting Frontend. Select the NAT strategy locally. Keep framing, game error codes, SDK field order, and HTTP response formatting in Frontend.
+- Store ATLAS snapshots as structured JSONB with a separate digest. Never reconstruct a binary report envelope on Backend.
+
 - Resolve game download paths, conditional responses, packet budgets and per-entry sizes in the existing Frontend. Persist normalized values and enforce business quotas in Backend. Keep Core limited to shared contracts.
 - Build the separate frontend and backend image targets. Preserve Chat and QR opaque message forwarding without interpreting the payload or calling Frontend from Backend.
 

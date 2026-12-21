@@ -1,4 +1,5 @@
 import re
+from email.utils import parsedate_to_datetime
 from urllib.parse import parse_qs
 
 from core.contracts.electronic_arts.packets import Ladder
@@ -73,9 +74,6 @@ def valid_report(body: bytes) -> bool:
     return True
 
 
-from email.utils import parsedate_to_datetime
-
-
 def _valid_asset(path: str, body: bytes, modified: str) -> bool:
     if not modified.isascii() or not modified.isprintable():
         return False
@@ -94,6 +92,13 @@ def _valid_asset(path: str, body: bytes, modified: str) -> bool:
     return True
 
 
+_ASSET = re.compile(
+    r"/(?:servserv/(?:generals|GeneralsZH)/[a-zA-Z0-9_.-]*\.txt"
+    r"|u/f/eagames/redalert3/patches/livesite/config\.txt"
+    r"|(?:ccgenerals|ccgenzh)/display\.html)"
+)
+
+
 def exchange(name, request, call):
     clean = request.model_copy(update={"query": "", "body": b""})
     data = Ladder()
@@ -107,9 +112,30 @@ def exchange(name, request, call):
             ).get("svcname", [])
         except ValueError:
             return Response(status=400)
+    if request.method == "TCP":
+        data.operation = "report"
+    elif request.method not in ("OPEN", "CLOSE"):
+        if request.method not in ("GET", "HEAD"):
+            return Response(status=405)
+        data.operation = "asset"
+        if request.path == "/software/launch/arcadecount2.dll":
+            if len(data.names) != 1:
+                return Response(status=400)
+            if data.names[0] not in {"ccgenerals", "ccgenzh"}:
+                return Response(status=404)
+            data.asset_key = f"{data.names[0]}/count.txt"
+        elif _ASSET.fullmatch(request.path):
+            data.asset_key = request.path[1:]
+        else:
+            return Response(status=404)
     reply = call(clean, data)
     if request.method in ("GET", "HEAD") and reply.status == 200:
         path = "/count.txt" if data.names else request.path
+        reply.headers["Content-Type"] = (
+            "text/html" if path.endswith(".html") else "text/plain"
+        )
+        reply.headers["Content-Length"] = str(len(reply.body))
+        reply.headers["Cache-Control"] = "no-cache"
         headers = {k.lower(): v for k, v in reply.headers.items()}
         if not _valid_asset(path, reply.body, headers.get("last-modified", "")):
             return Response(status=503)

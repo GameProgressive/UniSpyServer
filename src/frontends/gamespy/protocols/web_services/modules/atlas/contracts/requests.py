@@ -8,6 +8,33 @@ from ..abstractions.contracts import (
 )
 
 
+def _selection(
+    scope: fnt.Scope, params: dict[str, str]
+) -> tuple[list[int] | None, int, int]:
+    if scope == "Game":
+        if params:
+            raise ValueError("Global game stats have no parameters")
+        return [0], 0, 1
+    key = "teamid" if scope == "Team" else "profileid"
+    if set(params) == {key} or set(params) == {key + "s"}:
+        raw = next(iter(params.values()))
+        if len(raw) > 16384:
+            raise ValueError("Owner list too long")
+        ids = raw.split(",")
+        if len(ids) > (1 if key in params else 1000):
+            raise ValueError("Too many owners")
+        owners = [int(value) for value in ids]
+        if not all(0 <= value <= 4294967295 for value in owners):
+            raise ValueError("Invalid owner")
+        return owners, 0, len(owners)
+    if params and params.keys() != {"pageindex", "pagesize"}:
+        raise ValueError("Missing or unsupported page parameters")
+    page, size = int(params.get("pageindex", "1")), int(params.get("pagesize", "100"))
+    if not 1 <= page <= 4294967295 or not 1 <= size <= 1000:
+        raise ValueError("Invalid page")
+    return None, (page - 1) * size, size
+
+
 def _query(fields: dict) -> dict:
     params = fields.get("request", fields)
     if not isinstance(params, dict):
@@ -45,6 +72,14 @@ class StatisticsRequest(fnt.StatisticsRequest, RequestBase):
     def gs_parse(raw_request: HttpData) -> "StatisticsRequest":
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
-        data_dict["request_dict"] = _query(data.request_dict)
+        query = _query(data.request_dict)
+        try:
+            owners, offset, size = _selection(
+                fnt.SCOPES[data.command_name], query.pop("parameters", {})
+            )
+            query.update(owner_ids=owners, offset=offset, limit=size)
+        except (ValueError, KeyError, TypeError, AttributeError):
+            query = {}
+        data_dict["request_dict"] = query
         data = StatisticsRequest(**data_dict)
         return data

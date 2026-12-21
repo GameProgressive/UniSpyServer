@@ -29,7 +29,7 @@ class CreateGameHandler(CmdHandlerBase):
         import secrets
         from base64 import b64encode
 
-        fields = self.fields["frame"]["fields"]
+        fields = self.fields["attributes"]
         supplied = {
             k.upper(): fields.pop(k)
             for k in list(fields)
@@ -40,6 +40,9 @@ class CreateGameHandler(CmdHandlerBase):
         if len(secret) >= 2 and secret[0] == secret[-1] == '"':
             secret = secret[1:-1]
         fields["SECRET"] = secret.strip() or b64encode(secrets.token_bytes(64)).decode()
+        from frontends.electronic_arts.library.frames import check_theater_fields
+
+        check_theater_fields(fields)
         super()._data_operate()
 
 

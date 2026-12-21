@@ -32,6 +32,53 @@ class Switcher(OperationSwitcher):
         CommandName.USER: handlers.UserHandler,
     }
 
+    def decode_command(self, operation, command):
+        fields = dict(command.frame.fields) if command.frame else {}
+        fields.pop("TID", None)
+        raw = fields.pop("GID", "")
+        gid = 0
+        pid = ""
+        if operation in {
+            "GetGameData",
+            "UpdateGame",
+            "EnterGame",
+            "UpdatePlayer",
+            "PlayerEnter",
+            "PlayerLeave",
+        }:
+            if (
+                not raw.isascii()
+                or not raw.isdecimal()
+                or len(raw) > 19
+                or int(raw) >= 2**63
+            ):
+                raise self.protocol_error("Invalid game ID")
+            gid = int(raw)
+            pid = next(
+                (
+                    fields[k]
+                    for k in ("PID", "UID", "R-UID", "R-U-accid", "CID", "NAME")
+                    if fields.get(k, "").strip()
+                ),
+                "",
+            )
+        if operation == "CreateGame":
+            fields.setdefault("LID", "1")
+            fields.setdefault("AP", "0")
+            fields.setdefault("QUEUE-LENGTH", "0")
+        elif operation == "UpdateGame":
+            fields.pop("IP", None)
+        elif operation not in {
+            "EnterGame",
+            "UpdatePlayer",
+            "PlayerEnter",
+            "PlayerLeave",
+        }:
+            fields = {}
+        return self.api.Command(
+            operation=operation, game_id=gid, player_id=pid, attributes=fields
+        )
+
     def _process_raw_request(self):
         name, packet = self.name, self.packet
         from frontends.electronic_arts.library.frames import dispatch

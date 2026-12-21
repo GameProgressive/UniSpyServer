@@ -5,8 +5,6 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from core.settings import runtime_options
-
 from . import base as core
 
 Address = tuple[str, int]
@@ -25,18 +23,6 @@ def address(value: str) -> Address:
     ):
         raise ValueError("Expected a unicast IPv4 endpoint")
     return str(ip), int(port)
-
-
-def token() -> str:
-    value = runtime_options.get("UNISPY_URS_API_TOKEN", "")
-    if not (
-        len(value) >= 32
-        and value.isascii()
-        and value.isprintable()
-        and " " not in value
-    ):
-        raise ValueError("Set UNISPY_URS_API_TOKEN (32+ characters)")
-    return value
 
 
 class CreateRelay(BaseModel):

@@ -1,6 +1,6 @@
 """Typed ATLAS statistics API shared by the HTTP frontend and FastAPI."""
 
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -19,8 +19,6 @@ SCOPES: dict[Action, Scope] = {
 
 
 class StatisticsRequest(RequestBase):
-    new_session_id: str = ""
-    new_connection_id: str = ""
     command_name: Action
 
 
@@ -28,7 +26,11 @@ class StatsQuery(BaseModel):
     gameid: int = Field(ge=0, le=2147483647)
     version: int = Field(ge=0, le=4294967295)
     queryid: UUID | None = None
-    parameters: dict[str, str] = Field(default_factory=dict, max_length=16)
+    owner_ids: list[Annotated[int, Field(ge=0, le=4294967295)]] | None = Field(
+        default=None, max_length=1000
+    )
+    offset: int = Field(ge=0, le=4294967295000)
+    limit: int = Field(ge=1, le=1000)
 
 
 class Standing(BaseModel):

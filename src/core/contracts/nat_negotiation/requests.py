@@ -5,6 +5,7 @@ from .base import (
 from .enums import (
     NatClientIndex,
     NatPortMappingScheme,
+    NatPortType,
     NatType,
 )
 
@@ -54,6 +55,7 @@ class PreInitRequest(RequestBase):
 
 
 class ReportRequest(CommonRequestBase):
+    fallback_port: NatPortType | None = None
     is_nat_success: bool
     game_name: str
     nat_type: NatType

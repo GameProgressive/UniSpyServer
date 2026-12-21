@@ -67,6 +67,14 @@ class GetPlayerDataHandler(CmdHandlerBase):
         super()._data_operate()
         result = self._result
         if result.values is not None:
+            from ..contracts.match import public_values
+
+            values = public_values(result.package, result.values)
+            result.values = {
+                k: v
+                for k, v in values.items()
+                if self._request.is_get_all_data or k in self._request.keys
+            }
             result.data = "".join(f"\\{k}\\{v}" for k, v in result.values.items())
         elif result.data.startswith("base64:"):
             result.data = base64.b64decode(result.data[7:], validate=True).decode()
@@ -99,13 +107,6 @@ class SnapshotHandler(CmdHandlerBase):
         super()._prepare_data()
         if isinstance(req, UpdateGameRequest):
             self._temp_data["data"].update(game_data="", request_dict={})
-            fields = self._temp_data["data"].get("fields") or {}
-            for key in ("gametypecrc", "mapcrc"):
-                if key in fields:
-                    n = int(fields[key])
-                    if not -(2**31) <= n <= 0xFFFFFFFF:
-                        raise ValueError("Invalid CRC")
-                    fields[key] = str(n & 0xFFFFFFFF)
         if isinstance(req, (NewGameRequest, UpdateGameRequest)):
             if (
                 req.connection_id not in (None, 0)

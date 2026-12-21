@@ -1,9 +1,10 @@
-from frontends.relay.allocation import post_allocation
-from core.contracts.relay import CreateRelay
-from time import monotonic
-from core.settings import runtime_options
 import socket
 from ipaddress import IPv4Address
+from time import monotonic
+
+from core.contracts.relay import CreateRelay
+from core.settings import runtime_options
+from frontends.relay.allocation import post_allocation
 
 from ..abstractions.handler import CmdHandlerBase
 from ..aggregates.enums import (
@@ -130,6 +131,9 @@ class ConnectHandler(CmdHandlerBase):
         super().__init__(client, request)
 
     def _response_construct(self) -> None:
+        from ..helpers import select_route
+
+        select_route(self._result)
         if not self._result.is_both_client_ready:
             self._client.log_warn(
                 f"init cache is not enough for cookie: {self._request.cookie}"
@@ -141,7 +145,7 @@ class ConnectHandler(CmdHandlerBase):
                     route = post_allocation(
                         CreateRelay(
                             kind="natneg",
-                            label=f"natneg:{self._result.cookie & 0xffffffff:08x}",
+                            label=f"natneg:{self._result.cookie & 0xFFFFFFFF:08x}",
                             reuse_label=True,
                             participants=[
                                 f"{ip}:{port}" for ip, port in self._result.relay_peers

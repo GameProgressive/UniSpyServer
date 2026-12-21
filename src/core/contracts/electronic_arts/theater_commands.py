@@ -1,6 +1,15 @@
 from typing import Literal
 
-from .commands import Command, Reply
+from pydantic import BaseModel, Field
+
+from .commands import Reply
+
+
+class Command(BaseModel):
+    operation: str
+    game_id: int = Field(default=0, ge=0, lt=2**63)
+    player_id: str = ""
+    attributes: dict[str, str] = Field(default_factory=dict)
 
 
 class ConnectRequest(Command):

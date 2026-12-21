@@ -11,13 +11,11 @@ from core.contracts.query_report.peer_room_info import (
 )
 from core.contracts.server_browser.v2.enums import (
     GameServerFlags,
-    ServerListUpdateOption,
 )
 from core.contracts.server_browser.v2.exceptions import (
     SBException,
 )
 from core.contracts.server_browser.v2.results import (
-    PUSH_KEYS,
     P2PGroupRoomListResult,
     ServerFullInfoListResult,
     ServerInfoResult,
@@ -81,13 +79,12 @@ class ServerMainListHandler(HandlerBase):
         self._caches = data.get_server_info_list_with_game_name(
             self._request.data.game_name, self._session
         )
-        matches = compile_filter(self._request.data.filter)
+        matches = compile_filter(self._request.data.conditions)
         self._caches = [server for server in self._caches if matches(server.data)]
         if self._request.data.max_servers is not None:
             self._caches = self._caches[: self._request.data.max_servers]
         keys = set(self._request.data.keys)
-        if self._request.data.update_option & ServerListUpdateOption.PUSH_UPDATES:
-            keys.update(key for key, _ in PUSH_KEYS)
+        keys.update(self._request.data.extra_keys)
         for cache in self._caches:
             cache.data = {key: cache.data.get(key, "") for key in keys}
 

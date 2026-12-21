@@ -19,6 +19,14 @@ def ea_command(packet: Request) -> Command:
     )
 
 
+def check_theater_fields(fields):
+    if (
+        sum(len(k.encode()) + len(str(v).encode()) + 2 for k, v in fields.items())
+        > 8192
+    ):
+        raise ValueError("Theater field limit exceeded")
+
+
 def dispatch(name, packet, switcher):
     from core.contracts.electronic_arts.commands import Reply
 
@@ -41,6 +49,7 @@ def dispatch(name, packet, switcher):
         tid = command.frame.tid
         command.frame.fields = _fields(command.frame)
         command.frame.fields["TID"] = tid
+        check_theater_fields(command.frame.fields)
     credentials = None
     if (
         api is fesl_commands
@@ -80,6 +89,12 @@ def dispatch(name, packet, switcher):
     if api is theater_commands and command.frame:
         from frontends.electronic_arts.protocols.theater.contracts.render import render
 
+        if result.game:
+            check_theater_fields({**result.game["fields"], "GID": result.game["gid"]})
+        if result.player:
+            check_theater_fields(result.player)
+        if result.values:
+            check_theater_fields(result.values)
         result = render(command.frame, result)
     if credentials and result.frames and result.frames[0].fields.get("lkey"):
         encrypted = fesl.encrypt(*credentials)

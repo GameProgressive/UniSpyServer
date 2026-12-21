@@ -1,6 +1,5 @@
 """Statsmaster fixtures from the THUG and THUG2 processors."""
 
-from core.settings import runtime_options
 from unittest import TestCase, skipUnless
 from unittest.mock import Mock
 from uuid import uuid4
@@ -10,6 +9,15 @@ from sqlalchemy.orm import Session
 from backends.library.database.gamespy import GameStatusSnapShot, Profiles, Users
 from backends.library.database.pg_orm import get_engine
 from backends.protocols.gamespy.game_status import statsmaster, thug
+from core.settings import runtime_options
+from frontends.gamespy.protocols.game_status.applications.web import (
+    render_page,
+    statistics_query,
+)
+from frontends.gamespy.protocols.game_status.contracts.match import (
+    normalize,
+    public_values,
+)
 
 DAY = 20_000
 REPORT = {
@@ -24,6 +32,27 @@ REPORT = {
     "score_0": "1000",
     "combo_0": "400",
 }
+
+
+def process(package, fields, day, load):
+    if fields["done"] == "0":
+        return
+    match = normalize(fields)
+    # Match the fixture's authenticated identities before applying scoring rules.
+    for player in match.players:
+        if fields.get(f"id_{player.slot}") != str(player.profile):
+            raise ValueError("Unverified player")
+    thug.process(package, match.model_dump(), day, load)
+
+
+def persistent(package, rows, profile, category):
+    return public_values(package, thug.persistent(package, rows, profile, category))
+
+
+def render(package, rows, day, page):
+    action = statistics_query(package, page)["page"]
+    result = thug.render(package, rows, day, action)
+    return render_page(result) if result is not None else None
 
 
 class ThugTests(TestCase):
@@ -41,34 +70,32 @@ class ThugTests(TestCase):
             with self.subTest(package=package):
                 self.rows.clear()
                 first = REPORT if package == "thug" else dict(REPORT, mapcrc=str(crc))
-                thug.process(package, first, DAY, self.load)
+                process(package, first, DAY, self.load)
                 second = dict(first, score_0="900", combo_0="500")
-                thug.process(package, second, DAY, self.load)
+                process(package, second, DAY, self.load)
                 self.assertEqual(
-                    thug.persistent(package, self.rows, 21, 0),
+                    persistent(package, self.rows, 21, 0),
                     {prefix + "Rating": 202},
                 )
                 self.assertEqual(
-                    thug.persistent(package, self.rows, 21, 1),
+                    persistent(package, self.rows, 21, 1),
                     {prefix + "HighScore": 1000, prefix + "HighCombo": 500},
                 )
-                self.assertEqual(thug.persistent(package, self.rows, 21, DAY), {})
+                self.assertEqual(persistent(package, self.rows, 21, DAY), {})
                 self.assertEqual(
-                    thug.render(package, self.rows, DAY, "ratings.txt"),
+                    render(package, self.rows, DAY, "ratings.txt"),
                     "1000:202:café\n",
                 )
                 for kind, value in (("hs", 1000), ("bc", 500)):
                     for suffix in ("at", "mo"):
-                        output = thug.render(
-                            package, self.rows, DAY, f"{kind}_{suffix}.txt"
-                        )
+                        output = render(package, self.rows, DAY, f"{kind}_{suffix}.txt")
                         assert output is not None
                         self.assertEqual(output.count("Level:"), levels)
                         date = "9/27/2024\n" if suffix == "mo" else ""
                         self.assertTrue(
                             output.startswith(f"{date}Level:{crc}\n{value}:202:café\n")
                         )
-                self.assertIsNone(thug.render(package, self.rows, DAY, "other.txt"))
+                self.assertIsNone(render(package, self.rows, DAY, "other.txt"))
 
     def test_reject_whole_report_before_loading(self):
         load = Mock()
@@ -90,54 +117,50 @@ class ThugTests(TestCase):
             {"pid_1": "21", "id_1": "21", "score_1": "1", "combo_1": "2"},
         ):
             with self.subTest(patch=patch), self.assertRaises(ValueError):
-                thug.process("thug", REPORT | patch, DAY, load)
+                process("thug", REPORT | patch, DAY, load)
         for key in ("pid_0", "id_0", "score_0", "combo_0", "highscore", "timelimit"):
             with self.subTest(missing=key), self.assertRaises(ValueError):
-                thug.process(
+                process(
                     "thug", {k: v for k, v in REPORT.items() if k != key}, DAY, load
                 )
-        thug.process("thug", dict(REPORT, done="0"), DAY, load)
-        thug.process("thug", dict(REPORT, gametypecrc=str(0xEC200EAA)), DAY, load)
+        process("thug", dict(REPORT, done="0"), DAY, load)
+        process("thug", dict(REPORT, gametypecrc=str(0xEC200EAA)), DAY, load)
         load.assert_not_called()
 
     def test_score_eligibility_and_day_boundary(self):
-        thug.process("thug", REPORT, DAY - 7, self.load)
+        process("thug", REPORT, DAY - 7, self.load)
         # Only the two-minute Trick Attack counts towards HighScore.
         short_game = dict(
             REPORT, timelimit="90", score_0="9999", combo_0="600", player_0="New"
         )
-        thug.process("thug", short_game, DAY, self.load)
+        process("thug", short_game, DAY, self.load)
         self.assertEqual(
-            thug.persistent("thug", self.rows, 21, 1),
+            persistent("thug", self.rows, 21, 1),
             {"HighScore": 1000, "HighCombo": 600},
         )
         self.assertIn(
-            "1000:202:café\n", thug.render("thug", self.rows, DAY, "hs_at.txt") or ""
+            "1000:202:café\n", render("thug", self.rows, DAY, "hs_at.txt") or ""
         )
-        self.assertNotIn(
-            "1000:", thug.render("thug", self.rows, DAY, "hs_mo.txt") or ""
-        )
+        self.assertNotIn("1000:", render("thug", self.rows, DAY, "hs_mo.txt") or "")
         self.assertIn(
-            "600:202:New\n", thug.render("thug", self.rows, DAY, "bc_mo.txt") or ""
+            "600:202:New\n", render("thug", self.rows, DAY, "bc_mo.txt") or ""
         )
 
     def test_guest_default_name_and_game_exclusive_modes(self):
         fields = dict(REPORT, pid_1="0", player_1="Guest", score_0="1", combo_0="0")
         del fields["player_0"]
-        thug.process("thug", fields, DAY, self.load)
-        self.assertEqual(thug.persistent("thug", self.rows, 21, 1), {})
+        process("thug", fields, DAY, self.load)
+        self.assertEqual(persistent("thug", self.rows, 21, 1), {})
         self.assertEqual(
-            thug.render("thug", self.rows, DAY, "ratings.txt"), "1:101:Pro-Skater\n"
+            render("thug", self.rows, DAY, "ratings.txt"), "1:101:Pro-Skater\n"
         )
         self.rows.clear()
         for mode in (0x10F84276, 0xFC13B531 - 2**32):
             fields = dict(REPORT, gametypecrc=str(mode))
             with self.assertRaises(ValueError):
-                thug.process("thug", fields, DAY, self.load)
-            thug.process("thug2", dict(fields, mapcrc="1435058265"), DAY, self.load)
-        self.assertEqual(
-            thug.persistent("thug2", self.rows, 21, 1), {"THUG2HighCombo": 400}
-        )
+                process("thug", fields, DAY, self.load)
+            process("thug2", dict(fields, mapcrc="1435058265"), DAY, self.load)
+        self.assertEqual(persistent("thug2", self.rows, 21, 1), {"THUG2HighCombo": 400})
 
     def test_percentile_ties_and_top_fifty(self):
         for pid, score, combo in ((1, 100, 3), (2, 200, 3), (3, 200, 5)):
@@ -149,14 +172,14 @@ class ThugTests(TestCase):
                 score_0=str(score),
                 combo_0=str(combo),
             )
-            thug.process("thug", fields, DAY, self.load)
+            process("thug", fields, DAY, self.load)
         self.assertEqual(
-            thug.render("thug", self.rows, DAY, "ratings.txt"),
+            render("thug", self.rows, DAY, "ratings.txt"),
             "200:151:P3\n200:51:P2\n100:1:P1\n",
         )
         for pid in range(4, 54):
             self.rows[pid, 0] = {"games": 700, "nick": f"P{pid}", "score": 100}
-        output = thug.render("thug", self.rows, DAY, "ratings.txt")
+        output = render("thug", self.rows, DAY, "ratings.txt")
         assert output is not None
         self.assertEqual(
             output.splitlines(), [f"100:500:P{pid}" for pid in range(4, 54)]
@@ -181,22 +204,25 @@ class ThugTests(TestCase):
             game_name="thugpc",
             connection_id=1,
             session_key=name,
-            game_data={"done": True, "fields": fields},
+            game_data={"done": True, "match": normalize(fields).model_dump()},
         )
         db.add(report)
         db.flush()
         statsmaster.process(db, report, {str(profile.id): "fixture"})
         statsmaster.process(db, report)
         self.assertEqual(
-            statsmaster.persistent(db, "thugpc", profile.id, 0), {"Rating": 201}
+            public_values(*statsmaster.persistent(db, "thugpc", profile.id, 0)),
+            {"Rating": 201},
         )
         self.assertEqual(
-            statsmaster.render(db, "thugpc", "ratings.txt"), "1000:201:café\n"
+            render_page(statsmaster.render(db, "thugpc", "skaters")), "1000:201:café\n"
         )
         statsmaster.rebuild(db, "thugpc", exclude=report.id)
-        self.assertEqual(statsmaster.persistent(db, "thugpc", profile.id, 1), {})
+        self.assertEqual(
+            public_values(*statsmaster.persistent(db, "thugpc", profile.id, 1)), {}
+        )
         statsmaster.rebuild(db, "thugpc", restore=report.id)
         self.assertEqual(
-            statsmaster.persistent(db, "thugpc", profile.id, 1),
+            public_values(*statsmaster.persistent(db, "thugpc", profile.id, 1)),
             {"HighScore": 1000, "HighCombo": 400},
         )

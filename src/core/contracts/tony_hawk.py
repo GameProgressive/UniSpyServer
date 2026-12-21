@@ -2,6 +2,8 @@
 
 import re
 from dataclasses import dataclass
+from typing import Literal
+
 from .gateway import Message as Contract
 
 HOST = "www.thugonline.com"
@@ -40,6 +42,11 @@ class Upload:
 
 
 class Command(Contract):
+    operation: Literal["upload", "download"] = "download"
+    vault: Literal["none", "public", "pending", "file"] = "none"
+    root: str = ""
+    file_name: str = ""
+    review: bool = False
     asset_host: str = ""
     asset_path: str = ""
     storage_name: str = ""

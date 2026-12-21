@@ -17,9 +17,9 @@ from backends.library.database.protocols.electronic_arts import (
 def _validate(fields: dict[str, str]) -> None:
     if (
         len(fields) > 128
-        or sum(len(k.encode()) + len(v.encode()) + 2 for k, v in fields.items()) > 8192
+        or len(json.dumps(fields, ensure_ascii=False).encode()) > 65536
     ):
-        raise ValueError("Theater field limit exceeded")
+        raise ValueError("Theater storage limit exceeded")
 
 
 def _serialize(fields: dict[str, str]) -> str:
@@ -113,14 +113,7 @@ class Store:
             .execution_options(synchronize_session=False)
         )
 
-    def game(self, gid: str) -> Game:
-        if (
-            not gid.isascii()
-            or not gid.isdecimal()
-            or len(gid) > 19
-            or int(gid) >= 2**63
-        ):
-            raise ValueError("Invalid game ID")
+    def game(self, gid: int) -> Game:
         row = self.db.execute(
             sa.select(EaTheaterGames.id, EaTheaterGames.owner, EaTheaterGames.fields)
             .select_from(EaTheaterGames)
@@ -165,15 +158,14 @@ class Store:
             .execution_options(dml_strategy="orm"),
             {"owner": self.owner, "fields": _serialize(fields), "expiry": self.expiry},
         ).scalar_one()
-        # GID is stored in its own column, but counts toward the wire limit.
-        _validate({**fields, "GID": str(gid)})
+
         return Game(gid, self.owner, fields)
 
     def update(self, game: Game, updates: dict[str, str]) -> None:
         if game.owner != self.owner:
             raise ValueError("Not the game owner")
         game.fields.update(updates)
-        _validate({**game.fields, "GID": str(game.gid)})
+        _validate(game.fields)
         self.db.execute(
             sa.update(EaTheaterGames)
             .values(
@@ -218,7 +210,7 @@ class Store:
         host = game.owner == self.owner
         if previous and previous.owner != self.owner and not host:
             raise ValueError("Not the player owner")
-        if command == "PLVT":
+        if command == "PlayerLeave":
             if not previous:
                 raise ValueError("Unknown player")
             self.db.execute(
@@ -234,7 +226,7 @@ class Store:
             )
             return
         if previous is None:
-            if command != "EGAM" and not host:
+            if command != "EnterGame" and not host:
                 raise ValueError("Join required")
             total, hosted, owned = self.db.execute(
                 sa.select(

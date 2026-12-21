@@ -1,6 +1,6 @@
 """GameSpy framing adapters over the common TCP transport."""
 
-from core.framing import FrameBuffer
+from frontends.library.network.framing import FrameBuffer
 from frontends.library.network.tcp_handler import TcpConnection as BaseConnection
 from frontends.library.network.tcp_handler import TcpHandler as BaseHandler
 from frontends.library.network.tcp_handler import TcpService as BaseService

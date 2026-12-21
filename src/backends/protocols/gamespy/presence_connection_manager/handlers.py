@@ -409,7 +409,7 @@ class AddBlockHandler(EventHandler):
         added = data.add_block(req.subprofile_id, req.target_profile_id, self._session)
         self._result = BuddyEventsResult(
             operation_id=req.operation_id,
-            error=0 if added else 0x1201,
+            error=None if added else "block_failed",
             events=(
                 data.pair_status(
                     self.actor.profile_id,
@@ -537,7 +537,7 @@ class RemoveBlockHandler(EventHandler):
 
         self._result = BuddyEventsResult(
             operation_id=self._request.data.operation_id,
-            error=0 if removed else 0x1301,
+            error=None if removed else "unblock_failed",
             events=(
                 data.pair_status(
                     self.actor.profile_id,

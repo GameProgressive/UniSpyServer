@@ -1,6 +1,5 @@
 """Warhawk SVO bootstrap and local compatibility sessions."""
 
-from core.settings import runtime_options
 import hashlib
 import re
 
@@ -9,15 +8,11 @@ from sqlalchemy.orm import Session
 import core.contracts.sony_computer_entertainment.svo_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 from core.contracts.sony_computer_entertainment.svo_results import SVOResult
+from core.settings import runtime_options
 
 from . import data as storage
-
 from .requests import SVORequest
 from .responses import SVOResponse
-
-PREFIX = "/WARHAWK_SVML"
-SVML = "text/svml;charset=UTF-8"
-XML = "text/xml"
 
 
 def _auth_hash(key: str) -> bytes:
@@ -54,30 +49,18 @@ class SVOHandler(HandlerBase[SVORequest]):
         self._result = self._process(self._session, self._request.data)
 
     def _process(self, db: Session, request: fnt.SVORequest) -> SVOResult:
-        if len(request.body) > 1024**2:
-            return SVOResult(status=413)
-        if request.path.split("/", 2)[1] != PREFIX[1:]:
-            return SVOResult(status=404, headers={"content-type": XML})
-        out = SVOResult(headers={"content-type": XML})
+        out = SVOResult()
         domain = runtime_options.get("UNISPY_SVO_DOMAIN", "127.0.0.1")
         if not re.fullmatch("[A-Za-z0-9.-]{1,253}", domain):
             return SVOResult(status=503)
         out.domain = domain
         out.ip = request.client_ip
-        path = request.path.removeprefix(PREFIX)
-        if request.method == "POST" and path in (
-            "/account/Account_Login_Submit.jsp",
-            "/account/SP_Login_Submit.jsp",
-        ):
+        if request.operation == "login":
             _login(db, request, out)
-        elif (
-            request.method == "GET"
-            and path == "/account/Account_Logout.jsp"
-            and request.auth_key is not None
-        ):
+        elif request.operation == "logout" and request.auth_key is not None:
             storage.delete_svo_sessions_handle(
                 db, {"hash": _auth_hash(request.auth_key)}
             )
-        elif request.method == "GET" and path == "/ticker/TickerStr.jsp":
+        elif request.operation == "ticker":
             out.motd = runtime_options.get("UNISPY_SVO_MOTD", "Welcome to UniSpy")
         return out

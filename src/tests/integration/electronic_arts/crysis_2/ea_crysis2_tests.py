@@ -14,7 +14,7 @@ from backends.library.database.protocols.electronic_arts import (
     EaCrysis2TelemetryUploads,
     EaCrysis2Webdata,
 )
-from backends.protocols.electronic_arts.crysis_2 import telemetry, webdata
+from backends.protocols.electronic_arts.crysis_2 import webdata
 from backends.protocols.electronic_arts.crysis_2.handlers import Crysis2Handler
 from backends.protocols.electronic_arts.crysis_2.requests import Crysis2Request
 from core.contracts.gateway import Request
@@ -22,6 +22,7 @@ from core.settings import runtime_options
 from frontends.electronic_arts.protocols.crysis_2.contracts import crysis
 from frontends.electronic_arts.protocols.crysis_2.contracts import crysis_codec as codec
 from frontends.electronic_arts.protocols.crysis_2.contracts.requests import _identity
+from frontends.electronic_arts.protocols.crysis_2.contracts.wire import UPLOAD_PATHS
 from tests.integration.support.protocol_helpers import in_session
 
 handle = in_session(Crysis2Handler, Crysis2Request)
@@ -226,7 +227,7 @@ class CrysisDatabaseTests(unittest.TestCase):
         self.db.commit()
 
     def test_telemetry_history_and_stream(self):
-        for path in telemetry.UPLOAD_PATHS:
+        for path in UPLOAD_PATHS:
             packet = _upload(self.client, b"\x00\xff", isstream="TRUE", tags="binary")
             self.assertEqual(
                 handle(self.db, packet.model_copy(update={"path": path})).status, 200

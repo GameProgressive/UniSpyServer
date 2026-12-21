@@ -7,10 +7,9 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from core.contracts.relay import CreateRelay, address, token
+from core.contracts.relay import CreateRelay, address
 from core.settings import runtime_options
-
-from core.relay_policy import matches, plan
+from frontends.relay.policy import matches, plan, token
 
 _PRIVATE = tuple(
     IPv4Network(cidr) for cidr in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")

@@ -1,6 +1,5 @@
 """Process final, authenticated GameStats reports with native Python rules."""
 
-import re
 from collections.abc import Callable
 from datetime import UTC, datetime
 
@@ -54,27 +53,13 @@ def profile_grants() -> dict[str, dict[str, str]] | None:
     return records
 
 
-def _verified(
-    db: Session, row: GameStatusSnapShot, candidates: dict[str, str]
-) -> dict[str, str]:
-    fields = row.game_data.get("fields")
-    if not isinstance(fields, dict) or not fields or len(fields) > 4096:
-        raise ValueError("Invalid or unconverted snapshot")
-    # Never accept client-supplied resolved profile IDs.
-    fields = {k: v for k, v in fields.items() if not k.startswith("id_")}
-    players: dict[str, int] = {}
-    for key, text in fields.items():
-        if key.startswith("pid_"):
-            if not re.fullmatch(r"pid_[0-9]{1,3}", key) or int(key[4:]) >= 256:
-                raise ValueError("invalid player index")
-            pid = int(text)
-            if pid == 0:
-                continue
-            if not 0 < pid < 2**31:
-                raise ValueError("invalid profile")
-            players[key[4:]] = pid
-    if not players:
-        raise ValueError("missing player")
+def _verified(db: Session, row: GameStatusSnapShot, candidates: dict[str, str]) -> dict:
+    from core.contracts.game_status.requests import Match
+
+    match = Match.model_validate(row.game_data.get("match"))
+    players = {player.slot: player.profile for player in match.players}
+    if not players or len(players) != len(match.players):
+        raise ValueError("Invalid player list")
     independent = profile_grants()
     grants = {
         pid: (
@@ -95,18 +80,16 @@ def _verified(
             .with_for_update(read=True, key_share=True, of=Profiles)
         )
     }
-    for slot, pid in players.items():
+    for pid in players.values():
         expected = grants.get(pid)
         if not expected or candidates.get(str(pid)) != expected:
             raise ValueError("unverified player")
-        fields[f"id_{slot}"] = str(pid)
-    fields["done"] = "1"
-    return {k: v for k, v in fields.items() if not k.startswith("auth_")}
+    return match.model_dump()
 
 
 def _validated_report(
     db: Session, row: GameStatusSnapShot, candidates: dict[str, str] | None = None
-) -> dict[str, str] | None:
+) -> dict | None:
     # Freeze the server-verified identities at receipt, even while scoring is
     # paused. Password/key changes must never alter a previous match on replay.
     meta = row.game_data
@@ -114,7 +97,7 @@ def _validated_report(
         cached = meta["verified"]
         if not isinstance(cached, dict):
             return None
-        pids = {int(v) for k, v in cached.items() if k.startswith("id_")}
+        pids = {v["profile"] for v in cached.get("players", [])}
         existing = db.scalars(
             select(Profiles.id)
             .where(Profiles.id.in_(pids))
@@ -129,14 +112,15 @@ def _validated_report(
     return report
 
 
-def _track(package: str, fields: dict[str, str], load: _LOAD) -> None:
-    event = int(fields.get("event", "0"))
+def _track(package: str, fields: dict, load: _LOAD) -> None:
+    event = fields["event"]
+    players = {p["slot"]: p for p in fields["players"]}
     if event not in (1, 2, 3):
         raise ValueError("invalid event")
     ids, times = [], []
     for i in range(1 if package == "st_highscore" else 2):
-        pid = int(fields.get(f"id_{i}", "0"))
-        time = int(fields.get(f"time_{i}", "0"))
+        pid = players.get(i, {}).get("profile", 0)
+        time = players.get(i, {}).get("time", 0)
         if not (0 < time < 2**31 and pid > 0) or pid in ids:
             raise ValueError("invalid competitor or time")
         ids.append(pid)
@@ -267,13 +251,17 @@ def _skaters(db: Session, game: str) -> dict[tuple[int, int], dict]:
     }
 
 
-def persistent(db: Session, game: str, pid: int, index: int) -> dict[str, int] | None:
+def persistent(
+    db: Session, game: str, pid: int, index: int
+) -> tuple[str, dict[str, int]] | None:
     from . import thug
 
     config = db.get(StatsProcessor, game)
     if not config or not config.enabled or config.package not in ("thug", "thug2"):
         return None
-    return thug.persistent(config.package, _skaters(db, game), pid, index)
+    return config.package, thug.persistent(
+        config.package, _skaters(db, game), pid, index
+    )
 
 
 def render(

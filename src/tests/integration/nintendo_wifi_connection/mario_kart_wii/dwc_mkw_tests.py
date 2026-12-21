@@ -22,6 +22,9 @@ from backends.protocols.nintendo_wifi_connection.mario_kart_wii.requests import 
 )
 from core.contracts.nintendo_wifi_connection.http import Request
 from core.settings import runtime_options
+from frontends.nintendo_wifi_connection.protocols.mario_kart_wii.contracts.wire import (
+    SOAP_PATH,
+)
 from tests.integration.support.protocol_helpers import in_session
 
 run_mkw = in_session(MKWRaceHandler, MKWRaceRequest)
@@ -110,7 +113,7 @@ class RaceTests(unittest.TestCase):
             self.db,
             Request(
                 method="POST",
-                path=mkw.SOAP_PATH,
+                path=SOAP_PATH,
                 headers={"soapaction": f'"http://gamespy.net/RaceService/{action}"'},
                 body=xml.encode(),
             ),
@@ -175,7 +178,7 @@ class RaceTests(unittest.TestCase):
         for bad in (b"<!DOCTYPE a><SubmitScores/>", b"<abc/>", b"\xff"):
             self.assertEqual(
                 run_mkw(
-                    self.db, Request(method="POST", path=mkw.SOAP_PATH, body=bad)
+                    self.db, Request(method="POST", path=SOAP_PATH, body=bad)
                 ).status,
                 400,
             )

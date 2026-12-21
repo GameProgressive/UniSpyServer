@@ -26,8 +26,9 @@ class VerificationTests(unittest.TestCase):
             )
 
     def test_legacy_report_conversion(self):
-        from uuid import uuid4
         from hashlib import sha256
+        from uuid import uuid4
+
         from core.contracts.web_services.altas.report import report_model
         from frontends.tests.gamespy.web_services.atlas.atlas_scoring_fixtures import (
             snapshot,
@@ -36,17 +37,20 @@ class VerificationTests(unittest.TestCase):
 
         a, b = uuid4(), uuid4()
         raw = snapshot(a, b)
-        converted = convert("atlas", raw, a)
-        self.assertEqual(converted[:36], b"SCJ1" + sha256(raw).digest())
+        import json
+
+        converted = json.loads(convert("atlas", raw, a))
+        self.assertEqual(converted["report_digest"], sha256(raw).hexdigest())
         self.assertEqual(
-            set(report_model.validate_json(converted[36:]).players), {a, b}
+            set(report_model.validate_python(converted["snapshot"]).players), {a, b}
         )
         with self.assertRaises(ValueError):
             convert("atlas", raw[:-1], a)
 
     def test_offline_account_imports(self):
-        from frontends.verification.prepare import convert
         import json
+
+        from frontends.verification.prepare import convert
 
         record = json.loads(
             convert("fesl", b'[{"login":"user","password":"test-only"}]')
@@ -62,10 +66,11 @@ class VerificationTests(unittest.TestCase):
         self.assertEqual(unlock("mas", b"test-only", envelope), grant)
 
     def test_local_proof_is_bound_to_challenge(self):
-        from unittest.mock import patch
         from types import SimpleNamespace
+        from unittest.mock import patch
+
         from core.contracts.presence_connection_manager.enums import LoginType
-        from frontends.verification.login import prepare_login, generate_proof
+        from frontends.verification.login import generate_proof, prepare_login
 
         mode = LoginType.UNIQUENICK_NAMESPACE_ID
         req = SimpleNamespace(

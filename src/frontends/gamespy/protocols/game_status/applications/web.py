@@ -109,6 +109,9 @@ def render_page(page):
     if page["since"] is not None:
         start = date(1970, 1, 1) + timedelta(days=page["since"])
         out.append(f"{start.month}/{start.day}/{start.year}\n")
-    for crc, rows in page["levels"]:
+    from ..contracts.match import LEVELS
+
+    for level, rows in page["levels"]:
+        crc = LEVELS[page["package"]][level - 1]
         out.append(f"Level:{crc}\n" + lines(rows))
     return "".join(out)

@@ -1,13 +1,15 @@
 import enum
 from ipaddress import ip_address
-from backends.library.database.pg_orm import InitPacketCaches
+
 from core.contracts.nat_negotiation.enums import (
+    ConnectPacketStatus,
     NatClientIndex,
     NatPortMappingScheme,
     NatPortType,
     NatType,
 )
 from core.contracts.nat_negotiation.exceptions import NatNegException
+from core.contracts.nat_negotiation.results import ConnectResult, Observation
 
 
 class NatStrategy(enum.IntEnum):
@@ -23,7 +25,7 @@ class NatNegVersion(enum.IntEnum):
 
 
 class NatProtocolHelper:
-    address_infos: dict[NatPortType, InitPacketCaches]
+    address_infos: dict[NatPortType, Observation]
     nat_type: NatType
     port_mapping: NatPortMappingScheme
     guessed_next_port: int
@@ -35,7 +37,7 @@ class NatProtocolHelper:
     private_ip: str
     private_port: int
 
-    def __init__(self, init_caches: list[InitPacketCaches]) -> None:
+    def __init__(self, init_caches: list[Observation]) -> None:
         if len(init_caches) < 3:
             raise NatNegException("init cache length not enough for NAT determination")
         self.nat_type = NatType.NO_NAT
@@ -281,3 +283,35 @@ class NatProtocolHelper:
                 return NatStrategy.USE_PUBLIC_IP
         else:
             return NatStrategy.USE_GAME_TRAFFIC_RALEY
+
+
+def select_route(result: ConnectResult) -> None:
+    if result.observations is None:
+        return
+    peers = []
+    if result.relay_allowed:
+        for group in result.observations:
+            ports = {row.port_type: row for row in group}
+            peer = ports.get(NatPortType.GP) or ports.get(NatPortType.NN3) or group[0]
+            if peer.use_game_port and NatPortType.GP not in ports:
+                result.is_both_client_ready = False
+                return
+            peers.append(peer)
+    strategy = NatStrategy.USE_GAME_TRAFFIC_RALEY
+    if not result.prior_failure:
+        local, remote = (NatProtocolHelper(group) for group in result.observations)
+        strategy = NatProtocolHelper.choose_nat_strategy(local, remote)
+        result.status = ConnectPacketStatus.NO_ERROR
+        if strategy == NatStrategy.USE_PRIVATE_IP:
+            result.ip, result.port = remote.private_ip, remote.private_port
+            return
+        if strategy == NatStrategy.USE_PUBLIC_IP:
+            result.ip, result.port = remote.public_ip, remote.public_port
+            return
+    result.ip, result.port = "0.0.0.0", 0
+    result.status = ConnectPacketStatus.INIT_PACKET_TIMEOUT
+    if peers and (result.remote_relay or all(peer.local for peer in peers)):
+        first, second = [(peer.public_ip, peer.public_port) for peer in peers]
+        if first != second:
+            result.relay_peers = (first, second)
+            result.status = ConnectPacketStatus.NO_ERROR

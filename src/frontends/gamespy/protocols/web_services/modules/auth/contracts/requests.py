@@ -121,6 +121,17 @@ class CreateUserAccountRequest(fnt.CreateUserAccountRequest, RequestBase):
         data_dict["nick"] = data.str_mapping["profilenick"]
         data_dict["uniquenick"] = data.str_mapping["uniquenick"]
         data_dict["password"] = LoginProfileRequest._profile_password(data)
+        value = next(
+            (
+                str(v)
+                for k, v in (raw_request.headers or {}).items()
+                if k.lower() == "gameid"
+            ),
+            "",
+        )
+        data_dict["game_id"] = (
+            int(value) if value.isascii() and value.isdigit() and len(value) <= 9 else 0
+        )
         data = CreateUserAccountRequest(**data_dict)
         return data
 

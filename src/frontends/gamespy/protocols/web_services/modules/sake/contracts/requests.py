@@ -1,9 +1,55 @@
+import re
+from decimal import Decimal
+
 import core.contracts.web_services.sake.requests as fnt
+from core.contracts.web_services.sake.enums import SakeCode
 from frontends.gamespy.library.abstractions.contracts import HttpData
 
 from ..abstractions.contracts import (
     RequestBase,
 )
+from ..aggregates.exceptions import SakeException
+
+
+def _conditions(req):
+    result = []
+    condition = req.str_mapping.get("filter")
+    if not condition:
+        return []
+    if not isinstance(condition, str) or len(condition) > 4096:
+        raise SakeException(SakeCode.FILTER_INVALID.value, req.command_name)
+    for clause in re.split(r"(?i)\s+AND\s+", condition.strip()):
+        match = re.fullmatch(
+            r"([A-Za-z_][A-Za-z_0-9]*)\s*(>=|<=|!=|=|>|<)\s*(-?\d+(?:\.\d+)?|'[^']*')",
+            clause,
+        )
+        if not match:
+            raise SakeException(SakeCode.FILTER_INVALID.value, req.command_name)
+        name, op, literal = match.groups()
+        if literal.startswith("'"):
+            result.append(fnt.Condition(name=name, op=op, text=literal[1:-1]))
+        else:
+            result.append(fnt.Condition(name=name, op=op, number=Decimal(literal)))
+    return result
+
+
+def _order(req):
+    expression = req.str_mapping.get("sort")
+    result = []
+    if expression:
+        for term in expression.split(","):
+            match = re.fullmatch(
+                r"([A-Za-z_][A-Za-z_0-9]*)(?:\s+(asc|desc))?",
+                term.strip(),
+                re.IGNORECASE,
+            )
+            if not match:
+                raise SakeException(SakeCode.SORT_INVALID.value, req.command_name)
+            name, direction = match.groups()
+            result.append(
+                fnt.Order(name=name, descending=(direction or "").lower() == "desc")
+            )
+    return result
 
 
 def _items(value):
@@ -59,6 +105,9 @@ class GetRandomRecordsRequest(fnt.GetRandomRecordsRequest, RequestBase):
         data_dict["max_value"] = data.int_mapping.get("max", 1)
         fields = data.dict_mapping["fields"]["string"]
         data_dict["fields"] = fields if isinstance(fields, list) else [fields]
+        data_dict["conditions"] = _conditions(data)
+        for key in ("filter", "sort"):
+            data_dict["request_dict"].pop(key, None)
         data = GetRandomRecordsRequest(**data_dict)
         return data
 
@@ -106,7 +155,7 @@ class SearchForRecordsRequest(fnt.SearchForRecordsRequest, RequestBase):
         names = fields["string"]
         data_dict["fields"] = names if isinstance(names, list) else [names]
         data_dict["surrounding"] = data.str_mapping.get("surrounding")
-        data_dict["sort"] = data.str_mapping.get("sort")
+        data_dict["sort"] = _order(data)
 
         owners = data.request_dict.get("ownerids")
         if isinstance(owners, dict):
@@ -115,8 +164,9 @@ class SearchForRecordsRequest(fnt.SearchForRecordsRequest, RequestBase):
 
         data_dict["cache_flag"] = data.str_mapping.get("cacheFlag")
 
-        data_dict["filter"] = data.str_mapping.get("filter")
-
+        data_dict["conditions"] = _conditions(data)
+        for key in ("filter", "sort"):
+            data_dict["request_dict"].pop(key, None)
         data = SearchForRecordsRequest(**data_dict)
         return data
 
@@ -137,5 +187,8 @@ class GetRecordCountRequest(fnt.GetRecordCountRequest, RequestBase):
     def gs_parse(raw_request: HttpData) -> "GetRecordCountRequest":
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
+        data_dict["conditions"] = _conditions(data)
+        for key in ("filter", "sort"):
+            data_dict["request_dict"].pop(key, None)
         data = GetRecordCountRequest(**data_dict)
         return data

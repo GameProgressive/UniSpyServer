@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import BaseModel
 
 from core.contracts.gateway import Message
@@ -31,7 +33,7 @@ class MKWRaceResult(NintendoHttpResultBase):
         tuple[int, int, int, int | None, str, str, dict, bytes, bytes, bytes] | None
     ) = None
     command_name: str = ""
-    code: int = 0
+    outcome: Literal["ok", "invalid", "unavailable"] = "ok"
     rankings: list[Ranking] | None = None
     regions: list[Region] | None = None
     ghosts: list[Ghost] | None = None

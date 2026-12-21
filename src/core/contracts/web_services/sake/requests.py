@@ -1,9 +1,24 @@
 import math
+from decimal import Decimal
+from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import BaseModel, Field, field_validator
 
 from .base import RequestBase
 from .enums import SakeRecordType
+
+
+class Condition(BaseModel):
+    name: str
+    op: Literal["=", "!=", ">", "<", ">=", "<="]
+    text: str | None = None
+    number: Decimal | None = None
+
+
+class Order(BaseModel):
+    name: str
+    descending: bool = False
+
 
 _INTEGER_BOUNDS = {
     SakeRecordType.BYTE: (0, 255),
@@ -52,6 +67,7 @@ class GetMyRecordsRequest(RequestBase):
 
 
 class GetRandomRecordsRequest(GetMyRecordsRequest):
+    conditions: list[Condition] = Field(default_factory=list, max_length=512)
     # The native SDK always requests one, some titles omit max.
     max_value: int = 1
 
@@ -94,13 +110,13 @@ class RateRecordRequest(RequestBase):
 
 
 class SearchForRecordsRequest(GetMyRecordsRequest):
+    conditions: list[Condition] = Field(default_factory=list, max_length=512)
     offset: str = Field(pattern=r"^-?[0-9]{1,10}$")
     max_value: int
     surrounding: str | None
     cache_flag: str | None
     owner_ids: list[int] | None = Field(max_length=1024)
-    sort: str | None
-    filter: str | None
+    sort: list[Order] = Field(default_factory=list, max_length=256)
 
 
 class UpdateRecordRequest(CreateRecordRequest):
@@ -108,4 +124,5 @@ class UpdateRecordRequest(CreateRecordRequest):
 
 
 class GetRecordCountRequest(RequestBase):
+    conditions: list[Condition] = Field(default_factory=list, max_length=512)
     pass

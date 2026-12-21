@@ -2,24 +2,27 @@
 
 import unittest
 from unittest.mock import Mock
-from core.contracts.nat_negotiation.base import MAGIC_DATA
+
 from core.contracts.presence_search_player.directory import DirectoryResult, Match
-from frontends.gamespy.protocols.nat_negotiation.applications.preinit import Pending
-from frontends.gamespy.protocols.presence_search_player.contracts.responses import (
-    PMatchResponse,
-    ProfileListResponse,
-)
-from frontends.gamespy.protocols.presence_connection_manager.contracts.requests import (
-    SocialRequest,
+from frontends.gamespy.protocols.chat.contracts.requests import (
+    GetUdpRelayRequest,
+    InviteRequest,
+    LoginPreAuthRequest,
 )
 from frontends.gamespy.protocols.game_status.contracts.requests import (
     NewGameRequest,
     UpdateGameRequest,
 )
-from frontends.gamespy.protocols.chat.contracts.requests import (
-    InviteRequest,
-    LoginPreAuthRequest,
-    GetUdpRelayRequest,
+from frontends.gamespy.protocols.nat_negotiation.abstractions.contracts import (
+    MAGIC_DATA,
+)
+from frontends.gamespy.protocols.nat_negotiation.applications.preinit import Pending
+from frontends.gamespy.protocols.presence_connection_manager.contracts.requests import (
+    SocialRequest,
+)
+from frontends.gamespy.protocols.presence_search_player.contracts.responses import (
+    PMatchResponse,
+    ProfileListResponse,
 )
 
 
@@ -29,9 +32,9 @@ class GameSpyWireTests(unittest.TestCase):
         first, second = Mock(), Mock()
         first.connection.remote_ip = "127.0.0.1"
         second.connection.remote_ip = "127.0.0.2"
-        header = MAGIC_DATA + b'\x03\x0f\x00\x00\x00\x08'
-        left = header + b'\x00\x00\x01\x00\x00\x00'
-        right = header + b'\x01\x00\x02\x00\x00\x00'
+        header = MAGIC_DATA + b"\x03\x0f\x00\x00\x00\x08"
+        left = header + b"\x00\x00\x01\x00\x00\x00"
+        right = header + b"\x01\x00\x02\x00\x00\x00"
         self.assertFalse(state.receive(left[:-1], first, 0))
         self.assertEqual(state.receive(left, first, 0)[0][1][13], 0)
         same = right[:14] + left[14:]
@@ -41,7 +44,7 @@ class GameSpyWireTests(unittest.TestCase):
         for client, ack in ready:
             source = left if client is first else right
             self.assertEqual(
-                ack, source[:7] + b'\x10' + source[8:13] + b'\x02' + source[14:]
+                ack, source[:7] + b"\x10" + source[8:13] + b"\x02" + source[14:]
             )
         self.assertEqual(state.receive(right, second, 34)[0][1][13], 0)
 
@@ -102,14 +105,14 @@ class GameSpyWireTests(unittest.TestCase):
 
     def test_social_reply_fields(self):
         from frontends.gamespy.protocols.presence_connection_manager.contracts.responses import (
+            DeleteProfileResponse,
             SocialErrorResponse,
             SocialNotificationResponse,
-            DeleteProfileResponse,
         )
         from frontends.gamespy.protocols.presence_connection_manager.contracts.results import (
-            SocialResult,
-            SocialNotificationResult,
             DeleteProfileResult,
+            SocialNotificationResult,
+            SocialResult,
         )
 
         message = SocialNotificationResult(

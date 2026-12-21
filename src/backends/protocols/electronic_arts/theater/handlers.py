@@ -1,7 +1,5 @@
 """EA Theater discovery, game state and host notification."""
 
-import time
-
 from sqlalchemy.orm import Session
 
 import core.contracts.electronic_arts.theater_requests as fnt
@@ -9,8 +7,6 @@ from backends.library.abstractions.contracts import DataResponse
 from backends.library.abstractions.handler_base import HandlerBase
 from core.contracts.electronic_arts import theater_commands as api
 from core.contracts.electronic_arts.commands import Reply
-from core.contracts.electronic_arts.frames import Frame
-from core.contracts.gateway import Request
 from core.settings import runtime_options
 
 from . import requests as req
@@ -18,16 +14,11 @@ from . import responses as res
 from .data import Store
 
 
-def _create(store: Store, request: Request, frame: Frame) -> Reply:
-    data = dict(frame.fields)
-    data.pop("TID", None)
-    data.pop("GID", None)
+def _create(store: Store, request: fnt.RequestBase) -> Reply:
+    data = dict(request.attributes)
     data["IP"] = request.client_ip
     if not data.get("EKEY") or not data.get("SECRET"):
         raise ValueError("Missing prepared Theater keys")
-    data.setdefault("LID", "1")
-    data.setdefault("AP", "0")
-    data.setdefault("QUEUE-LENGTH", "0")
     game = store.create(data)
     return Reply(game=dict(gid=game.gid, fields=data))
 
@@ -39,35 +30,23 @@ def _store(db: Session, request: fnt.RequestBase) -> Store:
     return Store(db, request.connection_id, timeout)
 
 
-def _reply(frame: Frame, **fields) -> Reply:
-    return Reply(values=fields)
-
-
-def _player(store: Store, request: fnt.RequestBase, frame: Frame) -> Reply:
-    if frame.kind in {"EGAM", "PENT", "UPLA"}:
+def _player(store: Store, request: fnt.RequestBase) -> Reply:
+    if request.operation != "PlayerLeave":
         store.admission()
-    data = dict(frame.fields)
-    data.pop("TID", None)
-    game = store.game(data.pop("GID", ""))
-    pid = next(
-        (
-            data[k]
-            for k in ("PID", "UID", "R-UID", "R-U-accid", "CID", "NAME")
-            if data.get(k, "").strip()
-        ),
-        "",
-    )
+    game = store.game(request.game_id)
+    pid = request.player_id
+    data = dict(request.attributes)
     data.update(
         GID=str(game.gid), PID=pid, IP=request.client_ip, PORT=str(request.client_port)
     )
-    store.player(game, pid, frame.kind, data)
-    if frame.kind == "EGAM":
+    store.player(game, pid, request.operation, data)
+    if request.operation == "EnterGame":
         return Reply(
             game=dict(gid=game.gid, fields=game.fields), player=data, owner=game.owner
         )
-    if frame.kind == "UPLA":
+    if request.operation == "UpdatePlayer":
         return Reply()
-    return _reply(frame, PID=pid)
+    return Reply(values={"player_id": pid})
 
 
 class ServiceHandler(HandlerBase[req.RequestBase]):
@@ -129,10 +108,8 @@ class CreateGameHandler(ServiceHandler):
     response: res.CreateGameResponse
 
     def run(self, db: Session, request: fnt.RequestBase) -> Reply:
-        frame = request.frame
-        assert frame is not None
         store = _store(db, request)
-        return _create(store, request, frame)
+        return _create(store, request)
 
 
 class GetGameDataHandler(ServiceHandler):
@@ -141,11 +118,9 @@ class GetGameDataHandler(ServiceHandler):
     response: res.GetGameDataResponse
 
     def run(self, db: Session, request: fnt.RequestBase) -> Reply:
-        frame = request.frame
-        assert frame is not None
         store = _store(db, request)
-        game = store.game(dict(frame.fields).get("GID", ""))
-        return _reply(frame, **{**game.fields, "GID": game.gid})
+        game = store.game(request.game_id)
+        return Reply(game=dict(gid=game.gid, fields=game.fields))
 
 
 class UpdateGameHandler(ServiceHandler):
@@ -154,12 +129,9 @@ class UpdateGameHandler(ServiceHandler):
     response: res.UpdateGameResponse
 
     def run(self, db: Session, request: fnt.RequestBase) -> Reply:
-        frame = request.frame
-        assert frame is not None
         store = _store(db, request)
-        data = dict(frame.fields)
-        data.pop("TID", None)
-        game = store.game(data.pop("GID", ""))
+        data = dict(request.attributes)
+        game = store.game(request.game_id)
         data.pop("IP", None)
         store.update(game, data)
         return Reply()
@@ -171,10 +143,8 @@ class EnterGameHandler(ServiceHandler):
     response: res.EnterGameResponse
 
     def run(self, db: Session, request: fnt.RequestBase) -> Reply:
-        frame = request.frame
-        assert frame is not None
         store = _store(db, request)
-        return _player(store, request, frame)
+        return _player(store, request)
 
 
 class UpdatePlayerHandler(ServiceHandler):
@@ -183,10 +153,8 @@ class UpdatePlayerHandler(ServiceHandler):
     response: res.UpdatePlayerResponse
 
     def run(self, db: Session, request: fnt.RequestBase) -> Reply:
-        frame = request.frame
-        assert frame is not None
         store = _store(db, request)
-        return _player(store, request, frame)
+        return _player(store, request)
 
 
 class PlayerEnterHandler(ServiceHandler):
@@ -195,10 +163,8 @@ class PlayerEnterHandler(ServiceHandler):
     response: res.PlayerEnterResponse
 
     def run(self, db: Session, request: fnt.RequestBase) -> Reply:
-        frame = request.frame
-        assert frame is not None
         store = _store(db, request)
-        return _player(store, request, frame)
+        return _player(store, request)
 
 
 class PlayerLeaveHandler(ServiceHandler):
@@ -207,10 +173,8 @@ class PlayerLeaveHandler(ServiceHandler):
     response: res.PlayerLeaveResponse
 
     def run(self, db: Session, request: fnt.RequestBase) -> Reply:
-        frame = request.frame
-        assert frame is not None
         store = _store(db, request)
-        return _player(store, request, frame)
+        return _player(store, request)
 
 
 class EchoHandler(ServiceHandler):
@@ -219,17 +183,7 @@ class EchoHandler(ServiceHandler):
     response: res.EchoResponse
 
     def run(self, db: Session, request: fnt.RequestBase) -> Reply:
-        frame = request.frame
-        assert frame is not None
-        return _reply(
-            frame,
-            UGID=frame.fields.get("UGID", ""),
-            TYPE=1,
-            ERR=0,
-            UID=frame.fields.get("UID", ""),
-            IP=request.client_ip,
-            PORT=request.client_port,
-        )
+        return Reply(values={"ip": request.client_ip, "port": request.client_port})
 
 
 class PingHandler(ServiceHandler):
@@ -238,9 +192,7 @@ class PingHandler(ServiceHandler):
     response: res.PingResponse
 
     def run(self, db: Session, request: fnt.RequestBase) -> Reply:
-        frame = request.frame
-        assert frame is not None
-        return _reply(frame)
+        return Reply(values={})
 
 
 class HandshakeHandler(ServiceHandler):
@@ -249,15 +201,12 @@ class HandshakeHandler(ServiceHandler):
     response: res.HandshakeResponse
 
     def run(self, db: Session, request: fnt.RequestBase) -> Reply:
-        frame = request.frame
-        assert frame is not None
-        return _reply(
-            frame,
-            TIME=int(time.time()),
-            activityTimeoutSecs=int(
-                runtime_options.get("UNISPY_THEATER_ACTIVITY_TIMEOUT_SECS", "3600")
-            ),
-            PROT=frame.fields.get("PROT", "2"),
+        return Reply(
+            values={
+                "timeout": int(
+                    runtime_options.get("UNISPY_THEATER_ACTIVITY_TIMEOUT_SECS", "3600")
+                )
+            }
         )
 
 
@@ -267,8 +216,4 @@ class UserHandler(ServiceHandler):
     response: res.UserResponse
 
     def run(self, db: Session, request: fnt.RequestBase) -> Reply:
-        frame = request.frame
-        assert frame is not None
-        return _reply(
-            frame, CID=frame.fields.get("CID", ""), NAME=frame.fields.get("NAME", "")
-        )
+        return Reply(values={})

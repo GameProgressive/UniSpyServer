@@ -32,9 +32,19 @@ class RequestBase(shared.RequestBase, lib.RequestBase):
         if len(actions) != 1:
             raise ValueError("Expected one SOAP action")
         data.command_name = actions[0]
-        data.raw_request = raw_request.model_copy(update={"body": ""})
+        headers = {k.lower(): v for k, v in (raw_request.headers or {}).items()}
+        data.raw_request = raw_request.model_copy(
+            update={"body": "", "headers": {}, "path": None}
+        )
         request_dict = body[data.command_name]
         data = RequestBase(**data.model_dump(), request_dict=request_dict)
+        token = headers.get("sessiontoken")
+        if isinstance(token, str):
+            data.session_token = token
+        data.competition = (
+            "competitionservice/" in (raw_request.path or "").lower()
+            or data.command_name == "SubmitReport"
+        )
         return data
 
 

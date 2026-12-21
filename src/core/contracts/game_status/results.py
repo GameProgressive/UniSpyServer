@@ -19,6 +19,7 @@ class AuthPlayerResult(ResultBase):
 
 @final
 class GetPlayerDataResult(ResultBase):
+    package: str = ""
     values: dict[str, int] | None = None
     data: str
     profile_id: int

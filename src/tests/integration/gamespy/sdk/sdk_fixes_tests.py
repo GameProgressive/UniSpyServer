@@ -5,7 +5,6 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from backends.library.database.pg_orm import InitPacketCaches
-from backends.protocols.gamespy.nat_negotiation.helpers import NatProtocolHelper
 from core.contracts.nat_negotiation.enums import ConnectPacketStatus
 from frontends.gamespy.protocols.nat_negotiation.contracts.requests import (
     InitRequest,
@@ -15,6 +14,7 @@ from frontends.gamespy.protocols.nat_negotiation.contracts.responses import (
     ConnectResponse,
 )
 from frontends.gamespy.protocols.nat_negotiation.contracts.results import ConnectResult
+from frontends.gamespy.protocols.nat_negotiation.helpers import NatProtocolHelper
 
 PACKETS = json.loads(
     files("frontends.tests.gamespy.sdk").joinpath("sdk_fix_packets.json").read_text()

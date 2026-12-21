@@ -11,87 +11,23 @@ from collections.abc import Callable
 Rows = dict[tuple[int, int], dict]
 
 LEVELS = {
-    "thug": (
-        4140311252,
-        1920361226,
-        3614576105,
-        3994837967,
-        966513896,
-        219087401,
-        161763016,
-        2646045308,
-        2568704857,
-        1941864084,
-        2818523467,
-        2359493637,
-    ),
-    "thug2": (
-        1435058265,
-        706189655,
-        3450844240,
-        3401740361,
-        4233638894,
-        2258818651,
-        4088099755,
-        2568704857,
-        3673793411,
-        1886975596,
-        3431431207,
-        203934302,
-        1395431902,
-        3568600337,
-        2352138081,
-    ),
+    name: range(1, count + 1) for name, count in {"thug": 12, "thug2": 15}.items()
 }
-_TRICK_ATTACK = 0x30C2FFA3
-_MODES = {
-    _TRICK_ATTACK,
-    0x5E2EA50C,
-    0x1498240A,
-    0xC50AFFD0,
-    0xF9D5D933,
-    0x6EF8FDA0,
-    0x6C5FF266,
-    0xBFF33600,
-}
-_MODES_BY_GAME = {"thug": _MODES, "thug2": _MODES | {0x10F84276, 0xFC13B531}}
 _MAX_LONG = 2**31 - 1
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
 
-def _integer(
-    fields: dict[str, str], key: str, default: int = -1, *, crc: bool = False
-) -> int:
-    if key not in fields:
-        return default
-    value = fields[key]
-    if not isinstance(value, str) or not re.fullmatch(r"[+-]?[0-9]+", value):
-        raise ValueError(f"Invalid {key}")
-    number = int(value)
-    if not -(2**31) <= number <= (0xFFFFFFFF if crc else _MAX_LONG):
-        raise ValueError(f"Out of range {key}")
-    return number
-
-
-def _players(fields: dict[str, str], count: int) -> dict[int, tuple[str, int, int]]:
+def _players(fields: dict, count: int):
     players = {}
-    for index in range(8):
-        profile = _integer(fields, f"id_{index}")
-        present = any(
-            f"{key}_{index}" in fields for key in ("pid", "player", "score", "combo")
+    for participant in fields["players"]:
+        profile = participant["profile"]
+        if participant["slot"] >= count or profile in players:
+            raise ValueError("Invalid participant")
+        nick, score, combo = (
+            participant["nick"],
+            participant["score"],
+            participant["combo"],
         )
-        if not present and profile <= 0:
-            continue
-        if index >= count:
-            raise ValueError("Player outside configured slots")
-        claimed = _integer(fields, f"pid_{index}")
-        if claimed == 0:
-            continue  # Guest
-        if profile <= 0 or claimed != profile or profile in players:
-            raise ValueError("Unverified or duplicate player")
-        nick = fields.get(f"player_{index}", "Pro-Skater")
-        score = _integer(fields, f"score_{index}")
-        combo = _integer(fields, f"combo_{index}")
         if not nick or _CONTROL.search(nick):
             raise ValueError("Invalid player name")
         if score < 0 or combo < 0:
@@ -103,30 +39,24 @@ def _players(fields: dict[str, str], count: int) -> dict[int, tuple[str, int, in
 
 
 def process(
-    package: str, fields: dict[str, str], day: int, load: Callable[[int, int], dict]
+    package: str, fields: dict, day: int, load: Callable[[int, int], dict]
 ) -> None:
     """Accept only server-verified profiles. Validate the entire match before writing."""
     if package not in LEVELS:
         raise ValueError("Unknown THUG package")
-    if not _integer(fields, "done", 0):
+    if fields["skip"]:
         return
-    mode = _integer(fields, "gametypecrc", crc=True)
-    if mode == 0xEC200EAA:
-        return
-    level = _integer(fields, "mapcrc", crc=True)
-    count = _integer(fields, "maxplayers", 8)
-    seconds = _integer(fields, "timelimit")
+    category = fields["categories"].get(package)
+    count = fields["capacity"]
     if (
-        level not in LEVELS[package]
-        or mode not in _MODES_BY_GAME[package]
-        or _integer(fields, "highscore") != 0
+        category not in LEVELS[package]
+        or not fields["standard"]
         or not 1 <= count <= 8
-        or seconds < 0
+        or fields["seconds"] < 0
         or day <= 64
     ):
-        raise ValueError("Invalid match metadata or cheats enabled")
-    category = LEVELS[package].index(level) + 1
-    eligible = mode == _TRICK_ATTACK and seconds == 120
+        raise ValueError("Invalid match")
+    eligible = fields["trick_attack"] and fields["seconds"] == 120
     pending: list[tuple[dict, dict]] = []
     for pid, (nick, score, combo) in _players(fields, count).items():
         saved = [load(pid, key) for key in (0, category, day)]
@@ -184,18 +114,14 @@ def persistent(package: str, rows: Rows, pid: int, category: int) -> dict[str, i
     """Build the public read-only GETPD record for this profile and category."""
     if package not in LEVELS or (pid, category) not in rows:
         return {}
-    prefix = "THUG2" if package == "thug2" else ""
+
     if category == 0:
-        return {prefix + "Rating": _ratings(rows, len(LEVELS[package]))[pid]}
+        return {"rating": _ratings(rows, len(LEVELS[package]))[pid]}
     if not 1 <= category <= len(LEVELS[package]):
         return {}
     row = rows[pid, category]
     # The original recording threshold is strictly greater than one.
-    return {
-        prefix + label: row[key]
-        for key, label in (("score", "HighScore"), ("combo", "HighCombo"))
-        if row.get(key, 0) > 1
-    }
+    return {key: row[key] for key in ("score", "combo") if row.get(key, 0) > 1}
 
 
 def render(package: str, rows: Rows, day: int, page: str) -> dict | None:
@@ -240,14 +166,15 @@ def render(package: str, rows: Rows, day: int, page: str) -> dict | None:
         entries[level].append((-value, pid, category, nick))
     return dict(
         since=day - 7 if recent else None,
+        package=package,
         levels=[
             (
-                crc,
+                level,
                 [
                     (-v, ratings.get(pid, 0), nick)
                     for v, pid, _, nick in sorted(entries[level])[:50]
                 ],
             )
-            for level, crc in enumerate(levels, 1)
+            for level in levels
         ],
     )

@@ -7,8 +7,6 @@ from .enums import (
     ResponseType,
 )
 
-MAGIC_DATA = b"\xfd\xfc\x1e\x66\x6a\xb2"
-
 
 class RequestBase(core.RequestBase):
     version: int

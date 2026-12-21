@@ -1,10 +1,11 @@
 import core.contracts.nat_negotiation.base as shared
 import frontends.gamespy.library.abstractions.contracts as lib
-from core.contracts.nat_negotiation.base import MAGIC_DATA as MAGIC_DATA
 from core.contracts.nat_negotiation.base import CommonResultBase as CommonResultBase
 from core.contracts.nat_negotiation.base import ResultBase as ResultBase
 from frontends.gamespy.library.extentions.bytes_extentions import ip_to_4_bytes
 from frontends.gamespy.library.network.http_data import HttpData
+
+MAGIC_DATA = b"\xfd\xfc\x1e\x66\x6a\xb2"
 
 
 RawRequest = bytes | str | HttpData

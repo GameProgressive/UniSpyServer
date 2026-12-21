@@ -10,8 +10,6 @@ from . import telemetry, webdata
 from .requests import Crysis2Request
 from .responses import Crysis2Response
 
-_WEB = "/webdata/pc/"
-
 
 class Crysis2Handler(HandlerBase[Crysis2Request]):
     _request: Crysis2Request
@@ -25,12 +23,12 @@ class Crysis2Handler(HandlerBase[Crysis2Request]):
         self._result = self._process(self._session, self._request.data)
 
     def _process(self, db: Session, request: fnt.Crysis2Request) -> Crysis2Result:
-        if request.path in telemetry.UPLOAD_PATHS:
-            if request.method != "POST":
-                return Crysis2Result(status=405)
+        if request.operation == "upload":
             return telemetry.store(db, request)
-        if request.path.startswith(_WEB):
-            if request.method not in ("GET", "HEAD"):
-                return Crysis2Result(status=405)
-            return webdata.download(db, request.resource, request.alternative)
-        return Crysis2Result(status=404)
+        return webdata.download(
+            db,
+            request.resource,
+            request.alternative,
+            request.allow_fallback,
+            request.use_overrides,
+        )

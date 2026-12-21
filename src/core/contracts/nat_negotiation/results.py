@@ -1,9 +1,13 @@
+from pydantic import BaseModel
+
 from .base import (
     CommonResultBase,
     ResultBase,
 )
 from .enums import (
     ConnectPacketStatus,
+    NatClientIndex,
+    NatPortType,
     PreInitState,
     ResponseType,
 )
@@ -13,7 +17,23 @@ class AddressCheckResult(CommonResultBase):
     packet_type: ResponseType = ResponseType.ADDRESS_REPLY
 
 
+class Observation(BaseModel):
+    cookie: int
+    version: int
+    port_type: NatPortType
+    client_index: NatClientIndex
+    use_game_port: bool = False
+    private_ip: str
+    private_port: int
+    public_ip: str
+    public_port: int
+    local: bool = False
+
+
 class ConnectResult(ResultBase):
+    observations: tuple[list[Observation], list[Observation]] | None = None
+    relay_allowed: bool = False
+    prior_failure: bool = False
     remote_relay: bool = False
     is_both_client_ready: bool
     relay_peers: tuple[tuple[str, int], tuple[str, int]] | None = None

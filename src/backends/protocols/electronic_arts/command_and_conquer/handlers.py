@@ -1,24 +1,17 @@
 """C&C Online public title files, count snapshots and unverified ladder reports."""
 
-from core.settings import runtime_options
-import re
-
 from sqlalchemy.orm import Session
 
 import core.contracts.electronic_arts.command_and_conquer_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 from core.contracts.electronic_arts.command_and_conquer_results import CNCOnlineResult
+from core.settings import runtime_options
 
 from . import data as storage
 from .requests import CNCOnlineRequest
 from .responses import CNCOnlineResponse
 
 _GAMES = {"ccgenerals", "ccgenzh"}
-_ASSET = re.compile(
-    r"/(?:servserv/(?:generals|GeneralsZH)/[a-zA-Z0-9_.-]*\.txt"
-    r"|u/f/eagames/redalert3/patches/livesite/config\.txt"
-    r"|(?:ccgenerals|ccgenzh)/display\.html)"
-)
 
 
 def _report(db: Session, request: fnt.CNCOnlineRequest) -> CNCOnlineResult:
@@ -45,32 +38,11 @@ class CNCOnlineHandler(HandlerBase[CNCOnlineRequest]):
         self._result = self._process(self._session, self._request.data)
 
     def _process(self, db: Session, request: fnt.CNCOnlineRequest) -> CNCOnlineResult:
-        if request.method in ("OPEN", "CLOSE"):
+        if request.operation == "noop":
             return CNCOnlineResult()
-        if request.method == "TCP":
+        if request.operation == "report":
             return _report(db, request)
-        if request.method not in ("GET", "HEAD"):
-            return CNCOnlineResult(status=405)
-        path = request.path
-        if path == "/software/launch/arcadecount2.dll":
-            names = request.names
-            if len(names) != 1:
-                return CNCOnlineResult(status=400)
-            if names[0] not in _GAMES:
-                return CNCOnlineResult(status=404)
-            path = f"/{names[0]}/count.txt"
-        elif not _ASSET.fullmatch(path):
-            return CNCOnlineResult(status=404)
-        row = storage.select_cnc_content(db, {"path": path[1:]}).first()
+        row = storage.select_cnc_content(db, {"path": request.asset_key}).first()
         if row is None:
             return CNCOnlineResult(status=404)
-        body = bytes(row.body)
-        return CNCOnlineResult(
-            headers={
-                "Content-Type": "text/html" if path.endswith(".html") else "text/plain",
-                "Content-Length": str(len(body)),
-                "Last-Modified": row.last_modified,
-                "Cache-Control": "no-cache",
-            },
-            body=body,
-        )
+        return CNCOnlineResult(body=bytes(row.body), modified=row.last_modified or "")

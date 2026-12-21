@@ -1,12 +1,12 @@
 import unittest
 
-from backends.library.database.pg_orm import InitPacketCaches
-from backends.protocols.gamespy.nat_negotiation.helpers import NatProtocolHelper
 from core.contracts.nat_negotiation.enums import (
     NatClientIndex,
     NatPortType,
     NatType,
 )
+from core.contracts.nat_negotiation.results import Observation as InitPacketCaches
+from frontends.gamespy.protocols.nat_negotiation.helpers import NatProtocolHelper
 
 
 class NatDetectionTests(unittest.TestCase):

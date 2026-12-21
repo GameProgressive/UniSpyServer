@@ -7,8 +7,9 @@ import sys
 from uuid import UUID
 
 from core.contracts.web_services.altas.report import report_model
-from .atlas import validate_snapshot
 from frontends.library.passwords import enroll
+
+from .atlas import validate_snapshot
 
 
 def convert(kind: str, raw: bytes, connection: UUID | None = None) -> bytes:
@@ -16,7 +17,12 @@ def convert(kind: str, raw: bytes, connection: UUID | None = None) -> bytes:
         return hashlib.md5(raw, usedforsecurity=False).hexdigest().encode()
     if kind == "atlas" and connection is not None:
         report = validate_snapshot(raw, connection)
-        return b"SCJ1" + hashlib.sha256(raw).digest() + report_model.dump_json(report)
+        return json.dumps(
+            {
+                "report_digest": hashlib.sha256(raw).hexdigest(),
+                "snapshot": report_model.dump_python(report, mode="json"),
+            }
+        ).encode()
     if kind == "gamestats":
         records = json.loads(raw)
         if not isinstance(records, dict):

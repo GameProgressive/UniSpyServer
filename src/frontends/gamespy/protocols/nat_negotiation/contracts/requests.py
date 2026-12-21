@@ -7,8 +7,8 @@ import frontends.gamespy.library.abstractions.contracts as lib
 
 from ..abstractions.contracts import (
     CommonRequestBase,
-    RequestBase,
     RawRequest,
+    RequestBase,
     require_datagram,
 )
 
@@ -129,6 +129,10 @@ class ReportRequest(fnt.ReportRequest, RequestBase):
         end_index = raw_request[23:].index(0)
         data_dict["game_name"] = raw_request[23 : 23 + end_index].decode("ascii")
 
+        from core.contracts.nat_negotiation.enums import NatPortType
+
+        if data.port_type == NatPortType.GP:
+            data_dict["fallback_port"] = NatPortType.NN1
         data = ReportRequest(**data_dict)
 
         return data

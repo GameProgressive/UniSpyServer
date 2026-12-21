@@ -1,8 +1,5 @@
 import hashlib
-from backends.services.account_grants import owns
-import re
 from datetime import UTC, datetime
-from decimal import Decimal
 from itertools import batched
 
 from sqlalchemy import Numeric, case, delete, func, select
@@ -20,6 +17,7 @@ from backends.library.database.sake import SakeRating, SakeTablePolicy
 from backends.protocols.gamespy.partner import allows_title, local_accounts
 from backends.protocols.gamespy.presence_connection_manager.tickets import resolve
 from backends.services import game_auth
+from backends.services.account_grants import owns
 from core.contracts.web_services.sake.enums import SakeCode
 from core.contracts.web_services.sake.exceptions import (
     SakeException,
@@ -188,11 +186,7 @@ def _owner(session: Session, req) -> int:
     if game is None or game.disabled:
         raise SakeException(SakeCode.SERVICE_DISABLED.value, req.command_name)
     ticket = req.str_mapping.get("loginTicket")
-    tokens = [
-        value
-        for key, value in (req.raw_request.headers or {}).items()
-        if key.lower() == "sessiontoken"
-    ]
+    tokens = [req.session_token] if req.session_token is not None else []
     if ticket and not tokens and ticket == req.login_ticket:
         profile_id = resolve(ticket, session)
         owner = session.scalar(
@@ -261,26 +255,15 @@ def _column(name, owner):
 
 def _filtered(session, req, owner):
     query = _readable(session, req, owner)
-    condition = req.str_mapping.get("filter")
-    if not condition:
-        return query
-    if not isinstance(condition, str) or len(condition) > 4096:
-        raise SakeException(SakeCode.FILTER_INVALID.value, req.command_name)
-    for clause in re.split(r"(?i)\s+AND\s+", condition.strip()):
-        match = re.fullmatch(
-            r"([A-Za-z_][A-Za-z_0-9]*)\s*(>=|<=|!=|=|>|<)\s*(-?\d+(?:\.\d+)?|'[^']*')",
-            clause,
-        )
-        if not match:
-            raise SakeException(SakeCode.FILTER_INVALID.value, req.command_name)
-        name, op, literal = match.groups()
+    for condition in req.conditions:
+        name, op = condition.name, condition.op
         field = _column(name, owner)
         if name.lower() == "row":
             raise SakeException(SakeCode.FILTER_INVALID.value, req.command_name)
-        if literal.startswith("'"):
+        if condition.text is not None:
             if name.lower() in _SYSTEM_FIELDS:
                 raise SakeException(SakeCode.FILTER_INVALID.value, req.command_name)
-            field, value = field.astext, literal[1:-1]
+            field, value = field.astext, condition.text
         else:
             if name.lower() not in _SYSTEM_FIELDS:
                 field = case(
@@ -290,7 +273,9 @@ def _filtered(session, req, owner):
                         field.astext.cast(Numeric),
                     ),
                 )
-            value = Decimal(literal)
+            value = condition.number
+            if value is None:
+                raise SakeException(SakeCode.FILTER_INVALID.value, req.command_name)
         query = query.where(field.op(op)(value))
     return query
 
@@ -301,9 +286,9 @@ def count_for_record(session, req):
 
 def _project(session, req, rows, owner, fields, offset=0):
     # Keep only projected values, including when the table stores large blobs.
-    # Bound XML expansion, accounting for the longest escaped XML entity.
+    # Bound database projection work independently of client encoding.
     result = []
-    remaining = 32 * 1024**2
+    remaining_cells = 2_000_000
     use_ratings = any(key.lower() in _RATING_NAMES for key in fields)
     if use_ratings:
         policy = session.get(SakeTablePolicy, (req.game_id, req.table_id))
@@ -317,10 +302,8 @@ def _project(session, req, rows, owner, fields, offset=0):
             projected = _project_row(
                 row, ratings, fields, req, offset + len(result) + 1
             )
-            remaining -= sum(
-                128 + 6 * len(str(projected[key]["value"]).encode()) for key in fields
-            )
-            if remaining < 0:
+            remaining_cells -= len(fields)
+            if remaining_cells < 0:
                 raise SakeException(
                     SakeCode.DATABASE_UNAVAILABLE.value, req.command_name
                 )
@@ -371,19 +354,10 @@ def search_for_record(session, req):
     if req.owner_ids:
         rows = rows.filter(SakeStorage.owner_id.in_(req.owner_ids))
     if req.sort:
-        for term in req.sort.split(","):
-            match = re.fullmatch(
-                r"([A-Za-z_][A-Za-z_0-9]*)(?:\s+(asc|desc))?",
-                term.strip(),
-                re.IGNORECASE,
-            )
-            if not match:
-                raise SakeException(SakeCode.SORT_INVALID.value, req.command_name)
-            name, direction = match.groups()
+        for term in req.sort:
+            name = term.name
             field = _column(name, owner)
-            rows = rows.order_by(
-                field.desc() if (direction or "").lower() == "desc" else field.asc()
-            )
+            rows = rows.order_by(field.desc() if term.descending else field.asc())
     offset = max(0, int(req.offset))
     rows = rows.order_by(SakeStorage.id).offset(offset).limit(max(0, req.max_value))
     return _project(session, req, rows, owner, req.fields, offset)

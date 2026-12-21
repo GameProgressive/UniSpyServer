@@ -236,12 +236,12 @@ def save_report(
         raise ValueError("Invalid result")
     if report.teams and set(report.teams) != {p.team for p in report.players.values()}:
         raise ValueError("Invalid teams")
-    payload = b"SCJ1" + bytes.fromhex(digest) + report_model.dump_json(report)
+    payload = report_model.dump_python(report, mode="json")
 
     if authoritative is not None and authoritative != report.authoritative:
         raise ValueError("Authority flag mismatch")
     if own.snapshot is not None:
-        if own.snapshot != payload:
+        if own.snapshot != payload or own.report_digest != digest:
             raise ValueError("Conflicting resubmission")
         return
     owners = {
@@ -272,9 +272,7 @@ def save_report(
         for snapshot in db.scalars(previous):
             if snapshot is None:
                 continue
-            if not snapshot.startswith(b"SCJ1"):
-                raise ValueError("Convert legacy ATLAS reports on the frontend first")
-            other = report_model.validate_json(snapshot[36:])
+            other = report_model.validate_python(snapshot)
             if is_host:
                 _check_results(report, other)
             else:
@@ -310,4 +308,5 @@ def save_report(
                         db, match.game_id, report, owners, f"Ranked_{size}v{size}", True
                     )
     own.snapshot = payload
+    own.report_digest = digest
     own.submitted_at = datetime.now(UTC)

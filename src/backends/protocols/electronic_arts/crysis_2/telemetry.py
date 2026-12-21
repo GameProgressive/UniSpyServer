@@ -19,11 +19,6 @@ from core.settings import runtime_options
 
 from . import data as storage
 
-UPLOAD_PATHS = {
-    "/mycrysislite_dev/telemetry/filestore.php",
-    "/~cryuser/telemetry/filestore.php",
-    "/~steven/telemetry/filestore.php",
-}
 _MAX_BYTES = 64 * 1024**2
 
 # PostgreSQL locks the competing version of the row even on a concurrent first
@@ -93,9 +88,8 @@ def store(db: Session, request: fnt.Crysis2Request) -> Crysis2Result:
     if len(request.body) > limit:
         return Crysis2Result(status=413)
     try:
-        params = request.parameters()
-        fields = dict(params)
-        if len(fields) != len(params) or "\0" in fields.get("tags", ""):
+        fields = request.metadata
+        if not fields or "\0" in fields.get("tags", ""):
             raise ValueError("Invalid telemetry metadata")
         if request.flags is None:
             raise ValueError("Invalid flags")
@@ -123,7 +117,7 @@ def store(db: Session, request: fnt.Crysis2Request) -> Crysis2Result:
         "append": append,
         "is_stream": stream,
         "tags": fields.get("tags"),
-        "content_type": request.headers.get("content-type"),
+        "content_type": request.media_type,
         "payload_bytes": len(request.body),
     }
     changed = storage.query_store(

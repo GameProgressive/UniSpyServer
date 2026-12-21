@@ -1,5 +1,3 @@
-from typing import Any
-
 from pydantic import BaseModel, Field
 
 from .base import RequestBase
@@ -7,7 +5,6 @@ from .enums import (
     AuthMethod,
     PersistStorageType,
 )
-from .exceptions import GSException
 
 
 class StatisticsRequest(BaseModel):
@@ -54,7 +51,6 @@ class NewGameRequest(RequestBase):
     stream_id: str = ""
     game_name: str = ""
     is_client_local_storage_available: bool
-    challenge: str | None
     connection_id: int
     """
     client session key
@@ -63,11 +59,6 @@ class NewGameRequest(RequestBase):
     """
     game session key
     """
-
-    def model_post_init(self, context: Any) -> None:
-        super().model_post_init(context)
-        if self.challenge is None and self.session_key is None:
-            raise GSException("Authentication info missing")
 
 
 class SetPlayerDataRequest(RequestBase):
@@ -86,9 +77,30 @@ class SetPlayerDataRequest(RequestBase):
     storage_type: PersistStorageType
 
 
+class Participant(BaseModel):
+    slot: int = Field(ge=0, le=255)
+    profile: int = Field(gt=0, lt=2**31)
+    nick: str = Field(max_length=255)
+    score: int
+    combo: int
+    time: int
+
+
+class Match(BaseModel):
+    players: list[Participant] = Field(max_length=256)
+    categories: dict[str, int]
+    event: int
+    skip: bool
+    capacity: int
+    seconds: int
+    standard: bool
+    trick_attack: bool
+
+
 class UpdateGameRequest(RequestBase):
+    match: Match | None = None
     candidates: dict[str, str] = {}
-    fields: dict[str, str] | None = None
+
     stream_id: str = ""
     game_name: str = ""
     session_key: str

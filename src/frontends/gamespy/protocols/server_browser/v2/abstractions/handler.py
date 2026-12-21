@@ -1,16 +1,16 @@
-from frontends.gamespy.library.title_keys import TITLE_KEYS
 from core.contracts.server_browser.v2.exceptions import SBException
 from frontends.gamespy.library.abstractions.handler import CmdHandlerBase as CMB
+from frontends.gamespy.library.title_keys import TITLE_KEYS
 
 from ..aggregates.encryption import (
     EnctypeX,
 )
 from ..applications.client import Client
+from ..contracts.requests import ServerListRequest
 from .contracts import (
     RequestBase,
     ResponseBase,
     ResultBase,
-    ServerListUpdateOptionRequestBase,
     ServerListUpdateOptionResponseBase,
     ServerListUpdateOptionResultBase,
 )
@@ -29,7 +29,7 @@ class CmdHandlerBase(CMB):
 
 
 class ServerListUpdateOptionHandlerBase(CmdHandlerBase):
-    _request: ServerListUpdateOptionRequestBase
+    _request: ServerListRequest
     _result: ServerListUpdateOptionResultBase
     _response: ServerListUpdateOptionResponseBase
 

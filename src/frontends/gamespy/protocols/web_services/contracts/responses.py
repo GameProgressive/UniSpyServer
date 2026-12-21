@@ -15,7 +15,17 @@ class SubmissionResponse(ResponseBase):
 
     def build(self) -> None:
         action = self._result.action
-        content = {action + "Response": self._result.body}
+        payload = self._result.body
+        if action == "ExecuteAdapter":
+            values = payload.get("values")
+            payload = {"ExecuteAdapterResult": payload["outcome"]}
+            if isinstance(values, dict) and values:
+                columns = [
+                    {"Name": name, "Value": str(value)}
+                    for name, value in values.items()
+                ]
+                payload["Records"] = {"Record": {"Columns": {"anyType": columns}}}
+        content = {action + "Response": payload}
         if self._result.competition:
             content = {
                 "soap:Envelope": {
@@ -23,7 +33,7 @@ class SubmissionResponse(ResponseBase):
                     "soap:Body": {
                         action + "Response": {
                             "@xmlns": "http://gamespy.net/competition/",
-                            action + "Result": self._result.body,
+                            action + "Result": payload,
                         }
                     },
                 }

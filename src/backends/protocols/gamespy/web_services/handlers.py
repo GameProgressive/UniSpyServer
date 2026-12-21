@@ -115,9 +115,8 @@ class LoginProfileHandler(HandlerBase):
 
     def _result_construct(self) -> None:
         assert self.data is not None
-        assert self._request.data.raw_request.headers is not None
         self._result = LoginProfileResult(
-            headers=self._request.data.raw_request.headers,
+            headers={},
             command_name=self._request.data.command_name,
             session_token=data.issue_session(
                 self._session,
@@ -236,9 +235,8 @@ class LoginUniqueNickHandler(HandlerBase):
 
     def _result_construct(self) -> None:
         assert self.data is not None
-        assert self._request.data.raw_request.headers is not None
         self._result = LoginUniqueNickResult(
-            headers=self._request.data.raw_request.headers,
+            headers={},
             command_name=self._request.data.command_name,
             session_token=data.issue_session(
                 self._session,
@@ -264,11 +262,7 @@ class CreateUserAccountHandler(HandlerBase):
 
     def _data_operate(self) -> None:
         req = self._request.data
-        headers = req.raw_request.headers or {}
-        value = next((str(v) for k, v in headers.items() if k.lower() == "gameid"), "")
-        game_id = (
-            int(value) if value.isascii() and value.isdigit() and len(value) <= 9 else 0
-        )
+        game_id = req.game_id or 0
         self.sub_game_id = game_id
         game = data.game_by_id(self._session, game_id)
         if not game or game.disabled:
@@ -310,9 +304,8 @@ class CreateUserAccountHandler(HandlerBase):
         )
 
     def _result_construct(self) -> None:
-        assert self._request.data.raw_request.headers
         self._result = CreateUserAccountResult(
-            headers=self._request.data.raw_request.headers,
+            headers={},
             command_name=self._request.data.command_name,
             session_token=data.issue_session(
                 self._session,
@@ -339,9 +332,8 @@ class GetPurchaseHistoryHandler(HandlerBase):
     response: GetPurchaseHistoryResponse
 
     def _result_construct(self) -> None:
-        assert self._request.data.raw_request.headers
         self._result = GetPurchaseHistoryResult(
-            headers=self._request.data.raw_request.headers,
+            headers={},
             command_name=self._request.data.command_name,
         )
 
@@ -352,9 +344,8 @@ class GetStoreAvailabilityHandler(HandlerBase):
     response: GetStoreAvailabilityResponse
 
     def _result_construct(self) -> None:
-        assert self._request.data.raw_request.headers is not None
         self._result = GetStoreAvailabilityResult(
-            headers=self._request.data.raw_request.headers,
+            headers={},
             command_name=self._request.data.command_name,
         )
 
@@ -588,9 +579,7 @@ class SubmissionHandler(HandlerBase):
         self._result = SubmissionResult(
             body=self._body,
             action=self._request.data.command_name,
-            competition="competitionservice/"
-            in (self._request.data.raw_request.path or "").lower()
-            or self._request.data.command_name == "SubmitReport",
+            competition=self._request.data.competition,
         )
 
 

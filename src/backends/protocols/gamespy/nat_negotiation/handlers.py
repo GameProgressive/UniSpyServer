@@ -4,17 +4,13 @@ from time import sleep
 from backends.library.abstractions.contracts import OKResponse
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.library.database.pg_orm import InitPacketCaches, NatResultCaches
-from backends.services.relay.allocation import ObservedPeer, allocate_pair
 from core.contracts.nat_negotiation.enums import (
-    ConnectPacketStatus,
     NatClientIndex,
-    NatPortType,
 )
 from core.contracts.nat_negotiation.exceptions import NatNegException
-from core.contracts.nat_negotiation.results import ConnectResult
+from core.contracts.nat_negotiation.results import ConnectResult, Observation
 
 from . import data as data
-from .helpers import NatProtocolHelper, NatStrategy
 from .requests import (
     ConnectRequest,
     InitRequest,
@@ -69,15 +65,13 @@ class InitHandler(HandlerBase):
 class ConnectHandler(HandlerBase):
     _request: ConnectRequest
     _result: ConnectResult
-    _strategy: NatStrategy | None
-    _is_valid: bool
+    _observations: tuple[list[Observation], list[Observation]] | None
     response: ConnectResponse
 
     def __init__(self, request: ConnectRequest, *, direct_only: bool = False) -> None:
         self.direct_only = direct_only
         super().__init__(request)
         assert isinstance(request, ConnectRequest)
-        self._strategy = None
 
     def _data_operate(self) -> None:
         # first sleep 5 time to
@@ -85,7 +79,6 @@ class ConnectHandler(HandlerBase):
         self._get_client_pair()
 
     def _get_client_pair(self) -> None:
-        # analysis NAT of both parties and find the proper ips
         init_infos_1 = data.get_init_caches(
             self._request.data.cookie, self._request.data.client_index, self._session
         )
@@ -97,105 +90,42 @@ class ConnectHandler(HandlerBase):
         init_infos_2 = data.get_init_caches(
             self._request.data.cookie, client_index_2, self._session
         )
-        if len(init_infos_1) == 0 or len(init_infos_2) == 0:
-            self._is_valid = False
-            self.logger.info(
-                f"client1 init count:{len(init_infos_1)}, client2 init count:{len(init_infos_2)}"
-            )
+        self._observations = None
+        self._prior_failure = False
+        if not init_infos_1 or not init_infos_2:
             return
-        else:
-            self._is_valid = True
 
-        assert isinstance(init_infos_1[0].public_ip, str)
-        assert isinstance(init_infos_2[0].public_ip, str)
-        nat_fail_infos = data.get_nat_result_info_by_ip(
-            init_infos_1[0].public_ip, self._session
+        def observed(row):
+            return Observation.model_validate(row, from_attributes=True).model_copy(
+                update={
+                    "local": str(row.server_id) == str(self._request.info.server_id)
+                }
+            )
+
+        self._observations = (
+            [observed(row) for row in init_infos_1],
+            [observed(row) for row in init_infos_2],
         )
         if not self.direct_only:
-            # Both sides must select the same relay, even when only one reported failure.
-            if init_infos_1[0].public_ip != init_infos_2[0].public_ip:
-                nat_fail_infos = nat_fail_infos + data.get_nat_result_info_by_ip(
-                    init_infos_2[0].public_ip, self._session
-                )
-            self._relay_peers = []
-            for infos in (init_infos_1, init_infos_2):
-                ports = {entry.port_type: entry for entry in infos}
-                peer = (
-                    ports.get(NatPortType.GP) or ports.get(NatPortType.NN3) or infos[0]
-                )
-                if peer.use_game_port and NatPortType.GP not in ports:
-                    self._is_valid = False
-                    return
-                self._relay_peers.append(
-                    ObservedPeer(peer.server_id, (peer.public_ip, peer.public_port))
-                )
-        self._strategy = NatStrategy.USE_GAME_TRAFFIC_RALEY
-        if not self.direct_only and any(
-            not report.is_success for report in nat_fail_infos
-        ):
-            self._strategy = NatStrategy.USE_GAME_TRAFFIC_RALEY
-        else:
-            self._helper1 = NatProtocolHelper(init_infos_1)
-            self._helper2 = NatProtocolHelper(init_infos_2)
-            self._strategy = NatProtocolHelper.choose_nat_strategy(
-                self._helper1, self._helper2
+            self._prior_failure = any(
+                not report.is_success
+                for ip in {init_infos_1[0].public_ip, init_infos_2[0].public_ip}
+                for report in data.get_nat_result_info_by_ip(ip, self._session)
             )
 
-    def _result_construct(self) -> None:
-        if not self._is_valid:
-            self._result = ConnectResult(
-                is_both_client_ready=False,
-                ip=None,
-                port=None,
-                status=None,
-                version=self._request.data.version,
-                cookie=self._request.data.cookie,
-            )
-            return
-
-        if self._strategy == NatStrategy.USE_PRIVATE_IP:
-            self._result = ConnectResult(
-                is_both_client_ready=True,
-                ip=self._helper2.private_ip,
-                port=self._helper2.private_port,
-                status=ConnectPacketStatus.NO_ERROR,
-                version=self._request.data.version,
-                cookie=self._request.data.cookie,
-            )
-        elif self._strategy == NatStrategy.USE_PUBLIC_IP:
-            self._result = ConnectResult(
-                is_both_client_ready=True,
-                ip=self._helper2.public_ip,
-                port=self._helper2.public_port,
-                status=ConnectPacketStatus.NO_ERROR,
-                version=self._request.data.version,
-                cookie=self._request.data.cookie,
-            )
-
-        elif self._strategy == NatStrategy.USE_GAME_TRAFFIC_RALEY:
-            route = (
-                None
-                if self.direct_only
-                else allocate_pair(
-                    self._request.info,
-                    self._relay_peers,
-                    remote=self._request.data.remote_relay,
-                )
-            )
-            self._result = ConnectResult(
-                is_both_client_ready=True,
-                ip="0.0.0.0",
-                port=0,
-                remote_relay=bool(route and route.remote),
-                relay_peers=route.peers if route else None,
-                status=(
-                    ConnectPacketStatus.NO_ERROR
-                    if route
-                    else ConnectPacketStatus.INIT_PACKET_TIMEOUT
-                ),
-                version=self._request.data.version,
-                cookie=self._request.data.cookie,
-            )
+    def _result_construct(self):
+        self._result = ConnectResult(
+            is_both_client_ready=bool(self._observations),
+            observations=self._observations,
+            relay_allowed=not self.direct_only,
+            prior_failure=self._prior_failure,
+            remote_relay=self._request.data.remote_relay,
+            ip=None,
+            port=None,
+            status=None,
+            version=self._request.data.version,
+            cookie=self._request.data.cookie,
+        )
 
 
 class ReportHandler(HandlerBase):
@@ -211,11 +141,11 @@ class ReportHandler(HandlerBase):
             self._session,
         )
         # The SDK reports GP even when it only opened a negotiation socket.
-        if init_cache is None and self._request.data.port_type == NatPortType.GP:
+        if init_cache is None and self._request.data.fallback_port is not None:
             init_cache = data.get_init_cache(
                 self._request.data.cookie,
                 self._request.data.client_index,
-                NatPortType.NN1,
+                self._request.data.fallback_port,
                 self._session,
             )
             if init_cache is not None and init_cache.use_game_port:

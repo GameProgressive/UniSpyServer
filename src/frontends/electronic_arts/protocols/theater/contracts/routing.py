@@ -1,4 +1,4 @@
-from core.contracts.electronic_arts.theater_commands import Command
+from core.contracts.electronic_arts.commands import Command
 
 ACTIONS = {
     "CGAM": "CreateGame",

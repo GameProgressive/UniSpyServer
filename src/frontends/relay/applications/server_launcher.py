@@ -1,11 +1,11 @@
 """Authenticated session management for the shared UniSpy UDP relay."""
 
 from core.configs import CONFIG
-from core.contracts.relay import token
 from frontends.library.abstractions.server_launcher import ServiceBase, ServicesFactory
 from frontends.library.network.http_handler import HttpService
 from frontends.library.network.http_wire import RateLimit
 from frontends.relay.node import Node
+from frontends.relay.policy import token
 
 from .client import Control
 

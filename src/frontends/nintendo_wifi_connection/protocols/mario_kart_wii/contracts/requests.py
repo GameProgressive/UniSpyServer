@@ -118,4 +118,7 @@ def parse_fields(decoded: SoapCommand) -> fnt.RaceCommand:
                 )
             )
         fields["scores"] = scores
-    return fnt.RaceCommand.model_validate(fields)
+    command = fnt.RaceCommand.model_validate(fields)
+    if action in RANKINGS:
+        command.event_alias = command.course_id - 63
+    return command

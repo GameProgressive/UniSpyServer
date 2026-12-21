@@ -26,22 +26,15 @@ from .requests import SubmissionRequest
 __all__ = ["submit"]
 
 
-def adapter(db, params, game, profile, digest):
+def adapter(db, params, game, profile, digest, fields):
     def reply(code, values=None):
-        result = {"ExecuteAdapterResult": code}
-        if values:
-            columns = [
-                {"Name": name, "Value": str(value)} for name, value in values.items()
-            ]
-            result["Records"] = {"Record": {"Columns": {"anyType": columns}}}
-        return result
+        return {"outcome": code, "values": values}
 
+    if fields is None:
+        return reply("NoPermission")
     if not allow_owner_update(db, game, params["configid"]):
         return reply("NoPermission")
-    fields = params["parameters"]["FieldValue"]
-    if isinstance(fields, dict):
-        fields = [fields]
-    values = {f["Name"]: f["Value"]["#text"] for f in fields}
+    values = dict(fields)
     rows = (
         db.query(SakeStorage)
         .filter_by(table_id=params["configid"], game_id=game, owner_id=profile)
@@ -127,19 +120,11 @@ def atlas(db, command, params, game, profile, request):
     if (
         not isinstance(digest, str)
         or len(digest) != 64
-        or len(bytes.fromhex(digest)) != 32
+        or any(c not in "0123456789abcdef" for c in digest)
     ):
         raise ValueError("Invalid digest")
     report = report_model.validate_python(params["report"])
-    declared = params.get("authoritative")
-    if declared is not None and str(declared).lower() not in (
-        "1",
-        "0",
-        "false",
-        "true",
-    ):
-        raise ValueError("Invalid authority flag")
-    authoritative = None if declared is None else str(declared).lower() in ("true", "1")
+    authoritative = request.authoritative
     save_report(db, match, cid, profile, report, digest, authoritative)
     return {"result": 0}
 
@@ -167,17 +152,15 @@ def submit(request: SubmissionRequest, db: Session) -> dict:
     ):
         raise ValueError("Unsupported action")
     try:
-        game = int(req.str_mapping["gameid"])
-        if not 0 <= game <= 2147483647:
+        game = req.game_id
+        if game is None or not 0 <= game <= 2147483647:
             raise ValueError("Invalid game")
-        token = {k.lower(): v for k, v in (req.raw_request.headers or {}).items()}.get(
-            "sessiontoken"
-        )
+        token = req.session_token
         with db.begin_nested():
             if cmd != "ExecuteAdapter" and (
                 req.request_dict.get("certificate_present")
                 or cmd == "SubmitReport"
-                or "competitionservice/" in (req.raw_request.path or "").lower()
+                or req.competition
             ):
                 profile = certificate_profile(db, req.request_dict, game)
             elif isinstance(token, str) and token:
@@ -188,13 +171,18 @@ def submit(request: SubmissionRequest, db: Session) -> dict:
                 raise ValueError("Invalid session")
             if cmd == "ExecuteAdapter":
                 result = adapter(
-                    db, req.request_dict, game, profile, token_digest(token)
+                    db,
+                    req.request_dict,
+                    game,
+                    profile,
+                    token_digest(token),
+                    req.adapter_fields,
                 )
             else:
                 result = atlas(db, cmd, req.request_dict, game, profile, req)
     except (ValueError, TypeError, KeyError, AttributeError):
         result = (
-            {"ExecuteAdapterResult": "NoPermission"}
+            {"outcome": "NoPermission"}
             if cmd == "ExecuteAdapter"
             else {"result": 1, "message": "Invalid request or session"}
         )
