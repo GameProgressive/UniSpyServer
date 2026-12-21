@@ -1,7 +1,6 @@
 """Compatibility with the original NWN account enrollment and login protocol."""
 
 from core.settings import runtime_options
-from frontends.verification import operations
 import hmac
 import re
 
@@ -48,12 +47,11 @@ def _create(db: Session, name: str, email: str, digest: str | None) -> int:
 def account(db: Session, cmd: Command) -> list[bytes]:
     port, name = cmd.port, cmd.name
     if cmd.tag == "BMPA":
-        salt, proof = cmd.salt, cmd.proof
         entry = _lookup(db, name)
         result = b"BMPR" + field(name)
         if not entry:
             return [result + word(1)]
-        if operations.nwn(entry.password_md5_hex, salt, proof) is not True:
+        if not cmd.digest or cmd.digest != entry.password_md5_hex:
             return [result + word(1)]
         version = runtime_options.get("UNISPY_NWMASTER_GAME_VERSION", "1.69")
         replies = [result + word(0), b"BMRB" + word(port) + field(version)]

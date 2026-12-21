@@ -58,7 +58,7 @@ class PacketHandler(CmdHandlerBase):
         if isinstance(ex, UniSpyException) and isinstance(self._request, Auth):
             # Avoid a silent timeout when storage is unavailable.
             self._client.log_warn("Keymaster backend unavailable")
-            key_hash = self._request.response[:32].lower()
+            key_hash = self._request.key_hash
             if re.fullmatch(r"[a-f0-9]{32}", key_hash):
                 conn = self._client.connection
                 reply = Reply(

@@ -307,15 +307,59 @@ Nintendo challenges expire. Existing database password formats are unchanged.
   requests. Crysis 2 listeners supply logical file IDs. Direct internal API
   clients must send the new fields or use the corresponding frontend.
 
-## Protocol verification
+## Trusted offline Frontend
 
-There is no verifier service, subprocess or additional port. The frontend
-implements protocol calculations. Checks needing private account records,
-operator credentials or historical reports run through direct calls to the
-frontend functions inside the backend process. No stored secrets are sent
-to player devices for these checks.
+Run the game listeners on the player's device. Only trusted frontends should
+reach the offline backend. Keep its internal APIs off public networks. The
+backend enforces account status, product eligibility, lease ownership, profile
+bindings and database transactions. The backend image contains no frontend code.
 
-The backend image includes `src/frontends/verification/` and
-`src/frontends/library/passwords.py`. Include both paths in source deployments
-beside `src/core/` and `src/backends/`. Keep the configured Web Auth key
-readable by the backend service account.
+The frontend reads `common/credentials/player/protocols.json` relative to the
+deployment root. The file is optional for protocols that do not need local
+credentials. Keep it private and exclude it from release images. Use a JSON
+object with one nested string map per service.
+
+| Map | Lookup key | Local value |
+| --- | --- | --- |
+| `gpcm` | SDK login name or nick and email joined by @ | GameSpy password MD5 hex |
+| `partner` | Partner token | Matching challenge |
+| `nwn` | Account name | NWN password MD5 hex |
+| `cdkey` | Lowercase MD5 of the exact product key | Local product key |
+| `web_cdkey` | Decimal profile ID | Local Web Auth product key |
+| `gamestats` | Decimal profile ID | Player statistics proof secret |
+
+Successful local registration and NAS partner handoff can populate the running
+frontend's memory. Separate processes do not share this cache. After restart,
+existing accounts need local credentials or a new handoff. Missing proof inputs
+cannot authorize a login or score. Use credentials supplied locally by their
+owner. Do not distribute database credentials. For Web Auth, configure the
+verification public key on the frontend. Retain the original WiiConnect24
+hash key on the player frontend for compatibility with existing accounts.
+
+### Offline conversion on the player device
+
+From the source root, run the commands below with restricted file permissions.
+Pass only prepared outputs to the corresponding import step.
+
+```sh
+umask 077
+export PYTHONPATH=src
+python -m frontends.verification.prepare fesl < accounts.json > accounts.prepared.json
+python -m frontends.verification.prepare medius < users.txt > users.prepared.txt
+python -m frontends.verification.prepare atlas --connection "$CONNECTION_UUID" < report.bin > report.scj1
+python -m frontends.verification.prepare md5 < asset.bin > asset.md5
+```
+
+The FESL input is a JSON array with a password per account. The result replaces
+each password with a salted verifier. Medius accepts one `name:password` per line.
+Point `mas.users_file` at the prepared file or use its comma-separated entries in
+`mas.users`. Existing database accounts retain their original salts.
+
+For a pre-SCJ1 ATLAS row, export the binary snapshot and connection ID. Convert it
+on the frontend and replace that row's snapshot with the successful output only
+if the original row has not changed. Retain a backup. The backend rejects
+unconverted binary reports and never scores them as verified data.
+
+Migration 0011 preserves existing CDKey and Arcade hashes. Supply the frontend
+MD5 value in `gamespy.gcd_keys.key_hash` or `gamespy.arcade_service_files.md5`
+for new entries. Hash the exact bytes without a trailing newline for product keys.

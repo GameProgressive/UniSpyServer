@@ -1,7 +1,6 @@
 """Medius Authentication Server. Authentication tickets survive the MAS socket."""
 
 from core.settings import runtime_options
-from frontends.verification import operations
 import re
 import hmac
 import secrets
@@ -64,7 +63,10 @@ def _configured_password(username: str) -> str | None:
     for entry in entries:
         name, _, password = entry.partition(":")
         if name.strip() == username and password.strip():
-            return password.strip()
+            candidate = password.strip()
+            if not re.fullmatch("[0-9a-f]{96}", candidate):
+                raise ValueError("Expected a frontend-prepared MAS account")
+            return candidate
     return None
 
 
@@ -108,9 +110,7 @@ def _login(db: Session, ch: Channel, data: Application) -> bytes:
     account = storage.find_account(db, username)
     created = None
     if account is None and (configured := _configured_password(username)):
-        # Bootstrap a legacy operator-configured account using only its local secret.
-        candidate = operations.medius(configured, password[:32])
-        _register(db, username, candidate, 1)
+        _register(db, username, configured, 1)
         account = storage.find_account(db, username)
     if account is None and runtime_options.get(
         "UNISPY_MAS_AUTO_CREATE_ACCOUNTS", "true"
@@ -377,6 +377,8 @@ class LoginHandler(ServiceHandler):
         db = self._session
         row = storage.find_account(db, request.application.name)
         salt = row.password.split("$")[2] if row and _valid(row.password) else ""
+        if not row:
+            salt = (_configured_password(request.application.name) or "")[:32]
         self._result = api.LoginResult(password_salt=salt)
 
 

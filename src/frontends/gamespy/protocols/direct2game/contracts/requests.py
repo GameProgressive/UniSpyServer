@@ -1,3 +1,4 @@
+from frontends.verification.certificate import authenticate
 import math
 from xml.etree import ElementTree as ET
 
@@ -41,6 +42,7 @@ class Direct2GameRequest(fnt.Direct2GameRequest, RequestBase):
                         values = credentials(
                             decoded, "request", "certificate", "proof", "gameid"
                         )
+                        authenticate(values)
                         fields = values["request_dict"]
                         if decoded.command_name in ("GetOrderTotal", "PlaceOrder"):
                             values["root_order_id"], values["order"] = order_input(

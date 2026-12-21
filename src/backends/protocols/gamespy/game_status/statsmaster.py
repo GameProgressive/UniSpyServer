@@ -10,7 +10,6 @@ from pathlib import Path
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from frontends.verification import operations
 from backends.library.database.gamespy import GameStatusSnapShot, Profiles, Users
 from backends.library.database.statsmaster import StatsProcessor, StatsScore
 from backends.services import game_auth
@@ -52,15 +51,12 @@ def _profile_keys(path: str) -> dict[str, str]:
     return keys
 
 
-def _verified(db: Session, row: GameStatusSnapShot) -> dict[str, str]:
-    if "fields" in row.game_data:
-        fields = row.game_data["fields"]
-        if not isinstance(fields, dict) or not fields or len(fields) > 4096:
-            raise ValueError("invalid snapshot")
-    else:
-        from core.contracts.game_status.snapshot import fields_for
-
-        fields = fields_for(row.game_data.get("snapshot"))
+def _verified(
+    db: Session, row: GameStatusSnapShot, candidates: dict[str, str]
+) -> dict[str, str]:
+    fields = row.game_data.get("fields")
+    if not isinstance(fields, dict) or not fields or len(fields) > 4096:
+        raise ValueError("Invalid or unconverted snapshot")
     # Never accept client-supplied resolved profile IDs.
     fields = {k: v for k, v in fields.items() if not k.startswith("id_")}
     players: dict[str, int] = {}
@@ -93,27 +89,18 @@ def _verified(db: Session, row: GameStatusSnapShot) -> dict[str, str]:
             .with_for_update(read=True, key_share=True, of=Profiles)
         )
     }
-    checks = [
-        (secrets.get(pid), fields.pop(f"auth_{slot}", ""))
-        for slot, pid in players.items()
-    ]
-    if (
-        operations.statistics(
-            row.connection_id,
-            row.session_key,
-            row.game_data.get("challenge"),
-            checks,
-        )
-        is not True
-    ):
-        raise ValueError("unverified player")
     for slot, pid in players.items():
+        expected = secrets.get(pid)
+        if not expected or candidates.get(str(pid)) != expected:
+            raise ValueError("unverified player")
         fields[f"id_{slot}"] = str(pid)
     fields["done"] = "1"
     return {k: v for k, v in fields.items() if not k.startswith("auth_")}
 
 
-def _validated_report(db: Session, row: GameStatusSnapShot) -> dict[str, str] | None:
+def _validated_report(
+    db: Session, row: GameStatusSnapShot, candidates: dict[str, str] | None = None
+) -> dict[str, str] | None:
     # Freeze the server-verified identities at receipt, even while scoring is
     # paused. Password/key changes must never alter a previous match on replay.
     meta = row.game_data
@@ -129,7 +116,7 @@ def _validated_report(db: Session, row: GameStatusSnapShot) -> dict[str, str] | 
         )
         return cached if pids and pids == set(existing) else None
     try:
-        report = _verified(db, row)
+        report = _verified(db, row, candidates or {})
     except ValueError:
         report = None
     row.game_data = {**meta, "verified": report}
@@ -203,7 +190,9 @@ def _apply(db: Session, row: GameStatusSnapShot, processor: StatsProcessor) -> N
     row.game_data = {**meta, "stats": "processed"}
 
 
-def process(db: Session, row: GameStatusSnapShot) -> None:
+def process(
+    db: Session, row: GameStatusSnapShot, candidates: dict[str, str] | None = None
+) -> None:
     """A game lock serializes rating changes and rebuilds, even across workers."""
     if not row.game_data.get("done") or row.game_data.get("stats"):
         return
@@ -212,6 +201,7 @@ def process(db: Session, row: GameStatusSnapShot) -> None:
     )
     if processor is None:
         return
+    _validated_report(db, row, candidates)
     # Assign the replay order only after taking the title lock.
     row.update_time = datetime.now(UTC).replace(tzinfo=None)
     if not processor.enabled:

@@ -91,8 +91,23 @@ class LoginHandler(CmdHandlerBase):
 
     def __init__(self, client: Client, request: LoginRequest) -> None:
         assert isinstance(request, LoginRequest)
+        from frontends.verification.login import prepare_login
+
         request.server_challenge = client.info.server_challenge
+        request._local_proof = prepare_login(request)
         super().__init__(client, request)
+
+    def _prepare_data(self) -> None:
+        super()._prepare_data()
+        data = self._temp_data["data"]
+        data["request_dict"] = {}
+        if self._request.local_candidate:
+            data.update(user_challenge="", server_challenge="", response="")
+
+    def _data_operate(self) -> None:
+        super()._data_operate()
+        if self._request._local_proof:
+            self._result.server_proof = self._request._local_proof
 
     def _response_send(self) -> None:
         super()._response_send()
@@ -183,6 +198,15 @@ class NewUserHandler(CmdHandlerBase):
     def __init__(self, client: Client, request: NewUserRequest) -> None:
         assert isinstance(request, NewUserRequest)
         super().__init__(client, request)
+
+    def _data_operate(self) -> None:
+        from frontends.verification.local import remember
+
+        super()._data_operate()
+        req = self._request
+        remember("gpcm", f"{req.nick}@{req.email}", req.password)
+        if req.uniquenick:
+            remember("gpcm", req.uniquenick, req.password)
 
 
 @final

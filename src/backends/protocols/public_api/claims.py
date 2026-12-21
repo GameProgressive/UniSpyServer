@@ -1,6 +1,5 @@
 """Private, service-authenticated profile ownership. Only allowlisted fields leave here."""
 
-import hashlib
 import hmac
 
 import sqlalchemy as sa
@@ -21,7 +20,7 @@ class Claim(BaseModel):
     model_config = ConfigDict(extra="forbid")
     sub: str = Field(min_length=1, max_length=255)
     uniquenick: str = Field(min_length=1, max_length=128)
-    password: str = Field(min_length=1, max_length=1024, repr=False)
+    password_hash: str = Field(pattern=r"^[a-f0-9]{32}$", repr=False)
 
 
 def _create(db: Session, claim: Claim):
@@ -49,10 +48,7 @@ def _create(db: Session, claim: Claim):
     ).all()
     if not candidates:
         return 404, {"error": "no such profile"}
-    # GameSpy stores the legacy GP challenge verifier, never accept it as a password.
-    digest = (
-        hashlib.md5(claim.password.encode(), usedforsecurity=False).hexdigest().encode()
-    )
+    digest = claim.password_hash.encode()
     found = next(
         (
             r

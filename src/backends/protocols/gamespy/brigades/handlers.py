@@ -73,11 +73,9 @@ def _match(db: Session, request: Request, authorization: str) -> BrigadesResult:
 def _authenticate(
     db: Session, command: fnt.BrigadesCommand, game: int, token: str
 ) -> int | None:
-    if command.certificate is None and command.proof is None:
+    if not command.certificate_present:
         return profile_for(db, game, token) if token else None
-    if not command.certificate or not command.proof:
-        return None
-    actor = verify(db, command.certificate, command.proof.strip(), game)
+    actor = verify(db, command.identity, game)
     if token and actor != profile_for(db, game, token):
         return None
     return actor

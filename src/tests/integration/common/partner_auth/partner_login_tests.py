@@ -75,6 +75,9 @@ class PartnerLoginTests(unittest.TestCase):
             nick=self.nick,
             uniquenick=self.nick,
         )
+        from frontends.verification.local import remember
+
+        remember("partner", self.token, self.challenge)
         self.http = TestClient(app)
         self.addCleanup(self.http.close)
         self.enterContext(
@@ -93,6 +96,10 @@ class PartnerLoginTests(unittest.TestCase):
         )
 
     def call(self, path, packet, status=200):
+        if isinstance(packet, LoginRequest):
+            from frontends.verification.login import prepare_login
+
+            prepare_login(packet)
         response = self.http.post(
             path,
             json={

@@ -104,7 +104,3 @@ def medius(password: str, salt_hex: str) -> str:
     if not salt_hex:
         raise ValueError("Missing Medius salt")
     return derive(password.encode(), salt_hex).hex()
-
-
-def atlas_match(data: bytes, digest: str) -> bool:
-    return hmac.compare_digest(hashlib.sha256(data).hexdigest(), digest)

@@ -1,3 +1,4 @@
+from frontends.verification.buddy import sign
 from typing import final
 
 from frontends.gamespy.library.extentions.gamespy_ramdoms import (
@@ -193,7 +194,7 @@ class BuddyMessageFriendAddResponse(BuddyMessageResponseBase):
 
     def _build_extra(self, data: BuddyMessageDataBase) -> None:
         assert isinstance(data, BuddyMessageFriendAddResult.BuddyMessageFriendAddData)
-        self.sending_buffer += f"\\msg\\{data.message}|signed|{data.signature}"
+        self.sending_buffer += f"\\msg\\{data.message}|signed|{sign(data.signature)}"
 
 
 @final
@@ -362,7 +363,7 @@ class SocialNotificationResponse(ResponseBase):
         message = result.message
         if isinstance(result, BuddyEvent):
             if result.signature is not None:
-                message = f"{result.message}|signed|{result.signature}"
+                message = f"{result.message}|signed|{sign(result.signature)}"
             elif result.state is not None:
                 message = (
                     f"|s|{int(result.state)}|ss|{result.message}|ls|{result.location}"

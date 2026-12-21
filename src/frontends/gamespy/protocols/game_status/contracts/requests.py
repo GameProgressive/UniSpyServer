@@ -161,4 +161,30 @@ class UpdateGameRequest(fnt.UpdateGameRequest, RequestBase):
         data_dict["connection_id"] = data.request_dict.get("connid")
         data_dict["is_local_storage"] = data.request_dict.get("dl", "0")
         data = UpdateGameRequest(**data_dict)
+        if data.fields and data.connection_id:
+            data.verify_players()
         return data
+
+    def verify_players(self, challenge: str | None = None) -> None:
+        from frontends.verification import local, operations
+
+        fields = self.fields or {}
+        auth = {k: v for k, v in fields.items() if k.startswith("auth_")}
+        self.fields = {
+            k: v for k, v in fields.items() if not k.startswith(("id_", "auth_"))
+        }
+        self.request_dict.clear()
+        checks = []
+        candidates = {}
+        for key, pid in self.fields.items():
+            if not key.startswith("pid_") or pid == "0":
+                continue
+            secret = local.credential("gamestats", pid)
+            checks.append((secret, auth.get("auth_" + key[4:], "")))
+            candidates[pid] = secret
+        try:
+            connection = self.connection_id or 0
+            if operations.statistics(connection, self.session_key, challenge, checks):
+                self.candidates = candidates
+        except ValueError:
+            self.candidates = {}

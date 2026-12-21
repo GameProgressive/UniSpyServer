@@ -1,6 +1,5 @@
 """Authoritative Keymaster state. Serialize competing claims on the issued key."""
 
-import secrets
 from datetime import datetime, timedelta
 from ipaddress import IPv4Address
 from uuid import UUID
@@ -11,7 +10,6 @@ from sqlalchemy.orm import Session
 
 import core.contracts.base as core
 import core.contracts.cdkey.requests as fnt
-from frontends.verification import operations
 from backends.library.database.cdkey import CDKey
 from backends.library.database.cdkey import CDKeySession as Lease
 from core.contracts.cdkey.results import REAUTH_SECONDS, Failure, Reply
@@ -28,13 +26,6 @@ class Challenger(BaseModel):
     user_ip: int
     session_key: int
     challenge: str
-
-
-def _valid(key: CDKey, challenge: str, response: str, *, reauth: bool = False) -> bool:
-    """Check the SDK's legacy proof against a server-provisioned product key."""
-    return (
-        operations.cdkey(key.cd_key, key.key_hash, challenge, response, reauth) is True
-    )
 
 
 def _resolve(
@@ -68,7 +59,7 @@ def _resolve(
 def _auth(
     session: Session, info: core.ClientInfo, cmd: fnt.Auth, now: datetime
 ) -> Reply:
-    key_hash = operations.product_hash(cmd.response)
+    key_hash = cmd.key_hash
 
     def reply(error: Failure | None = None) -> Reply:
         return Reply(
@@ -91,7 +82,7 @@ def _auth(
     )
     if key is None or not key.enabled:
         return reply("Invalid CD Key")
-    if not _valid(key, cmd.challenge, cmd.response):
+    if not cmd.verified:
         return reply("Bad Response")
 
     lease = session.get(Lease, (key.id, cmd.product_id), with_for_update=True)
@@ -114,12 +105,12 @@ def _auth(
                 port=info.client_port,
                 user_ip=cmd.user_ip,
                 session_key=cmd.session_key,
-                challenge=secrets.token_hex(16),
+                challenge=cmd.next_challenge,
             )
             lease.pending = pending.model_dump()
             lease.frontend_id = info.server_id
             lease.pending_until = now + PROOF_TTL
-            lease.challenge_id = secrets.randbelow(0x7FFFFFFF) + 1
+            lease.challenge_id = cmd.challenge_id
         else:
             pending = Challenger.model_validate(lease.pending)
             if source != (
@@ -186,9 +177,9 @@ def process(session: Session, request: PacketRequest, now: datetime) -> Reply | 
     ):
         return _resolve(lease, key, pending, now)
     # The SDK immediately acknowledges ison before obtaining the real proof.
-    if not isinstance(cmd, fnt.Reauth) or cmd.proof == "0":
+    if not isinstance(cmd, fnt.Reauth) or cmd.acknowledged:
         return None
-    valid = _valid(key, pending.challenge, cmd.proof, reauth=True)
+    valid = cmd.verified_key == key.key_hash
     return _resolve(lease, key, pending, now, owner_online=valid)
 
 

@@ -18,14 +18,7 @@ from .responses import Direct2GameResponse
 def _actor(
     db: Session, command: fnt.Direct2GameCommand, game: int | None
 ) -> int | None:
-    if not command.certificate or not command.proof:
-        return None
-    return verify(
-        db,
-        {key: value.strip() for key, value in command.certificate.items()},
-        command.proof.strip(),
-        game,
-    )
+    return verify(db, command.identity, game)
 
 
 def _lookup(

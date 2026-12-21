@@ -39,7 +39,11 @@ for name, service in services.items():
             allowed = {
                 "electronic-arts-crysis-2": {"ea"},
                 "matchbot": {"ea_matchbot"},
-                "gamespy-pcm": {"gamespy_pcm"},
+                "gamespy-pcm": {"gamespy_pcm","player"},
+                "gamespy-web": {"player"},
+                "gamespy-cdkey": {"player"},
+                "gamespy-gs": {"player"},
+                "bioware": {"player"},
                 "unispy_relay_server": {"relay"},
                 "backends": {"common", "gamespy", "gamespy_pcm", "relay", "dwc", "sce", "bioware"},
             }

@@ -93,7 +93,8 @@ class StorageTests(unittest.TestCase):
             .filter(GameStatusSnapShot.game_data["stream"].astext == start.stream_id)
             .one()
         )
-        self.assertEqual((row.game_data or {})["snapshot"], "score\x011")
+        self.assertEqual(row.game_data["fields"], {"score": "1"})
+        self.assertNotIn("snapshot", row.game_data)
 
     def test_presence_and_directory(self):
         db = self.db
@@ -151,6 +152,13 @@ class StorageTests(unittest.TestCase):
         login.response = generate_proof(
             name, login.type, 0, "test", SERVER_CHALLENGE, user.password
         )
+        from frontends.verification.login import prepare_login
+        from unittest.mock import patch
+
+        with patch(
+            "frontends.verification.local.credential", return_value=user.password
+        ):
+            prepare_login(login)
         token = tickets.issue(login, player, self.db)
         assert token
         self.addCleanup(db.rollback)

@@ -24,6 +24,7 @@ class ClientInfo(ClientInfoBase):
         self.game_name = None
         self.profile_id = None
         self.game_session_key = None
+        self.offline_challenge: tuple[str, str] | None = None
         from uuid import uuid4
 
         self.stream_id = uuid4().hex

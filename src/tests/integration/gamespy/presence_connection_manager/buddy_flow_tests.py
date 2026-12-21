@@ -144,6 +144,12 @@ class BuddyFlowTests(unittest.TestCase):
         self.clients[i].on_received((text + "\\final\\").encode())
 
     def login(self, i):
+        self.enterContext(
+            patch(
+                "frontends.verification.local.credential",
+                return_value=hashlib.md5(b"secret").hexdigest(),
+            )
+        )
         info = self.clients[i].info
         proof = generate_proof(
             f"gp{i}",

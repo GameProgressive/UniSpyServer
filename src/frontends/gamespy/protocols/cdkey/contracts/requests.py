@@ -1,12 +1,30 @@
 """Parse GameSpy Keymaster UDP frames. An SDK integer can be signed on the wire."""
 
 import re
+import secrets
+from collections import OrderedDict
+from threading import Lock
+from frontends.verification import operations, local
 
 import core.contracts.cdkey.requests as fnt
 
 from ..abstractions.contracts import RequestBase, xcode as xcode
 from ..aggregates.enums import CommandName
 from ..aggregates.exceptions import PacketError
+
+
+_challenges: OrderedDict[int, str] = OrderedDict()
+_lock = Lock()
+
+
+def check(response: str, challenge: str, reauth: bool) -> str:
+    key_hash = operations.product_hash(response)
+    key = local.credential("cdkey", key_hash) if key_hash else ""
+    return (
+        key_hash
+        if key and operations.cdkey(key, key_hash, challenge, response, reauth)
+        else ""
+    )
 
 
 def _number(value: str, *, signed: bool = True) -> int:
@@ -28,8 +46,18 @@ class Auth(fnt.Auth, RequestBase):
         data_dict["product_id"] = _number(data.required("pid"), signed=False)
         data_dict["user_ip"] = _number(data.required("ip"))
         data_dict["session_key"] = _number(data.required("skey"))
-        data_dict["challenge"] = data.required("ch")
-        data_dict["response"] = data.required("resp")
+        response = data.required("resp")
+        challenge = data.required("ch")
+        data_dict["key_hash"] = operations.product_hash(response)
+        data_dict["verified"] = bool(check(response, challenge, False))
+        ident = secrets.randbelow(0x7FFFFFFF) + 1 if data_dict["verified"] else 0
+        value = secrets.token_hex(16) if ident else "0"
+        data_dict.update(challenge_id=ident, next_challenge=value)
+        if data_dict["verified"]:
+            with _lock:
+                _challenges[ident] = value
+                if len(_challenges) > 4096:
+                    _challenges.popitem(last=False)
         data = Auth(**data_dict)
         return data
 
@@ -56,7 +84,11 @@ class Reauth(fnt.Reauth, RequestBase):
             raise PacketError("unexpected command")
         data_dict = data.model_dump()
         data_dict["session_key"] = _number(data.required("skey"))
-        data_dict["proof"] = data.required("proof")
+        proof = data.required("proof")
+        with _lock:
+            challenge = _challenges.get(data_dict["session_key"])
+        data_dict["acknowledged"] = proof == "0" or challenge is None
+        data_dict["verified_key"] = check(proof, challenge, True) if challenge else ""
         data = Reauth(**data_dict)
         return data
 

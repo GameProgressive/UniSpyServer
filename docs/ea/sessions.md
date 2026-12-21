@@ -15,9 +15,9 @@ For network deployments, enable FESL TLS on the frontend with `CONFIG.electronic
 
 ## Accounts and title data
 
-Use `PYTHONPATH=src python -m backends.protocols.electronic_arts.fesl.provision < "$PRIVATE_ACCOUNT_FILE"` from a trusted backend host. The command imports a private JSON array of up to 8 MiB. Invalid accounts and duplicate identifiers roll back the batch. The importer writes salted PBKDF2-SHA256 verifiers. Protect the source file separately.
+On the player device run `PYTHONPATH=src python -m frontends.verification.prepare fesl < "$PRIVATE_ACCOUNT_FILE" > accounts.prepared.json` with a restrictive umask. Transfer the prepared file privately. Run `PYTHONPATH=src python -m backends.protocols.electronic_arts.fesl.provision < accounts.prepared.json` on the backend host. The command imports a private JSON array of up to 8 MiB. Invalid accounts and duplicate identifiers roll back the batch. The importer writes salted PBKDF2-SHA256 verifiers. Protect the source file separately.
 
-- Each account requires `user_id`, `account_profile_id`, `login`, `email`, `password`, `display_name`, `country` and at least one persona in `personas` with `profile_id` and `name`.
+- Each source account requires `user_id`, `account_profile_id`, `login`, `email`, `password`, `display_name`, `country` and at least one persona in `personas` with `profile_id` and `name`.
 - Optional fields include `date_of_birth` with `day`, `month` and `year`, `game_features` and `entitlements`. The exact input types are defined in `src/backends/protocols/electronic_arts/fesl/provision.py`.
 - `CONFIG.electronic_arts.fesl.login_crypto_private_key_file` points to a separate RSA PEM on the EA frontend for cached encrypted logins. Without this setting each process generates its own temporary key. Share a protected login key across EA frontend workers for persistent cached logins.
 - Store ping sites and telemetry in `ea.fesl_title_data` under `CONFIG.electronic_arts.fesl.domain` (default `eagames`). Each ping site has `addr`, `name` and numeric `type`. The default lists and token are empty.

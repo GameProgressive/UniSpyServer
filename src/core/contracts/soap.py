@@ -54,5 +54,5 @@ class AuthenticatedCommand(BaseModel):
     command_name: str = ""
     malformed: bool = False
     game_id: int | None = Field(default=None, ge=0, le=0xFFFFFFFF)
-    certificate: dict[str, str] | None = Field(default=None, repr=False)
-    proof: str | None = Field(default=None, repr=False)
+    certificate_present: bool = False
+    identity: tuple[int, int] | None = None

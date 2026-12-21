@@ -25,7 +25,6 @@ from backends.library.database.protocols.electronic_arts import (
     EaFeslPersonas,
 )
 
-from frontends.verification import operations
 
 Name = Annotated[
     str,
@@ -83,7 +82,7 @@ class Account(Record):
     account_profile_id: Id
     login: Name
     email: Name
-    password: SecretStr = Field(min_length=1, max_length=1024, repr=False)
+    password_verifier: SecretStr = Field(min_length=1, max_length=1024, repr=False)
     display_name: Name
     country: Name
     country_description: Value = ""
@@ -100,6 +99,10 @@ class Account(Record):
 
 def seed(db: Session, accounts: list[Account]) -> None:
     for account in accounts:
+        from .credentials import salt_hex
+
+        if not salt_hex(account.password_verifier.get_secret_value()):
+            raise ValueError("Invalid account verifier")
         dob = account.date_of_birth
         db.execute(
             pg.insert(EaFeslAccounts)
@@ -128,15 +131,13 @@ def seed(db: Session, accounts: list[Account]) -> None:
                 **account.model_dump(
                     exclude={
                         "date_of_birth",
-                        "password",
+                        "password_verifier",
                         "personas",
                         "game_features",
                         "entitlements",
                     }
                 ),
-                "password_verifier": operations.fesl(
-                    account.password.get_secret_value()
-                ),
+                "password_verifier": (account.password_verifier.get_secret_value()),
                 "day": dob.day if dob else None,
                 "month": dob.month if dob else None,
                 "year": dob.year if dob else None,

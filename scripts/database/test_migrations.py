@@ -142,6 +142,38 @@ class MigrationTests(unittest.TestCase):
         )
         run(self.db, check=True)
 
+    def test_frontend_digests_preserve_existing_keys_and_files(self):
+        for file in self.files[:10]:
+            self.apply_fixture(file.sql)
+        with self.session.begin():
+            keys = self.legacy_model("gamespy", "gcd_keys")
+            services = self.legacy_model("gamespy", "arcade_services")
+            assets = self.legacy_model("gamespy", "arcade_service_files")
+            self.session.execute(sa.insert(keys).values(product_id=1, cd_key="fixture"))
+            self.session.execute(sa.insert(services).values(key="demo"))
+            self.session.execute(
+                sa.insert(assets).values(
+                    service_key="demo", name="old", body=b"fixture"
+                )
+            )
+        original = self.scalar(sa.select(keys.key_hash))
+        self.assertTrue(original)
+        self.assertEqual(original, self.scalar(sa.select(assets.md5)))
+        run(self.db)
+        run(self.db, check=True)
+        self.assertEqual(original, self.scalar(sa.select(keys.key_hash)))
+        self.assertEqual(original, self.scalar(sa.select(assets.md5)))
+        with self.session.begin():
+            self.session.execute(
+                sa.insert(keys).values(product_id=2, key_hash=original)
+            )
+            self.session.execute(
+                sa.insert(assets).values(
+                    service_key="demo", name="new", body=b"fixture", md5=original
+                )
+            )
+        self.assertEqual(2, self.scalar(sa.select(sa.func.count()).select_from(keys)))
+
     def test_normalize_shared_chat(self):
         for file in self.files[:9]:
             self.apply_fixture(file.sql)

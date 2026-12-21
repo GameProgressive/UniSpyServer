@@ -18,8 +18,10 @@ class Command(core.RequestBase):
 class Auth(Command):
     command_name: Literal["auth"] = "auth"
     product_id: UInt32
-    challenge: Value
-    response: Value
+    key_hash: str
+    verified: bool
+    next_challenge: Value
+    challenge_id: UInt32
     user_ip: UInt32
     session_key: UInt32
 
@@ -34,7 +36,8 @@ class Disconnect(Command):
 class Reauth(Command):
     command_name: Literal["uon", "un"]
     session_key: UInt32
-    proof: Value
+    acknowledged: bool
+    verified_key: str
 
 
 class Unavailable(Command):

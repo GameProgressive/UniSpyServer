@@ -3,8 +3,6 @@
 from datetime import UTC, datetime
 from uuid import UUID
 
-from frontends.verification.atlas import validate_snapshot
-from frontends.verification import operations
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
@@ -209,11 +207,6 @@ def _check_results(host: Report, peer: Report) -> None:
         raise ValueError("Conflicting session results")
 
 
-def _legacy_report(snapshot: bytes, previous_id: UUID) -> Report:
-    """Verify archived pre-SCJ1 rows before using them to corroborate scores."""
-    return validate_snapshot(snapshot, previous_id)
-
-
 def save_report(
     db: Session,
     match: AtlasSession,
@@ -248,10 +241,7 @@ def save_report(
     if authoritative is not None and authoritative != report.authoritative:
         raise ValueError("Authority flag mismatch")
     if own.snapshot is not None:
-        if own.snapshot != payload and (
-            own.snapshot.startswith(b"SCJ1")
-            or not operations.atlas_match(own.snapshot, digest)
-        ):
+        if own.snapshot != payload:
             raise ValueError("Conflicting resubmission")
         return
     owners = {
@@ -271,7 +261,7 @@ def save_report(
         # Only roster members may corroborate a host's result.
         compare = list(report.players) if is_host else [match.host_connection]
         previous = (
-            select(AtlasConnection.id, AtlasConnection.snapshot)
+            select(AtlasConnection.snapshot)
             .where(
                 AtlasConnection.session_id == match.id,
                 AtlasConnection.id.in_(compare),
@@ -279,15 +269,12 @@ def save_report(
             )
             .execution_options(yield_per=8)
         )
-        for previous_id, snapshot in db.execute(previous):
+        for snapshot in db.scalars(previous):
             if snapshot is None:
                 continue
-            # Existing matches may contain pre-migration binary history.
-            other = (
-                report_model.validate_json(snapshot[36:])
-                if snapshot.startswith(b"SCJ1")
-                else _legacy_report(snapshot, previous_id)
-            )
+            if not snapshot.startswith(b"SCJ1"):
+                raise ValueError("Convert legacy ATLAS reports on the frontend first")
+            other = report_model.validate_json(snapshot[36:])
             if is_host:
                 _check_results(report, other)
             else:

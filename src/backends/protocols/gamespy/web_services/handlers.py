@@ -1,4 +1,3 @@
-import hashlib
 from datetime import datetime
 
 from backends.library.abstractions.contracts import RequestBase
@@ -203,7 +202,6 @@ class LoginRemoteAuthHandler(HandlerBase):
             profile_id=profile.id,
             profile_nick=profile.nick,
             unique_nick=sub.unique_nick or profile.nick,
-            cdkey_hash=hashlib.md5((sub.cd_key_enc or "").encode()).hexdigest(),
             version=req.version,
             namespace_id=sub.namespace_id,
             partner_code=sub.partner_id,

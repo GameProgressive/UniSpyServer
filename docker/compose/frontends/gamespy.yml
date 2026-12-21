@@ -19,6 +19,7 @@ services:
     image: unispy-python
     restart: always
     volumes:
+    - ../../../common/credentials/player:/unispy-server/common/credentials/player:ro
     - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
     - ../../../common/config/gamespy.json:/unispy-server/common/config/gamespy.json:ro
     - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
@@ -30,6 +31,7 @@ services:
     image: unispy-python
     restart: always
     volumes:
+    - ../../../common/credentials/player:/unispy-server/common/credentials/player:ro
     - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
     - ../../../common/config/gamespy.json:/unispy-server/common/config/gamespy.json:ro
     - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro
@@ -41,6 +43,7 @@ services:
     image: unispy-python
     restart: always
     volumes:
+    - ../../../common/credentials/player:/unispy-server/common/credentials/player:ro
     - ../../../common/credentials/gamespy_pcm:/unispy-server/common/credentials/gamespy_pcm:ro
     - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
     - ../../../common/config/gamespy.json:/unispy-server/common/config/gamespy.json:ro
@@ -99,6 +102,7 @@ services:
     image: unispy-python
     restart: always
     volumes:
+    - ../../../common/credentials/player:/unispy-server/common/credentials/player:ro
     - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
     - ../../../common/config/gamespy.json:/unispy-server/common/config/gamespy.json:ro
     - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro

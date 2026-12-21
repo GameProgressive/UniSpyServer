@@ -1,6 +1,5 @@
 """Public website routes over the shared listener, with separate claims authentication."""
 
-import hashlib
 import json
 import re
 from datetime import UTC, datetime
@@ -11,7 +10,6 @@ from sqlalchemy.orm import Session
 import core.contracts.public_api.service_requests as fnt
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.public_api import catalog, claims, stats
-from core.contracts.gateway import Request
 from core.contracts.public_api.service_results import CatalogResult
 
 from . import data as storage
@@ -37,25 +35,15 @@ def _json(status, data, private=False):
     )
 
 
-def _events(db: Session, request: Request):
-    row = storage.select_games(db).one()
-    version = hashlib.sha256(repr(tuple(row)).encode()).hexdigest()[:24]
-    last = request.headers.get("last-event-id", "")
-    if not last:
-        body = "event: ready\ndata: {}"
-    elif last == version:
-        body = ": heartbeat"
-    else:
-        body = 'event: change\ndata: {"topics":["games","gamespy","sc","mkw","runtime","website"]}'
+def _events(db: Session):
     return CatalogResult(
+        event_state=repr(tuple(storage.select_games(db).one())),
         headers={
             **_PUBLIC,
             "Content-Type": "text/event-stream",
             "Cache-Control": "no-store",
             "X-Accel-Buffering": "no",
-            "ETag": f'"{version}"',
         },
-        body=f"retry: 5000\nid: {version}\n{body}\n\n".encode(),
     )
 
 
@@ -96,7 +84,7 @@ class CatalogHandler(HandlerBase[CatalogRequest]):
             if path == "/healthz":
                 return _json(200, {"status": "ok"})
             if path == "/v1/events":
-                return _events(db, request)
+                return _events(db)
             if path == "/v1/players/countries":
                 return _json(200, stats.countries(db, True))
             if match := re.fullmatch(

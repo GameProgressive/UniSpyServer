@@ -126,7 +126,7 @@ class LoginHandler(HandlerBase):
         from backends.protocols.gamespy.partner import provision
         from backends.services.partner_auth import service
 
-        from .tickets import login_proof
+        from .tickets import matches_account
 
         req = self._request.data
         assert req.auth_token is not None
@@ -135,8 +135,7 @@ class LoginHandler(HandlerBase):
         )
         if resolved is None:
             raise GPLoginBadPreAuthException()
-        self._partner_proof = login_proof(req, resolved.partner_challenge)
-        if not self._partner_proof:
+        if not matches_account(req, resolved.partner_challenge):
             raise GPLoginBadPreAuthException()
         account = provision(self._session, resolved, req.game_name, req.product_id)
         if account is None:
@@ -167,9 +166,10 @@ class LoginHandler(HandlerBase):
         if self._data is None:
             raise GPLoginException("login information is incorrect.")
 
-        from .tickets import login_proof, save
+        from .tickets import matches_account, save
 
         req = self._request.data
+        proof = None
         if self._data.password_hash.startswith(game_auth.PREFIX):
             if self._data.banned_flag or req.type == LoginType.AUTH_TOKEN:
                 raise GPLoginBadPasswordException()
@@ -187,17 +187,15 @@ class LoginHandler(HandlerBase):
             if not result:
                 raise GPLoginBadPasswordException()
             proof = result["server_proof"]
+            if not proof:
+                raise GPLoginBadPasswordException()
         else:
             if self._data.banned_flag:
                 raise GPLoginBadPasswordException()
-            if req.type == LoginType.AUTH_TOKEN:
-                proof = self._partner_proof
-            elif game_auth.remote():
+            if req.type != LoginType.AUTH_TOKEN and (
+                game_auth.remote() or not matches_account(req, self._data.password_hash)
+            ):
                 raise GPLoginBadPasswordException()
-            else:
-                proof = login_proof(req, self._data.password_hash)
-        if not proof:
-            raise GPLoginBadPasswordException()
         ticket = secrets.token_urlsafe(16) + "__"
         save(ticket, self._data.profile_id, self._session)
         data.update_online_status(
@@ -356,7 +354,7 @@ class AddBuddyHandler(EventHandler):
             timestamp=int(row.update_time.timestamp()),
             kind=2,
             message=row.reason,
-            signature=data.request_signature(row),
+            signature=data.request_reference(row),
             status={},
         )
         self._result = BuddyEventsResult(operation_id=req.operation_id, events=[event])

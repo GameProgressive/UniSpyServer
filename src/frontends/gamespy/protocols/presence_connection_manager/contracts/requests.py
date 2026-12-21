@@ -1,3 +1,4 @@
+from pydantic import PrivateAttr
 import core.contracts.presence_connection_manager.requests as fnt
 from frontends.gamespy.library.extentions.password_encoder import process_password
 from frontends.gamespy.library.extentions.registration import registration_fields
@@ -41,6 +42,8 @@ class SdkRevisionRequest(fnt.SdkRevisionRequest, RequestBase):
 
 
 class LoginRequest(fnt.LoginRequest, RequestBase):
+    _local_proof: str = PrivateAttr(default="")
+
     @staticmethod
     def gs_parse(raw_request: str) -> "LoginRequest":
         data = RequestBase.gs_parse(raw_request)
@@ -224,7 +227,9 @@ class AuthAddBuddyRequest(fnt.AuthAddBuddyRequest, RequestBase):
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
         data_dict["receiver_profile_id"] = int(data.request_dict["fromprofileid"])
-        data_dict["sig"] = data.request_dict["sig"]
+        from frontends.verification.buddy import resolve
+
+        data_dict["sig"] = resolve(data.request_dict["sig"])
         data_dict["auto_sync"] = bool(data.request_dict.get("autoSync"))
         data_dict["subprofile_id"] = data.request_dict["sesskey"]
         data = AuthAddBuddyRequest(**data_dict)

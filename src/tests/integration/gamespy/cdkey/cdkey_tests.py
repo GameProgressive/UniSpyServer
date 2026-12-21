@@ -41,7 +41,7 @@ PROOF = HASH + "001122331e4ea6957eb8120fd40d89a80122b0ad"
 class WireTests(unittest.TestCase):
     def test_keepalive_and_signed_fields(self):
         for payload in (
-            b';\n\x0c9',
+            b";\n\x0c9",
             xcode(b"\\KA\\\0"),
             xcode(b"\\ka\\\\"),
         ):
@@ -80,11 +80,14 @@ class WireTests(unittest.TestCase):
 )
 class KeymasterTests(unittest.TestCase):
     def setUp(self):
+        self.enterContext(
+            patch("frontends.verification.local.credential", return_value="test-cdkey")
+        )
         self.frontend = uuid4()
         self.product = self.frontend.int & 0x7FFFFFFF
         self.now = datetime.now(UTC)
         with Session(get_engine()) as session, session.begin():
-            record = CDKey(product_id=self.product, cd_key="test-cdkey")
+            record = CDKey(product_id=self.product, key_hash=HASH)
             session.add(record)
             session.flush()
             self.key_id = record.id
@@ -130,7 +133,10 @@ class KeymasterTests(unittest.TestCase):
     def test_reauth_and_disconnect(self):
         first = self.send(4001, frame(self.product))
         self.assertEqual(self.send(4001, frame(self.product)), first)
-        with patch.object(data.secrets, "token_hex", return_value="c" * 32):
+        with patch(
+            "frontends.gamespy.protocols.cdkey.contracts.requests.secrets.token_hex",
+            return_value="c" * 32,
+        ):
             check = self.send(4002, frame(self.product, 2))
         assert check is not None
         self.assertEqual(check.port, 4001)

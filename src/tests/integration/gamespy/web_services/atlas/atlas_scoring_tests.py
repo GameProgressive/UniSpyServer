@@ -176,6 +176,16 @@ class CompetitionTests(unittest.TestCase):
             client.connection.send.assert_called_once()
             reply = ET.fromstring(client.connection.send.call_args.args[0].body)
             self.assertEqual(reply.findtext(".//{*}result"), expected)
+            query = (
+                f"<request><gameid>{self.game}</gameid><version>7</version>"
+                f"<authcertificate>{fields}</authcertificate><authproof>{challenge}</authproof>"
+                f"<parameters><parameter><name>profileid</name><value>{self.host_id}</value>"
+                "</parameter></parameters></request>"
+            )
+            stats = self.exchange(STATS, self.host, "GetPlayerStats", query)
+            self.assertEqual(
+                stats.findtext(".//{*}number"), "90" if expected == "1" else "0"
+            )
         self.assertEqual(
             self.query(self.host, profileid=self.host_id)[1]["ELO"], "1016"
         )

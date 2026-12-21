@@ -119,9 +119,14 @@ def parse(packet: bytes) -> Command:
     if tag == "BMMA" and r.pos < len(r.data):
         r.u16()
     elif tag == "BMPA":
-        cmd.salt = r.blob()
+        from frontends.verification import local, operations
+
+        salt = r.blob()
         cmd.name = r.text()
-        cmd.proof = r.blob()
+        proof = r.blob()
+        candidate = local.credential("nwn", cmd.name)
+        if candidate and operations.nwn(candidate, salt, proof):
+            cmd.digest = candidate
         r.take(4)
     elif tag == "BMCC":
         cmd.name = r.text()
@@ -183,6 +188,11 @@ def exchange(name, request: Request, send) -> Response:
         field = len(salt).to_bytes(2, "little") + salt
         return Response(body=b"BMDA" + (1).to_bytes(2, "little") + field + field)
     reply = send(request.model_copy(update={"body": b""}), cmd)
+    if cmd.tag == "BMCC" and cmd.digest and reply.body.startswith(b"BMCD"):
+        from frontends.verification.local import remember
+
+        if reply.body.endswith(b"\x00\x00"):
+            remember("nwn", cmd.name, cmd.digest)
     if (
         cmd.tag == "BMCA"
         and reply.body.startswith(b"BMCB")

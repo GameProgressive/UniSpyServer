@@ -8,6 +8,7 @@ services:
     - bioware
     - publishers
     volumes:
+    - ../../../common/credentials/player:/unispy-server/common/credentials/player:ro
     - ../../../common/config/frontend.json:/unispy-server/common/config/frontend.json:ro
     - ../../../common/config/bioware.json:/unispy-server/common/config/bioware.json:ro
     - ../../../common/config/logging.json:/unispy-server/common/config/logging.json:ro

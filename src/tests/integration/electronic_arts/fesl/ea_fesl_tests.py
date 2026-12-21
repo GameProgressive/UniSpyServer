@@ -1,3 +1,4 @@
+from frontends.verification.operations import fesl as derive_fesl
 import secrets
 import unittest
 from unittest.mock import patch
@@ -65,7 +66,7 @@ class SessionTests(unittest.TestCase):
                         "account_profile_id": 100,
                         "login": "example",
                         "email": "case@example.invalid",
-                        "password": self.password,
+                        "password_verifier": derive_fesl(self.password),
                         "display_name": "Case",
                         "country": "DE",
                         "country_description": "Germany",

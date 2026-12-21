@@ -136,6 +136,14 @@ def recognize(root: Path, tables: dict[str, str]) -> tuple[set[int], list[str]]:
             ",role:character varying!,member_modes:jsonb!"
         )
         found.add(10)
+    if 10 in found and "cd_key:text" in actual.get("gamespy.gcd_keys", "").split(","):
+        # The v11 import format retains historical keys but permits hash-only rows.
+        for number, table, before, after in (
+            ("2", "gamespy.gcd_keys", "cd_key:text!", "cd_key:text"),
+            ("6", "gamespy.arcade_service_files", "md5:text,", "md5:text!,"),
+        ):
+            groups[number][table] = groups[number][table].replace(before, after)
+        found.add(11)
     for number, expected in groups.items():
         version = int(number)
         if version != 1 and not actual.keys() & expected.keys():

@@ -1,7 +1,5 @@
 """Authorize the profile bound to a locally verified SDK certificate."""
 
-from core.settings import runtime_options
-from frontends.verification.certificate import verify as verify_certificate
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -10,15 +8,9 @@ from .partner import allows_title
 
 
 def verify(
-    db: Session, certificate: dict[str, str], proof: str, game_id: int | None = None
+    db: Session, identity: tuple[int, int] | None, game_id: int | None = None
 ) -> int | None:
-    """Return the authenticated, enabled profile. XML field names ignore case."""
-    paths = {
-        name: str(runtime_options[name])
-        for name in ("UNISPY_AUTH_PUBLIC_KEY", "UNISPY_AUTH_KEY")
-        if runtime_options.get(name)
-    }
-    identity = verify_certificate(certificate, proof, paths)
+    """Authorize the identity verified by the trusted local frontend."""
     if not identity:
         return None
     profile, user = identity

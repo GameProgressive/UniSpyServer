@@ -76,8 +76,14 @@ class SnapshotHandler(CmdHandlerBase):
         info = self._client.info
         if not info.is_game_authenticated or not info.game_name:
             raise ValueError("Game authentication required")
-        super()._prepare_data()
         req = self._request
+        if isinstance(req, UpdateGameRequest) and req.fields and not req.connection_id:
+            pair = info.offline_challenge
+            if pair and pair[0] == req.session_key:
+                req.verify_players(pair[1])
+        super()._prepare_data()
+        if isinstance(req, UpdateGameRequest):
+            self._temp_data["data"].update(game_data="", request_dict={})
         if isinstance(req, (NewGameRequest, UpdateGameRequest)):
             if (
                 req.connection_id not in (None, 0)
@@ -92,6 +98,7 @@ class SnapshotHandler(CmdHandlerBase):
                     or int(req.challenge) != int(req.session_key) ^ 0x38F371E6
                 ):
                     raise ValueError("Invalid offline challenge")
+                info.offline_challenge = (req.session_key, req.challenge)
         self._temp_data["data"].update(
             stream_id=info.stream_id, game_name=info.game_name
         )

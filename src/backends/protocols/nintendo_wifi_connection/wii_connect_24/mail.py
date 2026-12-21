@@ -1,10 +1,7 @@
 """WiiConnect24 mail protocol. Only local, registered Wii recipients are queued."""
 
-import hashlib
 import json
 import re
-import secrets
-import string
 
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql as pg
@@ -26,16 +23,6 @@ MLID = re.compile(r"w[0-9]{16}")
 CGI = {"account": 310, "check": 320, "send": 330, "receive": 340, "delete": 350}
 
 
-def _random(length: int) -> str:
-    return "".join(
-        secrets.choice(string.ascii_letters + string.digits) for _ in range(length)
-    )
-
-
-def _digest(key: str, value: str) -> str:
-    return hashlib.sha256(f"{key}\n{value}".encode()).hexdigest()
-
-
 def _response(
     code: int = 100, msg: str = "Success.", status: int = 200, /, **fields: object
 ) -> WiiConnect24Result:
@@ -47,10 +34,13 @@ def _response(
     )
 
 
-def _account(db: Session, key: str, mlid: str) -> WiiConnect24Result:
+def _account(db: Session, passwd: str, check: str, mlid: str) -> WiiConnect24Result:
     if not MLID.fullmatch(mlid):
         return _response(610, "Invalid Wii Friend Code.")
-    passwd, check = _random(16), _random(32)
+    if not re.fullmatch("[a-f0-9]{64}", passwd) or not re.fullmatch(
+        "[a-f0-9]{64}", check
+    ):
+        return _response(310, "Invalid account credentials.")
     inserted = db.scalar(
         pg.insert(DwcWc24Accounts)
         .values(
@@ -63,15 +53,15 @@ def _account(db: Session, key: str, mlid: str) -> WiiConnect24Result:
         .on_conflict_do_nothing(index_elements=["mlid"])
         .returning(DwcWc24Accounts.mlid)
         .execution_options(dml_strategy="orm"),
-        {"id": mlid, "pw": _digest(key, passwd), "check": _digest(key, check)},
+        {"id": mlid, "pw": passwd, "check": check},
     )
     if not inserted:
         return _response(211, "Duplicate registration.")
-    return _response(mlid=mlid, passwd=passwd, mlchkid=check)
+    return _response(mlid=mlid)
 
 
 def _check(
-    db: Session, key: str, check: str, challenge: str, interval: str
+    db: Session, check: str, challenge: str, interval: str
 ) -> WiiConnect24Result:
     if not check or not challenge:
         return _response(320, "Unable to parse parameters.")
@@ -84,7 +74,7 @@ def _check(
                 sa.not_(DwcWc24Accounts.disabled),
             )
         ),
-        {"check": _digest(key, check)},
+        {"check": check},
     )
     if not mlid:
         return _response(321, "User not found.")
@@ -192,39 +182,19 @@ def _receive(db: Session, mlid: str, limit: int) -> WiiConnect24Result:
             .execution_options(synchronize_session=False),
             {f"p_{k}": v for k, v in {"ids": list(messages)}.items()},
         )
-    boundary = "wc24-" + _random(24)
-    report = f"cd=100\r\nmsg=Success.\r\nmailnum={len(messages)}\r\nmailsize={size}\r\nallnum={total}\r\n"
-    parts = [("text/plain", b""), ("text/plain; charset=utf-8", report.encode())]
-    parts.extend(("message/rfc822", message) for message in messages.values())
-    out = bytearray()
-    for ctype, payload in parts:
-        out.extend(
-            f"--{boundary}\r\nContent-Type: {ctype}\r\nContent-Length: {len(payload)}\r\n\r\n".encode()
-        )
-        out.extend(payload + b"\r\n")
-    out.extend(f"--{boundary}--\r\n".encode())
-    return WiiConnect24Result(
-        body=bytes(out),
-        headers={
-            "content-type": f"multipart/mixed; boundary={boundary}",
-            "server": "WiiConnect24",
-        },
-    )
+    return WiiConnect24Result(delivery=(list(messages.values()), size, total or 0))
 
 
 def dispatch(
     db: Session, request: fnt.WiiConnect24Request, action: str
 ) -> WiiConnect24Result:
-    key = runtime_options.get("UNISPY_WIICONNECT24_HASH_KEY", "").strip()
-    if not key:
-        return WiiConnect24Result(status=503)
     fields = request.fields
     messages = request.messages
     if fields is None:
         return _response(CGI[action], "Unable to parse parameters.", 400)
     mlid = fields.get("mlid", "")
     if action == "account":
-        return _account(db, key, mlid)
+        return _account(db, fields.get("passwd", ""), fields.get("mlchkid", ""), mlid)
     if action == "check":
         interval = runtime_options.get(
             "UNISPY_WIICONNECT24_MAIL_INTERVAL_MINUTES", "10"
@@ -235,7 +205,7 @@ def dispatch(
         ):
             return WiiConnect24Result(status=503)
         response = _check(
-            db, key, fields.get("mlchkid", ""), fields.get("chlng", ""), interval
+            db, fields.get("mlchkid", ""), fields.get("chlng", ""), interval
         )
         for span in ("mail-download", "mail-check", "download"):
             response.headers[f"x-wii-{span}-span"] = interval
@@ -256,7 +226,7 @@ def dispatch(
                 )
             )
             .with_for_update(key_share=True),
-            {"id": mlid, "pw": _digest(key, passwd)},
+            {"id": mlid, "pw": passwd},
         )
     )
     if not valid:

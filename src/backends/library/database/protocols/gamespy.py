@@ -128,7 +128,7 @@ class GamespyArcadeServiceFiles(ProtocolBase):
     download_time = mapped_column(sa.SmallInteger, nullable=False)
     content_type = mapped_column(sa.Text, nullable=False)
     body = mapped_column(sa.LargeBinary, nullable=False)
-    md5 = mapped_column(sa.Text, nullable=True)
+    md5 = mapped_column(sa.Text, nullable=False)
 
 
 class GamespyArcadeServices(ProtocolBase):

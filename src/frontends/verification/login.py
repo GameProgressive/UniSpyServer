@@ -23,3 +23,26 @@ def generate_proof(
     data_to_hash = f"{password_hash} {' ' * 47}{temp_user_data}{challenge1}{challenge2}{password_hash}"
     hash_hex = hashlib.md5(data_to_hash.encode()).hexdigest()
     return hash_hex
+
+
+def prepare_login(req) -> str:
+    from .local import credential
+    from .operations import gp_login
+
+    partner = req.type == LoginType.AUTH_TOKEN
+    secret = credential("partner" if partner else "gpcm", req.user_data)
+    req.local_candidate = ""
+    if secret:
+        proof = gp_login(
+            req.user_data,
+            int(req.type),
+            req.partner_id,
+            req.user_challenge,
+            req.server_challenge,
+            req.response,
+            secret,
+        )
+        if proof:
+            req.local_candidate = secret
+            return proof
+    return ""

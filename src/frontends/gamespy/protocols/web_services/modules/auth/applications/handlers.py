@@ -69,6 +69,16 @@ class LoginRemoteAuthHandler(CmdHandlerBase):
         self._result_cls = LoginRemoteAuthResult
         self._response_cls = LoginRemoteAuthResponse
 
+    def _data_operate(self) -> None:
+        import hashlib
+        from frontends.verification.local import credential
+
+        super()._data_operate()
+        key = credential("web_cdkey", str(self._result.profile_id))
+        self._result.cdkey_hash = hashlib.md5(
+            key.encode(), usedforsecurity=False
+        ).hexdigest()
+
 
 class LoginUniqueNickHandler(CmdHandlerBase):
     _request: LoginUniqueNickRequest

@@ -148,16 +148,7 @@ def violations():
                         SRC / "frontends/library/network/quic",
                     ) and module.removeprefix("src.").startswith("core.contracts."):
                         yield f"{path} shared relay transport cannot depend on protocol contracts"
-                    # Private credentials stay on the host. Only pure frontend
-                    # checks may be called directly from backend protocol handlers.
-                    verification = path.is_relative_to(
-                        SRC / "backends/protocols"
-                    ) and module in {
-                        "frontends.verification",
-                        "frontends.verification.atlas",
-                        "frontends.verification.certificate",
-                    }
-                    if name in forbidden and not verification:
+                    if name in forbidden:
                         yield f"{path}:{getattr(node, 'lineno', 0)} imports {module}"
                     if (
                         path.is_relative_to(SRC / "frontends" / "library")

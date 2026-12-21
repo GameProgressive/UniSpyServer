@@ -68,13 +68,12 @@ def save_snapshot(
             "stream": req.stream_id,
             "done": req.is_done,
             "challenge": row.game_data.get("challenge"),
-            "snapshot": req.game_data,
             "fields": req.fields,
             "disk_log": req.is_local_storage,
         }
         row.update_time = datetime.now(UTC).replace(tzinfo=None)
         if req.is_done:
-            statsmaster.process(session, row)
+            statsmaster.process(session, row, req.candidates)
 
 
 def create_player_data(

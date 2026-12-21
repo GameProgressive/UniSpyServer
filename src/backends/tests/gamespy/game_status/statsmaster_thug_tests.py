@@ -175,19 +175,17 @@ class ThugTests(TestCase):
         profile = Profiles(user_id=user.id, nick=name)
         db.add(profile)
         db.flush()
-        proof = "d86e7bad064272a51ea449294fbd213e"
-        fields = dict(REPORT, pid_0=str(profile.id), id_0="9999", auth_0=proof)
+        fields = dict(REPORT, pid_0=str(profile.id), id_0="9999")
         del fields["done"]
-        raw = "".join(f"\x01{k}\x01{v}" for k, v in fields.items())
         report = GameStatusSnapShot(
             game_name="thugpc",
             connection_id=1,
             session_key=name,
-            game_data={"done": True, "snapshot": raw},
+            game_data={"done": True, "fields": fields},
         )
         db.add(report)
         db.flush()
-        statsmaster.process(db, report)
+        statsmaster.process(db, report, {str(profile.id): "fixture"})
         statsmaster.process(db, report)
         self.assertEqual(
             statsmaster.persistent(db, "thugpc", profile.id, 0), {"Rating": 201}

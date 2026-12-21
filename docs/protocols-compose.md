@@ -84,7 +84,7 @@ when moving files. Keep the DNAS registry master seed on the backend.
 
 The backend receives `UNISPY_PROTOCOLS_BACKEND_DIR` (default `/etc/unispy/protocols/backend`) as a read-only mount at `/run/unispy/backend`. Backend file settings such as `common/credentials/sce/mas.users_file` must reference paths inside the container. Keep backend secrets and login signing keys outside the repository.
 
-For signed GameSpy requests, place the login signing key in the separate `UNISPY_PROTOCOLS_WEB_DIR` directory (default `/etc/unispy/protocols/web`). Set `CONFIG.gamespy.auth.key` to its path under `/run/unispy/web` and `CONFIG.gamespy.auth.public_key` to its matching public PEM under `/run/unispy/backend`. Start the web service as well when clients need to obtain login certificates.
+For signed GameSpy requests, place the login signing key in the separate `UNISPY_PROTOCOLS_WEB_DIR` directory (default `/etc/unispy/protocols/web`). Set `CONFIG.gamespy.auth.key` to its path under `/run/unispy/web` and `CONFIG.gamespy.auth.public_key` to its matching public PEM on each player frontend accepting certificates. Start the web service as well when clients need to obtain login certificates.
 
 FESL, Blaze and NP use the [shared frontend identity](configuration.md#shared-frontend-tls-identity). FESL defaults to TLS in Compose. Other listener-specific requirements include the Blaze target, Medius key material, DNAS registration and operator-supplied game data.
 

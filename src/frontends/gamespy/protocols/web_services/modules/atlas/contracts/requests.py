@@ -17,6 +17,13 @@ def _query(fields: dict) -> dict:
         for key in ("gameid", "version", "queryid", "authcertificate", "authproof")
         if key in params
     }
+    if "authcertificate" in query or "authproof" in query:
+        from frontends.verification.certificate import authenticate
+
+        query["certificate"] = query.pop("authcertificate", None)
+        query["proof"] = query.pop("authproof", None)
+        authenticate(query)
+        query["certificate_present"] = True
     pairs = params.get("parameters")
     if pairs is not None:
         try:

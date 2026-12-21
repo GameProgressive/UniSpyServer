@@ -2,9 +2,6 @@
 # from uuid import UUID
 # from fastapi import WebSocket
 
-# from frontends.gamespy.library.exceptions.general import UniSpyException
-# from frontends.gamespy.protocols.chat.abstractions.contract import BrockerMessage
-
 
 # class WebSocketClient:
 #     server_id: UUID

@@ -6,7 +6,6 @@ from uuid import UUID
 from sqlalchemy import (
     JSON,
     BigInteger,
-    Computed,
     DateTime,
     ForeignKey,
     Index,
@@ -29,10 +28,8 @@ class CDKey(GameSpyBase):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     product_id: Mapped[int] = mapped_column(BigInteger)
-    cd_key: Mapped[str] = mapped_column(Text)
-    key_hash: Mapped[str] = mapped_column(
-        String(32), Computed("md5(cd_key)", persisted=True)
-    )
+    cd_key: Mapped[str | None] = mapped_column(Text)
+    key_hash: Mapped[str] = mapped_column(String(32))
     enabled: Mapped[bool] = mapped_column(server_default=text("true"))
 
 

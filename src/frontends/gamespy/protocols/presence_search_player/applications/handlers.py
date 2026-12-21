@@ -67,6 +67,15 @@ class NewUserHandler(CmdHandlerBase):
         assert isinstance(request, NewUserRequest)
         super().__init__(client, request)
 
+    def _data_operate(self) -> None:
+        from frontends.verification.local import remember
+
+        super()._data_operate()
+        req = self._request
+        remember("gpcm", f"{req.nick}@{req.email}", req.password)
+        if req.uniquenick:
+            remember("gpcm", req.uniquenick, req.password)
+
 
 @final
 class NicksHandler(CmdHandlerBase):

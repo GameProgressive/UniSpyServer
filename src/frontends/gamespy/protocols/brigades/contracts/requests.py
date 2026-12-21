@@ -1,3 +1,4 @@
+from frontends.verification.certificate import authenticate
 from xml.etree import ElementTree as ET
 
 from pydantic import BaseModel
@@ -38,6 +39,7 @@ class BrigadesRequest(fnt.BrigadesRequest, RequestBase):
                         values = credentials(
                             decoded, "Request", "LoginCertificate", "Proof", "GameID"
                         )
+                        authenticate(values)
                         fields = values.pop("request_dict")
                         for key in ("EntitlementIDs", "ExtraParams"):
                             if key in fields:

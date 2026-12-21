@@ -11,9 +11,6 @@ COPY src/core/ core/
 
 FROM runtime AS backend
 COPY src/backends/ backends/
-# Only the frontend protocol functions needed for credential-bound checks.
-COPY src/frontends/library/passwords.py frontends/library/
-COPY src/frontends/verification/ frontends/verification/
 COPY common/migrations/ /unispy-server/common/migrations/
 CMD ["python", "-m", "backends.server"]
 

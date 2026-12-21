@@ -183,3 +183,25 @@ def check_reply(info: tuple[str, int, int, str], challenge: str) -> bytes:
     payload = f"{challenge}\n{mlid}\n{flag}\n{interval}".encode()
     signature = hmac.new(CHECK_KEY, payload, "sha1").hexdigest()
     return f"cd=100\nmsg=Success.\nres={signature}\nmail.flag={flag}\ninterval={interval}\n".encode()
+
+
+def delivery(
+    messages: list[bytes], size: int, total: int
+) -> tuple[bytes, dict[str, str]]:
+    import secrets
+
+    boundary = "wc24-" + secrets.token_hex(12)
+    report = f"cd=100\r\nmsg=Success.\r\nmailnum={len(messages)}\r\nmailsize={size}\r\nallnum={total}\r\n"
+    parts = [("text/plain", b""), ("text/plain; charset=utf-8", report.encode())]
+    parts.extend(("message/rfc822", message) for message in messages)
+    out = bytearray()
+    for ctype, payload in parts:
+        out.extend(
+            f"--{boundary}\r\nContent-Type: {ctype}\r\nContent-Length: {len(payload)}\r\n\r\n".encode()
+        )
+        out.extend(payload + b"\r\n")
+    out.extend(f"--{boundary}--\r\n".encode())
+    return bytes(out), {
+        "content-type": f"multipart/mixed; boundary={boundary}",
+        "server": "WiiConnect24",
+    }

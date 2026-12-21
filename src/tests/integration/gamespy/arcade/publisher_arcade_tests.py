@@ -145,6 +145,7 @@ class ArcadeTests(unittest.TestCase):
                 {
                     "service_key": "demo",
                     "name": "icon.bin",
+                    "md5": hashlib.md5(b"\0\xff", usedforsecurity=False).hexdigest(),
                     "mandatory": 2,
                     "download_time": 3,
                     "body": sa.bindparam("p_body"),

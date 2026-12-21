@@ -91,3 +91,20 @@ def verify(
     ):
         return None
     return profile, user
+
+
+def authenticate(values: dict) -> None:
+    from core.settings import runtime_options
+
+    fields = values.pop("certificate", None)
+    proof = values.pop("proof", None)
+    values["certificate_present"] = fields is not None or proof is not None
+    values["identity"] = None
+    if isinstance(fields, dict) and isinstance(proof, str):
+        fields = {k: v or "" for k, v in fields.items() if not k.startswith("@")}
+        if all(isinstance(v, str) for v in fields.values()):
+            values["identity"] = verify(
+                {k: v.strip() for k, v in fields.items()},
+                proof.strip(),
+                runtime_options,
+            )

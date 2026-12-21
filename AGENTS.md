@@ -6,27 +6,20 @@ Backend requests wrap the shared contract in `data`. Only the frontend uses
 
 ## Frontend deployment and trust boundaries
 
-The game-facing frontend runs on the user's device. The frontend layer owns protocol computation
-in both directions. Parse and validate wire fields, perform encryption,
-decryption, signing, verification, challenge/response and password derivation
-in the frontend. Embed public game compatibility keys and certificates there.
-Do not distribute operator credentials or service signing keys as game keys.
-Keep protocol computations out of core contracts. Contracts describe typed
-business data, not a second implementation of a wire codec.
+All game protocol calculations run on the player's device in the existing
+Frontend. This includes wire decoding and encoding, challenge/response, login
+proofs, certificate validation, friend request signatures, product keys,
+statistics proofs, password derivation, file hashes and legacy report checks.
+Keep protocol algorithms out of shared contracts. Fixed public compatibility
+material belongs on the device. Preserve fresh password salts and service tokens.
 
-Implement protocol calculations directly in the existing frontend. Do not
-launch a verification process, introduce IPC, or dispatch by operation name.
-Use fixed public compatibility material only for protocol fields that permit
-constants. Preserve fresh account salts, service credentials and session tokens.
-
-Keep GPCM proofs and buddy signatures, Web Auth verification, CDKey checks,
-Game Status proofs, NWN login, FESL and Medius provisioning and legacy ATLAS
-checks in `frontends.verification`. For credential-bound checks and archived
-records, backend protocol modules can call these functions in process on the
-operator host. Keep them independent of listeners, databases and backend code.
-Never send stored secrets to a player device. Reject failed verification before
-committing a login or score. Keep role-specific CI imports and Docker copies
-limited to these functions and their password derivation dependency.
+Backend must never import, invoke or package Frontend code, directly or
+indirectly. Do not add verification workers, callbacks, IPC, dynamic imports,
+SQL expressions or architecture exceptions to move protocol work to the host.
+Test each role with only its own package and core. Frontend offline tools
+prepare FESL and Medius credentials, CDKey and Arcade digests and ATLAS records.
+Pass only the prepared material to the backend. Never provision a player device
+from a database dump of stored login or product secrets.
 
 Local deployments assume trusted frontends. Send processed values to the
 backend. For salted accounts, read only the salt before login and compare the

@@ -141,14 +141,14 @@ def atlas(db, command, params, game, profile):
 
 
 def certificate_profile(db: Session, params: dict, game: int) -> int | None:
-    cert = params.get("certificate")
-    proof = params.get("proof")
-    if not isinstance(cert, dict) or not isinstance(proof, str):
+    identity = params.get("identity")
+    if (
+        not isinstance(identity, (list, tuple))
+        or len(identity) != 2
+        or not all(type(x) is int and x > 0 for x in identity)
+    ):
         return None
-    fields = {k: v or "" for k, v in cert.items() if not k.startswith("@")}
-    if not all(isinstance(v, str) for v in fields.values()):
-        return None
-    return verify(db, fields, proof, game)
+    return verify(db, (identity[0], identity[1]), game)
 
 
 def submit(request: SubmissionRequest, db: Session) -> dict:
@@ -171,8 +171,7 @@ def submit(request: SubmissionRequest, db: Session) -> dict:
         )
         with db.begin_nested():
             if cmd != "ExecuteAdapter" and (
-                "certificate" in req.request_dict
-                or "proof" in req.request_dict
+                req.request_dict.get("certificate_present")
                 or cmd == "SubmitReport"
                 or "competitionservice/" in (req.raw_request.path or "").lower()
             ):

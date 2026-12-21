@@ -80,11 +80,11 @@ def execute_script(conn: psycopg.Connection, script: str) -> None:
     conn.execute("SET LOCAL search_path=pg_catalog,public")
 
 
-def verify_baseline(conn: psycopg.Connection, root: Path) -> None:
+def verify_baseline(conn: psycopg.Connection, root: Path, version: int) -> None:
     tables = catalog(conn)
     tables.pop("common.schema_migrations", None)
-    if recognize(root, tables) != (set(range(1, HISTORY_VERSION + 1)), []):
-        raise MigrationError("Database does not match the shared chat baseline")
+    if recognize(root, tables) != (set(range(1, version + 1)), []):
+        raise MigrationError("Database does not match the recorded schema")
 
 
 def run(
@@ -110,8 +110,8 @@ def run(
             raise MigrationError(
                 f"Expected version {len(files)}, found {version or 'unversioned'}"
             )
-        if version == HISTORY_VERSION:
-            verify_baseline(conn, root)
+        if version in (10, HISTORY_VERSION):
+            verify_baseline(conn, root, version)
         if version == len(files):
             return [f"Database current at version {version}"]
         adopted: set[int] = set()
@@ -152,7 +152,7 @@ def run(
                 ),
             )
             if file.version == HISTORY_VERSION:
-                verify_baseline(conn, root)
+                verify_baseline(conn, root, file.version)
     return plan
 
 

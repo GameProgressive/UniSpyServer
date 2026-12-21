@@ -16,8 +16,8 @@ registry. Existing accounts and registrations are retained.
   including notifications to other frontends. Chat processes must share PostgreSQL.
 - CDKey listens on UDP 29910.
   Provision issued keys privately in `gamespy.gcd_keys` with the SDK product ID
-  and the original CD key. The challenge calculation requires the original
-  value. Restrict access to that table and backups. Product ID -1 explicitly
+  and the frontend-prepared key hash. Keep the original CD key on the player
+  device for challenge verification. Protect historical keys and backups. Product ID -1 explicitly
   shares a key across products. Unregistered or disabled keys are rejected.
   Active leases, duplicate challenges and disconnects use `gcd_key_sessions`.
 
@@ -143,7 +143,7 @@ game ID in `gamespy.atlas_stat_queries`. Unregistered UUIDs are rejected.
 CompetitionService also accepts a login certificate and proof on CreateSession
 and SetReportIntention. SubmitReport uses an unchunked application/dime message
 with the SOAP envelope (cid:id0) followed by the binary SDK report (report).
-The backend verifies the certificate with the configured Auth public key.
+The player frontend verifies the certificate with the configured Auth public key. The backend checks the profile, account and title binding.
 StatisticsService accepts authcertificate and authproof in the request.
 Do not send credentials over an untrusted connection.
 
@@ -202,7 +202,7 @@ Custom floating-point fields and external Arena ladder updates are unsupported.
 The game must be enabled in the game catalog and know its title secret.
 GameStats verifies each participant before scoring final reports. The SDK
 computes its proof from a player secret and the match challenge. By default
-the server uses the stored account value. A GP password digest cannot verify
+the frontend uses its local `gamestats` entry for the profile and the backend compares the prepared candidate with the stored account value. A GP password digest cannot verify
 a proof built from the original cleartext password.
 
 For independent GameStats credentials, set `common/credentials/gamespy/gamestats.keys_file` on

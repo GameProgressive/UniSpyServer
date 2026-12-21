@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4] / "common"
-HISTORY_VERSION = 10
+HISTORY_VERSION = 11
 
 
 class MigrationError(RuntimeError):

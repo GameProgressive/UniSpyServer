@@ -1,7 +1,6 @@
 """Nintendo DLS1 title policies, downloadable content and NAS day selection."""
 
 import base64
-import hashlib
 import hmac
 import re
 import time
@@ -40,7 +39,7 @@ class _Policy(BaseModel):
     gamecd: str
     selection_mode: Literal["standard", "token_date_single"]
     force_single_count: bool
-    password: str | None = None
+    password_hash: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     enabled: bool | None = None
 
 
@@ -64,11 +63,6 @@ def _valid_filename(name: str) -> bool:
     )
 
 
-def _digest(password: str) -> str:
-    # Nintendo title passcodes use the same digest as the Rust publication API.
-    return hashlib.sha256(password.strip().encode()).hexdigest()
-
-
 def _policy(db: Session, env: str, data: _Policy) -> DLS1Result:
     if not _CODE.fullmatch(data.gamecd):
         return DLS1Result(status=400)
@@ -79,7 +73,7 @@ def _policy(db: Session, env: str, data: _Policy) -> DLS1Result:
             "code": data.gamecd.upper(),
             "mode": data.selection_mode,
             "single": data.force_single_count,
-            "digest": _digest(data.password) if data.password is not None else None,
+            "digest": data.password_hash,
             "enabled": data.enabled is not False,
         },
     )
@@ -220,7 +214,9 @@ def _download(db: Session, env: str, request: fnt.DLS1Request) -> DLS1Result:
             policy.password_hash is not None
             and (
                 not password
-                or not hmac.compare_digest(_digest(password), policy.password_hash)
+                or not hmac.compare_digest(
+                    password.encode(), policy.password_hash.encode()
+                )
             )
         ):
             return DLS1Result(status=403, headers=headers)

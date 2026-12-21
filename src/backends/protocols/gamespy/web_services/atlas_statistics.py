@@ -50,15 +50,8 @@ def standings(
 ) -> StatisticsResult:
     action = request.command_name
     params = request.request_dict
-    if "authcertificate" in params or "authproof" in params:
-        profile = certificate_profile(
-            db,
-            {
-                "certificate": params.get("authcertificate"),
-                "proof": params.get("authproof"),
-            },
-            query.gameid,
-        )
+    if params.get("certificate_present"):
+        profile = certificate_profile(db, params, query.gameid)
     else:
         profile = profile_for(db, query.gameid, token) if token else None
     if not profile:

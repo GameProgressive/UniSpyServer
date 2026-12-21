@@ -8,7 +8,6 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 import core.contracts.presence_connection_manager.requests as fnt
-from frontends.verification import operations
 from backends.library.database.expiry import prune
 from backends.library.database.protocols.gamespy import GamespyLoginTickets
 from core.contracts.presence_connection_manager.results import LoginData
@@ -30,20 +29,14 @@ def key(ticket: str) -> str:
     return hashlib.sha256(ticket.encode()).hexdigest()
 
 
-def login_proof(req: fnt.LoginRequest, credential: str) -> str | None:
-    return operations.gp_login(
-        req.user_data,
-        int(req.type),
-        req.partner_id,
-        req.user_challenge,
-        req.server_challenge,
-        req.response,
-        credential,
+def matches_account(req: fnt.LoginRequest, credential: str) -> bool:
+    return bool(credential) and secrets.compare_digest(
+        req.local_candidate.encode(), credential.encode()
     )
 
 
 def issue(req: fnt.LoginRequest, player: LoginData, session: Session) -> str | None:
-    if player.banned_flag or not login_proof(req, player.password_hash):
+    if player.banned_flag or not matches_account(req, player.password_hash):
         return None
     ticket = secrets.token_urlsafe(16) + "__"
     save(ticket, player.profile_id, session)

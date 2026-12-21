@@ -8,4 +8,14 @@ def exchange(name, request, path, post):
             envelope["fields"] = decode_dwc_form(request.body)
         except ValueError:
             envelope["fields"] = None
-    return post(path, envelope)
+    reply = post(path, envelope)
+    if reply.status == 200 and (envelope.get("fields") or {}).get("action") == "login":
+        from frontends.verification.local import remember
+
+        try:
+            grant = decode_dwc_form(reply.body)
+        except ValueError:
+            return reply
+        if grant.get("returncd") == "001":
+            remember("partner", grant.get("token", ""), grant.get("challenge", ""))
+    return reply

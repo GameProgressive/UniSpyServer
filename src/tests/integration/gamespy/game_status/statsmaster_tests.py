@@ -114,9 +114,10 @@ class ProcessorTests(unittest.TestCase):
                 ]
             )
         snapshot = "\x01" + "\x01".join(fields) + extra
-        update = UpdateGameRequest.gs_parse(
-            f"\\updgame\\\\sesskey\\123\\connid\\7\\done\\{int(done)}\\gamedata\\{snapshot}\\final\\"
-        )
+        with patch("frontends.verification.local.credential", return_value="pw"):
+            update = UpdateGameRequest.gs_parse(
+                f"\\updgame\\\\sesskey\\123\\connid\\7\\done\\{int(done)}\\gamedata\\{snapshot}\\final\\"
+            )
         update.stream_id = stream
         update.game_name = game
         save_snapshot(self.db, update)

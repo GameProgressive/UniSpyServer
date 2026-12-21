@@ -1,3 +1,4 @@
+import hashlib
 from urllib.parse import parse_qsl
 from xml.etree import ElementTree as ET
 
@@ -15,7 +16,16 @@ def exchange(name, request, call):
             try:
                 obj = json.loads(request.body)
                 if isinstance(obj, dict):
-                    data.claim = obj
+                    password = obj.pop("password", None)
+                    if (
+                        isinstance(password, str)
+                        and 0 < len(password) <= 1024
+                        and "password_hash" not in obj
+                    ):
+                        obj["password_hash"] = hashlib.md5(
+                            password.encode(), usedforsecurity=False
+                        ).hexdigest()
+                        data.claim = obj
             except (ValueError, RecursionError):
                 pass
         data.pairs = parse_qsl(

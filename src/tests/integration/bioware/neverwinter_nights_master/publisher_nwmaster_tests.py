@@ -158,6 +158,11 @@ class MasterTests(TestCase):
         )
         public = available[13:]
         digest = b"fedcba98765432100123456789abcdef"
+        self.enterContext(
+            patch(
+                "frontends.verification.local.credential", return_value=digest.decode()
+            )
+        )
         created = create(public, digest)
         for port in (6121, 5121):
             self.assertEqual(
@@ -195,6 +200,9 @@ class MasterTests(TestCase):
         UNISPY_NWMASTER_MOTD="",
     )
     def test_seeded_login(self):
+        self.enterContext(
+            patch("frontends.verification.local.credential", return_value="0" * 32)
+        )
         reply = send(self.db, login(b"0" * 32))
         self.assertEqual(reply.body, b"BMPR\x03\0Spy\0\0")
         self.assertEqual(len(reply.deliveries), 1)

@@ -38,14 +38,11 @@ cleanup() {
     exit "$rc"
 }
 trap cleanup EXIT
-# Mirror the runtime packages in the role-specific Docker stages.
+# Give each running service only its own package and core.
 for role in frontends backends; do
     mkdir "$CI_WORK/$role"
     ln -s "$PWD/src/core" "$PWD/src/$role" "$CI_WORK/$role/"
 done
-mkdir -p "$CI_WORK/backends/frontends/library"
-ln -s "$PWD/src/frontends/verification" "$CI_WORK/backends/frontends/"
-ln -s "$PWD/src/frontends/library/passwords.py" "$CI_WORK/backends/frontends/library/"
 if [[ $MODE == unit ]]; then
     python scripts/database/test_migrations.py
     python scripts/ci/prepare.py

@@ -81,6 +81,7 @@ class SdkRevisionRequest(RequestBase):
 
 class LoginRequest(RequestBase):
     # Filled by the frontend, never parsed from the client packet.
+    local_candidate: str = ""
     server_challenge: str = SERVER_CHALLENGE
     user_challenge: str
     response: str

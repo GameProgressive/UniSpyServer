@@ -81,13 +81,18 @@ def configure(root: Path, upgrade: bool) -> None:
             )
         backups[backup] = path.read_text()
         changes[path] = obj
-    for key in (("relay", "signing_key"), ("bfmc", "signing_key"), ("urs", "api_token")):
+    for key in (
+        ("relay", "signing_key"),
+        ("bfmc", "signing_key"),
+        ("urs", "api_token"),
+    ):
         target = targets[key]
         if target not in pending and not target.exists():
             pending[target] = secrets.token_hex(32)
 
     credentials.mkdir(mode=0o700, exist_ok=True)
     credentials.chmod(0o700)
+    (credentials / "player").mkdir(mode=0o700, exist_ok=True)
     for service in CREDENTIALS:
         (credentials / service).mkdir(mode=0o700, exist_ok=True)
     for path, text in {**backups, **pending}.items():

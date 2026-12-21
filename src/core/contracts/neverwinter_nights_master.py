@@ -28,8 +28,6 @@ class Command(Message):
     buddy: str = Field(default="", max_length=256)
     email: str = Field(default="", max_length=1024)
     digest: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$", repr=False)
-    salt: bytes = Field(default=b"", repr=False)
-    proof: bytes = Field(default=b"", repr=False)
     keys: list[str] = Field(default_factory=list)
     value: int = Field(default=0, ge=0, le=65535)
     shutdown: bool = False

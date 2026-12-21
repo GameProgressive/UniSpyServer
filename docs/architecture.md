@@ -448,7 +448,7 @@ The [embedded identity](../src/frontends/library/network/tls/identity.py) is dis
 
 ### Current game authentication
 
-Each platform retains its game login format. For GameSpy Web Auth the [frontend Web Auth code](../src/frontends/gamespy/protocols/web_services/modules/auth/abstractions/contracts.py) reads the configured RSA key for password decryption and login certificate signing. The [backend login handlers](../src/backends/protocols/gamespy/web_services/handlers.py) check credentials and issue sessions. Services that accept SDK certificate proofs use the [backend verifier](../src/backends/protocols/gamespy/certificate.py). These responsibilities are unchanged by listener TLS simplification.
+Each platform retains its game login format. For GameSpy Web Auth the [frontend Web Auth code](../src/frontends/gamespy/protocols/web_services/modules/auth/abstractions/contracts.py) reads the configured RSA key for password decryption and login certificate signing. The [backend login handlers](../src/backends/protocols/gamespy/web_services/handlers.py) check credentials and issue sessions. Services that accept SDK certificate proofs use the [frontend verifier](../src/frontends/verification/certificate.py) and forward the verified identity for [backend authorization](../src/backends/protocols/gamespy/certificate.py). These responsibilities are unchanged by listener TLS simplification.
 
 ```mermaid
 sequenceDiagram

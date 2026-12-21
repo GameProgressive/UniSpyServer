@@ -85,6 +85,7 @@ class SetPlayerDataRequest(RequestBase):
 
 
 class UpdateGameRequest(RequestBase):
+    candidates: dict[str, str] = {}
     fields: dict[str, str] | None = None
     stream_id: str = ""
     game_name: str = ""
