@@ -91,6 +91,9 @@ class UniSpyNetAuthentication:
 
 
 class LocalAuthentication:
+    def __init__(self):
+        self.instance = uuid4()
+
     def refresh(self):
         self.id = persist("local", uuid4())
 

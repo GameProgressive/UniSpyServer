@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 
+from backends.services import client_sessions as shared
 from backends.library.abstractions.contracts import OKResponse
 from backends.library.abstractions.handler_base import HandlerBase
 from core.contracts.game_status.enums import AuthMethod, PersistStorageType
@@ -64,6 +65,12 @@ class AuthPlayerHandler(HandlerBase):
     response: AuthPlayerResponse
 
     def _data_operate(self):
+        if shared.active():
+            pid = shared.gamespy_profile(self._session)
+            if not pid or self._request.data.profile_id not in (None, 0, pid):
+                raise GSException("Profile not authorized")
+            self.data = pid
+            return
         match self._request.data.auth_type:
             case AuthMethod.PARTNER_ID_AUTH:
                 if self._request.data.auth_token is None:
@@ -192,6 +199,10 @@ class SetPlayerDataHandler(HandlerBase):
     response: SetPlayerDataResponse
 
     def _data_operate(self):
+        if shared.current.get():
+            shared.require_user()
+            if shared.gamespy_profile(self._session) != self._request.data.profile_id:
+                raise GSException("Profile not authorized")
         pd = data.get_player_data(
             self._request.data.profile_id,
             self._request.data.storage_type,

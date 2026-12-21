@@ -29,13 +29,20 @@ def login(db: Session, connection_id: str, command: Command, lkey: str) -> Field
     state = client_sessions.current.get()
     if game_auth.remote() and state:
         credential = state["info"].get("authenticator")
-    if not login or not credential:
+    if not login:
         return _FAILED
     accounts = storage.select_fesl_personas(db, {"login": login}).mappings().all()
     if len(accounts) > 1:
         return _FAILED
     stored = accounts[0]["account_grant"] if accounts else ""
-    if game_auth.remote():
+    if accounts and (
+        client_sessions.linked(db, "fesl", accounts[0]["user_id"])
+        or game_auth.matches_marker(stored)
+    ):
+        pass
+    elif not credential:
+        return _FAILED
+    elif game_auth.remote():
         if accounts and not stored.startswith(game_auth.PREFIX):
             return _FAILED
         verified = game_auth.redeem(login, "code", credential, stored)
@@ -63,7 +70,7 @@ def login(db: Session, connection_id: str, command: Command, lkey: str) -> Field
     uid = account["user_id"]
     if not lkey:
         return _FAILED
-    client_sessions.opened(db, account["profile_id"], None)
+    client_sessions.opened(db, account["profile_id"], domain="fesl", account=uid)
     storage.update_fesl_sessions_login(
         db,
         {"uid": uid, "pid": account["profile_id"], "lkey": lkey, "cid": connection_id},
@@ -135,6 +142,15 @@ def _preauth(db: Session, account: RowMapping, grant: str, token: str) -> Fields
     storage.insert_fesl_grants(
         db, {"digest": wire.opaque_token_hash(ticket), "uid": uid, "pid": pid}
     )
+    client_sessions.select_persona(
+        db,
+        issuer,
+        partner_id,
+        namespace_id,
+        uid,
+        pid,
+        account["persona"] or account["display_name"],
+    )
     return {"ticket": ticket}
 
 
@@ -181,6 +197,10 @@ def preauth(
         .first()
     )
     if account is None:
+        return _FAILED
+    if client_sessions.current.get() and not client_sessions.linked(
+        db, "fesl", account["user_id"]
+    ):
         return _FAILED
     return _preauth(db, account, grant, token)
 

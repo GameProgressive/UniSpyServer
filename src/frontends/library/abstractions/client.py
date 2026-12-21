@@ -52,7 +52,6 @@ class ClientBase:
         from uuid import uuid4
 
         self.connection_id = str(uuid4())
-        self.session_credentials = {}
         self.connection = connection
         self.logger = logger
         self.crypto = None

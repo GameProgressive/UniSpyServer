@@ -13,6 +13,7 @@ class ClientInfo(BaseModel):
     frontend_token: str | None = Field(default=None, repr=False, max_length=8192)
     instance_id: UUID | None = None
     connection_id: UUID | None = None
+    login_request_id: UUID | None = None
     client_session_id: UUID | None = None
     client_session_token: str | None = Field(default=None, repr=False, max_length=256)
     authenticator: str | None = Field(default=None, repr=False, max_length=64)

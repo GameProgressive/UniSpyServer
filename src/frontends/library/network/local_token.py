@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import time
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -17,17 +18,30 @@ def renew(endpoint, instance, verify):
     state = json.loads(path.read_text()) if path.exists() else {}
     request = {"instance_id": str(instance)}
     if state:
-        request.update(frontend_id=state["frontend_id"], renewal=state["renewal"])
+        request.update(
+            frontend_id=state["frontend_id"],
+            renewal=state["renewal"],
+            request_id=str(uuid4()),
+        )
     with requests.Session() as session:
         session.trust_env = False
-        response = session.post(
-            origin + "/identity/local",
-            json=request,
-            verify=verify,
-            timeout=(3, 10),
-            allow_redirects=False,
-        )
-        if response.status_code != 200:
+        response = None
+        for attempt in range(4):
+            try:
+                response = session.post(
+                    origin + "/identity/local",
+                    json=request,
+                    verify=verify,
+                    timeout=(3, 10),
+                    allow_redirects=False,
+                )
+                if response.status_code < 500 or attempt == 3:
+                    break
+            except (requests.Timeout, requests.ConnectionError):
+                if attempt == 3:
+                    raise
+            time.sleep(2**attempt)
+        if response is None or response.status_code != 200:
             raise RuntimeError(
                 "Local enrollment failed. Check mode and device registration."
             )

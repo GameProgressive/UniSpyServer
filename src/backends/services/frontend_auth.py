@@ -186,12 +186,12 @@ async def dispatch(app, scope, receive, send, state):
         remote = state.get("remote")
         close = state.get("close")
         if remote and (not success or not state.get("response")):
-            close = remote["client_session_id"]
+            close = [remote["binding_id"]]
         if close and isinstance(
             deployment.provider, deployment.UniSpyNetAuthentication
         ):
             try:
-                await run_in_threadpool(deployment.provider.sessions, [close], True)
+                await run_in_threadpool(deployment.provider.sessions, close, True)
             except httpx.HTTPError:
                 pass  # Platform expiry bounds a failed logout.
 
@@ -226,6 +226,7 @@ class FrontendAuth:
                 if len(raw) > 16384:
                     raise ValueError("Oversized authentication")
                 packet = json.loads(raw)
+                scope["event_ack"] = packet.get("event_ack") is True
                 first = True
 
                 async def replay():
@@ -292,11 +293,24 @@ class FrontendAuth:
             state = dict(
                 info=info,
                 owner=owner(claims),
+                subject=str(claims["sub"]) if online else None,
+                control=scope["path"] in REGISTRATION
+                or scope["path"] == "/identity/sign-out",
                 game=str(data.get("game_name") or "")[:160],
                 service=scope["path"].rsplit("/", 1)[0][:160],
             )
             if not ws:
+                if scope["path"] not in REGISTRATION and not await run_in_threadpool(
+                    owns, claims, server_id
+                ):
+                    return await JSONResponse(
+                        {"detail": "Inactive frontend lease"}, 403
+                    )(scope, receive, send)
                 await run_in_threadpool(client_sessions.validate, state)
+        except HTTPException as exc:
+            return await JSONResponse({"detail": exc.detail}, exc.status_code)(
+                scope, receive, send
+            )
         except (
             ValueError,
             TypeError,

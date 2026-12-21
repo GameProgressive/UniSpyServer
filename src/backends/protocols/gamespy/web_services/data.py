@@ -2,6 +2,7 @@ import hashlib
 from datetime import UTC, datetime
 from itertools import batched
 
+from backends.services import client_sessions as shared
 from sqlalchemy import Numeric, case, delete, func, select
 from sqlalchemy.orm import Session
 
@@ -62,7 +63,7 @@ def authenticate_profile(
     session: Session,
 ) -> tuple[int, int, str, str] | None:
 
-    if not password or not game_auth.allows_password(password):
+    if not shared.active() and not game_auth.allows_password(password):
         return None
     row = (
         session.query(Users, Profiles, SubProfiles)
@@ -83,7 +84,9 @@ def authenticate_profile(
     if row is None:
         return None
     user, profile, sub = row
-    if not owns(password, user.account_grant):
+    if not shared.linked(session, "gamespy", user.id) and not (
+        game_auth.allows_password(password) and owns(password, user.account_grant)
+    ):
         return None
     if (sub.cd_key_enc or cdkey) and sub.cd_key_enc != cdkey:
         return None
@@ -102,7 +105,7 @@ def get_info_by_uniquenick(
     return [user_id,profile_id,profile_nick,unique_nick,cdkey_hash]
     """
 
-    if not game_auth.allows_password(password):
+    if not shared.active() and not game_auth.allows_password(password):
         return None
     result = (
         session.query(Users, Profiles, SubProfiles)
@@ -111,7 +114,9 @@ def get_info_by_uniquenick(
         .where(
             SubProfiles.unique_nick == uniquenick,
             SubProfiles.partner_id == partner_id,
-            Users.account_grant == password,
+            shared.gamespy_account(Users.id)
+            if shared.active()
+            else Users.account_grant == password,
             local_accounts(),
             Users.deleted.is_(False),
             Users.banned.is_(False),

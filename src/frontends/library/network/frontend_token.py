@@ -18,6 +18,9 @@ class FrontendToken:
     def __init__(self):
         self.instance = None
         self.device = None
+        self.shared = {}
+        self.lock = threading.RLock()
+        self.logout_requested = False
         self._token = None
         self.context = None
         self.verify = True
@@ -121,6 +124,9 @@ class FrontendToken:
         def renew():
             try:
                 for line in lines:
+                    if json.loads(line).get("action") == "sign_out":
+                        self.logout_requested = True
+                        break
                     self.update(line)
             except (OSError, ValueError, KeyError, TypeError, AttributeError):
                 pass

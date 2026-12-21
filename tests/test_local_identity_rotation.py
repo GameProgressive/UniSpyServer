@@ -31,6 +31,7 @@ def test_enrollment_rotation(tmp_path, monkeypatch):
     first, second = uuid4(), uuid4()
     local_token.renew(endpoint, first, True)
     local_token.renew(endpoint, second, True)
+    assert calls[1].pop("request_id")
     assert calls == [
         {"instance_id": str(first)},
         {"instance_id": str(second), "frontend_id": device, "renewal": "renew-1"},

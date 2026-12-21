@@ -44,6 +44,7 @@ class AuthenticationConfig(BaseModel):
     mode: Literal["local", "unispynet"] = "local"
     origin: str = ""
     timeout: float = Field(default=5, gt=0, le=60)
+    heartbeat_interval: int = Field(default=30, ge=5, le=45)
     session_timeout: int = Field(default=180, ge=60)
     allow_concurrent: bool = True
 

@@ -35,6 +35,7 @@ class WebSocketListener(BrockerBase):
         return f"{name[0]}:{name[1]}"
 
     def _listen(self):
+        delivered = {}
         delay = 1
         while not self._stop.is_set():
             try:
@@ -54,11 +55,12 @@ class WebSocketListener(BrockerBase):
                     ws.send(
                         json.dumps(
                             {
+                                "event_ack": True,
                                 "info": dict(
                                     credentials,
                                     server_id=server,
                                     connection_id=str(uuid4()),
-                                )
+                                ),
                             }
                         )
                     )
@@ -73,7 +75,23 @@ class WebSocketListener(BrockerBase):
                             continue
                         try:
                             if isinstance(message, str):
-                                self.receive_message(message)
+                                try:
+                                    packet = json.loads(message)
+                                except ValueError:
+                                    packet = None
+                                if isinstance(packet, dict) and set(packet) == {
+                                    "event_id",
+                                    "opaque_payload",
+                                }:
+                                    event = packet["event_id"]
+                                    if event not in delivered:
+                                        self.receive_message(packet["opaque_payload"])
+                                        delivered[event] = True
+                                        if len(delivered) > 4096:
+                                            delivered.pop(next(iter(delivered)))
+                                    ws.send(event)
+                                else:
+                                    self.receive_message(message)
                         except Exception as exc:
                             self._logger.warn(
                                 f"Websocket callback failed: {type(exc).__name__}"

@@ -312,24 +312,51 @@ CREATE TABLE common.backend_identity (
 );
 CREATE TABLE common.frontends (
     id uuid PRIMARY KEY, backend_id uuid NOT NULL REFERENCES common.backend_identity(id),
-    renewal_digest bytea NOT NULL, disabled boolean DEFAULT false NOT NULL
+    renewal_digest bytea NOT NULL, retry_digest bytea, retry_until timestamptz, disabled boolean DEFAULT false NOT NULL
 );
 CREATE TABLE common.frontend_instances (
     frontend_id uuid PRIMARY KEY REFERENCES common.frontends(id),
     instance_id uuid NOT NULL, access_digest bytea NOT NULL, expires_at timestamptz NOT NULL
 );
+CREATE TABLE common.backend_instances (
+ id uuid PRIMARY KEY, backend_id uuid NOT NULL REFERENCES common.backend_identity(id),
+ last_seen timestamptz NOT NULL
+);
+CREATE TABLE common.account_links (
+ backend_id uuid NOT NULL, domain text NOT NULL, account_key text NOT NULL,
+ user_id uuid NOT NULL, PRIMARY KEY(backend_id,domain,account_key)
+);
 CREATE TABLE common.client_sessions (
-    id uuid PRIMARY KEY, backend_id uuid NOT NULL, frontend_id uuid NOT NULL,
-    instance_id uuid NOT NULL, owner_id uuid NOT NULL, account_id uuid, platform_session_id uuid,
-    profile_id bigint, game text NOT NULL, service text NOT NULL, token_digest bytea NOT NULL,
-    ticket_digest bytea, created_at timestamptz DEFAULT now(), last_seen timestamptz DEFAULT now(),
-    expires_at timestamptz NOT NULL, revoked_at timestamptz
+ id uuid PRIMARY KEY, backend_id uuid NOT NULL, user_id uuid NOT NULL,
+ created_at timestamptz NOT NULL, expires_at timestamptz NOT NULL, revoked_at timestamptz
+);
+CREATE UNIQUE INDEX live_cluster_user ON common.client_sessions(backend_id,user_id) WHERE revoked_at IS NULL;
+CREATE TABLE common.session_bindings (
+ owner_id uuid PRIMARY KEY, session_id uuid NOT NULL REFERENCES common.client_sessions ON DELETE CASCADE,
+ frontend_id uuid NOT NULL, instance_id uuid NOT NULL, remote_id uuid UNIQUE, token_digest bytea NOT NULL,
+ expires_at timestamptz NOT NULL, verified_at timestamptz NOT NULL
 );
 CREATE TABLE common.client_connections (
-    id uuid PRIMARY KEY, session_id uuid REFERENCES common.client_sessions(id) ON DELETE CASCADE,
-    server_id uuid NOT NULL, access_digest bytea
+ id uuid PRIMARY KEY, owner_id uuid NOT NULL REFERENCES common.session_bindings ON DELETE CASCADE,
+ server_id uuid NOT NULL, game text NOT NULL, service text NOT NULL, profile_id bigint
 );
-CREATE INDEX client_sessions_owner ON common.client_sessions(owner_id,profile_id);
-CREATE UNIQUE INDEX client_session_ticket ON common.client_sessions(ticket_digest) WHERE ticket_digest IS NOT NULL;
-
+CREATE INDEX client_binding_owner ON common.session_bindings(session_id);
+CREATE INDEX connection_owner ON common.client_connections(owner_id);
 CREATE VIEW common.frontend_servers AS SELECT server_id, instance_id, protocol, server_name, update_time FROM common.frontend_info;
+ALTER TABLE common.broker_events ADD COLUMN recorded_at timestamptz NOT NULL DEFAULT clock_timestamp();
+CREATE INDEX broker_replay ON common.broker_events(topic,recorded_at);
+CREATE TABLE common.event_subscriptions (
+ owner_id uuid NOT NULL, server_id uuid NOT NULL, topic text NOT NULL, started_at timestamptz NOT NULL,
+ node_id uuid NOT NULL, stream_id uuid NOT NULL, updated_at timestamptz NOT NULL,
+ PRIMARY KEY(owner_id,server_id,topic)
+);
+CREATE TABLE common.event_receipts (
+ owner_id uuid NOT NULL, server_id uuid NOT NULL, event_id uuid REFERENCES common.broker_events(id) ON DELETE CASCADE,
+ PRIMARY KEY(owner_id,server_id,event_id)
+);
+CREATE TABLE common.session_personas (
+ owner_id uuid REFERENCES common.session_bindings ON DELETE CASCADE,
+ partner_id int NOT NULL, namespace_id int NOT NULL,
+ issuer text NOT NULL, attributes jsonb NOT NULL,
+ PRIMARY KEY(owner_id,partner_id,namespace_id)
+);

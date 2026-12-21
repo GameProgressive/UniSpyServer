@@ -31,6 +31,7 @@ class BackendClient:
         session.cookies.clear()
         client = _current.get()
         original_info = None
+        info = {}
         if CONFIG.client:
             session.trust_env = False
             payload = kwargs.get("json")
@@ -44,8 +45,13 @@ class BackendClient:
                 if client
                 else info.get("connection_id") or str(uuid4())
             )
-            if client:
-                info.update(client.session_credentials)
+            info.pop("client_session_id", None)
+            info.pop("client_session_token", None)
+            # A launch represents one signed-in user. Never cache a token per game.
+            with grant.lock:
+                if "/services/" not in url or url.endswith("/heartbeat"):
+                    info.update(grant.shared)
+            info["login_request_id"] = info.get("login_request_id") or str(uuid4())
             data = dict(payload["data"])
             if CONFIG.frontend.backend.secure:
                 if data.get("platform_code"):
@@ -57,6 +63,8 @@ class BackendClient:
                 ):
                     info["authenticator"] = data["credential"]
                     data["credential"] = ""
+            if info.get("client_session_id"):
+                info.pop("authenticator", None)
             kwargs["json"] = dict(payload, info=info, data=data)
             kwargs["verify"] = grant.verify
         try:
@@ -68,6 +76,12 @@ class BackendClient:
                     allow_redirects=False,
                     **kwargs,
                 )
+                if original_info is not None and response.status_code == 401:
+                    with grant.lock:
+                        if grant.shared.get("client_session_id") == info.get(
+                            "client_session_id"
+                        ):
+                            grant.shared.clear()
                 if (
                     original_info is not None
                     and response.status_code == 200
@@ -81,14 +95,19 @@ class BackendClient:
                                 key: credentials[key]
                                 for key in ("client_session_id", "client_session_token")
                             }
-                            original_info.update(issued)
-                            if client:
-                                client.session_credentials = issued
+                            with grant.lock:
+                                if (
+                                    grant.shared
+                                    and grant.shared["client_session_id"]
+                                    != issued["client_session_id"]
+                                ):
+                                    raise UniSpyException(
+                                        "Switch users by restarting the Frontend"
+                                    )
+                                grant.shared = issued
                         elif credentials.get("closed"):
-                            original_info.pop("client_session_id", None)
-                            original_info.pop("client_session_token", None)
-                            if client:
-                                client.session_credentials.clear()
+                            with grant.lock:
+                                grant.shared.clear()
                 received(response)
                 return response
         except requests.RequestException as exc:

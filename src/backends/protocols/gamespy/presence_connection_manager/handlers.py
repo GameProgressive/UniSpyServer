@@ -128,12 +128,15 @@ class LoginHandler(HandlerBase):
 
         req = self._request.data
         assert req.auth_token is not None
-        resolved = service.resolve(
+        shared = client_sessions.persona(
+            self._session, req.partner_id, req.namespace_id
+        )
+        resolved = shared or service.resolve(
             self._session, req.auth_token, req.partner_id, req.namespace_id
         )
         if resolved is None:
             raise GPLoginBadPreAuthException()
-        if not owns_account_grant(req, resolved.partner_challenge):
+        if not shared and not owns_account_grant(req, resolved.partner_challenge):
             raise GPLoginBadPreAuthException()
         account = provision(self._session, resolved, req.game_name, req.product_id)
         if account is None:
@@ -167,12 +170,14 @@ class LoginHandler(HandlerBase):
         from .tickets import owns_account_grant, save
 
         req = self._request.data
-        if self._data.password_hash.startswith(game_auth.PREFIX):
-            if (
-                self._data.banned_flag
-                or req.type == LoginType.AUTH_TOKEN
-                or not self._request.info.authenticator
-            ):
+        if self._data.banned_flag:
+            raise GPLoginBadPasswordException()
+        if client_sessions.linked(
+            self._session, "gamespy", self._data.user_id
+        ) or game_auth.matches_marker(self._data.password_hash):
+            pass
+        elif self._data.password_hash.startswith(game_auth.PREFIX):
+            if req.type == LoginType.AUTH_TOKEN or not self._request.info.authenticator:
                 raise GPLoginBadPasswordException()
             if not game_auth.redeem(
                 self._data.email,
@@ -182,8 +187,6 @@ class LoginHandler(HandlerBase):
             ):
                 raise GPLoginBadPasswordException()
         else:
-            if self._data.banned_flag:
-                raise GPLoginBadPasswordException()
             if req.type != LoginType.AUTH_TOKEN and (
                 game_auth.remote()
                 or not owns_account_grant(req, self._data.password_hash)
@@ -192,7 +195,9 @@ class LoginHandler(HandlerBase):
         ticket = req.issued_token
         if not ticket:
             raise GPLoginBadPasswordException()
-        client_sessions.opened(self._session, self._data.profile_id, ticket)
+        client_sessions.opened(
+            self._session, self._data.profile_id, account=self._data.user_id
+        )
         save(ticket, self._data.profile_id, self._session)
         data.update_online_status(
             self._data.subprofile_id, LoginStatus.COMPLETED, self._session
@@ -223,7 +228,12 @@ class SessionHandler(HandlerBase):
 
     def _request_check(self) -> None:
         req = self._request.data
-        pid = resolve(self._request.data.ticket, self._session)
+        state = client_sessions.current.get()
+        pid = (
+            state.get("profile")
+            if state
+            else resolve(self._request.data.ticket, self._session)
+        )
         client_sessions.require_profile(pid)
         if pid is None:
             raise GPLoginBadPreAuthException()
@@ -249,7 +259,8 @@ class LogoutHandler(EventHandler):
 
     def _data_operate(self) -> None:
         client_sessions.logout(self._session)
-        revoke(self._request.data.ticket, self._session)
+        if resolve(self._request.data.ticket, self._session) == self.actor.profile_id:
+            revoke(self._request.data.ticket, self._session)
         data.update_online_status(
             self.actor.id, LoginStatus.DISCONNECTED, self._session
         )

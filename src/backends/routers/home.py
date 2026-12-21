@@ -32,8 +32,10 @@ from core.settings import runtime_options
 
 
 async def maintain():
+    from core.configs import CONFIG
+
     while True:
-        await asyncio.sleep(30)
+        await asyncio.sleep(CONFIG.backend.authentication.heartbeat_interval)
         try:
             await asyncio.to_thread(client_sessions.maintenance)
         except Exception as exc:
@@ -47,6 +49,9 @@ async def lifespan(app: FastAPI):
         init_registry(session)
     nintendo_storage.check_storage()
     await asyncio.to_thread(deployment.initialize)
+    logger.info(
+        f"Backend cluster {deployment.provider.id} instance {deployment.provider.instance}"
+    )
     task = asyncio.create_task(maintain())
     try:
         # Only the direct-mode selection policy belongs to the API.
@@ -61,6 +66,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(lifespan=lifespan, dependencies=[Depends(require_listener)])
 app.add_middleware(FrontendAuth)
 app.post("/identity/local")(local_identity.enroll)
+app.post("/identity/sign-out")(client_sessions.sign_out)
 app.include_router(public_api_router)
 app.include_router(team17_router)
 app.include_router(activision_router)

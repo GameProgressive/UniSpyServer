@@ -1,5 +1,6 @@
 """EA Theater discovery, game state and host notification."""
 
+from backends.services import client_sessions as shared
 from sqlalchemy.orm import Session
 
 import core.contracts.electronic_arts.theater_requests as fnt
@@ -56,6 +57,8 @@ class ServiceHandler(HandlerBase[req.RequestBase]):
 
     def _request_check(self) -> None:
         self._request.check()
+        if isinstance(self, (UserHandler, EnterGameHandler, UpdatePlayerHandler)):
+            shared.require_user()
 
     def _data_operate(self) -> None:
         try:

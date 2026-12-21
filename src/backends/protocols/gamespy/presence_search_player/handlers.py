@@ -1,3 +1,4 @@
+from backends.services import client_sessions as shared
 from backends.services.account_grants import owns
 from datetime import datetime
 
@@ -67,17 +68,13 @@ class CheckHandler(HandlerBase):
         from backends.services.client_sessions import attach
 
         req = self._request.data
-        if req.login_ticket and game_auth.remote():
-            from backends.protocols.gamespy.presence_connection_manager.tickets import (
-                resolve,
+        if shared.active():
+            pid = data.shared_profile(
+                req.email, req.nick, req.partner_id, self._session
             )
-
-            pid = resolve(req.login_ticket, self._session)
-            if pid is None or not data.matches_ticket_profile(
-                pid, req.email, req.nick, req.partner_id, self._session
-            ):
-                raise CheckException("Invalid session")
-            attach(self._session, pid, req.login_ticket)
+            if pid is None:
+                raise CheckException("Account not linked to this user")
+            attach(self._session, pid)
             self._profile_id = pid
             return
         if not data.verify_email(self._request.data.email, self._session):
@@ -98,10 +95,7 @@ class CheckHandler(HandlerBase):
 
     def _result_construct(self) -> None:
         assert self._profile_id is not None
-        if not game_auth.remote():
-            from backends.services.client_sessions import attach
 
-            attach(self._session, self._profile_id)
         self._result = CheckResult(profile_id=self._profile_id)
 
 

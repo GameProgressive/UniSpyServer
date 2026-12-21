@@ -122,13 +122,6 @@ class LoginHandler(CmdHandlerBase):
             self._result.login_ticket or ""
         )
         self._client.info.proof_verified = bool(self._client.info.login_ticket)
-        from frontends.verification.local import remember
-
-        remember(
-            "gp_session",
-            self._result.data.email.casefold(),
-            self._client.info.login_ticket,
-        )
         self._client.info.profile_id = self._result.data.profile_id
         self._client.info.namespace_id = self._result.data.namespace_id
         self._client.info.sdk_revision = self._request.sdk_revision

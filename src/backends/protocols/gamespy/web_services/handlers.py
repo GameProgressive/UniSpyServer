@@ -1,5 +1,6 @@
 from datetime import datetime
 
+from backends.services import client_sessions as shared
 from backends.library.abstractions.contracts import RequestBase
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.library.database.pg_orm import Profiles, SubProfiles, Users
@@ -115,6 +116,7 @@ class LoginProfileHandler(HandlerBase):
 
     def _result_construct(self) -> None:
         assert self.data is not None
+        shared.opened(self._session, self.data[1], account=self.data[0])
         self._result = LoginProfileResult(
             headers={},
             command_name=self._request.data.command_name,
@@ -195,6 +197,7 @@ class LoginRemoteAuthHandler(HandlerBase):
         if account is None:
             raise InvalidPasswordException("Invalid credentials", req.command_name)
         user, profile, sub = account
+        shared.opened(self._session, profile.id, account=user.id)
         self._result = LoginRemoteAuthResult(
             headers={},
             command_name=req.command_name,
@@ -232,6 +235,7 @@ class LoginUniqueNickHandler(HandlerBase):
 
     def _result_construct(self) -> None:
         assert self.data is not None
+        shared.opened(self._session, self.data[1], account=self.data[0])
         self._result = LoginUniqueNickResult(
             headers={},
             command_name=self._request.data.command_name,

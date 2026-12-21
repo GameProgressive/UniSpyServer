@@ -3,6 +3,7 @@
 import re
 from ipaddress import IPv4Address
 
+from backends.services import client_sessions as shared
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -62,7 +63,9 @@ def _login(db: Session, request: fnt.RequestBase, response: Reply) -> Result:
     row = storage.select_np_accounts_login(db, {"name": name}).first()
     if row is None:
         return Result.UNKNOWN_NAME
-    if not owns(password, row.account_grant):
+    if not shared.linked(db, "np", row.user_id) and not owns(
+        password, row.account_grant
+    ):
         return Result.INVALID_PASSWORD
     params = {
         "uid": row.user_id,
@@ -73,6 +76,7 @@ def _login(db: Session, request: fnt.RequestBase, response: Reply) -> Result:
     inserted = storage.insert_np_sessions(db, params)
     if not inserted:
         return Result.ONLINE
+    shared.opened(db, None, domain="np", account=row.user_id)
     storage.update_np_accounts(db, params)
     response.account = (row.online_name, row.avatar_url, row.user_id)
     response.contacts = presence(db, row.user_id, row.npid, True, response)

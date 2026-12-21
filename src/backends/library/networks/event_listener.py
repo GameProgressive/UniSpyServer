@@ -18,10 +18,19 @@ async def forward_events(
     ws: WebSocket, channel: str, verify: Callable[[str], object]
 ) -> None:
     loop = asyncio.get_running_loop()
+    stream = None
+    wake = asyncio.Event()
+    if ws.scope.get("event_ack"):
+        from .replay import Stream
+
+        stream = Stream(ws, channel)
+        await run_sync(stream.register)
     queue: asyncio.Queue[str] = asyncio.Queue(maxsize=256)
 
     def enqueue(message: str) -> None:
-        if not queue.full():
+        if stream:
+            wake.set()
+        elif not queue.full():
             queue.put_nowait(message)
         else:
             logger.warning("Event subscriber queue full")
@@ -35,6 +44,8 @@ async def forward_events(
     await run_sync(broker.subscribe)
     try:
         await ws.accept()
+        if stream:
+            return await stream.run(ws, wake, verify)
         async with anyio.create_task_group() as tasks:
 
             async def forward() -> None:

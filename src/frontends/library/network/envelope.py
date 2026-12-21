@@ -26,15 +26,7 @@ def bind_sender(send, server_id: UUID, client_ip: str, client_port: int):
             from frontends.verification.accounts import prepare_packet
 
             prepare_packet(envelope["info"], data)
-        result = send(path, envelope)
-        sent = envelope["info"]
-        if sent.get("client_session_id"):
-            info.client_session_id = UUID(sent["client_session_id"])
-            info.client_session_token = sent["client_session_token"]
-        else:
-            info.client_session_id = None
-            info.client_session_token = None
-        return result
+        return send(path, envelope)
 
     return post
 

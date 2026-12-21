@@ -2,6 +2,7 @@
 
 import time
 
+from backends.services import client_sessions as shared
 from sqlalchemy.orm import Session
 
 import core.contracts.sony_computer_entertainment.medius_authentication_server_requests as fnt
@@ -84,27 +85,35 @@ def _login(db: Session, ch: Channel, data: Application) -> Reply:
     if not 0 < ttl < 2**63 - now:
         return fail("invalid_credentials")
     username, password = data.name, data.password
-    if not username or not password:
+    if not username or (not password and not shared.active()):
         return fail("invalid_credentials")
     account = storage.find_account(db, username)
     created = None
     if account is None and (configured := _configured_grant(username)):
         _register(db, username, *configured, 1)
         account = storage.find_account(db, username)
-    if account is None and runtime_options.get(
-        "UNISPY_MAS_AUTO_CREATE_ACCOUNTS", "true"
-    ).lower() in {"1", "true", "yes", "on"}:
+    if (
+        account is None
+        and password
+        and runtime_options.get("UNISPY_MAS_AUTO_CREATE_ACCOUNTS", "true").lower()
+        in {"1", "true", "yes", "on"}
+    ):
         created = _register(db, username, password, data.grant_envelope, 1)
         # Another MAS worker may have won the race for this name.
         account = storage.find_account(db, username)
     if account is None:
         return fail("unknown_account")
-    if account.accountid != created and not owns(password, account.account_grant):
+    if (
+        account.accountid != created
+        and not shared.linked(db, "medius", account.accountid)
+        and not owns(password, account.account_grant)
+    ):
         return fail("access_denied")
     addresses = _address("MLS", 10078) + _address("NAT", 10070)
     ch.account_id = account.accountid
     if not data.issued_token:
         return fail("access_denied")
+    shared.opened(db, None, domain="medius", account=account.accountid)
     ch.access_key = data.issued_token
     storage.update_mas_accounts(db, {"now": now, "id": ch.account_id})
     storage.delete_mas_sessions(db, {"now": now})

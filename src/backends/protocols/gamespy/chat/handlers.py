@@ -2,6 +2,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING, cast
 from uuid import UUID
 
+from backends.services import client_sessions as shared
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -414,17 +415,21 @@ class LoginPreAuthHandler(HandlerBase):
 
         req = self._request.data
         if req.auth_kind == "gp_ticket":
-            profile_id = resolve(req.auth_token, self._session)
+            profile_id = (
+                shared.gamespy_profile(self._session)
+                if shared.active()
+                else resolve(req.auth_token, self._session)
+            )
             if profile_id is None:
                 raise LoginFailedException("Expired GP login ticket")
             from backends.services.client_sessions import attach
 
-            attach(self._session, profile_id, req.auth_token)
+            attach(self._session, profile_id)
             # Preserve the GP ticket flow for clients already authenticated by GP.
             profile = data.active_profile(self._session, profile_id)
             if (
                 not profile
-                or not req.partner_challenge
+                or (not shared.active() and not req.partner_challenge)
                 or not partner.allows_title(self._session, profile.id, req.game_name)
             ):
                 raise LoginFailedException("Invalid login")
@@ -436,6 +441,7 @@ class LoginPreAuthHandler(HandlerBase):
             if account is None:
                 raise LoginFailedException("Invalid login")
             _, profile, sub = account
+            shared.opened(self._session, profile.id, account=profile.user_id)
             name = sub.unique_nick or profile.nick
         if not name:
             raise LoginFailedException("No account nickname")
@@ -485,6 +491,7 @@ class LoginHandler(HandlerBase):
             session=self._session,
             use_profile_name=req.use_profile_name,
         )
+        shared.opened(self._session, profile_id, account=user_id)
         self._result = LoginResult(
             profile_id=profile_id, user_id=user_id, account_name=name
         )
@@ -1123,6 +1130,24 @@ class PrivateHandler(MessageHandlerBase):
 
 
 class MessageBroadcastHandler:
+    @staticmethod
+    def check_destination(message: str, server_id: str):
+        """Use the same envelope and membership checks for replay and live traffic."""
+        request = chat_event.validate_json(message)
+        if isinstance(request, (PrivateNotification, KillNotification)):
+            targets = [request.recipient_server]
+        elif isinstance(request, KickNotification):
+            targets = request.recipient_servers
+        else:
+            with Session(get_engine()) as db:
+                targets = routing.channel_servers(
+                    data.get_channel_user_list_by_channel_name(
+                        request.message.target_name, db
+                    )
+                )
+        if server_id not in {str(item) for item in targets}:
+            raise ValueError("Not a recipient")
+
     @staticmethod
     def broadcast_local(request: WebsocketMessage) -> None:
         with Session(get_engine()) as session:

@@ -24,6 +24,22 @@ router = APIRouter(lifespan=launch_brocker, tags=["Query report"])
 
 @router.websocket(f"{QUERY_REPORT}/ws")
 async def websocket_endpoint(ws: WebSocket, server_id: str = Query(...)):
+    if ws.scope.get("event_ack"):
+        from backends.library.networks.event_listener import forward_events
+        from backends.protocols.gamespy.query_report.broker import (
+            TOPIC,
+            ForwardedMessage,
+        )
+
+        def check(payload):
+            if (
+                str(ForwardedMessage.model_validate_json(payload).target_server_id)
+                != server_id
+            ):
+                raise ValueError("Not a recipient")
+
+        await forward_events(ws, TOPIC, check)
+        return
     await get_manager().accept_websocket(ws, server_id)
 
 

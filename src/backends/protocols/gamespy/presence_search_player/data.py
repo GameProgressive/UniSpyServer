@@ -428,19 +428,20 @@ def insert(session: Session, record: object) -> None:
     session.flush()
 
 
-def matches_ticket_profile(
-    profile_id: int, email: str, nick: str, partner_id: int, session: Session
-) -> bool:
+def shared_profile(email, nick, partner_id, session):
+    from backends.services.client_sessions import gamespy_account
+
     return (
         session.query(Profiles.id)
         .join(Users, Profiles.user_id == Users.id)
         .join(SubProfiles, Profiles.id == SubProfiles.profile_id)
         .where(
-            Profiles.id == profile_id,
+            gamespy_account(Users.id),
             Users.email == email,
+            Users.banned.is_(False),
+            Users.deleted.is_(False),
             Profiles.nick == nick,
             SubProfiles.partner_id == partner_id,
         )
-        .first()
-        is not None
+        .scalar()
     )

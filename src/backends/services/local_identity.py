@@ -1,6 +1,9 @@
 from hashlib import sha256
 import secrets
-from uuid import UUID, uuid4
+import hmac
+from uuid import UUID, uuid4, uuid5
+from backends.library.database.common import FrontendInfo
+from backends.library.database.identity import Binding
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
 from datetime import UTC, datetime, timedelta
@@ -13,6 +16,7 @@ from . import deployment
 class Enrollment(BaseModel):
     instance_id: UUID
     frontend_id: UUID | None = None
+    request_id: UUID | None = None
     renewal: str | None = Field(default=None, max_length=128, repr=False)
 
 
@@ -37,15 +41,60 @@ def enroll(body: Enrollment):
             db.flush()
         else:
             device = db.get(Device, device_id, with_for_update=True)
+            now = datetime.now(UTC)
+            proof = digest(f"{body.renewal}:{body.instance_id}:{body.request_id}")
+            retry = bool(
+                device
+                and body.request_id
+                and device.retry_digest
+                and device.retry_until
+                and device.retry_until > now
+                and secrets.compare_digest(device.retry_digest, proof)
+            )
             if (
                 not device
                 or device.disabled
                 or device.backend_id != backend
-                or not secrets.compare_digest(
+                or not retry
+                and not secrets.compare_digest(
                     device.renewal_digest, digest(body.renewal or "")
                 )
             ):
                 raise HTTPException(403, "Local enrollment revoked or expired")
+            previous = db.get(Instance, device_id)
+            if previous and previous.instance_id != body.instance_id:
+                old_owner = uuid5(
+                    previous.instance_id, f"{device_id}:{backend}:{device_id}"
+                )
+                db.query(FrontendInfo).where(
+                    FrontendInfo.instance_id == old_owner
+                ).update({"instance_id": UUID(int=0)})
+                db.query(Binding).where(Binding.owner_id == old_owner).delete()
+            if body.request_id and body.renewal:
+                # Exactly the same authenticated renewal can recover a lost reply on any node.
+                renewal = hmac.digest(
+                    body.renewal.encode(), b"renew:" + proof, "sha256"
+                ).hex()
+                token = hmac.digest(
+                    body.renewal.encode(), b"access:" + proof, "sha256"
+                ).hex()
+                if retry:
+                    if previous is None:
+                        raise HTTPException(403, "Enrollment unavailable")
+                    return dict(
+                        backend_id=backend,
+                        frontend_id=device_id,
+                        renewal=renewal,
+                        frontend_token=token,
+                        expires_in=max(
+                            1, int((previous.expires_at - now).total_seconds())
+                        ),
+                    )
+                device.retry_digest = proof
+                device.retry_until = now + timedelta(seconds=90)
+            else:
+                device.retry_digest = None
+                device.retry_until = None
             device.renewal_digest = digest(renewal)
         db.merge(
             Instance(

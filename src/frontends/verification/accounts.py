@@ -49,10 +49,9 @@ def prepare(info, data, request):
     import secrets
 
     if isinstance(request, search.CheckRequest):
-        from .local import credential
+        from frontends.library.network.frontend_token import grant
 
-        data["login_ticket"] = credential("gp_session", request.email.casefold())
-        if data["login_ticket"] and CONFIG.frontend.backend.secure:
+        if grant.shared:
             data["password"] = ""
             data["request_dict"] = {}
             return

@@ -55,15 +55,23 @@ def redeem(
         info = state["info"]
         payload.update(
             create_session=create_session,
+            login_request_id=info["login_request_id"],
             frontend_token=info["frontend_token"],
             listener_id=info["server_id"],
             connection_id=info["connection_id"],
             game=state["game"],
             service=state["service"],
         )
-        data = deployment.provider.post(
-            "auth/game", payload, deployment.provider.refresh()
-        )
+        try:
+            data = deployment.provider.post(
+                "auth/game", payload, deployment.provider.refresh()
+            )
+        except (httpx.TimeoutException, httpx.NetworkError):
+            if not create_session:
+                raise
+            data = deployment.provider.post(
+                "auth/game", payload, deployment.provider.refresh()
+            )
         if create_session:
             state["remote"] = data
         returned = str(UUID(data["account_id"]))
@@ -80,3 +88,14 @@ def redeem(
         }
     except (ValueError, OSError, KeyError, TypeError, AttributeError, httpx.HTTPError):
         return None
+
+
+def matches_marker(stored: str) -> bool:
+    state = client_sessions.current.get()
+    return bool(
+        remote()
+        and state
+        and state.get("user")
+        and stored
+        and stored.startswith(PREFIX + str(state["user"]) + ":")
+    )

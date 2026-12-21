@@ -1,5 +1,6 @@
 """Nintendo DWC NAS account bootstrap, GameSpy handoff and service location."""
 
+from backends.services import client_sessions as shared
 from sqlalchemy.orm import Session
 
 import core.contracts.nintendo_wifi_connection.nintendo_authentication_server_requests as fnt
@@ -60,6 +61,8 @@ def _login(
     except ValueError:
         # No profile changes or local fallback when the issuer is not trusted.
         return _error()
+    shared.opened(db, None, domain="nas", account=userid)
+    shared.select_persona(db, issuer, 11, 16, userid, name, name, name)
     store.save_profile(db, userid, fields)
     store.save_login(
         db,
@@ -122,7 +125,10 @@ def _account(db: Session, request: fnt.NASRequest, fields: dict[str, str]) -> NA
     if (
         request.account_action not in ("login", "locate")
         or not 0 < userid < store.MAX_USER_ID
-        or not store.authenticate(db, userid, password)
+        or (
+            not shared.linked(db, "nas", userid)
+            and not store.authenticate(db, userid, password)
+        )
     ):
         return _error()
     if request.account_action == "login":

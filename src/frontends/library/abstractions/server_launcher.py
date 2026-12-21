@@ -241,6 +241,18 @@ class ServicesFactory:
             print("Server successfully launched.")
             print("Press ctr+c to Quit")
             self._keep_running()
+            if grant.logout_requested and grant.shared:
+                from ..network.envelope import service_body
+
+                listener = next(s for s in self._launchers if s.requires_backend)
+                try:
+                    backend.post(
+                        CONFIG.frontend.backend.http_url + "/identity/sign-out",
+                        json=service_body(listener.config, {}),
+                        timeout=(1, 3),
+                    )
+                finally:
+                    grant.shared.clear()
 
     def _run_post_tasks(self):
         for launcher in self._launchers:

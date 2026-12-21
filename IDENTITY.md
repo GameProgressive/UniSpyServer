@@ -9,7 +9,7 @@ For online play, set authentication.mode to unispynet and authentication.origin 
 An authenticated request carries info and data. A login response adds info alongside result.
 
 ```json
-{"info":{"frontend_id":"<uuid>","instance_id":"<uuid>","server_id":"<uuid>","connection_id":"<uuid>","client_ip":"127.0.0.1","client_port":1234,"frontend_token":"<grant>","authenticator":"<one-time code>"},"data":{}}
+{"info":{"frontend_id":"<uuid>","instance_id":"<uuid>","server_id":"<uuid>","connection_id":"<uuid>","client_ip":"127.0.0.1","client_port":1234,"frontend_token":"<grant>","login_request_id":"<uuid>","authenticator":"<one-time code>"},"data":{}}
 ```
 
 ```json
@@ -17,3 +17,11 @@ An authenticated request carries info and data. A login response adds info along
 ```
 
 Omit the Authenticator locally. Renew leases every 30 seconds. Set authentication.session_timeout in seconds (default 180) and authentication.allow_concurrent as appropriate. Session expiry is independent of auxiliary socket closure. Keep request and response bodies out of access logs.
+
+## Multiple workers
+
+Use one public URL, one PostgreSQL database and the same authentication settings per cluster. Provision the same protected deployment key on all online workers before startup. Each registers its own instance. Use a load balancer supporting WebSocket upgrades. No session affinity or Redis is required. Configure authentication.heartbeat_interval in seconds. PostgreSQL stores leases, account links, session bindings and pending events. Notifications wake listeners and reconnecting Frontends acknowledge replayed events.
+
+Use a stable login_request_id for retries. Reuse the returned session credentials across games and services within that launch. Each launch has a separate token. Service logout detaches a connection. POST /identity/sign-out revokes the shared session. Explicit account links control access to existing service accounts. Initial online login without a code requires a pre-existing link and platform approval for linked login.
+
+Upgrade all components together. Initialize a new Server database and transfer existing business data separately after backup. Do not run fresh initialization over live data. Re-enroll devices after an identity reset.

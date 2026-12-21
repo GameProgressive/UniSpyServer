@@ -22,6 +22,9 @@ class CommonBrokerEvents(ProtocolBase):
     id = mapped_column(sa.Uuid, primary_key=True)
     topic = mapped_column(sa.Text, nullable=False)
     payload = mapped_column(sa.Text, nullable=False)
+    recorded_at = mapped_column(
+        sa.DateTime(timezone=True), server_default=sa.func.clock_timestamp()
+    )
     expires_at = mapped_column(sa.DateTime(timezone=True), nullable=False)
 
 

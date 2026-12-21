@@ -43,6 +43,11 @@ def with_grant(
 ) -> tuple[Users, Profiles, SubProfiles] | None:
     """Check the issuer binding after the device has verified the player."""
 
+    from backends.services.client_sessions import persona
+
+    selected = persona(db, partner_id, namespace_id)
+    if selected:
+        return provision(db, selected, game_name, None)
     if not grant:
         return None
     record = service.resolve(db, token, partner_id, namespace_id)

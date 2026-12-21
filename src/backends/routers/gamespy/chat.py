@@ -120,6 +120,17 @@ async def websocket_endpoint(ws: WebSocket, server_id: str = Query(...)):
     websocket is only for sennd message to frontend client,
     it will not receive any message from frontend
     """
+    if ws.scope.get("event_ack"):
+        from backends.library.networks.event_listener import forward_events
+
+        await forward_events(
+            ws,
+            "chat",
+            lambda payload: MessageBroadcastHandler.check_destination(
+                payload, server_id
+            ),
+        )
+        return
     await get_manager().accept_websocket(ws, server_id)
 
 

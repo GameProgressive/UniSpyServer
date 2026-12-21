@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING, cast
 from uuid import UUID
 
 import sqlalchemy as sa
+from backends.services import client_sessions as shared
 from sqlalchemy import func, or_
 from sqlalchemy.dialects.postgresql import INET
 from sqlalchemy.exc import IntegrityError
@@ -44,7 +45,7 @@ def resolve_chat_login(
     use_profile_name: bool,
 ) -> tuple[int, int, str]:
     """Resolve one authenticated identity before reserving a Chat nickname."""
-    if not game_auth.allows_password(password_hash):
+    if not shared.active() and not game_auth.allows_password(password_hash):
         raise LoginFailedException("Invalid login")
     query = (
         session.query(Users.id, Profiles.id, Profiles.nick, SubProfiles.unique_nick)
@@ -52,7 +53,9 @@ def resolve_chat_login(
         .join(Profiles, Users.id == Profiles.user_id)
         .join(SubProfiles, Profiles.id == SubProfiles.profile_id)
         .where(
-            Users.account_grant == password_hash,
+            shared.gamespy_account(Users.id)
+            if shared.active()
+            else Users.account_grant == password_hash,
             local_accounts(),
             Users.banned.is_(False),
             Users.deleted.is_(False),
@@ -66,7 +69,7 @@ def resolve_chat_login(
     else:
         raise LoginFailedException("Invalid login")
     rows = query.distinct().limit(2).all()
-    if len(rows) != 1 or not password_hash:
+    if len(rows) != 1 or (not shared.active() and not password_hash):
         raise LoginFailedException("Invalid login")
     user_id, profile_id, profile_nick, canonical = rows[0]
     name = profile_nick if use_profile_name else canonical
