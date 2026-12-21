@@ -33,34 +33,31 @@ ACTIVE, INACTIVE, INVITED, REQUESTED, LEADER, KICKED, BLOCKED = 1, 2, 4, 8, 16, 
 
 def _group(row: Row) -> dict:
     return {
-        "GameID": row.game_id,
-        "BrigadeID": row.brigade_id,
-        "Name": row.name,
-        "Tag": row.tag,
-        "Url": row.url,
-        "CreatorProfileID": row.creator_id,
-        "LeaderProfileID": row.leader_id,
-        "RecruitingType": row.recruiting,
-        "MotD": row.motd,
-        "Disbanded": bool(row.disbanded_at),
-        "DisbandDate": row.disbanded_at or "",
-        "CreatedDate": row.created_at,
-        "Logos": {"Count": 0},
+        "game_id": row.game_id,
+        "brigade_id": row.brigade_id,
+        "name": row.name,
+        "tag": row.tag,
+        "url": row.url,
+        "creator_profile_id": row.creator_id,
+        "leader_profile_id": row.leader_id,
+        "recruiting_type": row.recruiting,
+        "motd": row.motd,
+        "disbanded": bool(row.disbanded_at),
+        "disbanded_at": row.disbanded_at,
+        "created_at": row.created_at,
     }
 
 
 def _member(row: Row) -> dict:
     return {
-        "BrigadeMemberID": row.member_id,
-        "BrigadeID": row.brigade_id,
+        "brigade_member_id": row.member_id,
+        "brigade_id": row.brigade_id,
         "ProfileID": row.profile_id,
-        "Description": "",
-        "DateAdded": row.added_at,
-        "Status": row.status,
-        "Title": row.title,
-        "RoleID": row.role_id,
-        "EmailOptIn": 0,
-        "IsLeader": bool(row.status & LEADER),
+        "added_at": row.added_at,
+        "status": row.status,
+        "title": row.title,
+        "role_id": row.role_id,
+        "is_leader": bool(row.status & LEADER),
     }
 
 
@@ -159,9 +156,9 @@ class Store:
         )
 
     def history(self, node: dict, match: bool) -> list[dict]:
-        target = number(node, "TargetProfileID", 0)
-        level = number(node, "BrigadeHistoryEntryType", 31)
-        reference = number(node, "MatchID") if match else 0
+        target = number(node, "target_profile_id", 0)
+        level = number(node, "brigade_history_entry_type", 31)
+        reference = number(node, "match_id") if match else 0
         if match and not reference:
             raise Rejected("match_not_found")
         rows = self.run(
@@ -259,17 +256,17 @@ class Store:
             raise Rejected("match_not_found" if match else "object_not_found")
         return [
             {
-                "HistoryEntryID": r.entry_id,
-                "BrigadeID": r.brigade_id,
-                "InstigatingProfileID": r.actor_id,
-                "TargetProfileID": r.target_id,
-                "EntryType": "Match" if r.match_id else r.access_level,
-                "Action": r.action,
-                "Notes": r.notes,
-                "DateCreated": r.created_at,
-                "SourceProfileNickname": r.actor_name,
-                "TargetProfileNickname": r.target_name,
-                "ReferenceID": r.match_id,
+                "entry_id": r.entry_id,
+                "brigade_id": r.brigade_id,
+                "actor_id": r.actor_id,
+                "target_profile_id": r.target_id,
+                "access_level": r.access_level,
+                "action": r.action,
+                "notes": r.notes,
+                "date_created": r.created_at,
+                "actor_name": r.actor_name,
+                "target_name": r.target_name,
+                "reference_id": r.match_id,
             }
             for r in rows
         ]
@@ -390,16 +387,16 @@ class Store:
         )
 
     def save(self, node: dict) -> list[dict]:
-        node = node.get("Brigade", {})
-        if number(node, "GameID") != self.game:
+        node = node.get("brigade", {})
+        if number(node, "game_id") != self.game:
             raise Rejected("object_not_found")
         # SDK fields are required but cannot set identity or transfer leadership.
-        number(node, "CreatorProfileID")
-        number(node, "LeaderProfileID")
-        bid = number(node, "BrigadeID", 0)
-        name = string(node, "Name", maxlen=128)
-        tag = string(node, "Tag", maxlen=64)
-        recruiting = number(node, "RecruitingType", 0)
+        number(node, "creator_profile_id")
+        number(node, "leader_profile_id")
+        bid = number(node, "brigade_id", 0)
+        name = string(node, "name", maxlen=128)
+        tag = string(node, "tag", maxlen=64)
+        recruiting = number(node, "recruiting_type", 0)
         if recruiting > 3:
             raise Rejected("action_is_not_valid")
         if bid:
@@ -413,8 +410,8 @@ class Store:
         args = {
             "name": name,
             "tag": tag,
-            "url": string(node, "Url", ""),
-            "motd": string(node, "MotD", ""),
+            "url": string(node, "url", ""),
+            "motd": string(node, "motd", ""),
             "recruiting": recruiting,
         }
         conflict = self.run(
@@ -507,7 +504,7 @@ class Store:
             )
             self._add(self.actor, ACTIVE | LEADER, 1)
         self.record("BrigadeUpdate" if bid else "BrigadeCreate", self.actor, access=15)
-        return [{"BrigadeID": self.bid}]
+        return [{"brigade_id": self.bid}]
 
     def search(self, action: str, node: dict) -> list[dict]:
         if action == "BrigadesByProfileIDGet":
@@ -546,18 +543,18 @@ class Store:
                 )
                 .order_by(GamespyBrigadesGroups.brigade_id)
                 .limit(sa.literal(512)),
-                target=number(node, "TargetProfileID"),
+                target=number(node, "target_profile_id"),
             ).all()
             if not rows:
                 raise Rejected("object_not_found")
             return [_group(r) for r in rows]
-        params = node.get("ExtraParams", [])
+        params = node.get("extra_params", [])
         if len(params) > 6 or any(not isinstance(p, str) or p.strip() for p in params):
             raise Rejected("unexpected_search_criteria")
-        limit = min(512, number(node, "MaxResults", 512))
-        pattern = string(node, "SearchPattern", "", 128)
+        limit = min(512, number(node, "max_results", 512))
+        pattern = string(node, "search_pattern", "", 128)
         if action == "PlayerSearch":
-            bid = number(node, "OnBrigade", 0)
+            bid = number(node, "on_brigade", 0)
             if not bid and not pattern:
                 raise Rejected("search_criteria_not_met")
             if bid:
@@ -611,18 +608,19 @@ class Store:
                 raise Rejected("object_not_found")
             return [_member(r) for r in rows]
         if not pattern and all(
-            k not in node for k in ("BrigadeID", "BrigadeRecruitingType", "DateCreated")
+            k not in node
+            for k in ("brigade_id", "brigade_recruiting_type", "date_created")
         ):
             raise Rejected("search_criteria_not_met")
-        bid = number(node, "BrigadeID", 0)
+        bid = number(node, "brigade_id", 0)
         recruiting = (
-            number(node, "BrigadeRecruitingType")
-            if "BrigadeRecruitingType" in node
+            number(node, "brigade_recruiting_type")
+            if "brigade_recruiting_type" in node
             else -1
         )
         created = (
-            datetime.fromtimestamp(node["DateCreated"], UTC)
-            if "DateCreated" in node
+            datetime.fromtimestamp(node["date_created"], UTC)
+            if "date_created" in node
             else None
         )
         rows = self.run(
@@ -692,7 +690,7 @@ class Store:
         return [_group(r) for r in rows]
 
     def perform(self, group: Row, node: dict):
-        action = string(node, "Action")
+        action = string(node, "action")
         self_actions = {"RequestJoin", "InviteAccept", "InviteDecline", "LeaveBrigade"}
         permissions = {
             "Invite": 1,
@@ -705,7 +703,7 @@ class Store:
         if action in self_actions:
             target = self.actor
         elif action in permissions:
-            target = number(node, "TargetProfileID")
+            target = number(node, "target_profile_id")
             if action != "RemoveMember" or target != self.actor:
                 self.require(permissions[action])
         else:
@@ -839,7 +837,7 @@ class Store:
                     ),
                 )
             ),
-            member=number(node, "BrigadeMemberID"),
+            member=number(node, "brigade_member_id"),
         ).first()
         if not member:
             raise Rejected("brigade_member_not_found")
@@ -874,7 +872,7 @@ class Store:
             )
         else:
             self.require(6)
-            role = number(node, "RoleID")
+            role = number(node, "role_id")
             if member.status & LEADER or role == 1:
                 raise Rejected("role_is_a_protected_game_role")
             if not self.run(
@@ -897,7 +895,7 @@ class Store:
                 .where(GamespyBrigadesMembers.member_id == sa.bindparam("member"))
                 .execution_options(synchronize_session=False),
                 role=role,
-                title=string(node, "CustomTitle", "", 128),
+                title=string(node, "custom_title", "", 128),
                 member=member.member_id,
             )
         self.record(action, member.profile_id)
@@ -919,41 +917,38 @@ class Store:
         if action == "RoleListByBrigadeIDGet":
             return [
                 {
-                    "BrigadeID": self.bid,
-                    "RoleID": r.role_id,
-                    "RoleName": r.name,
-                    "IsDefault": r.is_default,
-                    "IsGameRole": r.role_id <= 2,
+                    "brigade_id": self.bid,
+                    "role_id": r.role_id,
+                    "role_name": r.name,
+                    "is_default": r.is_default,
+                    "is_game_role": r.role_id <= 2,
                 }
                 for r in roles
             ]
         if action.startswith("RoleEntitlementList"):
             pairs = [(r.role_id, e) for r in roles for e in r.entitlements]
             if action == "RoleEntitlementListByRoleIDGet":
-                role = number(node, "RoleID")
-                return [{"EntitlementID": e} for r, e in pairs if r == role]
+                role = number(node, "role_id")
+                return [{"entitlement_id": e} for r, e in pairs if r == role]
             if action == "RoleEntitlementListByEntitlementIDGet":
-                entitlement = number(node, "EntitlementID")
-                return [{"RoleID": r} for r, e in pairs if e == entitlement]
+                entitlement = number(node, "entitlement_id")
+                return [{"role_id": r} for r, e in pairs if e == entitlement]
             return [
-                {"RoleEntitlementID": i, "RoleID": r, "EntitlementID": e}
+                {"role_entitlement_id": i, "role_id": r, "entitlement_id": e}
                 for i, (r, e) in enumerate(pairs[:512], 1)
             ]
         self.require(6)
-        fields = node.get("Role", {}) if action == "RoleUpdate" else node
-        role = number(fields, "RoleID", 0 if action == "RoleUpdate" else None)
+        fields = node.get("role", {}) if action == "RoleUpdate" else node
+        role = number(fields, "role_id", 0 if action == "RoleUpdate" else None)
         existing = next((r for r in roles if r.role_id == role), None)
         if role and role <= 2:
             raise Rejected("role_is_a_protected_game_role")
         if role and not existing:
             raise Rejected("object_not_found")
         if action == "RoleUpdate":
-            name = string(fields, "RoleName", maxlen=128)
-            value = string(fields, "IsDefault", "0").lower()
-            if value not in ("1", "0", "true", "false"):
-                raise ValueError
-            default = value in ("1", "true")
-            rights = sorted({int(str(n)) for n in node.get("EntitlementIDs", [])})
+            name = string(fields, "role_name", maxlen=128)
+            default = fields.get("is_default", False)
+            rights = sorted(set(node.get("entitlement_ids", [])))
             if any(i < 1 or i > len(ENTITLEMENTS) for i in rights):
                 raise Rejected("action_is_not_valid")
             if not role:
@@ -1008,7 +1003,7 @@ class Store:
                     .execution_options(synchronize_session=False)
                 )
             self.record(action)
-            return [{"RoleID": role}]
+            return [{"role_id": role}]
         if not existing:
             raise Rejected("object_not_found")
         if action == "RoleRemove":
@@ -1049,7 +1044,7 @@ class Store:
                     .execution_options(synchronize_session=False)
                 )
         else:
-            entitlement = number(node, "EntitlementID")
+            entitlement = number(node, "entitlement_id")
             if not 1 <= entitlement <= len(ENTITLEMENTS):
                 raise Rejected("action_is_not_valid")
             current = set(existing.entitlements)
@@ -1076,10 +1071,10 @@ class Store:
         return []
 
     def message(self, action: str, node: dict):
-        message = string(node, "Message")
+        message = string(node, "message")
         to = 0
         if action == "BrigadeMemberMessageSend":
-            to = number(node, "ToProfileID")
+            to = number(node, "to_profile_id")
             b_alias = aliased(GamespyBrigadesMembers, name="b")
             bid = self.run(
                 sa.select(GamespyBrigadesGroups.brigade_id)
@@ -1167,7 +1162,7 @@ class Store:
             return self.search(action, node)
         if action == "EntitlementListByGameIDGet":
             return [
-                {"EntitlementID": i, "EntitlementName": name}
+                {"entitlement_id": i, "entitlement_name": name}
                 for i, name in enumerate(ENTITLEMENTS, 1)
             ]
         if action == "BrigadeMemberBrigadeListByStatusGet":
@@ -1201,14 +1196,14 @@ class Store:
                 )
                 .order_by(GamespyBrigadesMembers.brigade_id)
                 .limit(sa.literal(512)),
-                statuses=number(node, "Statuses", 12),
+                statuses=number(node, "statuses", 12),
             )
             return [
                 {
-                    "BrigadeID": r.brigade_id,
-                    "DateAdded": r.added_at,
-                    "Status": r.status,
-                    "BrigadeName": r.name,
+                    "brigade_id": r.brigade_id,
+                    "added_at": r.added_at,
+                    "status": r.status,
+                    "brigade_name": r.name,
                 }
                 for r in rows
             ]
@@ -1219,14 +1214,14 @@ class Store:
             return []
         group = self.group(
             number(
-                node.get("Role", {}) if action == "RoleUpdate" else node, "BrigadeID"
+                node.get("role", {}) if action == "RoleUpdate" else node, "brigade_id"
             )
         )
         if action == "BrigadeByIDGet":
             return [_group(group)]
         if action == "BrigadeHistoryGet":
             return self.history(node, False)
-        if action.startswith("Role"):
+        if action.startswith("role"):
             return self.roles(action, node)
         if action in ("BrigadeMembersByBrigadeIDGet", "BrigadeMemberListByStatusGet"):
             rows = self.run(
@@ -1252,7 +1247,7 @@ class Store:
                 )
                 .order_by(GamespyBrigadesMembers.member_id)
                 .limit(sa.literal(512)),
-                mask=number(node, "Statuses", 127),
+                mask=number(node, "statuses", 127),
             ).all()
             if not rows:
                 raise Rejected("object_not_found")

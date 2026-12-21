@@ -91,7 +91,7 @@ def activation(db: Session, actor: int, game: int, package: int, data: dict) -> 
         db, {"game": game, "actor": actor, "package": package}
     ).first()
     if row:
-        data.update(itemid=row.item_id, activationcode=row.activation_code)
+        data.update(item_id=row.item_id, activation_code=row.activation_code)
     return bool(row)
 
 
@@ -114,18 +114,25 @@ def updates(
         if previous is not None and previous >= row.version:
             continue
         changes.append(
-            (
-                row.item_id,
-                row.download_url_id,
-                10 if previous is None else 20,
-                row.file_id,
-                row.sequence,
-                row.name,
-                row.asset_type,
-                row.version,
-                row.requirement,
-            )
+            {
+                "item_id": row.item_id,
+                "download_url_id": row.download_url_id,
+                "change": "added" if previous is None else "updated",
+                "file_id": row.file_id,
+                "sequence": row.sequence,
+                "name": row.name,
+                "asset_type": row.asset_type,
+                "version": row.version,
+                "requirement": row.requirement,
+            }
         )
     for (item_id, url_id), version in sorted(versions.items()):
-        changes.append((item_id, url_id, 30, 0, 0, "", "", version, "OPTIONAL"))
-    data["changes"] = [list(row) for row in changes]
+        changes.append(
+            {
+                "item_id": item_id,
+                "download_url_id": url_id,
+                "change": "removed",
+                "version": version,
+            }
+        )
+    data["changes"] = changes

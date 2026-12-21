@@ -71,9 +71,18 @@ class Client(ClientBase):
     @staticmethod
     def websocket_message_callback(message: str) -> None:
         notice = ClanNotice.verified(message)
+        from frontends.gamespy.library.clan_messages import valid_message
+
+        if not valid_message(notice.message):
+            return
+        text = {
+            "message": "Clan message: " + notice.message,
+            "membership_changed": "BFMCC-UPDATE\t",
+            "removed": "You have been removed from the clan.",
+        }[notice.event]
         packet = (
             f"\\bm\\1\\f\\{notice.sender}\\date\\{notice.timestamp}"
-            f"\\msg\\{notice.message}\\final\\"
+            f"\\msg\\{text}\\final\\"
         ).encode("ascii")
         for peer in list(Client.client_pool.values()):
             if (

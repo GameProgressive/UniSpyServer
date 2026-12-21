@@ -80,10 +80,10 @@ def get_peer_group_channel(
                 game_name=game_name,
                 hostname=gd.room_name,
                 locked=bool(result.password),
-                maxplayers=result.max_num_user,
-                numplayers=waiting_player_count + playing_player_count,
-                numwaiting=waiting_player_count,
-                numplaying=playing_player_count,
+                max_players=result.max_num_user,
+                number_of_players=waiting_player_count + playing_player_count,
+                number_of_waiting=waiting_player_count,
+                number_of_playing=playing_player_count,
             )
 
         group_info.append(info)

@@ -153,6 +153,11 @@ STORE_CODES = {"available": 10, "maintenance": 20, "retired": 50, "not_launched"
 
 
 def present(source: dict) -> dict:
+    if "activation_code" in source:
+        return {
+            "itemid": source["item_id"],
+            "activationcode": source["activation_code"],
+        }
     if "availability" in source:
         return {"storestatusid": STORE_CODES[source["availability"]]}
     data = {}
@@ -265,26 +270,17 @@ def _download(data, row):
 
 def _updates(data, changes):
     listing = collection(data, "downloaditemupdates", len(changes))
-    for (
-        item_id,
-        url_id,
-        change,
-        file_id,
-        sequence,
-        name,
-        asset,
-        version,
-        level,
-    ) in changes:
+    codes = {"added": 10, "updated": 20, "removed": 30}
+    for change in changes:
         fields(
             append_record(listing, "download"),
-            itemid=item_id,
-            downloadurlid=url_id,
-            changetype=change,
-            fileid=file_id,
-            sequence=sequence,
-            name=name,
-            assettype=asset,
-            version=str(version).removesuffix(".0"),
-            requirementlevelcode=level,
+            itemid=change["item_id"],
+            downloadurlid=change["download_url_id"],
+            changetype=codes[change["change"]],
+            fileid=change.get("file_id", 0),
+            sequence=change.get("sequence", 0),
+            name=change.get("name", ""),
+            assettype=change.get("asset_type", ""),
+            version=str(change["version"]).removesuffix(".0"),
+            requirementlevelcode=change.get("requirement", "OPTIONAL"),
         )

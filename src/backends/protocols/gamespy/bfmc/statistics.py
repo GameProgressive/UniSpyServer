@@ -59,7 +59,7 @@ def _expression(params: dict):
 def leaderboard(db: Session, params: dict) -> str | dict:
     value = _expression(params)
     if value is None:
-        return ""
+        return "no_results"
     ids = params.get("players", [])
     if len(ids) > 1024:
         raise ValueError("Too many players")

@@ -54,8 +54,6 @@ def leaderboard(db: Session, params: dict) -> str | dict:
 
 def info(db: Session, params: dict) -> str | dict:
     name = params.get("name")
-    if name and (not name.isascii() or "\x00" in name):
-        name = None
     row = storage.select_bfmc_clan_members(
         db,
         {
@@ -92,19 +90,19 @@ def members(db: Session, params: dict) -> str | dict:
     if not rows:
         return {"empty": True}
     if len(rows) > _MEMBER_LIMIT:
-        return "ERROR"
+        return "failed"
     return {"members": [dict(profileid=r.profileid, rank=r.rank) for r in rows]}
 
 
 def _create(db: Session, actor: int, params: dict) -> str:
     fields = params.get("changes")
     if fields is None:
-        return "ERROR"
+        return "failed"
     clan = storage.insert_bfmc_clans(db, fields)
     if clan is None:
-        return "NAMEINUSE"
+        return "name_taken"
     storage.insert_bfmc_clan_members(db, {"id": actor, "clan": clan})
-    return "OK"
+    return "ok"
 
 
 def _active(db: Session, pid: int) -> bool:
@@ -119,86 +117,81 @@ def _mutate(db: Session, cmd: str, params: dict, actor: int) -> str:
         storage.select_mutate(db, {"id": pid})
     cid = storage.select_bfmc_clan_members_mutate(db, {"id": actor})
     if cmd == "createclan":
-        return "CANTJOIN" if cid else _create(db, actor, params)
+        return "already_joined" if cid else _create(db, actor, params)
     if cmd == "clanmessage":
         message = params.get("message")
-        if (
-            message is None
-            or not message.isascii()
-            or len(message) > 4096
-            or "\\" in message
-            or "\0" in message
-        ):
-            return "ERROR"
+        if not isinstance(message, str) or len(message) > 4096:
+            return "failed"
         if not cid:
-            return "OK"
+            return "ok"
     if not cid:
-        return "NOTLEADER" if cmd == "addmember" else "INVALIDCLAN"
+        return "leader_required" if cmd == "addmember" else "invalid_clan"
     if not storage.select_bfmc_clans_mutate(db, {"id": cid}):
-        return "INVALIDCLAN"
+        return "invalid_clan"
     ranks = {
         row.profileid: row.rank
         for row in storage.select_bfmc_clan_members_2(db, {"id": cid})
     }
     if actor not in ranks or len(ranks) > _MEMBER_LIMIT:
-        return "ERROR"
+        return "failed"
     rank = ranks[actor]
     if cmd == "clanmessage":
         notify(
             db,
             actor,
             [pid for pid in ranks if pid != actor],
-            "Clan message: " + params["message"],
+            "message",
+            params["message"],
         )
-        return "OK"
+        return "ok"
     if cmd in ("disband", "updateclan"):
         if rank != _LEADER:
-            return "NOTLEADER"
+            return "leader_required"
         if cmd == "disband":
             storage.delete_bfmc_clans(db, {"id": cid})
         else:
             fields = params.get("changes")
             if fields is None:
-                return "ERROR"
+                return "failed"
             storage.update_bfmc_clans(db, fields | {"id": cid})
-        return "OK"
+        return "ok"
     if cmd == "addmember" and rank > _CO_LEADER:
-        return "NOTLEADER"
+        return "leader_required"
     if not target:
-        return "ERROR"
+        return "failed"
     if cmd == "addmember":
         if len(ranks) >= _MEMBER_LIMIT or not _active(db, target):
-            return "ERROR"
+            return "failed"
         if target in ranks:
-            return "OK"
+            return "ok"
         # A leader cannot move members out of another clan unilaterally.
         if (
             storage.insert_bfmc_clan_members_mutate(db, {"clan": cid, "target": target})
             is None
         ):
-            return "ERROR"
+            return "failed"
     elif target not in ranks:
-        return "ERROR"
+        return "failed"
     elif cmd == "changerank":
         new = params.get("rank")
         if new is None or new > _MEMBER or (actor == target and new != _LEADER):
-            return "ERROR"
+            return "failed"
         if rank != _LEADER:
-            return "NOTLEADER"
+            return "leader_required"
         if new == _LEADER:
             storage.update_bfmc_clan_members_mutate(db, {"id": cid, "pid": actor})
         storage.update_bfmc_clan_members(db, {"rank": new, "id": cid, "pid": target})
     elif cmd == "deletemember":
         if rank >= ranks[target] and not (actor == target and rank != _LEADER):
-            return "NOTLEADER"
+            return "leader_required"
         storage.delete_bfmc_clan_members(db, {"id": cid, "pid": target})
     else:
-        return "ERROR"
+        return "failed"
     if target != actor:
-        notify(db, actor, [target], "BFMCC-UPDATE\t")
+        notify(db, actor, [target], "membership_changed")
         if cmd == "deletemember":
-            notify(db, actor, [target], "You have been removed from the clan.")
-    return "OK"
+            notify(db, actor, [target], "removed")
+    return "ok"
 
 
 def mutate(db: Session, cmd: str, params: dict) -> str:
@@ -210,9 +203,9 @@ def mutate(db: Session, cmd: str, params: dict) -> str:
             db, actor, runtime_options.get("UNISPY_BFMC_GAMENAME", "bf2mc")
         )
     ):
-        return "CANTJOIN" if cmd == "createclan" else "INVALIDCLAN"
+        return "already_joined" if cmd == "createclan" else "invalid_clan"
     try:
         with db.begin_nested():
             return _mutate(db, cmd, params, actor)
     except IntegrityError:
-        return "ERROR"
+        return "failed"

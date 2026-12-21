@@ -26,6 +26,71 @@ class BrigadesResponse(ResponseBase):
 NAMESPACE = "http://gamespy.net/brigades/2008/08"
 
 
+_OUTPUT_NAMES = {
+    "game_id": "GameID",
+    "brigade_id": "BrigadeID",
+    "name": "Name",
+    "tag": "Tag",
+    "url": "Url",
+    "creator_profile_id": "CreatorProfileID",
+    "leader_profile_id": "LeaderProfileID",
+    "recruiting_type": "RecruitingType",
+    "motd": "MotD",
+    "disbanded": "Disbanded",
+    "disbanded_at": "DisbandDate",
+    "created_at": "CreatedDate",
+    "brigade_member_id": "BrigadeMemberID",
+    "added_at": "DateAdded",
+    "status": "Status",
+    "title": "Title",
+    "role_id": "RoleID",
+    "is_leader": "IsLeader",
+    "entry_id": "HistoryEntryID",
+    "actor_id": "InstigatingProfileID",
+    "target_profile_id": "TargetProfileID",
+    "access_level": "EntryType",
+    "action": "Action",
+    "notes": "Notes",
+    "date_created": "DateCreated",
+    "actor_name": "SourceProfileNickname",
+    "target_name": "TargetProfileNickname",
+    "reference_id": "ReferenceID",
+    "role_name": "RoleName",
+    "is_default": "IsDefault",
+    "is_game_role": "IsGameRole",
+    "entitlement_id": "EntitlementID",
+    "role_entitlement_id": "RoleEntitlementID",
+    "entitlement_name": "EntitlementName",
+    "brigade_name": "BrigadeName",
+}
+
+
+def _soap_row(row):
+    from datetime import UTC, datetime
+
+    result = {}
+    for name, value in row.items():
+        if name == "added_at" and "brigade_member_id" in row:
+            result["Description"] = ""
+        if name == "is_leader":
+            result["EmailOptIn"] = 0
+        if name == "access_level" and row.get("reference_id"):
+            value = "Match"
+        if name == "disbanded_at" and value is None:
+            value = ""
+        if name in (
+            "disbanded_at",
+            "created_at",
+            "added_at",
+            "date_created",
+        ) and isinstance(value, (float, int)):
+            value = datetime.fromtimestamp(value, UTC).isoformat(timespec="seconds")
+        result[_OUTPUT_NAMES[name]] = value
+    if "disbanded" in row:
+        result["Logos"] = {"Count": 0}
+    return result
+
+
 def build_reply(data: results.BrigadesResult) -> Response:
     action, rows = data.command_name, data.rows
     status, code, message = {
@@ -79,20 +144,7 @@ def build_reply(data: results.BrigadesResult) -> Response:
         "wrong_search_criteria_data_type": (0, 33, "Wrong search criteria data type"),
     }[data.outcome]
 
-    def format_dates(values):
-        from datetime import UTC, datetime
-
-        return {
-            key: datetime.fromtimestamp(value, UTC).isoformat(timespec="seconds")
-            if key in ("DisbandDate", "CreatedDate", "DateAdded", "DateCreated")
-            and isinstance(value, (float, int))
-            else format_dates(value)
-            if isinstance(value, dict)
-            else value
-            for key, value in values.items()
-        }
-
-    rows = [format_dates(row) for row in rows]
+    rows = [_soap_row(row) for row in rows]
 
     def _add(node, tag, value):
         render(node, {tag: value})

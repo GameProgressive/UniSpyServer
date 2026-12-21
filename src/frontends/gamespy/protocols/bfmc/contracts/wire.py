@@ -2,6 +2,7 @@ from urllib.parse import parse_qsl
 
 from core.contracts.gamespy.bfmc_requests import ClanCommand
 from core.contracts.gateway import Response
+from frontends.gamespy.library.clan_messages import valid_message
 
 _READ = {
     "/BFMC/Stats/getplayerinfo.aspx": "statistics.player_info",
@@ -81,6 +82,14 @@ def exchange(name, request, call):
                 max_num_fields=32,
             )
         )
+        if op == "clanmessage" and not valid_message(params.get("message", "")):
+            params.pop("message", None)
+        if (
+            op == "clans.info"
+            and (name := params.get("name"))
+            and (not name.isascii() or "\x00" in name)
+        ):
+            params.pop("name")
         if op in ("createclan", "updateclan"):
             params = {
                 "authtoken": params.get("authtoken", ""),

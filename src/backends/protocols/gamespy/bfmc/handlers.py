@@ -52,9 +52,9 @@ class BFMCHandler(HandlerBase[BFMCRequest]):
             else:
                 return BFMCResult(status=404)
         except ValueError:
-            return BFMCResult(status=400, data={"outcome": "ERROR"})
+            return BFMCResult(status=400, data={"outcome": "failed"})
         except SQLAlchemyError:
-            return BFMCResult(status=503, data={"outcome": "ERROR"})
+            return BFMCResult(status=503, data={"outcome": "failed"})
         return BFMCResult(
             data=body if isinstance(body, dict) else {"outcome": body},
         )

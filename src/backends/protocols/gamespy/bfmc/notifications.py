@@ -13,13 +13,17 @@ from backends.protocols.gamespy.presence_connection_manager.clan_auth import (
     enabled,
 )
 
+from core.contracts.presence_connection_manager.clan import ClanEvent
+
 from . import data as storage
 from .statistics import namespace
 
 _CHANNEL = "unispy:bfmc:clans"
 
 
-def notify(db: Session, actor: int, targets: list[int], message: str) -> None:
+def notify(
+    db: Session, actor: int, targets: list[int], event: ClanEvent, message: str = ""
+) -> None:
     if not targets or not enabled():
         return
     ns = namespace()
@@ -28,7 +32,7 @@ def notify(db: Session, actor: int, targets: list[int], message: str) -> None:
     if not recipients:
         return
     data = ClanNotice(
-        sender=actor, namespace=ns, recipients=recipients, message=message
+        sender=actor, namespace=ns, recipients=recipients, event=event, message=message
     ).signed()
     PostgresBroker.publish_in(db, _CHANNEL, data)
 

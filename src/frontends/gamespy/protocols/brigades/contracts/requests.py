@@ -22,28 +22,70 @@ def _identifier(value: object) -> int:
     return value
 
 
+_INPUT_NAMES = {
+    "GameID": "game_id",
+    "BrigadeID": "brigade_id",
+    "CreatorProfileID": "creator_profile_id",
+    "LeaderProfileID": "leader_profile_id",
+    "RecruitingType": "recruiting_type",
+    "Name": "name",
+    "Tag": "tag",
+    "Url": "url",
+    "MotD": "motd",
+    "RoleID": "role_id",
+    "RoleName": "role_name",
+    "IsDefault": "is_default",
+    "FileID": "file_id",
+    "BrigadeHistoryEntryType": "brigade_history_entry_type",
+    "BrigadeMemberID": "brigade_member_id",
+    "BrigadeRecruitingType": "brigade_recruiting_type",
+    "EntitlementID": "entitlement_id",
+    "MatchID": "match_id",
+    "MaxResults": "max_results",
+    "OnBrigade": "on_brigade",
+    "Statuses": "statuses",
+    "TargetProfileID": "target_profile_id",
+    "ToProfileID": "to_profile_id",
+    "Action": "action",
+    "CustomTitle": "custom_title",
+    "DateCreated": "date_created",
+    "Message": "message",
+    "SearchPattern": "search_pattern",
+    "Brigade": "brigade",
+    "Role": "role",
+    "EntitlementIDs": "entitlement_ids",
+    "ExtraParams": "extra_params",
+}
+
+
 def _normalize(fields, model):
-    for spec in model.model_fields.values():
-        key = spec.alias
-        if key not in fields:
+    normalized = {}
+    for key, value in fields.items():
+        name = _INPUT_NAMES.get(key)
+        if name not in model.model_fields:
             continue
-        value = fields[key]
-        if key in ("Role", "Brigade") and isinstance(value, dict):
-            _normalize(value, fnt.Role if key == "Role" else fnt.Brigade)
+        if key in ("Role", "Brigade"):
+            if not isinstance(value, dict):
+                raise ValueError("Expected a record")
+            value = _normalize(value, fnt.Role if key == "Role" else fnt.Brigade)
         elif key == "EntitlementIDs":
-            fields[key] = [_identifier(item) for item in value]
+            value = [_identifier(item) for item in value]
         elif key == "DateCreated":
             from datetime import datetime
 
             if not isinstance(value, str):
                 raise ValueError
             if not value.strip():
-                fields.pop(key)
-            else:
-                created = datetime.fromisoformat(value.strip())
-                if created.tzinfo is None:
-                    raise ValueError
-                fields[key] = created.timestamp()
+                continue
+            created = datetime.fromisoformat(value.strip())
+            if created.tzinfo is None:
+                raise ValueError
+            value = created.timestamp()
+        elif key == "IsDefault":
+            flag = str(value).strip().lower()
+            if flag not in ("0", "1", "true", "false"):
+                raise ValueError("Invalid role flag")
+            value = flag in ("1", "true")
         elif key.endswith("ID") or key in {
             "BrigadeHistoryEntryType",
             "BrigadeRecruitingType",
@@ -52,9 +94,11 @@ def _normalize(fields, model):
             "Statuses",
             "RecruitingType",
         }:
-            fields[key] = _identifier(value)
+            value = _identifier(value)
         elif isinstance(value, str):
-            fields[key] = value.strip()
+            value = value.strip()
+        normalized[name] = value
+    return normalized
 
 
 class BrigadesRequest(fnt.BrigadesRequest, RequestBase):
@@ -90,7 +134,7 @@ class BrigadesRequest(fnt.BrigadesRequest, RequestBase):
                         for key in ("EntitlementIDs", "ExtraParams"):
                             if key in fields:
                                 fields[key] = repeated(fields, key)
-                        _normalize(fields, fnt.BrigadeFields)
+                        fields = _normalize(fields, fnt.BrigadeFields)
                         values["fields"] = fnt.BrigadeFields.model_validate(fields)
                         command = fnt.BrigadesCommand(**values)
                     except ValueError:

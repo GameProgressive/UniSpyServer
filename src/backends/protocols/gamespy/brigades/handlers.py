@@ -102,7 +102,7 @@ class BrigadesHandler(HandlerBase[BrigadesRequest]):
         if not action:
             return BrigadesResult(status=400)
         try:
-            node = request.fields.model_dump(by_alias=True, exclude_none=True)
+            node = request.fields.model_dump(exclude_none=True)
             game = request.game_id
             if request.malformed or game is None or game >= 2**31:
                 raise ValueError

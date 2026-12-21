@@ -91,6 +91,17 @@ def ranking(data):
     return "\r\n".join(lines)
 
 
+_OUTCOMES = {
+    "failed": "ERROR",
+    "name_taken": "NAMEINUSE",
+    "already_joined": "CANTJOIN",
+    "leader_required": "NOTLEADER",
+    "invalid_clan": "INVALIDCLAN",
+    "ok": "OK",
+    "no_results": "",
+}
+
+
 def encode(data):
     if "empty" in data:
         return "\r\n"
@@ -103,4 +114,4 @@ def encode(data):
     }.items():
         if key in data:
             return fn(data[key])
-    return data["outcome"]
+    return _OUTCOMES[data["outcome"]]
