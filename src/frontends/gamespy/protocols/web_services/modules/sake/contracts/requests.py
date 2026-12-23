@@ -98,7 +98,7 @@ class CreateRecordRequest(fnt.CreateRecordRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "CreateRecordRequest":
         data = RequestBase.gs_parse(raw_request)
-        data_dict = data.model_dump()
+        data_dict = data.parsed_fields()
         data_dict["records"] = validate_records(RequestBase._get_record_field(data))
         data = CreateRecordRequest(**data_dict)
         return data
@@ -108,7 +108,7 @@ class DeleteRecordRequest(fnt.DeleteRecordRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "DeleteRecordRequest":
         data = RequestBase.gs_parse(raw_request)
-        data_dict = data.model_dump()
+        data_dict = data.parsed_fields()
         data_dict["record_id"] = int(data.str_mapping["recordid"])
         data = DeleteRecordRequest(**data_dict)
         return data
@@ -118,7 +118,7 @@ class GetMyRecordsRequest(fnt.GetMyRecordsRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "GetMyRecordsRequest":
         data = RequestBase.gs_parse(raw_request)
-        data_dict = data.model_dump()
+        data_dict = data.parsed_fields()
         fields = data.dict_mapping["fields"]["string"]
         data_dict["fields"] = fields if isinstance(fields, list) else [fields]
         data = GetMyRecordsRequest(**data_dict)
@@ -129,7 +129,7 @@ class GetRandomRecordsRequest(fnt.GetRandomRecordsRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "GetRandomRecordsRequest":
         data = RequestBase.gs_parse(raw_request)
-        data_dict = data.model_dump()
+        data_dict = data.parsed_fields()
         data_dict["max_value"] = data.int_mapping.get("max", 1)
         fields = data.dict_mapping["fields"]["string"]
         data_dict["fields"] = fields if isinstance(fields, list) else [fields]
@@ -144,7 +144,7 @@ class GetRecordLimitRequest(fnt.GetRecordLimitRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "GetRecordLimitRequest":
         data = RequestBase.gs_parse(raw_request)
-        data_dict = data.model_dump()
+        data_dict = data.parsed_fields()
         data = GetRecordLimitRequest(**data_dict)
         return data
 
@@ -153,7 +153,7 @@ class GetSpecificRecordsRequest(fnt.GetSpecificRecordsRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "GetSpecificRecordsRequest":
         data = RequestBase.gs_parse(raw_request)
-        data_dict = data.model_dump()
+        data_dict = data.parsed_fields()
         data_dict["record_ids"] = [
             int(i) for i in _items(data.dict_mapping["recordids"]["int"])
         ]
@@ -166,7 +166,7 @@ class RateRecordRequest(fnt.RateRecordRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "RateRecordRequest":
         data = RequestBase.gs_parse(raw_request)
-        data_dict = data.model_dump()
+        data_dict = data.parsed_fields()
         data_dict["record_id"] = int(data.str_mapping["recordid"])
         data_dict["rating"] = int(data.str_mapping["rating"])
 
@@ -178,7 +178,7 @@ class SearchForRecordsRequest(fnt.SearchForRecordsRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "SearchForRecordsRequest":
         data = RequestBase.gs_parse(raw_request)
-        data_dict = data.model_dump()
+        data_dict = data.parsed_fields()
         data_dict["offset"] = int(data.str_mapping["offset"])
         data_dict["max_value"] = data.int_mapping["max"]
         fields = data.dict_mapping["fields"]
@@ -205,7 +205,7 @@ class UpdateRecordRequest(fnt.UpdateRecordRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "UpdateRecordRequest":
         data = RequestBase.gs_parse(raw_request)
-        data_dict = data.model_dump()
+        data_dict = data.parsed_fields()
         data_dict["record_id"] = int(data.str_mapping["recordid"])
         data_dict["records"] = validate_records(RequestBase._get_record_field(data))
         data = UpdateRecordRequest(**data_dict)
@@ -216,7 +216,7 @@ class GetRecordCountRequest(fnt.GetRecordCountRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "GetRecordCountRequest":
         data = RequestBase.gs_parse(raw_request)
-        data_dict = data.model_dump()
+        data_dict = data.parsed_fields()
         data_dict["conditions"] = _conditions(data)
         for key in ("filter", "sort"):
             data_dict["request_dict"].pop(key, None)

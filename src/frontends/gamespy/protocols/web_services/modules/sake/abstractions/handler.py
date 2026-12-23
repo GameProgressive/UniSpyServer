@@ -27,4 +27,3 @@ class CmdHandlerBase(h.CmdHandlerBase):
     def _prepare_data(self):
         self._request.verify_title()
         super()._prepare_data()
-        self._temp_data["data"]["request_dict"] = {}

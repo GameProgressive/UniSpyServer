@@ -1,4 +1,5 @@
 import xmltodict
+from pydantic import Field
 
 import core.contracts.web_services.base as shared
 import frontends.gamespy.library.abstractions.contracts as lib
@@ -20,7 +21,42 @@ def remove_namespace(data) -> list | dict:
         return data
 
 
+class SoapAction(lib.HttpData):
+    """Decoded dispatch input. Keep headers for local ticket and game ID checks."""
+
+    command_name: str
+    fields: dict[str, object] = Field(repr=False, exclude=True)
+
+    @classmethod
+    def decode(cls, request: lib.HttpData) -> "SoapAction":
+        envelope = remove_namespace(xmltodict.parse(request.body))
+        if not isinstance(envelope, dict) or not isinstance(envelope.get("Envelope"), dict):
+            raise ValueError("Expected a SOAP envelope")
+        body = envelope["Envelope"].get("Body")
+        if not isinstance(body, dict):
+            raise ValueError("Expected a SOAP body")
+        actions = [key for key in body if not key.startswith("@")]
+        if len(actions) != 1 or not isinstance(body[actions[0]], dict):
+            raise ValueError("Expected one SOAP action")
+        name = actions[0]
+        return cls(
+            path=request.path,
+            headers=request.headers,
+            body="",
+            command_name=name,
+            fields=body[name],
+        )
+
+
 class RequestBase(shared.RequestBase, lib.RequestBase):
+    request_dict: dict[str, object] = Field(
+        default_factory=dict, exclude=True, repr=False
+    )
+
+    def parsed_fields(self) -> dict:
+        """Carry local fields through intermediate models without serializing them."""
+        return {**self.model_dump(), "request_dict": self.request_dict.copy()}
+
     @property
     def str_mapping(self) -> dict[str, str]:
         """
@@ -51,21 +87,13 @@ class RequestBase(shared.RequestBase, lib.RequestBase):
 
     @staticmethod
     def gs_parse(raw_request: lib.HttpData) -> "RequestBase":
-        data = lib.RequestBase.gs_parse(raw_request)
-        parsed_data = xmltodict.parse(raw_request.body)
-        processed_data = remove_namespace(parsed_data)
-        assert isinstance(processed_data, dict)
-        body = processed_data["Envelope"]["Body"]
-        actions = [key for key in body if not key.startswith("@")]
-        if len(actions) != 1:
-            raise ValueError("Expected one SOAP action")
-        data.command_name = actions[0]
-        headers = {k.lower(): v for k, v in (raw_request.headers or {}).items()}
-        data.raw_request = raw_request.model_copy(
-            update={"body": "", "headers": {}, "path": None}
+        # Direct parser callers can still supply HttpData without a switcher.
+        if not isinstance(raw_request, SoapAction):
+            raw_request = SoapAction.decode(raw_request)
+        data = RequestBase(
+            command_name=raw_request.command_name, request_dict=raw_request.fields
         )
-        request_dict = body[data.command_name]
-        data = RequestBase(**data.model_dump(), request_dict=request_dict)
+        headers = {k.lower(): v for k, v in (raw_request.headers or {}).items()}
         token = headers.get("sessiontoken")
         if isinstance(token, str):
             data.session_token = token

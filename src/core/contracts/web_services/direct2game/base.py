@@ -12,4 +12,4 @@ class RequestBase(lib.RequestBase):
 
 
 class ResultBase(lib.ResultBase):
-    pass
+    command_name: CommandName

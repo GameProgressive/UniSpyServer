@@ -17,22 +17,19 @@ from .handlers import (
 
 class Switcher(web.Switcher):
     def _create_cmd_handlers(
-        self, name: CommandName, raw_request: HttpData
+        self, name: str, raw_request: HttpData
     ) -> CmdHandlerBase | None:
         match name:
-            # Altas services
-            case CommandName.GET_STORE_AVAILABILITY:
+            case CommandName.GET_STORE_AVAILABILITY.value:
                 return GetStoreAvailabilityHandler(
                     self._client, GetStoreAvailabilityRequest.gs_parse(raw_request)
                 )
 
-            case CommandName.GET_PURCHACE_HISTORY:
+            case CommandName.GET_PURCHACE_HISTORY.value:
                 return GetPurchaseHistoryHandler(
                     self._client, GetPurchaseHistoryRequest.gs_parse(raw_request)
                 )
 
-            case CommandName.GET_TARGET_AD:
-                raise NotImplementedError()
             case _:
                 self._client.log_error(f"Unknown {name} request received")
                 return None

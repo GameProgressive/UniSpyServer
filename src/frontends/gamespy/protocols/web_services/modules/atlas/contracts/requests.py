@@ -88,6 +88,5 @@ class StatisticsRequest(fnt.StatisticsRequest, RequestBase):
                 )
         except (ValueError, KeyError, TypeError, AttributeError):
             pass
-        data_dict["request_dict"] = {}
         data = StatisticsRequest(**data_dict)
         return data

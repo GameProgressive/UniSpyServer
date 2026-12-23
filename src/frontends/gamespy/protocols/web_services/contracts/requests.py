@@ -15,15 +15,14 @@ class SubmissionRequest(fnt.SubmissionRequest, RequestBase):
     def gs_parse(raw_request: HttpData) -> "SubmissionRequest":
         data = RequestBase.gs_parse(raw_request)
         data_dict = data.model_dump()
-        authenticate(data_dict["request_dict"])
+        params = data.request_dict.copy()
+        authenticate(params)
         from uuid import uuid4
 
         fields = {}
-        params = data_dict["request_dict"]
         data_dict.update(
             identity=params.get("identity"),
             certificate_present=params.get("certificate_present", False),
-            request_dict={},
         )
         try:
             from uuid import UUID

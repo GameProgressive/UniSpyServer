@@ -87,6 +87,13 @@ class Client(HttpClient):
         if buffer.path is None:
             raise UniSpyException("invalid http request")
         self.log_network_receving(buffer)
+        if buffer.path.partition("?")[0].lower() in (
+            ServicePath.DIRECT2GAME.lower(),
+            ServicePath.COMMERCE.lower(),
+        ):
+            from ..modules.direct2game.applications.switcher import Switcher
+
+            return Switcher(self, buffer)
         if ServicePath.SAKE in buffer.path or ServicePath.PUBLIC in buffer.path:
             return sake.Switcher(self, buffer)
         elif ServicePath.AUTH in buffer.path:

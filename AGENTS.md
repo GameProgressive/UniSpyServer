@@ -169,6 +169,22 @@ Paths are relative to the repository root.
   layer once. Avoid model wrappers, generic classmethod factories and inheritance
   from another protocol's concrete request.
 
+### GameSpy SOAP requests
+
+- Decode each SOAP envelope once in the Frontend. The WebServices switcher
+  queues the decoded SoapAction with its command name. Concrete gs_parse
+  methods reuse that action. Accept raw HttpData only for direct parser calls.
+- Keep the XML body, HTTP headers and request_dict local. Use parsed_fields()
+  only when another local parsing stage needs the dictionary. Exclude both
+  raw_request and request_dict from serialized requests, even when empty.
+  Handlers receive typed requests and send only business fields to Backend.
+- Keep ATLAS DIME attachments separate from the decoded action. Validate and
+  convert report bytes in the Frontend before forwarding business data.
+- Route CatalogService.svc, AccountService.svc and PurchaseService.svc to
+  the dedicated Direct2Game client. Preserve its endpoint and SOAPAction
+  checks. Only legacy Direct2Game and CommerceService ASMX aliases use the
+  WebServices Direct2Game switcher.
+
 ### Result
 
 - Use neutral payload names such as `GatewayPayload` and `NintendoHttpPayload`

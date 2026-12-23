@@ -24,7 +24,7 @@ class LoginProfileRequest(fnt.LoginProfileRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "LoginProfileRequest":
         data = RequestBase.gs_parse(raw_request)
-        data_dict = data.model_dump()
+        data_dict = data.parsed_fields()
         data_dict["email"] = data.str_mapping["email"]
         data_dict["nick"] = data.str_mapping["profilenick"]
         data_dict["password"] = LoginProfileRequest._profile_password(data)
@@ -38,9 +38,7 @@ def _provider_fields(data: SoapRequest) -> dict:
     # An unavailable provider must not receive or log any ticket or session secret.
     fields = data.request_dict
     return dict(
-        raw_request=data.raw_request.model_copy(update={"body": "", "headers": {}}),
         command_name=data.command_name,
-        request_dict={},
         version=fields.get("version", 1),
         partner_code=fields.get("partnercode", 0),
         namespace_id=fields.get("namespaceid", 0),
@@ -89,7 +87,7 @@ class LoginRemoteAuthRequest(fnt.LoginRemoteAuthRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "LoginRemoteAuthRequest":
         data = RequestBase.gs_parse(raw_request)
-        data_dict = data.model_dump()
+        data_dict = data.parsed_fields()
         data_dict["auth_token"] = data.str_mapping["authtoken"]
         from frontends.verification.login import partner_binding
 
@@ -105,7 +103,7 @@ class LoginUniqueNickRequest(fnt.LoginUniqueNickRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "LoginUniqueNickRequest":
         data = RequestBase.gs_parse(raw_request)
-        data_dict = data.model_dump()
+        data_dict = data.parsed_fields()
         data_dict["uniquenick"] = data.str_mapping["uniquenick"]
         data_dict["password"] = LoginProfileRequest._profile_password(data)
         data = LoginUniqueNickRequest(**data_dict)
@@ -116,7 +114,7 @@ class CreateUserAccountRequest(fnt.CreateUserAccountRequest, RequestBase):
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "CreateUserAccountRequest":
         data = RequestBase.gs_parse(raw_request)
-        data_dict = data.model_dump()
+        data_dict = data.parsed_fields()
         data_dict["email"] = data.str_mapping["email"]
         data_dict["nick"] = data.str_mapping["profilenick"]
         data_dict["uniquenick"] = data.str_mapping["uniquenick"]

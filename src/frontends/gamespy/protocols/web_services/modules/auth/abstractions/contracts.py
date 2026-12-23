@@ -70,7 +70,7 @@ class RequestBase(shared.RequestBase, lib.RequestBase):
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "RequestBase":
         data = lib.RequestBase.gs_parse(raw_request)
-        data_dict = data.model_dump()
+        data_dict = data.parsed_fields()
         data_dict["version"] = int(data.str_mapping["version"])
         data_dict["partner_code"] = int(data.str_mapping["partnercode"])
         data_dict["namespace_id"] = int(data.str_mapping["namespaceid"])

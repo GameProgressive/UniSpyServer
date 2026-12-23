@@ -2,7 +2,7 @@ from frontends.gamespy.library.abstractions.handler import CmdHandlerBase
 from frontends.gamespy.library.abstractions.switcher import SwitcherBase
 from frontends.gamespy.library.network.http_data import HttpData
 
-from ..abstractions.contracts import RequestBase
+from ..abstractions.contracts import SoapAction
 from .client import Client
 
 
@@ -19,9 +19,8 @@ class Switcher(SwitcherBase):
         super().__init__(client, raw_request)
 
     def _process_raw_request(self) -> None:
-        request = RequestBase.gs_parse(self._raw_request)
-        name = request.command_name
-        self._requests.append((name, self._raw_request))
+        action = SoapAction.decode(self._raw_request)
+        self._requests.append((action.command_name, action))
 
     def _create_cmd_handlers(
         self, name: str, raw_request: HttpData

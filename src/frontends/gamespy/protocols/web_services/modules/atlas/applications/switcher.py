@@ -59,6 +59,5 @@ class Switcher(web.Switcher):
                     request.snapshot_digest = sha256(payload).hexdigest()
                 except (ValueError, KeyError, TypeError):
                     pass  # Keep the normal invalid-submission response.
-            request.raw_request = request.raw_request.model_copy(update={"body": ""})
             return SubmissionHandler(self._client, request)
         return None

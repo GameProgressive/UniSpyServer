@@ -97,10 +97,7 @@ def prepare(info, data, request):
         request, (search.CheckRequest, search.NicksRequest, web.LoginProfileRequest)
     ):
         data["password"] = account(info, request.password, email=request.email)
-    elif isinstance(
-        request,
-        (web.LoginRemoteAuthRequest, search.PMatchRequest, search.ProfileListRequest),
-    ):
+    elif isinstance(request, (search.PMatchRequest, search.ProfileListRequest)):
         data["request_dict"] = {}
     elif isinstance(request, web.LoginUniqueNickRequest):
         data["password"] = account(

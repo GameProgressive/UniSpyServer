@@ -34,7 +34,7 @@ class RequestBase(shared.RequestBase, lib.RequestBase):
     @staticmethod
     def gs_parse(raw_request: HttpData) -> "RequestBase":
         data = lib.RequestBase.gs_parse(raw_request)
-        data_dict = data.model_dump()
+        data_dict = data.parsed_fields()
         data_dict["command_name"] = CommandName(
             "GetRandomRecords"
             if data.command_name == "GetRandomRecord"

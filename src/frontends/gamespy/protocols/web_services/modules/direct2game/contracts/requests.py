@@ -13,7 +13,9 @@ class GetPurchaseHistoryRequest(fnt.GetPurchaseHistoryRequest, RequestBase):
         data_dict = data.model_dump()
         data_dict["game_id"] = data.int_mapping["gameid"]
         data_dict["proof"] = data.str_mapping["proof"]
-        data_dict["access_token"] = data.str_mapping["access_token"]
+        data_dict["access_token"] = data.str_mapping.get(
+            "access_token", data.str_mapping.get("accesstoken")
+        )
         data_dict["certificate"] = data.str_mapping["certificate"]
 
         data = GetPurchaseHistoryRequest(**data_dict)

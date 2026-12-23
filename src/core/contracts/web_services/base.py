@@ -11,8 +11,12 @@ WebCommand = TypeVar("WebCommand", bound=str)
 class RequestBase(core.RequestBase, Generic[core.Raw, core.Command, WebCommand]):
     session_token: str | None = Field(default=None, repr=False)
     competition: bool = False
-    raw_request: core.HttpData = Field(repr=False)
-    request_dict: dict[str, object] = Field(repr=False)
+    # The generic protocol base requires this attribute locally, never on the wire.
+    raw_request: core.HttpData = Field(
+        default_factory=lambda: core.HttpData(path=None, headers=None, body=""),
+        repr=False,
+        exclude=True,
+    )
     command_name: WebCommand
 
 
