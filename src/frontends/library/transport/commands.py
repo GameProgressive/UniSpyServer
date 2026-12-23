@@ -66,6 +66,8 @@ class PacketHandler(CmdHandlerBase):
 
     def _response_construct(self):
         self._response = self.response_type(self._result)
+        if hasattr(self._request, "debug_request"):
+            self._response._request = self._request
 
     def _response_send(self):
         # The codec batches the results before the connection writes one frame.
@@ -79,6 +81,11 @@ class PacketHandler(CmdHandlerBase):
         self._request = self.request_type.gs_parse(fields)
         self.path = path
         self.operation = None
+        snapshot = getattr(self._request, "debug_request", None)
+        if snapshot is not None:
+            from .xml import capture_headers
+
+            capture_headers(snapshot, self._client)
         self.fields = self._request.model_dump(mode="json", exclude_unset=True)
         self.handle()
         return self.reply

@@ -57,6 +57,7 @@ class Client(HttpClient):
             switcher as sake,
         )
 
+        dime = None
         attachment = None
         if isinstance(buffer, bytes):
             handler = cast(BaseHTTPRequestHandler, self.connection.handler)
@@ -77,6 +78,7 @@ class Client(HttpClient):
                     and handler.path != ServicePath.SUBMISSION
                 ):
                     raise ValueError("Unexpected DIME route")
+                dime = buffer
                 body, attachment = decode(buffer)
             else:
                 body = buffer.decode()
@@ -86,7 +88,6 @@ class Client(HttpClient):
 
         if buffer.path is None:
             raise UniSpyException("invalid http request")
-        self.log_network_receving(buffer)
         if buffer.path.partition("?")[0].lower() in (
             ServicePath.DIRECT2GAME.lower(),
             ServicePath.COMMERCE.lower(),
@@ -106,5 +107,6 @@ class Client(HttpClient):
         ):
             switch = atlas.Switcher(self, buffer)
             switch.attachment = attachment
+            switch.dime = dime
             return switch
         raise UniSpyException("Unsupported web service")

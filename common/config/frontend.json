@@ -1,4 +1,5 @@
 {
+  "forward_raw_request": true,
   "deployment": "personal",
   "backend": {
     "mode": "local",

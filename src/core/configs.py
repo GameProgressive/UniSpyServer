@@ -130,6 +130,7 @@ class UnittestConfig(BaseModel):
 
 
 class FrontendConfig(BaseModel):
+    forward_raw_request: bool = Field(default=True, strict=True)
     deployment: Literal["personal", "shared"] = "personal"
     service_origin: str = ""
 

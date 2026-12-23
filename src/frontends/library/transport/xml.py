@@ -2,7 +2,36 @@
 
 from xml.etree import ElementTree as ET
 
+from core.contracts.gateway import Request
+from core.contracts.soap import SoapDebug
 from frontends.library.transport.soap import SoapCommand
+
+
+def capture_headers(snapshot: SoapDebug, client) -> None:
+    """Preserve repeated headers only inside the diagnostic object."""
+    from email.message import Message
+
+    http = getattr(getattr(client, "connection", None), "handler", None)
+    headers = getattr(http, "headers", None)
+    if isinstance(headers, Message):
+        snapshot.raw_request["header_items"] = [
+            [key, value] for key, value in headers.raw_items()
+        ]
+
+
+def capture_packet(packet: Request) -> SoapDebug | None:
+    from core.configs import CONFIG
+
+    if not CONFIG.frontend.forward_raw_request:
+        return None
+    raw = packet.model_dump(mode="json", exclude={"body"})
+    try:
+        raw["body"] = packet.body.decode("utf-8")
+    except UnicodeDecodeError:
+        from base64 import b64encode
+
+        raw["body_base64"] = b64encode(packet.body).decode("ascii")
+    return SoapDebug(raw_request=raw, command_name="")
 
 
 def operation(

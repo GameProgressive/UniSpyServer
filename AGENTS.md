@@ -174,10 +174,22 @@ Paths are relative to the repository root.
 - Decode each SOAP envelope once in the Frontend. The WebServices switcher
   queues the decoded SoapAction with its command name. Concrete gs_parse
   methods reuse that action. Accept raw HttpData only for direct parser calls.
-- Keep the XML body, HTTP headers and request_dict local. Use parsed_fields()
-  only when another local parsing stage needs the dictionary. Exclude both
-  raw_request and request_dict from serialized requests, even when empty.
-  Handlers receive typed requests and send only business fields to Backend.
+- During debugging, frontend.json sets forward_raw_request to true by default.
+  Set it to false and restart the Frontend before public or production use.
+  The flag applies to WebServices and the dedicated Direct2Game and Brigades
+  SOAP endpoints. It does not enable logging or change non-SOAP protocols.
+- With forwarding enabled, include data.debug_request with raw_request,
+  command_name and a snapshot of request_dict taken before field extraction.
+  Preserve the HTTP method, path, query, headers and body. Include DIME bytes
+  as dime_base64. Failed decoding can leave the action and dictionary empty.
+  Capture only requests sent to Backend, never create a separate debug POST.
+- With forwarding disabled, omit debug_request and original headers, query
+  and body from SOAP uploads. Keep typed business credentials and required
+  routing metadata. Internal non-SOAP routes keep their own authentication.
+- Treat diagnostic data as sensitive and untrusted. Never use it for Backend
+  authentication, dispatch or game logic. Do not log, persist or echo it.
+  Keep each snapshot on its own request. Responses can consult the local
+  request and result without a round trip for the original fields.
 - Keep ATLAS DIME attachments separate from the decoded action. Validate and
   convert report bytes in the Frontend before forwarding business data.
 - Route CatalogService.svc, AccountService.svc and PurchaseService.svc to

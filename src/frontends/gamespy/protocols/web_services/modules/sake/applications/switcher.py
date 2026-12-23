@@ -44,7 +44,7 @@ from .handlers import (
 class Switcher(web.Switcher):
     _raw_request: HttpData
 
-    def _create_cmd_handlers(
+    def _dispatch_soap(
         self, name: str, raw_request: HttpData
     ) -> CmdHandlerBase | None:
         if name == "ExecuteAdapter":

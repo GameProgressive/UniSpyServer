@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field
 
 from core.contracts import gateway
-from core.contracts.soap import AuthenticatedCommand
+from core.contracts.soap import AuthenticatedCommand, SoapDebug
 
 Identifier = Annotated[int, Field(ge=0, le=0xFFFFFFFF, strict=True)]
 
@@ -58,4 +58,6 @@ class BrigadesCommand(AuthenticatedCommand):
 
 
 class BrigadesRequest(gateway.FlatRequest, BrigadesCommand):
+    debug_request: SoapDebug | None = Field(default=None, repr=False)
+    session_token: str = Field(default="", repr=False)
     listener: Literal["Brigades"] = "Brigades"

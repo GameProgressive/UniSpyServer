@@ -21,7 +21,7 @@ from .handlers import (
 
 
 class Switcher(web.Switcher):
-    def _create_cmd_handlers(
+    def _dispatch_soap(
         self, name: str, raw_request: HttpData
     ) -> CmdHandlerBase | None:
         match name:

@@ -9,7 +9,7 @@ from core.contracts.gateway import Request
 from frontends.library.transport.soap import object_field as child
 from frontends.library.transport.soap import repeated, uint
 from frontends.library.transport.soap import scalar as field
-from frontends.library.transport.xml import credentials, operation
+from frontends.library.transport.xml import capture_packet, credentials, operation
 from frontends.verification.certificate import authenticate
 
 from ..abstractions.contracts import RequestBase
@@ -35,22 +35,22 @@ class Direct2GameRequest(fnt.Direct2GameRequest, RequestBase):
         data_dict = data.model_dump()
         command = fnt.Direct2GameCommand()
         if not data_dict["path"].startswith("/internal/"):
-            data_dict["query"] = ""
+            packet = Request.model_validate(
+                {key: value for key, value in data_dict.items() if key in Request.model_fields}
+            )
+            snapshot = capture_packet(packet)
             if data_dict["method"] == "POST":
                 try:
                     decoded = operation(
-                        Request.model_validate(
-                            {
-                                k: v
-                                for k, v in data_dict.items()
-                                if k in Request.model_fields
-                            }
-                        ).body,
+                        packet.body,
                         strict=True,
                     )
                 except (ET.ParseError, ValueError):
                     command = fnt.Direct2GameCommand(malformed=True)
                 else:
+                    if snapshot is not None:
+                        snapshot.command_name = decoded.command_name
+                        snapshot.request_dict = decoded.model_copy(deep=True).request_dict
                     try:
                         values = credentials(
                             decoded, "request", "certificate", "proof", "gameid"
@@ -116,7 +116,10 @@ class Direct2GameRequest(fnt.Direct2GameRequest, RequestBase):
                 header and header != command.command_name
             ):
                 command = fnt.Direct2GameCommand(malformed=True)
-            data_dict["body"] = b""
+            if snapshot is not None:
+                data_dict["debug_request"] = snapshot
+            for key in ("headers", "query", "body"):
+                data_dict.pop(key, None)
         data_dict.update(dict(command))
         data = Direct2GameRequest(**data_dict)
         return data

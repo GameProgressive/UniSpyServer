@@ -106,7 +106,7 @@ class BrigadesHandler(HandlerBase[BrigadesRequest]):
             game = request.game_id
             if request.malformed or game is None or game >= 2**31:
                 raise ValueError
-            actor = _authenticate(db, request, game, headers.get("sessiontoken", ""))
+            actor = _authenticate(db, request, game, request.session_token or headers.get("sessiontoken", ""))
             if actor is None:
                 return soap.response(action, outcome="invalid_certificate")
             if action == "BrigadeLogoUpdate":

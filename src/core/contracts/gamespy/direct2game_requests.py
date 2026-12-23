@@ -3,7 +3,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from core.contracts import gateway
-from core.contracts.soap import AuthenticatedCommand
+from core.contracts.soap import AuthenticatedCommand, SoapDebug
 
 
 class OrderItem(BaseModel):
@@ -43,6 +43,7 @@ class Direct2GameCommand(AuthenticatedCommand):
 
 
 class Direct2GameRequest(gateway.FlatRequest, Direct2GameCommand):
+    debug_request: SoapDebug | None = Field(default=None, repr=False)
     listener: Literal["Direct2Game"] = "Direct2Game"
 
 

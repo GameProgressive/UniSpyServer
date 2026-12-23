@@ -5,7 +5,7 @@ from pydantic import BaseModel
 import core.contracts.gamespy.brigades_requests as fnt
 from core.contracts.gateway import Request
 from frontends.library.transport.soap import repeated
-from frontends.library.transport.xml import credentials, operation
+from frontends.library.transport.xml import capture_packet, credentials, operation
 from frontends.verification.certificate import authenticate
 
 from ..abstractions.contracts import RequestBase
@@ -108,23 +108,23 @@ class BrigadesRequest(fnt.BrigadesRequest, RequestBase):
         data_dict = data.model_dump()
         command = fnt.BrigadesCommand()
         if not data_dict["path"].startswith("/internal/"):
-            data_dict["query"] = ""
+            packet = Request.model_validate(
+                {key: value for key, value in data_dict.items() if key in Request.model_fields}
+            )
+            snapshot = capture_packet(packet)
             if data_dict["method"] == "POST":
                 try:
                     decoded = operation(
-                        Request.model_validate(
-                            {
-                                k: v
-                                for k, v in data_dict.items()
-                                if k in Request.model_fields
-                            }
-                        ).body,
+                        packet.body,
                         allow_body=True,
                         limit=512 * 1024,
                     )
                 except (ET.ParseError, ValueError):
                     command = fnt.BrigadesCommand(malformed=True)
                 else:
+                    if snapshot is not None:
+                        snapshot.command_name = decoded.command_name
+                        snapshot.request_dict = decoded.model_copy(deep=True).request_dict
                     try:
                         values = credentials(
                             decoded, "Request", "LoginCertificate", "Proof", "GameID"
@@ -160,7 +160,13 @@ class BrigadesRequest(fnt.BrigadesRequest, RequestBase):
                 header and header != command.command_name
             ):
                 command = fnt.BrigadesCommand(malformed=True)
-            data_dict["body"] = b""
+            if snapshot is not None:
+                data_dict["debug_request"] = snapshot
+            data_dict["session_token"] = next(
+                (v for k, v in packet.headers.items() if k.lower() == "sessiontoken"), ""
+            )
+            for key in ("headers", "query", "body"):
+                data_dict.pop(key, None)
         data_dict.update(dict(command))
         data = BrigadesRequest(**data_dict)
         return data

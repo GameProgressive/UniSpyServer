@@ -3,6 +3,14 @@
 from pydantic import BaseModel, Field, JsonValue
 
 
+class SoapDebug(BaseModel):
+    """Diagnostic input only. Never use it to authorize or dispatch a command."""
+
+    raw_request: dict[str, JsonValue] = Field(repr=False)
+    command_name: str
+    request_dict: dict[str, JsonValue] = Field(default_factory=dict, repr=False)
+
+
 class SoapCommand(BaseModel):
     command_name: str = ""
     request_dict: dict[str, JsonValue] = Field(default_factory=dict, repr=False)

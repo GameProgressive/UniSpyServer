@@ -23,7 +23,7 @@ class HttpConnection(ConnectionBase):
             self._client.on_connected()
             with traffic_client(self._client):
                 self._client.log_network_receving(
-                    f"{self.handler.command} {self.handler.path}"
+                    f"{self.handler.command} {self.handler.path.partition('?')[0]}"
                 )
                 self._client.on_http_request(self.handler)
         finally:

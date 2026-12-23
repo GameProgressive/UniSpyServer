@@ -11,6 +11,7 @@ class Switcher(SwitcherBase):
     abstract class of web switcher
     """
 
+    dime: bytes | None = None
     _raw_request: HttpData
     _client: Client
 
@@ -23,6 +24,36 @@ class Switcher(SwitcherBase):
         self._requests.append((action.command_name, action))
 
     def _create_cmd_handlers(
+        self, name: str, raw_request: HttpData
+    ) -> CmdHandlerBase | None:
+        from base64 import b64encode
+
+        from core.configs import CONFIG
+        from core.contracts.soap import SoapDebug
+        from frontends.library.transport.xml import capture_headers
+
+        if not isinstance(raw_request, SoapAction):
+            raise TypeError("Expected a decoded SOAP action")
+        snapshot = None
+        if CONFIG.frontend.forward_raw_request:
+            raw = self._raw_request.model_dump(mode="json")
+            raw["query"] = (self._raw_request.path or "").partition("?")[2]
+            http = getattr(getattr(self._client, "connection", None), "handler", None)
+            method = getattr(http, "command", None)
+            raw["method"] = method if isinstance(method, str) else "POST"
+            if self.dime is not None:
+                raw["dime_base64"] = b64encode(self.dime).decode("ascii")
+            snapshot = SoapDebug(
+                raw_request=raw, command_name=name, request_dict=raw_request.fields
+            ).model_copy(deep=True)
+            capture_headers(snapshot, self._client)
+        handler = self._dispatch_soap(name, raw_request)
+        if handler is not None:
+            handler._request.raw_request = self._raw_request
+            handler._request.debug_request = snapshot
+        return handler
+
+    def _dispatch_soap(
         self, name: str, raw_request: HttpData
     ) -> CmdHandlerBase | None:
         match name:

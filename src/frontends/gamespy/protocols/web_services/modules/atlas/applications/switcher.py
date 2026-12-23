@@ -17,7 +17,7 @@ from .handlers import StatisticsHandler
 class Switcher(web.Switcher):
     attachment: bytes | None = None
 
-    def _create_cmd_handlers(
+    def _dispatch_soap(
         self, name: str, raw_request: HttpData
     ) -> CmdHandlerBase | None:
         if self.attachment is not None and name != "SubmitReport":

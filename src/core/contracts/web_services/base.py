@@ -4,11 +4,13 @@ from typing import Generic, TypeVar
 from pydantic import Field
 
 import core.contracts.base as core
+from core.contracts.soap import SoapDebug
 
 WebCommand = TypeVar("WebCommand", bound=str)
 
 
 class RequestBase(core.RequestBase, Generic[core.Raw, core.Command, WebCommand]):
+    debug_request: SoapDebug | None = Field(default=None, repr=False)
     session_token: str | None = Field(default=None, repr=False)
     competition: bool = False
     # The generic protocol base requires this attribute locally, never on the wire.
